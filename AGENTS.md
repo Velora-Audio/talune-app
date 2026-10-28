@@ -53,7 +53,7 @@ A raiz tem uma biblioteca ampla em `.agents/skills` (34 packs) e seu próprio
   navegador.
 - Rust onde reduz risco ou compartilha lógica: núcleo, contrato, engine e
   ferramentas.
-- Windows: UI WinUI 3 em Rust com `windows-rs`; engine em Rust.
+- Windows: UI WinUI 3 em Rust com `windows-reactor` sobre `windows-rs`; engine em Rust.
 - Apple: SwiftUI; áudio CoreAudio/AVPlayer.
 - Android/TV: Kotlin/Compose; áudio Media3.
 - Nenhum segredo em commit, log, fixture ou doc.

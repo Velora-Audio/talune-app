@@ -29,7 +29,7 @@ talune-protocol
       │
 talune-core
       │
-      ├── talune-windows   engine Rust + app WinUI 3 (windows-rs)
+      ├── talune-windows   engine Rust + app WinUI 3 (windows-reactor)
       ├── talune-apple     SwiftUI + CoreAudio/AVPlayer
       └── talune-android   Compose + Media3
 ```
