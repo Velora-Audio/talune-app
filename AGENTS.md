@@ -8,6 +8,9 @@ A raiz é um repositório meta (`velora-audio`). Ele versiona apenas `AGENTS.md`
 `README.md`, `.editorconfig`, `.agents` e `skills-lock.json`. Os repositórios de
 produto ficam dentro dela e são ignorados pelo Git da raiz.
 
+`C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
+para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
+
 Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs`,
 `docs/specs`, `.agents/skills` e `skills-lock.json` próprios.
 

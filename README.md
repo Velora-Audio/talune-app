@@ -60,7 +60,7 @@ cd talune-core
 
 Fase ativa: contrato, core e Windows.
 
-- `talune-core`: código funcional, 22 testes.
+- `talune-core`: código funcional, 23 testes.
 - `talune-protocol`: v0.1, 8 testes.
 - `talune-windows`: áudio validado pelo CLI; UI e engine no repo ainda pendentes.
 - `talune-apple`: só docs. Nenhum código.
