@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-10-28T10:14:24+00:00",
+  "generated_at": "2026-10-28T10:26:07+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -127,7 +127,7 @@
               "path": "crates/talune-api/src/auth.rs",
               "role": "OAuth PKCE, refresh e ciclo de token; hoje também abre browser e listener loopback.",
               "status": "active",
-              "function_count": 10,
+              "function_count": 14,
               "functions": [
                 {
                   "name": "Auth::new",
@@ -157,7 +157,7 @@
                   "name": "Auth::exchange_code",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 193,
+                  "line": 184,
                   "signature": "async fn exchange_code(&self, code: &str, verifier: &str) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -165,7 +165,7 @@
                   "name": "Auth::refresh",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 214,
+                  "line": 205,
                   "signature": "pub async fn refresh(&self, tokens: &StoredTokens) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -173,7 +173,7 @@
                   "name": "Auth::client_credentials",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 242,
+                  "line": 233,
                   "signature": "pub async fn client_credentials(&self) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -181,7 +181,7 @@
                   "name": "Auth::parse_token_response",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 254,
+                  "line": 245,
                   "signature": "async fn parse_token_response(&self, response: reqwest::Response) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -189,7 +189,7 @@
                   "name": "Auth::valid_tokens",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 272,
+                  "line": 263,
                   "signature": "pub async fn valid_tokens(&self) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -197,16 +197,48 @@
                   "name": "token_user_id",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 282,
+                  "line": 273,
                   "signature": "pub fn token_user_id(token: &str) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "loopback_addr",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 283,
+                  "signature": "fn loopback_addr(redirect: &Url) -> Result<SocketAddr>",
                   "impl": null
                 },
                 {
                   "name": "random_string",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 292,
+                  "line": 299,
                   "signature": "fn random_string(len: usize) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "addr",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 312,
+                  "signature": "fn addr(uri: &str) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "accepts_loopback_redirects",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 319,
+                  "signature": "fn accepts_loopback_redirects()",
+                  "impl": null
+                },
+                {
+                  "name": "rejects_non_loopback_redirects",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 335,
+                  "signature": "fn rejects_non_loopback_redirects()",
                   "impl": null
                 }
               ],
@@ -474,7 +506,7 @@
               "path": "crates/talune-api/src/manifest_tests.rs",
               "role": "Testes de parse de manifest BTS.",
               "status": "active",
-              "function_count": 2,
+              "function_count": 3,
               "functions": [
                 {
                   "name": "decodes_bts_manifest",
@@ -490,6 +522,14 @@
                   "visibility": "private",
                   "line": 31,
                   "signature": "fn detects_encryption_key()",
+                  "impl": null
+                },
+                {
+                  "name": "detects_dash_by_exact_mime",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 54,
+                  "signature": "fn detects_dash_by_exact_mime()",
                   "impl": null
                 }
               ],
@@ -1123,7 +1163,7 @@
               "modules": []
             }
           ],
-          "function_count": 90
+          "function_count": 95
         },
         {
           "name": "talune-library",
@@ -1644,7 +1684,7 @@
               "path": "crates/talune-playback/src/dash.rs",
               "role": "Parse de MPD e geração de URLs de segmento DASH.",
               "status": "active",
-              "function_count": 3,
+              "function_count": 4,
               "functions": [
                 {
                   "name": "DashManifest::parse",
@@ -1669,6 +1709,14 @@
                   "line": 85,
                   "signature": "fn attr(element: &BytesStart<'_>, name: &[u8]) -> Option<String>",
                   "impl": null
+                },
+                {
+                  "name": "unescapes_template_urls",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 99,
+                  "signature": "fn unescapes_template_urls()",
+                  "impl": null
                 }
               ],
               "types": [
@@ -1685,7 +1733,7 @@
               "path": "crates/talune-playback/src/lib.rs",
               "role": "Prepare, download, decrypt, cache, decode FLAC/AAC e fila de reprodução.",
               "status": "active",
-              "function_count": 5,
+              "function_count": 11,
               "functions": [
                 {
                   "name": "prepare",
@@ -1712,10 +1760,26 @@
                   "impl": null
                 },
                 {
+                  "name": "ensure_full_track",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 97,
+                  "signature": "fn ensure_full_track(info: &PlaybackInfo) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "legacy_token",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 108,
+                  "signature": "fn legacy_token(bts: &BtsManifest, allow_legacy: bool) -> Result<Option<&str>>",
+                  "impl": null
+                },
+                {
                   "name": "decode_cached",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 100,
+                  "line": 115,
                   "signature": "pub fn decode_cached(path: &PathBuf) -> Result<Decoded>",
                   "impl": null
                 },
@@ -1723,8 +1787,40 @@
                   "name": "decode",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 110,
+                  "line": 125,
                   "signature": "pub fn decode(path: &PathBuf) -> Result<Decoded>",
+                  "impl": null
+                },
+                {
+                  "name": "info",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 227,
+                  "signature": "fn info(presentation: Option<&str>) -> PlaybackInfo",
+                  "impl": null
+                },
+                {
+                  "name": "bts",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 240,
+                  "signature": "fn bts(key_id: Option<&str>) -> BtsManifest",
+                  "impl": null
+                },
+                {
+                  "name": "rejects_preview_presentation",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 252,
+                  "signature": "fn rejects_preview_presentation()",
+                  "impl": null
+                },
+                {
+                  "name": "encrypted_track_requires_legacy_mode",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 260,
+                  "signature": "fn encrypted_track_requires_legacy_mode()",
                   "impl": null
                 }
               ],
@@ -1901,7 +1997,7 @@
               "modules": []
             }
           ],
-          "function_count": 37
+          "function_count": 44
         },
         {
           "name": "talune-cli",
@@ -2135,7 +2231,7 @@
           "function_count": 20
         }
       ],
-      "function_count": 180
+      "function_count": 192
     },
     {
       "name": "talune-protocol",

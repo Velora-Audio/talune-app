@@ -156,11 +156,15 @@ Concluído:
 - BOM e mojibake corrigidos no decode;
 - menções a apps de terceiros removidas das specs públicas;
 - `PREVIEW` recusado e qualidade devolvida usada na chave de cache;
+- cache consultado antes de `playbackinfo`; faixa em cache não chama API;
+- faixa criptografada recusada antes do download quando legado está off;
 - MIME DASH exato e escape XML no parser;
 - rename de cache e token sem `remove_file` prévio;
-- callback OAuth com timeout, host resolvido e `state` antes do 200;
+- callback OAuth com timeout, loopback por endereço, `[::1]`, `localhost` em
+  `127.0.0.1` e `state` antes do 200;
 - `QueueState` sem nome de device;
 - `OLD_AES` opt-in (`prepare_legacy`/`TALUNE_LEGACY=1`);
+- 28 testes verdes no core;
 - `taluned-win.exe` release compilado;
 - `talune.exe` release compilado.
 
