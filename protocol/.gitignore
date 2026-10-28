@@ -1,0 +1,21 @@
+# target
+/target/
+**/target/
+
+# secrets
+.env
+.env.*
+tokens.json
+
+# editors
+.idea/
+.vscode/
+*.swp
+*.user
+
+# os
+.DS_Store
+Thumbs.db
+
+# logs
+*.log

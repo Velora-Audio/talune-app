@@ -1,0 +1,45 @@
+# Arquitetura do contrato
+
+## 1. Objetivo
+
+Permitir que o core evolua sem reescrever UI e que a UI evolua sem duplicar
+regra de negócio.
+
+## 2. Envelope
+
+```
+Hello    handshake e capabilities
+Request  id + method + params
+Response id + result | error
+Event    method + params
+```
+
+O servidor fala primeiro. O cliente responde com hello. Só depois requests são
+aceitos.
+
+## 3. Fronteiras
+
+| Transporte | Onde | Implementação |
+| --- | --- | --- |
+| IPC | Windows desktop | named pipe `\\.\pipe\talune` |
+| IPC | macOS e Linux | Unix socket |
+| FFI | iOS e Android | UniFFI |
+
+A semântica é a mesma. O transporte não muda o contrato.
+
+## 4. Responsabilidades
+
+- `talune-protocol`: tipos, schema, fixtures e regras de compatibilidade.
+- `talune-core`: implementa o contrato.
+- App: consome o contrato e implementa apenas o que é da plataforma.
+
+## 5. O que não cruza
+
+- Token, JWT e URL assinada.
+- Handle de janela, device de áudio e tipo de UI.
+- Stack trace. Erro tem código estável e mensagem curta.
+
+## 6. Evolução
+
+`major.minor`. Minor adiciona. Major quebra. Capabilities informam o que o
+servidor implementa. Cliente consulta e degrada.
