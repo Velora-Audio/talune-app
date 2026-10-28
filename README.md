@@ -69,3 +69,14 @@ Fase ativa: contrato, core e Windows.
 
 Apple, Android e Linux não estão em desenvolvimento. Os repos existem para
 fechar arquitetura, contrato e critérios de entrada.
+
+## Documentação
+
+- [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
+- `talune-core/docs/route.md`: estado real e próximo passo.
+- `talune-protocol/docs/README.md`: contrato.
+- `talune-design/docs/README.md`: design.
+
+## Licença
+
+Proprietária. Ver [LICENSE](LICENSE).
