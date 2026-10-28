@@ -58,17 +58,19 @@ cd talune-core
 
 ## Estado
 
-Fase ativa: contrato, core e Windows.
+Fase ativa: contrato, core, Windows e adapter Apple.
 
-- `talune-core`: código funcional, 22 testes.
-- `talune-protocol`: v0.1, 8 testes.
-- `talune-windows`: áudio validado pelo CLI; UI e engine no repo ainda pendentes.
-- `talune-apple`: só docs. Nenhum código.
+- `talune-core`: funcional; auth, catálogo, biblioteca, fila, decode e CLI.
+- `talune-protocol`: contrato v1 com schema, fixtures e validação no CI.
+- `talune-windows`: engine `taluned-win` com WASAPI, controller e named pipe em
+  `engine/`; app WinUI 3 ainda não existe.
+- `talune-apple`: `talune-apple-native` com CoreAudio compilando em macOS; sem
+  app nem FFI.
 - `talune-android`: só docs. Nenhum Gradle, nenhum código.
 - Linux: roadmap, sem repo até a primeira fatia de áudio.
 
-Apple, Android e Linux não estão em desenvolvimento. Os repos existem para
-fechar arquitetura, contrato e critérios de entrada.
+Android e Linux não estão em desenvolvimento. A Apple tem apenas o adapter de
+áudio; os apps entram depois de FFI e pacote Swift.
 
 ## Documentação
 
