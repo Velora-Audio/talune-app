@@ -4,8 +4,9 @@ Atualizado em 2026-10-28.
 
 ## 1. Fase
 
-Contrato v1 definido, com schema, fixtures e testes. Fixtures validados contra
-o schema no CI.
+Contrato v1.1 definido, com schema, fixtures e testes. Fixtures validados contra
+o schema no CI. v1.1 adiciona eventos e códigos de device e payloads tipados,
+sem quebra.
 
 ## 2. Próximos passos
 

@@ -18,6 +18,11 @@ Erro é dado, não stack trace.
 | `not_found` | entidade inexistente | não |
 | `queue_empty` | comando de fila sem faixa | não |
 | `playback_failed` | falha de download, decode ou device | sim |
+| `device_disconnected` | device de saída desconectado e sem recuperação | sim |
+| `device_busy` | modo exclusivo recusado ou device ocupado por outro processo | sim, após o outro app liberar o device |
+| `device_not_found` | device inexistente | não |
+| `format_unsupported` | formato não suportado pelo device | não |
+| `decode_failed` | falha ao decodificar a faixa | não |
 | `rate_limited` | limite do serviço | sim, com backoff |
 | `internal` | falha inesperada | sim |
 

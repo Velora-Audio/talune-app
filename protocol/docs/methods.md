@@ -12,7 +12,7 @@
 | Método | Params | Resultado |
 | --- | --- | --- |
 | `ping` | — | `pong` |
-| `status` | — | snapshot do player |
+| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1) |
 | `search` | `query`, `limit` | resultados |
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | metadados |
@@ -37,11 +37,22 @@
 | Evento | Quando |
 | --- | --- |
 | `playback.state` | play, pause, stop, fim |
-| `track.started` | nova faixa com formato e device |
+| `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |
 | `queue.changed` | fila alterada |
 | `device.changed` | device alterado |
+| `device.lost` | device desconectado durante a reprodução (v1.1) |
+| `device.recovered` | device reaberto após queda, com `mode` (v1.1) |
+| `output.fallback` | modo exclusivo recusado; saída passa para `shared` (v1.1) |
 | `error` | falha recuperável |
 
 Eventos são enviados sem `subscribe` na v1.
+
+Payloads são structs tipadas no módulo `payloads` do crate. `Event::with_payload`
+serializa e `Event::payload::<T>()` lê; payload incompatível devolve
+`invalid_message`. `track.started` sem `device_id` e `mode` (v1.0) continua
+válido.
+
+Estado, modo e repeat são strings constantes (`playback_states`,
+`output_modes`, `repeat_modes`), não enums fechados.

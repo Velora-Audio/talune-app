@@ -10,6 +10,13 @@ Data: 2026-10-28.
 - Testes de roundtrip, compatibilidade, campo desconhecido e resposta.
 - Fixtures validados contra o JSON Schema no CI.
 - CI em Ubuntu e Windows.
+- Protocolo v1.1 (`PROTOCOL_MINOR` = 1), aditivo.
+- Payloads tipados no módulo `payloads`, com `Event::with_payload` e `Event::payload`.
+- Eventos `output.fallback`, `device.lost` e `device.recovered`.
+- Códigos `device_disconnected`, `device_busy`, `device_not_found`, `format_unsupported` e `decode_failed`.
+- Fixtures de track.started, output.fallback, device.lost, device.recovered e response de erro de device.
+- Schema valida `params` de track.started e dos três eventos novos.
+- 15 testes de contrato.
 
 ## Não feito
 

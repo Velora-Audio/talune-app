@@ -12,6 +12,14 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 - Constantes e documentação de `exclusive.set`, `cache.stats`, `cache.prune` e
   `cache.clear`.
 - Parâmetros de `play`: `autoplay`, `exclusive`, `start_seconds` e `max_seconds`.
+- `PROTOCOL_MINOR` 1 (v1.1), aditivo.
+- Payloads tipados no módulo `payloads`, com `Event::with_payload` e `Event::payload`.
+- Constantes `playback_states`, `output_modes` e `repeat_modes`.
+- Eventos `output.fallback`, `device.lost` e `device.recovered`.
+- Códigos de erro `device_disconnected`, `device_busy`, `device_not_found`, `format_unsupported` e `decode_failed`.
+- Campos opcionais `device_id` e `mode` em `track.started`; `device_id`, `mode` e `fallback_reason` em `status`.
+- Fixtures de `track.started`, `output.fallback`, `device.lost`, `device.recovered` e resposta de erro de device.
+- Schema valida `params` de `track.started`, `output.fallback`, `device.lost` e `device.recovered`.
 
 ### Fixed
 
