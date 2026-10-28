@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "color": {
+    "background": "#000000",
+    "surface": "#18181B",
+    "surfaceRaised": "#242429",
+    "surfaceOverlay": "#303036",
+    "textPrimary": "#FFFFFF",
+    "textSecondary": "#AFAFB6",
+    "textMuted": "#787887",
+    "border": "#FFFFFF14",
+    "accent": "#33FFEE",
+    "accentBright": "#99FFF7",
+    "accentPressed": "#3D8F88",
+    "focus": "#33FFEE",
+    "danger": "#FF5A5F",
+    "glass": "#66EBEBFF",
+    "qualityLossless": "#33FFEE",
+    "qualityHiRes": "#F59E0B",
+    "qualityMaster": "#FFD432",
+    "qualityLow": "#787887"
+  },
+  "type": {
+    "displayFont": "Nationale",
+    "bodyFont": "Nationale",
+    "fallback": "Inter, Segoe UI Variable, SF Pro Text, Roboto",
+    "sizeDisplay": 48,
+    "sizeTitle": 32,
+    "sizeHeading": 24,
+    "sizeBody": 16,
+    "sizeCaption": 12,
+    "weightRegular": 400,
+    "weightMedium": 500,
+    "weightBold": 700,
+    "trackingLabel": "0.12em",
+    "lineHeightBody": 1.4,
+    "lineHeightDisplay": 1.1
+  },
+  "space": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "xxl": 32,
+    "xxxl": 48,
+    "page": 20,
+    "gap": 40
+  },
+  "radius": {
+    "art": 4,
+    "sm": 4,
+    "md": 8,
+    "lg": 12,
+    "pill": 999
+  },
+  "motion": {
+    "fast": 150,
+    "base": 200,
+    "slow": 300,
+    "cover": 300,
+    "tint": 450,
+    "backdrop": 800,
+    "easingStandard": "cubic-bezier(0.2, 0, 0, 1)",
+    "easingExit": "cubic-bezier(0.4, 0, 1, 1)"
+  }
+}

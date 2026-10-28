@@ -1,0 +1,41 @@
+# Talune Design
+
+Fonte única de tokens, tipografia, cor, movimento e assets do Talune.
+
+## Estado
+
+Tokens iniciais definidos. Nenhum gerador nem componente implementado.
+
+## Estrutura
+
+```
+tokens/      JSON canônico
+assets/      ícones, logos e splash
+generators/  geração para XAML, Swift e Compose
+docs/        princípios, tokens e acessibilidade
+```
+
+## Uso
+
+Cada app gera seus artefatos a partir de `tokens/talune.tokens.json`:
+
+- Windows: `ResourceDictionary` XAML.
+- Apple: Swift `Color`/`Font` extensions.
+- Android: Compose theme.
+
+Nenhum app declara cor literal.
+
+## Documentação
+
+- [Arquitetura](docs/architecture.md)
+- [Tokens](docs/tokens.md)
+- [Cor](docs/color.md)
+- [Tipografia](docs/typography.md)
+- [Movimento](docs/motion.md)
+- [Acessibilidade](docs/accessibility.md)
+- [Componentes](docs/specs/components.md)
+- [ADR 0001](docs/adr/0001-tokens-source.md)
+
+## Licença
+
+Proprietária. Ver [LICENSE](LICENSE).
