@@ -44,6 +44,14 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+## Documentação
+
+- [Índice](docs/README.md)
+- [Arquitetura](docs/architecture.md)
+- [Rota](docs/route.md)
+- [Versionamento](docs/versioning.md)
+- [AGENTS.md](AGENTS.md)
+
 ## Licença
 
 Proprietária. Ver [LICENSE](LICENSE).
