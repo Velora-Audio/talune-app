@@ -5,8 +5,9 @@ Guia para agentes de IA e humanos que abrem `D:\Velora Audio` no Zed.
 ## 1. Como esta pasta funciona
 
 A raiz é um repositório meta (`velora-audio`). Ele versiona apenas `AGENTS.md`,
-`README.md`, `.editorconfig`, `.agents` e `skills-lock.json`. Os repositórios de
-produto ficam dentro dela e são ignorados pelo Git da raiz.
+`README.md`, `.editorconfig`, `.agents`, `skills-lock.json` e
+`project-map.json`. Os repositórios de produto ficam dentro dela e são
+ignorados pelo Git da raiz.
 
 `C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
 para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
@@ -104,7 +105,7 @@ cargo test
 
 - Um commit por repo, não um commit para a raiz inteira.
 - A raiz versiona apenas o meta: `AGENTS.md`, `README.md`, `.editorconfig`,
-  `.agents` e `skills-lock.json`.
+  `.agents`, `skills-lock.json` e `project-map.json`.
 - Tag `vX.Y.Z` por repo.
 - Bump de contrato: tag no protocolo, depois no core, depois nos apps.
 - Nunca reescreva tag publicada.
@@ -120,3 +121,31 @@ Antes de finalizar:
 4. Nenhuma menção a tema privado.
 5. `skills-lock.json` batendo com `.agents/skills`.
 6. `CHANGELOG.md` e `docs/status.md` atualizados quando o comportamento muda.
+
+## 9. Shell
+
+Windows tem Coreutils for Windows (`winget install Microsoft.Coreutils`). Use
+os comandos Unix nativos no PowerShell: `ls`, `cat`, `grep`, `find`, `xargs`,
+`sort`, `tee`, `head`, `tail`, `wc`. Não traduza para `Get-ChildItem`,
+`Select-String` ou cmdlets equivalentes.
+
+Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
+alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
+`dir`, `more`, `expand`, `kill`, `timeout` e `whoami` não são fornecidos.
+
+## 10. Mapa de funções
+
+[`project-map.json`](project-map.json) é a fonte de verdade de responsabilidades
+por repo, pacote, arquivo, símbolo e camada.
+
+Antes de criar ou mover uma função:
+
+1. Procure a capability em `routing`.
+2. Confirme o dono em `repos[].packages[].files[].functions`.
+3. Se a capability não existir, decida a camada e atualize o JSON no mesmo
+   commit.
+4. Se o código divergir do mapa, corrija o código ou o mapa antes de concluir.
+
+Regra de corte: UI, janela, device, permissão de sistema e ciclo de vida de app
+não entram no core. Catálogo, auth, fila e decode não entram no app. Contrato
+não carrega regra de negócio, áudio ou UI.
