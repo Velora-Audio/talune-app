@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-10-28T09:13:33+00:00",
+  "generated_at": "2026-10-28T09:55:15+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -37,6 +37,45 @@
         "catalog"
       ],
       "not_product": true
+    }
+  ],
+  "platform_engines": [
+    {
+      "platform": "windows",
+      "crate": "talune-windows-engine",
+      "binary": "taluned-win",
+      "path": "talune-windows/engine",
+      "status": "active",
+      "transport": "named pipe \\\\.\\pipe\\talune",
+      "daemon": true
+    },
+    {
+      "platform": "macos",
+      "crate": "talune-apple-native",
+      "binary": "taluned-macos",
+      "path": "talune-apple/native",
+      "status": "migration",
+      "transport": "UniFFI",
+      "daemon": false
+    },
+    {
+      "platform": "ios",
+      "crate": "talune-apple-native",
+      "binary": null,
+      "path": "talune-apple/ios",
+      "status": "planned",
+      "transport": "UniFFI",
+      "daemon": false
+    },
+    {
+      "platform": "android",
+      "crate": "talune-android-playback",
+      "binary": null,
+      "path": "talune-android/android/playback",
+      "status": "planned",
+      "transport": "UniFFI",
+      "daemon": false,
+      "service": "TalunePlaybackService"
     }
   ],
   "repos": [
@@ -1439,16 +1478,16 @@
             "decode_flac",
             "decode_aac_lc",
             "dash_segments",
-            "queue",
-            "player_controller",
-            "wasapi_migration",
-            "coreaudio_migration"
+            "queue"
           ],
           "does_not_own": [
             "catalog",
             "auth",
             "ui",
-            "packaging"
+            "packaging",
+            "wasapi",
+            "coreaudio",
+            "player_controller"
           ],
           "status": "active",
           "cargo": {
@@ -1646,21 +1685,13 @@
               "path": "crates/talune-playback/src/lib.rs",
               "role": "Prepare, download, decrypt, cache, decode FLAC/AAC e fila de reprodução.",
               "status": "active",
-              "function_count": 10,
+              "function_count": 3,
               "functions": [
-                {
-                  "name": "Default::default",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 60,
-                  "signature": "fn default() -> Self",
-                  "impl": "Default"
-                },
                 {
                   "name": "prepare",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 70,
+                  "line": 19,
                   "signature": "pub async fn prepare(client: &V1Client, track_id: i64, quality: &str) -> Result<PathBuf>",
                   "impl": null
                 },
@@ -1668,7 +1699,7 @@
                   "name": "decode_cached",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 125,
+                  "line": 74,
                   "signature": "pub fn decode_cached(path: &PathBuf) -> Result<Decoded>",
                   "impl": null
                 },
@@ -1676,56 +1707,8 @@
                   "name": "decode",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 135,
+                  "line": 84,
                   "signature": "pub fn decode(path: &PathBuf) -> Result<Decoded>",
-                  "impl": null
-                },
-                {
-                  "name": "spawn_track",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 233,
-                  "signature": "fn spawn_track(client: V1Client, track_id: i64, quality: String) -> JoinHandle<Result<Decoded>>",
-                  "impl": null
-                },
-                {
-                  "name": "play_queue",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 243,
-                  "signature": "pub async fn play_queue( client: &V1Client, tracks: &[i64], quality: &str, options: PlayOptions, ) -> Result<PlayReport>",
-                  "impl": null
-                },
-                {
-                  "name": "list_devices",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 356,
-                  "signature": "pub fn list_devices() -> Result<Vec<DeviceInfo>>",
-                  "impl": null
-                },
-                {
-                  "name": "list_devices",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 361,
-                  "signature": "pub fn list_devices() -> Result<Vec<DeviceInfo>>",
-                  "impl": null
-                },
-                {
-                  "name": "play_queue",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 373,
-                  "signature": "pub async fn play_queue( _client: &V1Client, _tracks: &[i64], _quality: &str, _options: PlayOptions, ) -> Result<PlayReport>",
-                  "impl": null
-                },
-                {
-                  "name": "list_devices",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 385,
-                  "signature": "pub fn list_devices() -> Result<Vec<DeviceInfo>>",
                   "impl": null
                 }
               ],
@@ -1733,558 +1716,24 @@
                 {
                   "name": "Decoded",
                   "kind": "struct",
-                  "line": 25,
+                  "line": 11,
                   "signature": "pub struct Decoded"
-                },
-                {
-                  "name": "DeviceInfo",
-                  "kind": "struct",
-                  "line": 34,
-                  "signature": "pub struct DeviceInfo"
-                },
-                {
-                  "name": "PlayedTrack",
-                  "kind": "struct",
-                  "line": 41,
-                  "signature": "pub struct PlayedTrack"
-                },
-                {
-                  "name": "PlayReport",
-                  "kind": "struct",
-                  "line": 48,
-                  "signature": "pub struct PlayReport"
-                },
-                {
-                  "name": "PlayOptions",
-                  "kind": "struct",
-                  "line": 52,
-                  "signature": "pub struct PlayOptions"
                 }
               ],
               "modules": [
                 {
                   "name": "cache",
-                  "line": 9
+                  "line": 7
                 },
                 {
                   "name": "dash",
-                  "line": 10
+                  "line": 8
                 },
                 {
                   "name": "queue",
-                  "line": 11
-                },
-                {
-                  "name": "mac",
-                  "line": 14
-                },
-                {
-                  "name": "player",
-                  "line": 16
-                },
-                {
-                  "name": "win",
-                  "line": 18
+                  "line": 9
                 }
               ]
-            },
-            {
-              "path": "crates/talune-playback/src/mac.rs",
-              "role": "Saída CoreAudio inicial; em migração para talune-apple.",
-              "status": "active",
-              "function_count": 7,
-              "functions": [
-                {
-                  "name": "Output::open",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 41,
-                  "signature": "pub fn open(decoded: &Decoded, device_name: Option<&str>) -> Result<Self>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::format",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 154,
-                  "signature": "pub fn format(&self) -> (u32, u16, u16)",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::device_name",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 158,
-                  "signature": "pub fn device_name(&self) -> &str",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::write_all",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 162,
-                  "signature": "pub fn write_all( &mut self, pcm: &[u8], start_frame: usize, max_frames: Option<usize>, ) -> Result<usize>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::drain",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 230,
-                  "signature": "pub fn drain(&mut self)",
-                  "impl": "Output"
-                },
-                {
-                  "name": "list_devices",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 239,
-                  "signature": "pub fn list_devices() -> Result<Vec<String>>",
-                  "impl": null
-                },
-                {
-                  "name": "get_device_id",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 250,
-                  "signature": "fn get_device_id(name: &str) -> Result<u32>",
-                  "impl": null
-                }
-              ],
-              "types": [
-                {
-                  "name": "Output",
-                  "kind": "struct",
-                  "line": 26,
-                  "signature": "pub struct Output"
-                }
-              ],
-              "modules": []
-            },
-            {
-              "path": "crates/talune-playback/src/player.rs",
-              "role": "Controller de playback, comandos, snapshot e eventos; em migração.",
-              "status": "active",
-              "function_count": 48,
-              "functions": [
-                {
-                  "name": "Default::default",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 68,
-                  "signature": "fn default() -> Self",
-                  "impl": "Default"
-                },
-                {
-                  "name": "Player::new",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 129,
-                  "signature": "pub fn new(client: V1Client) -> Result<Self>",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::subscribe",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 146,
-                  "signature": "pub fn subscribe(&self) -> broadcast::Receiver<Event>",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::play",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 150,
-                  "signature": "pub fn play( &self, tracks: Vec<i64>, quality: String, device: Option<String>, autoplay: bool, exclusive: bool, )",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::pause",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 167,
-                  "signature": "pub fn pause(&self)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::resume",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 171,
-                  "signature": "pub fn resume(&self)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::stop",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 175,
-                  "signature": "pub fn stop(&self)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::seek",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 179,
-                  "signature": "pub fn seek(&self, seconds: f64)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::next",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 183,
-                  "signature": "pub fn next(&self)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::jump",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 187,
-                  "signature": "pub fn jump(&self, index: usize)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::append",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 191,
-                  "signature": "pub fn append(&self, tracks: Vec<i64>)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::set_repeat",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 195,
-                  "signature": "pub fn set_repeat(&self, repeat: Repeat)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::set_shuffle",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 199,
-                  "signature": "pub fn set_shuffle(&self, seed: u32)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::set_volume",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 203,
-                  "signature": "pub fn set_volume(&self, volume: f32)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::set_device",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 207,
-                  "signature": "pub fn set_device(&self, device: Option<String>)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::set_exclusive",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 211,
-                  "signature": "pub fn set_exclusive(&self, exclusive: bool)",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::snapshot",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 215,
-                  "signature": "pub fn snapshot(&self) -> Snapshot",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Player::take_finished",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 222,
-                  "signature": "pub fn take_finished(&self) -> Vec<PlayedTrack>",
-                  "impl": "Player"
-                },
-                {
-                  "name": "Drop::drop",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 229,
-                  "signature": "fn drop(&mut self)",
-                  "impl": "Drop"
-                },
-                {
-                  "name": "engine",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 265,
-                  "signature": "fn engine( client: V1Client, rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, events: broadcast::Sender<Event>, )",
-                  "impl": null
-                },
-                {
-                  "name": "Engine::handle",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 334,
-                  "signature": "fn handle(&mut self, command: Command) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::pump",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 451,
-                  "signature": "fn pump(&mut self, rx: &Receiver<Command>) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::start_track",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 545,
-                  "signature": "fn start_track(&mut self, index: usize) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::fetch_decoded",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 550,
-                  "signature": "fn fetch_decoded(&mut self, index: usize) -> Result<Decoded>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::open_output",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 575,
-                  "signature": "fn open_output(&self, decoded: &Decoded) -> Result<Output>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::apply_output",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 591,
-                  "signature": "fn apply_output(&mut self, output: Output, format: (u32, u16, u16), valid_bits: u16)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::open_decoded",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 598,
-                  "signature": "fn open_decoded(&mut self, decoded: &Decoded) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::open_current_output",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 605,
-                  "signature": "fn open_current_output(&mut self) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::prime_output",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 618,
-                  "signature": "fn prime_output(&mut self) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::reopen_current",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 639,
-                  "signature": "fn reopen_current(&mut self) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::activate",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 659,
-                  "signature": "fn activate(&mut self, index: usize, decoded: Decoded, start_frame: usize) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::shuffle_tail",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 708,
-                  "signature": "fn shuffle_tail(&mut self, seed: u32)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::take_ready_next",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 725,
-                  "signature": "fn take_ready_next(&mut self) -> Option<(usize, Decoded)>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::spawn_prefetch",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 744,
-                  "signature": "fn spawn_prefetch(&mut self)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::seek",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 760,
-                  "signature": "fn seek(&mut self, seconds: f64) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::reopen_output",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 778,
-                  "signature": "fn reopen_output(&mut self) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::advance",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 795,
-                  "signature": "fn advance(&mut self) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::autoplay_more",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 830,
-                  "signature": "fn autoplay_more(&mut self) -> Result<()>",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::record_current",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 859,
-                  "signature": "fn record_current(&mut self)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::stop_output",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 873,
-                  "signature": "fn stop_output(&mut self)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::shutdown",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 880,
-                  "signature": "fn shutdown(&mut self)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::fail",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 886,
-                  "signature": "fn fail(&mut self, error: anyhow::Error)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::emit",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 894,
-                  "signature": "fn emit(&self, event: Event)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::position_ms",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 898,
-                  "signature": "fn position_ms(&self) -> u64",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::duration_ms",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 913,
-                  "signature": "fn duration_ms(&self) -> u64",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "Engine::publish",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 922,
-                  "signature": "fn publish(&self)",
-                  "impl": "Engine"
-                },
-                {
-                  "name": "apply_volume",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 959,
-                  "signature": "fn apply_volume(data: &mut [u8], bits: u16, volume: f32)",
-                  "impl": null
-                },
-                {
-                  "name": "publish",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 979,
-                  "signature": "fn publish(shared: &Arc<Mutex<Snapshot>>, snapshot: &Snapshot)",
-                  "impl": null
-                }
-              ],
-              "types": [
-                {
-                  "name": "Status",
-                  "kind": "enum",
-                  "line": 11,
-                  "signature": "pub enum Status"
-                },
-                {
-                  "name": "Event",
-                  "kind": "enum",
-                  "line": 19,
-                  "signature": "pub enum Event"
-                },
-                {
-                  "name": "Snapshot",
-                  "kind": "struct",
-                  "line": 48,
-                  "signature": "pub struct Snapshot"
-                },
-                {
-                  "name": "Repeat",
-                  "kind": "enum",
-                  "line": 91,
-                  "signature": "pub enum Repeat"
-                },
-                {
-                  "name": "Player",
-                  "kind": "struct",
-                  "line": 98,
-                  "signature": "pub struct Player"
-                }
-              ],
-              "modules": []
             },
             {
               "path": "crates/talune-playback/src/queue.rs",
@@ -2384,223 +1833,6 @@
               "modules": []
             },
             {
-              "path": "crates/talune-playback/src/win.rs",
-              "role": "Saída WASAPI shared/exclusive, device e bit-perfect; em migração.",
-              "status": "active",
-              "function_count": 25,
-              "functions": [
-                {
-                  "name": "Output::open",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 25,
-                  "signature": "pub fn open(decoded: &Decoded, device: Option<&str>, exclusive: bool) -> Result<Self>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::from_client",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 129,
-                  "signature": "fn from_client( client: AudioClient, format: WaveFormat, exclusive: bool, with_event: bool, device_id: String, device_name: String, ) -> Result<Self>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::format",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 177,
-                  "signature": "pub fn format(&self) -> (u32, u16, u16)",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::valid_bits",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 181,
-                  "signature": "pub fn valid_bits(&self) -> u16",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::is_exclusive",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 185,
-                  "signature": "pub fn is_exclusive(&self) -> bool",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::device_id",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 189,
-                  "signature": "pub fn device_id(&self) -> &str",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::device_name",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 193,
-                  "signature": "pub fn device_name(&self) -> &str",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::underruns",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 197,
-                  "signature": "pub fn underruns(&self) -> u32",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::start",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 201,
-                  "signature": "pub fn start(&mut self) -> Result<()>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::write_all",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 212,
-                  "signature": "pub fn write_all( &mut self, pcm: &[u8], start_frame: usize, max_frames: Option<usize>, ) -> Result<usize>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::available_frames",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 250,
-                  "signature": "pub fn available_frames(&self) -> Result<usize>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::current_padding",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 257,
-                  "signature": "pub fn current_padding(&self) -> usize",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::wait",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 264,
-                  "signature": "pub fn wait(&self, milliseconds: u32)",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::stop",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 274,
-                  "signature": "pub fn stop(&mut self)",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::blockalign",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 281,
-                  "signature": "pub fn blockalign(&self) -> usize",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::buffer_frames",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 285,
-                  "signature": "pub fn buffer_frames(&self) -> usize",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::write_buffer",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 289,
-                  "signature": "pub fn write_buffer(&mut self, data: &[u8], frames: usize) -> Result<()>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::write_from",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 295,
-                  "signature": "pub fn write_from( &mut self, pcm: &[u8], frame: usize, end: usize, available: usize, ) -> Result<usize>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::write_chunk",
-                  "kind": "method",
-                  "visibility": "private",
-                  "line": 305,
-                  "signature": "fn write_chunk( &mut self, pcm: &[u8], frame: usize, end: usize, available: usize, ) -> Result<usize>",
-                  "impl": "Output"
-                },
-                {
-                  "name": "Output::drain",
-                  "kind": "method",
-                  "visibility": "public",
-                  "line": 326,
-                  "signature": "pub fn drain(&mut self)",
-                  "impl": "Output"
-                },
-                {
-                  "name": "resolve_device",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 338,
-                  "signature": "fn resolve_device(enumerator: &DeviceEnumerator, selector: Option<&str>) -> Result<(Device, bool)>",
-                  "impl": null
-                },
-                {
-                  "name": "matches_exactly",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 355,
-                  "signature": "fn matches_exactly(format: &WaveFormat, decoded: &Decoded) -> bool",
-                  "impl": null
-                },
-                {
-                  "name": "list_devices",
-                  "kind": "function",
-                  "visibility": "public",
-                  "line": 363,
-                  "signature": "pub fn list_devices() -> Result<Vec<DeviceInfo>>",
-                  "impl": null
-                },
-                {
-                  "name": "decoded",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 400,
-                  "signature": "fn decoded(sample_rate: u32, channels: u16, bits: u16, valid_bits: u16) -> Decoded",
-                  "impl": null
-                },
-                {
-                  "name": "exact_format_requires_int_and_matching_depth",
-                  "kind": "test",
-                  "visibility": "private",
-                  "line": 411,
-                  "signature": "fn exact_format_requires_int_and_matching_depth()",
-                  "impl": null
-                }
-              ],
-              "types": [
-                {
-                  "name": "Output",
-                  "kind": "struct",
-                  "line": 6,
-                  "signature": "pub struct Output"
-                }
-              ],
-              "modules": []
-            },
-            {
               "path": "crates/talune-playback/examples/decode_bench.rs",
               "role": "Benchmark de decode com hash PCM.",
               "status": "active",
@@ -2653,7 +1885,7 @@
               "modules": []
             }
           ],
-          "function_count": 122
+          "function_count": 35
         },
         {
           "name": "talune-cli",
@@ -2731,7 +1963,7 @@
                   "name": "daemon_request",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1021,
+                  "line": 837,
                   "signature": "async fn daemon_request(method: &str, params: serde_json::Value) -> Result<serde_json::Value>",
                   "impl": null
                 },
@@ -2739,15 +1971,23 @@
                   "name": "daemon_request",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1092,
+                  "line": 908,
                   "signature": "async fn daemon_request(_method: &str, _params: serde_json::Value) -> Result<serde_json::Value>",
+                  "impl": null
+                },
+                {
+                  "name": "daemon_play",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 912,
+                  "signature": "async fn daemon_play( tracks: &[i64], quality: &str, device: Option<String>, exclusive: bool, start_seconds: f64, ) -> Result<()>",
                   "impl": null
                 },
                 {
                   "name": "format_bytes",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1096,
+                  "line": 931,
                   "signature": "fn format_bytes(bytes: u64) -> String",
                   "impl": null
                 },
@@ -2755,23 +1995,15 @@
                   "name": "format_secs",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1111,
+                  "line": 946,
                   "signature": "fn format_secs(value: Option<u64>) -> String",
-                  "impl": null
-                },
-                {
-                  "name": "record_report",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 1117,
-                  "signature": "fn record_report( library: &talune_library::Library, report: &talune_playback::PlayReport, source: &str, )",
                   "impl": null
                 },
                 {
                   "name": "random_seed",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1129,
+                  "line": 952,
                   "signature": "fn random_seed() -> u32",
                   "impl": null
                 },
@@ -2779,7 +2011,7 @@
                   "name": "pick",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1136,
+                  "line": 959,
                   "signature": "fn pick<T: Clone>(items: &[T], seed: u32) -> Result<T>",
                   "impl": null
                 },
@@ -2787,7 +2019,7 @@
                   "name": "page_items",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1144,
+                  "line": 967,
                   "signature": "fn page_items(page: &serde_json::Value) -> (Vec<serde_json::Value>, u64)",
                   "impl": null
                 },
@@ -2795,7 +2027,7 @@
                   "name": "album_track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1157,
+                  "line": 980,
                   "signature": "async fn album_track_ids(client: &V1Client, album_id: i64) -> Result<Vec<i64>>",
                   "impl": null
                 },
@@ -2803,7 +2035,7 @@
                   "name": "artist_track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1176,
+                  "line": 999,
                   "signature": "async fn artist_track_ids(client: &V1Client, artist_id: i64) -> Result<Vec<i64>>",
                   "impl": null
                 },
@@ -2811,7 +2043,7 @@
                   "name": "playlist_track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1195,
+                  "line": 1018,
                   "signature": "async fn playlist_track_ids(client: &V1Client, uuid: &str) -> Result<Vec<i64>>",
                   "impl": null
                 },
@@ -2819,7 +2051,7 @@
                   "name": "print_search",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1214,
+                  "line": 1037,
                   "signature": "fn print_search(results: &talune_api::SearchResults)",
                   "impl": null
                 },
@@ -2827,7 +2059,7 @@
                   "name": "print_suggestion",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1231,
+                  "line": 1054,
                   "signature": "fn print_suggestion(suggestion: &talune_api::Suggestion)",
                   "impl": null
                 },
@@ -2835,7 +2067,7 @@
                   "name": "print_section",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1250,
+                  "line": 1073,
                   "signature": "fn print_section(name: &str, entries: &[talune_api::SearchEntry], total: u64)",
                   "impl": null
                 },
@@ -2843,7 +2075,7 @@
                   "name": "print_track",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1268,
+                  "line": 1091,
                   "signature": "fn print_track(json: &serde_json::Value)",
                   "impl": null
                 },
@@ -2851,7 +2083,7 @@
                   "name": "print_playback",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1299,
+                  "line": 1122,
                   "signature": "fn print_playback(info: &talune_api::PlaybackInfo) -> Result<()>",
                   "impl": null
                 },
@@ -2859,7 +2091,7 @@
                   "name": "print_v2_search",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1344,
+                  "line": 1167,
                   "signature": "fn print_v2_search(json: &serde_json::Value)",
                   "impl": null
                 },
@@ -2867,7 +2099,7 @@
                   "name": "print_v2_manifest",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1388,
+                  "line": 1211,
                   "signature": "fn print_v2_manifest(manifest: &talune_api::v2::ManifestDocument) -> Result<()>",
                   "impl": null
                 },
@@ -2875,7 +2107,7 @@
                   "name": "probe",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1418,
+                  "line": 1241,
                   "signature": "async fn probe(url: &str) -> Result<()>",
                   "impl": null
                 }
@@ -2885,126 +2117,9 @@
             }
           ],
           "function_count": 20
-        },
-        {
-          "name": "taluned",
-          "path": "crates/taluned",
-          "kind": "binary",
-          "role": "Daemon Windows em named pipe; em migração para o engine Windows.",
-          "owns": [
-            "ipc_dispatch",
-            "daemon_lifecycle"
-          ],
-          "does_not_own": [
-            "ui",
-            "catalog_rules",
-            "audio_device_target"
-          ],
-          "status": "migration",
-          "methods": [
-            "status",
-            "play",
-            "pause",
-            "resume",
-            "stop",
-            "next",
-            "seek",
-            "search",
-            "suggest",
-            "lyrics",
-            "devices.list",
-            "device.select",
-            "exclusive.set",
-            "library.stats",
-            "cache.stats",
-            "cache.prune",
-            "cache.clear",
-            "ping"
-          ],
-          "cargo": {
-            "name": "taluned",
-            "version": {
-              "workspace": true
-            },
-            "edition": {
-              "workspace": true
-            },
-            "license": {
-              "workspace": true
-            }
-          },
-          "files": [
-            {
-              "path": "crates/taluned/src/main.rs",
-              "role": "Daemon Windows em named pipe; em migração para talune-windows.",
-              "status": "active",
-              "function_count": 7,
-              "functions": [
-                {
-                  "name": "main",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 47,
-                  "signature": "async fn main() -> Result<()>",
-                  "impl": null
-                },
-                {
-                  "name": "main",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 81,
-                  "signature": "async fn main() -> Result<()>",
-                  "impl": null
-                },
-                {
-                  "name": "handle",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 88,
-                  "signature": "async fn handle(pipe: NamedPipeServer, daemon: Arc<Daemon>) -> Result<()>",
-                  "impl": null
-                },
-                {
-                  "name": "send_line",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 187,
-                  "signature": "async fn send_line(writer: &Writer, value: &Value) -> Result<()>",
-                  "impl": null
-                },
-                {
-                  "name": "dispatch",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 198,
-                  "signature": "async fn dispatch(daemon: &Daemon, method: &str, params: &Value) -> Result<Value>",
-                  "impl": null
-                },
-                {
-                  "name": "snapshot_json",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 325,
-                  "signature": "fn snapshot_json(snapshot: &Snapshot) -> Value",
-                  "impl": null
-                },
-                {
-                  "name": "event_json",
-                  "kind": "function",
-                  "visibility": "private",
-                  "line": 351,
-                  "signature": "fn event_json(event: &Event) -> Value",
-                  "impl": null
-                }
-              ],
-              "types": [],
-              "modules": []
-            }
-          ],
-          "function_count": 7
         }
       ],
-      "function_count": 272
+      "function_count": 178
     },
     {
       "name": "talune-protocol",
@@ -3662,23 +2777,770 @@
         {
           "name": "engine",
           "path": "engine",
-          "kind": "planned_crate",
-          "role": "Engine Rust com core, WASAPI, named pipe e ciclo do player.",
+          "kind": "crate",
+          "role": "Engine Rust com core, WASAPI, named pipe, controller e ciclo do player.",
           "owns": [
             "wasapi_device",
             "exclusive_mode",
             "bit_perfect",
             "engine_lifecycle",
-            "ipc_server"
+            "ipc_server",
+            "player_controller"
           ],
           "does_not_own": [
             "ui",
             "catalog_rules",
             "auth_rules"
           ],
-          "status": "empty",
-          "files": [],
-          "function_count": 0
+          "status": "active",
+          "cargo": {
+            "name": "talune-windows-engine",
+            "version": "0.1.0",
+            "edition": "2021",
+            "license": "LicenseRef-Proprietary"
+          },
+          "files": [
+            {
+              "path": "engine/src/lib.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 0,
+              "functions": [],
+              "types": [
+                {
+                  "name": "DeviceInfo",
+                  "kind": "struct",
+                  "line": 8,
+                  "signature": "pub struct DeviceInfo"
+                },
+                {
+                  "name": "PlayedTrack",
+                  "kind": "struct",
+                  "line": 15,
+                  "signature": "pub struct PlayedTrack"
+                }
+              ],
+              "modules": [
+                {
+                  "name": "player",
+                  "line": 1
+                },
+                {
+                  "name": "win",
+                  "line": 2
+                }
+              ]
+            },
+            {
+              "path": "engine/src/main.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 7,
+              "functions": [
+                {
+                  "name": "main",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 47,
+                  "signature": "async fn main() -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "main",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 81,
+                  "signature": "async fn main() -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "handle",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 88,
+                  "signature": "async fn handle(pipe: NamedPipeServer, daemon: Arc<Daemon>) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "send_line",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 187,
+                  "signature": "async fn send_line(writer: &Writer, value: &Value) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "dispatch",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 198,
+                  "signature": "async fn dispatch(daemon: &Daemon, method: &str, params: &Value) -> Result<Value>",
+                  "impl": null
+                },
+                {
+                  "name": "snapshot_json",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 332,
+                  "signature": "fn snapshot_json(snapshot: &Snapshot) -> Value",
+                  "impl": null
+                },
+                {
+                  "name": "event_json",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 358,
+                  "signature": "fn event_json(event: &Event) -> Value",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            },
+            {
+              "path": "engine/src/player.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 48,
+              "functions": [
+                {
+                  "name": "Default::default",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 69,
+                  "signature": "fn default() -> Self",
+                  "impl": "Default"
+                },
+                {
+                  "name": "Player::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 130,
+                  "signature": "pub fn new(client: V1Client) -> Result<Self>",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::subscribe",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 147,
+                  "signature": "pub fn subscribe(&self) -> broadcast::Receiver<Event>",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::play",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 151,
+                  "signature": "pub fn play( &self, tracks: Vec<i64>, quality: String, device: Option<String>, autoplay: bool, exclusive: bool, )",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::pause",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 168,
+                  "signature": "pub fn pause(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::resume",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 172,
+                  "signature": "pub fn resume(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::stop",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 176,
+                  "signature": "pub fn stop(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::seek",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 180,
+                  "signature": "pub fn seek(&self, seconds: f64)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::next",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 184,
+                  "signature": "pub fn next(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::jump",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 188,
+                  "signature": "pub fn jump(&self, index: usize)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::append",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 192,
+                  "signature": "pub fn append(&self, tracks: Vec<i64>)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_repeat",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 196,
+                  "signature": "pub fn set_repeat(&self, repeat: Repeat)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_shuffle",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 200,
+                  "signature": "pub fn set_shuffle(&self, seed: u32)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_volume",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 204,
+                  "signature": "pub fn set_volume(&self, volume: f32)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_device",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 208,
+                  "signature": "pub fn set_device(&self, device: Option<String>)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_exclusive",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 212,
+                  "signature": "pub fn set_exclusive(&self, exclusive: bool)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::snapshot",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 216,
+                  "signature": "pub fn snapshot(&self) -> Snapshot",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::take_finished",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 223,
+                  "signature": "pub fn take_finished(&self) -> Vec<PlayedTrack>",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Drop::drop",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 230,
+                  "signature": "fn drop(&mut self)",
+                  "impl": "Drop"
+                },
+                {
+                  "name": "engine",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 266,
+                  "signature": "fn engine( client: V1Client, rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, events: broadcast::Sender<Event>, )",
+                  "impl": null
+                },
+                {
+                  "name": "Engine::handle",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 335,
+                  "signature": "fn handle(&mut self, command: Command) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::pump",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 452,
+                  "signature": "fn pump(&mut self, rx: &Receiver<Command>) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::start_track",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 546,
+                  "signature": "fn start_track(&mut self, index: usize) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::fetch_decoded",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 551,
+                  "signature": "fn fetch_decoded(&mut self, index: usize) -> Result<Decoded>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::open_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 576,
+                  "signature": "fn open_output(&self, decoded: &Decoded) -> Result<Output>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::apply_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 592,
+                  "signature": "fn apply_output(&mut self, output: Output, format: (u32, u16, u16), valid_bits: u16)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::open_decoded",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 599,
+                  "signature": "fn open_decoded(&mut self, decoded: &Decoded) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::open_current_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 606,
+                  "signature": "fn open_current_output(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::prime_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 619,
+                  "signature": "fn prime_output(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::reopen_current",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 640,
+                  "signature": "fn reopen_current(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::activate",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 660,
+                  "signature": "fn activate(&mut self, index: usize, decoded: Decoded, start_frame: usize) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::shuffle_tail",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 709,
+                  "signature": "fn shuffle_tail(&mut self, seed: u32)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::take_ready_next",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 726,
+                  "signature": "fn take_ready_next(&mut self) -> Option<(usize, Decoded)>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::spawn_prefetch",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 745,
+                  "signature": "fn spawn_prefetch(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::seek",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 761,
+                  "signature": "fn seek(&mut self, seconds: f64) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::reopen_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 779,
+                  "signature": "fn reopen_output(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::advance",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 796,
+                  "signature": "fn advance(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::autoplay_more",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 831,
+                  "signature": "fn autoplay_more(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::record_current",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 860,
+                  "signature": "fn record_current(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::stop_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 874,
+                  "signature": "fn stop_output(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::shutdown",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 881,
+                  "signature": "fn shutdown(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::fail",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 887,
+                  "signature": "fn fail(&mut self, error: anyhow::Error)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::emit",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 895,
+                  "signature": "fn emit(&self, event: Event)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::position_ms",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 899,
+                  "signature": "fn position_ms(&self) -> u64",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::duration_ms",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 914,
+                  "signature": "fn duration_ms(&self) -> u64",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::publish",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 923,
+                  "signature": "fn publish(&self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "apply_volume",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 960,
+                  "signature": "fn apply_volume(data: &mut [u8], bits: u16, volume: f32)",
+                  "impl": null
+                },
+                {
+                  "name": "publish",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 980,
+                  "signature": "fn publish(shared: &Arc<Mutex<Snapshot>>, snapshot: &Snapshot)",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Status",
+                  "kind": "enum",
+                  "line": 12,
+                  "signature": "pub enum Status"
+                },
+                {
+                  "name": "Event",
+                  "kind": "enum",
+                  "line": 20,
+                  "signature": "pub enum Event"
+                },
+                {
+                  "name": "Snapshot",
+                  "kind": "struct",
+                  "line": 49,
+                  "signature": "pub struct Snapshot"
+                },
+                {
+                  "name": "Repeat",
+                  "kind": "enum",
+                  "line": 92,
+                  "signature": "pub enum Repeat"
+                },
+                {
+                  "name": "Player",
+                  "kind": "struct",
+                  "line": 99,
+                  "signature": "pub struct Player"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "engine/src/win.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 25,
+              "functions": [
+                {
+                  "name": "Output::open",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 26,
+                  "signature": "pub fn open(decoded: &Decoded, device: Option<&str>, exclusive: bool) -> Result<Self>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::from_client",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 130,
+                  "signature": "fn from_client( client: AudioClient, format: WaveFormat, exclusive: bool, with_event: bool, device_id: String, device_name: String, ) -> Result<Self>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::format",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 178,
+                  "signature": "pub fn format(&self) -> (u32, u16, u16)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::valid_bits",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 182,
+                  "signature": "pub fn valid_bits(&self) -> u16",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::is_exclusive",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 186,
+                  "signature": "pub fn is_exclusive(&self) -> bool",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::device_id",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 190,
+                  "signature": "pub fn device_id(&self) -> &str",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::device_name",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 194,
+                  "signature": "pub fn device_name(&self) -> &str",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::underruns",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 198,
+                  "signature": "pub fn underruns(&self) -> u32",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::start",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 202,
+                  "signature": "pub fn start(&mut self) -> Result<()>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_all",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 213,
+                  "signature": "pub fn write_all( &mut self, pcm: &[u8], start_frame: usize, max_frames: Option<usize>, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::available_frames",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 251,
+                  "signature": "pub fn available_frames(&self) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::current_padding",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 258,
+                  "signature": "pub fn current_padding(&self) -> usize",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::wait",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 265,
+                  "signature": "pub fn wait(&self, milliseconds: u32)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::stop",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 275,
+                  "signature": "pub fn stop(&mut self)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::blockalign",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 282,
+                  "signature": "pub fn blockalign(&self) -> usize",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::buffer_frames",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 286,
+                  "signature": "pub fn buffer_frames(&self) -> usize",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_buffer",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 290,
+                  "signature": "pub fn write_buffer(&mut self, data: &[u8], frames: usize) -> Result<()>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_from",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 296,
+                  "signature": "pub fn write_from( &mut self, pcm: &[u8], frame: usize, end: usize, available: usize, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_chunk",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 306,
+                  "signature": "fn write_chunk( &mut self, pcm: &[u8], frame: usize, end: usize, available: usize, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::drain",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 327,
+                  "signature": "pub fn drain(&mut self)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "resolve_device",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 339,
+                  "signature": "fn resolve_device(enumerator: &DeviceEnumerator, selector: Option<&str>) -> Result<(Device, bool)>",
+                  "impl": null
+                },
+                {
+                  "name": "matches_exactly",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 356,
+                  "signature": "fn matches_exactly(format: &WaveFormat, decoded: &Decoded) -> bool",
+                  "impl": null
+                },
+                {
+                  "name": "list_devices",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 364,
+                  "signature": "pub fn list_devices() -> Result<Vec<DeviceInfo>>",
+                  "impl": null
+                },
+                {
+                  "name": "decoded",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 401,
+                  "signature": "fn decoded(sample_rate: u32, channels: u16, bits: u16, valid_bits: u16) -> Decoded",
+                  "impl": null
+                },
+                {
+                  "name": "exact_format_requires_int_and_matching_depth",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 412,
+                  "signature": "fn exact_format_requires_int_and_matching_depth()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Output",
+                  "kind": "struct",
+                  "line": 7,
+                  "signature": "pub struct Output"
+                }
+              ],
+              "modules": []
+            }
+          ],
+          "function_count": 80
         },
         {
           "name": "app",
@@ -3721,7 +3583,7 @@
           "function_count": 0
         }
       ],
-      "function_count": 0
+      "function_count": 80
     },
     {
       "name": "talune-apple",
@@ -3734,22 +3596,122 @@
         {
           "name": "native",
           "path": "native",
-          "kind": "planned_crate",
-          "role": "Adapter Rust: core, CoreAudio e UniFFI.",
+          "kind": "crate",
+          "role": "Adapter Rust: CoreAudio e futura FFI; CoreAudio ainda não validado.",
           "owns": [
             "coreaudio_device",
-            "hog_mode",
-            "ffi_bindings",
-            "playback_ticket"
+            "hog_mode"
           ],
           "does_not_own": [
             "swiftui",
             "avplayer",
-            "ui"
+            "ui",
+            "ffi_bindings"
           ],
-          "status": "empty",
-          "files": [],
-          "function_count": 0
+          "status": "migration",
+          "cargo": {
+            "name": "talune-apple-native",
+            "version": "0.1.0",
+            "edition": "2021",
+            "license": "LicenseRef-Proprietary"
+          },
+          "files": [
+            {
+              "path": "native/src/lib.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 0,
+              "functions": [],
+              "types": [
+                {
+                  "name": "DeviceInfo",
+                  "kind": "struct",
+                  "line": 5,
+                  "signature": "pub struct DeviceInfo"
+                }
+              ],
+              "modules": [
+                {
+                  "name": "coreaudio",
+                  "line": 2
+                }
+              ]
+            },
+            {
+              "path": "native/src/coreaudio.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 7,
+              "functions": [
+                {
+                  "name": "Output::open",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 41,
+                  "signature": "pub fn open(decoded: &Decoded, device_name: Option<&str>) -> Result<Self>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::format",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 154,
+                  "signature": "pub fn format(&self) -> (u32, u16, u16)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::device_name",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 158,
+                  "signature": "pub fn device_name(&self) -> &str",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_all",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 162,
+                  "signature": "pub fn write_all( &mut self, pcm: &[u8], start_frame: usize, max_frames: Option<usize>, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::drain",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 230,
+                  "signature": "pub fn drain(&mut self)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "list_devices",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 239,
+                  "signature": "pub fn list_devices() -> Result<Vec<String>>",
+                  "impl": null
+                },
+                {
+                  "name": "get_device_id",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 250,
+                  "signature": "fn get_device_id(name: &str) -> Result<u32>",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Output",
+                  "kind": "struct",
+                  "line": 26,
+                  "signature": "pub struct Output"
+                }
+              ],
+              "modules": []
+            }
+          ],
+          "function_count": 7
         },
         {
           "name": "shared",
@@ -3807,7 +3769,7 @@
           "function_count": 0
         }
       ],
-      "function_count": 0
+      "function_count": 7
     },
     {
       "name": "talune-android",
@@ -3875,18 +3837,27 @@
           "name": "android/playback",
           "path": "android/playback",
           "kind": "planned_gradle_lib",
-          "role": "Media3 e MediaSessionService.",
+          "role": "Media3, MediaSessionService e USB audio opcional.",
           "owns": [
             "media3",
             "media_session",
             "notification",
-            "audio_focus"
+            "audio_focus",
+            "usb_audio"
           ],
           "does_not_own": [
             "catalog_rules",
-            "auth_rules"
+            "auth_rules",
+            "drm_bypass"
           ],
-          "status": "empty",
+          "status": "planned",
+          "artifacts": [
+            {
+              "path": "../../docs/specs/playback-service.md",
+              "kind": "spec",
+              "role": "Serviço de playback Android inspirado no UAPP, sem copiar código."
+            }
+          ],
           "files": [],
           "function_count": 0
         },
@@ -4115,7 +4086,7 @@
       "not_in": [
         "talune-core"
       ],
-      "note": "Hoje em talune-playback/win.rs e player.rs; migração pendente."
+      "note": "Migrado do core em 2026-10-28."
     },
     {
       "capability": "coreaudio_device",
@@ -4126,18 +4097,31 @@
       "not_in": [
         "talune-core"
       ],
-      "note": "Hoje em talune-playback/mac.rs; migração pendente."
+      "note": "Código movido do core em 2026-10-28; não validado em macOS."
+    },
+    {
+      "capability": "player_controller",
+      "owner": "talune-windows/engine",
+      "symbols": [
+        "Player",
+        "Engine"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "Controller, fila e eventos no engine Windows."
     },
     {
       "capability": "media3_playback",
       "owner": "talune-android/android/playback",
       "symbols": [
+        "TalunePlaybackService",
         "MediaSessionService"
       ],
       "not_in": [
         "talune-core"
       ],
-      "note": "Playback nativo Android."
+      "note": "Serviço em primeiro plano, Media3 e USB audio opcional."
     },
     {
       "capability": "windows_ui",
@@ -4207,15 +4191,17 @@
     },
     {
       "capability": "ipc_daemon",
-      "owner": "talune-core/crates/taluned",
+      "owner": "talune-windows/engine",
       "symbols": [
+        "main",
         "handle",
         "dispatch"
       ],
       "not_in": [
+        "talune-core",
         "ui"
       ],
-      "note": "Hoje no core; alvo é talune-windows/engine."
+      "note": "Binário taluned-win; migrado do core em 2026-10-28."
     },
     {
       "capability": "cli",
@@ -4396,9 +4382,16 @@
     {
       "severity": "medium",
       "area": "windows",
-      "path": "talune-windows/engine",
-      "issue": "Engine WASAPI ainda não foi migrado do core.",
+      "path": "talune-windows/engine/src/main.rs",
+      "issue": "Engine ainda usa JSON literal; falta consumir talune-protocol.",
       "owner": "talune-windows"
+    },
+    {
+      "severity": "medium",
+      "area": "apple",
+      "path": "talune-apple/native/src/coreaudio.rs",
+      "issue": "CoreAudio movido, mas ainda não compila/validado em macOS real.",
+      "owner": "talune-apple"
     },
     {
       "severity": "low",
