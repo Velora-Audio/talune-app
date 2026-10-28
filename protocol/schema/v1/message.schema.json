@@ -4,42 +4,84 @@
   "title": "Talune protocol envelope",
   "description": "Mensagem JSON Lines do contrato Talune v1. Campos desconhecidos são ignorados.",
   "oneOf": [
-    { "$ref": "#/$defs/hello" },
-    { "$ref": "#/$defs/request" },
-    { "$ref": "#/$defs/response" },
-    { "$ref": "#/$defs/event" }
+    {
+      "$ref": "#/$defs/hello"
+    },
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    },
+    {
+      "$ref": "#/$defs/event"
+    }
   ],
   "$defs": {
     "protocol": {
       "type": "object",
-      "required": ["major", "minor"],
+      "required": [
+        "major",
+        "minor"
+      ],
       "properties": {
-        "major": { "type": "integer", "minimum": 0 },
-        "minor": { "type": "integer", "minimum": 0 }
+        "major": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minor": {
+          "type": "integer",
+          "minimum": 0
+        }
       },
       "additionalProperties": true
     },
     "peer": {
       "type": "object",
-      "required": ["name", "version"],
+      "required": [
+        "name",
+        "version"
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "version": { "type": "string", "minLength": 1 },
-        "pid": { "type": "integer", "minimum": 1 }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1
+        }
       },
       "additionalProperties": true
     },
     "hello": {
       "type": "object",
-      "required": ["type", "protocol"],
+      "required": [
+        "type",
+        "protocol"
+      ],
       "properties": {
-        "type": { "const": "hello" },
-        "protocol": { "$ref": "#/$defs/protocol" },
-        "server": { "$ref": "#/$defs/peer" },
-        "client": { "$ref": "#/$defs/peer" },
+        "type": {
+          "const": "hello"
+        },
+        "protocol": {
+          "$ref": "#/$defs/protocol"
+        },
+        "server": {
+          "$ref": "#/$defs/peer"
+        },
+        "client": {
+          "$ref": "#/$defs/peer"
+        },
         "capabilities": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "uniqueItems": true
         }
       },
@@ -47,48 +89,298 @@
     },
     "request": {
       "type": "object",
-      "required": ["type", "id", "method"],
+      "required": [
+        "type",
+        "id",
+        "method"
+      ],
       "properties": {
-        "type": { "const": "request" },
-        "id": { "type": "integer", "minimum": 0 },
-        "method": { "type": "string", "minLength": 1 },
+        "type": {
+          "const": "request"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
         "params": {}
       },
       "additionalProperties": true
     },
     "error": {
       "type": "object",
-      "required": ["code", "message"],
+      "required": [
+        "code",
+        "message"
+      ],
       "properties": {
-        "code": { "type": "string", "minLength": 1 },
-        "message": { "type": "string" },
-        "retryable": { "type": "boolean", "default": false },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean",
+          "default": false
+        },
         "details": {}
       },
       "additionalProperties": true
     },
     "response": {
       "type": "object",
-      "required": ["type", "id"],
+      "required": [
+        "type",
+        "id"
+      ],
       "properties": {
-        "type": { "const": "response" },
-        "id": { "type": "integer", "minimum": 0 },
+        "type": {
+          "const": "response"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
         "result": {},
-        "error": { "$ref": "#/$defs/error" }
+        "error": {
+          "$ref": "#/$defs/error"
+        }
       },
       "oneOf": [
-        { "required": ["result"], "not": { "required": ["error"] } },
-        { "required": ["error"], "not": { "required": ["result"] } }
+        {
+          "required": [
+            "result"
+          ],
+          "not": {
+            "required": [
+              "error"
+            ]
+          }
+        },
+        {
+          "required": [
+            "error"
+          ],
+          "not": {
+            "required": [
+              "result"
+            ]
+          }
+        }
       ],
       "additionalProperties": true
     },
     "event": {
       "type": "object",
-      "required": ["type", "method"],
+      "required": [
+        "type",
+        "method"
+      ],
       "properties": {
-        "type": { "const": "event" },
-        "method": { "type": "string", "minLength": 1 },
+        "type": {
+          "const": "event"
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
         "params": {}
+      },
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "track.started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/trackStarted"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "output.fallback"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/outputFallback"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "device.lost"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/deviceLost"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "device.recovered"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/deviceRecovered"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "audioFormat": {
+      "type": "object",
+      "required": [
+        "sample_rate",
+        "channels",
+        "bits",
+        "valid_bits"
+      ],
+      "properties": {
+        "sample_rate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_bits": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "trackStarted": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/audioFormat"
+        },
+        {
+          "type": "object",
+          "required": [
+            "track_id",
+            "index",
+            "bit_perfect"
+          ],
+          "properties": {
+            "track_id": {
+              "type": "integer"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bit_perfect": {
+              "type": "boolean"
+            },
+            "device": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "device_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mode": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "outputFallback": {
+      "type": "object",
+      "required": [
+        "requested_mode",
+        "mode",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "requested_mode": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "deviceLost": {
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "deviceRecovered": {
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "device_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": "string"
+        }
       },
       "additionalProperties": true
     }

@@ -1,7 +1,10 @@
 use serde_json::json;
+use talune_protocol::payloads::{
+    AudioFormat, DeviceLost, DeviceRecovered, OutputFallback, PlaybackState, TrackStarted,
+};
 use talune_protocol::{
-    error_codes, hello_capabilities, ok_response, Event, Hello, Message, Peer, ProtocolError,
-    ProtocolVersion, Request, Response,
+    error_codes, events, hello_capabilities, ok_response, output_modes, playback_states, Event,
+    Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -11,7 +14,19 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/response-ok.json"),
     include_str!("../fixtures/response-error.json"),
     include_str!("../fixtures/event-playback-state.json"),
+    include_str!("../fixtures/event-track-started.json"),
+    include_str!("../fixtures/event-output-fallback.json"),
+    include_str!("../fixtures/event-device-lost.json"),
+    include_str!("../fixtures/event-device-recovered.json"),
+    include_str!("../fixtures/response-error-device.json"),
 ];
+
+fn event(fixture: &str) -> Event {
+    let Message::Event(event) = Message::parse(fixture).unwrap() else {
+        panic!("fixture não é evento");
+    };
+    event
+}
 
 #[test]
 fn parses_every_fixture() {
@@ -124,4 +139,65 @@ fn hello_peer_keeps_optional_pid() {
     );
     let encoded = serde_json::to_string(&hello).unwrap();
     assert!(!encoded.contains("pid"));
+}
+
+#[test]
+fn playback_state_fixture_is_typed() {
+    let state: PlaybackState = event(FIXTURES[5]).payload().unwrap();
+    assert_eq!(state.status, playback_states::PLAYING);
+}
+
+#[test]
+fn track_started_keeps_flat_format_on_the_wire() {
+    let started: TrackStarted = event(FIXTURES[6]).payload().unwrap();
+    assert_eq!(
+        started.format,
+        AudioFormat {
+            sample_rate: 96_000,
+            channels: 2,
+            bits: 32,
+            valid_bits: 24,
+        }
+    );
+    assert_eq!(started.mode.as_deref(), Some(output_modes::EXCLUSIVE));
+    let encoded = Event::with_payload(events::TRACK_STARTED, &started).unwrap();
+    assert_eq!(encoded.params["sample_rate"], 96_000);
+    assert!(encoded.params.get("format").is_none());
+}
+
+#[test]
+fn track_started_from_v1_0_engine_still_parses() {
+    let line = r#"{"type":"event","method":"track.started","params":{"track_id":1,"index":0,"sample_rate":44100,"channels":2,"bits":16,"valid_bits":16,"bit_perfect":false,"device":null}}"#;
+    let started: TrackStarted = event(line).payload().unwrap();
+    assert_eq!(started.mode, None);
+    assert_eq!(started.device_id, None);
+}
+
+#[test]
+fn device_events_are_typed() {
+    let fallback: OutputFallback = event(FIXTURES[7]).payload().unwrap();
+    assert_eq!(fallback.code, error_codes::DEVICE_BUSY);
+    assert_eq!(fallback.mode, output_modes::SHARED);
+
+    let lost: DeviceLost = event(FIXTURES[8]).payload().unwrap();
+    assert_eq!(lost.device_id.as_deref(), Some("usb-dac-uid"));
+
+    let recovered: DeviceRecovered = event(FIXTURES[9]).payload().unwrap();
+    assert_eq!(recovered.mode, output_modes::SHARED);
+}
+
+#[test]
+fn device_error_response_is_retryable() {
+    let Message::Response(response) = Message::parse(FIXTURES[10]).unwrap() else {
+        panic!("fixture não é resposta");
+    };
+    let error = response.error.unwrap();
+    assert_eq!(error.code, error_codes::DEVICE_DISCONNECTED);
+    assert!(error.retryable);
+}
+
+#[test]
+fn payload_mismatch_is_invalid_message() {
+    let error = event(FIXTURES[8]).payload::<TrackStarted>().unwrap_err();
+    assert_eq!(error.code, error_codes::INVALID_MESSAGE);
 }
