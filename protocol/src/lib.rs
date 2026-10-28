@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
@@ -112,10 +112,21 @@ impl ProtocolError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     pub id: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_some"
+    )]
     pub result: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ProtocolError>,
+}
+
+fn deserialize_some<'de, D>(deserializer: D) -> Result<Option<Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Value::deserialize(deserializer).map(Some)
 }
 
 impl Response {
@@ -204,6 +215,10 @@ pub mod methods {
     pub const QUEUE_SET: &str = "queue.set";
     pub const DEVICES_LIST: &str = "devices.list";
     pub const DEVICE_SELECT: &str = "device.select";
+    pub const EXCLUSIVE_SET: &str = "exclusive.set";
+    pub const CACHE_STATS: &str = "cache.stats";
+    pub const CACHE_PRUNE: &str = "cache.prune";
+    pub const CACHE_CLEAR: &str = "cache.clear";
     pub const LIBRARY_STATS: &str = "library.stats";
     pub const LIBRARY_SYNC: &str = "library.sync";
     pub const SETTINGS_GET: &str = "settings.get";

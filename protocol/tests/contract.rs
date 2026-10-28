@@ -74,6 +74,16 @@ fn response_requires_exactly_one_outcome() {
 }
 
 #[test]
+fn response_accepts_null_result() {
+    let message = Message::parse(r#"{"type":"response","id":9,"result":null}"#).unwrap();
+    let Message::Response(response) = message else {
+        panic!("resposta inválida");
+    };
+    assert!(response.is_valid());
+    assert_eq!(response.result, Some(serde_json::Value::Null));
+}
+
+#[test]
 fn builds_request_response_and_event() {
     let request = Message::Request(Request::new(7, "ping", json!({})));
     assert_eq!(
