@@ -1,5 +1,7 @@
 # Talune Protocol
 
+> Repositório privado: https://github.com/Velora-Audio/talune-protocol
+
 Contrato versionado entre o core Talune e os aplicativos. Este repositório não
 contém regra de negócio, áudio ou UI.
 
