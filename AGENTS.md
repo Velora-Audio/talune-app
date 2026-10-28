@@ -149,3 +149,9 @@ Antes de criar ou mover uma função:
 Regra de corte: UI, janela, device, permissão de sistema e ciclo de vida de app
 não entram no core. Catálogo, auth, fila e decode não entram no app. Contrato
 não carrega regra de negócio, áudio ou UI.
+
+## 11. Metas
+
+[`GOALS.md`](GOALS.md) é a fila de estabilização e as metas de backend por
+camada. Consulte antes de abrir frente nova. O catálogo de referências do lab
+fica em `lab/refs/catalog.json` e serve para leitura, nunca para cópia.

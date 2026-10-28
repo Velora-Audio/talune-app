@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-10-28T09:55:15+00:00",
+  "generated_at": "2026-10-28T10:14:24+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -157,7 +157,7 @@
                   "name": "Auth::exchange_code",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 149,
+                  "line": 193,
                   "signature": "async fn exchange_code(&self, code: &str, verifier: &str) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -165,7 +165,7 @@
                   "name": "Auth::refresh",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 170,
+                  "line": 214,
                   "signature": "pub async fn refresh(&self, tokens: &StoredTokens) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -173,7 +173,7 @@
                   "name": "Auth::client_credentials",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 198,
+                  "line": 242,
                   "signature": "pub async fn client_credentials(&self) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -181,7 +181,7 @@
                   "name": "Auth::parse_token_response",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 210,
+                  "line": 254,
                   "signature": "async fn parse_token_response(&self, response: reqwest::Response) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -189,7 +189,7 @@
                   "name": "Auth::valid_tokens",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 228,
+                  "line": 272,
                   "signature": "pub async fn valid_tokens(&self) -> Result<StoredTokens>",
                   "impl": "Auth"
                 },
@@ -197,7 +197,7 @@
                   "name": "token_user_id",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 238,
+                  "line": 282,
                   "signature": "pub fn token_user_id(token: &str) -> Option<String>",
                   "impl": null
                 },
@@ -205,7 +205,7 @@
                   "name": "random_string",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 248,
+                  "line": 292,
                   "signature": "fn random_string(len: usize) -> String",
                   "impl": null
                 }
@@ -436,7 +436,7 @@
                   "name": "BtsManifest::encrypted",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 60,
+                  "line": 66,
                   "signature": "pub fn encrypted(&self) -> bool",
                   "impl": "BtsManifest"
                 },
@@ -444,7 +444,7 @@
                   "name": "BtsManifest::security_token",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 72,
+                  "line": 78,
                   "signature": "pub fn security_token(&self) -> Option<&str>",
                   "impl": "BtsManifest"
                 }
@@ -459,14 +459,14 @@
                 {
                   "name": "BtsManifest",
                   "kind": "struct",
-                  "line": 49,
+                  "line": 55,
                   "signature": "pub struct BtsManifest"
                 }
               ],
               "modules": [
                 {
                   "name": "tests",
-                  "line": 45
+                  "line": 51
                 }
               ]
             },
@@ -821,7 +821,7 @@
                   "name": "clear_tokens",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 64,
+                  "line": 61,
                   "signature": "pub fn clear_tokens() -> Result<()>",
                   "impl": null
                 }
@@ -836,7 +836,7 @@
                 {
                   "name": "TokenResponse",
                   "kind": "struct",
-                  "line": 73,
+                  "line": 70,
                   "signature": "pub struct TokenResponse"
                 }
               ],
@@ -1168,7 +1168,7 @@
                   "name": "Library::open",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 111,
+                  "line": 109,
                   "signature": "pub fn open(path: &Path) -> Result<Self>",
                   "impl": "Library"
                 },
@@ -1176,7 +1176,7 @@
                   "name": "Library::open_for_user",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 121,
+                  "line": 119,
                   "signature": "pub fn open_for_user(uid: &str) -> Result<Self>",
                   "impl": "Library"
                 },
@@ -1184,7 +1184,7 @@
                   "name": "Library::migrate",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 128,
+                  "line": 126,
                   "signature": "fn migrate(&self) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1192,7 +1192,7 @@
                   "name": "Library::sync_favorites",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 153,
+                  "line": 151,
                   "signature": "pub async fn sync_favorites(&mut self, client: &V1Client, user: &str) -> Result<SyncStats>",
                   "impl": "Library"
                 },
@@ -1200,7 +1200,7 @@
                   "name": "Library::track_ids",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 174,
+                  "line": 172,
                   "signature": "pub fn track_ids(&self, filter: &Filter) -> Result<Vec<i64>>",
                   "impl": "Library"
                 },
@@ -1208,7 +1208,7 @@
                   "name": "Library::albums",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 201,
+                  "line": 199,
                   "signature": "pub fn albums(&self, filter: &Filter) -> Result<Vec<(i64, String)>>",
                   "impl": "Library"
                 },
@@ -1216,7 +1216,7 @@
                   "name": "Library::artists",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 205,
+                  "line": 203,
                   "signature": "pub fn artists(&self, filter: &Filter) -> Result<Vec<(i64, String)>>",
                   "impl": "Library"
                 },
@@ -1224,7 +1224,7 @@
                   "name": "Library::playlists",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 209,
+                  "line": 207,
                   "signature": "pub fn playlists(&self) -> Result<Vec<(String, String)>>",
                   "impl": "Library"
                 },
@@ -1232,7 +1232,7 @@
                   "name": "Library::artists_with_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 225,
+                  "line": 223,
                   "signature": "pub fn artists_with_tracks(&self) -> Result<Vec<(i64, String)>>",
                   "impl": "Library"
                 },
@@ -1240,7 +1240,7 @@
                   "name": "Library::artist_track_ids",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 247,
+                  "line": 245,
                   "signature": "pub fn artist_track_ids(&self, artist_id: i64, filter: &Filter) -> Result<Vec<i64>>",
                   "impl": "Library"
                 },
@@ -1248,7 +1248,7 @@
                   "name": "Library::entities",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 276,
+                  "line": 274,
                   "signature": "fn entities(&self, kind: &str, filter: &Filter) -> Result<Vec<(i64, String)>>",
                   "impl": "Library"
                 },
@@ -1256,7 +1256,7 @@
                   "name": "Library::stats",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 303,
+                  "line": 301,
                   "signature": "pub fn stats(&self) -> Result<Stats>",
                   "impl": "Library"
                 },
@@ -1264,7 +1264,7 @@
                   "name": "Library::count",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 317,
+                  "line": 315,
                   "signature": "fn count(&self, kind: &str) -> Result<u64>",
                   "impl": "Library"
                 },
@@ -1272,7 +1272,7 @@
                   "name": "Library::scalar",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 324,
+                  "line": 322,
                   "signature": "fn scalar(&self, sql: &str) -> Result<u64>",
                   "impl": "Library"
                 },
@@ -1280,7 +1280,7 @@
                   "name": "Library::enrich_labels",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 328,
+                  "line": 326,
                   "signature": "pub async fn enrich_labels(&mut self, client: &V2Client, limit: u32) -> Result<u64>",
                   "impl": "Library"
                 },
@@ -1288,7 +1288,7 @@
                   "name": "Library::propagate_labels",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 354,
+                  "line": 352,
                   "signature": "fn propagate_labels(&self) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1296,7 +1296,7 @@
                   "name": "Library::index_downloads",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 373,
+                  "line": 371,
                   "signature": "pub fn index_downloads(&mut self, dir: &Path) -> Result<u64>",
                   "impl": "Library"
                 },
@@ -1304,7 +1304,7 @@
                   "name": "Library::record_play",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 430,
+                  "line": 428,
                   "signature": "pub fn record_play(&self, track_id: i64, completed: bool, source: &str) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1312,7 +1312,7 @@
                   "name": "Library::save_queue",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 444,
+                  "line": 442,
                   "signature": "pub fn save_queue(&self, state: &QueueState) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1320,7 +1320,7 @@
                   "name": "Library::load_queue",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 455,
+                  "line": 453,
                   "signature": "pub fn load_queue(&self) -> Result<Option<QueueState>>",
                   "impl": "Library"
                 },
@@ -1328,7 +1328,7 @@
                   "name": "Library::clear_queue",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 468,
+                  "line": 466,
                   "signature": "pub fn clear_queue(&self) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1336,7 +1336,7 @@
                   "name": "Library::set_meta",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 473,
+                  "line": 471,
                   "signature": "fn set_meta(&self, key: &str, value: &str) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1344,7 +1344,7 @@
                   "name": "Library::reset",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 482,
+                  "line": 480,
                   "signature": "pub fn reset(&mut self) -> Result<()>",
                   "impl": "Library"
                 },
@@ -1352,7 +1352,7 @@
                   "name": "sync_kind",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 491,
+                  "line": 489,
                   "signature": "async fn sync_kind( conn: &mut Connection, client: &V1Client, user: &str, kind: &str, started: i64, ) -> Result<u64>",
                   "impl": null
                 },
@@ -1360,7 +1360,7 @@
                   "name": "entity_id",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 571,
+                  "line": 569,
                   "signature": "fn entity_id(kind: &str, item: &Value) -> Option<String>",
                   "impl": null
                 },
@@ -1368,7 +1368,7 @@
                   "name": "id_text",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 584,
+                  "line": 582,
                   "signature": "fn id_text(value: &Value) -> String",
                   "impl": null
                 },
@@ -1376,7 +1376,7 @@
                   "name": "subtitle",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 591,
+                  "line": 589,
                   "signature": "fn subtitle(kind: &str, item: &Value) -> String",
                   "impl": null
                 },
@@ -1384,7 +1384,7 @@
                   "name": "parse_created",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 603,
+                  "line": 601,
                   "signature": "fn parse_created(value: &str) -> Option<i64>",
                   "impl": null
                 },
@@ -1392,7 +1392,7 @@
                   "name": "now_ms",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 609,
+                  "line": 607,
                   "signature": "fn now_ms() -> i64",
                   "impl": null
                 },
@@ -1400,7 +1400,7 @@
                   "name": "memory",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 618,
+                  "line": 616,
                   "signature": "fn memory() -> Library",
                   "impl": null
                 },
@@ -1408,7 +1408,7 @@
                   "name": "filters_tracks_by_download_and_quality",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 626,
+                  "line": 624,
                   "signature": "fn filters_tracks_by_download_and_quality()",
                   "impl": null
                 },
@@ -1416,7 +1416,7 @@
                   "name": "queue_round_trip",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 668,
+                  "line": 666,
                   "signature": "fn queue_round_trip()",
                   "impl": null
                 },
@@ -1424,7 +1424,7 @@
                   "name": "keeps_album_and_artist_lists",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 690,
+                  "line": 687,
                   "signature": "fn keeps_album_and_artist_lists()",
                   "impl": null
                 }
@@ -1457,7 +1457,7 @@
                 {
                   "name": "Library",
                   "kind": "struct",
-                  "line": 106,
+                  "line": 104,
                   "signature": "pub struct Library"
                 }
               ],
@@ -1561,7 +1561,7 @@
                   "name": "stats",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 105,
+                  "line": 102,
                   "signature": "pub fn stats() -> Result<CacheStats>",
                   "impl": null
                 },
@@ -1569,7 +1569,7 @@
                   "name": "prune",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 141,
+                  "line": 138,
                   "signature": "pub fn prune() -> Result<(usize, u64)>",
                   "impl": null
                 },
@@ -1577,7 +1577,7 @@
                   "name": "clear",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 145,
+                  "line": 142,
                   "signature": "pub fn clear() -> Result<usize>",
                   "impl": null
                 },
@@ -1585,7 +1585,7 @@
                   "name": "prune_to",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 160,
+                  "line": 157,
                   "signature": "fn prune_to(max: u64, keep: Option<&Path>) -> Result<(usize, u64)>",
                   "impl": null
                 },
@@ -1593,7 +1593,7 @@
                   "name": "touch",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 199,
+                  "line": 196,
                   "signature": "fn touch(path: &Path)",
                   "impl": null
                 },
@@ -1601,7 +1601,7 @@
                   "name": "is_audio",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 205,
+                  "line": 202,
                   "signature": "fn is_audio(path: &Path) -> bool",
                   "impl": null
                 },
@@ -1609,7 +1609,7 @@
                   "name": "modified_secs",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 211,
+                  "line": 208,
                   "signature": "fn modified_secs(metadata: &fs::Metadata) -> u64",
                   "impl": null
                 },
@@ -1617,7 +1617,7 @@
                   "name": "parses_cache_sizes",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 225,
+                  "line": 222,
                   "signature": "fn parses_cache_sizes()",
                   "impl": null
                 },
@@ -1625,7 +1625,7 @@
                   "name": "sanitizes_quality_in_key",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 234,
+                  "line": 231,
                   "signature": "fn sanitizes_quality_in_key()",
                   "impl": null
                 }
@@ -1685,7 +1685,7 @@
               "path": "crates/talune-playback/src/lib.rs",
               "role": "Prepare, download, decrypt, cache, decode FLAC/AAC e fila de reprodução.",
               "status": "active",
-              "function_count": 3,
+              "function_count": 5,
               "functions": [
                 {
                   "name": "prepare",
@@ -1696,10 +1696,26 @@
                   "impl": null
                 },
                 {
+                  "name": "prepare_legacy",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 23,
+                  "signature": "pub async fn prepare_legacy(client: &V1Client, track_id: i64, quality: &str) -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "prepare_inner",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 27,
+                  "signature": "async fn prepare_inner( client: &V1Client, track_id: i64, quality: &str, allow_legacy: bool, ) -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
                   "name": "decode_cached",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 74,
+                  "line": 100,
                   "signature": "pub fn decode_cached(path: &PathBuf) -> Result<Decoded>",
                   "impl": null
                 },
@@ -1707,7 +1723,7 @@
                   "name": "decode",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 84,
+                  "line": 110,
                   "signature": "pub fn decode(path: &PathBuf) -> Result<Decoded>",
                   "impl": null
                 }
@@ -1885,7 +1901,7 @@
               "modules": []
             }
           ],
-          "function_count": 35
+          "function_count": 37
         },
         {
           "name": "talune-cli",
@@ -1963,7 +1979,7 @@
                   "name": "daemon_request",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 837,
+                  "line": 831,
                   "signature": "async fn daemon_request(method: &str, params: serde_json::Value) -> Result<serde_json::Value>",
                   "impl": null
                 },
@@ -1971,7 +1987,7 @@
                   "name": "daemon_request",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 908,
+                  "line": 902,
                   "signature": "async fn daemon_request(_method: &str, _params: serde_json::Value) -> Result<serde_json::Value>",
                   "impl": null
                 },
@@ -1979,7 +1995,7 @@
                   "name": "daemon_play",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 912,
+                  "line": 906,
                   "signature": "async fn daemon_play( tracks: &[i64], quality: &str, device: Option<String>, exclusive: bool, start_seconds: f64, ) -> Result<()>",
                   "impl": null
                 },
@@ -1987,7 +2003,7 @@
                   "name": "format_bytes",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 931,
+                  "line": 925,
                   "signature": "fn format_bytes(bytes: u64) -> String",
                   "impl": null
                 },
@@ -1995,7 +2011,7 @@
                   "name": "format_secs",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 946,
+                  "line": 940,
                   "signature": "fn format_secs(value: Option<u64>) -> String",
                   "impl": null
                 },
@@ -2003,7 +2019,7 @@
                   "name": "random_seed",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 952,
+                  "line": 946,
                   "signature": "fn random_seed() -> u32",
                   "impl": null
                 },
@@ -2011,7 +2027,7 @@
                   "name": "pick",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 959,
+                  "line": 953,
                   "signature": "fn pick<T: Clone>(items: &[T], seed: u32) -> Result<T>",
                   "impl": null
                 },
@@ -2019,7 +2035,7 @@
                   "name": "page_items",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 967,
+                  "line": 961,
                   "signature": "fn page_items(page: &serde_json::Value) -> (Vec<serde_json::Value>, u64)",
                   "impl": null
                 },
@@ -2027,7 +2043,7 @@
                   "name": "album_track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 980,
+                  "line": 974,
                   "signature": "async fn album_track_ids(client: &V1Client, album_id: i64) -> Result<Vec<i64>>",
                   "impl": null
                 },
@@ -2035,7 +2051,7 @@
                   "name": "artist_track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 999,
+                  "line": 993,
                   "signature": "async fn artist_track_ids(client: &V1Client, artist_id: i64) -> Result<Vec<i64>>",
                   "impl": null
                 },
@@ -2043,7 +2059,7 @@
                   "name": "playlist_track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1018,
+                  "line": 1012,
                   "signature": "async fn playlist_track_ids(client: &V1Client, uuid: &str) -> Result<Vec<i64>>",
                   "impl": null
                 },
@@ -2051,7 +2067,7 @@
                   "name": "print_search",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1037,
+                  "line": 1031,
                   "signature": "fn print_search(results: &talune_api::SearchResults)",
                   "impl": null
                 },
@@ -2059,7 +2075,7 @@
                   "name": "print_suggestion",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1054,
+                  "line": 1048,
                   "signature": "fn print_suggestion(suggestion: &talune_api::Suggestion)",
                   "impl": null
                 },
@@ -2067,7 +2083,7 @@
                   "name": "print_section",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1073,
+                  "line": 1067,
                   "signature": "fn print_section(name: &str, entries: &[talune_api::SearchEntry], total: u64)",
                   "impl": null
                 },
@@ -2075,7 +2091,7 @@
                   "name": "print_track",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1091,
+                  "line": 1085,
                   "signature": "fn print_track(json: &serde_json::Value)",
                   "impl": null
                 },
@@ -2083,7 +2099,7 @@
                   "name": "print_playback",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1122,
+                  "line": 1116,
                   "signature": "fn print_playback(info: &talune_api::PlaybackInfo) -> Result<()>",
                   "impl": null
                 },
@@ -2091,7 +2107,7 @@
                   "name": "print_v2_search",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1167,
+                  "line": 1161,
                   "signature": "fn print_v2_search(json: &serde_json::Value)",
                   "impl": null
                 },
@@ -2099,7 +2115,7 @@
                   "name": "print_v2_manifest",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1211,
+                  "line": 1205,
                   "signature": "fn print_v2_manifest(manifest: &talune_api::v2::ManifestDocument) -> Result<()>",
                   "impl": null
                 },
@@ -2107,7 +2123,7 @@
                   "name": "probe",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1241,
+                  "line": 1235,
                   "signature": "async fn probe(url: &str) -> Result<()>",
                   "impl": null
                 }
@@ -2119,7 +2135,7 @@
           "function_count": 20
         }
       ],
-      "function_count": 178
+      "function_count": 180
     },
     {
       "name": "talune-protocol",
@@ -2923,7 +2939,7 @@
                   "name": "Player::subscribe",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 147,
+                  "line": 148,
                   "signature": "pub fn subscribe(&self) -> broadcast::Receiver<Event>",
                   "impl": "Player"
                 },
@@ -2931,7 +2947,7 @@
                   "name": "Player::play",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 151,
+                  "line": 152,
                   "signature": "pub fn play( &self, tracks: Vec<i64>, quality: String, device: Option<String>, autoplay: bool, exclusive: bool, )",
                   "impl": "Player"
                 },
@@ -2939,7 +2955,7 @@
                   "name": "Player::pause",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 168,
+                  "line": 169,
                   "signature": "pub fn pause(&self)",
                   "impl": "Player"
                 },
@@ -2947,7 +2963,7 @@
                   "name": "Player::resume",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 172,
+                  "line": 173,
                   "signature": "pub fn resume(&self)",
                   "impl": "Player"
                 },
@@ -2955,7 +2971,7 @@
                   "name": "Player::stop",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 176,
+                  "line": 177,
                   "signature": "pub fn stop(&self)",
                   "impl": "Player"
                 },
@@ -2963,7 +2979,7 @@
                   "name": "Player::seek",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 180,
+                  "line": 181,
                   "signature": "pub fn seek(&self, seconds: f64)",
                   "impl": "Player"
                 },
@@ -2971,7 +2987,7 @@
                   "name": "Player::next",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 184,
+                  "line": 185,
                   "signature": "pub fn next(&self)",
                   "impl": "Player"
                 },
@@ -2979,7 +2995,7 @@
                   "name": "Player::jump",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 188,
+                  "line": 189,
                   "signature": "pub fn jump(&self, index: usize)",
                   "impl": "Player"
                 },
@@ -2987,7 +3003,7 @@
                   "name": "Player::append",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 192,
+                  "line": 193,
                   "signature": "pub fn append(&self, tracks: Vec<i64>)",
                   "impl": "Player"
                 },
@@ -2995,7 +3011,7 @@
                   "name": "Player::set_repeat",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 196,
+                  "line": 197,
                   "signature": "pub fn set_repeat(&self, repeat: Repeat)",
                   "impl": "Player"
                 },
@@ -3003,7 +3019,7 @@
                   "name": "Player::set_shuffle",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 200,
+                  "line": 201,
                   "signature": "pub fn set_shuffle(&self, seed: u32)",
                   "impl": "Player"
                 },
@@ -3011,7 +3027,7 @@
                   "name": "Player::set_volume",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 204,
+                  "line": 205,
                   "signature": "pub fn set_volume(&self, volume: f32)",
                   "impl": "Player"
                 },
@@ -3019,7 +3035,7 @@
                   "name": "Player::set_device",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 208,
+                  "line": 209,
                   "signature": "pub fn set_device(&self, device: Option<String>)",
                   "impl": "Player"
                 },
@@ -3027,7 +3043,7 @@
                   "name": "Player::set_exclusive",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 212,
+                  "line": 213,
                   "signature": "pub fn set_exclusive(&self, exclusive: bool)",
                   "impl": "Player"
                 },
@@ -3035,7 +3051,7 @@
                   "name": "Player::snapshot",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 216,
+                  "line": 217,
                   "signature": "pub fn snapshot(&self) -> Snapshot",
                   "impl": "Player"
                 },
@@ -3043,7 +3059,7 @@
                   "name": "Player::take_finished",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 223,
+                  "line": 224,
                   "signature": "pub fn take_finished(&self) -> Vec<PlayedTrack>",
                   "impl": "Player"
                 },
@@ -3051,7 +3067,7 @@
                   "name": "Drop::drop",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 230,
+                  "line": 231,
                   "signature": "fn drop(&mut self)",
                   "impl": "Drop"
                 },
@@ -3059,15 +3075,15 @@
                   "name": "engine",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 266,
-                  "signature": "fn engine( client: V1Client, rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, events: broadcast::Sender<Event>, )",
+                  "line": 268,
+                  "signature": "fn engine( client: V1Client, rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, events: broadcast::Sender<Event>, legacy: bool, )",
                   "impl": null
                 },
                 {
                   "name": "Engine::handle",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 335,
+                  "line": 339,
                   "signature": "fn handle(&mut self, command: Command) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3075,7 +3091,7 @@
                   "name": "Engine::pump",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 452,
+                  "line": 456,
                   "signature": "fn pump(&mut self, rx: &Receiver<Command>) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3083,7 +3099,7 @@
                   "name": "Engine::start_track",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 546,
+                  "line": 550,
                   "signature": "fn start_track(&mut self, index: usize) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3091,7 +3107,7 @@
                   "name": "Engine::fetch_decoded",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 551,
+                  "line": 555,
                   "signature": "fn fetch_decoded(&mut self, index: usize) -> Result<Decoded>",
                   "impl": "Engine"
                 },
@@ -3099,7 +3115,7 @@
                   "name": "Engine::open_output",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 576,
+                  "line": 584,
                   "signature": "fn open_output(&self, decoded: &Decoded) -> Result<Output>",
                   "impl": "Engine"
                 },
@@ -3107,7 +3123,7 @@
                   "name": "Engine::apply_output",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 592,
+                  "line": 600,
                   "signature": "fn apply_output(&mut self, output: Output, format: (u32, u16, u16), valid_bits: u16)",
                   "impl": "Engine"
                 },
@@ -3115,7 +3131,7 @@
                   "name": "Engine::open_decoded",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 599,
+                  "line": 607,
                   "signature": "fn open_decoded(&mut self, decoded: &Decoded) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3123,7 +3139,7 @@
                   "name": "Engine::open_current_output",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 606,
+                  "line": 614,
                   "signature": "fn open_current_output(&mut self) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3131,7 +3147,7 @@
                   "name": "Engine::prime_output",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 619,
+                  "line": 627,
                   "signature": "fn prime_output(&mut self) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3139,7 +3155,7 @@
                   "name": "Engine::reopen_current",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 640,
+                  "line": 648,
                   "signature": "fn reopen_current(&mut self) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3147,7 +3163,7 @@
                   "name": "Engine::activate",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 660,
+                  "line": 668,
                   "signature": "fn activate(&mut self, index: usize, decoded: Decoded, start_frame: usize) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3155,7 +3171,7 @@
                   "name": "Engine::shuffle_tail",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 709,
+                  "line": 717,
                   "signature": "fn shuffle_tail(&mut self, seed: u32)",
                   "impl": "Engine"
                 },
@@ -3163,7 +3179,7 @@
                   "name": "Engine::take_ready_next",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 726,
+                  "line": 734,
                   "signature": "fn take_ready_next(&mut self) -> Option<(usize, Decoded)>",
                   "impl": "Engine"
                 },
@@ -3171,7 +3187,7 @@
                   "name": "Engine::spawn_prefetch",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 745,
+                  "line": 753,
                   "signature": "fn spawn_prefetch(&mut self)",
                   "impl": "Engine"
                 },
@@ -3179,7 +3195,7 @@
                   "name": "Engine::seek",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 761,
+                  "line": 774,
                   "signature": "fn seek(&mut self, seconds: f64) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3187,7 +3203,7 @@
                   "name": "Engine::reopen_output",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 779,
+                  "line": 792,
                   "signature": "fn reopen_output(&mut self) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3195,7 +3211,7 @@
                   "name": "Engine::advance",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 796,
+                  "line": 809,
                   "signature": "fn advance(&mut self) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3203,7 +3219,7 @@
                   "name": "Engine::autoplay_more",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 831,
+                  "line": 844,
                   "signature": "fn autoplay_more(&mut self) -> Result<()>",
                   "impl": "Engine"
                 },
@@ -3211,7 +3227,7 @@
                   "name": "Engine::record_current",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 860,
+                  "line": 873,
                   "signature": "fn record_current(&mut self)",
                   "impl": "Engine"
                 },
@@ -3219,7 +3235,7 @@
                   "name": "Engine::stop_output",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 874,
+                  "line": 887,
                   "signature": "fn stop_output(&mut self)",
                   "impl": "Engine"
                 },
@@ -3227,7 +3243,7 @@
                   "name": "Engine::shutdown",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 881,
+                  "line": 894,
                   "signature": "fn shutdown(&mut self)",
                   "impl": "Engine"
                 },
@@ -3235,7 +3251,7 @@
                   "name": "Engine::fail",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 887,
+                  "line": 900,
                   "signature": "fn fail(&mut self, error: anyhow::Error)",
                   "impl": "Engine"
                 },
@@ -3243,7 +3259,7 @@
                   "name": "Engine::emit",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 895,
+                  "line": 908,
                   "signature": "fn emit(&self, event: Event)",
                   "impl": "Engine"
                 },
@@ -3251,7 +3267,7 @@
                   "name": "Engine::position_ms",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 899,
+                  "line": 912,
                   "signature": "fn position_ms(&self) -> u64",
                   "impl": "Engine"
                 },
@@ -3259,7 +3275,7 @@
                   "name": "Engine::duration_ms",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 914,
+                  "line": 927,
                   "signature": "fn duration_ms(&self) -> u64",
                   "impl": "Engine"
                 },
@@ -3267,7 +3283,7 @@
                   "name": "Engine::publish",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 923,
+                  "line": 936,
                   "signature": "fn publish(&self)",
                   "impl": "Engine"
                 },
@@ -3275,7 +3291,7 @@
                   "name": "apply_volume",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 960,
+                  "line": 973,
                   "signature": "fn apply_volume(data: &mut [u8], bits: u16, volume: f32)",
                   "impl": null
                 },
@@ -3283,7 +3299,7 @@
                   "name": "publish",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 980,
+                  "line": 993,
                   "signature": "fn publish(shared: &Arc<Mutex<Snapshot>>, snapshot: &Snapshot)",
                   "impl": null
                 }
@@ -3855,7 +3871,7 @@
             {
               "path": "../../docs/specs/playback-service.md",
               "kind": "spec",
-              "role": "Serviço de playback Android inspirado no UAPP, sem copiar código."
+              "role": "Serviço de playback Android com Media3 e USB audio opcional."
             }
           ],
           "files": [],
@@ -4276,7 +4292,7 @@
         {
           "severity": "high",
           "path": "talune-core/crates/talune-api/src/store.rs",
-          "issue": "token plaintext e remove antes do rename."
+          "issue": "token plaintext; store sem permissão restrita/DPAPI."
         },
         {
           "severity": "high",
@@ -4341,7 +4357,7 @@
       "severity": "high",
       "area": "auth",
       "path": "talune-core/crates/talune-api/src/store.rs",
-      "issue": "Token plaintext; escrita remove o arquivo antes do rename.",
+      "issue": "Token plaintext; falta DPAPI/Keychain/Keystore e permissão restrita.",
       "owner": "talune-core"
     },
     {
@@ -4349,6 +4365,13 @@
       "area": "auth",
       "path": "talune-core/crates/talune-api/src/auth.rs",
       "issue": "Browser, listener loopback e leitura de disco dentro do core; alvo é adapter de plataforma.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "high",
+      "area": "auth",
+      "path": "talune-core/crates/talune-api/src/desktop_session.rs",
+      "issue": "Sessão do app oficial ainda no core; isolar atrás de feature desligada.",
       "owner": "talune-core"
     },
     {

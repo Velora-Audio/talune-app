@@ -74,6 +74,7 @@ fechar arquitetura, contrato e critérios de entrada.
 
 - [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
 - [project-map.json](project-map.json): mapa de funções e camadas.
+- [GOALS.md](GOALS.md): metas de estabilização do backend.
 - `talune-core/docs/route.md`: estado real e próximo passo.
 - `talune-protocol/docs/README.md`: contrato.
 - `talune-design/docs/README.md`: design.
