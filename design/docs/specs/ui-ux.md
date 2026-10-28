@@ -7,11 +7,12 @@ plataformas.
 
 ## 1. Direção
 
-“Filho de Qobuz TV com Apple Music Android, criado pelo TIDAL.”
+Direção editorial própria: respiro amplo, capa grande, microinterações curtas e
+tipografia forte.
 
-- Estrutura e respiro do Qobuz.
-- Microinterações e capa do Apple Music.
-- Tipografia, preto e ciano do TIDAL.
+- Estrutura e respiro próprios.
+- Capa e faixa como herói.
+- Tipografia, preto e ciano como estado e qualidade.
 
 Regra: seguir os guidelines do TIDAL, não copiar a interface de outro app.
 
