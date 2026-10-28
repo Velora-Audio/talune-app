@@ -28,7 +28,7 @@ Major igual é compatível. Minor do servidor pode ser maior que o do cliente.
 O servidor anuncia no hello:
 
 ```json
-{"type":"hello","protocol":{"major":1,"minor":0},"server":{"name":"taluned","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events"]}
+{"type":"hello","protocol":{"major":1,"minor":0},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events"]}
 ```
 
 O cliente usa a lista para decidir o que mostrar. Método ausente devolve

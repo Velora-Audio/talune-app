@@ -7,6 +7,18 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Added
+
+- Constantes e documentação de `exclusive.set`, `cache.stats`, `cache.prune` e
+  `cache.clear`.
+- Parâmetros de `play`: `autoplay`, `exclusive`, `start_seconds` e `max_seconds`.
+
+### Fixed
+
+- `response` com `result: null` deixa de ser tratada como resposta sem resultado.
+- Fixtures validados contra o JSON Schema no CI.
+- `$id` do schema e nome do daemon (`taluned-win`) nos exemplos.
+
 ## [0.1.0] - 2026-10-27
 
 ### Added

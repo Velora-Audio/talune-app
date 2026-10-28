@@ -21,7 +21,7 @@ servidor  event
 ## Exemplo
 
 ```json
-{"type":"hello","protocol":{"major":1,"minor":0},"server":{"name":"taluned","version":"0.1.0","pid":1234},"capabilities":["playback","library","catalog","lyrics","events"]}
+{"type":"hello","protocol":{"major":1,"minor":0},"server":{"name":"taluned-win","version":"0.1.0","pid":1234},"capabilities":["playback","library","catalog","lyrics","events"]}
 {"type":"hello","protocol":{"major":1,"minor":0},"client":{"name":"talune-windows","version":"0.1.0"}}
 {"type":"request","id":1,"method":"ping","params":{}}
 {"type":"response","id":1,"result":{"pong":true}}

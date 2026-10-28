@@ -1,6 +1,6 @@
 # Status do Protocolo
 
-Data: 2026-10-27.
+Data: 2026-10-28.
 
 ## Feito
 
@@ -8,6 +8,7 @@ Data: 2026-10-27.
 - Schema JSON v1.
 - Fixtures de hello, request, response e event.
 - Testes de roundtrip, compatibilidade, campo desconhecido e resposta.
+- Fixtures validados contra o JSON Schema no CI.
 - CI em Ubuntu e Windows.
 
 ## Não feito
@@ -20,6 +21,6 @@ Data: 2026-10-27.
 
 ## Pendências
 
-- Validar fixtures no CI com JSON Schema.
+- Adicionar fixture para cada método implementado.
 - Adicionar changelog por versão.
 - Definir matriz de compatibilidade core x app.

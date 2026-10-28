@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/velora/talune-protocol/schema/v1/message.schema.json",
+  "$id": "https://github.com/Velora-Audio/talune-protocol/schema/v1/message.schema.json",
   "title": "Talune protocol envelope",
   "description": "Mensagem JSON Lines do contrato Talune v1. Campos desconhecidos são ignorados.",
   "oneOf": [

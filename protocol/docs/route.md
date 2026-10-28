@@ -1,14 +1,15 @@
 # Rota do Protocolo
 
-Atualizado em 2026-10-27.
+Atualizado em 2026-10-28.
 
 ## 1. Fase
 
-Contrato v1 definido, com schema, fixtures e testes.
+Contrato v1 definido, com schema, fixtures e testes. Fixtures validados contra
+o schema no CI.
 
 ## 2. Próximos passos
 
-1. Validar fixtures contra o JSON Schema no CI.
+1. Adicionar fixture para cada método implementado.
 2. Publicar cliente fake em Rust.
 3. Gerar tipos UniFFI para Swift e Kotlin.
 4. Definir matriz de compatibilidade core x app.
