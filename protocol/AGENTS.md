@@ -44,3 +44,14 @@ Pare e pergunte antes de:
 - mudar semântica de mensagem existente;
 - mudar o major sem plano de migração;
 - colocar segredo em fixture ou schema.
+
+## Shell
+
+Windows tem Coreutils for Windows (`winget install Microsoft.Coreutils`). Use
+os comandos Unix nativos no PowerShell: `ls`, `cat`, `grep`, `find`, `xargs`,
+`sort`, `tee`, `head`, `tail`, `wc`. Não traduza para `Get-ChildItem`,
+`Select-String` ou cmdlets equivalentes.
+
+Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
+alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
+`dir`, `more`, `expand`, `kill`, `timeout` e `whoami` não são fornecidos.
