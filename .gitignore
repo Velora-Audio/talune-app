@@ -1,0 +1,11 @@
+/talune-core/
+/talune-protocol/
+/talune-design/
+/talune-windows/
+/talune-apple/
+/talune-android/
+/RE/
+
+*.log
+.DS_Store
+Thumbs.db

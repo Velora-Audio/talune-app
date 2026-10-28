@@ -1,0 +1,119 @@
+# AGENTS.md — Velora Audio
+
+Guia para agentes de IA e humanos que abrem `D:\Velora Audio` no Zed.
+
+## 1. Como esta pasta funciona
+
+A raiz é um repositório meta (`velora-audio`). Ele versiona apenas `AGENTS.md`,
+`README.md`, `.editorconfig`, `.agents` e `skills-lock.json`. Os repositórios de
+produto ficam dentro dela e são ignorados pelo Git da raiz.
+
+Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs`,
+`docs/specs`, `.agents/skills` e `skills-lock.json` próprios.
+
+| Pasta | Papel |
+| --- | --- |
+| `talune-protocol` | contrato versionado, schema e fixtures |
+| `talune-core` | núcleo Rust portátil |
+| `talune-design` | tokens, UI/UX, tipografia e assets |
+| `talune-windows` | engine WASAPI e app WinUI 3 |
+| `talune-apple` | apps macOS e iOS |
+| `talune-android` | apps Android e Android TV |
+
+Abra a raiz no Zed para enxergar todos os repos. Antes de editar, entre na
+pasta do repo e leia `AGENTS.md` e `docs/route.md`.
+
+## 2. Ordem de trabalho
+
+1. Contrato: `talune-protocol`.
+2. Núcleo: `talune-core`.
+3. Design: `talune-design`.
+4. Aplicativo: `talune-windows`, `talune-apple` ou `talune-android`.
+
+Nunca comece pelo app quando a mudança é de contrato ou de núcleo. Nunca faça
+fork local de tipo do protocolo.
+
+## 3. Specs e skills
+
+Toda spec nasce da skill `spec-driven-development`. Toda decisão estrutural
+vira ADR pela skill `documentation-and-adrs`. Contrato passa por
+`api-and-interface-design`. Implementação usa a skill da linguagem do repo:
+`rust`, `swift`, `swiftui-development`, `kotlin-development` ou
+`android-development`.
+
+Cada repo tem seus próprios packs e o `skills-lock.json` correspondente. Não
+copie skill entre repos sem atualizar o lock.
+
+A raiz tem uma biblioteca ampla em `.agents/skills` (34 packs) e seu próprio
+`skills-lock.json`. Use a raiz para processo e a cópia do repo para a stack.
+
+## 4. Regras de produto
+
+- UI nativa em todas as plataformas. Sem aplicação web, híbrida ou runtime de
+  navegador.
+- Rust onde reduz risco ou compartilha lógica: núcleo, contrato, engine e
+  ferramentas.
+- Windows: WinUI 3 em C#; engine em Rust.
+- Apple: SwiftUI; áudio CoreAudio/AVPlayer.
+- Android/TV: Kotlin/Compose; áudio Media3.
+- Nenhum segredo em commit, log, fixture ou doc.
+- Nenhum bypass de DRM.
+- Nenhum código GPL/AGPL no binário.
+- Commits atômicos e Conventional Commits.
+- Mudança de comportamento atualiza spec, status e rota.
+
+## 5. Temas privados
+
+A raiz contém um laboratório privado. O conteúdo dele não entra em nenhum
+repositório de produto, spec, doc, código, commit, issue ou resposta. Não leia,
+não cite, não copie e não transforme esse material em requisito de produto.
+
+## 6. Comandos por repo
+
+```powershell
+# talune-core e talune-protocol
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+
+# talune-windows
+cd talune-core
+.\workspace\bootstrap.ps1
+cd ..\talune-windows\engine
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+
+# talune-apple
+cd talune-apple\native
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+
+# talune-android
+cd talune-android\native
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+## 7. Git
+
+- Um commit por repo, não um commit para a raiz inteira.
+- A raiz versiona apenas o meta: `AGENTS.md`, `README.md`, `.editorconfig`,
+  `.agents` e `skills-lock.json`.
+- Tag `vX.Y.Z` por repo.
+- Bump de contrato: tag no protocolo, depois no core, depois nos apps.
+- Nunca reescreva tag publicada.
+- Nunca faça push de `.env`, token ou artefato de build.
+
+## 8. Auditoria
+
+Antes de finalizar:
+
+1. `git status` limpo no repo tocado.
+2. `cargo fmt`, `clippy` e `test` verdes.
+3. Links de documentação válidos.
+4. Nenhuma menção a tema privado.
+5. `skills-lock.json` batendo com `.agents/skills`.
+6. `CHANGELOG.md` e `docs/status.md` atualizados quando o comportamento muda.
