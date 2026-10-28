@@ -1,8 +1,9 @@
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 0;
+pub const PROTOCOL_MINOR: u16 = 1;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,6 +166,20 @@ impl Event {
             params,
         }
     }
+
+    pub fn with_payload<T: Serialize>(
+        method: impl Into<String>,
+        payload: &T,
+    ) -> Result<Self, ProtocolError> {
+        let params = serde_json::to_value(payload)
+            .map_err(|error| ProtocolError::new(error_codes::INTERNAL, error.to_string()))?;
+        Ok(Self::new(method, params))
+    }
+
+    pub fn payload<T: DeserializeOwned>(&self) -> Result<T, ProtocolError> {
+        serde_json::from_value(self.params.clone())
+            .map_err(|error| ProtocolError::new(error_codes::INVALID_MESSAGE, error.to_string()))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -232,6 +247,9 @@ pub mod events {
     pub const POSITION: &str = "position";
     pub const QUEUE_CHANGED: &str = "queue.changed";
     pub const DEVICE_CHANGED: &str = "device.changed";
+    pub const DEVICE_LOST: &str = "device.lost";
+    pub const DEVICE_RECOVERED: &str = "device.recovered";
+    pub const OUTPUT_FALLBACK: &str = "output.fallback";
     pub const ERROR: &str = "error";
 }
 
@@ -245,7 +263,147 @@ pub mod error_codes {
     pub const QUEUE_EMPTY: &str = "queue_empty";
     pub const PLAYBACK_FAILED: &str = "playback_failed";
     pub const RATE_LIMITED: &str = "rate_limited";
+    pub const DEVICE_DISCONNECTED: &str = "device_disconnected";
+    pub const DEVICE_BUSY: &str = "device_busy";
+    pub const DEVICE_NOT_FOUND: &str = "device_not_found";
+    pub const FORMAT_UNSUPPORTED: &str = "format_unsupported";
+    pub const DECODE_FAILED: &str = "decode_failed";
     pub const INTERNAL: &str = "internal";
+}
+
+pub mod playback_states {
+    pub const PLAYING: &str = "Playing";
+    pub const PAUSED: &str = "Paused";
+    pub const STOPPED: &str = "Stopped";
+}
+
+pub mod output_modes {
+    pub const EXCLUSIVE: &str = "exclusive";
+    pub const SHARED: &str = "shared";
+}
+
+pub mod repeat_modes {
+    pub const OFF: &str = "Off";
+    pub const ALL: &str = "All";
+    pub const ONE: &str = "One";
+}
+
+pub mod payloads {
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AudioFormat {
+        pub sample_rate: u32,
+        pub channels: u16,
+        pub bits: u16,
+        pub valid_bits: u16,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct PlaybackState {
+        pub status: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct TrackStarted {
+        pub track_id: i64,
+        pub index: usize,
+        #[serde(flatten)]
+        pub format: AudioFormat,
+        pub bit_perfect: bool,
+        #[serde(default)]
+        pub device: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub device_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub mode: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct TrackEnded {
+        pub track_id: i64,
+        pub seconds: f64,
+        pub completed: bool,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Position {
+        pub position_ms: u64,
+        pub duration_ms: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueChanged {
+        pub length: usize,
+        pub index: usize,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ErrorEvent {
+        pub message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub code: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct OutputFallback {
+        pub requested_mode: String,
+        pub mode: String,
+        pub code: String,
+        pub message: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct DeviceLost {
+        #[serde(default)]
+        pub device_id: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct DeviceRecovered {
+        #[serde(default)]
+        pub device_id: Option<String>,
+        pub mode: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct DeviceInfo {
+        pub id: String,
+        pub name: String,
+        pub is_default: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct FinishedTrack {
+        pub track_id: i64,
+        pub seconds: f64,
+        pub completed: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct StatusSnapshot {
+        pub status: String,
+        pub track_id: Option<i64>,
+        pub index: usize,
+        pub position_ms: u64,
+        pub duration_ms: u64,
+        #[serde(flatten)]
+        pub format: AudioFormat,
+        pub device: Option<String>,
+        pub bit_perfect: bool,
+        pub autoplay: bool,
+        pub repeat: String,
+        pub volume: f32,
+        pub error: Option<String>,
+        #[serde(default)]
+        pub finished: Vec<FinishedTrack>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub device_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub mode: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub fallback_reason: Option<String>,
+    }
 }
 
 pub fn error_response(id: u64, code: &str, message: impl Into<String>) -> Message {
