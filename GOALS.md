@@ -171,6 +171,8 @@ Concluído:
 Continua aberto:
 
 - `desktop_session` atrás de feature desligada;
+- cache antigo pode conter preview gravado antes da checagem; limpar uma vez
+  após atualizar;
 - cache decifrado plaintext;
 - DASH multi-Representation/`$Time$`/`BaseURL`;
 - packet AAC corrompido não abortar a faixa;
