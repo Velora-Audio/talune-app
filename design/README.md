@@ -1,5 +1,7 @@
 # Talune Design
 
+> Repositório privado: https://github.com/Velora-Audio/talune-design
+
 Fonte única de tokens, tipografia, cor, movimento e assets do Talune.
 
 ## Estado
@@ -28,11 +30,16 @@ Nenhum app declara cor literal.
 ## Documentação
 
 - [Arquitetura](docs/architecture.md)
+- [Rota](docs/route.md)
+- [Status](docs/status.md)
+- [Roadmap](docs/roadmap.md)
 - [Tokens](docs/tokens.md)
 - [Cor](docs/color.md)
 - [Tipografia](docs/typography.md)
 - [Movimento](docs/motion.md)
 - [Acessibilidade](docs/accessibility.md)
+- [UI/UX](docs/specs/ui-ux.md)
+- [Referência visual](docs/specs/visual-reference.md)
 - [Componentes](docs/specs/components.md)
 - [ADR 0001](docs/adr/0001-tokens-source.md)
 
