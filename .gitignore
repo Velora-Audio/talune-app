@@ -4,7 +4,7 @@
 /talune-windows/
 /talune-apple/
 /talune-android/
-/RE/
+/lab/
 
 *.log
 .DS_Store

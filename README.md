@@ -1,5 +1,7 @@
 # Velora Audio
 
+> Repositório privado: https://github.com/Velora-Audio/velora-audio
+
 Cliente TIDAL third-party com UI nativa por plataforma e núcleo Rust portátil.
 
 ## Repositórios

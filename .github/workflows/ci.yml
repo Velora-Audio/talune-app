@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: estrutura
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path(".")
+          required = [
+              "README.md",
+              "AGENTS.md",
+              "CONTRIBUTING.md",
+              "SECURITY.md",
+              "CHANGELOG.md",
+              "LICENSE",
+              ".agents/README.md",
+              "skills-lock.json",
+          ]
+          missing = [name for name in required if not (root / name).exists()]
+          if missing:
+              raise SystemExit(f"faltando: {missing}")
+
+          lock = json.loads((root / "skills-lock.json").read_text(encoding="utf-8"))
+          dirs = {p.name for p in (root / ".agents" / "skills").iterdir() if p.is_dir()}
+          if set(lock["skills"]) != dirs:
+              raise SystemExit("skills-lock.json nao bate com .agents/skills")
+          print("meta ok")
+          PY
