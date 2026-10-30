@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 1;
+pub const PROTOCOL_MINOR: u16 = 2;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -236,6 +236,7 @@ pub mod methods {
     pub const CACHE_CLEAR: &str = "cache.clear";
     pub const LIBRARY_STATS: &str = "library.stats";
     pub const LIBRARY_SYNC: &str = "library.sync";
+    pub const AUTH_STATUS: &str = "auth.status";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
 }
@@ -250,6 +251,7 @@ pub mod events {
     pub const DEVICE_LOST: &str = "device.lost";
     pub const DEVICE_RECOVERED: &str = "device.recovered";
     pub const OUTPUT_FALLBACK: &str = "output.fallback";
+    pub const PLAYBACK_DENIED: &str = "playback.denied";
     pub const ERROR: &str = "error";
 }
 
@@ -394,7 +396,7 @@ pub mod payloads {
         }
     }
 
-    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub struct AuthState {
         pub logged_in: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -403,17 +405,6 @@ pub mod payloads {
         pub expires_at: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub country: Option<String>,
-    }
-
-    impl Default for AuthState {
-        fn default() -> Self {
-            Self {
-                logged_in: false,
-                tier: None,
-                expires_at: None,
-                country: None,
-            }
-        }
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

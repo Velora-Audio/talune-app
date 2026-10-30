@@ -9,6 +9,8 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- Contrato v1.2: método `auth.status`, evento `playback.denied`, defs de schema e fixtures.
+
 - `payloads::Quality` com ordem, `as_str`, `parse` e `min`, cobrindo
   `LOW`, `HIGH`, `LOSSLESS` e `HI_RES_LOSSLESS` (aceita alias `HI_RES`).
 - `payloads::DenialReason`, `payloads::PlaybackDenial` e `payloads::AuthState`

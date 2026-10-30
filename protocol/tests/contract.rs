@@ -19,6 +19,8 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/event-device-lost.json"),
     include_str!("../fixtures/event-device-recovered.json"),
     include_str!("../fixtures/response-error-device.json"),
+    include_str!("../fixtures/event-playback-denied.json"),
+    include_str!("../fixtures/response-auth-status.json"),
 ];
 
 fn event(fixture: &str) -> Event {

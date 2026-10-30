@@ -30,6 +30,7 @@
 | `cache.clear` | — | arquivos removidos |
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
+| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2) |
 | `settings.get`, `settings.set` | chave/valor | settings |
 
 ## Eventos
@@ -45,6 +46,7 @@
 | `device.lost` | device desconectado durante a reprodução (v1.1) |
 | `device.recovered` | device reaberto após queda, com `mode` (v1.1) |
 | `output.fallback` | modo exclusivo recusado; saída passa para `shared` (v1.1) |
+| `playback.denied` | `reason` + `detail`; recusa de playback com motivo tipado (v1.2) |
 | `error` | falha recuperável |
 
 Eventos são enviados sem `subscribe` na v1.

@@ -4,6 +4,8 @@ Data: 2026-10-28.
 
 ## Feito
 
+- Contrato v1.2: `auth.status`, evento `playback.denied`, `Quality`/`DenialReason`/`AuthState`.
+
 - Envelope v1 em Rust.
 - Schema JSON v1.
 - Fixtures de hello, request, response e event.

@@ -256,6 +256,22 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "playback.denied"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/playbackDenial"
+              }
+            }
+          }
         }
       ]
     },
@@ -380,6 +396,79 @@
         },
         "mode": {
           "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "quality": {
+      "type": "string",
+      "enum": [
+        "LOW",
+        "HIGH",
+        "LOSSLESS",
+        "HI_RES_LOSSLESS"
+      ]
+    },
+    "denialReason": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "tier_too_low",
+        "not_entitled",
+        "geo_blocked",
+        "drm_unavailable",
+        "credential_revoked",
+        "unavailable"
+      ]
+    },
+    "playbackDenial": {
+      "type": "object",
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/denialReason"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "authState": {
+      "type": "object",
+      "required": [
+        "logged_in"
+      ],
+      "properties": {
+        "logged_in": {
+          "type": "boolean"
+        },
+        "tier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/quality"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_at": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "country": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": true
