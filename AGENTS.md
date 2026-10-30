@@ -72,8 +72,7 @@ reimplementação independente.
   navegador.
 - Rust onde reduz risco ou compartilha lógica: núcleo, contrato, engine e
   ferramentas.
-- Windows: Rust sobre `windows-rs` (binding canônico); engine em Rust; UI fora
-  do escopo atual, sem C# ou .NET.
+- Windows: Rust sobre `windows-rs` (binding canônico); engine em Rust; UI (quando houver) em Rust com `windows-reactor` sobre WinUI 3, sem C# ou .NET.
 - Apple: SwiftUI; áudio CoreAudio/AVPlayer.
 - Android/TV: Kotlin/Compose; áudio Media3.
 - Nenhum segredo em commit, log, fixture ou doc.
