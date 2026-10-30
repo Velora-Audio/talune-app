@@ -6,7 +6,7 @@ testável e previsível em Windows, macOS, iOS, Android e TV.
 
 Este arquivo é a fila de trabalho. O mapa de donos e funções está em
 [`project-map.json`](project-map.json). O catálogo de referências está em
-`lab/refs/catalog.json` e nunca entra no produto por cópia.
+`labs/refs/refs.json` e nunca entra no produto por cópia.
 
 ## 1. Regras de camada
 

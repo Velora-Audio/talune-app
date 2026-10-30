@@ -4,10 +4,11 @@ Guia para agentes de IA e humanos que abrem `D:\Velora Audio` no Zed.
 
 ## 1. Como esta pasta funciona
 
-A raiz é um repositório meta (`velora-audio`). Ele versiona apenas `AGENTS.md`,
-`README.md`, `.editorconfig`, `.agents`, `skills-lock.json` e
-`project-map.json`. Os repositórios de produto ficam dentro dela e são
-ignorados pelo Git da raiz.
+A raiz é um repositório meta (`velora-audio`). Ele versiona apenas os arquivos
+de meta: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+`SECURITY.md`, `LICENSE`, `.editorconfig`, `.gitattributes`, `.gitignore`,
+`.github`, `.agents`, `skills-lock.json`, `project-map.json` e `GOALS.md`. Os
+repositórios de produto ficam dentro dela e são ignorados pelo Git da raiz.
 
 `C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
 para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
@@ -177,4 +178,4 @@ não carrega regra de negócio, áudio ou UI.
 
 [`GOALS.md`](GOALS.md) é a fila de estabilização e as metas de backend por
 camada. Consulte antes de abrir frente nova. O catálogo de referências do lab
-fica em `lab/refs/catalog.json` e serve para leitura, nunca para cópia.
+fica em `labs/refs/refs.json` e serve para leitura, nunca para cópia.
