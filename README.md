@@ -73,6 +73,19 @@ Fase ativa: contrato, core, Windows e adapter Apple.
 Android e Linux não estão em desenvolvimento. A Apple tem apenas o adapter de
 áudio; os apps entram depois de FFI e pacote Swift.
 
+
+## Versões
+
+| Repo | Tag | Conteúdo |
+| --- | --- | --- |
+| `talune-protocol` | `v1.2.0` | contrato: envelope, eventos tipados, `auth.status`, `playback.denied` |
+| `talune-core` | `v0.2.0` | auth PKCE, catálogo, playback v1, DASH, player compartilhado |
+| `talune-windows` | `v0.2.0` | engine WASAPI sobre o player compartilhado |
+| `talune-apple` | `v0.2.0` | saída CoreAudio validada em device |
+| `talune-android` | `v0.1.0` | documentação apenas |
+
+Como testar playback: [talune-core/README.md](talune-core/README.md#como-testar-playback).
+
 ## Documentação
 
 - [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
