@@ -77,6 +77,8 @@ Android e Linux não estão em desenvolvimento. A Apple tem apenas o adapter de
 
 - [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
 - [labs/AGENTS.md](labs/AGENTS.md): acervo de bibliotecas, licenças e refs.
+- [project-map.json](project-map.json): mapa de funções e camadas.
+- [GOALS.md](GOALS.md): metas de estabilização do backend.
 - `talune-core/docs/route.md`: estado real e próximo passo.
 - `talune-protocol/docs/README.md`: contrato.
 - `talune-design/docs/README.md`: design.

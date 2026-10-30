@@ -1,0 +1,4523 @@
+{
+  "schema": "velora-project-map/v1",
+  "generated_at": "2026-10-28T10:26:07+00:00",
+  "workspace": "D:\\Velora Audio",
+  "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
+  "rules": [
+    "Consulte routing antes de criar função nova.",
+    "Se a capability não existir, decida a camada e atualize este mapa no mesmo commit.",
+    "Core não conhece UI, janela, device ou ciclo de vida de app.",
+    "App não implementa catálogo, auth, fila ou decode.",
+    "Contrato não carrega regra de negócio, áudio ou UI.",
+    "Design não carrega código de produto.",
+    "Nenhum segredo em JSON, doc, fixture ou log."
+  ],
+  "surfaces": [
+    {
+      "name": "workspace",
+      "path": ".",
+      "role": "Repo meta: regras, README, skills e project-map.",
+      "owns": [
+        "agents",
+        "workspace_docs",
+        "skills",
+        "project_map"
+      ],
+      "not_product": false
+    },
+    {
+      "name": "lab",
+      "path": "lab",
+      "role": "Pesquisa privada: refs, rust-libs, captures, RAG e protótipos. Nada entra no produto por cópia.",
+      "owns": [
+        "research",
+        "references",
+        "captures",
+        "rag",
+        "catalog"
+      ],
+      "not_product": true
+    }
+  ],
+  "platform_engines": [
+    {
+      "platform": "windows",
+      "crate": "talune-windows-engine",
+      "binary": "taluned-win",
+      "path": "talune-windows/engine",
+      "status": "active",
+      "transport": "named pipe \\\\.\\pipe\\talune",
+      "daemon": true
+    },
+    {
+      "platform": "macos",
+      "crate": "talune-apple-native",
+      "binary": "taluned-macos",
+      "path": "talune-apple/native",
+      "status": "migration",
+      "transport": "UniFFI",
+      "daemon": false
+    },
+    {
+      "platform": "ios",
+      "crate": "talune-apple-native",
+      "binary": null,
+      "path": "talune-apple/ios",
+      "status": "planned",
+      "transport": "UniFFI",
+      "daemon": false
+    },
+    {
+      "platform": "android",
+      "crate": "talune-android-playback",
+      "binary": null,
+      "path": "talune-android/android/playback",
+      "status": "planned",
+      "transport": "UniFFI",
+      "daemon": false,
+      "service": "TalunePlaybackService"
+    }
+  ],
+  "repos": [
+    {
+      "name": "talune-core",
+      "path": "talune-core",
+      "role": "Núcleo Rust portátil: auth, catálogo, biblioteca, fila, resolução de playback e decode.",
+      "status": "active",
+      "language": "rust",
+      "owner": "core",
+      "packages": [
+        {
+          "name": "talune-api",
+          "path": "crates/talune-api",
+          "kind": "crate",
+          "role": "Rede, autenticação, contrato TIDAL, manifests, busca e decrypt.",
+          "owns": [
+            "oauth_pkce",
+            "token_refresh",
+            "token_store",
+            "desktop_session",
+            "tidal_v1",
+            "tidal_v2",
+            "manifest_parse",
+            "old_aes",
+            "search_rank"
+          ],
+          "does_not_own": [
+            "ui",
+            "audio_device",
+            "sqlite",
+            "packaging"
+          ],
+          "status": "active",
+          "cargo": {
+            "name": "talune-api",
+            "version": {
+              "workspace": true
+            },
+            "edition": {
+              "workspace": true
+            },
+            "license": {
+              "workspace": true
+            }
+          },
+          "files": [
+            {
+              "path": "crates/talune-api/src/auth.rs",
+              "role": "OAuth PKCE, refresh e ciclo de token; hoje também abre browser e listener loopback.",
+              "status": "active",
+              "function_count": 14,
+              "functions": [
+                {
+                  "name": "Auth::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 26,
+                  "signature": "pub fn new(config: Config) -> Self",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::config",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 35,
+                  "signature": "pub fn config(&self) -> &Config",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::login",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 39,
+                  "signature": "pub async fn login(&self) -> Result<StoredTokens>",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::exchange_code",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 184,
+                  "signature": "async fn exchange_code(&self, code: &str, verifier: &str) -> Result<StoredTokens>",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::refresh",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 205,
+                  "signature": "pub async fn refresh(&self, tokens: &StoredTokens) -> Result<StoredTokens>",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::client_credentials",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 233,
+                  "signature": "pub async fn client_credentials(&self) -> Result<StoredTokens>",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::parse_token_response",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 245,
+                  "signature": "async fn parse_token_response(&self, response: reqwest::Response) -> Result<StoredTokens>",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "Auth::valid_tokens",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 263,
+                  "signature": "pub async fn valid_tokens(&self) -> Result<StoredTokens>",
+                  "impl": "Auth"
+                },
+                {
+                  "name": "token_user_id",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 273,
+                  "signature": "pub fn token_user_id(token: &str) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "loopback_addr",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 283,
+                  "signature": "fn loopback_addr(redirect: &Url) -> Result<SocketAddr>",
+                  "impl": null
+                },
+                {
+                  "name": "random_string",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 299,
+                  "signature": "fn random_string(len: usize) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "addr",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 312,
+                  "signature": "fn addr(uri: &str) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "accepts_loopback_redirects",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 319,
+                  "signature": "fn accepts_loopback_redirects()",
+                  "impl": null
+                },
+                {
+                  "name": "rejects_non_loopback_redirects",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 335,
+                  "signature": "fn rejects_non_loopback_redirects()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Auth",
+                  "kind": "struct",
+                  "line": 20,
+                  "signature": "pub struct Auth"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/config.rs",
+              "role": "Leitura de variáveis TIDAL e configuração do cliente.",
+              "status": "active",
+              "function_count": 2,
+              "functions": [
+                {
+                  "name": "Config::from_env",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 18,
+                  "signature": "pub fn from_env() -> Result<Self>",
+                  "impl": "Config"
+                },
+                {
+                  "name": "Config::masked_secret",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 40,
+                  "signature": "pub fn masked_secret(&self) -> String",
+                  "impl": "Config"
+                }
+              ],
+              "types": [
+                {
+                  "name": "DEFAULT_REDIRECT_URI",
+                  "kind": "const",
+                  "line": 4,
+                  "signature": "pub const DEFAULT_REDIRECT_URI: &str = \"http://127.0.0.1:8788/callback\";"
+                },
+                {
+                  "name": "DEFAULT_COUNTRY",
+                  "kind": "const",
+                  "line": 5,
+                  "signature": "pub const DEFAULT_COUNTRY: &str = \"BR\";"
+                },
+                {
+                  "name": "Config",
+                  "kind": "struct",
+                  "line": 8,
+                  "signature": "pub struct Config"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/decryption.rs",
+              "role": "Derivação OLD_AES e decrypt do transporte BTS.",
+              "status": "active",
+              "function_count": 5,
+              "functions": [
+                {
+                  "name": "derive_old_aes_key",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 17,
+                  "signature": "pub fn derive_old_aes_key(key_id: &str) -> Result<OldAesKey>",
+                  "impl": null
+                },
+                {
+                  "name": "decrypt_with_key",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 44,
+                  "signature": "pub fn decrypt_with_key(key: &OldAesKey, data: &[u8]) -> Vec<u8>",
+                  "impl": null
+                },
+                {
+                  "name": "master_key_decodes",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 63,
+                  "signature": "fn master_key_decodes()",
+                  "impl": null
+                },
+                {
+                  "name": "derives_key_and_nonce_from_generated_token",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 69,
+                  "signature": "fn derives_key_and_nonce_from_generated_token()",
+                  "impl": null
+                },
+                {
+                  "name": "ctr_round_trip",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 94,
+                  "signature": "fn ctr_round_trip()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "OldAesKey",
+                  "kind": "struct",
+                  "line": 12,
+                  "signature": "pub struct OldAesKey"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/desktop_session.rs",
+              "role": "Leitura da sessão local do TIDAL desktop para modo legado.",
+              "status": "active",
+              "function_count": 3,
+              "functions": [
+                {
+                  "name": "find_desktop_token",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 12,
+                  "signature": "pub fn find_desktop_token() -> Result<StoredTokens>",
+                  "impl": null
+                },
+                {
+                  "name": "parse_jwt",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 54,
+                  "signature": "fn parse_jwt(token: &str, now: u64) -> Option<(u64, String, StoredTokens)>",
+                  "impl": null
+                },
+                {
+                  "name": "locate_indexeddb",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 90,
+                  "signature": "fn locate_indexeddb() -> Option<PathBuf>",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/lib.rs",
+              "role": "Reexports públicos do cliente TIDAL.",
+              "status": "active",
+              "function_count": 0,
+              "functions": [],
+              "types": [],
+              "modules": [
+                {
+                  "name": "auth",
+                  "line": 1
+                },
+                {
+                  "name": "config",
+                  "line": 2
+                },
+                {
+                  "name": "decryption",
+                  "line": 3
+                },
+                {
+                  "name": "desktop_session",
+                  "line": 4
+                },
+                {
+                  "name": "manifest",
+                  "line": 5
+                },
+                {
+                  "name": "search",
+                  "line": 6
+                },
+                {
+                  "name": "store",
+                  "line": 7
+                },
+                {
+                  "name": "v1",
+                  "line": 8
+                },
+                {
+                  "name": "v2",
+                  "line": 9
+                }
+              ]
+            },
+            {
+              "path": "crates/talune-api/src/manifest.rs",
+              "role": "Tipos e parse de playbackinfo, BTS e DASH.",
+              "status": "active",
+              "function_count": 5,
+              "functions": [
+                {
+                  "name": "PlaybackInfo::manifest_bytes",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 20,
+                  "signature": "pub fn manifest_bytes(&self) -> Result<Vec<u8>>",
+                  "impl": "PlaybackInfo"
+                },
+                {
+                  "name": "PlaybackInfo::bts",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 30,
+                  "signature": "pub fn bts(&self) -> Result<BtsManifest>",
+                  "impl": "PlaybackInfo"
+                },
+                {
+                  "name": "PlaybackInfo::is_dash",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 35,
+                  "signature": "pub fn is_dash(&self) -> bool",
+                  "impl": "PlaybackInfo"
+                },
+                {
+                  "name": "BtsManifest::encrypted",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 66,
+                  "signature": "pub fn encrypted(&self) -> bool",
+                  "impl": "BtsManifest"
+                },
+                {
+                  "name": "BtsManifest::security_token",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 78,
+                  "signature": "pub fn security_token(&self) -> Option<&str>",
+                  "impl": "BtsManifest"
+                }
+              ],
+              "types": [
+                {
+                  "name": "PlaybackInfo",
+                  "kind": "struct",
+                  "line": 8,
+                  "signature": "pub struct PlaybackInfo"
+                },
+                {
+                  "name": "BtsManifest",
+                  "kind": "struct",
+                  "line": 55,
+                  "signature": "pub struct BtsManifest"
+                }
+              ],
+              "modules": [
+                {
+                  "name": "tests",
+                  "line": 51
+                }
+              ]
+            },
+            {
+              "path": "crates/talune-api/src/manifest_tests.rs",
+              "role": "Testes de parse de manifest BTS.",
+              "status": "active",
+              "function_count": 3,
+              "functions": [
+                {
+                  "name": "decodes_bts_manifest",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 5,
+                  "signature": "fn decodes_bts_manifest()",
+                  "impl": null
+                },
+                {
+                  "name": "detects_encryption_key",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 31,
+                  "signature": "fn detects_encryption_key()",
+                  "impl": null
+                },
+                {
+                  "name": "detects_dash_by_exact_mime",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 54,
+                  "signature": "fn detects_dash_by_exact_mime()",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/search.rs",
+              "role": "Ranking, normalização, topResult, autocomplete e correção.",
+              "status": "active",
+              "function_count": 29,
+              "functions": [
+                {
+                  "name": "EntityKind::label",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 15,
+                  "signature": "pub fn label(self) -> &'static str",
+                  "impl": "EntityKind"
+                },
+                {
+                  "name": "EntityKind::weight",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 24,
+                  "signature": "fn weight(self) -> f64",
+                  "impl": "EntityKind"
+                },
+                {
+                  "name": "SearchEntry::score",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 44,
+                  "signature": "pub fn score(&self, query: &str) -> f64",
+                  "impl": "SearchEntry"
+                },
+                {
+                  "name": "match_class",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 65,
+                  "signature": "fn match_class(query: &str, name: &str) -> f64",
+                  "impl": null
+                },
+                {
+                  "name": "SearchResults::correction",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 102,
+                  "signature": "pub fn correction(&self, query: &str) -> Option<String>",
+                  "impl": "SearchResults"
+                },
+                {
+                  "name": "SearchResults::from_value",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 148,
+                  "signature": "pub fn from_value(query: &str, value: &Value) -> Self",
+                  "impl": "SearchResults"
+                },
+                {
+                  "name": "Suggestion::from_value",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 178,
+                  "signature": "pub fn from_value(value: &Value) -> Vec<Self>",
+                  "impl": "Suggestion"
+                },
+                {
+                  "name": "parse_suggestion",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 187,
+                  "signature": "fn parse_suggestion(value: &Value) -> Option<Suggestion>",
+                  "impl": null
+                },
+                {
+                  "name": "pick_top",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 214,
+                  "signature": "fn pick_top( query: &str, tracks: &[SearchEntry], albums: &[SearchEntry], artists: &[SearchEntry], playlists: &[SearchEntry], ) -> Option<SearchEntry>",
+                  "impl": null
+                },
+                {
+                  "name": "section",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 232,
+                  "signature": "fn section( value: &Value, name: &str, kind: EntityKind, build: fn(&Value, EntityKind) -> SearchEntry, ) -> Vec<SearchEntry>",
+                  "impl": null
+                },
+                {
+                  "name": "total",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 246,
+                  "signature": "fn total(value: &Value, name: &str) -> u64",
+                  "impl": null
+                },
+                {
+                  "name": "track_entry",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 254,
+                  "signature": "fn track_entry(item: &Value, kind: EntityKind) -> SearchEntry",
+                  "impl": null
+                },
+                {
+                  "name": "album_entry",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 276,
+                  "signature": "fn album_entry(item: &Value, kind: EntityKind) -> SearchEntry",
+                  "impl": null
+                },
+                {
+                  "name": "artist_name",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 286,
+                  "signature": "fn artist_name(item: &Value) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "artist_entry",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 302,
+                  "signature": "fn artist_entry(item: &Value, kind: EntityKind) -> SearchEntry",
+                  "impl": null
+                },
+                {
+                  "name": "playlist_entry",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 312,
+                  "signature": "fn playlist_entry(item: &Value, kind: EntityKind) -> SearchEntry",
+                  "impl": null
+                },
+                {
+                  "name": "id_of",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 327,
+                  "signature": "fn id_of(item: &Value) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "text",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 336,
+                  "signature": "fn text(item: &Value, field: &str) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "popularity",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 343,
+                  "signature": "fn popularity(item: &Value) -> f64",
+                  "impl": null
+                },
+                {
+                  "name": "levenshtein",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 349,
+                  "signature": "fn levenshtein(left: &str, right: &str) -> usize",
+                  "impl": null
+                },
+                {
+                  "name": "normalize",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 366,
+                  "signature": "fn normalize(value: &str) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "payload",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 388,
+                  "signature": "fn payload() -> serde_json::Value",
+                  "impl": null
+                },
+                {
+                  "name": "artist_wins_for_exact_name",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 413,
+                  "signature": "fn artist_wins_for_exact_name()",
+                  "impl": null
+                },
+                {
+                  "name": "track_wins_for_song_query",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 421,
+                  "signature": "fn track_wins_for_song_query()",
+                  "impl": null
+                },
+                {
+                  "name": "ignores_accents",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 429,
+                  "signature": "fn ignores_accents()",
+                  "impl": null
+                },
+                {
+                  "name": "no_top_for_unrelated_query",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 438,
+                  "signature": "fn no_top_for_unrelated_query()",
+                  "impl": null
+                },
+                {
+                  "name": "corrects_typo_from_results",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 444,
+                  "signature": "fn corrects_typo_from_results()",
+                  "impl": null
+                },
+                {
+                  "name": "exact_short_name_beats_popular_prefix",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 453,
+                  "signature": "fn exact_short_name_beats_popular_prefix()",
+                  "impl": null
+                },
+                {
+                  "name": "parses_autocomplete_items",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 465,
+                  "signature": "fn parses_autocomplete_items()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "EntityKind",
+                  "kind": "enum",
+                  "line": 7,
+                  "signature": "pub enum EntityKind"
+                },
+                {
+                  "name": "SearchEntry",
+                  "kind": "struct",
+                  "line": 35,
+                  "signature": "pub struct SearchEntry"
+                },
+                {
+                  "name": "SearchResults",
+                  "kind": "struct",
+                  "line": 89,
+                  "signature": "pub struct SearchResults"
+                },
+                {
+                  "name": "Suggestion",
+                  "kind": "struct",
+                  "line": 170,
+                  "signature": "pub struct Suggestion"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/store.rs",
+              "role": "Persistência de tokens; hoje JSON em disco.",
+              "status": "active",
+              "function_count": 7,
+              "functions": [
+                {
+                  "name": "StoredTokens::expires_in",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 18,
+                  "signature": "pub fn expires_in(&self) -> i64",
+                  "impl": "StoredTokens"
+                },
+                {
+                  "name": "StoredTokens::is_expired",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 22,
+                  "signature": "pub fn is_expired(&self) -> bool",
+                  "impl": "StoredTokens"
+                },
+                {
+                  "name": "now_secs",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 27,
+                  "signature": "pub fn now_secs() -> u64",
+                  "impl": null
+                },
+                {
+                  "name": "token_path",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 34,
+                  "signature": "pub fn token_path() -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "load_tokens",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 39,
+                  "signature": "pub fn load_tokens() -> Result<Option<StoredTokens>>",
+                  "impl": null
+                },
+                {
+                  "name": "save_tokens",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 49,
+                  "signature": "pub fn save_tokens(tokens: &StoredTokens) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "clear_tokens",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 61,
+                  "signature": "pub fn clear_tokens() -> Result<()>",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "StoredTokens",
+                  "kind": "struct",
+                  "line": 8,
+                  "signature": "pub struct StoredTokens"
+                },
+                {
+                  "name": "TokenResponse",
+                  "kind": "struct",
+                  "line": 70,
+                  "signature": "pub struct TokenResponse"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/v1.rs",
+              "role": "Cliente TIDAL v1: catálogo, faixa, álbum, playlist, letras, rádio e mixes.",
+              "status": "active",
+              "function_count": 20,
+              "functions": [
+                {
+                  "name": "track_ids",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 23,
+                  "signature": "fn track_ids(value: &Value) -> Vec<i64>",
+                  "impl": null
+                },
+                {
+                  "name": "V1Client::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 37,
+                  "signature": "pub fn new(token: String, country: impl Into<String>) -> Self",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::search_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 50,
+                  "signature": "pub async fn search_tracks(&self, query: &str, limit: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::search_all",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 62,
+                  "signature": "pub async fn search_all(&self, query: &str, limit: u32) -> Result<SearchResults>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::autocomplete",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 77,
+                  "signature": "pub async fn autocomplete(&self, query: &str, limit: u32) -> Result<Vec<Suggestion>>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::favorite_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 91,
+                  "signature": "pub async fn favorite_tracks(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::favorite_albums",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 103,
+                  "signature": "pub async fn favorite_albums(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::favorite_artists",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 115,
+                  "signature": "pub async fn favorite_artists(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::favorite_playlists",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 127,
+                  "signature": "pub async fn favorite_playlists(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::album_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 139,
+                  "signature": "pub async fn album_tracks(&self, id: i64, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::artist_top_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 151,
+                  "signature": "pub async fn artist_top_tracks(&self, id: i64, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::playlist_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 163,
+                  "signature": "pub async fn playlist_tracks(&self, uuid: &str, limit: u32, offset: u32) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::track_radio",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 175,
+                  "signature": "pub async fn track_radio(&self, id: i64, limit: u32) -> Result<Vec<i64>>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::mixes",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 188,
+                  "signature": "pub async fn mixes(&self) -> Result<Vec<MixSummary>>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::mix_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 225,
+                  "signature": "pub async fn mix_tracks(&self, mix_id: &str) -> Result<Vec<i64>>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::lyrics",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 256,
+                  "signature": "pub async fn lyrics(&self, id: i64) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::track",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 264,
+                  "signature": "pub async fn track(&self, id: i64) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::album",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 272,
+                  "signature": "pub async fn album(&self, id: i64) -> Result<Value>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::playback_info",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 280,
+                  "signature": "pub async fn playback_info(&self, id: i64, quality: &str) -> Result<PlaybackInfo>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::get_json",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 295,
+                  "signature": "async fn get_json(&self, path: &str, query: &[(&str, String)]) -> Result<Value>",
+                  "impl": "V1Client"
+                }
+              ],
+              "types": [
+                {
+                  "name": "MixSummary",
+                  "kind": "struct",
+                  "line": 10,
+                  "signature": "pub struct MixSummary"
+                },
+                {
+                  "name": "V1Client",
+                  "kind": "struct",
+                  "line": 17,
+                  "signature": "pub struct V1Client"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-api/src/v2.rs",
+              "role": "Cliente TIDAL v2: search, track, user e trackManifests.",
+              "status": "active",
+              "function_count": 7,
+              "functions": [
+                {
+                  "name": "V2Client::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 49,
+                  "signature": "pub fn new(token: String, country: impl Into<String>) -> Self",
+                  "impl": "V2Client"
+                },
+                {
+                  "name": "V2Client::search",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 62,
+                  "signature": "pub async fn search(&self, query: &str) -> Result<Value>",
+                  "impl": "V2Client"
+                },
+                {
+                  "name": "V2Client::user",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 76,
+                  "signature": "pub async fn user(&self, id: i64) -> Result<Value>",
+                  "impl": "V2Client"
+                },
+                {
+                  "name": "V2Client::track",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 84,
+                  "signature": "pub async fn track(&self, id: i64) -> Result<Value>",
+                  "impl": "V2Client"
+                },
+                {
+                  "name": "V2Client::album_provider",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 95,
+                  "signature": "pub async fn album_provider(&self, id: i64) -> Result<Option<String>>",
+                  "impl": "V2Client"
+                },
+                {
+                  "name": "V2Client::manifest",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 119,
+                  "signature": "pub async fn manifest(&self, id: i64) -> Result<ManifestDocument>",
+                  "impl": "V2Client"
+                },
+                {
+                  "name": "V2Client::get_json",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 136,
+                  "signature": "async fn get_json(&self, path: &str, query: &[(&str, String)]) -> Result<Value>",
+                  "impl": "V2Client"
+                }
+              ],
+              "types": [
+                {
+                  "name": "V2Client",
+                  "kind": "struct",
+                  "line": 9,
+                  "signature": "pub struct V2Client"
+                },
+                {
+                  "name": "ManifestDocument",
+                  "kind": "struct",
+                  "line": 16,
+                  "signature": "pub struct ManifestDocument"
+                },
+                {
+                  "name": "ManifestData",
+                  "kind": "struct",
+                  "line": 21,
+                  "signature": "pub struct ManifestData"
+                },
+                {
+                  "name": "ManifestAttributes",
+                  "kind": "struct",
+                  "line": 28,
+                  "signature": "pub struct ManifestAttributes"
+                },
+                {
+                  "name": "DrmData",
+                  "kind": "struct",
+                  "line": 40,
+                  "signature": "pub struct DrmData"
+                }
+              ],
+              "modules": []
+            }
+          ],
+          "function_count": 95
+        },
+        {
+          "name": "talune-library",
+          "path": "crates/talune-library",
+          "kind": "crate",
+          "role": "Persistência SQLite local.",
+          "owns": [
+            "favorites",
+            "downloads",
+            "play_history",
+            "queue_state",
+            "labels",
+            "library_stats"
+          ],
+          "does_not_own": [
+            "http",
+            "auth",
+            "decode",
+            "ui"
+          ],
+          "status": "active",
+          "cargo": {
+            "name": "talune-library",
+            "version": {
+              "workspace": true
+            },
+            "edition": {
+              "workspace": true
+            },
+            "license": {
+              "workspace": true
+            }
+          },
+          "files": [
+            {
+              "path": "crates/talune-library/src/lib.rs",
+              "role": "SQLite local: favoritos, downloads, labels, histórico, fila e stats.",
+              "status": "active",
+              "function_count": 33,
+              "functions": [
+                {
+                  "name": "Library::open",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 109,
+                  "signature": "pub fn open(path: &Path) -> Result<Self>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::open_for_user",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 119,
+                  "signature": "pub fn open_for_user(uid: &str) -> Result<Self>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::migrate",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 126,
+                  "signature": "fn migrate(&self) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::sync_favorites",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 151,
+                  "signature": "pub async fn sync_favorites(&mut self, client: &V1Client, user: &str) -> Result<SyncStats>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::track_ids",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 172,
+                  "signature": "pub fn track_ids(&self, filter: &Filter) -> Result<Vec<i64>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::albums",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 199,
+                  "signature": "pub fn albums(&self, filter: &Filter) -> Result<Vec<(i64, String)>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::artists",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 203,
+                  "signature": "pub fn artists(&self, filter: &Filter) -> Result<Vec<(i64, String)>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::playlists",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 207,
+                  "signature": "pub fn playlists(&self) -> Result<Vec<(String, String)>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::artists_with_tracks",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 223,
+                  "signature": "pub fn artists_with_tracks(&self) -> Result<Vec<(i64, String)>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::artist_track_ids",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 245,
+                  "signature": "pub fn artist_track_ids(&self, artist_id: i64, filter: &Filter) -> Result<Vec<i64>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::entities",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 274,
+                  "signature": "fn entities(&self, kind: &str, filter: &Filter) -> Result<Vec<(i64, String)>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::stats",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 301,
+                  "signature": "pub fn stats(&self) -> Result<Stats>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::count",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 315,
+                  "signature": "fn count(&self, kind: &str) -> Result<u64>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::scalar",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 322,
+                  "signature": "fn scalar(&self, sql: &str) -> Result<u64>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::enrich_labels",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 326,
+                  "signature": "pub async fn enrich_labels(&mut self, client: &V2Client, limit: u32) -> Result<u64>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::propagate_labels",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 352,
+                  "signature": "fn propagate_labels(&self) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::index_downloads",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 371,
+                  "signature": "pub fn index_downloads(&mut self, dir: &Path) -> Result<u64>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::record_play",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 428,
+                  "signature": "pub fn record_play(&self, track_id: i64, completed: bool, source: &str) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::save_queue",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 442,
+                  "signature": "pub fn save_queue(&self, state: &QueueState) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::load_queue",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 453,
+                  "signature": "pub fn load_queue(&self) -> Result<Option<QueueState>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::clear_queue",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 466,
+                  "signature": "pub fn clear_queue(&self) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::set_meta",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 471,
+                  "signature": "fn set_meta(&self, key: &str, value: &str) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::reset",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 480,
+                  "signature": "pub fn reset(&mut self) -> Result<()>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "sync_kind",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 489,
+                  "signature": "async fn sync_kind( conn: &mut Connection, client: &V1Client, user: &str, kind: &str, started: i64, ) -> Result<u64>",
+                  "impl": null
+                },
+                {
+                  "name": "entity_id",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 569,
+                  "signature": "fn entity_id(kind: &str, item: &Value) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "id_text",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 582,
+                  "signature": "fn id_text(value: &Value) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "subtitle",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 589,
+                  "signature": "fn subtitle(kind: &str, item: &Value) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "parse_created",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 601,
+                  "signature": "fn parse_created(value: &str) -> Option<i64>",
+                  "impl": null
+                },
+                {
+                  "name": "now_ms",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 607,
+                  "signature": "fn now_ms() -> i64",
+                  "impl": null
+                },
+                {
+                  "name": "memory",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 616,
+                  "signature": "fn memory() -> Library",
+                  "impl": null
+                },
+                {
+                  "name": "filters_tracks_by_download_and_quality",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 624,
+                  "signature": "fn filters_tracks_by_download_and_quality()",
+                  "impl": null
+                },
+                {
+                  "name": "queue_round_trip",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 666,
+                  "signature": "fn queue_round_trip()",
+                  "impl": null
+                },
+                {
+                  "name": "keeps_album_and_artist_lists",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 687,
+                  "signature": "fn keeps_album_and_artist_lists()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Filter",
+                  "kind": "struct",
+                  "line": 65,
+                  "signature": "pub struct Filter"
+                },
+                {
+                  "name": "Stats",
+                  "kind": "struct",
+                  "line": 72,
+                  "signature": "pub struct Stats"
+                },
+                {
+                  "name": "SyncStats",
+                  "kind": "struct",
+                  "line": 83,
+                  "signature": "pub struct SyncStats"
+                },
+                {
+                  "name": "QueueState",
+                  "kind": "struct",
+                  "line": 91,
+                  "signature": "pub struct QueueState"
+                },
+                {
+                  "name": "Library",
+                  "kind": "struct",
+                  "line": 104,
+                  "signature": "pub struct Library"
+                }
+              ],
+              "modules": []
+            }
+          ],
+          "function_count": 33
+        },
+        {
+          "name": "talune-playback",
+          "path": "crates/talune-playback",
+          "kind": "crate",
+          "role": "Preparação, cache, decode e controller de playback; sinks de plataforma em migração.",
+          "owns": [
+            "download",
+            "cache",
+            "decrypt",
+            "decode_flac",
+            "decode_aac_lc",
+            "dash_segments",
+            "queue"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth",
+            "ui",
+            "packaging",
+            "wasapi",
+            "coreaudio",
+            "player_controller"
+          ],
+          "status": "active",
+          "cargo": {
+            "name": "talune-playback",
+            "version": {
+              "workspace": true
+            },
+            "edition": {
+              "workspace": true
+            },
+            "license": {
+              "workspace": true
+            }
+          },
+          "files": [
+            {
+              "path": "crates/talune-playback/src/cache.rs",
+              "role": "Cache de áudio em disco, LRU e orçamento.",
+              "status": "active",
+              "function_count": 15,
+              "functions": [
+                {
+                  "name": "dir",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 19,
+                  "signature": "pub fn dir() -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "max_bytes",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 25,
+                  "signature": "pub fn max_bytes() -> u64",
+                  "impl": null
+                },
+                {
+                  "name": "parse_bytes",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 33,
+                  "signature": "fn parse_bytes(value: &str) -> Option<u64>",
+                  "impl": null
+                },
+                {
+                  "name": "key",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 48,
+                  "signature": "fn key(track_id: i64, quality: &str) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "find",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 62,
+                  "signature": "pub fn find(track_id: i64, quality: &str) -> Result<Option<PathBuf>>",
+                  "impl": null
+                },
+                {
+                  "name": "store",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 75,
+                  "signature": "pub fn store(track_id: i64, quality: &str, extension: &str, bytes: &[u8]) -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "stats",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 102,
+                  "signature": "pub fn stats() -> Result<CacheStats>",
+                  "impl": null
+                },
+                {
+                  "name": "prune",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 138,
+                  "signature": "pub fn prune() -> Result<(usize, u64)>",
+                  "impl": null
+                },
+                {
+                  "name": "clear",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 142,
+                  "signature": "pub fn clear() -> Result<usize>",
+                  "impl": null
+                },
+                {
+                  "name": "prune_to",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 157,
+                  "signature": "fn prune_to(max: u64, keep: Option<&Path>) -> Result<(usize, u64)>",
+                  "impl": null
+                },
+                {
+                  "name": "touch",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 196,
+                  "signature": "fn touch(path: &Path)",
+                  "impl": null
+                },
+                {
+                  "name": "is_audio",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 202,
+                  "signature": "fn is_audio(path: &Path) -> bool",
+                  "impl": null
+                },
+                {
+                  "name": "modified_secs",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 208,
+                  "signature": "fn modified_secs(metadata: &fs::Metadata) -> u64",
+                  "impl": null
+                },
+                {
+                  "name": "parses_cache_sizes",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 222,
+                  "signature": "fn parses_cache_sizes()",
+                  "impl": null
+                },
+                {
+                  "name": "sanitizes_quality_in_key",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 231,
+                  "signature": "fn sanitizes_quality_in_key()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "CacheStats",
+                  "kind": "struct",
+                  "line": 11,
+                  "signature": "pub struct CacheStats"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-playback/src/dash.rs",
+              "role": "Parse de MPD e geração de URLs de segmento DASH.",
+              "status": "active",
+              "function_count": 4,
+              "functions": [
+                {
+                  "name": "DashManifest::parse",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 16,
+                  "signature": "pub fn parse(xml: &str) -> Result<Self>",
+                  "impl": "DashManifest"
+                },
+                {
+                  "name": "DashManifest::segment_urls",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 75,
+                  "signature": "pub fn segment_urls(&self) -> Vec<String>",
+                  "impl": "DashManifest"
+                },
+                {
+                  "name": "attr",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 85,
+                  "signature": "fn attr(element: &BytesStart<'_>, name: &[u8]) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "unescapes_template_urls",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 99,
+                  "signature": "fn unescapes_template_urls()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "DashManifest",
+                  "kind": "struct",
+                  "line": 6,
+                  "signature": "pub struct DashManifest"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-playback/src/lib.rs",
+              "role": "Prepare, download, decrypt, cache, decode FLAC/AAC e fila de reprodução.",
+              "status": "active",
+              "function_count": 11,
+              "functions": [
+                {
+                  "name": "prepare",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 19,
+                  "signature": "pub async fn prepare(client: &V1Client, track_id: i64, quality: &str) -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "prepare_legacy",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 23,
+                  "signature": "pub async fn prepare_legacy(client: &V1Client, track_id: i64, quality: &str) -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "prepare_inner",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 27,
+                  "signature": "async fn prepare_inner( client: &V1Client, track_id: i64, quality: &str, allow_legacy: bool, ) -> Result<PathBuf>",
+                  "impl": null
+                },
+                {
+                  "name": "ensure_full_track",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 97,
+                  "signature": "fn ensure_full_track(info: &PlaybackInfo) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "legacy_token",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 108,
+                  "signature": "fn legacy_token(bts: &BtsManifest, allow_legacy: bool) -> Result<Option<&str>>",
+                  "impl": null
+                },
+                {
+                  "name": "decode_cached",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 115,
+                  "signature": "pub fn decode_cached(path: &PathBuf) -> Result<Decoded>",
+                  "impl": null
+                },
+                {
+                  "name": "decode",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 125,
+                  "signature": "pub fn decode(path: &PathBuf) -> Result<Decoded>",
+                  "impl": null
+                },
+                {
+                  "name": "info",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 227,
+                  "signature": "fn info(presentation: Option<&str>) -> PlaybackInfo",
+                  "impl": null
+                },
+                {
+                  "name": "bts",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 240,
+                  "signature": "fn bts(key_id: Option<&str>) -> BtsManifest",
+                  "impl": null
+                },
+                {
+                  "name": "rejects_preview_presentation",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 252,
+                  "signature": "fn rejects_preview_presentation()",
+                  "impl": null
+                },
+                {
+                  "name": "encrypted_track_requires_legacy_mode",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 260,
+                  "signature": "fn encrypted_track_requires_legacy_mode()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Decoded",
+                  "kind": "struct",
+                  "line": 11,
+                  "signature": "pub struct Decoded"
+                }
+              ],
+              "modules": [
+                {
+                  "name": "cache",
+                  "line": 7
+                },
+                {
+                  "name": "dash",
+                  "line": 8
+                },
+                {
+                  "name": "queue",
+                  "line": 9
+                }
+              ]
+            },
+            {
+              "path": "crates/talune-playback/src/queue.rs",
+              "role": "Shuffle determinístico, pivot e restauração da ordem.",
+              "status": "active",
+              "function_count": 10,
+              "functions": [
+                {
+                  "name": "Queue::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 15,
+                  "signature": "pub fn new(tracks: Vec<i64>) -> Result<Self>",
+                  "impl": "Queue"
+                },
+                {
+                  "name": "Queue::shuffle",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 28,
+                  "signature": "pub fn shuffle(&mut self, seed: u32)",
+                  "impl": "Queue"
+                },
+                {
+                  "name": "Queue::unshuffle",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 40,
+                  "signature": "pub fn unshuffle(&mut self)",
+                  "impl": "Queue"
+                },
+                {
+                  "name": "Queue::ordered",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 51,
+                  "signature": "pub fn ordered(&self) -> Vec<i64>",
+                  "impl": "Queue"
+                },
+                {
+                  "name": "Queue::seed",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 55,
+                  "signature": "pub fn seed(&self) -> Option<u32>",
+                  "impl": "Queue"
+                },
+                {
+                  "name": "ids",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 64,
+                  "signature": "fn ids() -> Vec<i64>",
+                  "impl": null
+                },
+                {
+                  "name": "same_seed_same_order",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 69,
+                  "signature": "fn same_seed_same_order()",
+                  "impl": null
+                },
+                {
+                  "name": "keeps_current_track_as_pivot",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 78,
+                  "signature": "fn keeps_current_track_as_pivot()",
+                  "impl": null
+                },
+                {
+                  "name": "keeps_every_track_once",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 86,
+                  "signature": "fn keeps_every_track_once()",
+                  "impl": null
+                },
+                {
+                  "name": "unshuffle_restores_album_order",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 96,
+                  "signature": "fn unshuffle_restores_album_order()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Queue",
+                  "kind": "struct",
+                  "line": 7,
+                  "signature": "pub struct Queue"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-playback/examples/decode_bench.rs",
+              "role": "Benchmark de decode com hash PCM.",
+              "status": "active",
+              "function_count": 2,
+              "functions": [
+                {
+                  "name": "fnv1a",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 4,
+                  "signature": "fn fnv1a(bytes: &[u8]) -> u64",
+                  "impl": null
+                },
+                {
+                  "name": "main",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 13,
+                  "signature": "fn main()",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            },
+            {
+              "path": "crates/talune-playback/tests/decode.rs",
+              "role": "Teste de regressão de decode FLAC com fixture.",
+              "status": "active",
+              "function_count": 2,
+              "functions": [
+                {
+                  "name": "fnv1a",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 3,
+                  "signature": "fn fnv1a(bytes: &[u8]) -> u64",
+                  "impl": null
+                },
+                {
+                  "name": "decodes_flac_fixture",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 13,
+                  "signature": "fn decodes_flac_fixture()",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            }
+          ],
+          "function_count": 44
+        },
+        {
+          "name": "talune-cli",
+          "path": "crates/talune-cli",
+          "kind": "binary",
+          "role": "Cliente de desenvolvimento e ferramenta de teste.",
+          "owns": [
+            "cli_commands",
+            "manual_playback_test"
+          ],
+          "does_not_own": [
+            "business_rules",
+            "ui_product"
+          ],
+          "status": "active",
+          "commands": [
+            "login",
+            "logout",
+            "status",
+            "sync-token",
+            "import-token",
+            "search",
+            "suggest",
+            "shuffle",
+            "library",
+            "track",
+            "lyrics",
+            "mixes",
+            "mix",
+            "radio",
+            "playback",
+            "probe",
+            "v2-search",
+            "v2-track",
+            "v2-user",
+            "v2-manifest",
+            "v2-probe",
+            "decrypt-probe",
+            "play",
+            "resume",
+            "player",
+            "queue",
+            "devices",
+            "cache",
+            "daemon"
+          ],
+          "cargo": {
+            "name": "talune-cli",
+            "version": {
+              "workspace": true
+            },
+            "edition": {
+              "workspace": true
+            },
+            "license": {
+              "workspace": true
+            }
+          },
+          "files": [
+            {
+              "path": "crates/talune-cli/src/main.rs",
+              "role": "CLI de desenvolvimento e cliente de referência.",
+              "status": "active",
+              "function_count": 20,
+              "functions": [
+                {
+                  "name": "main",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 210,
+                  "signature": "async fn main() -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "daemon_request",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 831,
+                  "signature": "async fn daemon_request(method: &str, params: serde_json::Value) -> Result<serde_json::Value>",
+                  "impl": null
+                },
+                {
+                  "name": "daemon_request",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 902,
+                  "signature": "async fn daemon_request(_method: &str, _params: serde_json::Value) -> Result<serde_json::Value>",
+                  "impl": null
+                },
+                {
+                  "name": "daemon_play",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 906,
+                  "signature": "async fn daemon_play( tracks: &[i64], quality: &str, device: Option<String>, exclusive: bool, start_seconds: f64, ) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "format_bytes",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 925,
+                  "signature": "fn format_bytes(bytes: u64) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "format_secs",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 940,
+                  "signature": "fn format_secs(value: Option<u64>) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "random_seed",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 946,
+                  "signature": "fn random_seed() -> u32",
+                  "impl": null
+                },
+                {
+                  "name": "pick",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 953,
+                  "signature": "fn pick<T: Clone>(items: &[T], seed: u32) -> Result<T>",
+                  "impl": null
+                },
+                {
+                  "name": "page_items",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 961,
+                  "signature": "fn page_items(page: &serde_json::Value) -> (Vec<serde_json::Value>, u64)",
+                  "impl": null
+                },
+                {
+                  "name": "album_track_ids",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 974,
+                  "signature": "async fn album_track_ids(client: &V1Client, album_id: i64) -> Result<Vec<i64>>",
+                  "impl": null
+                },
+                {
+                  "name": "artist_track_ids",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 993,
+                  "signature": "async fn artist_track_ids(client: &V1Client, artist_id: i64) -> Result<Vec<i64>>",
+                  "impl": null
+                },
+                {
+                  "name": "playlist_track_ids",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1012,
+                  "signature": "async fn playlist_track_ids(client: &V1Client, uuid: &str) -> Result<Vec<i64>>",
+                  "impl": null
+                },
+                {
+                  "name": "print_search",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1031,
+                  "signature": "fn print_search(results: &talune_api::SearchResults)",
+                  "impl": null
+                },
+                {
+                  "name": "print_suggestion",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1048,
+                  "signature": "fn print_suggestion(suggestion: &talune_api::Suggestion)",
+                  "impl": null
+                },
+                {
+                  "name": "print_section",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1067,
+                  "signature": "fn print_section(name: &str, entries: &[talune_api::SearchEntry], total: u64)",
+                  "impl": null
+                },
+                {
+                  "name": "print_track",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1085,
+                  "signature": "fn print_track(json: &serde_json::Value)",
+                  "impl": null
+                },
+                {
+                  "name": "print_playback",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1116,
+                  "signature": "fn print_playback(info: &talune_api::PlaybackInfo) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "print_v2_search",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1161,
+                  "signature": "fn print_v2_search(json: &serde_json::Value)",
+                  "impl": null
+                },
+                {
+                  "name": "print_v2_manifest",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1205,
+                  "signature": "fn print_v2_manifest(manifest: &talune_api::v2::ManifestDocument) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "probe",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 1235,
+                  "signature": "async fn probe(url: &str) -> Result<()>",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            }
+          ],
+          "function_count": 20
+        }
+      ],
+      "function_count": 192
+    },
+    {
+      "name": "talune-protocol",
+      "path": "talune-protocol",
+      "role": "Contrato versionado entre core e apps. Sem regra de negócio, áudio ou UI.",
+      "status": "active",
+      "language": "rust",
+      "owner": "contract",
+      "packages": [
+        {
+          "name": "talune-protocol",
+          "path": ".",
+          "kind": "crate",
+          "role": "Envelope JSON Lines, versão, métodos, eventos e erros.",
+          "owns": [
+            "protocol_envelope",
+            "protocol_version",
+            "error_codes",
+            "fixtures"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth",
+            "audio",
+            "ui",
+            "database"
+          ],
+          "status": "active",
+          "artifacts": [
+            {
+              "path": "schema/v1/message.schema.json",
+              "kind": "schema",
+              "role": "JSON Schema do envelope v1."
+            },
+            {
+              "path": "fixtures",
+              "kind": "fixtures",
+              "role": "Mensagens de conformidade."
+            }
+          ],
+          "cargo": {
+            "name": "talune-protocol",
+            "version": "0.1.0",
+            "edition": "2021",
+            "license": "LicenseRef-Proprietary"
+          },
+          "files": [
+            {
+              "path": "src/lib.rs",
+              "role": "Envelope, versão, métodos, eventos, erros e helpers do contrato.",
+              "status": "active",
+              "function_count": 16,
+              "functions": [
+                {
+                  "name": "ProtocolVersion::is_compatible_with",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 20,
+                  "signature": "pub fn is_compatible_with(self, other: Self) -> bool",
+                  "impl": "ProtocolVersion"
+                },
+                {
+                  "name": "Hello::server",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 45,
+                  "signature": "pub fn server(peer: Peer, capabilities: Vec<String>) -> Self",
+                  "impl": "Hello"
+                },
+                {
+                  "name": "Hello::client",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 54,
+                  "signature": "pub fn client(peer: Peer) -> Self",
+                  "impl": "Hello"
+                },
+                {
+                  "name": "Hello::accepts",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 63,
+                  "signature": "pub fn accepts(&self, other: &Hello) -> bool",
+                  "impl": "Hello"
+                },
+                {
+                  "name": "Request::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 77,
+                  "signature": "pub fn new(id: u64, method: impl Into<String>, params: Value) -> Self",
+                  "impl": "Request"
+                },
+                {
+                  "name": "ProtocolError::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 97,
+                  "signature": "pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self",
+                  "impl": "ProtocolError"
+                },
+                {
+                  "name": "ProtocolError::retryable",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 106,
+                  "signature": "pub fn retryable(mut self) -> Self",
+                  "impl": "ProtocolError"
+                },
+                {
+                  "name": "Response::ok",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 122,
+                  "signature": "pub fn ok(id: u64, result: Value) -> Self",
+                  "impl": "Response"
+                },
+                {
+                  "name": "Response::error",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 130,
+                  "signature": "pub fn error(id: u64, error: ProtocolError) -> Self",
+                  "impl": "Response"
+                },
+                {
+                  "name": "Response::is_valid",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 138,
+                  "signature": "pub fn is_valid(&self) -> bool",
+                  "impl": "Response"
+                },
+                {
+                  "name": "Event::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 151,
+                  "signature": "pub fn new(method: impl Into<String>, params: Value) -> Self",
+                  "impl": "Event"
+                },
+                {
+                  "name": "Message::parse",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 169,
+                  "signature": "pub fn parse(line: &str) -> Result<Self, ProtocolError>",
+                  "impl": "Message"
+                },
+                {
+                  "name": "Message::to_line",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 174,
+                  "signature": "pub fn to_line(&self) -> Result<String, ProtocolError>",
+                  "impl": "Message"
+                },
+                {
+                  "name": "error_response",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 236,
+                  "signature": "pub fn error_response(id: u64, code: &str, message: impl Into<String>) -> Message",
+                  "impl": null
+                },
+                {
+                  "name": "ok_response",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 240,
+                  "signature": "pub fn ok_response(id: u64, result: Value) -> Message",
+                  "impl": null
+                },
+                {
+                  "name": "hello_capabilities",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 244,
+                  "signature": "pub fn hello_capabilities() -> Value",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "PROTOCOL_MAJOR",
+                  "kind": "const",
+                  "line": 4,
+                  "signature": "pub const PROTOCOL_MAJOR: u16 = 1;"
+                },
+                {
+                  "name": "PROTOCOL_MINOR",
+                  "kind": "const",
+                  "line": 5,
+                  "signature": "pub const PROTOCOL_MINOR: u16 = 0;"
+                },
+                {
+                  "name": "MAX_FRAME_BYTES",
+                  "kind": "const",
+                  "line": 6,
+                  "signature": "pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;"
+                },
+                {
+                  "name": "ProtocolVersion",
+                  "kind": "struct",
+                  "line": 9,
+                  "signature": "pub struct ProtocolVersion"
+                },
+                {
+                  "name": "CURRENT",
+                  "kind": "const",
+                  "line": 15,
+                  "signature": "pub const CURRENT: Self = Self"
+                },
+                {
+                  "name": "Peer",
+                  "kind": "struct",
+                  "line": 26,
+                  "signature": "pub struct Peer"
+                },
+                {
+                  "name": "Hello",
+                  "kind": "struct",
+                  "line": 34,
+                  "signature": "pub struct Hello"
+                },
+                {
+                  "name": "Request",
+                  "kind": "struct",
+                  "line": 69,
+                  "signature": "pub struct Request"
+                },
+                {
+                  "name": "ProtocolError",
+                  "kind": "struct",
+                  "line": 87,
+                  "signature": "pub struct ProtocolError"
+                },
+                {
+                  "name": "Response",
+                  "kind": "struct",
+                  "line": 113,
+                  "signature": "pub struct Response"
+                },
+                {
+                  "name": "Event",
+                  "kind": "struct",
+                  "line": 144,
+                  "signature": "pub struct Event"
+                },
+                {
+                  "name": "Message",
+                  "kind": "enum",
+                  "line": 161,
+                  "signature": "pub enum Message"
+                },
+                {
+                  "name": "PLAYBACK",
+                  "kind": "const",
+                  "line": 181,
+                  "signature": "pub const PLAYBACK: &str = \"playback\";"
+                },
+                {
+                  "name": "LIBRARY",
+                  "kind": "const",
+                  "line": 182,
+                  "signature": "pub const LIBRARY: &str = \"library\";"
+                },
+                {
+                  "name": "CATALOG",
+                  "kind": "const",
+                  "line": 183,
+                  "signature": "pub const CATALOG: &str = \"catalog\";"
+                },
+                {
+                  "name": "LYRICS",
+                  "kind": "const",
+                  "line": 184,
+                  "signature": "pub const LYRICS: &str = \"lyrics\";"
+                },
+                {
+                  "name": "EVENTS",
+                  "kind": "const",
+                  "line": 185,
+                  "signature": "pub const EVENTS: &str = \"events\";"
+                },
+                {
+                  "name": "ALL",
+                  "kind": "const",
+                  "line": 187,
+                  "signature": "pub const ALL: &[&str] = &[PLAYBACK, LIBRARY, CATALOG, LYRICS, EVENTS];"
+                },
+                {
+                  "name": "PING",
+                  "kind": "const",
+                  "line": 191,
+                  "signature": "pub const PING: &str = \"ping\";"
+                },
+                {
+                  "name": "STATUS",
+                  "kind": "const",
+                  "line": 192,
+                  "signature": "pub const STATUS: &str = \"status\";"
+                },
+                {
+                  "name": "SEARCH",
+                  "kind": "const",
+                  "line": 193,
+                  "signature": "pub const SEARCH: &str = \"search\";"
+                },
+                {
+                  "name": "SUGGEST",
+                  "kind": "const",
+                  "line": 194,
+                  "signature": "pub const SUGGEST: &str = \"suggest\";"
+                },
+                {
+                  "name": "TRACK",
+                  "kind": "const",
+                  "line": 195,
+                  "signature": "pub const TRACK: &str = \"track\";"
+                },
+                {
+                  "name": "LYRICS",
+                  "kind": "const",
+                  "line": 196,
+                  "signature": "pub const LYRICS: &str = \"lyrics\";"
+                },
+                {
+                  "name": "PLAY",
+                  "kind": "const",
+                  "line": 197,
+                  "signature": "pub const PLAY: &str = \"play\";"
+                },
+                {
+                  "name": "PAUSE",
+                  "kind": "const",
+                  "line": 198,
+                  "signature": "pub const PAUSE: &str = \"pause\";"
+                },
+                {
+                  "name": "RESUME",
+                  "kind": "const",
+                  "line": 199,
+                  "signature": "pub const RESUME: &str = \"resume\";"
+                },
+                {
+                  "name": "STOP",
+                  "kind": "const",
+                  "line": 200,
+                  "signature": "pub const STOP: &str = \"stop\";"
+                },
+                {
+                  "name": "SEEK",
+                  "kind": "const",
+                  "line": 201,
+                  "signature": "pub const SEEK: &str = \"seek\";"
+                },
+                {
+                  "name": "NEXT",
+                  "kind": "const",
+                  "line": 202,
+                  "signature": "pub const NEXT: &str = \"next\";"
+                },
+                {
+                  "name": "QUEUE_GET",
+                  "kind": "const",
+                  "line": 203,
+                  "signature": "pub const QUEUE_GET: &str = \"queue.get\";"
+                },
+                {
+                  "name": "QUEUE_SET",
+                  "kind": "const",
+                  "line": 204,
+                  "signature": "pub const QUEUE_SET: &str = \"queue.set\";"
+                },
+                {
+                  "name": "DEVICES_LIST",
+                  "kind": "const",
+                  "line": 205,
+                  "signature": "pub const DEVICES_LIST: &str = \"devices.list\";"
+                },
+                {
+                  "name": "DEVICE_SELECT",
+                  "kind": "const",
+                  "line": 206,
+                  "signature": "pub const DEVICE_SELECT: &str = \"device.select\";"
+                },
+                {
+                  "name": "LIBRARY_STATS",
+                  "kind": "const",
+                  "line": 207,
+                  "signature": "pub const LIBRARY_STATS: &str = \"library.stats\";"
+                },
+                {
+                  "name": "LIBRARY_SYNC",
+                  "kind": "const",
+                  "line": 208,
+                  "signature": "pub const LIBRARY_SYNC: &str = \"library.sync\";"
+                },
+                {
+                  "name": "SETTINGS_GET",
+                  "kind": "const",
+                  "line": 209,
+                  "signature": "pub const SETTINGS_GET: &str = \"settings.get\";"
+                },
+                {
+                  "name": "SETTINGS_SET",
+                  "kind": "const",
+                  "line": 210,
+                  "signature": "pub const SETTINGS_SET: &str = \"settings.set\";"
+                },
+                {
+                  "name": "PLAYBACK_STATE",
+                  "kind": "const",
+                  "line": 214,
+                  "signature": "pub const PLAYBACK_STATE: &str = \"playback.state\";"
+                },
+                {
+                  "name": "TRACK_STARTED",
+                  "kind": "const",
+                  "line": 215,
+                  "signature": "pub const TRACK_STARTED: &str = \"track.started\";"
+                },
+                {
+                  "name": "TRACK_ENDED",
+                  "kind": "const",
+                  "line": 216,
+                  "signature": "pub const TRACK_ENDED: &str = \"track.ended\";"
+                },
+                {
+                  "name": "POSITION",
+                  "kind": "const",
+                  "line": 217,
+                  "signature": "pub const POSITION: &str = \"position\";"
+                },
+                {
+                  "name": "QUEUE_CHANGED",
+                  "kind": "const",
+                  "line": 218,
+                  "signature": "pub const QUEUE_CHANGED: &str = \"queue.changed\";"
+                },
+                {
+                  "name": "DEVICE_CHANGED",
+                  "kind": "const",
+                  "line": 219,
+                  "signature": "pub const DEVICE_CHANGED: &str = \"device.changed\";"
+                },
+                {
+                  "name": "ERROR",
+                  "kind": "const",
+                  "line": 220,
+                  "signature": "pub const ERROR: &str = \"error\";"
+                },
+                {
+                  "name": "INVALID_MESSAGE",
+                  "kind": "const",
+                  "line": 224,
+                  "signature": "pub const INVALID_MESSAGE: &str = \"invalid_message\";"
+                },
+                {
+                  "name": "INVALID_REQUEST",
+                  "kind": "const",
+                  "line": 225,
+                  "signature": "pub const INVALID_REQUEST: &str = \"invalid_request\";"
+                },
+                {
+                  "name": "UNSUPPORTED_METHOD",
+                  "kind": "const",
+                  "line": 226,
+                  "signature": "pub const UNSUPPORTED_METHOD: &str = \"unsupported_method\";"
+                },
+                {
+                  "name": "UNSUPPORTED_CAPABILITY",
+                  "kind": "const",
+                  "line": 227,
+                  "signature": "pub const UNSUPPORTED_CAPABILITY: &str = \"unsupported_capability\";"
+                },
+                {
+                  "name": "UNAUTHORIZED",
+                  "kind": "const",
+                  "line": 228,
+                  "signature": "pub const UNAUTHORIZED: &str = \"unauthorized\";"
+                },
+                {
+                  "name": "NOT_FOUND",
+                  "kind": "const",
+                  "line": 229,
+                  "signature": "pub const NOT_FOUND: &str = \"not_found\";"
+                },
+                {
+                  "name": "QUEUE_EMPTY",
+                  "kind": "const",
+                  "line": 230,
+                  "signature": "pub const QUEUE_EMPTY: &str = \"queue_empty\";"
+                },
+                {
+                  "name": "PLAYBACK_FAILED",
+                  "kind": "const",
+                  "line": 231,
+                  "signature": "pub const PLAYBACK_FAILED: &str = \"playback_failed\";"
+                },
+                {
+                  "name": "RATE_LIMITED",
+                  "kind": "const",
+                  "line": 232,
+                  "signature": "pub const RATE_LIMITED: &str = \"rate_limited\";"
+                },
+                {
+                  "name": "INTERNAL",
+                  "kind": "const",
+                  "line": 233,
+                  "signature": "pub const INTERNAL: &str = \"internal\";"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "tests/contract.rs",
+              "role": "Testes de fixtures e compatibilidade do contrato.",
+              "status": "active",
+              "function_count": 8,
+              "functions": [
+                {
+                  "name": "parses_every_fixture",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 17,
+                  "signature": "fn parses_every_fixture()",
+                  "impl": null
+                },
+                {
+                  "name": "hello_negotiates_major_only",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 27,
+                  "signature": "fn hello_negotiates_major_only()",
+                  "impl": null
+                },
+                {
+                  "name": "ignores_unknown_fields",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 41,
+                  "signature": "fn ignores_unknown_fields()",
+                  "impl": null
+                },
+                {
+                  "name": "rejects_unknown_type",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 48,
+                  "signature": "fn rejects_unknown_type()",
+                  "impl": null
+                },
+                {
+                  "name": "response_requires_exactly_one_outcome",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 54,
+                  "signature": "fn response_requires_exactly_one_outcome()",
+                  "impl": null
+                },
+                {
+                  "name": "builds_request_response_and_event",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 77,
+                  "signature": "fn builds_request_response_and_event()",
+                  "impl": null
+                },
+                {
+                  "name": "hello_capabilities_are_stable",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 98,
+                  "signature": "fn hello_capabilities_are_stable()",
+                  "impl": null
+                },
+                {
+                  "name": "hello_peer_keeps_optional_pid",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 106,
+                  "signature": "fn hello_peer_keeps_optional_pid()",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            }
+          ],
+          "function_count": 24
+        }
+      ],
+      "function_count": 24
+    },
+    {
+      "name": "talune-design",
+      "path": "talune-design",
+      "role": "Fonte única de tokens, tipografia, cor, movimento e assets.",
+      "status": "active",
+      "language": "json",
+      "owner": "design",
+      "packages": [
+        {
+          "name": "talune-design",
+          "path": ".",
+          "kind": "assets",
+          "role": "Tokens e specs de design; geradores e componentes ainda vazios.",
+          "owns": [
+            "design_tokens",
+            "typography",
+            "color",
+            "motion",
+            "brand_assets"
+          ],
+          "does_not_own": [
+            "runtime_code",
+            "catalog",
+            "audio",
+            "ui_logic"
+          ],
+          "status": "partial",
+          "artifacts": [
+            {
+              "path": "tokens/talune.tokens.json",
+              "kind": "tokens",
+              "role": "Fonte canônica de design."
+            },
+            {
+              "path": "assets",
+              "kind": "assets",
+              "role": "Ícones, logos e splash; ainda sem asset final."
+            },
+            {
+              "path": "generators",
+              "kind": "planned",
+              "role": "Geradores XAML/Swift/Compose; ainda vazio."
+            }
+          ],
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 0
+    },
+    {
+      "name": "talune-windows",
+      "path": "talune-windows",
+      "role": "Produto Windows: engine WASAPI e app WinUI 3.",
+      "status": "docs_only",
+      "language": "rust+csharp",
+      "owner": "platform",
+      "packages": [
+        {
+          "name": "engine",
+          "path": "engine",
+          "kind": "crate",
+          "role": "Engine Rust com core, WASAPI, named pipe, controller e ciclo do player.",
+          "owns": [
+            "wasapi_device",
+            "exclusive_mode",
+            "bit_perfect",
+            "engine_lifecycle",
+            "ipc_server",
+            "player_controller"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog_rules",
+            "auth_rules"
+          ],
+          "status": "active",
+          "cargo": {
+            "name": "talune-windows-engine",
+            "version": "0.1.0",
+            "edition": "2021",
+            "license": "LicenseRef-Proprietary"
+          },
+          "files": [
+            {
+              "path": "engine/src/lib.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 0,
+              "functions": [],
+              "types": [
+                {
+                  "name": "DeviceInfo",
+                  "kind": "struct",
+                  "line": 8,
+                  "signature": "pub struct DeviceInfo"
+                },
+                {
+                  "name": "PlayedTrack",
+                  "kind": "struct",
+                  "line": 15,
+                  "signature": "pub struct PlayedTrack"
+                }
+              ],
+              "modules": [
+                {
+                  "name": "player",
+                  "line": 1
+                },
+                {
+                  "name": "win",
+                  "line": 2
+                }
+              ]
+            },
+            {
+              "path": "engine/src/main.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 7,
+              "functions": [
+                {
+                  "name": "main",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 47,
+                  "signature": "async fn main() -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "main",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 81,
+                  "signature": "async fn main() -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "handle",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 88,
+                  "signature": "async fn handle(pipe: NamedPipeServer, daemon: Arc<Daemon>) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "send_line",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 187,
+                  "signature": "async fn send_line(writer: &Writer, value: &Value) -> Result<()>",
+                  "impl": null
+                },
+                {
+                  "name": "dispatch",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 198,
+                  "signature": "async fn dispatch(daemon: &Daemon, method: &str, params: &Value) -> Result<Value>",
+                  "impl": null
+                },
+                {
+                  "name": "snapshot_json",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 332,
+                  "signature": "fn snapshot_json(snapshot: &Snapshot) -> Value",
+                  "impl": null
+                },
+                {
+                  "name": "event_json",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 358,
+                  "signature": "fn event_json(event: &Event) -> Value",
+                  "impl": null
+                }
+              ],
+              "types": [],
+              "modules": []
+            },
+            {
+              "path": "engine/src/player.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 48,
+              "functions": [
+                {
+                  "name": "Default::default",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 69,
+                  "signature": "fn default() -> Self",
+                  "impl": "Default"
+                },
+                {
+                  "name": "Player::new",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 130,
+                  "signature": "pub fn new(client: V1Client) -> Result<Self>",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::subscribe",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 148,
+                  "signature": "pub fn subscribe(&self) -> broadcast::Receiver<Event>",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::play",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 152,
+                  "signature": "pub fn play( &self, tracks: Vec<i64>, quality: String, device: Option<String>, autoplay: bool, exclusive: bool, )",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::pause",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 169,
+                  "signature": "pub fn pause(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::resume",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 173,
+                  "signature": "pub fn resume(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::stop",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 177,
+                  "signature": "pub fn stop(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::seek",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 181,
+                  "signature": "pub fn seek(&self, seconds: f64)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::next",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 185,
+                  "signature": "pub fn next(&self)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::jump",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 189,
+                  "signature": "pub fn jump(&self, index: usize)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::append",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 193,
+                  "signature": "pub fn append(&self, tracks: Vec<i64>)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_repeat",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 197,
+                  "signature": "pub fn set_repeat(&self, repeat: Repeat)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_shuffle",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 201,
+                  "signature": "pub fn set_shuffle(&self, seed: u32)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_volume",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 205,
+                  "signature": "pub fn set_volume(&self, volume: f32)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_device",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 209,
+                  "signature": "pub fn set_device(&self, device: Option<String>)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::set_exclusive",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 213,
+                  "signature": "pub fn set_exclusive(&self, exclusive: bool)",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::snapshot",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 217,
+                  "signature": "pub fn snapshot(&self) -> Snapshot",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Player::take_finished",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 224,
+                  "signature": "pub fn take_finished(&self) -> Vec<PlayedTrack>",
+                  "impl": "Player"
+                },
+                {
+                  "name": "Drop::drop",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 231,
+                  "signature": "fn drop(&mut self)",
+                  "impl": "Drop"
+                },
+                {
+                  "name": "engine",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 268,
+                  "signature": "fn engine( client: V1Client, rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, events: broadcast::Sender<Event>, legacy: bool, )",
+                  "impl": null
+                },
+                {
+                  "name": "Engine::handle",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 339,
+                  "signature": "fn handle(&mut self, command: Command) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::pump",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 456,
+                  "signature": "fn pump(&mut self, rx: &Receiver<Command>) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::start_track",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 550,
+                  "signature": "fn start_track(&mut self, index: usize) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::fetch_decoded",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 555,
+                  "signature": "fn fetch_decoded(&mut self, index: usize) -> Result<Decoded>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::open_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 584,
+                  "signature": "fn open_output(&self, decoded: &Decoded) -> Result<Output>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::apply_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 600,
+                  "signature": "fn apply_output(&mut self, output: Output, format: (u32, u16, u16), valid_bits: u16)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::open_decoded",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 607,
+                  "signature": "fn open_decoded(&mut self, decoded: &Decoded) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::open_current_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 614,
+                  "signature": "fn open_current_output(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::prime_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 627,
+                  "signature": "fn prime_output(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::reopen_current",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 648,
+                  "signature": "fn reopen_current(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::activate",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 668,
+                  "signature": "fn activate(&mut self, index: usize, decoded: Decoded, start_frame: usize) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::shuffle_tail",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 717,
+                  "signature": "fn shuffle_tail(&mut self, seed: u32)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::take_ready_next",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 734,
+                  "signature": "fn take_ready_next(&mut self) -> Option<(usize, Decoded)>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::spawn_prefetch",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 753,
+                  "signature": "fn spawn_prefetch(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::seek",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 774,
+                  "signature": "fn seek(&mut self, seconds: f64) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::reopen_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 792,
+                  "signature": "fn reopen_output(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::advance",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 809,
+                  "signature": "fn advance(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::autoplay_more",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 844,
+                  "signature": "fn autoplay_more(&mut self) -> Result<()>",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::record_current",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 873,
+                  "signature": "fn record_current(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::stop_output",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 887,
+                  "signature": "fn stop_output(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::shutdown",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 894,
+                  "signature": "fn shutdown(&mut self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::fail",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 900,
+                  "signature": "fn fail(&mut self, error: anyhow::Error)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::emit",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 908,
+                  "signature": "fn emit(&self, event: Event)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::position_ms",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 912,
+                  "signature": "fn position_ms(&self) -> u64",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::duration_ms",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 927,
+                  "signature": "fn duration_ms(&self) -> u64",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "Engine::publish",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 936,
+                  "signature": "fn publish(&self)",
+                  "impl": "Engine"
+                },
+                {
+                  "name": "apply_volume",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 973,
+                  "signature": "fn apply_volume(data: &mut [u8], bits: u16, volume: f32)",
+                  "impl": null
+                },
+                {
+                  "name": "publish",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 993,
+                  "signature": "fn publish(shared: &Arc<Mutex<Snapshot>>, snapshot: &Snapshot)",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Status",
+                  "kind": "enum",
+                  "line": 12,
+                  "signature": "pub enum Status"
+                },
+                {
+                  "name": "Event",
+                  "kind": "enum",
+                  "line": 20,
+                  "signature": "pub enum Event"
+                },
+                {
+                  "name": "Snapshot",
+                  "kind": "struct",
+                  "line": 49,
+                  "signature": "pub struct Snapshot"
+                },
+                {
+                  "name": "Repeat",
+                  "kind": "enum",
+                  "line": 92,
+                  "signature": "pub enum Repeat"
+                },
+                {
+                  "name": "Player",
+                  "kind": "struct",
+                  "line": 99,
+                  "signature": "pub struct Player"
+                }
+              ],
+              "modules": []
+            },
+            {
+              "path": "engine/src/win.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 25,
+              "functions": [
+                {
+                  "name": "Output::open",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 26,
+                  "signature": "pub fn open(decoded: &Decoded, device: Option<&str>, exclusive: bool) -> Result<Self>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::from_client",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 130,
+                  "signature": "fn from_client( client: AudioClient, format: WaveFormat, exclusive: bool, with_event: bool, device_id: String, device_name: String, ) -> Result<Self>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::format",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 178,
+                  "signature": "pub fn format(&self) -> (u32, u16, u16)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::valid_bits",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 182,
+                  "signature": "pub fn valid_bits(&self) -> u16",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::is_exclusive",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 186,
+                  "signature": "pub fn is_exclusive(&self) -> bool",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::device_id",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 190,
+                  "signature": "pub fn device_id(&self) -> &str",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::device_name",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 194,
+                  "signature": "pub fn device_name(&self) -> &str",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::underruns",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 198,
+                  "signature": "pub fn underruns(&self) -> u32",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::start",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 202,
+                  "signature": "pub fn start(&mut self) -> Result<()>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_all",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 213,
+                  "signature": "pub fn write_all( &mut self, pcm: &[u8], start_frame: usize, max_frames: Option<usize>, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::available_frames",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 251,
+                  "signature": "pub fn available_frames(&self) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::current_padding",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 258,
+                  "signature": "pub fn current_padding(&self) -> usize",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::wait",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 265,
+                  "signature": "pub fn wait(&self, milliseconds: u32)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::stop",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 275,
+                  "signature": "pub fn stop(&mut self)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::blockalign",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 282,
+                  "signature": "pub fn blockalign(&self) -> usize",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::buffer_frames",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 286,
+                  "signature": "pub fn buffer_frames(&self) -> usize",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_buffer",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 290,
+                  "signature": "pub fn write_buffer(&mut self, data: &[u8], frames: usize) -> Result<()>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_from",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 296,
+                  "signature": "pub fn write_from( &mut self, pcm: &[u8], frame: usize, end: usize, available: usize, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_chunk",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 306,
+                  "signature": "fn write_chunk( &mut self, pcm: &[u8], frame: usize, end: usize, available: usize, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::drain",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 327,
+                  "signature": "pub fn drain(&mut self)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "resolve_device",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 339,
+                  "signature": "fn resolve_device(enumerator: &DeviceEnumerator, selector: Option<&str>) -> Result<(Device, bool)>",
+                  "impl": null
+                },
+                {
+                  "name": "matches_exactly",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 356,
+                  "signature": "fn matches_exactly(format: &WaveFormat, decoded: &Decoded) -> bool",
+                  "impl": null
+                },
+                {
+                  "name": "list_devices",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 364,
+                  "signature": "pub fn list_devices() -> Result<Vec<DeviceInfo>>",
+                  "impl": null
+                },
+                {
+                  "name": "decoded",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 401,
+                  "signature": "fn decoded(sample_rate: u32, channels: u16, bits: u16, valid_bits: u16) -> Decoded",
+                  "impl": null
+                },
+                {
+                  "name": "exact_format_requires_int_and_matching_depth",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 412,
+                  "signature": "fn exact_format_requires_int_and_matching_depth()",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Output",
+                  "kind": "struct",
+                  "line": 7,
+                  "signature": "pub struct Output"
+                }
+              ],
+              "modules": []
+            }
+          ],
+          "function_count": 80
+        },
+        {
+          "name": "app",
+          "path": "app",
+          "kind": "planned_app",
+          "role": "App C# WinUI 3.",
+          "owns": [
+            "windows_ui",
+            "navigation",
+            "theme",
+            "tray",
+            "media_keys",
+            "engine_client"
+          ],
+          "does_not_own": [
+            "token",
+            "catalog_rules",
+            "wasapi",
+            "decode"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "packaging",
+          "path": "packaging",
+          "kind": "planned_packaging",
+          "role": "MSIX, assinatura, ícones e EULA.",
+          "owns": [
+            "msix",
+            "signing",
+            "update_manifest"
+          ],
+          "does_not_own": [
+            "runtime_logic"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 80
+    },
+    {
+      "name": "talune-apple",
+      "path": "talune-apple",
+      "role": "Apps macOS e iOS, SwiftUI, CoreAudio/AVPlayer e FFI Rust.",
+      "status": "docs_only",
+      "language": "rust+swift",
+      "owner": "platform",
+      "packages": [
+        {
+          "name": "native",
+          "path": "native",
+          "kind": "crate",
+          "role": "Adapter Rust: CoreAudio e futura FFI; CoreAudio ainda não validado.",
+          "owns": [
+            "coreaudio_device",
+            "hog_mode"
+          ],
+          "does_not_own": [
+            "swiftui",
+            "avplayer",
+            "ui",
+            "ffi_bindings"
+          ],
+          "status": "migration",
+          "cargo": {
+            "name": "talune-apple-native",
+            "version": "0.1.0",
+            "edition": "2021",
+            "license": "LicenseRef-Proprietary"
+          },
+          "files": [
+            {
+              "path": "native/src/lib.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 0,
+              "functions": [],
+              "types": [
+                {
+                  "name": "DeviceInfo",
+                  "kind": "struct",
+                  "line": 5,
+                  "signature": "pub struct DeviceInfo"
+                }
+              ],
+              "modules": [
+                {
+                  "name": "coreaudio",
+                  "line": 2
+                }
+              ]
+            },
+            {
+              "path": "native/src/coreaudio.rs",
+              "role": "",
+              "status": "active",
+              "function_count": 7,
+              "functions": [
+                {
+                  "name": "Output::open",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 41,
+                  "signature": "pub fn open(decoded: &Decoded, device_name: Option<&str>) -> Result<Self>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::format",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 154,
+                  "signature": "pub fn format(&self) -> (u32, u16, u16)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::device_name",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 158,
+                  "signature": "pub fn device_name(&self) -> &str",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::write_all",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 162,
+                  "signature": "pub fn write_all( &mut self, pcm: &[u8], start_frame: usize, max_frames: Option<usize>, ) -> Result<usize>",
+                  "impl": "Output"
+                },
+                {
+                  "name": "Output::drain",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 230,
+                  "signature": "pub fn drain(&mut self)",
+                  "impl": "Output"
+                },
+                {
+                  "name": "list_devices",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 239,
+                  "signature": "pub fn list_devices() -> Result<Vec<String>>",
+                  "impl": null
+                },
+                {
+                  "name": "get_device_id",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 250,
+                  "signature": "fn get_device_id(name: &str) -> Result<u32>",
+                  "impl": null
+                }
+              ],
+              "types": [
+                {
+                  "name": "Output",
+                  "kind": "struct",
+                  "line": 26,
+                  "signature": "pub struct Output"
+                }
+              ],
+              "modules": []
+            }
+          ],
+          "function_count": 7
+        },
+        {
+          "name": "shared",
+          "path": "shared",
+          "kind": "planned_swift_package",
+          "role": "Cliente do contrato, modelos e design system Swift.",
+          "owns": [
+            "swift_client",
+            "models",
+            "design_system"
+          ],
+          "does_not_own": [
+            "audio_device",
+            "catalog_rules"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "macos",
+          "path": "macos",
+          "kind": "planned_app",
+          "role": "App macOS SwiftUI com CoreAudio.",
+          "owns": [
+            "macos_ui",
+            "menu_bar",
+            "coreaudio_adapter"
+          ],
+          "does_not_own": [
+            "catalog_rules",
+            "auth_rules"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "ios",
+          "path": "ios",
+          "kind": "planned_app",
+          "role": "App iOS SwiftUI com AVPlayer.",
+          "owns": [
+            "ios_ui",
+            "avplayer_adapter",
+            "audio_session"
+          ],
+          "does_not_own": [
+            "catalog_rules",
+            "auth_rules",
+            "drm_bypass"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 7
+    },
+    {
+      "name": "talune-android",
+      "path": "talune-android",
+      "role": "Apps Android e Android TV, Compose, Media3 e FFI Rust.",
+      "status": "docs_only",
+      "language": "rust+kotlin",
+      "owner": "platform",
+      "packages": [
+        {
+          "name": "native",
+          "path": "native",
+          "kind": "planned_crate",
+          "role": "Adapter Rust e bindings Kotlin.",
+          "owns": [
+            "ffi_bindings",
+            "playback_ticket"
+          ],
+          "does_not_own": [
+            "compose",
+            "media3",
+            "ui"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "android/app",
+          "path": "android",
+          "kind": "planned_gradle_app",
+          "role": "Application module com flavors phone e tv.",
+          "owns": [
+            "android_app",
+            "navigation",
+            "manifest",
+            "flavors"
+          ],
+          "does_not_own": [
+            "catalog_rules",
+            "auth_rules",
+            "decode"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "android/core",
+          "path": "android/core",
+          "kind": "planned_gradle_lib",
+          "role": "Cliente do contrato e modelos.",
+          "owns": [
+            "contract_client",
+            "models"
+          ],
+          "does_not_own": [
+            "audio_device"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "android/playback",
+          "path": "android/playback",
+          "kind": "planned_gradle_lib",
+          "role": "Media3, MediaSessionService e USB audio opcional.",
+          "owns": [
+            "media3",
+            "media_session",
+            "notification",
+            "audio_focus",
+            "usb_audio"
+          ],
+          "does_not_own": [
+            "catalog_rules",
+            "auth_rules",
+            "drm_bypass"
+          ],
+          "status": "planned",
+          "artifacts": [
+            {
+              "path": "../../docs/specs/playback-service.md",
+              "kind": "spec",
+              "role": "Serviço de playback Android com Media3 e USB audio opcional."
+            }
+          ],
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "android/design",
+          "path": "android/design",
+          "kind": "planned_gradle_lib",
+          "role": "Tema e componentes Compose gerados do design.",
+          "owns": [
+            "compose_theme",
+            "components"
+          ],
+          "does_not_own": [
+            "catalog",
+            "audio"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "android/feature-*",
+          "path": "android",
+          "kind": "planned_gradle_modules",
+          "role": "Home, busca, biblioteca, álbum e player.",
+          "owns": [
+            "feature_screens"
+          ],
+          "does_not_own": [
+            "business_rules",
+            "audio_device"
+          ],
+          "status": "empty",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 0
+    }
+  ],
+  "routing": [
+    {
+      "capability": "oauth_pkce",
+      "owner": "talune-core/crates/talune-api/src/auth.rs",
+      "symbols": [
+        "Auth::login",
+        "Auth::refresh"
+      ],
+      "not_in": [
+        "talune-windows/app",
+        "talune-apple/shared",
+        "talune-android/android"
+      ],
+      "note": "Lógica de protocolo no core; browser, socket e secret store são adapter da plataforma."
+    },
+    {
+      "capability": "token_store",
+      "owner": "talune-core/crates/talune-api/src/store.rs",
+      "symbols": [
+        "load_tokens",
+        "save_tokens",
+        "clear_tokens"
+      ],
+      "not_in": [
+        "ui",
+        "app"
+      ],
+      "note": "Alvo é a trait SecretStore; armazenamento de plataforma fora do core."
+    },
+    {
+      "capability": "desktop_session",
+      "owner": "talune-core/crates/talune-api/src/desktop_session.rs",
+      "symbols": [
+        "find_desktop_token"
+      ],
+      "not_in": [
+        "ui",
+        "app"
+      ],
+      "note": "Modo legado experimental; não espalhar."
+    },
+    {
+      "capability": "tidal_v1",
+      "owner": "talune-core/crates/talune-api/src/v1.rs",
+      "symbols": [
+        "V1Client"
+      ],
+      "not_in": [
+        "app",
+        "ui"
+      ],
+      "note": "Catálogo e playbackinfo v1."
+    },
+    {
+      "capability": "tidal_v2",
+      "owner": "talune-core/crates/talune-api/src/v2.rs",
+      "symbols": [
+        "V2Client"
+      ],
+      "not_in": [
+        "app",
+        "ui"
+      ],
+      "note": "Search, track, user e manifests v2."
+    },
+    {
+      "capability": "search_rank",
+      "owner": "talune-core/crates/talune-api/src/search.rs",
+      "symbols": [
+        "search_all",
+        "autocomplete"
+      ],
+      "not_in": [
+        "app",
+        "ui"
+      ],
+      "note": "Ranking e correção não pertencem à tela."
+    },
+    {
+      "capability": "library_sqlite",
+      "owner": "talune-core/crates/talune-library/src/lib.rs",
+      "symbols": [
+        "Library"
+      ],
+      "not_in": [
+        "app",
+        "ui"
+      ],
+      "note": "SQLite local e histórico."
+    },
+    {
+      "capability": "queue_state",
+      "owner": "talune-core/crates/talune-library/src/lib.rs",
+      "symbols": [
+        "Library::save_queue",
+        "Library::load_queue"
+      ],
+      "not_in": [
+        "ui"
+      ],
+      "note": "Persistência da fila; planejamento fica no playback."
+    },
+    {
+      "capability": "queue_planning",
+      "owner": "talune-core/crates/talune-playback/src/queue.rs",
+      "symbols": [
+        "shuffle",
+        "unshuffle"
+      ],
+      "not_in": [
+        "ui"
+      ],
+      "note": "Shuffle determinístico."
+    },
+    {
+      "capability": "manifest_parse",
+      "owner": "talune-core/crates/talune-api/src/manifest.rs",
+      "symbols": [
+        "PlaybackInfo",
+        "BtsManifest"
+      ],
+      "not_in": [
+        "ui"
+      ],
+      "note": "Contrato de playbackinfo e BTS."
+    },
+    {
+      "capability": "old_aes",
+      "owner": "talune-core/crates/talune-api/src/decryption.rs",
+      "symbols": [
+        "derive_old_aes_key",
+        "decrypt_with_key"
+      ],
+      "not_in": [
+        "ui",
+        "app"
+      ],
+      "note": "Modo legado experimental; isolado."
+    },
+    {
+      "capability": "decode_flac",
+      "owner": "talune-core/crates/talune-playback/src/lib.rs",
+      "symbols": [
+        "decode",
+        "decode_cached"
+      ],
+      "not_in": [
+        "windows/app",
+        "apple/shared",
+        "android/android"
+      ],
+      "note": "Decode portátil; sinks ficam na plataforma."
+    },
+    {
+      "capability": "decode_aac_lc",
+      "owner": "talune-core/crates/talune-playback/src/lib.rs",
+      "symbols": [
+        "decode"
+      ],
+      "not_in": [
+        "windows/app",
+        "apple/shared",
+        "android/android"
+      ],
+      "note": "AAC-LC portátil; HE-AAC/LOW não é suportado."
+    },
+    {
+      "capability": "dash_segments",
+      "owner": "talune-core/crates/talune-playback/src/dash.rs",
+      "symbols": [
+        "DashManifest::parse",
+        "DashManifest::segment_urls"
+      ],
+      "not_in": [
+        "ui"
+      ],
+      "note": "Parser atual só cobre SegmentTemplate/$Number$."
+    },
+    {
+      "capability": "wasapi_device",
+      "owner": "talune-windows/engine",
+      "symbols": [
+        "Output",
+        "Player"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "Migrado do core em 2026-10-28."
+    },
+    {
+      "capability": "coreaudio_device",
+      "owner": "talune-apple/native",
+      "symbols": [
+        "Output"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "Código movido do core em 2026-10-28; não validado em macOS."
+    },
+    {
+      "capability": "player_controller",
+      "owner": "talune-windows/engine",
+      "symbols": [
+        "Player",
+        "Engine"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "Controller, fila e eventos no engine Windows."
+    },
+    {
+      "capability": "media3_playback",
+      "owner": "talune-android/android/playback",
+      "symbols": [
+        "TalunePlaybackService",
+        "MediaSessionService"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "Serviço em primeiro plano, Media3 e USB audio opcional."
+    },
+    {
+      "capability": "windows_ui",
+      "owner": "talune-windows/app",
+      "symbols": [
+        "Views",
+        "ViewModels",
+        "Services"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "UI nativa WinUI 3."
+    },
+    {
+      "capability": "apple_ui",
+      "owner": "talune-apple/macos + talune-apple/ios",
+      "symbols": [
+        "SwiftUI Views"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "UI nativa SwiftUI."
+    },
+    {
+      "capability": "android_ui",
+      "owner": "talune-android/android/app + feature-*",
+      "symbols": [
+        "Compose screens"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "UI nativa Compose."
+    },
+    {
+      "capability": "design_tokens",
+      "owner": "talune-design/tokens/talune.tokens.json",
+      "symbols": [
+        "color",
+        "type",
+        "space",
+        "radius",
+        "motion"
+      ],
+      "not_in": [
+        "talune-core",
+        "app"
+      ],
+      "note": "Apps consomem tokens gerados, não valores literais."
+    },
+    {
+      "capability": "protocol_envelope",
+      "owner": "talune-protocol/src/lib.rs",
+      "symbols": [
+        "Message",
+        "Hello",
+        "Request",
+        "Response",
+        "Event"
+      ],
+      "not_in": [
+        "app"
+      ],
+      "note": "Contrato não carrega regra de negócio."
+    },
+    {
+      "capability": "ipc_daemon",
+      "owner": "talune-windows/engine",
+      "symbols": [
+        "main",
+        "handle",
+        "dispatch"
+      ],
+      "not_in": [
+        "talune-core",
+        "ui"
+      ],
+      "note": "Binário taluned-win; migrado do core em 2026-10-28."
+    },
+    {
+      "capability": "cli",
+      "owner": "talune-core/crates/talune-cli",
+      "symbols": [
+        "Command",
+        "main"
+      ],
+      "not_in": [
+        "product_ui"
+      ],
+      "note": "Ferramenta de desenvolvimento."
+    },
+    {
+      "capability": "packaging",
+      "owner": "talune-windows/packaging + platform repos",
+      "symbols": [
+        "MSIX",
+        "signing"
+      ],
+      "not_in": [
+        "talune-core"
+      ],
+      "note": "Assinatura e distribuição."
+    }
+  ],
+  "audits": [
+    {
+      "area": "aac",
+      "verdict": "partial",
+      "owner": "talune-core/crates/talune-playback",
+      "summary": "AAC-LC HIGH 44.1/16 estéreo decodifica corretamente. HE-AAC/LOW não é recusado nem detectado; gapless AAC não está implementado; não há fixture AAC.",
+      "findings": [
+        {
+          "severity": "high",
+          "path": "talune-core/crates/talune-playback/src/lib.rs",
+          "issue": "sample rate/channels vêm do Track, não do decoder; SBR implícito pode sair rotulado errado."
+        },
+        {
+          "severity": "high",
+          "path": "talune-core/crates/talune-playback/src/lib.rs",
+          "issue": "quality LOW/HE-AAC não é recusada antes do download."
+        },
+        {
+          "severity": "high",
+          "path": "talune-core/crates/talune-playback/src/player.rs",
+          "issue": "emenda de faixas AAC sem trim de priming/padding."
+        },
+        {
+          "severity": "medium",
+          "path": "talune-core/crates/talune-playback/src/dash.rs",
+          "issue": "parser soma Representations e só cobre $Number$."
+        },
+        {
+          "severity": "medium",
+          "path": "talune-core/crates/talune-playback/tests/decode.rs",
+          "issue": "só há fixture FLAC; AAC e DASH não têm teste."
+        }
+      ]
+    },
+    {
+      "area": "auth",
+      "verdict": "partial",
+      "owner": "talune-core/crates/talune-api",
+      "summary": "PKCE base está correta. Persistência de token, concorrência de refresh, listener loopback e segredo no core precisam de correção antes de stable.",
+      "findings": [
+        {
+          "severity": "critical",
+          "path": "talune-core/crates/talune-api/src/config.rs",
+          "issue": "TIDAL_CLIENT_SECRET obrigatório no core para fluxo público."
+        },
+        {
+          "severity": "high",
+          "path": "talune-core/crates/talune-api/src/store.rs",
+          "issue": "token plaintext; store sem permissão restrita/DPAPI."
+        },
+        {
+          "severity": "high",
+          "path": "talune-core/crates/talune-api/src/auth.rs",
+          "issue": "browser, socket loopback e disco no core; alvo é adapter de plataforma."
+        },
+        {
+          "severity": "high",
+          "path": "talune-core/crates/talune-api/src/auth.rs",
+          "issue": "read do callback sem timeout pode travar login."
+        },
+        {
+          "severity": "medium",
+          "path": "talune-core/crates/talune-api/src/auth.rs",
+          "issue": "refresh sem lock e sem tratamento de invalid_grant."
+        },
+        {
+          "severity": "medium",
+          "path": "talune-core/crates/talune-api/src/desktop_session.rs",
+          "issue": "JWT da sessão desktop sem validação de iss/aud/cid."
+        }
+      ]
+    },
+    {
+      "area": "tidal_crates",
+      "verdict": "reference_only",
+      "owner": "talune-core/crates/talune-api",
+      "summary": "tidalrs é a melhor referência v1 tipada; tidlers tem inventário de endpoints, mas embute credencial de terceiro; tidalv2 é jovem e gerado; interlude é GPL e não pode ser linkado.",
+      "findings": [
+        {
+          "severity": "info",
+          "path": "crates.io/tidalrs",
+          "issue": "MIT, v1 catálogo/playbackinfo/DASH, sem lyrics e sem download."
+        },
+        {
+          "severity": "info",
+          "path": "crates.io/tidlers",
+          "issue": "MIT, endpoints v1/v2 e lyrics, mas client_id/secret embutidos e redirect Android."
+        },
+        {
+          "severity": "info",
+          "path": "crates.io/tidalv2",
+          "issue": "Unlicense, modelos v2 gerados, auth copiada, pouca adoção."
+        },
+        {
+          "severity": "blocked",
+          "path": "crates.io/interlude",
+          "issue": "GPL-3.0-or-later; leitura apenas."
+        }
+      ]
+    }
+  ],
+  "known_issues": [
+    {
+      "severity": "high",
+      "area": "auth",
+      "path": "talune-core/crates/talune-api/src/config.rs",
+      "issue": "client_secret obrigatório no core para fluxo PKCE público.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "high",
+      "area": "auth",
+      "path": "talune-core/crates/talune-api/src/store.rs",
+      "issue": "Token plaintext; falta DPAPI/Keychain/Keystore e permissão restrita.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "high",
+      "area": "auth",
+      "path": "talune-core/crates/talune-api/src/auth.rs",
+      "issue": "Browser, listener loopback e leitura de disco dentro do core; alvo é adapter de plataforma.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "high",
+      "area": "auth",
+      "path": "talune-core/crates/talune-api/src/desktop_session.rs",
+      "issue": "Sessão do app oficial ainda no core; isolar atrás de feature desligada.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "high",
+      "area": "aac",
+      "path": "talune-core/crates/talune-playback/src/lib.rs",
+      "issue": "HE-AAC/LOW não é recusado; SBR implícito pode sair em taxa errada.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "high",
+      "area": "aac",
+      "path": "talune-core/crates/talune-playback/src/player.rs",
+      "issue": "Gapless AAC sem trim de priming/padding.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "medium",
+      "area": "dash",
+      "path": "talune-core/crates/talune-playback/src/dash.rs",
+      "issue": "Parser soma Representations e só suporta $Number$ simples.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "medium",
+      "area": "contract",
+      "path": "talune-core/crates/taluned/src/main.rs",
+      "issue": "Daemon usa JSON literal e códigos de erro fora de talune-protocol.",
+      "owner": "talune-core"
+    },
+    {
+      "severity": "medium",
+      "area": "windows",
+      "path": "talune-windows/engine/src/main.rs",
+      "issue": "Engine ainda usa JSON literal; falta consumir talune-protocol.",
+      "owner": "talune-windows"
+    },
+    {
+      "severity": "medium",
+      "area": "apple",
+      "path": "talune-apple/native/src/coreaudio.rs",
+      "issue": "CoreAudio movido, mas ainda não compila/validado em macOS real.",
+      "owner": "talune-apple"
+    },
+    {
+      "severity": "low",
+      "area": "design",
+      "path": "talune-design/generators",
+      "issue": "Geradores XAML/Swift/Compose ainda não existem.",
+      "owner": "talune-design"
+    }
+  ]
+}
