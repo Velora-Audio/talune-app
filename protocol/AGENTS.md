@@ -32,9 +32,13 @@ regra de negócio, áudio, UI ou dependência de plataforma.
 
 ## Skills
 
-`.agents/skills`: `rust`, `api-and-interface-design`, `spec-driven-development`,
-`testing`, `clean-code`, `documentation-and-adrs`, `git-workflow-and-versioning`,
-`security-best-practices`.
+Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
+`test-driven-development`, `requesting-code-review`, `receiving-code-review`,
+`verification-before-completion`, `using-git-worktrees`,
+`finishing-a-development-branch`).
+
+Stack local (`.agents/skills`): `rust`, `testing`, `clean-code`,
+`security-best-practices`, `ci-cd-best-practices`.
 
 ## Paridade entre clientes
 
