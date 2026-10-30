@@ -9,6 +9,11 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- `payloads::Quality` com ordem, `as_str`, `parse` e `min`, cobrindo
+  `LOW`, `HIGH`, `LOSSLESS` e `HI_RES_LOSSLESS` (aceita alias `HI_RES`).
+- `payloads::DenialReason`, `payloads::PlaybackDenial` e `payloads::AuthState`
+  para reportar recusa de playback e estado de sessão sem expor credencial.
+
 - Constantes e documentação de `exclusive.set`, `cache.stats`, `cache.prune` e
   `cache.clear`.
 - Parâmetros de `play`: `autoplay`, `exclusive`, `start_seconds` e `max_seconds`.

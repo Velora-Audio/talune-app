@@ -299,6 +299,123 @@ pub mod payloads {
         pub valid_bits: u16,
     }
 
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum Quality {
+        Low,
+        High,
+        Lossless,
+        HiResLossless,
+    }
+
+    impl Quality {
+        pub const ALL: [Self; 4] = [Self::Low, Self::High, Self::Lossless, Self::HiResLossless];
+
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Low => "LOW",
+                Self::High => "HIGH",
+                Self::Lossless => "LOSSLESS",
+                Self::HiResLossless => "HI_RES_LOSSLESS",
+            }
+        }
+
+        pub fn parse(value: &str) -> Option<Self> {
+            match value.trim().to_ascii_uppercase().as_str() {
+                "LOW" => Some(Self::Low),
+                "HIGH" => Some(Self::High),
+                "LOSSLESS" => Some(Self::Lossless),
+                "HI_RES" | "HI_RES_LOSSLESS" => Some(Self::HiResLossless),
+                _ => None,
+            }
+        }
+
+        pub fn min(self, other: Self) -> Self {
+            if self <= other {
+                self
+            } else {
+                other
+            }
+        }
+    }
+
+    impl std::fmt::Display for Quality {
+        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str(self.as_str())
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum DenialReason {
+        Preview,
+        TierTooLow,
+        NotEntitled,
+        GeoBlocked,
+        DrmUnavailable,
+        CredentialRevoked,
+        Unavailable,
+    }
+
+    impl DenialReason {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Preview => "preview",
+                Self::TierTooLow => "tier_too_low",
+                Self::NotEntitled => "not_entitled",
+                Self::GeoBlocked => "geo_blocked",
+                Self::DrmUnavailable => "drm_unavailable",
+                Self::CredentialRevoked => "credential_revoked",
+                Self::Unavailable => "unavailable",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct PlaybackDenial {
+        pub reason: DenialReason,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub detail: Option<String>,
+    }
+
+    impl PlaybackDenial {
+        pub fn new(reason: DenialReason) -> Self {
+            Self {
+                reason,
+                detail: None,
+            }
+        }
+
+        pub fn with_detail(reason: DenialReason, detail: impl Into<String>) -> Self {
+            Self {
+                reason,
+                detail: Some(detail.into()),
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AuthState {
+        pub logged_in: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tier: Option<Quality>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub expires_at: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub country: Option<String>,
+    }
+
+    impl Default for AuthState {
+        fn default() -> Self {
+            Self {
+                logged_in: false,
+                tier: None,
+                expires_at: None,
+                country: None,
+            }
+        }
+    }
+
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct PlaybackState {
         pub status: String,
@@ -416,4 +533,43 @@ pub fn ok_response(id: u64, result: Value) -> Message {
 
 pub fn hello_capabilities() -> Value {
     json!(capabilities::ALL)
+}
+
+#[cfg(test)]
+mod quality_tests {
+    use crate::payloads::{DenialReason, PlaybackDenial, Quality};
+
+    #[test]
+    fn parses_quality_aliases() {
+        assert_eq!(Quality::parse("HI_RES"), Some(Quality::HiResLossless));
+        assert_eq!(
+            Quality::parse("HI_RES_LOSSLESS"),
+            Some(Quality::HiResLossless)
+        );
+        assert_eq!(Quality::parse("lossless"), Some(Quality::Lossless));
+        assert_eq!(Quality::parse("LOSSLESS_PLUS"), None);
+    }
+
+    #[test]
+    fn orders_quality() {
+        assert!(Quality::HiResLossless > Quality::Lossless);
+        assert!(Quality::Lossless > Quality::High);
+        assert_eq!(Quality::Lossless.min(Quality::High), Quality::High);
+    }
+
+    #[test]
+    fn serializes_denial() {
+        let denial = PlaybackDenial::with_detail(DenialReason::TierTooLow, "4033");
+        let text = serde_json::to_string(&denial).unwrap();
+        assert!(text.contains("tier_too_low"));
+        assert!(text.contains("4033"));
+    }
+
+    #[test]
+    fn quality_wire_format() {
+        assert_eq!(
+            serde_json::to_string(&Quality::HiResLossless).unwrap(),
+            "\"HI_RES_LOSSLESS\""
+        );
+    }
 }
