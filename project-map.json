@@ -2881,9 +2881,9 @@
     {
       "name": "talune-windows",
       "path": "talune-windows",
-      "role": "Produto Windows: engine WASAPI e app WinUI 3.",
+      "role": "Produto Windows: engine WASAPI e app WinUI 3 em Rust.",
       "status": "docs_only",
-      "language": "rust+csharp",
+      "language": "rust",
       "owner": "platform",
       "packages": [
         {
@@ -3658,7 +3658,7 @@
           "name": "app",
           "path": "app",
           "kind": "planned_app",
-          "role": "App C# WinUI 3.",
+          "role": "App WinUI 3 em Rust com windows-reactor.",
           "owns": [
             "windows_ui",
             "navigation",
@@ -4246,7 +4246,7 @@
       "not_in": [
         "talune-core"
       ],
-      "note": "UI nativa WinUI 3."
+      "note": "UI nativa WinUI 3 em Rust (windows-reactor)."
     },
     {
       "capability": "apple_ui",
