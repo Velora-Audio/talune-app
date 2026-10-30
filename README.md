@@ -18,6 +18,7 @@ Git da raiz.
 | `talune-windows` | engine WASAPI e app WinUI 3 |
 | `talune-apple` | apps macOS e iOS |
 | `talune-android` | apps Android e Android TV |
+| `labs` | acervo de pesquisa: catálogo de libs/licenças e refs (ignorado pelo Git) |
 
 Linux entra depois, com repo próprio quando houver a primeira fatia de áudio
 (ALSA/PipeWire). Até lá, fica no roadmap sem pasta.
@@ -73,6 +74,7 @@ fechar arquitetura, contrato e critérios de entrada.
 ## Documentação
 
 - [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
+- [labs/AGENTS.md](labs/AGENTS.md): acervo de bibliotecas, licenças e refs.
 - `talune-core/docs/route.md`: estado real e próximo passo.
 - `talune-protocol/docs/README.md`: contrato.
 - `talune-design/docs/README.md`: design.

@@ -19,6 +19,7 @@ Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs
 | `talune-windows` | engine WASAPI e app WinUI 3 |
 | `talune-apple` | apps macOS e iOS |
 | `talune-android` | apps Android e Android TV |
+| `labs` | acervo de pesquisa: catálogo de bibliotecas, licenças e refs (ignorado pelo Git) |
 
 Abra a raiz no Zed para enxergar todos os repos. Antes de editar, entre na
 pasta do repo e leia `AGENTS.md` e `docs/route.md`.
@@ -46,14 +47,33 @@ copie skill entre repos sem atualizar o lock.
 
 A raiz tem uma biblioteca ampla em `.agents/skills` (34 packs) e seu próprio
 `skills-lock.json`. Use a raiz para processo e a cópia do repo para a stack.
+## 4. Pesquisa e licenças
 
-## 4. Regras de produto
+`labs/` é o acervo de pesquisa, ignorado pelo Git, com duas bases:
+
+| Caminho | Conteúdo |
+| --- | --- |
+| `labs/libs/libs.json` | 94.085 crates no escopo do produto, com licença e política |
+| `labs/libs/audio.json` | 8.666 crates de áudio e vídeo |
+| `labs/libs/core.json` | 21.434 crates de domínio |
+| `labs/libs/copyleft.json` | 8.537 crates com copyleft |
+| `labs/libs/deps.json` | dependências diretas usadas pelos 25 refs |
+| `labs/refs/` | 25 repositórios clonados, sem `.git`, somente leitura |
+| `labs/refs/refs.json` | ficha de cada ref: licença, resumo, stack, API, LOC |
+
+Antes de adicionar dependência ou copiar solução, consulte o acervo e siga
+`labs/AGENTS.md`. Regra curta: permissivo pode ser reutilizado com aviso; GPL,
+AGPL, BUSL, proprietário ou sem licença servem apenas para leitura e
+reimplementação independente.
+
+## 5. Regras de produto
 
 - UI nativa em todas as plataformas. Sem aplicação web, híbrida ou runtime de
   navegador.
 - Rust onde reduz risco ou compartilha lógica: núcleo, contrato, engine e
   ferramentas.
-- Windows: WinUI 3 em C#; engine em Rust.
+- Windows: Rust sobre `windows-rs` (binding canônico); engine em Rust; UI fora
+  do escopo atual, sem C# ou .NET.
 - Apple: SwiftUI; áudio CoreAudio/AVPlayer.
 - Android/TV: Kotlin/Compose; áudio Media3.
 - Nenhum segredo em commit, log, fixture ou doc.
@@ -62,13 +82,17 @@ A raiz tem uma biblioteca ampla em `.agents/skills` (34 packs) e seu próprio
 - Commits atômicos e Conventional Commits.
 - Mudança de comportamento atualiza spec, status e rota.
 
-## 5. Temas privados
+## 6. Temas privados
 
-A raiz contém um laboratório privado. O conteúdo dele não entra em nenhum
-repositório de produto, spec, doc, código, commit, issue ou resposta. Não leia,
-não cite, não copie e não transforme esse material em requisito de produto.
+`labs/refs` contém engenharia reversa e código de terceiros. Nada dele entra em
+repositório de produto, spec, doc, código, commit, issue ou resposta como
+cópia. Use como referência de comportamento e protocolo, nunca como fonte de
+implementação, e nunca versione `labs/`.
 
-## 6. Comandos por repo
+Os demais temas privados da raiz continuam fora de qualquer repositório de
+produto. Não transforme esse material em requisito de produto.
+
+## 7. Comandos por repo
 
 ```powershell
 # talune-core e talune-protocol
@@ -97,17 +121,17 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-## 7. Git
+## 8. Git
 
 - Um commit por repo, não um commit para a raiz inteira.
 - A raiz versiona apenas o meta: `AGENTS.md`, `README.md`, `.editorconfig`,
-  `.agents` e `skills-lock.json`.
+  `.gitignore`, `.github`, `.agents` e `skills-lock.json`.
 - Tag `vX.Y.Z` por repo.
 - Bump de contrato: tag no protocolo, depois no core, depois nos apps.
 - Nunca reescreva tag publicada.
 - Nunca faça push de `.env`, token ou artefato de build.
 
-## 8. Auditoria
+## 9. Auditoria
 
 Antes de finalizar:
 

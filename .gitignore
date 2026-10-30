@@ -5,6 +5,7 @@
 /talune-apple/
 /talune-android/
 /lab/
+/labs/
 
 *.log
 .DS_Store
