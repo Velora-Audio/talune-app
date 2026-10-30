@@ -29,10 +29,13 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 
 ## Skills
 
-`.agents/skills`: `design-systems`, `ui-design`, `ux-design`,
-`clean-code`, `spec-driven-development`, `testing`,
-`documentation-and-adrs`, `git-workflow-and-versioning`,
-`security-best-practices`.
+Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
+`test-driven-development`, `requesting-code-review`, `receiving-code-review`,
+`verification-before-completion`, `using-git-worktrees`,
+`finishing-a-development-branch`).
+
+Stack local (`.agents/skills`): `design-systems`, `ui-design`, `ux-design`,
+`clean-code`, `testing`, `security-best-practices`, `ci-cd-best-practices`.
 
 ## Paridade entre clientes
 
