@@ -2000,6 +2000,23 @@
           "function_count": 44
         },
         {
+          "name": "talune-player",
+          "path": "crates/talune-player",
+          "kind": "crate",
+          "role": "Player compartilhado: fila, gapless, output e resolver.",
+          "owns": [
+            "playback_queue",
+            "gapless",
+            "output_trait",
+            "device_recovery"
+          ],
+          "does_not_own": [
+            "decode",
+            "network",
+            "platform_device"
+          ]
+        },
+        {
           "name": "talune-cli",
           "path": "crates/talune-cli",
           "kind": "binary",
@@ -4445,13 +4462,6 @@
     {
       "severity": "high",
       "area": "auth",
-      "path": "talune-core/crates/talune-api/src/config.rs",
-      "issue": "client_secret obrigatório no core para fluxo PKCE público.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "high",
-      "area": "auth",
       "path": "talune-core/crates/talune-api/src/store.rs",
       "issue": "Token plaintext; falta DPAPI/Keychain/Keystore e permissão restrita.",
       "owner": "talune-core"
@@ -4480,37 +4490,9 @@
     {
       "severity": "high",
       "area": "aac",
-      "path": "talune-core/crates/talune-playback/src/player.rs",
+      "path": "talune-core/crates/talune-player/src/player.rs",
       "issue": "Gapless AAC sem trim de priming/padding.",
       "owner": "talune-core"
-    },
-    {
-      "severity": "medium",
-      "area": "dash",
-      "path": "talune-core/crates/talune-playback/src/dash.rs",
-      "issue": "Parser soma Representations e só suporta $Number$ simples.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "medium",
-      "area": "contract",
-      "path": "talune-core/crates/taluned/src/main.rs",
-      "issue": "Daemon usa JSON literal e códigos de erro fora de talune-protocol.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "medium",
-      "area": "windows",
-      "path": "talune-windows/engine/src/main.rs",
-      "issue": "Engine ainda usa JSON literal; falta consumir talune-protocol.",
-      "owner": "talune-windows"
-    },
-    {
-      "severity": "medium",
-      "area": "apple",
-      "path": "talune-apple/native/src/coreaudio.rs",
-      "issue": "CoreAudio movido, mas ainda não compila/validado em macOS real.",
-      "owner": "talune-apple"
     },
     {
       "severity": "low",
