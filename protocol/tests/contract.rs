@@ -1,6 +1,7 @@
 use serde_json::json;
 use talune_protocol::payloads::{
-    AudioFormat, DeviceLost, DeviceRecovered, OutputFallback, PlaybackState, TrackStarted,
+    AudioFormat, DeviceLost, DeviceRecovered, OutputFallback, PlaybackState, StatusSnapshot,
+    TrackStarted,
 };
 use talune_protocol::{
     error_codes, events, hello_capabilities, ok_response, output_modes, playback_states, Event,
@@ -21,6 +22,7 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/response-error-device.json"),
     include_str!("../fixtures/event-playback-denied.json"),
     include_str!("../fixtures/response-auth-status.json"),
+    include_str!("../fixtures/event-playback-state-buffering.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -147,6 +149,93 @@ fn hello_peer_keeps_optional_pid() {
 fn playback_state_fixture_is_typed() {
     let state: PlaybackState = event(FIXTURES[5]).payload().unwrap();
     assert_eq!(state.status, playback_states::PLAYING);
+}
+
+fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
+    StatusSnapshot {
+        status: playback_states::PLAYING.into(),
+        track_id: Some(42),
+        index: 0,
+        position_ms: 1_500,
+        duration_ms: 180_000,
+        format: AudioFormat {
+            sample_rate: 44_100,
+            channels: 2,
+            bits: 16,
+            valid_bits: 16,
+        },
+        device: None,
+        bit_perfect: false,
+        autoplay: true,
+        repeat: "off".into(),
+        volume: 0.8,
+        error: None,
+        finished: Vec::new(),
+        device_id: None,
+        mode: None,
+        fallback_reason: None,
+        buffering,
+    }
+}
+
+#[test]
+fn playback_state_without_buffering_keeps_none() {
+    let state: PlaybackState = event(FIXTURES[5]).payload().unwrap();
+    assert_eq!(state.buffering, None);
+}
+
+#[test]
+fn playback_state_with_buffering_parses() {
+    let state: PlaybackState = event(include_str!(
+        "../fixtures/event-playback-state-buffering.json"
+    ))
+    .payload()
+    .unwrap();
+    assert_eq!(state.status, playback_states::PLAYING);
+    assert_eq!(state.buffering, Some(true));
+}
+
+#[test]
+fn playback_state_serializes_buffering_only_when_set() {
+    let absent = serde_json::to_value(PlaybackState {
+        status: playback_states::PLAYING.into(),
+        buffering: None,
+    })
+    .unwrap();
+    assert_eq!(absent, json!({"status": "Playing"}));
+
+    let paused = serde_json::to_value(PlaybackState {
+        status: playback_states::PAUSED.into(),
+        buffering: Some(false),
+    })
+    .unwrap();
+    assert_eq!(paused, json!({"status": "Paused", "buffering": false}));
+
+    let buffering = serde_json::to_value(PlaybackState {
+        status: playback_states::PLAYING.into(),
+        buffering: Some(true),
+    })
+    .unwrap();
+    assert_eq!(buffering, json!({"status": "Playing", "buffering": true}));
+}
+
+#[test]
+fn status_snapshot_serializes_buffering_only_when_set() {
+    let absent = serde_json::to_value(snapshot(None)).unwrap();
+    assert!(absent.get("buffering").is_none());
+
+    let active = serde_json::to_value(snapshot(Some(true))).unwrap();
+    assert_eq!(active.get("buffering"), Some(&json!(true)));
+
+    let resumed = serde_json::to_value(snapshot(Some(false))).unwrap();
+    assert_eq!(resumed.get("buffering"), Some(&json!(false)));
+}
+
+#[test]
+fn status_snapshot_from_v1_2_engine_still_parses() {
+    let line = r#"{"status":"Playing","track_id":42,"index":0,"position_ms":1500,"duration_ms":180000,"sample_rate":44100,"channels":2,"bits":16,"valid_bits":16,"device":null,"bit_perfect":false,"autoplay":true,"repeat":"off","volume":0.8,"error":null}"#;
+    let snapshot: StatusSnapshot = serde_json::from_str(line).unwrap();
+    assert_eq!(snapshot.buffering, None);
 }
 
 #[test]

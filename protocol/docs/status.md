@@ -11,12 +11,14 @@ Data: 2026-10-29.
 - Fixtures validados contra o JSON Schema no CI.
 - CI em Ubuntu e Windows.
 - Protocolo v1.2 (`PROTOCOL_MINOR` = 2), aditivo: `auth.status` e `playback.denied`.
+- Protocolo v1.3 (`PROTOCOL_MINOR` = 3), aditivo: campo opcional `buffering` em `playback.state` e no snapshot de `status`.
 - Payloads tipados no módulo `payloads`, com `Event::with_payload` e `Event::payload`.
 - Eventos `output.fallback`, `device.lost` e `device.recovered`.
 - Códigos `device_disconnected`, `device_busy`, `device_not_found`, `format_unsupported` e `decode_failed`.
 - Fixtures de track.started, output.fallback, device.lost, device.recovered e response de erro de device.
-- Schema valida `params` de track.started e dos três eventos novos.
-- 19 testes de contrato.
+- Fixtures de `playback.state` com e sem `buffering`.
+- Schema valida `params` de track.started, output.fallback, device.lost, device.recovered e playback.state.
+- 20 testes de contrato.
 
 ## Não feito
 

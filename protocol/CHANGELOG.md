@@ -9,6 +9,8 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- Contrato v1.3: campo opcional `buffering` em `playback.state` e no snapshot de `status`, com fixture própria; sem evento `playback.buffering`.
+
 - Contrato v1.2: método `auth.status`, evento `playback.denied`, defs de schema e fixtures.
 
 - `payloads::Quality` com ordem, `as_str`, `parse` e `min`, cobrindo

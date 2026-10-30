@@ -272,6 +272,22 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "playback.state"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/playbackState"
+              }
+            }
+          }
         }
       ]
     },
@@ -433,6 +449,21 @@
         "detail": {
           "type": [
             "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "playbackState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "buffering": {
+          "type": [
+            "boolean",
             "null"
           ]
         }

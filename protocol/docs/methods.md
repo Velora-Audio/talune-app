@@ -12,7 +12,7 @@
 | Método | Params | Resultado |
 | --- | --- | --- |
 | `ping` | — | `pong` |
-| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1) |
+| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3) |
 | `search` | `query`, `limit` | resultados |
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | metadados |
@@ -37,7 +37,7 @@
 
 | Evento | Quando |
 | --- | --- |
-| `playback.state` | play, pause, stop, fim |
+| `playback.state` | play, pause, stop, rebuffer, fim; `buffering` opcional (v1.3) |
 | `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |
@@ -50,6 +50,11 @@
 | `error` | falha recuperável |
 
 Eventos são enviados sem `subscribe` na v1.
+
+Rebuffer não tem evento próprio: o campo opcional `buffering` viaja no
+`playback.state` e no snapshot de `status` (v1.3). `true` indica espera por
+dados; `false` indica retomada; ausente indica que o estado é desconhecido ou
+não se aplica.
 
 Payloads são structs tipadas no módulo `payloads` do crate. `Event::with_payload`
 serializa e `Event::payload::<T>()` lê; payload incompatível devolve
