@@ -378,7 +378,7 @@ pub mod payloads {
         pub valid_bits: u16,
     }
 
-    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     #[serde(from = "String", into = "String")]
     pub enum Quality {
         Low,
@@ -411,12 +411,52 @@ pub mod payloads {
             }
         }
 
-        pub fn min(self, other: Self) -> Self {
-            if self <= other {
-                self
-            } else {
-                other
+        pub fn rank(&self) -> Option<u8> {
+            match self {
+                Self::Low => Some(0),
+                Self::High => Some(1),
+                Self::Lossless => Some(2),
+                Self::HiResLossless => Some(3),
+                Self::Unknown(_) => None,
             }
+        }
+
+        pub fn is_known(&self) -> bool {
+            self.rank().is_some()
+        }
+
+        pub fn highest<'a>(candidates: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self> {
+            candidates
+                .into_iter()
+                .filter(|quality| quality.is_known())
+                .max()
+        }
+
+        pub fn min(self, other: Self) -> Self {
+            match (self.is_known(), other.is_known()) {
+                (true, true) if self <= other => self,
+                (true, true) => other,
+                (true, false) => self,
+                (false, true) => other,
+                (false, false) => self,
+            }
+        }
+    }
+
+    impl Ord for Quality {
+        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+            match (self, other) {
+                (Self::Unknown(left), Self::Unknown(right)) => left.cmp(right),
+                (Self::Unknown(_), _) => std::cmp::Ordering::Less,
+                (_, Self::Unknown(_)) => std::cmp::Ordering::Greater,
+                _ => self.rank().cmp(&other.rank()),
+            }
+        }
+    }
+
+    impl PartialOrd for Quality {
+        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+            Some(self.cmp(other))
         }
     }
 
@@ -687,6 +727,37 @@ mod quality_tests {
         assert!(Quality::HiResLossless > Quality::Lossless);
         assert!(Quality::Lossless > Quality::High);
         assert_eq!(Quality::Lossless.min(Quality::High), Quality::High);
+    }
+
+    #[test]
+    fn unknown_quality_sorts_below_known() {
+        let unknown = Quality::Unknown("MEGA_LOSSLESS".into());
+        assert!(unknown < Quality::Low);
+        assert!(Quality::Low < Quality::High);
+        assert_eq!(Quality::ALL.iter().max(), Some(&Quality::HiResLossless));
+    }
+
+    #[test]
+    fn unknown_quality_never_raises_the_ceiling() {
+        let unknown = Quality::Unknown("MEGA_LOSSLESS".into());
+        assert_eq!(Quality::High.min(unknown.clone()), Quality::High);
+        assert_eq!(unknown.clone().min(Quality::High), Quality::High);
+        assert_eq!(
+            Quality::HiResLossless.min(unknown.clone()),
+            Quality::HiResLossless
+        );
+        assert_eq!(unknown.min(Quality::Low), Quality::Low);
+    }
+
+    #[test]
+    fn unknown_quality_is_never_selected() {
+        let unknown = Quality::Unknown("MEGA_LOSSLESS".into());
+        let candidates = [unknown.clone(), Quality::Lossless, Quality::High];
+        assert_eq!(
+            Quality::highest(candidates.iter()),
+            Some(&Quality::Lossless)
+        );
+        assert_eq!(Quality::highest([unknown].iter()), None);
     }
 
     #[test]
