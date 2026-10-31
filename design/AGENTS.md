@@ -43,6 +43,8 @@ e `talune-android` ↔ `talune-apple/ios`.
   Swift e Compose no mesmo commit.
 - Componente e layout não moram aqui: só token, asset e regra de uso.
 - Contraste e movimento são verificados nos quatro clientes.
+- A implementação de cada plataforma é nativa; o token garante a mesma
+  experiência, não a mesma árvore de componentes.
 - Asset que só existe em uma plataforma é registrado na spec com a licença e o
   motivo.
 
