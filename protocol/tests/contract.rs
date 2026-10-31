@@ -521,3 +521,15 @@ fn ui_methods_are_additive_and_unsupported_by_the_engine() {
         );
     }
 }
+
+#[test]
+fn protocol_version_is_1_4() {
+    assert_eq!(ProtocolVersion::CURRENT.major, 1);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 4);
+}
+
+#[test]
+fn method_and_event_lists_are_stable() {
+    assert_eq!(methods::ALL.len(), 27);
+    assert_eq!(events::ALL.len(), 11);
+}

@@ -11,4 +11,6 @@
 - [Transporte IPC](specs/transport-ipc.md): named pipe e Unix socket.
 - [Transporte FFI](specs/transport-ffi.md): Swift e Kotlin.
 - [ADR 0001](adr/0001-json-lines-envelope.md): envelope.
+- [ADR 0002](adr/0002-ffi-type-ownership.md): dono dos tipos FFI.
+- [Implementação v1.4](specs/2026-10-31-protocol-v1.4-implementation.md): o que foi feito e pendências.
 - [Skills](skills.md).
