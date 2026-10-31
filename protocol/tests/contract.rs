@@ -53,6 +53,10 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/devices.list.json"),
     include_str!("../fixtures/responses/device.select.json"),
     include_str!("../fixtures/responses/exclusive.set.json"),
+    include_str!("../fixtures/requests/volume.set.json"),
+    include_str!("../fixtures/requests/previous.json"),
+    include_str!("../fixtures/responses/volume.set.json"),
+    include_str!("../fixtures/responses/previous.json"),
     include_str!("../fixtures/requests/search.json"),
     include_str!("../fixtures/requests/suggest.json"),
     include_str!("../fixtures/requests/track.json"),
@@ -498,4 +502,22 @@ fn event_fixture_keeps_seq_when_present() {
     let position = event(include_str!("../fixtures/events/position.json"));
     assert_eq!(position.method, events::POSITION);
     assert_eq!(position.seq, Some(4));
+}
+
+#[test]
+fn ui_methods_are_additive_and_unsupported_by_the_engine() {
+    assert_eq!(methods::VOLUME_SET, "volume.set");
+    assert_eq!(methods::PREVIOUS, "previous");
+    for fixture in [
+        include_str!("../fixtures/responses/volume.set.json"),
+        include_str!("../fixtures/responses/previous.json"),
+    ] {
+        let Message::Response(response) = Message::parse(fixture).unwrap() else {
+            panic!("fixture não é resposta");
+        };
+        assert_eq!(
+            response.error.unwrap().code,
+            error_codes::UNSUPPORTED_METHOD
+        );
+    }
 }

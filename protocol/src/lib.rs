@@ -257,11 +257,13 @@ pub mod methods {
     pub const STOP: &str = "stop";
     pub const SEEK: &str = "seek";
     pub const NEXT: &str = "next";
+    pub const PREVIOUS: &str = "previous";
     pub const QUEUE_GET: &str = "queue.get";
     pub const QUEUE_SET: &str = "queue.set";
     pub const DEVICES_LIST: &str = "devices.list";
     pub const DEVICE_SELECT: &str = "device.select";
     pub const EXCLUSIVE_SET: &str = "exclusive.set";
+    pub const VOLUME_SET: &str = "volume.set";
     pub const CACHE_STATS: &str = "cache.stats";
     pub const CACHE_PRUNE: &str = "cache.prune";
     pub const CACHE_CLEAR: &str = "cache.clear";
@@ -284,11 +286,13 @@ pub mod methods {
         STOP,
         SEEK,
         NEXT,
+        PREVIOUS,
         QUEUE_GET,
         QUEUE_SET,
         DEVICES_LIST,
         DEVICE_SELECT,
         EXCLUSIVE_SET,
+        VOLUME_SET,
         CACHE_STATS,
         CACHE_PRUNE,
         CACHE_CLEAR,

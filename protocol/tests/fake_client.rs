@@ -58,7 +58,7 @@ fn play_emits_sequenced_state_and_unknown_is_typed() {
 #[test]
 fn volume_and_previous_stay_unsupported() {
     let mut daemon = FakeDaemon::new();
-    for method in ["volume.set", "previous"] {
+    for method in [methods::VOLUME_SET, methods::PREVIOUS] {
         let messages = daemon.handle(request(1, method, json!({})));
         let Message::Response(response) = &messages[0] else {
             panic!("response")
