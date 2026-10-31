@@ -42,10 +42,10 @@ Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/ma
 e `talune-android` ↔ `talune-apple/ios`. O contrato serve aos dois pares.
 
 - O wire carrega o que os quatro clientes precisam. Feature de experiência que
-  vale para dois ou mais clientes entra aqui como contrato e em `talune-core`
-  como implementação; não se resolve em um app só.
+  vale para dois ou mais clientes entra aqui como contrato; a implementação
+  compartilhada vai para `talune-core` quando não depender de plataforma.
 - Regra de experiência não entra aqui: tela, texto e estado de UI ficam no app.
-- Regra de negócio igual nos dois pares vive em `talune-core`; o contrato só a
+- Regra de negócio igual nos pares vive em `talune-core`; o contrato só a
   transporta.
 - Método, evento ou campo novo entra nos fixtures e no `FakeDaemon` para os
   clientes dos dois pares testarem o mesmo caso.
