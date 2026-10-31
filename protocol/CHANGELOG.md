@@ -20,7 +20,7 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 - Fixtures de request e response para os 27 métodos em `fixtures/requests/` e
   `fixtures/responses/`.
 - Fixtures dos 11 eventos em `fixtures/events/`, com `seq`.
-- Fixtures de compatibilidade v1.0, v1.1 e v1.2 em `fixtures/compat/`.
+- Fixtures de compatibilidade v1.0, v1.1, v1.2 e v1.3 em `fixtures/compat/`.
 - Schema valida `params` por método e `result` por `method`; `method` ausente
   em response continua válido.
 - `FakeDaemon` em `src/fake.rs` e feature `fake`, com testes de integração.

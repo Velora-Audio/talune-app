@@ -95,7 +95,10 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/compat/v1_0/event-track-started.json"),
     include_str!("../fixtures/compat/v1_0/response-ok.json"),
     include_str!("../fixtures/compat/v1_1/hello-client-minor-1.json"),
+    include_str!("../fixtures/compat/v1_1/event-track-started.json"),
     include_str!("../fixtures/compat/v1_2/status.json"),
+    include_str!("../fixtures/compat/v1_3/status.json"),
+    include_str!("../fixtures/compat/v1_3/event-playback-state.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -489,7 +492,10 @@ fn parses_v1_0_and_v1_2_fixtures() {
         include_str!("../fixtures/compat/v1_0/event-track-started.json"),
         include_str!("../fixtures/compat/v1_0/response-ok.json"),
         include_str!("../fixtures/compat/v1_1/hello-client-minor-1.json"),
+        include_str!("../fixtures/compat/v1_1/event-track-started.json"),
         include_str!("../fixtures/compat/v1_2/status.json"),
+        include_str!("../fixtures/compat/v1_3/status.json"),
+        include_str!("../fixtures/compat/v1_3/event-playback-state.json"),
     ] {
         let message = Message::parse(fixture).unwrap();
         let encoded = message.to_line().unwrap();

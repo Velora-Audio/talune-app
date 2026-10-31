@@ -23,7 +23,7 @@ Data: 2026-10-31.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 50 definições no schema; 87 fixtures.
+- 50 definições no schema; 90 fixtures.
 - Testes: 7 unitários + 35 de contrato + 4 de cobertura; 7 de fake com
   `--features fake`. Total 46 sem feature e 53 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
