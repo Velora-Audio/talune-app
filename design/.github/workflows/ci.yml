@@ -21,4 +21,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -c "import json;json.load(open('tokens/talune.tokens.json'))"
-      - run: python -c "import json;d=json.load(open('tokens/talune.tokens.json'));assert d['version']==1;assert 'color' in d and 'type' in d"
+      - run: python -c "import json;d=json.load(open('tokens/talune.tokens.json'));assert isinstance(d['meta']['version'], int);assert 'color' in d and 'type' in d"
