@@ -1,13 +1,17 @@
 use serde_json::{json, Value};
 
 use crate::payloads::{
-    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, DeviceInfo, FinishedTrack,
-    Quality, StatusSnapshot,
+    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, CatalogDetailParams,
+    CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, Quality, StatusSnapshot,
 };
 use crate::{
-    auth_flows, auth_states, capabilities, error_codes, events, methods, playback_states,
-    repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request, Response,
+    auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, methods,
+    playback_states, repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request, Response,
 };
+
+mod catalog;
+
+use catalog::PlaylistLookup;
 
 pub struct FakeDaemon {
     status: StatusSnapshot,
@@ -127,6 +131,11 @@ impl FakeDaemon {
             methods::AUTH_STATUS => vec![ok(&method, id, to_value(&self.auth_state()))],
             methods::AUTH_LOGIN => self.auth_login(id, request.params),
             methods::AUTH_LOGOUT => self.auth_logout(id),
+            methods::CATALOG_HOME => self.catalog_home(id, request.params),
+            methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
+                self.catalog_detail(&method, id, request.params)
+            }
+            methods::CATALOG_MORE => self.catalog_more(id, request.params),
             _ => vec![error(
                 &method,
                 id,
@@ -207,6 +216,70 @@ impl FakeDaemon {
             messages.push(self.auth_event(auth_states::LOGGED_OUT, None, None, Some(auth)));
         }
         messages
+    }
+
+    fn catalog_home(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            CatalogHomeParams::default()
+        } else {
+            match serde_json::from_value(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::CATALOG_HOME, id)],
+            }
+        };
+        if !valid_limit(params.limit) {
+            return vec![invalid_params(methods::CATALOG_HOME, id)];
+        }
+        let page = catalog::home(self.logged_in, params.seed.as_deref());
+        vec![ok(methods::CATALOG_HOME, id, to_value(&page))]
+    }
+
+    fn catalog_detail(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogDetailParams>(params) else {
+            return vec![invalid_params(method, id)];
+        };
+        if params.id.is_empty() || !valid_limit(params.limit) {
+            return vec![invalid_params(method, id)];
+        }
+        let page = match method {
+            methods::CATALOG_ARTIST => catalog::artist_page(self.logged_in, &params.id),
+            methods::CATALOG_ALBUM => catalog::album_page(self.logged_in, &params.id),
+            _ => match catalog::playlist_page(self.logged_in, &params.id) {
+                PlaylistLookup::Found(page) => Some(*page),
+                PlaylistLookup::NeedsSession => return vec![session_required(method, id)],
+                PlaylistLookup::Missing => None,
+            },
+        };
+        match page {
+            Some(page) => vec![ok(method, id, to_value(&page))],
+            None => vec![error(
+                method,
+                id,
+                error_codes::NOT_FOUND,
+                "entidade inexistente",
+            )],
+        }
+    }
+
+    fn catalog_more(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogMoreParams>(params) else {
+            return vec![invalid_params(methods::CATALOG_MORE, id)];
+        };
+        if params.cursor.is_empty()
+            || params.cursor.len() > catalog_limits::MAX_CURSOR_LEN
+            || !valid_limit(params.limit)
+        {
+            return vec![invalid_params(methods::CATALOG_MORE, id)];
+        }
+        match catalog::more(self.logged_in, &params.cursor) {
+            Some(page) => vec![ok(methods::CATALOG_MORE, id, to_value(&page))],
+            None => vec![error(
+                methods::CATALOG_MORE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "cursor inválido",
+            )],
+        }
     }
 
     fn auth_event(
@@ -322,6 +395,25 @@ fn error(method: &str, id: u64, code: &str, message: &str) -> Message {
         id,
         ProtocolError::new(code, message),
     ))
+}
+
+fn invalid_params(method: &str, id: u64) -> Message {
+    error(method, id, error_codes::INVALID_REQUEST, "params inválido")
+}
+
+fn session_required(method: &str, id: u64) -> Message {
+    Message::Response(Response::error_for(
+        method,
+        id,
+        ProtocolError::new(error_codes::UNAUTHORIZED, "sessão necessária").retryable(),
+    ))
+}
+
+fn valid_limit(limit: Option<u32>) -> bool {
+    match limit {
+        None => true,
+        Some(limit) => (catalog_limits::MIN..=catalog_limits::MAX).contains(&limit),
+    }
 }
 
 fn to_value<T: serde::Serialize>(value: &T) -> Value {

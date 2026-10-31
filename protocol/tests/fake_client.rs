@@ -237,3 +237,265 @@ fn unknown_login_flow_is_unsupported_capability() {
     );
     assert_eq!(messages.len(), 1);
 }
+
+fn fixture_request_params(text: &str) -> serde_json::Value {
+    let Message::Request(request) = Message::parse(text).unwrap() else {
+        panic!("fixture não é request");
+    };
+    request.params
+}
+
+fn fixture_result(text: &str) -> serde_json::Value {
+    let Message::Response(response) = Message::parse(text).unwrap() else {
+        panic!("fixture não é resposta");
+    };
+    response.result.expect("fixture sem result")
+}
+
+fn error_of(message: &Message) -> talune_protocol::ProtocolError {
+    let Message::Response(response) = message else {
+        panic!("response")
+    };
+    assert!(response.result.is_none());
+    response.error.clone().expect("erro esperado")
+}
+
+fn logged_in_daemon() -> FakeDaemon {
+    let mut daemon = FakeDaemon::new();
+    daemon.handle(request(1, methods::AUTH_LOGIN, json!({})));
+    daemon.complete_login();
+    daemon
+}
+
+fn only(messages: Vec<Message>) -> Message {
+    assert_eq!(messages.len(), 1, "catalog.* não emite evento");
+    messages.into_iter().next().unwrap()
+}
+
+#[test]
+fn hello_advertises_catalog_capabilities() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(Message::Hello(Hello::client(Peer {
+        name: "test".into(),
+        version: "0.1.0".into(),
+        pid: None,
+    })));
+    let Message::Hello(reply) = &messages[0] else {
+        panic!("hello esperado");
+    };
+    assert!(reply
+        .capabilities
+        .iter()
+        .any(|name| name == "catalog.browse"));
+    assert!(reply
+        .capabilities
+        .iter()
+        .any(|name| name == "catalog.guest"));
+}
+
+#[test]
+fn guest_home_matches_fixture_without_login() {
+    let mut daemon = FakeDaemon::new();
+    let params = fixture_request_params(include_str!("../fixtures/requests/catalog.home.json"));
+    let message = only(daemon.handle(request(1, methods::CATALOG_HOME, params)));
+    let Message::Response(response) = &message else {
+        panic!("response")
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::CATALOG_HOME));
+    assert_eq!(
+        result_of(&message),
+        fixture_result(include_str!("../fixtures/responses/catalog.home.json"))
+    );
+}
+
+#[test]
+fn home_without_params_serves_guest() {
+    let mut daemon = FakeDaemon::new();
+    for params in [serde_json::Value::Null, json!({})] {
+        let message = only(daemon.handle(request(1, methods::CATALOG_HOME, params)));
+        assert_eq!(result_of(&message)["audience"], "guest");
+    }
+}
+
+#[test]
+fn home_echoes_the_seed_it_receives() {
+    let mut daemon = FakeDaemon::new();
+    let message = only(daemon.handle(request(
+        1,
+        methods::CATALOG_HOME,
+        json!({"seed": "seed-9999"}),
+    )));
+    assert_eq!(result_of(&message)["seed"], "seed-9999");
+}
+
+#[test]
+fn home_switches_to_user_audience_after_login() {
+    let mut daemon = logged_in_daemon();
+    let message = only(daemon.handle(request(2, methods::CATALOG_HOME, json!({}))));
+    assert_eq!(
+        result_of(&message),
+        fixture_result(include_str!("../fixtures/responses/catalog.home.user.json"))
+    );
+    daemon.handle(request(3, methods::AUTH_LOGOUT, json!({})));
+    let message = only(daemon.handle(request(4, methods::CATALOG_HOME, json!({}))));
+    assert_eq!(result_of(&message)["audience"], "guest");
+}
+
+#[test]
+fn details_match_fixtures_without_login() {
+    let mut daemon = FakeDaemon::new();
+    for (method, request_fixture, response_fixture) in [
+        (
+            methods::CATALOG_ARTIST,
+            include_str!("../fixtures/requests/catalog.artist.json"),
+            include_str!("../fixtures/responses/catalog.artist.json"),
+        ),
+        (
+            methods::CATALOG_ALBUM,
+            include_str!("../fixtures/requests/catalog.album.json"),
+            include_str!("../fixtures/responses/catalog.album.json"),
+        ),
+        (
+            methods::CATALOG_PLAYLIST,
+            include_str!("../fixtures/requests/catalog.playlist.json"),
+            include_str!("../fixtures/responses/catalog.playlist.json"),
+        ),
+    ] {
+        let params = fixture_request_params(request_fixture);
+        let message = only(daemon.handle(request(1, method, params)));
+        assert_eq!(result_of(&message), fixture_result(response_fixture));
+    }
+}
+
+#[test]
+fn private_playlist_needs_a_session() {
+    let mut daemon = FakeDaemon::new();
+    let message = only(daemon.handle(request(
+        1,
+        methods::CATALOG_PLAYLIST,
+        json!({"id": "p-private"}),
+    )));
+    let error = error_of(&message);
+    assert_eq!(error.code, error_codes::UNAUTHORIZED);
+    assert!(error.retryable);
+
+    let mut daemon = logged_in_daemon();
+    let message = only(daemon.handle(request(
+        2,
+        methods::CATALOG_PLAYLIST,
+        json!({"id": "p-private"}),
+    )));
+    let page = result_of(&message);
+    assert_eq!(page["item"]["id"], "p-private");
+    assert_eq!(page["audience"], "user");
+}
+
+#[test]
+fn unknown_entity_is_not_found() {
+    let mut daemon = FakeDaemon::new();
+    for method in [
+        methods::CATALOG_ARTIST,
+        methods::CATALOG_ALBUM,
+        methods::CATALOG_PLAYLIST,
+    ] {
+        let message = only(daemon.handle(request(1, method, json!({"id": "nope"}))));
+        let error = error_of(&message);
+        assert_eq!(error.code, error_codes::NOT_FOUND);
+        assert!(!error.retryable);
+    }
+}
+
+#[test]
+fn known_artist_without_content_has_no_sections() {
+    let mut daemon = FakeDaemon::new();
+    let message = only(daemon.handle(request(1, methods::CATALOG_ARTIST, json!({"id": "1002"}))));
+    let page = result_of(&message);
+    assert_eq!(page["item"]["title"], "Artista Beta");
+    assert_eq!(page["sections"], json!([]));
+}
+
+#[test]
+fn more_continues_the_popular_section() {
+    let mut daemon = FakeDaemon::new();
+    let params = fixture_request_params(include_str!("../fixtures/requests/catalog.more.json"));
+    let message = only(daemon.handle(request(1, methods::CATALOG_MORE, params)));
+    assert_eq!(
+        result_of(&message),
+        fixture_result(include_str!("../fixtures/responses/catalog.more.json"))
+    );
+}
+
+#[test]
+fn more_with_unknown_or_empty_cursor_is_invalid_request() {
+    let mut daemon = FakeDaemon::new();
+    for cursor in ["expired", ""] {
+        let message =
+            only(daemon.handle(request(1, methods::CATALOG_MORE, json!({"cursor": cursor}))));
+        let error = error_of(&message);
+        assert_eq!(error.code, error_codes::INVALID_REQUEST);
+        assert!(!error.retryable);
+    }
+    let message = only(daemon.handle(request(2, methods::CATALOG_MORE, json!({}))));
+    assert_eq!(error_of(&message).code, error_codes::INVALID_REQUEST);
+}
+
+#[test]
+fn limit_outside_the_range_is_invalid_request() {
+    let mut daemon = FakeDaemon::new();
+    for limit in [0, 101] {
+        let home = only(daemon.handle(request(1, methods::CATALOG_HOME, json!({"limit": limit}))));
+        assert_eq!(error_of(&home).code, error_codes::INVALID_REQUEST);
+        let artist = only(daemon.handle(request(
+            2,
+            methods::CATALOG_ARTIST,
+            json!({"id": "1001", "limit": limit}),
+        )));
+        assert_eq!(error_of(&artist).code, error_codes::INVALID_REQUEST);
+        let more = only(daemon.handle(request(
+            3,
+            methods::CATALOG_MORE,
+            json!({"cursor": "cur-popular-1", "limit": limit}),
+        )));
+        assert_eq!(error_of(&more).code, error_codes::INVALID_REQUEST);
+    }
+    for limit in [1, 100] {
+        let home = only(daemon.handle(request(4, methods::CATALOG_HOME, json!({"limit": limit}))));
+        assert!(result_of(&home).get("sections").is_some());
+    }
+}
+
+#[test]
+fn detail_without_id_is_invalid_request() {
+    let mut daemon = FakeDaemon::new();
+    for params in [json!({}), json!({"id": ""}), serde_json::Value::Null] {
+        let message = only(daemon.handle(request(1, methods::CATALOG_ALBUM, params)));
+        assert_eq!(error_of(&message).code, error_codes::INVALID_REQUEST);
+    }
+}
+
+#[test]
+fn catalog_does_not_change_playback_or_auth_state() {
+    let mut daemon = FakeDaemon::new();
+    daemon.handle(request(1, methods::CATALOG_HOME, json!({})));
+    let status = only(daemon.handle(request(2, methods::AUTH_STATUS, json!({}))));
+    assert_eq!(result_of(&status)["logged_in"], false);
+    let status = only(daemon.handle(request(3, methods::STATUS, json!({}))));
+    assert_eq!(result_of(&status)["status"], "Stopped");
+}
+
+#[test]
+fn catalog_track_ids_are_accepted_by_play() {
+    let mut daemon = FakeDaemon::new();
+    let message = only(daemon.handle(request(1, methods::CATALOG_ALBUM, json!({"id": "2001"}))));
+    let page: talune_protocol::payloads::CatalogPage =
+        serde_json::from_value(result_of(&message)).unwrap();
+    let ids: Vec<i64> = page.sections[0]
+        .items
+        .iter()
+        .filter(|item| item.is_available())
+        .filter_map(|item| item.track_id())
+        .collect();
+    assert_eq!(ids, [3001, 3002]);
+    let played = daemon.handle(request(2, methods::PLAY, json!({"tracks": ids})));
+    assert!(matches!(&played[0], Message::Response(response) if response.error.is_none()));
+}
