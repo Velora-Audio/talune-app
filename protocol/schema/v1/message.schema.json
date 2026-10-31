@@ -514,6 +514,38 @@
           "if": {
             "properties": {
               "method": {
+                "const": "auth.login"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/authLoginParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "auth.logout"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
                 "const": "settings.get"
               }
             }
@@ -1144,6 +1176,45 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "auth.login"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/authChallenge"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "auth.logout"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
         }
       ],
       "additionalProperties": true
@@ -1342,6 +1413,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/errorEvent"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "auth.changed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/authChanged"
               }
             }
           }
@@ -2186,6 +2273,98 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "pending": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "authLoginParams": {
+      "type": "object",
+      "properties": {
+        "flow": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "authChallenge": {
+      "type": "object",
+      "required": [
+        "login_id",
+        "flow",
+        "user_code",
+        "verification_uri",
+        "expires_in",
+        "interval"
+      ],
+      "properties": {
+        "login_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flow": {
+          "type": "string",
+          "minLength": 1
+        },
+        "user_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_uri_complete": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expires_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interval": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "authChanged": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "login_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/authState"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },

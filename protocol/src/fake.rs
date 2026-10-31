@@ -1,9 +1,12 @@
 use serde_json::{json, Value};
 
-use crate::payloads::{AudioFormat, DeviceInfo, FinishedTrack, StatusSnapshot};
+use crate::payloads::{
+    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, DeviceInfo, FinishedTrack,
+    Quality, StatusSnapshot,
+};
 use crate::{
-    capabilities, error_codes, events, methods, playback_states, repeat_modes, Event, Hello,
-    Message, Peer, ProtocolError, Request, Response,
+    auth_flows, auth_states, capabilities, error_codes, events, methods, playback_states,
+    repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request, Response,
 };
 
 pub struct FakeDaemon {
@@ -12,6 +15,9 @@ pub struct FakeDaemon {
     index: usize,
     next_seq: u64,
     last_seq: u64,
+    logged_in: bool,
+    pending_login: Option<AuthChallenge>,
+    logins_started: u32,
 }
 
 impl Default for FakeDaemon {
@@ -47,6 +53,9 @@ impl FakeDaemon {
             index: 0,
             next_seq: 1,
             last_seq: 0,
+            logged_in: false,
+            pending_login: None,
+            logins_started: 0,
         }
     }
 
@@ -115,6 +124,9 @@ impl FakeDaemon {
                     "newest": null
                 }),
             )],
+            methods::AUTH_STATUS => vec![ok(&method, id, to_value(&self.auth_state()))],
+            methods::AUTH_LOGIN => self.auth_login(id, request.params),
+            methods::AUTH_LOGOUT => self.auth_logout(id),
             _ => vec![error(
                 &method,
                 id,
@@ -122,6 +134,95 @@ impl FakeDaemon {
                 "método não suportado",
             )],
         }
+    }
+
+    pub fn complete_login(&mut self) -> Vec<Message> {
+        if self.pending_login.take().is_none() {
+            return Vec::new();
+        }
+        self.logged_in = true;
+        let auth = self.auth_state();
+        vec![self.auth_event(auth_states::LOGGED_IN, None, None, Some(auth))]
+    }
+
+    pub fn fail_login(&mut self, reason: &str) -> Vec<Message> {
+        let Some(challenge) = self.pending_login.take() else {
+            return Vec::new();
+        };
+        vec![self.auth_event(
+            auth_states::FAILED,
+            Some(challenge.login_id),
+            Some(reason.to_owned()),
+            None,
+        )]
+    }
+
+    fn auth_state(&self) -> AuthState {
+        AuthState {
+            logged_in: self.logged_in,
+            tier: self.logged_in.then_some(Quality::Lossless),
+            expires_at: None,
+            country: self.logged_in.then(|| "BR".to_owned()),
+            pending: self.pending_login.is_some().then_some(true),
+        }
+    }
+
+    fn auth_login(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let params: AuthLoginParams = serde_json::from_value(params).unwrap_or_default();
+        if params.flow() != auth_flows::DEVICE {
+            return vec![error(
+                methods::AUTH_LOGIN,
+                id,
+                error_codes::UNSUPPORTED_CAPABILITY,
+                "fluxo não suportado",
+            )];
+        }
+        if let Some(challenge) = &self.pending_login {
+            return vec![ok(methods::AUTH_LOGIN, id, to_value(challenge))];
+        }
+        self.logins_started += 1;
+        let challenge = AuthChallenge {
+            login_id: format!("login-{:04}", self.logins_started),
+            flow: auth_flows::DEVICE.into(),
+            user_code: "ABCDE".into(),
+            verification_uri: "https://link.example/device".into(),
+            verification_uri_complete: Some("https://link.example/device/ABCDE".into()),
+            expires_in: 300,
+            interval: 5,
+        };
+        let response = ok(methods::AUTH_LOGIN, id, to_value(&challenge));
+        let login_id = challenge.login_id.clone();
+        self.pending_login = Some(challenge);
+        let event = self.auth_event(auth_states::PENDING, Some(login_id), None, None);
+        vec![response, event]
+    }
+
+    fn auth_logout(&mut self, id: u64) -> Vec<Message> {
+        let changed = self.logged_in || self.pending_login.is_some();
+        self.logged_in = false;
+        self.pending_login = None;
+        let mut messages = vec![ok(methods::AUTH_LOGOUT, id, json!({}))];
+        if changed {
+            let auth = self.auth_state();
+            messages.push(self.auth_event(auth_states::LOGGED_OUT, None, None, Some(auth)));
+        }
+        messages
+    }
+
+    fn auth_event(
+        &mut self,
+        state: &str,
+        login_id: Option<String>,
+        reason: Option<String>,
+        auth: Option<AuthState>,
+    ) -> Message {
+        let changed = AuthChanged {
+            state: state.to_owned(),
+            login_id,
+            reason,
+            auth,
+        };
+        self.event(events::AUTH_CHANGED, to_value(&changed))
     }
 
     fn play(&mut self, id: u64, params: Value) -> Vec<Message> {

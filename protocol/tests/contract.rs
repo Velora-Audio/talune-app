@@ -1,11 +1,13 @@
 use serde_json::json;
 use talune_protocol::payloads::{
-    AudioFormat, AuthState, DenialReason, DeviceLost, DeviceRecovered, OutputFallback,
-    PlaybackDenial, PlaybackState, Quality, StatusSnapshot, TrackStarted,
+    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, DenialReason, DeviceLost,
+    DeviceRecovered, OutputFallback, PlaybackDenial, PlaybackState, Quality, StatusSnapshot,
+    TrackStarted,
 };
 use talune_protocol::{
-    error_codes, events, hello_capabilities, methods, ok_response, output_modes, playback_states,
-    Event, Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
+    auth_flows, auth_states, capabilities, error_codes, events, hello_capabilities, methods,
+    ok_response, output_modes, playback_states, Event, Hello, Message, Peer, ProtocolError,
+    ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -205,7 +207,15 @@ fn builds_request_response_and_event() {
 fn hello_capabilities_are_stable() {
     assert_eq!(
         hello_capabilities(),
-        json!(["playback", "library", "catalog", "lyrics", "events"])
+        json!([
+            "playback",
+            "library",
+            "catalog",
+            "lyrics",
+            "events",
+            "auth",
+            "auth.device"
+        ])
     );
 }
 
@@ -529,13 +539,128 @@ fn ui_methods_are_additive_and_unsupported_by_the_engine() {
 }
 
 #[test]
-fn protocol_version_is_1_4() {
+fn protocol_version_is_1_5() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 4);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 5);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 27);
-    assert_eq!(events::ALL.len(), 11);
+    assert_eq!(methods::ALL.len(), 29);
+    assert_eq!(events::ALL.len(), 12);
+}
+
+#[test]
+fn hello_announces_auth_capabilities() {
+    let capabilities = hello_capabilities();
+    let names: Vec<&str> = capabilities
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_str().unwrap())
+        .collect();
+    assert!(names.contains(&capabilities::AUTH));
+    assert!(names.contains(&capabilities::AUTH_DEVICE));
+}
+
+#[test]
+fn auth_login_result_is_a_challenge_without_secrets() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/auth.login.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::AUTH_LOGIN));
+    let value = response.result.unwrap();
+    assert!(value.get("device_code").is_none());
+    let challenge: AuthChallenge = serde_json::from_value(value).unwrap();
+    assert_eq!(challenge.flow, auth_flows::DEVICE);
+    assert!(!challenge.login_id.is_empty());
+    assert!(!challenge.user_code.is_empty());
+    assert!(challenge.verification_uri_complete.is_some());
+    assert!(challenge.expires_in > 0);
+}
+
+#[test]
+fn auth_login_request_defaults_to_device_flow() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/auth.login.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::AUTH_LOGIN);
+    let params: AuthLoginParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.flow(), auth_flows::DEVICE);
+    let empty: AuthLoginParams = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(empty.flow(), auth_flows::DEVICE);
+}
+
+#[test]
+fn auth_changed_fixtures_cover_every_state() {
+    let mut states = Vec::new();
+    for fixture in [
+        include_str!("../fixtures/events/auth.changed.json"),
+        include_str!("../fixtures/events/auth.changed.logged_in.json"),
+        include_str!("../fixtures/events/auth.changed.failed.json"),
+        include_str!("../fixtures/events/auth.changed.logged_out.json"),
+    ] {
+        let parsed = event(fixture);
+        assert_eq!(parsed.method, events::AUTH_CHANGED);
+        assert!(parsed.seq.is_some());
+        let changed: AuthChanged = parsed.payload().unwrap();
+        states.push(changed.state);
+    }
+    assert_eq!(
+        states,
+        [
+            auth_states::PENDING,
+            auth_states::LOGGED_IN,
+            auth_states::FAILED,
+            auth_states::LOGGED_OUT,
+        ]
+    );
+}
+
+#[test]
+fn auth_changed_ignores_unknown_state_and_reason() {
+    let changed: AuthChanged = serde_json::from_value(json!({
+        "state": "reauthenticating",
+        "reason": "mfa_required",
+        "extra": 1
+    }))
+    .unwrap();
+    assert_eq!(changed.state, "reauthenticating");
+    assert_eq!(changed.reason.as_deref(), Some("mfa_required"));
+}
+
+#[test]
+fn auth_state_pending_is_optional() {
+    let legacy: AuthState = serde_json::from_value(json!({"logged_in": false})).unwrap();
+    assert_eq!(legacy.pending, None);
+    let encoded = serde_json::to_value(&legacy).unwrap();
+    assert!(encoded.get("pending").is_none());
+}
+
+#[test]
+fn v1_4_auth_status_is_accepted() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/compat/v1_4/auth.status.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let auth: AuthState = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert!(auth.logged_in);
+    assert_eq!(auth.pending, None);
+}
+
+#[test]
+fn auth_logout_is_idempotent_empty_result() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/auth.logout.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::AUTH_LOGOUT));
+    assert!(response.is_valid());
+    assert!(response.error.is_none());
 }

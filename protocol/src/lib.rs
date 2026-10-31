@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 4;
+pub const PROTOCOL_MINOR: u16 = 5;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -240,8 +240,18 @@ pub mod capabilities {
     pub const CATALOG: &str = "catalog";
     pub const LYRICS: &str = "lyrics";
     pub const EVENTS: &str = "events";
+    pub const AUTH: &str = "auth";
+    pub const AUTH_DEVICE: &str = "auth.device";
 
-    pub const ALL: &[&str] = &[PLAYBACK, LIBRARY, CATALOG, LYRICS, EVENTS];
+    pub const ALL: &[&str] = &[
+        PLAYBACK,
+        LIBRARY,
+        CATALOG,
+        LYRICS,
+        EVENTS,
+        AUTH,
+        AUTH_DEVICE,
+    ];
 }
 
 pub mod methods {
@@ -270,6 +280,8 @@ pub mod methods {
     pub const LIBRARY_STATS: &str = "library.stats";
     pub const LIBRARY_SYNC: &str = "library.sync";
     pub const AUTH_STATUS: &str = "auth.status";
+    pub const AUTH_LOGIN: &str = "auth.login";
+    pub const AUTH_LOGOUT: &str = "auth.logout";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
 
@@ -299,6 +311,8 @@ pub mod methods {
         LIBRARY_STATS,
         LIBRARY_SYNC,
         AUTH_STATUS,
+        AUTH_LOGIN,
+        AUTH_LOGOUT,
         SETTINGS_GET,
         SETTINGS_SET,
     ];
@@ -315,6 +329,7 @@ pub mod events {
     pub const DEVICE_RECOVERED: &str = "device.recovered";
     pub const OUTPUT_FALLBACK: &str = "output.fallback";
     pub const PLAYBACK_DENIED: &str = "playback.denied";
+    pub const AUTH_CHANGED: &str = "auth.changed";
     pub const ERROR: &str = "error";
 
     pub const ALL: &[&str] = &[
@@ -328,6 +343,7 @@ pub mod events {
         DEVICE_RECOVERED,
         OUTPUT_FALLBACK,
         PLAYBACK_DENIED,
+        AUTH_CHANGED,
         ERROR,
     ];
 }
@@ -365,6 +381,25 @@ pub mod repeat_modes {
     pub const OFF: &str = "Off";
     pub const ALL: &str = "All";
     pub const ONE: &str = "One";
+}
+
+pub mod auth_flows {
+    pub const DEVICE: &str = "device";
+}
+
+pub mod auth_states {
+    pub const PENDING: &str = "pending";
+    pub const LOGGED_IN: &str = "logged_in";
+    pub const LOGGED_OUT: &str = "logged_out";
+    pub const FAILED: &str = "failed";
+}
+
+pub mod auth_failures {
+    pub const EXPIRED: &str = "expired";
+    pub const DENIED: &str = "denied";
+    pub const CANCELLED: &str = "cancelled";
+    pub const NETWORK: &str = "network";
+    pub const INTERNAL: &str = "internal";
 }
 
 pub mod payloads {
@@ -563,6 +598,43 @@ pub mod payloads {
         pub expires_at: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub country: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pending: Option<bool>,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AuthLoginParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub flow: Option<String>,
+    }
+
+    impl AuthLoginParams {
+        pub fn flow(&self) -> &str {
+            self.flow.as_deref().unwrap_or(crate::auth_flows::DEVICE)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AuthChallenge {
+        pub login_id: String,
+        pub flow: String,
+        pub user_code: String,
+        pub verification_uri: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub verification_uri_complete: Option<String>,
+        pub expires_in: u64,
+        pub interval: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AuthChanged {
+        pub state: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub login_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub reason: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub auth: Option<AuthState>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
