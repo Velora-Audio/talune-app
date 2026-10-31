@@ -113,6 +113,8 @@ impl ProtocolError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     pub id: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -134,6 +136,7 @@ impl Response {
     pub fn ok(id: u64, result: Value) -> Self {
         Self {
             id,
+            method: None,
             result: Some(result),
             error: None,
         }
@@ -142,8 +145,23 @@ impl Response {
     pub fn error(id: u64, error: ProtocolError) -> Self {
         Self {
             id,
+            method: None,
             result: None,
             error: Some(error),
+        }
+    }
+
+    pub fn ok_for(method: impl Into<String>, id: u64, result: Value) -> Self {
+        Self {
+            method: Some(method.into()),
+            ..Self::ok(id, result)
+        }
+    }
+
+    pub fn error_for(method: impl Into<String>, id: u64, error: ProtocolError) -> Self {
+        Self {
+            method: Some(method.into()),
+            ..Self::error(id, error)
         }
     }
 
@@ -154,6 +172,8 @@ impl Response {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Event {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
     pub method: String,
     #[serde(default)]
     pub params: Value,
@@ -162,8 +182,16 @@ pub struct Event {
 impl Event {
     pub fn new(method: impl Into<String>, params: Value) -> Self {
         Self {
+            seq: None,
             method: method.into(),
             params,
+        }
+    }
+
+    pub fn with_seq(seq: u64, method: impl Into<String>, params: Value) -> Self {
+        Self {
+            seq: Some(seq),
+            ..Self::new(method, params)
         }
     }
 
@@ -556,6 +584,8 @@ pub mod payloads {
         pub fallback_reason: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub buffering: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seq: Option<u64>,
     }
 }
 
@@ -563,8 +593,25 @@ pub fn error_response(id: u64, code: &str, message: impl Into<String>) -> Messag
     Message::Response(Response::error(id, ProtocolError::new(code, message)))
 }
 
+pub fn error_response_for(
+    method: impl Into<String>,
+    id: u64,
+    code: &str,
+    message: impl Into<String>,
+) -> Message {
+    Message::Response(Response::error_for(
+        method,
+        id,
+        ProtocolError::new(code, message),
+    ))
+}
+
 pub fn ok_response(id: u64, result: Value) -> Message {
     Message::Response(Response::ok(id, result))
+}
+
+pub fn ok_response_for(method: impl Into<String>, id: u64, result: Value) -> Message {
+    Message::Response(Response::ok_for(method, id, result))
 }
 
 pub fn hello_capabilities() -> Value {

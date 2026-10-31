@@ -146,6 +146,10 @@
           "type": "integer",
           "minimum": 0
         },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
         "result": {},
         "error": {
           "$ref": "#/$defs/error"
@@ -184,6 +188,10 @@
       "properties": {
         "type": {
           "const": "event"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
         },
         "method": {
           "type": "string",

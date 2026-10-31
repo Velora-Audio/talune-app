@@ -4,8 +4,8 @@ use talune_protocol::payloads::{
     PlaybackState, Quality, StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
-    error_codes, events, hello_capabilities, ok_response, output_modes, playback_states, Event,
-    Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
+    error_codes, events, hello_capabilities, methods, ok_response, output_modes, playback_states,
+    Event, Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -24,6 +24,9 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/event-playback-denied-unknown.json"),
     include_str!("../fixtures/response-auth-status.json"),
     include_str!("../fixtures/event-playback-state-buffering.json"),
+    include_str!("../fixtures/response-ok-with-method.json"),
+    include_str!("../fixtures/response-status-seq.json"),
+    include_str!("../fixtures/event-playback-state-seq.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -80,6 +83,7 @@ fn response_requires_exactly_one_outcome() {
 
     let neither = Response {
         id: 1,
+        method: None,
         result: None,
         error: None,
     };
@@ -87,6 +91,7 @@ fn response_requires_exactly_one_outcome() {
 
     let both = Response {
         id: 1,
+        method: None,
         result: Some(json!({})),
         error: Some(ProtocolError::new(error_codes::INTERNAL, "falha")),
     };
@@ -176,6 +181,7 @@ fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
         mode: None,
         fallback_reason: None,
         buffering,
+        seq: None,
     }
 }
 
@@ -313,4 +319,66 @@ fn unknown_denial_reason_survives_roundtrip() {
     assert_eq!(denial.reason.as_str(), "spatial_audio");
     let encoded = Event::with_payload(events::PLAYBACK_DENIED, &denial).unwrap();
     assert_eq!(encoded.params["reason"], "spatial_audio");
+}
+
+#[test]
+fn response_with_method_serializes_and_parses() {
+    let response = Response::ok_for(methods::STATUS, 7, json!({"status": "Playing"}));
+    let line = Message::Response(response.clone()).to_line().unwrap();
+    assert!(line.contains(r#""method":"status""#));
+    assert_eq!(Message::parse(&line).unwrap(), Message::Response(response));
+}
+
+#[test]
+fn response_with_method_fixture_parses() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/response-ok-with-method.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some("ping"));
+    assert_eq!(response.result, Some(json!({"pong": true})));
+}
+
+#[test]
+fn response_without_method_still_parses() {
+    let message = Message::parse(r#"{"type":"response","id":7,"result":{}}"#).unwrap();
+    let Message::Response(response) = message else {
+        panic!("response")
+    };
+    assert_eq!(response.method, None);
+}
+
+#[test]
+fn error_response_for_keeps_method() {
+    let response = Response::error_for(
+        "settings.get",
+        3,
+        ProtocolError::new(error_codes::UNSUPPORTED_METHOD, "não suportado"),
+    );
+    assert_eq!(response.method.as_deref(), Some("settings.get"));
+    assert!(response.is_valid());
+}
+
+#[test]
+fn event_seq_is_optional_and_serialized_when_set() {
+    let event = Event::with_seq(9, events::POSITION, json!({"position_ms": 1}));
+    let line = Message::Event(event).to_line().unwrap();
+    assert!(line.contains(r#""seq":9"#));
+
+    let old: Event =
+        serde_json::from_str(r#"{"type":"event","method":"position","params":{"position_ms":1}}"#)
+            .unwrap();
+    assert_eq!(old.seq, None);
+}
+
+#[test]
+fn status_snapshot_seq_is_optional() {
+    let mut current = snapshot(None);
+    current.seq = Some(9);
+    let encoded = serde_json::to_value(&current).unwrap();
+    assert_eq!(encoded["seq"], 9);
+
+    let old = serde_json::to_value(snapshot(None)).unwrap();
+    assert!(old.get("seq").is_none());
 }
