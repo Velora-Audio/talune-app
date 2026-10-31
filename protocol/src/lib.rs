@@ -402,6 +402,49 @@ pub mod auth_failures {
     pub const INTERNAL: &str = "internal";
 }
 
+pub mod catalog_limits {
+    pub const MIN: u32 = 1;
+    pub const MAX: u32 = 100;
+    pub const DEFAULT: u32 = 20;
+    pub const DEFAULT_MORE: u32 = 50;
+    pub const MAX_CURSOR_LEN: usize = 2048;
+}
+
+pub mod item_types {
+    pub const ARTIST: &str = "artist";
+    pub const ALBUM: &str = "album";
+    pub const PLAYLIST: &str = "playlist";
+    pub const TRACK: &str = "track";
+}
+
+pub mod section_kinds {
+    pub const POPULAR_ARTISTS: &str = "popular_artists";
+    pub const FEATURED_ALBUMS: &str = "featured_albums";
+    pub const FEATURED_PLAYLISTS: &str = "featured_playlists";
+    pub const NEW_RELEASES: &str = "new_releases";
+    pub const TOP_TRACKS: &str = "top_tracks";
+    pub const ALBUMS: &str = "albums";
+    pub const SINGLES: &str = "singles";
+    pub const COMPILATIONS: &str = "compilations";
+    pub const SIMILAR_ARTISTS: &str = "similar_artists";
+    pub const TRACKS: &str = "tracks";
+    pub const TOP_HITS: &str = "top_hits";
+    pub const ARTISTS: &str = "artists";
+    pub const PLAYLISTS: &str = "playlists";
+    pub const GENERIC: &str = "generic";
+}
+
+pub mod section_layouts {
+    pub const GRID: &str = "grid";
+    pub const LIST: &str = "list";
+    pub const SHORTCUT: &str = "shortcut";
+}
+
+pub mod audiences {
+    pub const GUEST: &str = "guest";
+    pub const USER: &str = "user";
+}
+
 pub mod payloads {
     use serde::{Deserialize, Serialize};
 
@@ -638,6 +681,244 @@ pub mod payloads {
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogItem {
+        #[serde(rename = "type")]
+        pub item_type: String,
+        pub id: String,
+        pub title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub subtitle: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub image_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub duration_ms: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub explicit: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub available: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality: Option<Quality>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub subtype: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub release_date: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub item_count: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub track_number: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub volume_number: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub album_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub followers: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub description: Option<String>,
+    }
+
+    impl CatalogItem {
+        pub fn new(
+            item_type: impl Into<String>,
+            id: impl Into<String>,
+            title: impl Into<String>,
+        ) -> Self {
+            Self {
+                item_type: item_type.into(),
+                id: id.into(),
+                title: title.into(),
+                subtitle: None,
+                image_id: None,
+                duration_ms: None,
+                explicit: None,
+                available: None,
+                quality: None,
+                subtype: None,
+                release_date: None,
+                item_count: None,
+                track_number: None,
+                volume_number: None,
+                artist_id: None,
+                album_id: None,
+                followers: None,
+                description: None,
+            }
+        }
+
+        pub fn track_id(&self) -> Option<i64> {
+            if self.item_type != crate::item_types::TRACK {
+                return None;
+            }
+            self.id.parse().ok()
+        }
+
+        pub fn is_available(&self) -> bool {
+            self.available.unwrap_or(true)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogSection {
+        pub id: String,
+        pub kind: String,
+        pub title: String,
+        pub items: Vec<CatalogItem>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub subtitle: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub layout: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub next_cursor: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub total: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub requires_session: Option<bool>,
+    }
+
+    impl CatalogSection {
+        pub fn new(
+            id: impl Into<String>,
+            kind: impl Into<String>,
+            title: impl Into<String>,
+            items: Vec<CatalogItem>,
+        ) -> Self {
+            Self {
+                id: id.into(),
+                kind: kind.into(),
+                title: title.into(),
+                items,
+                subtitle: None,
+                layout: None,
+                next_cursor: None,
+                total: None,
+                requires_session: None,
+            }
+        }
+
+        pub fn locked(
+            id: impl Into<String>,
+            kind: impl Into<String>,
+            title: impl Into<String>,
+        ) -> Self {
+            Self {
+                requires_session: Some(true),
+                ..Self::new(id, kind, title, Vec::new())
+            }
+        }
+
+        pub fn needs_session(&self) -> bool {
+            self.requires_session.unwrap_or(false)
+        }
+
+        pub fn has_more(&self) -> bool {
+            self.next_cursor.is_some()
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ImageTemplate {
+        pub url: String,
+        pub sizes: Vec<u32>,
+    }
+
+    impl ImageTemplate {
+        pub fn pick_size(&self, wanted: u32) -> Option<u32> {
+            let mut sizes = self.sizes.clone();
+            sizes.sort_unstable();
+            sizes
+                .iter()
+                .copied()
+                .find(|size| *size >= wanted)
+                .or_else(|| sizes.last().copied())
+        }
+
+        pub fn url_for(&self, image_id: &str, wanted: u32) -> Option<String> {
+            if image_id.is_empty() || image_id.contains("://") {
+                return None;
+            }
+            let size = self.pick_size(wanted)?;
+            Some(
+                self.url
+                    .replace("{id}", image_id)
+                    .replace("{size}", &size.to_string()),
+            )
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogPage {
+        pub sections: Vec<CatalogSection>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub item: Option<CatalogItem>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub audience: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub country: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub locale: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seed: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub ttl_seconds: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub images: Option<ImageTemplate>,
+    }
+
+    impl CatalogPage {
+        pub fn new(sections: Vec<CatalogSection>) -> Self {
+            Self {
+                sections,
+                item: None,
+                audience: None,
+                country: None,
+                locale: None,
+                seed: None,
+                ttl_seconds: None,
+                images: None,
+            }
+        }
+
+        pub fn is_guest(&self) -> bool {
+            self.audience.as_deref() != Some(crate::audiences::USER)
+        }
+
+        pub fn section(&self, id: &str) -> Option<&CatalogSection> {
+            self.sections.iter().find(|section| section.id == id)
+        }
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogHomeParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub country: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub locale: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seed: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogDetailParams {
+        pub id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub country: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub locale: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogMoreParams {
+        pub cursor: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct PlaybackState {
         pub status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -846,5 +1127,97 @@ mod quality_tests {
             serde_json::to_string(&Quality::HiResLossless).unwrap(),
             "\"HI_RES_LOSSLESS\""
         );
+    }
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use crate::payloads::{CatalogItem, CatalogPage, CatalogSection, ImageTemplate};
+    use crate::{audiences, item_types, section_kinds};
+
+    fn template() -> ImageTemplate {
+        ImageTemplate {
+            url: "https://images.example/images/{id}/{size}x{size}.jpg".into(),
+            sizes: vec![320, 80, 160, 640],
+        }
+    }
+
+    #[test]
+    fn picks_smallest_size_that_covers_the_request() {
+        let template = template();
+        assert_eq!(template.pick_size(100), Some(160));
+        assert_eq!(template.pick_size(160), Some(160));
+        assert_eq!(template.pick_size(1), Some(80));
+    }
+
+    #[test]
+    fn picks_largest_size_when_none_covers() {
+        assert_eq!(template().pick_size(2000), Some(640));
+    }
+
+    #[test]
+    fn empty_sizes_yield_no_url() {
+        let template = ImageTemplate {
+            url: "https://images.example/{id}/{size}.jpg".into(),
+            sizes: Vec::new(),
+        };
+        assert_eq!(template.url_for("abc", 100), None);
+    }
+
+    #[test]
+    fn builds_image_url_from_template() {
+        assert_eq!(
+            template().url_for("aaaa/bbbb/cccc", 150).as_deref(),
+            Some("https://images.example/images/aaaa/bbbb/cccc/160x160.jpg")
+        );
+    }
+
+    #[test]
+    fn image_id_that_looks_like_a_url_is_ignored() {
+        assert_eq!(template().url_for("https://evil.example/x", 150), None);
+        assert_eq!(template().url_for("", 150), None);
+    }
+
+    #[test]
+    fn track_id_is_decimal_and_only_for_tracks() {
+        let track = CatalogItem::new(item_types::TRACK, "67367345", "Faixa");
+        assert_eq!(track.track_id(), Some(67367345));
+        let album = CatalogItem::new(item_types::ALBUM, "67367345", "Album");
+        assert_eq!(album.track_id(), None);
+        let broken = CatalogItem::new(item_types::TRACK, "abc", "Faixa");
+        assert_eq!(broken.track_id(), None);
+    }
+
+    #[test]
+    fn missing_available_means_available() {
+        let mut item = CatalogItem::new(item_types::TRACK, "1", "Faixa");
+        assert!(item.is_available());
+        item.available = Some(false);
+        assert!(!item.is_available());
+    }
+
+    #[test]
+    fn locked_section_has_no_items() {
+        let section = CatalogSection::locked("made_for_you", section_kinds::GENERIC, "Para voce");
+        assert!(section.needs_session());
+        assert!(section.items.is_empty());
+        assert!(!section.has_more());
+    }
+
+    #[test]
+    fn page_without_audience_is_guest() {
+        let mut page = CatalogPage::new(Vec::new());
+        assert!(page.is_guest());
+        page.audience = Some(audiences::USER.into());
+        assert!(!page.is_guest());
+        page.audience = Some("future".into());
+        assert!(page.is_guest());
+    }
+
+    #[test]
+    fn optional_fields_are_omitted_on_the_wire() {
+        let item = CatalogItem::new(item_types::ARTIST, "1", "Artista");
+        let text = serde_json::to_string(&item).unwrap();
+        assert_eq!(text, r#"{"type":"artist","id":"1","title":"Artista"}"#);
     }
 }
