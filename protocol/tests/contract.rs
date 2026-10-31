@@ -1,13 +1,14 @@
 use serde_json::json;
 use talune_protocol::payloads::{
-    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, DenialReason, DeviceLost,
-    DeviceRecovered, OutputFallback, PlaybackDenial, PlaybackState, Quality, StatusSnapshot,
-    TrackStarted,
+    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, CatalogDetailParams,
+    CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage, CatalogSection, DenialReason,
+    DeviceLost, DeviceRecovered, OutputFallback, PlaybackDenial, PlaybackState, Quality,
+    StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
-    auth_flows, auth_states, capabilities, error_codes, events, hello_capabilities, methods,
-    ok_response, output_modes, playback_states, Event, Hello, Message, Peer, ProtocolError,
-    ProtocolVersion, Request, Response,
+    audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
+    hello_capabilities, item_types, methods, ok_response, output_modes, playback_states,
+    section_kinds, Event, Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -214,7 +215,9 @@ fn hello_capabilities_are_stable() {
             "lyrics",
             "events",
             "auth",
-            "auth.device"
+            "auth.device",
+            "catalog.browse",
+            "catalog.guest"
         ])
     );
 }
@@ -541,12 +544,12 @@ fn ui_methods_are_additive_and_unsupported_by_the_engine() {
 #[test]
 fn protocol_version_is_1_5() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 5);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 6);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 29);
+    assert_eq!(methods::ALL.len(), 34);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -663,4 +666,355 @@ fn auth_logout_is_idempotent_empty_result() {
     assert_eq!(response.method.as_deref(), Some(methods::AUTH_LOGOUT));
     assert!(response.is_valid());
     assert!(response.error.is_none());
+}
+
+fn catalog_result(fixture: &str) -> serde_json::Value {
+    let Message::Response(response) = Message::parse(fixture).unwrap() else {
+        panic!("fixture não é resposta");
+    };
+    assert!(response.is_valid());
+    response.result.expect("resposta sem result")
+}
+
+fn catalog_page(fixture: &str) -> CatalogPage {
+    serde_json::from_value(catalog_result(fixture)).unwrap()
+}
+
+fn catalog_error(fixture: &str) -> ProtocolError {
+    let Message::Response(response) = Message::parse(fixture).unwrap() else {
+        panic!("fixture não é resposta");
+    };
+    assert!(response.is_valid());
+    response.error.expect("resposta sem error")
+}
+
+fn catalog_request_params(fixture: &str, method: &str) -> serde_json::Value {
+    let Message::Request(request) = Message::parse(fixture).unwrap() else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, method);
+    request.params
+}
+
+#[test]
+fn hello_announces_catalog_capabilities() {
+    let capabilities = hello_capabilities();
+    let names: Vec<&str> = capabilities
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_str().unwrap())
+        .collect();
+    assert!(names.contains(&capabilities::CATALOG));
+    assert!(names.contains(&capabilities::CATALOG_BROWSE));
+    assert!(names.contains(&capabilities::CATALOG_GUEST));
+}
+
+#[test]
+fn v1_5_server_hello_is_accepted_without_catalog_browse() {
+    let Message::Hello(server) =
+        Message::parse(include_str!("../fixtures/compat/v1_5/hello-server.json")).unwrap()
+    else {
+        panic!("fixture não é hello");
+    };
+    let client = Hello::client(Peer {
+        name: "talune-windows".into(),
+        version: "0.4.0".into(),
+        pid: None,
+    });
+    assert_eq!(server.protocol.minor, 5);
+    assert!(client.accepts(&server));
+    assert!(server
+        .capabilities
+        .iter()
+        .any(|value| value == capabilities::CATALOG));
+    assert!(!server
+        .capabilities
+        .iter()
+        .any(|value| value == capabilities::CATALOG_BROWSE));
+    assert!(!server
+        .capabilities
+        .iter()
+        .any(|value| value == capabilities::CATALOG_GUEST));
+}
+
+#[test]
+fn guest_home_serves_popular_artists_and_flags_personal_section() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.home.json"));
+    assert!(page.is_guest());
+    assert_eq!(page.audience.as_deref(), Some(audiences::GUEST));
+    assert!(page.item.is_none());
+    let popular = page.section(section_kinds::POPULAR_ARTISTS).unwrap();
+    assert!(!popular.items.is_empty());
+    assert!(popular
+        .items
+        .iter()
+        .all(|item| item.item_type == item_types::ARTIST));
+    assert!(popular.has_more());
+    let locked = page.section("made_for_you").unwrap();
+    assert!(locked.needs_session());
+    assert!(locked.items.is_empty());
+}
+
+#[test]
+fn user_home_fills_the_personal_section() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.home.user.json"));
+    assert!(!page.is_guest());
+    let personal = page.section("made_for_you").unwrap();
+    assert!(!personal.needs_session());
+    assert_eq!(personal.items.len(), 1);
+    assert_eq!(personal.items[0].item_type, item_types::PLAYLIST);
+}
+
+#[test]
+fn home_sections_keep_unique_ids_and_bounded_cursors() {
+    for fixture in [
+        include_str!("../fixtures/responses/catalog.home.json"),
+        include_str!("../fixtures/responses/catalog.home.user.json"),
+        include_str!("../fixtures/responses/catalog.artist.json"),
+        include_str!("../fixtures/responses/catalog.album.json"),
+        include_str!("../fixtures/responses/catalog.playlist.json"),
+    ] {
+        let page = catalog_page(fixture);
+        let mut ids: Vec<&str> = page.sections.iter().map(|s| s.id.as_str()).collect();
+        let count = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), count);
+        for section in &page.sections {
+            if let Some(cursor) = &section.next_cursor {
+                assert!(!cursor.is_empty());
+                assert!(cursor.len() <= catalog_limits::MAX_CURSOR_LEN);
+            }
+        }
+    }
+}
+
+#[test]
+fn image_ids_resolve_through_the_page_template() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.home.json"));
+    let images = page.images.as_ref().expect("página sem template");
+    let artist = &page.section(section_kinds::POPULAR_ARTISTS).unwrap().items[0];
+    let url = images
+        .url_for(artist.image_id.as_deref().unwrap(), 150)
+        .unwrap();
+    assert_eq!(url, "https://images.example/images/art/1001/160x160.jpg");
+    assert!(!url.contains('?'));
+}
+
+#[test]
+fn every_catalog_page_declares_a_template_when_items_have_images() {
+    for fixture in [
+        include_str!("../fixtures/responses/catalog.home.json"),
+        include_str!("../fixtures/responses/catalog.artist.json"),
+        include_str!("../fixtures/responses/catalog.album.json"),
+        include_str!("../fixtures/responses/catalog.playlist.json"),
+        include_str!("../fixtures/responses/catalog.more.json"),
+    ] {
+        let page = catalog_page(fixture);
+        let has_image = page
+            .sections
+            .iter()
+            .flat_map(|section| &section.items)
+            .chain(page.item.iter())
+            .any(|item| item.image_id.is_some());
+        assert!(!has_image || page.images.is_some());
+    }
+}
+
+#[test]
+fn artist_page_has_subject_and_ordered_sections() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.artist.json"));
+    let subject = page.item.as_ref().unwrap();
+    assert_eq!(subject.item_type, item_types::ARTIST);
+    assert_eq!(subject.followers, Some(12345));
+    assert!(subject.description.is_some());
+    let kinds: Vec<&str> = page.sections.iter().map(|s| s.kind.as_str()).collect();
+    assert_eq!(kinds, [section_kinds::TOP_TRACKS, section_kinds::ALBUMS]);
+    let top = page.section(section_kinds::TOP_TRACKS).unwrap();
+    assert!(top.items.iter().all(|item| item.track_id().is_some()));
+    assert!(top.items.iter().any(|item| !item.is_available()));
+}
+
+#[test]
+fn album_tracks_carry_numbers_and_playable_ids() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.album.json"));
+    let subject = page.item.as_ref().unwrap();
+    assert_eq!(subject.item_type, item_types::ALBUM);
+    assert_eq!(subject.artist_id.as_deref(), Some("1001"));
+    let tracks = page.section(section_kinds::TRACKS).unwrap();
+    let numbers: Vec<Option<u32>> = tracks.items.iter().map(|t| t.track_number).collect();
+    assert_eq!(numbers, [Some(1), Some(2), Some(3)]);
+    let ids: Vec<i64> = tracks.items.iter().filter_map(|t| t.track_id()).collect();
+    assert_eq!(ids, [3001, 3002, 3003]);
+    assert_eq!(tracks.total, Some(3));
+}
+
+#[test]
+fn playlist_page_has_subject_and_tracks() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.playlist.json"));
+    assert_eq!(page.item.as_ref().unwrap().item_type, item_types::PLAYLIST);
+    assert_eq!(page.section(section_kinds::TRACKS).unwrap().items.len(), 2);
+}
+
+#[test]
+fn more_page_continues_one_section_without_subject() {
+    let page = catalog_page(include_str!("../fixtures/responses/catalog.more.json"));
+    assert!(page.item.is_none());
+    assert_eq!(page.sections.len(), 1);
+    let section = &page.sections[0];
+    assert_eq!(section.id, "popular_artists");
+    assert!(!section.has_more());
+    assert_eq!(section.total, Some(5));
+}
+
+#[test]
+fn catalog_request_fixtures_are_typed() {
+    let home: CatalogHomeParams = serde_json::from_value(catalog_request_params(
+        include_str!("../fixtures/requests/catalog.home.json"),
+        methods::CATALOG_HOME,
+    ))
+    .unwrap();
+    assert_eq!(home.limit, Some(20));
+    assert_eq!(home.locale.as_deref(), Some("pt-BR"));
+    assert_eq!(home.seed, None);
+    for (fixture, method) in [
+        (
+            include_str!("../fixtures/requests/catalog.artist.json"),
+            methods::CATALOG_ARTIST,
+        ),
+        (
+            include_str!("../fixtures/requests/catalog.album.json"),
+            methods::CATALOG_ALBUM,
+        ),
+        (
+            include_str!("../fixtures/requests/catalog.playlist.json"),
+            methods::CATALOG_PLAYLIST,
+        ),
+    ] {
+        let params: CatalogDetailParams =
+            serde_json::from_value(catalog_request_params(fixture, method)).unwrap();
+        assert!(!params.id.is_empty());
+    }
+    let more: CatalogMoreParams = serde_json::from_value(catalog_request_params(
+        include_str!("../fixtures/requests/catalog.more.json"),
+        methods::CATALOG_MORE,
+    ))
+    .unwrap();
+    assert_eq!(more.cursor, "cur-popular-1");
+    assert_eq!(more.limit, Some(50));
+}
+
+#[test]
+fn catalog_home_params_may_be_empty() {
+    let params: CatalogHomeParams = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(params, CatalogHomeParams::default());
+    let encoded = serde_json::to_value(&params).unwrap();
+    assert_eq!(encoded, json!({}));
+}
+
+#[test]
+fn catalog_errors_use_existing_codes() {
+    let unauthorized = catalog_error(include_str!(
+        "../fixtures/responses/catalog.playlist.unauthorized.json"
+    ));
+    assert_eq!(unauthorized.code, error_codes::UNAUTHORIZED);
+    assert!(unauthorized.retryable);
+    let cursor = catalog_error(include_str!(
+        "../fixtures/responses/catalog.more.invalid_cursor.json"
+    ));
+    assert_eq!(cursor.code, error_codes::INVALID_REQUEST);
+    assert!(!cursor.retryable);
+    let limited = catalog_error(include_str!(
+        "../fixtures/responses/catalog.home.rate_limited.json"
+    ));
+    assert_eq!(limited.code, error_codes::RATE_LIMITED);
+    assert!(limited.retryable);
+    assert_eq!(limited.details["retry_after_seconds"], 5);
+}
+
+#[test]
+fn catalog_page_ignores_unknown_types_kinds_and_fields() {
+    let page: CatalogPage = serde_json::from_value(json!({
+        "sections": [{
+            "id": "futuro",
+            "kind": "kind_do_futuro",
+            "title": "Futuro",
+            "layout": "carousel",
+            "future_field": true,
+            "items": [{
+                "type": "mix_futuro",
+                "id": "abc",
+                "title": "Mix",
+                "future_field": 1
+            }]
+        }],
+        "audience": "family",
+        "future_field": {}
+    }))
+    .unwrap();
+    let section = &page.sections[0];
+    assert_eq!(section.kind, "kind_do_futuro");
+    assert_eq!(section.layout.as_deref(), Some("carousel"));
+    assert_eq!(section.items[0].item_type, "mix_futuro");
+    assert_eq!(section.items[0].track_id(), None);
+    assert!(page.is_guest());
+}
+
+#[test]
+fn minimal_catalog_page_parses() {
+    let page: CatalogPage = serde_json::from_value(json!({"sections": []})).unwrap();
+    assert!(page.sections.is_empty());
+    assert_eq!(page.images, None);
+    let encoded = serde_json::to_value(&page).unwrap();
+    assert_eq!(encoded, json!({"sections": []}));
+}
+
+#[test]
+fn item_quality_reuses_the_open_quality_code() {
+    let item: CatalogItem = serde_json::from_value(json!({
+        "type": "album",
+        "id": "1",
+        "title": "Album",
+        "quality": "MEGA_LOSSLESS"
+    }))
+    .unwrap();
+    assert_eq!(
+        item.quality,
+        Some(Quality::Unknown("MEGA_LOSSLESS".to_owned()))
+    );
+}
+
+#[test]
+fn search_result_may_carry_catalog_sections() {
+    let result = catalog_result(include_str!("../fixtures/responses/search.sections.json"));
+    assert_eq!(result["query"], "alfa");
+    assert_eq!(result["total"], 2);
+    let sections: Vec<CatalogSection> = serde_json::from_value(result["sections"].clone()).unwrap();
+    let kinds: Vec<&str> = sections.iter().map(|s| s.kind.as_str()).collect();
+    assert_eq!(kinds, [section_kinds::ARTISTS, section_kinds::TRACKS]);
+}
+
+#[test]
+fn search_result_without_sections_still_parses() {
+    let result = catalog_result(include_str!("../fixtures/responses/search.json"));
+    assert!(result.get("sections").is_none());
+}
+
+#[test]
+fn catalog_fixtures_carry_no_secrets() {
+    for fixture in [
+        include_str!("../fixtures/responses/catalog.home.json"),
+        include_str!("../fixtures/responses/catalog.home.user.json"),
+        include_str!("../fixtures/responses/catalog.artist.json"),
+        include_str!("../fixtures/responses/catalog.album.json"),
+        include_str!("../fixtures/responses/catalog.playlist.json"),
+        include_str!("../fixtures/responses/catalog.more.json"),
+        include_str!("../fixtures/responses/search.sections.json"),
+    ] {
+        let lowered = fixture.to_lowercase();
+        for forbidden in ["token", "jwt", "signature", "x-amz", "expires=", "bearer"] {
+            assert!(!lowered.contains(forbidden), "fixture contém {forbidden}");
+        }
+    }
 }

@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 5;
+pub const PROTOCOL_MINOR: u16 = 6;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +242,8 @@ pub mod capabilities {
     pub const EVENTS: &str = "events";
     pub const AUTH: &str = "auth";
     pub const AUTH_DEVICE: &str = "auth.device";
+    pub const CATALOG_BROWSE: &str = "catalog.browse";
+    pub const CATALOG_GUEST: &str = "catalog.guest";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -251,6 +253,8 @@ pub mod capabilities {
         EVENTS,
         AUTH,
         AUTH_DEVICE,
+        CATALOG_BROWSE,
+        CATALOG_GUEST,
     ];
 }
 
@@ -284,6 +288,11 @@ pub mod methods {
     pub const AUTH_LOGOUT: &str = "auth.logout";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
+    pub const CATALOG_HOME: &str = "catalog.home";
+    pub const CATALOG_ARTIST: &str = "catalog.artist";
+    pub const CATALOG_ALBUM: &str = "catalog.album";
+    pub const CATALOG_PLAYLIST: &str = "catalog.playlist";
+    pub const CATALOG_MORE: &str = "catalog.more";
 
     pub const ALL: &[&str] = &[
         PING,
@@ -315,6 +324,11 @@ pub mod methods {
         AUTH_LOGOUT,
         SETTINGS_GET,
         SETTINGS_SET,
+        CATALOG_HOME,
+        CATALOG_ARTIST,
+        CATALOG_ALBUM,
+        CATALOG_PLAYLIST,
+        CATALOG_MORE,
     ];
 }
 

@@ -1,0 +1,44 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.more",
+  "result": {
+    "sections": [
+      {
+        "id": "popular_artists",
+        "kind": "popular_artists",
+        "title": "Artistas populares",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "artist",
+            "id": "1004",
+            "title": "Artista Delta",
+            "image_id": "art/1004"
+          },
+          {
+            "type": "artist",
+            "id": "1005",
+            "title": "Artista Épsilon",
+            "image_id": "art/1005"
+          }
+        ],
+        "total": 5
+      }
+    ],
+    "audience": "guest",
+    "country": "BR",
+    "locale": "pt-BR",
+    "ttl_seconds": 300,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        80,
+        160,
+        320,
+        640,
+        1280
+      ]
+    }
+  }
+}

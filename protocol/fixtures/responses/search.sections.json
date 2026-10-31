@@ -1,0 +1,45 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "search",
+  "result": {
+    "query": "alfa",
+    "total": 2,
+    "sections": [
+      {
+        "id": "artists",
+        "kind": "artists",
+        "title": "Artistas",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "artist",
+            "id": "1001",
+            "title": "Artista Alfa",
+            "image_id": "art/1001"
+          }
+        ]
+      },
+      {
+        "id": "tracks",
+        "kind": "tracks",
+        "title": "Faixas",
+        "layout": "list",
+        "items": [
+          {
+            "type": "track",
+            "id": "3001",
+            "title": "Faixa Um",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2001",
+            "duration_ms": 180000,
+            "quality": "LOSSLESS",
+            "artist_id": "1001",
+            "album_id": "2001",
+            "explicit": false
+          }
+        ]
+      }
+    ]
+  }
+}
