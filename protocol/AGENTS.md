@@ -47,6 +47,9 @@ e `talune-android` ↔ `talune-apple/ios`. O contrato serve aos dois pares.
 - Regra de experiência não entra aqui: tela, texto e estado de UI ficam no app.
 - Regra de negócio igual nos pares vive em `talune-core`; o contrato só a
   transporta.
+- Auth, catálogo, biblioteca, faixa e fila têm uma implementação só, no core. O
+  que muda por plataforma é o transporte, não a regra. Bug corrigido no core vale
+  para os quatro clientes.
 - Método, evento ou campo novo entra nos fixtures e no `FakeDaemon` para os
   clientes dos dois pares testarem o mesmo caso.
 - Diferença que só existe em uma plataforma é registrada como diferença na spec,
