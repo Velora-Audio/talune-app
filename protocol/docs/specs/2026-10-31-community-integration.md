@@ -33,7 +33,7 @@ evento da v1.3. Nenhum código de terceiros foi copiado.
 - `fixtures/`: 90 fixtures, incluindo requests/responses dos 27 métodos,
   11 eventos e compatibilidade v1.0 a v1.3.
 - `scripts/validate_fixtures.py`: validação recursiva da árvore de fixtures.
-- Docs: `docs/status.md`, `docs/route.md`, `CHANGELOG.md` e ADR 0002/0003 da
+- Docs: `docs/status.md`, `docs/route.md`, `CHANGELOG.md` e ADR 0002 da
   branch.
 
 ## 4. Conflitos
