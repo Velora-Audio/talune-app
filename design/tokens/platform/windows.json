@@ -9,7 +9,7 @@
   "minHeight": 640,
   "tabBar": 0,
   "notes": [
-    "Geist e Geist Mono embutidos; Segoe UI Variable entra só como fallback.",
+    "Geist e Geist Mono embutidos; nenhuma outra família entra como fallback.",
     "Fundo sólido do token; Mica e Acrylic não entram como identidade.",
     "Scrollbar overlay do sistema; a UI não desenha barra própria.",
     "Comportamento de controle segue Fluent; cor vem do token.",

@@ -9,7 +9,7 @@
   "minHeight": 640,
   "tabBar": 0,
   "notes": [
-    "Geist e Geist Mono embutidos; SF Pro entra só como fallback.",
+    "Geist e Geist Mono embutidos; nenhuma outra família entra como fallback.",
     "Sem vibrancy; o fundo é o token sólido.",
     "Controles de janela ficam à esquerda, com inset de 12 px.",
     "Atalhos usam Command; Option+setas para navegação de histórico.",

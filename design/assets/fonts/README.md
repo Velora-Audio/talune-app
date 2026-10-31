@@ -30,13 +30,12 @@ WinUI não expõe eixos variáveis de forma confiável: gere instâncias estáti
 
 ## fallback
 
-IBM Plex Sans e IBM Plex Mono, ambas OFL-1.1. Segue a fonte do sistema.
-Gere os binários só se o fallback for embutido; caso contrário, o sistema
-resolve.
+Nenhuma outra família. Geist e Geist Mono entram embutidas em todas as
+plataformas, com o `OFL.txt` de cada uma.
 
 ## Regras
 
 - Todo binário novo entra com o texto da licença na mesma pasta.
-- Nunca embute Nationale ou Square Sans: são proprietárias e sem contrato.
+- Nunca embute fonte proprietária de terceiros.
 - Não modifique os contornos; OFL exige trocar o nome reservado em versão
   modificada.

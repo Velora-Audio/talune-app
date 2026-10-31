@@ -38,8 +38,7 @@ e em [color](../color.md).
 
 ### Tipografia
 
-- Nationale é proprietária; usar somente com licença.
-- Fallback: Inter, com números tabulares.
+- Fonte do Talune: Geist e Geist Mono; nenhuma outra família.
 - Escala: 12/14/16/20/24/32/48; line-height 16/20/24/28/36/40/60.
 - Label: 10–12, uppercase, tracking 0.12em.
 

@@ -17,7 +17,7 @@ encolher. O layout mobile só roda em Android e iOS.
 
 | Item | Windows | macOS | Android | iOS |
 | --- | --- | --- | --- | --- |
-| Família | Segoe UI Variable | SF Pro | Roboto | SF Pro |
+| Família | Geist | Geist | Geist | Geist |
 | Altura de controle | 32 | 28 | 48 | 44 |
 | Anel de foco | 2 | 3 | 2 | 3 |
 | Largura mínima | 960 | 960 | 360 | 375 |

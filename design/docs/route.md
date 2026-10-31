@@ -11,7 +11,7 @@ Tokens e specs escritos. Nenhum gerador nem componente implementado.
 1. Validar contraste no CI.
 2. Gerar `Tokens.xaml`, `Tokens.swift` e `Tokens.kt`.
 3. Implementar componentes base.
-4. Resolver licença da fonte display.
+4. Fonte display: Geist 700, decisão fechada.
 5. Fechar ícones e splash.
 
 ## 3. Critério para a primeira UI

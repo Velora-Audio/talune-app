@@ -9,7 +9,7 @@
   "minHeight": 667,
   "tabBar": 49,
   "notes": [
-    "Geist e Geist Mono embutidos; SF Pro entra só como fallback.",
+    "Geist e Geist Mono embutidos; nenhuma outra família entra como fallback.",
     "Safe area de topo e base obrigatória; tab bar soma o inset inferior.",
     "Sheet usa raio 16 e scrim do token.",
     "Sem ripple; feedback é mudança de opacidade.",

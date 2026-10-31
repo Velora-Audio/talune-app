@@ -20,44 +20,13 @@
 - Próximo passo: marcar o token como legado e migrar os apps para
   `type.styles`. Remoção só depois da migração.
 
-## 3. Fonte display
+## 3. Fonte
 
-Duas famílias proprietárias aparecem nos artefatos oficiais.
-
-### Nationale
-
-Metadados do arquivo `nationale_regular.otf`: copyright 2013 de Jonas
-Hecksher, Playtype, e-Types AS; licença comercial em `playtype.com`.
-
-- Uso observado: desktop inteiro (7 estilos) e tema legado do Android/TV.
-- Licença: comercial, por plataforma, não registrada no acervo.
-- Estado: não usar sem contrato.
-
-### Square Sans
-
-Metadados de `square_sans_text_regular.otf`, `square_sans_display_regular.otf`
-e `square_sans_mono_regular.otf`: copyright 2021/2022 de Square, Inc e
-Colophon Foundry. A licença diz que a fonte foi produzida sob medida para
-Square, Inc e só pode ser usada por Square e parceiros associados em projetos
-de marca; proíbe modificar, converter ou traduzir sem permissão da Colophon.
-
-- Uso observado: Text na UI, Display em títulos grandes, Mono em número e
-  tempo; substitui Nationale na migração recente.
-- Licença: fechada, sem caminho de compra. TIDAL usa porque pertence ao grupo
-  Square/Block.
-- Estado: proibida no Talune. Não embarcar, não converter, não derivar.
-
-### Alternativas
-
-- Texto e UI: Inter, Archivo, Manrope, todas OFL.
-- Display: Sora, Space Grotesk, Bricolage Grotesque, todas OFL.
-- Mono: IBM Plex Mono, JetBrains Mono, ambas OFL.
-
-### Decisão fechada em 2026-10-31
+Decisão fechada em 2026-10-31:
 
 - Fonte de texto: **Geist** (corpo, labels, UI, título).
 - Fonte mono: **Geist Mono** (tempo, contadores, bit depth, taxa).
-- Fallback: IBM Plex Sans e IBM Plex Mono, depois fonte do sistema.
+- Nenhuma outra família entra como fallback.
 - Licença: SIL OFL 1.1 nas duas; embedding e redistribuição permitidos com
   aviso.
 - Cobertura: latin, latin-ext, vietnamita, cirílico e cirílico estendido;

@@ -30,8 +30,8 @@
   --rail: 240px;
   --topbar: 56px;
   --player: 88px;
-  --font: "Geist", "IBM Plex Sans", "Inter", "Segoe UI Variable Text", "SF Pro Text", "Roboto", sans-serif;
-  --font-mono: "Geist Mono", "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
+  --font: "Geist", sans-serif;
+  --font-mono: "Geist Mono", monospace;
 }
 
 * {

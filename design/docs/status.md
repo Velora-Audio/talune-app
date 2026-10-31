@@ -17,7 +17,7 @@ Data: 2026-10-31.
 - Geradores XAML, Swift e Compose.
 - Componentes implementados em código.
 - Ícones e logo finais.
-- Licença da fonte display.
+- Fonte display: Geist 700, decisão fechada.
 - Validação de contraste no CI.
 
 ## Pendências

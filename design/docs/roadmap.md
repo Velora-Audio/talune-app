@@ -18,7 +18,7 @@
 - Ícones.
 - Logo.
 - Splash por plataforma.
-- Licença da fonte display.
+- Fonte display: Geist 700, decisão fechada.
 
 ## Fase 4 — Validação
 

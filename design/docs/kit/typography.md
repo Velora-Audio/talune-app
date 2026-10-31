@@ -7,19 +7,19 @@ Geist       corpo, labels, UI, título
 Geist Mono  número, tempo, bit depth, taxa
 ```
 
-Fallback: IBM Plex Sans, depois IBM Plex Mono, depois a fonte de sistema.
+Fallback: nenhuma outra família; Geist e Geist Mono entram embutidas.
 
 Licença SIL OFL 1.1. Origem e copyright registrados em
 `assets/fonts/README.md`. Nenhum app usa fonte de sistema como identidade;
-fonte de sistema entra só como fallback quando o binário não carregar.
+Geist e Geist Mono cobrem todas as plataformas.
 
 ## Papéis
 
-| Corte do app oficial | Fonte Talune | Papel |
+| Papel no app oficial | Fonte Talune | Uso |
 | --- | --- | --- |
-| Square Sans Text | Geist | corpo, labels, UI, botões, settings |
-| Square Sans Display | Geist 700, tracking -0.02 | title e display |
-| Square Sans Mono | Geist Mono 500 | numeric, tempos, bit depth, taxa |
+| Texto | Geist | corpo, labels, UI, botões, settings |
+| Display | Geist 700, tracking -0.02 | title e display |
+| Mono | Geist Mono 500 | numeric, tempos, bit depth, taxa |
 
 Não existe corte óptico dedicado de display; o papel de hero usa Geist com
 peso 700 e tracking negativo. Não invente terceira família para cobrir a

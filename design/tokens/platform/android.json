@@ -9,7 +9,7 @@
   "minHeight": 640,
   "tabBar": 56,
   "notes": [
-    "Geist e Geist Mono embutidos; Roboto entra só como fallback.",
+    "Geist e Geist Mono embutidos; nenhuma outra família entra como fallback.",
     "Ripple contido no alvo de 48 dp; cor vem de overlayPressed.",
     "Layout edge-to-edge com safe area de status bar e navigation bar.",
     "Sheet usa raio 16 e scrim do token.",
