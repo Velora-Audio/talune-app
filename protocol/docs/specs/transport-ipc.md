@@ -4,14 +4,20 @@ Usado pelo app Windows e pelo engine no mesmo repositório.
 
 | Item | Valor |
 | --- | --- |
-| Windows | named pipe `\\.\pipe\talune` |
-| macOS/Linux | `$XDG_RUNTIME_DIR/talune.sock` |
+| Windows | named pipe `\\.\pipe\talune-<SID do usuário>` |
+| macOS/Linux | `$XDG_RUNTIME_DIR/talune-<uid>.sock` |
 | Framing | JSON Lines |
 | Frame máximo | 8 MiB |
+
+O Windows deriva o sufixo do token do processo (`OpenProcessToken` +
+`ConvertSidToStringSidW`), saneado para `[A-Za-z0-9-]`. Base em ADR 0005 do
+Windows: DACL restrita ao usuário e `PIPE_REJECT_REMOTE_CLIENTS`. Cliente
+deriva o mesmo SID; não existe nome fixo global.
 
 ## Regras
 
 - Um daemon por usuário; lock de instância.
+- O nome do transporte inclui o usuário; locks e pipes não cruzam usuários.
 - O servidor fala primeiro.
 - Cliente com major incompatível recebe erro e conexão encerrada.
 - Matar o engine encerra clientes.
