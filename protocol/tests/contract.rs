@@ -1,7 +1,7 @@
 use serde_json::json;
 use talune_protocol::payloads::{
-    AudioFormat, DenialReason, DeviceLost, DeviceRecovered, OutputFallback, PlaybackDenial,
-    PlaybackState, Quality, StatusSnapshot, TrackStarted,
+    AudioFormat, AuthState, DenialReason, DeviceLost, DeviceRecovered, OutputFallback,
+    PlaybackDenial, PlaybackState, Quality, StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
     error_codes, events, hello_capabilities, methods, ok_response, output_modes, playback_states,
@@ -53,6 +53,30 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/devices.list.json"),
     include_str!("../fixtures/responses/device.select.json"),
     include_str!("../fixtures/responses/exclusive.set.json"),
+    include_str!("../fixtures/requests/search.json"),
+    include_str!("../fixtures/requests/suggest.json"),
+    include_str!("../fixtures/requests/track.json"),
+    include_str!("../fixtures/requests/lyrics.json"),
+    include_str!("../fixtures/requests/cache.stats.json"),
+    include_str!("../fixtures/requests/cache.prune.json"),
+    include_str!("../fixtures/requests/cache.clear.json"),
+    include_str!("../fixtures/requests/library.stats.json"),
+    include_str!("../fixtures/requests/library.sync.json"),
+    include_str!("../fixtures/requests/auth.status.json"),
+    include_str!("../fixtures/requests/settings.get.json"),
+    include_str!("../fixtures/requests/settings.set.json"),
+    include_str!("../fixtures/responses/search.json"),
+    include_str!("../fixtures/responses/suggest.json"),
+    include_str!("../fixtures/responses/track.json"),
+    include_str!("../fixtures/responses/lyrics.json"),
+    include_str!("../fixtures/responses/cache.stats.json"),
+    include_str!("../fixtures/responses/cache.prune.json"),
+    include_str!("../fixtures/responses/cache.clear.json"),
+    include_str!("../fixtures/responses/library.stats.json"),
+    include_str!("../fixtures/responses/library.sync.json"),
+    include_str!("../fixtures/responses/auth.status.json"),
+    include_str!("../fixtures/responses/settings.get.json"),
+    include_str!("../fixtures/responses/settings.set.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -407,4 +431,35 @@ fn status_snapshot_seq_is_optional() {
 
     let old = serde_json::to_value(snapshot(None)).unwrap();
     assert!(old.get("seq").is_none());
+}
+
+#[test]
+fn settings_responses_are_typed_unsupported_method() {
+    for fixture in [
+        include_str!("../fixtures/responses/settings.get.json"),
+        include_str!("../fixtures/responses/settings.set.json"),
+    ] {
+        let Message::Response(response) = Message::parse(fixture).unwrap() else {
+            panic!("fixture não é resposta");
+        };
+        assert!(response.is_valid());
+        assert_eq!(
+            response.error.unwrap().code,
+            error_codes::UNSUPPORTED_METHOD
+        );
+    }
+}
+
+#[test]
+fn auth_status_result_is_typed() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/auth.status.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::AUTH_STATUS));
+    let auth: AuthState = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert!(auth.logged_in);
+    assert_eq!(auth.tier, Some(Quality::Lossless));
+    assert_eq!(auth.country.as_deref(), Some("BR"));
 }

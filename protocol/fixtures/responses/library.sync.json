@@ -1,0 +1,11 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "library.sync",
+  "result": {
+    "tracks": 10,
+    "albums": 2,
+    "artists": 3,
+    "playlists": 1
+  }
+}

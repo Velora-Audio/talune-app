@@ -267,6 +267,34 @@ pub mod methods {
     pub const AUTH_STATUS: &str = "auth.status";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
+
+    pub const ALL: &[&str] = &[
+        PING,
+        STATUS,
+        SEARCH,
+        SUGGEST,
+        TRACK,
+        LYRICS,
+        PLAY,
+        PAUSE,
+        RESUME,
+        STOP,
+        SEEK,
+        NEXT,
+        QUEUE_GET,
+        QUEUE_SET,
+        DEVICES_LIST,
+        DEVICE_SELECT,
+        EXCLUSIVE_SET,
+        CACHE_STATS,
+        CACHE_PRUNE,
+        CACHE_CLEAR,
+        LIBRARY_STATS,
+        LIBRARY_SYNC,
+        AUTH_STATUS,
+        SETTINGS_GET,
+        SETTINGS_SET,
+    ];
 }
 
 pub mod events {
