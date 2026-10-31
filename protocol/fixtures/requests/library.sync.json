@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "library.sync",
+  "params": {
+    "mode": "full"
+  }
+}

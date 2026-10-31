@@ -4,37 +4,43 @@ Data: 2026-10-31.
 
 ## Feito
 
-- Envelope v1 em Rust.
-- Schema JSON v1.
-- Fixtures de hello, request, response e event.
-- Testes de roundtrip, compatibilidade, campo desconhecido e resposta.
-- Fixtures validados contra o JSON Schema no CI.
-- CI em Ubuntu e Windows.
-- Protocolo v1.2 (`PROTOCOL_MINOR` = 2), aditivo: `auth.status` e `playback.denied`.
-- Protocolo v1.3 (`PROTOCOL_MINOR` = 3), aditivo: campo opcional `buffering` em `playback.state` e no snapshot de `status`.
-- Payloads tipados no módulo `payloads`, com `Event::with_payload` e `Event::payload`.
-- Eventos `output.fallback`, `device.lost` e `device.recovered`.
-- Códigos `device_disconnected`, `device_busy`, `device_not_found`, `format_unsupported` e `decode_failed`.
-- Fixtures de track.started, output.fallback, device.lost, device.recovered e response de erro de device.
-- Fixtures de `playback.state` com e sem `buffering`.
-- Schema valida `params` de track.started, output.fallback, device.lost, device.recovered e playback.state.
-- Schema exige `status` em `playback.state`, igual ao Rust.
-- Códigos de qualidade e negação abertos no wire (string extensível + parse leniente); valor desconhecido é preservado.
-- Fixture de `playback.denied` com `reason` desconhecido.
-- Fixtures validados recursivamente no CI via `scripts/validate_fixtures.py`.
-- Auditoria 2026-10-31 em `docs/specs/2026-10-31-protocol-audit.md`; plano v1.4 com gates e `required` corrigidos.
-- 26 testes de contrato.
+- Envelope v1 em Rust e schema JSON v1.
+- Protocolo v1.4 (`PROTOCOL_MINOR` = 4, crate 0.2.0), aditivo.
+- `response.method` opcional; `event.seq` e `status.seq` opcionais.
+- 27 métodos com request e response fixture: os 25 da v1.3 mais `volume.set` e
+  `previous`.
+- 11 eventos com fixture em `fixtures/events/`.
+- Schema valida request por método e response pelo `method`, sem tornar
+  `method` obrigatório.
+- Compatibilidade v1.0–v1.3: fixtures em `fixtures/compat/` e campos antigos
+  continuam parseando.
+- `FakeDaemon` em `src/fake.rs`, feature `fake`, com testes de integração.
+- Validação recursiva de `fixtures/**/*.json` no CI via
+  `scripts/validate_fixtures.py`.
+- `Quality::Unknown` fora do teto e da seleção automática; ordem, `min` e
+  `highest` documentados.
+- Códigos de qualidade e negação abertos no wire; valor desconhecido é
+  preservado.
+- Payloads tipados no módulo `payloads`; eventos de device e negação de
+  playback.
+- 50 definições no schema; 90 fixtures.
+- Testes: 7 unitários + 35 de contrato + 4 de cobertura; 7 de fake com
+  `--features fake`. Total 46 sem feature e 53 com feature.
+- CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 
 ## Não feito
 
-- Validação de schema por cliente.
-- Cliente fake compartilhado.
-- Testes de frame > 8 MiB.
-- Tipos UniFFI.
-- Compatibilidade retroativa automatizada.
+- `auth.login` e `auth.logout` no wire.
+- Implementação de `auth.status`, `settings.get`, `settings.set`, `volume.set`
+  e `previous` no engine Windows.
+- Adoção de `response.method`, `event.seq` e `status.seq` pelo engine.
+- Teste de framing de 8 MiB no protocolo (fica no engine).
+- Tipos UniFFI e bindings Swift/Kotlin.
+- Matriz automatizada de compatibilidade core x app.
 
 ## Pendências
 
-- Adicionar fixture para cada método implementado.
-- Adicionar changelog por versão.
-- Definir matriz de compatibilidade core x app.
+- Implementar no engine os métodos aditivos e os campos v1.4.
+- Escrever a spec do fluxo de login antes de adicionar `auth.login`/`logout`.
+- Fiar a validação de `status`/`auth.status` ao engine real.
+- Adicionar testes de conformidade do core contra `FakeDaemon`.

@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 3;
+pub const PROTOCOL_MINOR: u16 = 4;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +113,8 @@ impl ProtocolError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     pub id: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -134,6 +136,7 @@ impl Response {
     pub fn ok(id: u64, result: Value) -> Self {
         Self {
             id,
+            method: None,
             result: Some(result),
             error: None,
         }
@@ -142,8 +145,23 @@ impl Response {
     pub fn error(id: u64, error: ProtocolError) -> Self {
         Self {
             id,
+            method: None,
             result: None,
             error: Some(error),
+        }
+    }
+
+    pub fn ok_for(method: impl Into<String>, id: u64, result: Value) -> Self {
+        Self {
+            method: Some(method.into()),
+            ..Self::ok(id, result)
+        }
+    }
+
+    pub fn error_for(method: impl Into<String>, id: u64, error: ProtocolError) -> Self {
+        Self {
+            method: Some(method.into()),
+            ..Self::error(id, error)
         }
     }
 
@@ -154,6 +172,8 @@ impl Response {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Event {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
     pub method: String,
     #[serde(default)]
     pub params: Value,
@@ -162,8 +182,16 @@ pub struct Event {
 impl Event {
     pub fn new(method: impl Into<String>, params: Value) -> Self {
         Self {
+            seq: None,
             method: method.into(),
             params,
+        }
+    }
+
+    pub fn with_seq(seq: u64, method: impl Into<String>, params: Value) -> Self {
+        Self {
+            seq: Some(seq),
+            ..Self::new(method, params)
         }
     }
 
@@ -203,6 +231,9 @@ impl Message {
     }
 }
 
+#[cfg(feature = "fake")]
+pub mod fake;
+
 pub mod capabilities {
     pub const PLAYBACK: &str = "playback";
     pub const LIBRARY: &str = "library";
@@ -226,11 +257,13 @@ pub mod methods {
     pub const STOP: &str = "stop";
     pub const SEEK: &str = "seek";
     pub const NEXT: &str = "next";
+    pub const PREVIOUS: &str = "previous";
     pub const QUEUE_GET: &str = "queue.get";
     pub const QUEUE_SET: &str = "queue.set";
     pub const DEVICES_LIST: &str = "devices.list";
     pub const DEVICE_SELECT: &str = "device.select";
     pub const EXCLUSIVE_SET: &str = "exclusive.set";
+    pub const VOLUME_SET: &str = "volume.set";
     pub const CACHE_STATS: &str = "cache.stats";
     pub const CACHE_PRUNE: &str = "cache.prune";
     pub const CACHE_CLEAR: &str = "cache.clear";
@@ -239,6 +272,36 @@ pub mod methods {
     pub const AUTH_STATUS: &str = "auth.status";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
+
+    pub const ALL: &[&str] = &[
+        PING,
+        STATUS,
+        SEARCH,
+        SUGGEST,
+        TRACK,
+        LYRICS,
+        PLAY,
+        PAUSE,
+        RESUME,
+        STOP,
+        SEEK,
+        NEXT,
+        PREVIOUS,
+        QUEUE_GET,
+        QUEUE_SET,
+        DEVICES_LIST,
+        DEVICE_SELECT,
+        EXCLUSIVE_SET,
+        VOLUME_SET,
+        CACHE_STATS,
+        CACHE_PRUNE,
+        CACHE_CLEAR,
+        LIBRARY_STATS,
+        LIBRARY_SYNC,
+        AUTH_STATUS,
+        SETTINGS_GET,
+        SETTINGS_SET,
+    ];
 }
 
 pub mod events {
@@ -253,6 +316,20 @@ pub mod events {
     pub const OUTPUT_FALLBACK: &str = "output.fallback";
     pub const PLAYBACK_DENIED: &str = "playback.denied";
     pub const ERROR: &str = "error";
+
+    pub const ALL: &[&str] = &[
+        PLAYBACK_STATE,
+        TRACK_STARTED,
+        TRACK_ENDED,
+        POSITION,
+        QUEUE_CHANGED,
+        DEVICE_CHANGED,
+        DEVICE_LOST,
+        DEVICE_RECOVERED,
+        OUTPUT_FALLBACK,
+        PLAYBACK_DENIED,
+        ERROR,
+    ];
 }
 
 pub mod error_codes {
@@ -301,7 +378,7 @@ pub mod payloads {
         pub valid_bits: u16,
     }
 
-    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     #[serde(from = "String", into = "String")]
     pub enum Quality {
         Low,
@@ -334,12 +411,52 @@ pub mod payloads {
             }
         }
 
-        pub fn min(self, other: Self) -> Self {
-            if self <= other {
-                self
-            } else {
-                other
+        pub fn rank(&self) -> Option<u8> {
+            match self {
+                Self::Low => Some(0),
+                Self::High => Some(1),
+                Self::Lossless => Some(2),
+                Self::HiResLossless => Some(3),
+                Self::Unknown(_) => None,
             }
+        }
+
+        pub fn is_known(&self) -> bool {
+            self.rank().is_some()
+        }
+
+        pub fn highest<'a>(candidates: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self> {
+            candidates
+                .into_iter()
+                .filter(|quality| quality.is_known())
+                .max()
+        }
+
+        pub fn min(self, other: Self) -> Self {
+            match (self.is_known(), other.is_known()) {
+                (true, true) if self <= other => self,
+                (true, true) => other,
+                (true, false) => self,
+                (false, true) => other,
+                (false, false) => self,
+            }
+        }
+    }
+
+    impl Ord for Quality {
+        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+            match (self, other) {
+                (Self::Unknown(left), Self::Unknown(right)) => left.cmp(right),
+                (Self::Unknown(_), _) => std::cmp::Ordering::Less,
+                (_, Self::Unknown(_)) => std::cmp::Ordering::Greater,
+                _ => self.rank().cmp(&other.rank()),
+            }
+        }
+    }
+
+    impl PartialOrd for Quality {
+        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+            Some(self.cmp(other))
         }
     }
 
@@ -556,6 +673,8 @@ pub mod payloads {
         pub fallback_reason: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub buffering: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seq: Option<u64>,
     }
 }
 
@@ -563,8 +682,25 @@ pub fn error_response(id: u64, code: &str, message: impl Into<String>) -> Messag
     Message::Response(Response::error(id, ProtocolError::new(code, message)))
 }
 
+pub fn error_response_for(
+    method: impl Into<String>,
+    id: u64,
+    code: &str,
+    message: impl Into<String>,
+) -> Message {
+    Message::Response(Response::error_for(
+        method,
+        id,
+        ProtocolError::new(code, message),
+    ))
+}
+
 pub fn ok_response(id: u64, result: Value) -> Message {
     Message::Response(Response::ok(id, result))
+}
+
+pub fn ok_response_for(method: impl Into<String>, id: u64, result: Value) -> Message {
+    Message::Response(Response::ok_for(method, id, result))
 }
 
 pub fn hello_capabilities() -> Value {
@@ -591,6 +727,37 @@ mod quality_tests {
         assert!(Quality::HiResLossless > Quality::Lossless);
         assert!(Quality::Lossless > Quality::High);
         assert_eq!(Quality::Lossless.min(Quality::High), Quality::High);
+    }
+
+    #[test]
+    fn unknown_quality_sorts_below_known() {
+        let unknown = Quality::Unknown("MEGA_LOSSLESS".into());
+        assert!(unknown < Quality::Low);
+        assert!(Quality::Low < Quality::High);
+        assert_eq!(Quality::ALL.iter().max(), Some(&Quality::HiResLossless));
+    }
+
+    #[test]
+    fn unknown_quality_never_raises_the_ceiling() {
+        let unknown = Quality::Unknown("MEGA_LOSSLESS".into());
+        assert_eq!(Quality::High.min(unknown.clone()), Quality::High);
+        assert_eq!(unknown.clone().min(Quality::High), Quality::High);
+        assert_eq!(
+            Quality::HiResLossless.min(unknown.clone()),
+            Quality::HiResLossless
+        );
+        assert_eq!(unknown.min(Quality::Low), Quality::Low);
+    }
+
+    #[test]
+    fn unknown_quality_is_never_selected() {
+        let unknown = Quality::Unknown("MEGA_LOSSLESS".into());
+        let candidates = [unknown.clone(), Quality::Lossless, Quality::High];
+        assert_eq!(
+            Quality::highest(candidates.iter()),
+            Some(&Quality::Lossless)
+        );
+        assert_eq!(Quality::highest([unknown].iter()), None);
     }
 
     #[test]

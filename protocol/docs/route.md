@@ -1,23 +1,29 @@
 # Rota do Protocolo
 
-Atualizado em 2026-10-28.
+Atualizado em 2026-10-31.
 
 ## 1. Fase
 
-Contrato v1.3 definido, com schema, fixtures e testes. Fixtures validados contra
-o schema no CI. v1.3 adiciona o campo opcional `buffering` em `playback.state` e
-no snapshot de `status`; v1.2 adiciona `auth.status`, `playback.denied` e os
-tipos de qualidade e negação; v1.1 adiciona eventos e códigos de device e
-payloads tipados, sem quebra.
+Contrato v1.4 definido, com schema, fixtures por método e evento e `FakeDaemon`.
+A release é aditiva: `response.method`, `event.seq` e `status.seq` são
+opcionais; nenhum campo v1.3 deixou de existir. `volume.set` e `previous`
+entraram no wire, mas o engine ainda responde `unsupported_method`.
+
+Histórico: v1.3 adicionou `buffering`; v1.2 adicionou `auth.status`,
+`playback.denied`, qualidade e negação; v1.1 adicionou eventos e códigos de
+device.
 
 ## 2. Próximos passos
 
-1. Adicionar fixture para cada método implementado.
-2. Publicar cliente fake em Rust.
-3. Gerar tipos UniFFI para Swift e Kotlin.
-4. Definir matriz de compatibilidade core x app.
-5. Congelar v1 antes da primeira UI.
-6. Executar tasks 1–7 do plano v1.4 (auditoria em `docs/specs/2026-10-31-protocol-audit.md`).
+1. Implementar no engine `volume.set`, `previous`, `auth.status` e
+   `settings.get`/`settings.set`, devolvendo os erros tipados atuais até lá.
+2. Adotar `response.method`, `event.seq` e `status.seq` no engine e no core.
+3. Rodar a matriz de conformidade do core contra os fixtures e o `FakeDaemon`.
+4. Definir o fluxo de `auth.login`/`auth.logout` antes de adicioná-los ao wire.
+5. Criar `talune-ffi` e gerar bindings Swift/Kotlin a partir dele, não do
+   protocolo.
+6. Congelar v1 antes da primeira UI.
+7. Publicar a tag `v1.4.0` depois do review e do merge.
 
 ## 3. Critério para congelar
 
@@ -32,4 +38,5 @@ payloads tipados, sem quebra.
 - Minor adiciona; major quebra.
 - Campo desconhecido é ignorado.
 - Resposta tem resultado ou erro, nunca os dois.
+- `response.method` e `event.seq` são opcionais.
 - Nenhum token ou URL assinada no payload.

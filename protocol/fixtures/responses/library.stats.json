@@ -1,0 +1,13 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "library.stats",
+  "result": {
+    "tracks": 10,
+    "albums": 2,
+    "artists": 3,
+    "playlists": 1,
+    "downloads": 0,
+    "history": 5
+  }
+}

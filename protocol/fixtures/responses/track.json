@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "track",
+  "result": {
+    "id": 1,
+    "title": "Track"
+  }
+}
