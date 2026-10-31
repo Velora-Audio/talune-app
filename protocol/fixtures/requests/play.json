@@ -1,0 +1,16 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "play",
+  "params": {
+    "tracks": [
+      1
+    ],
+    "quality": "LOSSLESS",
+    "device": null,
+    "autoplay": false,
+    "exclusive": false,
+    "start_seconds": 0,
+    "max_seconds": null
+  }
+}

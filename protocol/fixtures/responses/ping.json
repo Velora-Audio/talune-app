@@ -1,0 +1,8 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "ping",
+  "result": {
+    "pong": true
+  }
+}
