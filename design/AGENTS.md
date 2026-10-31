@@ -39,10 +39,10 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/macos`
 e `talune-android` ↔ `talune-apple/ios`.
 
-- Token novo ou alterado vale para os dois clientes do par e é regenerado para
-  XAML, Swift e Compose no mesmo commit.
+- Token novo ou alterado vale para os quatro clientes e é regenerado para XAML,
+  Swift e Compose no mesmo commit.
 - Componente e layout não moram aqui: só token, asset e regra de uso.
-- Contraste e movimento são verificados nos dois clientes do par.
+- Contraste e movimento são verificados nos quatro clientes.
 - Asset que só existe em uma plataforma é registrado na spec com a licença e o
   motivo.
 
