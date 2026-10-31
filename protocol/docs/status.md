@@ -38,7 +38,8 @@ Data: 2026-10-31.
 - Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
   emitidos pelo daemon.
 - Teste de framing de 8 MiB no protocolo (fica no engine).
-- Tipos UniFFI e bindings Swift/Kotlin.
+- Tipos UniFFI e bindings Swift/Kotlin. Dono dos tipos em
+  [ADR 0002](adr/0002-ffi-type-ownership.md).
 - Matriz automatizada de compatibilidade core x app.
 
 ## Pendências

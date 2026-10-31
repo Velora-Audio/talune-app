@@ -21,7 +21,7 @@ device.
 3. Rodar a matriz de conformidade do core contra os fixtures e o `FakeDaemon`.
 4. Definir o fluxo de `auth.login`/`auth.logout` antes de adicioná-los ao wire.
 5. Criar `talune-ffi` e gerar bindings Swift/Kotlin a partir dele, não do
-   protocolo.
+   protocolo ([ADR 0002](adr/0002-ffi-type-ownership.md)).
 6. Congelar v1 antes da primeira UI.
 7. Publicar a tag `v1.4.0` depois do review; o merge local na `main` já foi
    feito e o push está pendente.
