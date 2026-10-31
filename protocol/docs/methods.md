@@ -61,5 +61,7 @@ serializa e `Event::payload::<T>()` lê; payload incompatível devolve
 `invalid_message`. `track.started` sem `device_id` e `mode` (v1.0) continua
 válido.
 
-Estado, modo e repeat são strings constantes (`playback_states`,
-`output_modes`, `repeat_modes`), não enums fechados.
+Estado, modo, repeat, qualidade e motivo de negação são códigos string
+extensíveis (`playback_states`, `output_modes`, `repeat_modes`), nunca enums
+fechados no wire. Valor desconhecido é preservado e ignorado onde não se
+aplica, nunca rejeitado.

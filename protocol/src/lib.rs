@@ -301,24 +301,26 @@ pub mod payloads {
         pub valid_bits: u16,
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+    #[serde(from = "String", into = "String")]
     pub enum Quality {
         Low,
         High,
         Lossless,
         HiResLossless,
+        Unknown(String),
     }
 
     impl Quality {
         pub const ALL: [Self; 4] = [Self::Low, Self::High, Self::Lossless, Self::HiResLossless];
 
-        pub const fn as_str(self) -> &'static str {
+        pub fn as_str(&self) -> &str {
             match self {
                 Self::Low => "LOW",
                 Self::High => "HIGH",
                 Self::Lossless => "LOSSLESS",
                 Self::HiResLossless => "HI_RES_LOSSLESS",
+                Self::Unknown(value) => value,
             }
         }
 
@@ -341,14 +343,26 @@ pub mod payloads {
         }
     }
 
+    impl From<String> for Quality {
+        fn from(value: String) -> Self {
+            Self::parse(&value).unwrap_or(Self::Unknown(value))
+        }
+    }
+
+    impl From<Quality> for String {
+        fn from(quality: Quality) -> Self {
+            quality.as_str().to_owned()
+        }
+    }
+
     impl std::fmt::Display for Quality {
         fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             formatter.write_str(self.as_str())
         }
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-    #[serde(rename_all = "snake_case")]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(from = "String", into = "String")]
     pub enum DenialReason {
         Preview,
         TierTooLow,
@@ -357,10 +371,11 @@ pub mod payloads {
         DrmUnavailable,
         CredentialRevoked,
         Unavailable,
+        Unknown(String),
     }
 
     impl DenialReason {
-        pub const fn as_str(self) -> &'static str {
+        pub fn as_str(&self) -> &str {
             match self {
                 Self::Preview => "preview",
                 Self::TierTooLow => "tier_too_low",
@@ -369,7 +384,33 @@ pub mod payloads {
                 Self::DrmUnavailable => "drm_unavailable",
                 Self::CredentialRevoked => "credential_revoked",
                 Self::Unavailable => "unavailable",
+                Self::Unknown(value) => value,
             }
+        }
+
+        pub fn parse(value: &str) -> Option<Self> {
+            match value.trim().to_ascii_lowercase().as_str() {
+                "preview" => Some(Self::Preview),
+                "tier_too_low" => Some(Self::TierTooLow),
+                "not_entitled" => Some(Self::NotEntitled),
+                "geo_blocked" => Some(Self::GeoBlocked),
+                "drm_unavailable" => Some(Self::DrmUnavailable),
+                "credential_revoked" => Some(Self::CredentialRevoked),
+                "unavailable" => Some(Self::Unavailable),
+                _ => None,
+            }
+        }
+    }
+
+    impl From<String> for DenialReason {
+        fn from(value: String) -> Self {
+            Self::parse(&value).unwrap_or(Self::Unknown(value))
+        }
+    }
+
+    impl From<DenialReason> for String {
+        fn from(reason: DenialReason) -> Self {
+            reason.as_str().to_owned()
         }
     }
 

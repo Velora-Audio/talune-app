@@ -1,7 +1,7 @@
 use serde_json::json;
 use talune_protocol::payloads::{
-    AudioFormat, DeviceLost, DeviceRecovered, OutputFallback, PlaybackState, StatusSnapshot,
-    TrackStarted,
+    AudioFormat, DenialReason, DeviceLost, DeviceRecovered, OutputFallback, PlaybackDenial,
+    PlaybackState, Quality, StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
     error_codes, events, hello_capabilities, ok_response, output_modes, playback_states, Event,
@@ -21,6 +21,7 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/event-device-recovered.json"),
     include_str!("../fixtures/response-error-device.json"),
     include_str!("../fixtures/event-playback-denied.json"),
+    include_str!("../fixtures/event-playback-denied-unknown.json"),
     include_str!("../fixtures/response-auth-status.json"),
     include_str!("../fixtures/event-playback-state-buffering.json"),
 ];
@@ -291,4 +292,25 @@ fn device_error_response_is_retryable() {
 fn payload_mismatch_is_invalid_message() {
     let error = event(FIXTURES[8]).payload::<TrackStarted>().unwrap_err();
     assert_eq!(error.code, error_codes::INVALID_MESSAGE);
+}
+
+#[test]
+fn unknown_quality_code_survives_roundtrip() {
+    assert_eq!(Quality::parse("MEGA_LOSSLESS"), None);
+    let tier: Quality = serde_json::from_str("\"MEGA_LOSSLESS\"").unwrap();
+    assert_eq!(tier.as_str(), "MEGA_LOSSLESS");
+    assert_eq!(serde_json::to_string(&tier).unwrap(), "\"MEGA_LOSSLESS\"");
+}
+
+#[test]
+fn unknown_denial_reason_survives_roundtrip() {
+    let denial: PlaybackDenial = event(include_str!(
+        "../fixtures/event-playback-denied-unknown.json"
+    ))
+    .payload()
+    .unwrap();
+    assert_eq!(DenialReason::parse("spatial_audio"), None);
+    assert_eq!(denial.reason.as_str(), "spatial_audio");
+    let encoded = Event::with_payload(events::PLAYBACK_DENIED, &denial).unwrap();
+    assert_eq!(encoded.params["reason"], "spatial_audio");
 }

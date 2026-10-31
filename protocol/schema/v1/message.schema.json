@@ -418,24 +418,13 @@
     },
     "quality": {
       "type": "string",
-      "enum": [
-        "LOW",
-        "HIGH",
-        "LOSSLESS",
-        "HI_RES_LOSSLESS"
-      ]
+      "minLength": 1,
+      "description": "Código de qualidade extensível (LOW, HIGH, LOSSLESS, HI_RES_LOSSLESS e futuros). Valor desconhecido é preservado, nunca rejeitado."
     },
     "denialReason": {
       "type": "string",
-      "enum": [
-        "preview",
-        "tier_too_low",
-        "not_entitled",
-        "geo_blocked",
-        "drm_unavailable",
-        "credential_revoked",
-        "unavailable"
-      ]
+      "minLength": 1,
+      "description": "Código de negação extensível. Valor desconhecido é preservado, nunca rejeitado."
     },
     "playbackDenial": {
       "type": "object",
@@ -457,6 +446,9 @@
     },
     "playbackState": {
       "type": "object",
+      "required": [
+        "status"
+      ],
       "properties": {
         "status": {
           "type": "string"
