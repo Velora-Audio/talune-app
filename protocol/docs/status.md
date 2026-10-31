@@ -27,20 +27,24 @@ Data: 2026-10-31.
 - Testes: 7 unitários + 35 de contrato + 4 de cobertura; 7 de fake com
   `--features fake`. Total 46 sem feature e 53 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
+- Merge local de `feat/protocol-v1.4-community` na `main`; push e tag
+  `v1.4.0` pendentes de review.
 
 ## Não feito
 
 - `auth.login` e `auth.logout` no wire.
 - Implementação de `auth.status`, `settings.get`, `settings.set`, `volume.set`
   e `previous` no engine Windows.
-- Adoção de `response.method`, `event.seq` e `status.seq` pelo engine.
+- Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
+  emitidos pelo daemon.
 - Teste de framing de 8 MiB no protocolo (fica no engine).
 - Tipos UniFFI e bindings Swift/Kotlin.
 - Matriz automatizada de compatibilidade core x app.
 
 ## Pendências
 
-- Implementar no engine os métodos aditivos e os campos v1.4.
+- Implementar no engine os métodos aditivos e `status.seq`; `response.method` e
+  `event.seq` já são emitidos.
 - Escrever a spec do fluxo de login antes de adicionar `auth.login`/`logout`.
 - Fiar a validação de `status`/`auth.status` ao engine real.
 - Adicionar testes de conformidade do core contra `FakeDaemon`.
