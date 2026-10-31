@@ -1,5 +1,8 @@
 # Componentes
 
+Este arquivo é a visão de produto. A especificação operacional, com anatomia,
+tamanhos e estados, está em [`../kit/components.md`](../kit/components.md).
+
 ## Núcleo
 
 | Componente | Uso |

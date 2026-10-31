@@ -5,12 +5,15 @@
 ```
 tokens/talune.tokens.json
         │
+        ├── tokens/platform/*.json    (só diferenças)
+        │
         ├── XAML ResourceDictionary  (Windows)
         ├── Swift extensions         (Apple)
         └── Compose theme            (Android)
 ```
 
-Nenhum app tem paleta própria.
+Nenhum app tem paleta própria. O kit em `docs/kit` descreve como esses
+valores viram componente e layout.
 
 ## 2. Camadas
 
@@ -18,6 +21,7 @@ Nenhum app tem paleta própria.
 | --- | --- |
 | token | valor bruto de cor, tipo, espaço e movimento |
 | tema | mapeamento semântico |
+| kit | especificação de componente, estado e layout |
 | componente | botão, capa, badge, linha de faixa |
 | tela | composição no app |
 
