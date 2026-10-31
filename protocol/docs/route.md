@@ -17,6 +17,7 @@ payloads tipados, sem quebra.
 3. Gerar tipos UniFFI para Swift e Kotlin.
 4. Definir matriz de compatibilidade core x app.
 5. Congelar v1 antes da primeira UI.
+6. Executar tasks 1–7 do plano v1.4 (auditoria em `docs/specs/2026-10-31-protocol-audit.md`).
 
 ## 3. Critério para congelar
 

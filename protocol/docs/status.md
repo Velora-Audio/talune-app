@@ -1,6 +1,6 @@
 # Status do Protocolo
 
-Data: 2026-10-29.
+Data: 2026-10-31.
 
 ## Feito
 
@@ -18,7 +18,12 @@ Data: 2026-10-29.
 - Fixtures de track.started, output.fallback, device.lost, device.recovered e response de erro de device.
 - Fixtures de `playback.state` com e sem `buffering`.
 - Schema valida `params` de track.started, output.fallback, device.lost, device.recovered e playback.state.
-- 20 testes de contrato.
+- Schema exige `status` em `playback.state`, igual ao Rust.
+- Códigos de qualidade e negação abertos no wire (string extensível + parse leniente); valor desconhecido é preservado.
+- Fixture de `playback.denied` com `reason` desconhecido.
+- Fixtures validados recursivamente no CI via `scripts/validate_fixtures.py`.
+- Auditoria 2026-10-31 em `docs/specs/2026-10-31-protocol-audit.md`; plano v1.4 com gates e `required` corrigidos.
+- 26 testes de contrato.
 
 ## Não feito
 

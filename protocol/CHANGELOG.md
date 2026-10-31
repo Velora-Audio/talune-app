@@ -9,6 +9,11 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- `scripts/validate_fixtures.py`: validação recursiva de `fixtures/**/*.json` no CI.
+- Fixture de `playback.denied` com `reason` desconhecido.
+- Auditoria em `docs/specs/2026-10-31-protocol-audit.md`; plano v1.4 com gate
+  do `fake`, `required` por def e semântica de `seq` corrigidos.
+
 - Contrato v1.3: campo opcional `buffering` em `playback.state` e no snapshot de `status`, com fixture própria; sem evento `playback.buffering`.
 
 - Contrato v1.2: método `auth.status`, evento `playback.denied`, defs de schema e fixtures.
@@ -32,6 +37,10 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Fixed
 
+- `Quality` e `DenialReason` aceitam códigos desconhecidos no wire (string
+  extensível + parse leniente); schema sem `enum` fechado.
+- Schema exige `status` em `playback.state`, igual ao Rust.
+- CI valida fixtures de subdiretórios (`fixtures/**/*.json`).
 - `response` com `result: null` deixa de ser tratada como resposta sem resultado.
 - Fixtures validados contra o JSON Schema no CI.
 - `$id` do schema e nome do daemon (`taluned-win`) nos exemplos.
