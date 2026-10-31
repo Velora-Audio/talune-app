@@ -1,0 +1,9 @@
+{
+  "type": "event",
+  "seq": 5,
+  "method": "queue.changed",
+  "params": {
+    "length": 2,
+    "index": 0
+  }
+}

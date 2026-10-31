@@ -77,6 +77,21 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/auth.status.json"),
     include_str!("../fixtures/responses/settings.get.json"),
     include_str!("../fixtures/responses/settings.set.json"),
+    include_str!("../fixtures/events/playback.state.json"),
+    include_str!("../fixtures/events/track.started.json"),
+    include_str!("../fixtures/events/track.ended.json"),
+    include_str!("../fixtures/events/position.json"),
+    include_str!("../fixtures/events/queue.changed.json"),
+    include_str!("../fixtures/events/device.changed.json"),
+    include_str!("../fixtures/events/device.lost.json"),
+    include_str!("../fixtures/events/device.recovered.json"),
+    include_str!("../fixtures/events/output.fallback.json"),
+    include_str!("../fixtures/events/playback.denied.json"),
+    include_str!("../fixtures/events/error.json"),
+    include_str!("../fixtures/compat/v1_0/event-track-started.json"),
+    include_str!("../fixtures/compat/v1_0/response-ok.json"),
+    include_str!("../fixtures/compat/v1_1/hello-client-minor-1.json"),
+    include_str!("../fixtures/compat/v1_2/status.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -462,4 +477,25 @@ fn auth_status_result_is_typed() {
     assert!(auth.logged_in);
     assert_eq!(auth.tier, Some(Quality::Lossless));
     assert_eq!(auth.country.as_deref(), Some("BR"));
+}
+
+#[test]
+fn parses_v1_0_and_v1_2_fixtures() {
+    for fixture in [
+        include_str!("../fixtures/compat/v1_0/event-track-started.json"),
+        include_str!("../fixtures/compat/v1_0/response-ok.json"),
+        include_str!("../fixtures/compat/v1_1/hello-client-minor-1.json"),
+        include_str!("../fixtures/compat/v1_2/status.json"),
+    ] {
+        let message = Message::parse(fixture).unwrap();
+        let encoded = message.to_line().unwrap();
+        assert!(Message::parse(&encoded).is_ok());
+    }
+}
+
+#[test]
+fn event_fixture_keeps_seq_when_present() {
+    let position = event(include_str!("../fixtures/events/position.json"));
+    assert_eq!(position.method, events::POSITION);
+    assert_eq!(position.seq, Some(4));
 }

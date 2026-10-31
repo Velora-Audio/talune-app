@@ -309,6 +309,20 @@ pub mod events {
     pub const OUTPUT_FALLBACK: &str = "output.fallback";
     pub const PLAYBACK_DENIED: &str = "playback.denied";
     pub const ERROR: &str = "error";
+
+    pub const ALL: &[&str] = &[
+        PLAYBACK_STATE,
+        TRACK_STARTED,
+        TRACK_ENDED,
+        POSITION,
+        QUEUE_CHANGED,
+        DEVICE_CHANGED,
+        DEVICE_LOST,
+        DEVICE_RECOVERED,
+        OUTPUT_FALLBACK,
+        PLAYBACK_DENIED,
+        ERROR,
+    ];
 }
 
 pub mod error_codes {

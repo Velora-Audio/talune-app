@@ -1,0 +1,9 @@
+{
+  "type": "event",
+  "seq": 8,
+  "method": "device.recovered",
+  "params": {
+    "device_id": "builtin",
+    "mode": "shared"
+  }
+}

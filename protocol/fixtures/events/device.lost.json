@@ -1,0 +1,8 @@
+{
+  "type": "event",
+  "seq": 7,
+  "method": "device.lost",
+  "params": {
+    "device_id": "builtin"
+  }
+}

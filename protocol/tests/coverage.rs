@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use talune_protocol::{methods, Message};
+use talune_protocol::{events, methods, Message};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures")
@@ -46,6 +46,25 @@ fn every_response_fixture_has_one_outcome() {
 
 fn read_text(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap()
+}
+
+#[test]
+fn every_event_has_fixture() {
+    for event in events::ALL {
+        let path = fixtures().join("events").join(format!("{event}.json"));
+        assert!(path.exists(), "fixture ausente: {}", path.display());
+        let value = read_fixture(&path);
+        assert_eq!(
+            value["method"],
+            *event,
+            "evento errado em {}",
+            path.display()
+        );
+        let Message::Event(parsed) = Message::parse(&read_text(&path)).unwrap() else {
+            panic!("fixture não é evento: {}", path.display());
+        };
+        assert!(parsed.seq.is_some(), "evento sem seq em {}", path.display());
+    }
 }
 
 fn collect_json(directory: &Path, paths: &mut Vec<PathBuf>) {
