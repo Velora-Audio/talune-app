@@ -25,6 +25,10 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: test
         run: cargo test
+      - name: test-fake
+        run: cargo test --features fake
+      - name: clippy-fake
+        run: cargo clippy --all-targets --features fake -- -D warnings
       - name: schema
         run: |
           python -m pip install --quiet jsonschema

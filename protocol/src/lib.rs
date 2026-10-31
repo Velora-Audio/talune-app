@@ -231,6 +231,9 @@ impl Message {
     }
 }
 
+#[cfg(feature = "fake")]
+pub mod fake;
+
 pub mod capabilities {
     pub const PLAYBACK: &str = "playback";
     pub const LIBRARY: &str = "library";
