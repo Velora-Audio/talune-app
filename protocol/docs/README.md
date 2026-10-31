@@ -14,4 +14,5 @@
 - [ADR 0002](adr/0002-ffi-type-ownership.md): dono dos tipos FFI.
 - [Implementação v1.4](specs/2026-10-31-protocol-v1.4-implementation.md): o que foi feito e pendências.
 - [Spec de auth por device flow (v1.5)](specs/2026-10-31-auth-device-flow.md): rascunho.
+- [Spec de descoberta de catálogo sem login (v1.6)](specs/2026-10-31-catalog-browse.md): home, artista, álbum, playlist e paginação.
 - [Skills](skills.md).

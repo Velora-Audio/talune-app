@@ -35,6 +35,9 @@
 | `auth.login` | `flow` opcional, default `device` | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
 | `auth.logout` | — | ok (v1.5) |
 | `settings.get`, `settings.set` | chave/valor | settings |
+| `catalog.home` | `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6) |
+| `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
+| `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
 
 `volume.set` e `previous` entraram no wire na v1.4. O engine Windows ainda
 responde `unsupported_method` para os dois até implementar o controle. O
@@ -52,6 +55,20 @@ polling e o cliente apenas abre a URL ou mostra o código. `auth.login` com logi
 pendente e não expirado devolve o mesmo desafio. `auth.logout` é idempotente e
 cancela login pendente. `flow` sem capability correspondente devolve
 `unsupported_capability`.
+
+Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
+[specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O
+servidor anuncia `catalog.browse` e, quando funcionam sem sessão,
+`catalog.guest`. Servidor v1.5 ou anterior responde `unsupported_method`; o
+cliente trata como engine desatualizado e mantém a tela anterior.
+
+O resultado é sempre `CatalogPage`: seções ordenadas (`CatalogSection`) com itens
+polimórficos por `type` (`CatalogItem`). `search` ganha o campo opcional
+`sections` com o mesmo tipo. O `id` de item `track` é o inteiro decimal aceito
+por `play`. Imagem é `image_id` opaco mais o `ImageTemplate` da página; nunca URL
+pronta, token ou URL assinada. Seção que exige sessão chega com
+`requires_session` e `items` vazio; método ou cursor pessoal sem sessão devolve
+`unauthorized`. `catalog.more` continua uma seção por `next_cursor` opaco.
 
 `settings.get` e `settings.set` têm request válido no schema, mas o engine
 ainda responde `unsupported_method`; os fixtures de response provam o erro

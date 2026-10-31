@@ -7,6 +7,34 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-10-31
+
+### Added
+
+- Métodos aditivos `catalog.home`, `catalog.artist`, `catalog.album`,
+  `catalog.playlist` e `catalog.more`, com fixtures de request e response.
+- Capabilities `catalog.browse` e `catalog.guest` no hello; `catalog.guest`
+  declara que catálogo e busca funcionam sem sessão.
+- Payloads `CatalogPage`, `CatalogSection`, `CatalogItem`, `ImageTemplate` e
+  params dos cinco métodos; módulos `catalog_limits`, `item_types`,
+  `section_kinds`, `section_layouts` e `audiences`.
+- `search` aceita o campo opcional `sections` no resultado.
+- Imagem por `image_id` opaco e `ImageTemplate`; o schema recusa template com
+  query, fragmento ou usuário e `image_id` com URL.
+- `FakeDaemon` com os cinco métodos de catálogo, home `guest` e `user`, seção
+  pessoal sinalizada, `unauthorized` em playlist pessoal e cursor.
+- Fixtures de erro de catálogo (`unauthorized`, cursor inválido, `rate_limited`)
+  e de compatibilidade v1.5 em `fixtures/compat/v1_5/`.
+- `docs/specs/2026-10-31-catalog-browse.md`, com evidências, paridade IPC/FFI,
+  decisões em aberto e o que core, engine e app implementam.
+
+### Changed
+
+- Crate `0.4.0`; `PROTOCOL_MINOR` = 6.
+- Cobertura: 34 métodos e 12 eventos.
+- `docs/methods.md`, `docs/versioning.md`, `docs/errors.md` e `docs/status.md`
+  descrevem o catálogo.
+
 ## [1.5.0] - 2026-10-31
 
 ### Added

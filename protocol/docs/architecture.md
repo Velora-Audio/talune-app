@@ -36,6 +36,9 @@ A semântica é a mesma. O transporte não muda o contrato.
 ## 5. O que não cruza
 
 - Token, JWT e URL assinada.
+- Credencial de serviço do catálogo (`client_credentials`): é detalhe do core.
+- Bytes de imagem: o contrato leva `image_id` e um template público; o cliente
+  baixa pela pilha da plataforma.
 - Handle de janela, device de áudio e tipo de UI.
 - Stack trace. Erro tem código estável e mensagem curta.
 
