@@ -1,0 +1,18 @@
+{
+  "platform": "ios",
+  "family": "Geist",
+  "displayFamily": "Geist",
+  "monoFamily": "Geist Mono",
+  "controlHeight": 44,
+  "focusRing": 3,
+  "minWidth": 375,
+  "minHeight": 667,
+  "tabBar": 49,
+  "notes": [
+    "Geist e Geist Mono embutidos; SF Pro entra só como fallback.",
+    "Safe area de topo e base obrigatória; tab bar soma o inset inferior.",
+    "Sheet usa raio 16 e scrim do token.",
+    "Sem ripple; feedback é mudança de opacidade.",
+    "Foco visível só com teclado externo ou controle."
+  ]
+}

@@ -25,11 +25,18 @@ Inter, Segoe UI Variable, SF Pro Text, Roboto
 
 - 400 regular.
 - 500 medium.
+- 600 semibold.
 - 700 bold.
+
+## Estilos nomeados
+
+`type.styles` define 11 estilos com tamanho, line height, peso, tracking e
+tamanho mobile. É a referência para telas novas. Ver
+[tipografia do kit](kit/typography.md).
 
 ## Regras
 
 - Título curto e editorial.
 - Metadado em caixa alta só com tracking `0.12em`.
 - Não usar mais de três tamanhos por tela.
-- Line height 1.4 para corpo e 1.1 para display.
+- Corpo usa 16/24; display usa 1.1. `lineHeightBody` 1.4 é legado.

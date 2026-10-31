@@ -36,3 +36,6 @@ Fonte canônica: [`tokens/talune.tokens.json`](../tokens/talune.tokens.json).
 - Texto sobre fundo preto usa branco ou cinza claro.
 - Nunca usar cor como único indicador.
 - Contraste mínimo 4.5:1 para texto.
+- `textMuted` só sobre `background`; sobre superfície usar `textSecondary`.
+- `qualityHiRes` está em revisão: o app oficial usa ciano. Ver
+  [decisões do kit](kit/decisions.md).

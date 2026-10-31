@@ -1,0 +1,18 @@
+{
+  "platform": "android",
+  "family": "Geist",
+  "displayFamily": "Geist",
+  "monoFamily": "Geist Mono",
+  "controlHeight": 48,
+  "focusRing": 2,
+  "minWidth": 360,
+  "minHeight": 640,
+  "tabBar": 56,
+  "notes": [
+    "Geist e Geist Mono embutidos; Roboto entra só como fallback.",
+    "Ripple contido no alvo de 48 dp; cor vem de overlayPressed.",
+    "Layout edge-to-edge com safe area de status bar e navigation bar.",
+    "Sheet usa raio 16 e scrim do token.",
+    "Foco visível só com teclado ou D-pad; toque não desenha anel."
+  ]
+}
