@@ -1,11 +1,12 @@
 # Transporte IPC
 
-Usado pelo app Windows e pelo engine no mesmo repositório.
+Usado pelos desktops com engine em processo separado: Windows e Linux. macOS
+usa FFI com o core embutido, como iOS.
 
 | Item | Valor |
 | --- | --- |
 | Windows | named pipe `\\.\pipe\talune-<SID do usuário>` |
-| macOS/Linux | `$XDG_RUNTIME_DIR/talune-<uid>.sock` |
+| Linux | `$XDG_RUNTIME_DIR/talune-<uid>.sock` |
 | Framing | JSON Lines |
 | Frame máximo | 8 MiB |
 

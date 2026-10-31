@@ -1,6 +1,6 @@
 # Transporte FFI
 
-Usado por iOS e Android.
+Usado por macOS, iOS e Android.
 
 - `talune-ffi` é dono dos DTOs Swift e Kotlin e dos bindings UniFFI.
 - O protocolo é dono do wire JSON e dos fixtures; a UI não reutiliza o tipo de

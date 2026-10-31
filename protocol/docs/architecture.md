@@ -21,9 +21,9 @@ aceitos.
 
 | Transporte | Onde | Implementação |
 | --- | --- | --- |
-| IPC | Windows desktop | named pipe `\\.\pipe\talune` |
-| IPC | macOS e Linux | Unix socket |
-| FFI | iOS e Android | UniFFI |
+| IPC | Windows | named pipe `\\.\pipe\talune-<SID do usuário>` |
+| IPC | Linux | Unix socket `$XDG_RUNTIME_DIR/talune-<uid>.sock` |
+| FFI | macOS, iOS e Android | UniFFI, core embutido no app |
 
 A semântica é a mesma. O transporte não muda o contrato.
 
