@@ -36,6 +36,19 @@ regra de negócio, áudio, UI ou dependência de plataforma.
 `testing`, `clean-code`, `documentation-and-adrs`, `git-workflow-and-versioning`,
 `security-best-practices`.
 
+## Paridade entre clientes
+
+Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/macos`
+e `talune-android` ↔ `talune-apple/ios`. O contrato serve aos dois pares.
+
+- O wire carrega o que os dois clientes do par precisam. Diferença de experiência
+  entre eles é erro de contrato, não detalhe de app.
+- Regra de experiência não entra aqui: tela, texto e estado de UI ficam no app.
+- Regra de negócio igual nos dois pares vive em `talune-core`; o contrato só a
+  transporta.
+- Método, evento ou campo novo entra nos fixtures e no `FakeDaemon` para os dois
+  clientes do par testarem o mesmo caso.
+
 ## Condições de parada
 
 Pare e pergunte antes de:
