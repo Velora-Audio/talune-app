@@ -7,6 +7,30 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-10-31
+
+### Added
+
+- Métodos aditivos `auth.login` (device flow, `flow` opcional) e `auth.logout`,
+  com fixtures de request e response.
+- Evento `auth.changed` (`pending`, `logged_in`, `logged_out`, `failed`), com
+  fixtures por estado.
+- Capabilities `auth` e `auth.device` no hello.
+- `AuthState.pending` opcional.
+- Payloads `AuthChallenge`, `AuthChanged` e `AuthLoginParams`; módulos
+  `auth_flows`, `auth_states` e `auth_failures`.
+- `FakeDaemon` com `auth.status`, `auth.login`, `auth.logout`,
+  `complete_login` e `fail_login`.
+- Fixtures de compatibilidade v1.4 em `fixtures/compat/v1_4/`.
+- `docs/specs/2026-10-31-auth-device-flow.md`.
+
+### Changed
+
+- `docs/architecture.md`, `transport-ipc.md` e `transport-ffi.md`: macOS usa FFI
+  com o core embutido; Unix socket vale só para Linux.
+- Crate `0.3.0`; `PROTOCOL_MINOR` = 5.
+- Cobertura: 29 métodos e 12 eventos.
+
 ## [1.4.0] - 2026-10-31
 
 ### Added

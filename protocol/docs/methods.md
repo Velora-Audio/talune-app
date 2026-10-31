@@ -31,18 +31,27 @@
 | `cache.clear` | — | arquivos removidos |
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
-| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2) |
+| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5) |
+| `auth.login` | `flow` opcional, default `device` | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
+| `auth.logout` | — | ok (v1.5) |
 | `settings.get`, `settings.set` | chave/valor | settings |
 
 `volume.set` e `previous` entraram no wire na v1.4. O engine Windows ainda
 responde `unsupported_method` para os dois até implementar o controle. O
 cliente deve tratar o erro tipado e manter o estado anterior.
 
-`auth.login` e `auth.logout` não estão no wire da v1.4. O login depende do
-fluxo de credencial do engine e da plataforma; o contrato expõe apenas
-`auth.status`, que é leitura. Um cliente que envie um desses nomes recebe
-`unsupported_method`, como qualquer método desconhecido. A definição fica para
-uma versão aditiva depois da spec do fluxo.
+`auth.login` e `auth.logout` entraram no wire na v1.5, com o device flow
+definido em [specs/2026-10-31-auth-device-flow.md](specs/2026-10-31-auth-device-flow.md).
+O servidor anuncia as capabilities `auth` e `auth.device`. Servidor v1.4 ou
+anterior responde `unsupported_method`; o cliente trata como engine
+desatualizado.
+
+O resultado de `auth.login` nunca carrega `device_code`, token ou URL assinada.
+`verification_uri` e `user_code` são públicos pelo RFC 8628. O core faz o
+polling e o cliente apenas abre a URL ou mostra o código. `auth.login` com login
+pendente e não expirado devolve o mesmo desafio. `auth.logout` é idempotente e
+cancela login pendente. `flow` sem capability correspondente devolve
+`unsupported_capability`.
 
 `settings.get` e `settings.set` têm request válido no schema, mas o engine
 ainda responde `unsupported_method`; os fixtures de response provam o erro
@@ -84,7 +93,14 @@ engine não implementar a leitura de sessão.
 | `device.recovered` | device reaberto após queda, com `mode` (v1.1) |
 | `output.fallback` | modo exclusivo recusado; saída passa para `shared` (v1.1) |
 | `playback.denied` | `reason` + `detail`; recusa de playback com motivo tipado (v1.2) |
+| `auth.changed` | `state` (`pending`, `logged_in`, `logged_out`, `failed`), `login_id`, `reason` e `auth` opcionais (v1.5) |
 | `error` | falha recuperável |
+
+`auth.changed` com `state: failed` traz `reason`: `expired`, `denied`,
+`cancelled`, `network` ou `internal`. `logged_in` e `logged_out` trazem `auth`.
+`state` e `reason` são códigos string extensíveis; valor desconhecido é tratado
+como falha ou saída genérica, nunca rejeitado. O evento só é emitido quando o
+estado muda: `auth.logout` sem sessão e sem login pendente não emite nada.
 
 Eventos são enviados sem `subscribe` na v1. Todos podem carregar `seq`
 opcional (v1.4).

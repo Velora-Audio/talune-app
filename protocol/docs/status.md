@@ -5,7 +5,9 @@ Data: 2026-10-31.
 ## Feito
 
 - Envelope v1 em Rust e schema JSON v1.
-- Protocolo v1.4 (`PROTOCOL_MINOR` = 4, crate 0.2.0), aditivo.
+- Protocolo v1.5 (`PROTOCOL_MINOR` = 5, crate 0.3.0), aditivo. Entrou o device
+  flow: `auth.login`, `auth.logout`, evento `auth.changed` e capabilities
+  `auth` e `auth.device`, com `FakeDaemon` e fixtures. 29 métodos e 12 eventos.
 - `response.method` opcional; `event.seq` e `status.seq` opcionais.
 - 27 métodos com request e response fixture: os 25 da v1.3 mais `volume.set` e
   `previous`.
@@ -32,8 +34,10 @@ Data: 2026-10-31.
 
 ## Não feito
 
-- `auth.login` e `auth.logout` no wire.
-- Implementação de `auth.status`, `settings.get`, `settings.set`, `volume.set`
+- Implementação de `auth.login`, `auth.logout` e `auth.status` no core e no
+  engine; o core precisa separar o `login_device` em iniciar e concluir.
+- Fluxo `auth.external` (redirect) e métodos de catálogo do usuário.
+- Implementação de `settings.get`, `settings.set`, `volume.set`
   e `previous` no engine Windows.
 - Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
   emitidos pelo daemon.
@@ -46,6 +50,6 @@ Data: 2026-10-31.
 
 - Implementar no engine os métodos aditivos e `status.seq`; `response.method` e
   `event.seq` já são emitidos.
-- Escrever a spec do fluxo de login antes de adicionar `auth.login`/`logout`.
+- Tag `v1.5.0` pendente de review e merge.
 - Fiar a validação de `status`/`auth.status` ao engine real.
 - Adicionar testes de conformidade do core contra `FakeDaemon`.
