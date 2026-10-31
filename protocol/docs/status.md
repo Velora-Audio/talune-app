@@ -27,8 +27,8 @@ Data: 2026-10-31.
 - Testes: 7 unitários + 35 de contrato + 4 de cobertura; 7 de fake com
   `--features fake`. Total 46 sem feature e 53 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
-- Merge local de `feat/protocol-v1.4-community` na `main`; push e tag
-  `v1.4.0` pendentes de review.
+- Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
+  em 2026-10-31; tag `v1.4.0` pendente de review.
 
 ## Não feito
 

@@ -23,8 +23,8 @@ device.
 5. Criar `talune-ffi` e gerar bindings Swift/Kotlin a partir dele, não do
    protocolo ([ADR 0002](adr/0002-ffi-type-ownership.md)).
 6. Congelar v1 antes da primeira UI.
-7. Publicar a tag `v1.4.0` depois do review; o merge local na `main` já foi
-   feito e o push está pendente.
+7. Publicar a tag `v1.4.0` depois do review; o merge e o push para
+   `origin/main` já foram feitos em 2026-10-31.
 
 ## 3. Critério para congelar
 
