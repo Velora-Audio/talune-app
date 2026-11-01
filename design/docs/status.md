@@ -26,6 +26,9 @@ Data: 2026-11-01.
 
 ## Pendências
 
+- Truncamento de sidebar e player bar: ellipsis + tooltip + largura mínima,
+  sem quebra nem abreviação. Planejado em
+  `docs/specs/2026-11-01-truncation.md`; sem código.
 - Decidir `qualityHiRes`: âmbar do token ou ciano do app oficial.
 - Decidir fila flutuante: estudo 334/r12 ou contrato `size.queuePanel` 360.
 - Migrar apps de `sizeBody` e `lineHeightBody` para `type.styles`.

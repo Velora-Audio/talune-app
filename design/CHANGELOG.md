@@ -9,6 +9,9 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- Planejado (sem implementação): truncamento de sidebar e player bar
+  (ellipsis + tooltip + largura mínima). Spec em
+  `docs/specs/2026-11-01-truncation.md`.
 - Referência de estudo em `docs/reference/tidalfast-blueprint/` (01–11, 13,
   TELAS-1/2/3 com README próprio): informa, não normatiza.
 - Componentes `sidebar-item`, `collection-menu`, `playlist-row`,
