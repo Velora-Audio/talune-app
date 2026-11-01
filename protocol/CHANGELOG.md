@@ -7,6 +7,37 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-01
+
+### Added
+
+- Capability `auth.external` no hello.
+- `auth.login` aceita `flow: "external"`: `AuthChallenge` com `user_code: ""`,
+  `verification_uri` igual à URL de autorização PKCE S256, `interval: 0` e
+  `expires_in: 300`.
+- Método `auth.complete { login_id, callback_url }`, com resposta `AuthState` e
+  fixtures de request e response.
+- Payload `AuthCompleteParams`; módulo `auth_flows` ganha `EXTERNAL`.
+- `FakeDaemon` com login external, conclusão, `code` repetido, `login_id`
+  desconhecido, callback vazio e negado.
+- Fixtures de compatibilidade v1.6 em `fixtures/compat/v1_6/`.
+- `docs/specs/2026-11-01-auth-external.md`, com fluxo, segurança, diferença
+  device × external, responsabilidades por cliente e decisões em aberto.
+
+### Changed
+
+- Crate `0.5.0`; `PROTOCOL_MINOR` = 7.
+- Cobertura: 35 métodos e 12 eventos.
+- `schema/v1/message.schema.json`: `authChallenge.user_code` passa a aceitar
+  string vazia (só o external usa); `authCompleteParams` exige `login_id` e
+  `callback_url`.
+- `docs/methods.md`, `docs/versioning.md` e `docs/status.md` descrevem o login
+  externo.
+
+### Deprecated
+
+- Nada. Device continua válido para catálogo e TV.
+
 ## [1.6.0] - 2026-10-31
 
 ### Added

@@ -15,4 +15,5 @@
 - [Implementação v1.4](specs/2026-10-31-protocol-v1.4-implementation.md): o que foi feito e pendências.
 - [Spec de auth por device flow (v1.5)](specs/2026-10-31-auth-device-flow.md): rascunho.
 - [Spec de descoberta de catálogo sem login (v1.6)](specs/2026-10-31-catalog-browse.md): home, artista, álbum, playlist e paginação.
+- [Spec de login externo PKCE (v1.7)](specs/2026-11-01-auth-external.md): `auth.external`, `auth.complete` e colagem da URL final.
 - [Skills](skills.md).

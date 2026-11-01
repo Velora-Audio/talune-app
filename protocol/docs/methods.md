@@ -32,7 +32,8 @@
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
 | `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5) |
-| `auth.login` | `flow` opcional, default `device` | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
+| `auth.login` | `flow` opcional, default `device`; `external` desde v1.7 | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
+| `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7) |
 | `auth.logout` | — | ok (v1.5) |
 | `settings.get`, `settings.set` | chave/valor | settings |
 | `catalog.home` | `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6) |
@@ -55,6 +56,18 @@ polling e o cliente apenas abre a URL ou mostra o código. `auth.login` com logi
 pendente e não expirado devolve o mesmo desafio. `auth.logout` é idempotente e
 cancela login pendente. `flow` sem capability correspondente devolve
 `unsupported_capability`.
+
+`auth.external` e `auth.complete` entraram no wire na v1.7, com o contrato
+definido em
+[specs/2026-11-01-auth-external.md](specs/2026-11-01-auth-external.md). O
+servidor anuncia `auth.external`. `auth.login` com `flow: "external"` devolve
+`user_code: ""`, `interval: 0`, `expires_in: 300` e `verification_uri` igual à
+URL de autorização PKCE (S256) real. O cliente abre essa URL, o usuário autoriza
+e o cliente devolve a URL final do navegador em `auth.complete`. O core valida
+`state`, troca o `code` e emite `auth.changed`. O `callback_url` contém um
+`code` de uso único: não vai para log nem para disco. Device continua válido
+para catálogo e TV; servidor v1.6 ou anterior responde `unsupported_method` em
+`auth.complete` e não anuncia `auth.external`.
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O

@@ -1,10 +1,16 @@
 # Status do Protocolo
 
-Data: 2026-10-31.
+Data: 2026-11-01.
 
 ## Feito
 
 - Envelope v1 em Rust e schema JSON v1.
+- Protocolo v1.7 (`PROTOCOL_MINOR` = 7, crate 0.5.0), aditivo. Entrou o login
+  externo PKCE: capability `auth.external`, `auth.login` com `flow: "external"`
+  (URL de autorização S256, `user_code` vazio, `interval` 0) e o método
+  `auth.complete { login_id, callback_url }` com resposta `AuthState`, com
+  `FakeDaemon` e fixtures. 35 métodos e 12 eventos. Spec em
+  [specs/2026-11-01-auth-external.md](specs/2026-11-01-auth-external.md).
 - Protocolo v1.6 (`PROTOCOL_MINOR` = 6, crate 0.4.0), aditivo. Entrou a
   descoberta de catálogo sem login: `catalog.home`, `catalog.artist`,
   `catalog.album`, `catalog.playlist` e `catalog.more`, capabilities
@@ -20,7 +26,7 @@ Data: 2026-10-31.
 - 11 eventos com fixture em `fixtures/events/`.
 - Schema valida request por método e response pelo `method`, sem tornar
   `method` obrigatório.
-- Compatibilidade v1.0–v1.3: fixtures em `fixtures/compat/` e campos antigos
+- Compatibilidade v1.0–v1.6: fixtures em `fixtures/compat/` e campos antigos
   continuam parseando.
 - `FakeDaemon` em `src/fake.rs`, feature `fake`, com testes de integração.
 - Validação recursiva de `fixtures/**/*.json` no CI via
@@ -31,21 +37,23 @@ Data: 2026-10-31.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 60 definições no schema; 115 fixtures.
-- Testes: 17 unitários + 63 de contrato + 4 de cobertura; 26 de fake com
-  `--features fake`. Total 84 sem feature e 110 com feature.
+- 61 definições no schema; 120 fixtures.
+- Testes: 17 unitários + 68 de contrato + 4 de cobertura; 29 de fake com
+  `--features fake`. Total 89 sem feature e 118 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
   em 2026-10-31; tag `v1.4.0` pendente de review.
 
 ## Não feito
 
-- Implementação de `auth.login`, `auth.logout` e `auth.status` no core e no
-  engine; o core precisa separar o `login_device` em iniciar e concluir.
-- Fluxo `auth.external` (redirect) e métodos de catálogo do usuário
-  (favoritos, biblioteca, mixes, vídeo).
-- Implementação de `catalog.*` no core, no engine e no app; a spec lista o que
-  cada camada precisa fazer e as decisões em aberto.
+- Implementação de `auth.complete` no core e no engine; a implementação da
+  mesma rodada vive nas branches `feat/core-catalog-guest` e
+  `feat/catalog-home` até o merge.
+- Loopback e deep link do login externo; o contrato usa redirect externo e
+  colagem da URL final.
+- Métodos de catálogo do usuário (favoritos, biblioteca, mixes, vídeo).
+- Implementação de `catalog.*` no engine e no app; a spec lista o que cada
+  camada precisa fazer e as decisões em aberto.
 - Implementação de `settings.get`, `settings.set`, `volume.set`
   e `previous` no engine Windows.
 - Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
@@ -59,9 +67,9 @@ Data: 2026-10-31.
 
 - Implementar no engine os métodos aditivos e `status.seq`; `response.method` e
   `event.seq` já são emitidos.
-- Tag `v1.5.0` pendente de review e merge.
-- Tag `v1.6.0` pendente de review e merge da branch `feat/protocol-v1.6-catalog`,
-  que parte de `feat/protocol-v1.5-auth`.
+- Tag `v1.5.0`, `v1.6.0` e `v1.7.0` pendentes de review e merge.
+- Resolver as decisões em aberto da spec de login externo, em especial loopback
+  e cancelamento no meio da troca do `code`.
 - Resolver as decisões em aberto da spec de catálogo, em especial a fonte de
   `popular_artists` sem login e a serialização de requests por conexão.
 - Fiar a validação de `status`/`auth.status` ao engine real.
