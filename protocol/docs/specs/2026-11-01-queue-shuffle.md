@@ -55,9 +55,14 @@ Payloads no módulo `payloads`: `QueueShuffleParams`, `QueueSnapshot`,
 4. **Fila vazia não falha.** O método devolve a estrutura do contrato com
    lista vazia. O engine não chama `set_queue` nesse caso, para não parar uma
    reprodução em curso.
-5. **`queue.get` sempre devolve `seed` e `shuffled`.** `seed` é `null` e
-   `shuffled` é `false` quando a fila não está embaralhada. Os dois são
-   opcionais no schema para aceitar engine v1.9 e fixtures antigas.
+5. **`queue.get` devolve `seed` e `shuffled` quando conhecidos.** `shuffled` é
+   `false` e `seed` fica ausente ou `null` quando a fila não está embaralhada.
+   Os dois são opcionais no schema para aceitar engine v1.9 e fixtures antigas.
+
+6. **A UI não gera ordem local.** Depois da v1.10, o botão de aleatório chama
+   `queue.shuffle`, desligar chama `queue.unshuffle` e o estado vem de
+   `queue.get`. O app escolhe o escopo (aba, álbum, artista, playlist) e monta
+   a fila; escopo não vai no wire.
 
 ## 4. Comportamento no player
 

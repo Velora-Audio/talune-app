@@ -111,9 +111,10 @@ Pivot desconhecido cai na primeira faixa. Fila vazia devolve `tracks: []` e
 `queue.unshuffle` devolve a ordem original com índice 0, `seed: null` e
 `shuffled: false`. `queue.get` continua com `tracks` e `index`; `seed` e
 `shuffled` são opcionais desde a v1.10 e ficam ausentes em engine antigo.
-Servidor v1.9 ou anterior responde `unsupported_method` nos dois métodos
-novos. Cliente v1.9 com servidor v1.10 mantém o shuffle local até ler
-`hello.protocol.minor` 10.
+Depois da v1.10 a UI não gera ordem local: o botão de aleatório chama o
+engine e o estado vem de `queue.get`. Servidor v1.9 ou anterior responde
+`unsupported_method` nos dois métodos novos. Cliente v1.9 com servidor v1.10
+mantém o shuffle local até ler `hello.protocol.minor` 10.
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O
