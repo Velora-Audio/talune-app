@@ -1,7 +1,8 @@
 # Spec: descoberta de catálogo sem login (v1.6)
 
-Data: 2026-10-31. Status: contrato implementado no protocolo; core, engine e app
-pendentes. Base: `feat/protocol-v1.5-auth` `ccf1d05`.
+Data: 2026-10-31. Status: contrato implementado no protocolo; core implementado;
+engine Windows na branch `feat/catalog-home`; app pendente. Base:
+`feat/protocol-v1.5-auth` `ccf1d05`.
 Branch: `feat/protocol-v1.6-catalog`. Mudança aditiva; não quebra v1.0–v1.5.
 
 ## 1. Objetivo
@@ -441,4 +442,5 @@ Testes:
       `docs/errors.md` e `CHANGELOG.md` atualizados.
 - [x] `PROTOCOL_MINOR` = 6 e crate `0.4.0`.
 - [x] Nenhum campo, método ou evento existente removido.
-- [ ] Core, engine e app implementam o contrato (spec própria em cada repo).
+- [x] Core implementa os cinco métodos e os erros do contrato.
+- [ ] Engine Windows integrado à linha principal e app consumindo `catalog.*`.

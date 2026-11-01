@@ -182,4 +182,6 @@ Testes:
       `CHANGELOG.md` atualizados; `docs/errors.md` não muda (nenhum código novo).
 - [x] `PROTOCOL_MINOR` = 5 e crate `0.3.0`.
 - [x] Nenhum campo, método ou evento existente removido.
-- [ ] Core e engine implementam o contrato (spec própria em cada repo).
+- [x] Core implementa o contrato (`LoginManager`, `auth_login`/`auth_logout`/
+      `auth_changed`); spec própria no repo do core.
+- [ ] Engine Windows integrado à linha principal e app consumindo o contrato.

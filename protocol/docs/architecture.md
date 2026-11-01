@@ -25,7 +25,20 @@ aceitos.
 | IPC | Linux | Unix socket `$XDG_RUNTIME_DIR/talune-<uid>.sock` |
 | FFI | macOS, iOS e Android | UniFFI, core embutido no app |
 
-A semântica é a mesma. O transporte não muda o contrato.
+A semântica é a mesma. O transporte não muda o contrato nem o wire. A decisão
+de contrato único com transporte por plataforma está na ADR 0016 do core
+(`talune-core/docs/adr/0016-transport-per-platform.md`):
+
+- IPC serve desktop com engine separado (Windows e Linux); o áudio não depende
+  da janela da UI e o engine sobrevive ao fechamento da UI.
+- FFI serve macOS, iOS e Android porque não há daemon de longa duração em
+  mobile e o core precisa rodar no processo do app.
+- A conformidade entre os dois é provada pelos mesmos fixtures do protocolo,
+  não por compartilhar tipo de wire ([ADR 0002](adr/0002-ffi-type-ownership.md)).
+
+Estado nesta data: Windows tem o transporte IPC ligado; Linux tem só o contrato;
+Apple e Android aguardam `talune-ffi`. O wire v1.6 não muda por causa do
+transporte.
 
 ## 4. Responsabilidades
 

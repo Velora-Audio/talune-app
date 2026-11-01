@@ -1,7 +1,10 @@
 # Transporte IPC
 
-Usado pelos desktops com engine em processo separado: Windows e Linux. macOS
-usa FFI com o core embutido, como iOS.
+Usado pelos desktops com engine em processo separado: Windows e Linux. macOS,
+iOS e Android usam FFI com o core embutido, como descrito em
+[transport-ffi.md](transport-ffi.md). A decisão de contrato único com transporte
+por plataforma está na ADR 0016 do core
+(`talune-core/docs/adr/0016-transport-per-platform.md`).
 
 | Item | Valor |
 | --- | --- |
@@ -9,6 +12,10 @@ usa FFI com o core embutido, como iOS.
 | Linux | `$XDG_RUNTIME_DIR/talune-<uid>.sock` |
 | Framing | JSON Lines |
 | Frame máximo | 8 MiB |
+
+Windows e Linux têm engine separado porque o áudio e o ciclo de vida do desktop
+não podem depender da janela da UI. Linux tem o contrato definido; não há engine
+nem app no workspace nesta data.
 
 O Windows deriva o sufixo do token do processo (`OpenProcessToken` +
 `ConvertSidToStringSidW`), saneado para `[A-Za-z0-9-]`. Base em ADR 0005 do
@@ -24,6 +31,10 @@ deriva o mesmo SID; não existe nome fixo global.
 - Matar o engine encerra clientes.
 - Áudio nunca atravessa o IPC.
 - Token nunca atravessa o IPC.
+- O transporte não altera o wire: auth e catálogo têm a mesma semântica e os
+  mesmos campos da FFI; a paridade está em [transport-ffi.md](transport-ffi.md).
+- O engine só anuncia `auth`/`auth.device` e `catalog.browse`/`catalog.guest`
+  quando atende aos métodos de fato.
 
 ## Testes de contrato
 
