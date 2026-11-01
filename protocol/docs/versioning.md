@@ -28,7 +28,7 @@ Major igual é compatível. Minor do servidor pode ser maior que o do cliente.
 O servidor anuncia no hello:
 
 ```json
-{"type":"hello","protocol":{"major":1,"minor":9},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
+{"type":"hello","protocol":{"major":1,"minor":10},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
 ```
 
 O cliente usa a lista para decidir o que mostrar. Método ausente devolve
@@ -61,6 +61,13 @@ minor pelo menos 9; sem esse gate a busca de biblioteca cairia no catálogo sem
 aviso. O servidor v1.9 aceita request v1.8 sem os campos e usa `catalog` com
 `relevance`. Nenhuma capability nova é necessária, porque `search` já existia
 e `library` cobre a biblioteca local.
+
+Cliente v1.10 com servidor v1.9 não chama `queue.shuffle` nem
+`queue.unshuffle`: o servidor responde `unsupported_method` e o cliente mantém
+o shuffle na UI. O gate é `hello.protocol.minor` pelo menos 10; não há
+capability nova porque `playback` já cobre a fila. Servidor v1.10 aceita
+`queue.get` v1.9 sem `seed` e `shuffled` e devolve os dois campos opcionais
+quando a fila estiver embaralhada.
 
 ## 5. Depreciação
 

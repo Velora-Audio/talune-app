@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 9;
+pub const PROTOCOL_MINOR: u16 = 10;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -276,6 +276,8 @@ pub mod methods {
     pub const PREVIOUS: &str = "previous";
     pub const QUEUE_GET: &str = "queue.get";
     pub const QUEUE_SET: &str = "queue.set";
+    pub const QUEUE_SHUFFLE: &str = "queue.shuffle";
+    pub const QUEUE_UNSHUFFLE: &str = "queue.unshuffle";
     pub const DEVICES_LIST: &str = "devices.list";
     pub const DEVICE_SELECT: &str = "device.select";
     pub const EXCLUSIVE_SET: &str = "exclusive.set";
@@ -314,6 +316,8 @@ pub mod methods {
         PREVIOUS,
         QUEUE_GET,
         QUEUE_SET,
+        QUEUE_SHUFFLE,
+        QUEUE_UNSHUFFLE,
         DEVICES_LIST,
         DEVICE_SELECT,
         EXCLUSIVE_SET,
@@ -1191,6 +1195,40 @@ pub mod payloads {
     pub struct QueueChanged {
         pub length: usize,
         pub index: usize,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueShuffleParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pivot: Option<i64>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueSnapshot {
+        pub tracks: Vec<i64>,
+        pub index: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub shuffled: Option<bool>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueShuffleResult {
+        pub tracks: Vec<i64>,
+        pub index: usize,
+        pub seed: u32,
+        pub shuffled: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueUnshuffleResult {
+        pub tracks: Vec<i64>,
+        pub index: usize,
+        pub seed: Option<u32>,
+        pub shuffled: bool,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

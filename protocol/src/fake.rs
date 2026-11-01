@@ -3,7 +3,8 @@ use serde_json::{json, Value};
 use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
-    LibraryQueryParams, LibraryQueryResult, Quality, StatusSnapshot,
+    LibraryQueryParams, LibraryQueryResult, Quality, QueueShuffleResult, QueueUnshuffleResult,
+    StatusSnapshot,
 };
 use crate::{
     auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
@@ -18,7 +19,10 @@ use catalog::PlaylistLookup;
 pub struct FakeDaemon {
     status: StatusSnapshot,
     queue: Vec<i64>,
+    original: Vec<i64>,
     index: usize,
+    seed: Option<u32>,
+    next_seed: u32,
     next_seq: u64,
     last_seq: u64,
     logged_in: bool,
@@ -56,7 +60,10 @@ impl FakeDaemon {
                 seq: None,
             },
             queue: Vec::new(),
+            original: Vec::new(),
             index: 0,
+            seed: None,
+            next_seed: 1,
             next_seq: 1,
             last_seq: 0,
             logged_in: false,
@@ -109,6 +116,8 @@ impl FakeDaemon {
             }
             methods::QUEUE_GET => vec![ok(&method, id, self.queue_value())],
             methods::QUEUE_SET => self.queue_set(&method, id, request.params),
+            methods::QUEUE_SHUFFLE => self.queue_shuffle(&method, id, request.params),
+            methods::QUEUE_UNSHUFFLE => self.queue_unshuffle(&method, id),
             methods::DEVICES_LIST => vec![ok(
                 &method,
                 id,
@@ -417,7 +426,9 @@ impl FakeDaemon {
             )];
         }
         self.queue = tracks;
+        self.original = self.queue.clone();
         self.index = 0;
+        self.seed = None;
         self.status.status = playback_states::PLAYING.into();
         self.status.track_id = self.queue.first().copied();
         self.status.position_ms = 0;
@@ -450,10 +461,88 @@ impl FakeDaemon {
             )];
         }
         self.queue = tracks;
+        self.original = self.queue.clone();
         self.index = index as usize;
+        self.seed = None;
         self.status.index = self.index;
         self.status.track_id = self.queue.get(self.index).copied();
         vec![ok(method, id, json!({}))]
+    }
+
+    fn queue_shuffle(&mut self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let seed = match params.get("seed") {
+            Some(value) => match value.as_u64().and_then(|value| u32::try_from(value).ok()) {
+                Some(seed) => seed,
+                None => {
+                    return vec![error(
+                        method,
+                        id,
+                        error_codes::INVALID_REQUEST,
+                        "seed inválido",
+                    )]
+                }
+            },
+            None => {
+                let seed = self.next_seed;
+                self.next_seed = self.next_seed.wrapping_add(1);
+                seed
+            }
+        };
+        let pivot = params
+            .get("pivot")
+            .and_then(Value::as_i64)
+            .or_else(|| self.queue.get(self.index).copied())
+            .or_else(|| self.queue.first().copied());
+        if self.seed.is_none() {
+            self.original = self.queue.clone();
+        }
+        let base = self.original.clone();
+        let pivot_index = pivot
+            .and_then(|pivot| base.iter().position(|track| *track == pivot))
+            .unwrap_or(0);
+        let mut head = Vec::new();
+        let mut rest = Vec::new();
+        for (index, track) in base.iter().enumerate() {
+            if index == pivot_index {
+                head.push(*track);
+            } else {
+                rest.push(*track);
+            }
+        }
+        if !rest.is_empty() {
+            let offset = seed as usize % rest.len();
+            rest.rotate_left(offset);
+        }
+        let mut tracks = head;
+        tracks.extend(rest);
+        self.queue = tracks;
+        self.original = base;
+        self.index = 0;
+        self.seed = Some(seed);
+        self.status.index = 0;
+        self.status.track_id = self.queue.first().copied();
+        let result = QueueShuffleResult {
+            tracks: self.queue.clone(),
+            index: 0,
+            seed,
+            shuffled: true,
+        };
+        vec![ok(method, id, to_value(&result))]
+    }
+
+    fn queue_unshuffle(&mut self, method: &str, id: u64) -> Vec<Message> {
+        self.queue = self.original.clone();
+        self.index = 0;
+        self.seed = None;
+        self.status.index = 0;
+        self.status.track_id = self.queue.first().copied();
+        let result = QueueUnshuffleResult {
+            tracks: self.queue.clone(),
+            index: 0,
+            seed: None,
+            shuffled: false,
+        };
+        vec![ok(method, id, to_value(&result))]
     }
 
     fn transition(&mut self, method: &str, id: u64) -> Vec<Message> {
@@ -473,7 +562,12 @@ impl FakeDaemon {
     }
 
     fn queue_value(&self) -> Value {
-        json!({"tracks": self.queue, "index": self.index})
+        json!({
+            "tracks": self.queue,
+            "index": self.index,
+            "seed": self.seed,
+            "shuffled": self.seed.is_some()
+        })
     }
 }
 

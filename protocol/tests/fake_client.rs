@@ -147,7 +147,45 @@ fn queue_set_and_get_roundtrip() {
     };
     assert_eq!(
         response.result,
-        Some(json!({"tracks": [10, 20], "index": 1}))
+        Some(json!({"tracks": [10, 20], "index": 1, "seed": null, "shuffled": false}))
+    );
+}
+
+#[test]
+fn queue_shuffle_is_deterministic_and_unshuffle_restores() {
+    let mut daemon = FakeDaemon::new();
+    daemon.handle(request(
+        1,
+        methods::QUEUE_SET,
+        json!({"tracks": [1, 2, 3, 4], "index": 0}),
+    ));
+    let messages = daemon.handle(request(2, methods::QUEUE_SHUFFLE, json!({"seed": 7})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    let result: talune_protocol::payloads::QueueShuffleResult =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(result.tracks.first(), Some(&1));
+    assert_eq!(result.index, 0);
+    assert_eq!(result.seed, 7);
+    assert!(result.shuffled);
+
+    let messages = daemon.handle(request(3, methods::QUEUE_SHUFFLE, json!({"seed": 7})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.result.clone().unwrap()["tracks"],
+        json!(result.tracks)
+    );
+
+    let messages = daemon.handle(request(4, methods::QUEUE_UNSHUFFLE, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.result,
+        Some(json!({"tracks": [1, 2, 3, 4], "index": 0, "seed": null, "shuffled": false}))
     );
 }
 

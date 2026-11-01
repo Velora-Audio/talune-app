@@ -274,6 +274,38 @@
           "if": {
             "properties": {
               "method": {
+                "const": "queue.shuffle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/queueShuffleParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "queue.unshuffle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
                 "const": "devices.list"
               }
             }
@@ -818,6 +850,44 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/queueSnapshot"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "queue.shuffle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/queueShuffleResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "queue.unshuffle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/queueUnshuffleResult"
               }
             }
           }
@@ -1788,6 +1858,20 @@
       },
       "additionalProperties": true
     },
+    "queueShuffleParams": {
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "pivot": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
     "deviceSelectParams": {
       "type": "object",
       "required": [
@@ -1872,6 +1956,75 @@
         "index": {
           "type": "integer",
           "minimum": 0
+        },
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "shuffled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "queueShuffleResult": {
+      "type": "object",
+      "required": [
+        "tracks",
+        "index",
+        "seed",
+        "shuffled"
+      ],
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "shuffled": {
+          "const": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "queueUnshuffleResult": {
+      "type": "object",
+      "required": [
+        "tracks",
+        "index",
+        "seed",
+        "shuffled"
+      ],
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "null"
+        },
+        "shuffled": {
+          "const": false
         }
       },
       "additionalProperties": true

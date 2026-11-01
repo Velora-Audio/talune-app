@@ -5,6 +5,13 @@ Data: 2026-11-01.
 ## Feito
 
 - Envelope v1 em Rust e schema JSON v1.
+- Protocolo v1.10 (`PROTOCOL_MINOR` = 10, crate 0.8.0), aditivo. Entraram
+  `queue.shuffle { seed?, pivot? }` e `queue.unshuffle {}`, com
+  `tracks`, `index`, `seed` e `shuffled` no resultado e payloads
+  `QueueShuffleParams`, `QueueSnapshot`, `QueueShuffleResult` e
+  `QueueUnshuffleResult`. `queue.get` aceita `seed` e `shuffled` opcionais.
+  38 métodos e 12 eventos. Spec em
+  [specs/2026-11-01-queue-shuffle.md](specs/2026-11-01-queue-shuffle.md).
 - Protocolo v1.9 (`PROTOCOL_MINOR` = 9, crate 0.7.0), aditivo. `search` ganha
   `scope` (`catalog` ou `library`), `types`, `sort`, `reverse` e `filters`
   (`favorites`, `downloaded`, `hires`, `label`, `artist_id`, `genre`), com
@@ -39,7 +46,7 @@ Data: 2026-11-01.
 - 11 eventos com fixture em `fixtures/events/`.
 - Schema valida request por método e response pelo `method`, sem tornar
   `method` obrigatório.
-- Compatibilidade v1.0–v1.8: fixtures em `fixtures/compat/` e campos antigos
+- Compatibilidade v1.0–v1.9: fixtures em `fixtures/compat/` e campos antigos
   continuam parseando.
 - `FakeDaemon` em `src/fake.rs`, feature `fake`, com testes de integração.
 - Validação recursiva de `fixtures/**/*.json` no CI via
@@ -50,9 +57,9 @@ Data: 2026-11-01.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 65 definições no schema; 126 fixtures.
-- Testes: 17 unitários + 80 de contrato + 4 de cobertura; 30 de fake com
-  `--features fake`. Total 101 sem feature e 131 com feature.
+- 68 definições no schema; 130 fixtures.
+- Testes: 17 unitários + 85 de contrato + 4 de cobertura; 31 de fake com
+  `--features fake`. Total 106 sem feature e 137 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
   em 2026-10-31; tag `v1.4.0` pendente de review.
@@ -82,7 +89,8 @@ Data: 2026-11-01.
   `offset`/cursor e o gênero é reservado.
 - Implementar no engine os métodos aditivos restantes e `status.seq`;
   `response.method` e `event.seq` já são emitidos.
-- Tag `v1.5.0`, `v1.6.0`, `v1.7.0` e `v1.8.0` pendentes de review e merge.
+- Tag `v1.5.0`, `v1.6.0`, `v1.7.0`, `v1.8.0` e `v1.10.0` pendentes de review e
+  merge.
 - Resolver as decisões em aberto da spec de login externo, em especial loopback
   e cancelamento no meio da troca do `code`.
 - Resolver as decisões em aberto da spec de catálogo, em especial a fonte de

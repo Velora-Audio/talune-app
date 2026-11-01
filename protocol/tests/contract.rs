@@ -3,8 +3,9 @@ use talune_protocol::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
     CatalogSection, DenialReason, DeviceLost, DeviceRecovered, LibraryQueryParams,
-    LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, SearchFilters,
-    SearchParams, StatusSnapshot, TrackStarted,
+    LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, QueueShuffleParams,
+    QueueShuffleResult, QueueSnapshot, QueueUnshuffleResult, SearchFilters, SearchParams,
+    StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
@@ -43,6 +44,8 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/requests/next.json"),
     include_str!("../fixtures/requests/queue.get.json"),
     include_str!("../fixtures/requests/queue.set.json"),
+    include_str!("../fixtures/requests/queue.shuffle.json"),
+    include_str!("../fixtures/requests/queue.unshuffle.json"),
     include_str!("../fixtures/requests/devices.list.json"),
     include_str!("../fixtures/requests/device.select.json"),
     include_str!("../fixtures/requests/exclusive.set.json"),
@@ -56,6 +59,8 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/next.json"),
     include_str!("../fixtures/responses/queue.get.json"),
     include_str!("../fixtures/responses/queue.set.json"),
+    include_str!("../fixtures/responses/queue.shuffle.json"),
+    include_str!("../fixtures/responses/queue.unshuffle.json"),
     include_str!("../fixtures/responses/devices.list.json"),
     include_str!("../fixtures/responses/device.select.json"),
     include_str!("../fixtures/responses/exclusive.set.json"),
@@ -571,14 +576,14 @@ fn volume_set_is_still_unsupported_by_the_engine() {
 }
 
 #[test]
-fn protocol_version_is_1_9() {
+fn protocol_version_is_1_10() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 9);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 10);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 36);
+    assert_eq!(methods::ALL.len(), 38);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -1337,4 +1342,96 @@ fn search_fixtures_carry_the_typed_result_shape() {
     assert_eq!(library["artists"][0]["title"], "Bob Dylan");
     assert_eq!(library["tracks"][0]["popularity"], 0.0);
     assert_eq!(library["total_playlists"], 0);
+}
+
+#[test]
+fn queue_shuffle_params_are_optional() {
+    let empty: QueueShuffleParams = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(empty.seed, None);
+    assert_eq!(empty.pivot, None);
+
+    let params: QueueShuffleParams =
+        serde_json::from_value(json!({"seed": 42, "pivot": 2})).unwrap();
+    assert_eq!(params.seed, Some(42));
+    assert_eq!(params.pivot, Some(2));
+}
+
+#[test]
+fn queue_shuffle_fixture_keeps_pivot_first_and_returns_seed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/queue.shuffle.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::QUEUE_SHUFFLE);
+    let params: QueueShuffleParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.seed, Some(42));
+    assert_eq!(params.pivot, Some(2));
+
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/queue.shuffle.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::QUEUE_SHUFFLE));
+    let result: QueueShuffleResult = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(result.tracks.first(), Some(&2));
+    assert_eq!(result.index, 0);
+    assert_eq!(result.seed, 42);
+    assert!(result.shuffled);
+}
+
+#[test]
+fn queue_unshuffle_returns_original_order_without_seed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/queue.unshuffle.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::QUEUE_UNSHUFFLE);
+    assert_eq!(request.params, json!({}));
+
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/queue.unshuffle.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::QUEUE_UNSHUFFLE));
+    let value = response.result.clone().unwrap();
+    assert_eq!(value["seed"], serde_json::Value::Null);
+    let result: QueueUnshuffleResult = serde_json::from_value(value).unwrap();
+    assert_eq!(result.tracks, vec![1, 2, 3]);
+    assert_eq!(result.index, 0);
+    assert_eq!(result.seed, None);
+    assert!(!result.shuffled);
+}
+
+#[test]
+fn queue_snapshot_keeps_seed_and_shuffled_optional() {
+    let old: QueueSnapshot = serde_json::from_value(json!({"tracks": [1, 2], "index": 1})).unwrap();
+    assert_eq!(old.seed, None);
+    assert_eq!(old.shuffled, None);
+    let value = serde_json::to_value(&old).unwrap();
+    assert!(value.get("seed").is_none());
+    assert!(value.get("shuffled").is_none());
+
+    let fresh: QueueSnapshot =
+        serde_json::from_value(json!({"tracks": [2, 1], "index": 0, "seed": 42, "shuffled": true}))
+            .unwrap();
+    assert_eq!(fresh.seed, Some(42));
+    assert_eq!(fresh.shuffled, Some(true));
+}
+
+#[test]
+fn queue_fixture_v1_9_still_parses_the_old_shape() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/queue.get.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let snapshot: QueueSnapshot = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(snapshot.tracks, vec![1, 2]);
+    assert_eq!(snapshot.index, 0);
+    assert_eq!(snapshot.seed, None);
+    assert_eq!(snapshot.shuffled, None);
 }

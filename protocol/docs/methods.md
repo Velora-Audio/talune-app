@@ -22,6 +22,8 @@
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
 | `queue.get`, `queue.set` | fila | fila |
+| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10) | ordem, índice 0, `seed` e `shuffled: true` |
+| `queue.unshuffle` | — | ordem original, índice 0, `seed: null` e `shuffled: false` (v1.10) |
 | `devices.list` | — | dispositivos |
 | `device.select` | `device` | ok |
 | `exclusive.set` | `enabled` | ok |
@@ -95,6 +97,23 @@ e `sort` diferente de `relevance` degrada para `relevance`. Na biblioteca,
 `genre` é ignorado porque não existe coluna; `favorites` é aceito e não
 restringe. A resposta continua `SearchResults` do core: `tracks`, `albums`,
 `artists`, `playlists`, `top` e `total_*`, sem campo novo.
+
+`queue.shuffle` e `queue.unshuffle` entraram no wire na v1.10, com o contrato
+em [specs/2026-11-01-queue-shuffle.md](specs/2026-11-01-queue-shuffle.md).
+`queue.shuffle` aceita `seed` u32 e `pivot` i64 opcionais. Sem `seed`, o engine
+gera um u32 e devolve em `result.seed`. Sem `pivot`, usa a faixa atual do
+player; sem faixa atual, a primeira da fila. O pivot fica em primeiro e o
+índice devolvido é 0. A mesma seed, a mesma fila e o mesmo pivot devolvem a
+mesma ordem, porque o engine sempre parte da fila original guardada no daemon.
+Pivot desconhecido cai na primeira faixa. Fila vazia devolve `tracks: []` e
+`index: 0`, sem erro.
+
+`queue.unshuffle` devolve a ordem original com índice 0, `seed: null` e
+`shuffled: false`. `queue.get` continua com `tracks` e `index`; `seed` e
+`shuffled` são opcionais desde a v1.10 e ficam ausentes em engine antigo.
+Servidor v1.9 ou anterior responde `unsupported_method` nos dois métodos
+novos. Cliente v1.9 com servidor v1.10 mantém o shuffle local até ler
+`hello.protocol.minor` 10.
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O

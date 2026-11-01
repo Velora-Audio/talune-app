@@ -7,6 +7,30 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-11-01
+
+### Added
+
+- Métodos `queue.shuffle { seed?, pivot? }` e `queue.unshuffle {}`, com
+  resultado `{ tracks, index, seed, shuffled }`, fixtures de request e
+  response.
+- Payloads `QueueShuffleParams`, `QueueSnapshot`, `QueueShuffleResult` e
+  `QueueUnshuffleResult`.
+- Spec `docs/specs/2026-11-01-queue-shuffle.md`.
+
+### Changed
+
+- Crate `0.8.0`; `PROTOCOL_MINOR` = 10.
+- `queueSnapshot` no schema aceita `seed` e `shuffled` opcionais; `queue.get`
+  e `queue.set` continuam compatíveis.
+- Cobertura: 38 métodos e 12 eventos; 68 definições e 130 fixtures.
+- `docs/methods.md`, `docs/versioning.md` e `docs/status.md` descrevem o
+  shuffle com seed e pivot.
+
+### Fixed
+
+- Nada.
+
 ## [1.9.0] - 2026-11-01
 
 ### Added
