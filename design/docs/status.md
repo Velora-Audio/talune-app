@@ -1,23 +1,24 @@
 # Status de Design
 
-Data: 2026-10-31.
+Data: 2026-11-01.
 
 ## Feito
 
 - Tokens v2: estilos de texto, elevação, breakpoints, medidas, z-index e
-  opacidade.
+  opacidade; grupo `size` com 26 medidas, `nowPlayingTint`, `lyricsInactive`,
+  `sizeMicro` e `weightDemi`.
 - Overrides de Windows, macOS, Android e iOS.
-- Kit de UI: fundamentos, tipografia, adaptação, layout desktop, layout
-  mobile, 17 componentes, padrões e decisões.
+- Kit de UI: fundamentos, tipografia, adaptação, layout desktop, layout mobile,
+  20 componentes, padrões, decisões e contrato de port Windows/macOS.
 - Galeria HTML gerada do token canônico.
-- Validação de cor e contraste em Python, com teste unitário.
+- Validação de cor, contraste e overrides em Python.
+- Geradores XAML, Swift e Kotlin disponíveis em `generators/`.
 
 ## Não feito
 
-- Geradores XAML, Swift e Compose.
-- Componentes implementados em código.
+- Componentes implementados em código nos apps.
 - Ícones e logo finais.
-- Fonte display: Geist 700, decisão fechada.
+- Exportação da fonte display com licença de distribuição fechada.
 - Validação de contraste no CI.
 
 ## Pendências
@@ -27,3 +28,5 @@ Data: 2026-10-31.
 - Embarcar Geist e Geist Mono em `assets/fonts` com o OFL.txt.
 - Capturar o app iOS antes de tratar medidas de iOS como contrato.
 - Ligar `generators/preview/build.py --check` ao CI.
+- Fechar contraste de `textMuted` sobre `surface` (4.08, alvo 4.5).
+- Decidir hero da Home, Touch Bar e bandeja no macOS.

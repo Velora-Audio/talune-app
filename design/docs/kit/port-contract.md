@@ -12,7 +12,7 @@ Legenda de estado por tela: `pronto` (especificado), `parcial`
 
 | Aspecto | Windows (canônico) | macOS |
 | --- | --- | --- |
-| Janela | WinUI 3, título nativo, mínima 920 × 600 | SwiftUI, título nativo, mesma mínima |
+| Janela | WinUI 3, título nativo, mínima 960 × 640 | SwiftUI, título nativo, mesma mínima |
 | Rail | 240 / colapsado 72, barra ativa 2 px | mesmo; atalho Home `Shift+Cmd+H` |
 | Top bar | 56, voltar `Backspace` | 56, voltar `Cmd+[` |
 | Player bar | 88, capa 52, SMTC | 88, capa 52, centro de now playing |

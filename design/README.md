@@ -6,9 +6,9 @@ Fonte única de tokens, tipografia, cor, movimento e assets do Talune.
 
 ## Estado
 
-Tokens v2 definidos, kit de UI desktop e mobile escrito, galeria gerada do
-token canônico. Componentes ainda são especificação, não código. Nenhum
-gerador XAML, Swift ou Compose existe.
+Tokens v2 definidos, kit de UI desktop/mobile com 20 componentes e contrato de
+port Windows/macOS. Validador e geradores existem; componentes ainda são
+especificação, não código. UI existe em branches, não na linha principal.
 
 ## Estrutura
 
@@ -45,6 +45,7 @@ Nenhum app declara cor literal.
 - [Componentes](docs/specs/components.md)
 - [Kit de UI](docs/kit/README.md)
 - [Galeria do kit](docs/kit/preview/index.html)
+- [Contrato de port](docs/kit/port-contract.md)
 - [ADR 0001](docs/adr/0001-tokens-source.md)
 
 ## Licença

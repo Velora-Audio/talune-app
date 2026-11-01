@@ -9,28 +9,19 @@ Versão 2. Grupos v1 continuam válidos; o kit adiciona sem remover.
 | Grupo | Conteúdo |
 | --- | --- |
 | `meta` | nome, versão e data |
-| `color` | base, texto, acento, qualidade, overlay, scrim |
-| `type` | famílias, pesos, tamanhos legados e `styles` nomeados |
+| `color` | base, texto, acento, qualidade, overlay, scrim + `nowPlayingTint`, `lyricsInactive` |
+| `type` | famílias, pesos, tamanhos legados e `styles` nomeados + `sizeMicro`, `weightDemi` |
 | `space` | escala de 0 a 64, mais `page` e `gap` |
 | `radius` | 0, 4, 8, 12, 16 e pill |
 | `motion` | durações, cover, tint, backdrop e easings |
 | `elevation` | sombras 0 a 3 |
 | `breakpoints` | compact, medium, expanded, wide |
-| `size` | medidas de layout e alvo |
+| `size` | medidas de layout e alvo + `artistHero`, `collectionHero`, `queueHeader`, `lyricsPanel`, `contextMenu`, `visualizer` |
 | `z` | camadas de empilhamento |
 | `opacity` | estados de opacidade |
 
-## Estilos de texto
-
-`type.styles` substitui o uso direto de `sizeBody` e companhia. Cada estilo
-tem `size`, `lineHeight`, `weight`, `tracking` e os pares `mobileSize` e
-`mobileLineHeight`. Ver [tipografia do kit](kit/typography.md).
-
-## Plataformas
-
-`tokens/platform/{windows,macos,android,ios}.json` traz só o que muda:
-família, altura de controle, anel de foco, mínimo de janela/tela e tab bar.
-Cor, escala, raio e movimento não têm override.
+O port adicionou apenas chaves; nenhum token existente foi renomeado ou
+removido.
 
 ## Regras
 
@@ -45,16 +36,21 @@ Cor, escala, raio e movimento não têm override.
 
 | Plataforma | Destino |
 | --- | --- |
-| Windows | `Design/Tokens.xaml` |
-| Apple | `TaluneDesign/Tokens.swift` |
-| Android | `design/Tokens.kt` |
+| Windows | `generated/Tokens.xaml` |
+| Apple | `generated/Tokens.swift` |
+| Android | `generated/Tokens.kt` |
 | Galeria | `docs/kit/preview/index.html` |
 
-O gerador da galeria está em `generators/preview/build.py` e roda com Python
-sem dependências:
+Gerar e validar:
 
 ```bash
+python generators/validate.py
+python generators/gen_tokens.py
 python generators/preview/build.py
 python generators/preview/build.py --check
 python -m unittest generators/preview/test_tokens.py -v
 ```
+
+`generated/` é ignorado pelo git; o preview é versionado. Overrides por
+plataforma em `tokens/platform/`; override de token inexistente falha a
+validação. Nenhum gerador escreve direto no repo do app.

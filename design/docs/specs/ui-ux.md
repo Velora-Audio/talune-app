@@ -1,9 +1,10 @@
 # UI/UX spec
 
-Última atualização: 2026-10-27. **Estado: planejado. Nenhuma UI existe hoje; o
-único produto é o CLI em `talune-core/docs/specs/cli.md`.** Esta spec guia a
-primeira fase de UI nativa, com engine Windows por IPC e FFI nas demais
-plataformas.
+Última atualização: 2026-11-01. **Estado: UI existe em branches, não na
+linha principal.** O produto na linha principal segue sendo o CLI em
+`talune-core/docs/specs/cli.md`. O mapa de telas do port (Windows WinUI 3
+canônico, macOS SwiftUI) vive em [kit/port-contract](../kit/port-contract.md);
+os componentes, em [kit/components](../kit/components.md).
 
 ## 1. Direção
 
