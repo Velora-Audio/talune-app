@@ -2,7 +2,7 @@
   "meta": {
     "name": "Talune Design Tokens",
     "version": 2,
-    "updated": "2026-10-31"
+    "updated": "2026-11-01"
   },
   "color": {
     "background": "#000000",
@@ -28,7 +28,9 @@
     "overlaySelected": "#FFFFFF26",
     "scrim": "#000000B3",
     "disabledText": "#787887",
-    "disabledSurface": "#242429"
+    "disabledSurface": "#242429",
+    "nowPlayingTint": "#1A1B1E",
+    "lyricsInactive": "#FFFFFF59"
   },
   "type": {
     "displayFont": "Geist",
@@ -142,7 +144,9 @@
         "mobileSize": 14,
         "mobileLineHeight": 20
       }
-    }
+    },
+    "sizeMicro": 10,
+    "weightDemi": 600
   },
   "space": {
     "none": 0,
@@ -209,7 +213,13 @@
     "contentMax": 1440,
     "windowMinWidth": 960,
     "windowMinHeight": 640,
-    "mobileMinWidth": 360
+    "mobileMinWidth": 360,
+    "artistHero": 440,
+    "collectionHero": 480,
+    "queueHeader": 56,
+    "lyricsPanel": 560,
+    "contextMenu": 280,
+    "visualizer": 160
   },
   "z": {
     "content": 0,
