@@ -6,7 +6,12 @@ Fonte única de tokens, tipografia, cor, movimento e assets do Talune.
 
 ## Estado
 
-Tokens iniciais definidos. Nenhum gerador nem componente implementado.
+Tokens v3 definidos, kit de UI desktop/mobile com 33 componentes e contrato de
+port Windows/macOS com telas novas e estados `WIP`. Estudo de UI em
+`docs/reference/tidalfast-blueprint/` informa, não normatiza: o design do
+Talune vence em cor, tipografia e medida; fonte única Geist/Geist Mono.
+Validador e geradores existem; componentes ainda são especificação, não
+código. UI existe em branches, não na linha principal.
 
 ## Estrutura
 
@@ -41,6 +46,9 @@ Nenhum app declara cor literal.
 - [UI/UX](docs/specs/ui-ux.md)
 - [Referência visual](docs/specs/visual-reference.md)
 - [Componentes](docs/specs/components.md)
+- [Kit de UI](docs/kit/README.md)
+- [Galeria do kit](docs/kit/preview/index.html)
+- [Contrato de port](docs/kit/port-contract.md)
 - [ADR 0001](docs/adr/0001-tokens-source.md)
 
 ## Licença

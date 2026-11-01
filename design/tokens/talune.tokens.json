@@ -1,5 +1,9 @@
 {
-  "version": 1,
+  "meta": {
+    "name": "Talune Design Tokens",
+    "version": 3,
+    "updated": "2026-11-01"
+  },
   "color": {
     "background": "#000000",
     "surface": "#18181B",
@@ -18,12 +22,22 @@
     "qualityLossless": "#33FFEE",
     "qualityHiRes": "#F59E0B",
     "qualityMaster": "#FFD432",
-    "qualityLow": "#787887"
+    "qualityLow": "#787887",
+    "overlayHover": "#FFFFFF0F",
+    "overlayPressed": "#FFFFFF1F",
+    "overlaySelected": "#FFFFFF26",
+    "scrim": "#000000B3",
+    "disabledText": "#787887",
+    "disabledSurface": "#242429",
+    "nowPlayingTint": "#1A1B1E",
+    "lyricsInactive": "#FFFFFF59"
   },
   "type": {
-    "displayFont": "Nationale",
-    "bodyFont": "Nationale",
-    "fallback": "Inter, Segoe UI Variable, SF Pro Text, Roboto",
+    "displayFont": "Geist",
+    "bodyFont": "Geist",
+    "monoFont": "Geist Mono",
+    "monoFallback": "Geist Mono",
+    "fallback": "Geist",
     "sizeDisplay": 48,
     "sizeTitle": 32,
     "sizeHeading": 24,
@@ -31,12 +45,112 @@
     "sizeCaption": 12,
     "weightRegular": 400,
     "weightMedium": 500,
+    "weightSemibold": 600,
     "weightBold": 700,
     "trackingLabel": "0.12em",
     "lineHeightBody": 1.4,
-    "lineHeightDisplay": 1.1
+    "lineHeightDisplay": 1.1,
+    "styles": {
+      "display": {
+        "size": 48,
+        "lineHeight": 52,
+        "weight": 700,
+        "tracking": -0.02,
+        "mobileSize": 32,
+        "mobileLineHeight": 36
+      },
+      "title": {
+        "size": 32,
+        "lineHeight": 40,
+        "weight": 700,
+        "tracking": -0.02,
+        "mobileSize": 24,
+        "mobileLineHeight": 32
+      },
+      "heading": {
+        "size": 24,
+        "lineHeight": 32,
+        "weight": 600,
+        "tracking": -0.01,
+        "mobileSize": 20,
+        "mobileLineHeight": 28
+      },
+      "subheading": {
+        "size": 20,
+        "lineHeight": 28,
+        "weight": 500,
+        "tracking": -0.01,
+        "mobileSize": 18,
+        "mobileLineHeight": 24
+      },
+      "body": {
+        "size": 16,
+        "lineHeight": 24,
+        "weight": 400,
+        "tracking": 0,
+        "mobileSize": 16,
+        "mobileLineHeight": 24
+      },
+      "bodySmall": {
+        "size": 14,
+        "lineHeight": 20,
+        "weight": 400,
+        "tracking": 0,
+        "mobileSize": 14,
+        "mobileLineHeight": 20
+      },
+      "caption": {
+        "size": 12,
+        "lineHeight": 16,
+        "weight": 400,
+        "tracking": 0,
+        "mobileSize": 12,
+        "mobileLineHeight": 16
+      },
+      "label": {
+        "size": 12,
+        "lineHeight": 16,
+        "weight": 500,
+        "tracking": 0.12,
+        "case": "upper",
+        "mobileSize": 11,
+        "mobileLineHeight": 16
+      },
+      "badge": {
+        "size": 10,
+        "lineHeight": 14,
+        "weight": 700,
+        "tracking": 0.08,
+        "case": "upper",
+        "mobileSize": 10,
+        "mobileLineHeight": 14
+      },
+      "eyebrow": {
+        "size": 10,
+        "lineHeight": 16,
+        "weight": 500,
+        "tracking": 0.12,
+        "case": "upper",
+        "mobileSize": 10,
+        "mobileLineHeight": 16
+      },
+      "numeric": {
+        "family": "mono",
+        "size": 14,
+        "lineHeight": 20,
+        "weight": 500,
+        "tracking": 0,
+        "tabular": true,
+        "mobileSize": 14,
+        "mobileLineHeight": 20
+      }
+    },
+    "sizeMicro": 10,
+    "weightDemi": 600
   },
   "space": {
+    "none": 0,
+    "xxs": 2,
     "xs": 4,
     "sm": 8,
     "md": 12,
@@ -44,14 +158,17 @@
     "xl": 24,
     "xxl": 32,
     "xxxl": 48,
+    "4xl": 64,
     "page": 20,
     "gap": 40
   },
   "radius": {
+    "none": 0,
     "art": 4,
     "sm": 4,
     "md": 8,
     "lg": 12,
+    "xl": 16,
     "pill": 999
   },
   "motion": {
@@ -63,5 +180,65 @@
     "backdrop": 800,
     "easingStandard": "cubic-bezier(0.2, 0, 0, 1)",
     "easingExit": "cubic-bezier(0.4, 0, 1, 1)"
+  },
+  "elevation": {
+    "0": "none",
+    "1": "0 1px 2px rgba(0, 0, 0, 0.4)",
+    "2": "0 4px 12px rgba(0, 0, 0, 0.45)",
+    "3": "0 13px 20px rgba(0, 0, 0, 0.3)"
+  },
+  "breakpoints": {
+    "compactMax": 599,
+    "mediumMin": 600,
+    "expandedMin": 1024,
+    "wideMin": 1440
+  },
+  "size": {
+    "rail": 240,
+    "railCollapsed": 72,
+    "topBar": 56,
+    "playerBar": 88,
+    "queuePanel": 360,
+    "trackRow": 48,
+    "coverRow": 40,
+    "coverPlayer": 52,
+    "tabBar": 56,
+    "miniPlayer": 64,
+    "listRowMobile": 64,
+    "pagePadding": 20,
+    "sectionGap": 40,
+    "controlHeightDesktop": 32,
+    "controlHeightMobile": 48,
+    "focusRing": 3,
+    "contentMax": 1440,
+    "windowMinWidth": 960,
+    "windowMinHeight": 640,
+    "mobileMinWidth": 360,
+    "artistHero": 440,
+    "collectionHero": 480,
+    "queueHeader": 56,
+    "sidebarRow": 40,
+    "compactCard": 72,
+    "exploreChip": 46,
+    "playerAction": 32,
+    "nowPlayingCover": 572,
+    "lyricsPanel": 560,
+    "contextMenu": 280,
+    "visualizer": 160
+  },
+  "z": {
+    "content": 0,
+    "sticky": 10,
+    "overlay": 100,
+    "sheet": 200,
+    "dialog": 300,
+    "toast": 400
+  },
+  "opacity": {
+    "disabled": 0.4,
+    "muted": 0.6,
+    "scrim": 0.7,
+    "hover": 0.06,
+    "pressed": 0.12
   }
 }

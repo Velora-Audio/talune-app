@@ -1,14 +1,29 @@
 # Skills de Design
 
+## Processo
+
+Vêm do plugin `superpowers` e não ficam em `.agents/skills` nem no
+`skills-lock.json`.
+
+| Skill | Quando usar |
+| --- | --- |
+| `brainstorming` | antes de componente ou token novo |
+| `writing-plans` | plano de implementação |
+| `test-driven-development` | teste antes do código |
+| `requesting-code-review` | review antes de merge |
+| `receiving-code-review` | resposta a feedback |
+| `verification-before-completion` | prova antes de declarar pronto |
+| `using-git-worktrees` | trabalho isolado em branch |
+| `finishing-a-development-branch` | integração, PR ou descarte |
+
+## Stack local
+
 | Skill | Quando usar |
 | --- | --- |
 | `design-systems` | tokens, tema e componentes |
 | `ui-design` | layout, hierarquia e tipografia |
 | `ux-design` | fluxo, estados e copy |
 | `clean-code` | nomes e estrutura de token |
-| `spec-driven-development` | spec antes de componente |
 | `testing` | validação de contraste e token |
-| `documentation-and-adrs` | decisão de design |
-| `git-workflow-and-versioning` | release de token |
 | `security-best-practices` | asset e licença |
 | `ci-cd-best-practices` | validação de tokens |

@@ -19,18 +19,6 @@
       "skillPath": "design-systems/SKILL.md",
       "computedHash": "abd5a3ffbc5c1edb0efeca51a12fea207ed7ef0bd4bda6019a70cccaf8ee23e0"
     },
-    "documentation-and-adrs": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/documentation-and-adrs/SKILL.md",
-      "computedHash": "f1bd038e74194364c1dcdb3dd0a72194ffd3ca9d3a103c125ca1a62e801a0cc4"
-    },
-    "git-workflow-and-versioning": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/git-workflow-and-versioning/SKILL.md",
-      "computedHash": "e8e0d1cc98c0a6b81d2979442ae92addae32cd5194fb5c4eac4ac5228b408770"
-    },
     "github-actions-efficiency": {
       "source": "github/awesome-copilot",
       "sourceType": "github",
@@ -42,12 +30,6 @@
       "sourceType": "github",
       "skillPath": "security-best-practices/SKILL.md",
       "computedHash": "4c71d35633e56ecfb469471ac8582a6e3ed627cc690e073e33d0829d38f96fa4"
-    },
-    "spec-driven-development": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/spec-driven-development/SKILL.md",
-      "computedHash": "90a53ee823e49fd1518a01e6cf64968d4848bce3fc0b0115b1c19b7e5a87a5ca"
     },
     "testing": {
       "source": "Mindrally/skills",

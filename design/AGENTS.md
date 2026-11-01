@@ -29,10 +29,27 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 
 ## Skills
 
-`.agents/skills`: `design-systems`, `ui-design`, `ux-design`,
-`clean-code`, `spec-driven-development`, `testing`,
-`documentation-and-adrs`, `git-workflow-and-versioning`,
-`security-best-practices`.
+Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
+`test-driven-development`, `requesting-code-review`, `receiving-code-review`,
+`verification-before-completion`, `using-git-worktrees`,
+`finishing-a-development-branch`).
+
+Stack local (`.agents/skills`): `design-systems`, `ui-design`, `ux-design`,
+`clean-code`, `testing`, `security-best-practices`, `ci-cd-best-practices`.
+
+## Paridade entre clientes
+
+Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/macos`
+e `talune-android` ↔ `talune-apple/ios`.
+
+- Token novo ou alterado vale para os quatro clientes e é regenerado para XAML,
+  Swift e Compose no mesmo commit.
+- Componente e layout não moram aqui: só token, asset e regra de uso.
+- Contraste e movimento são verificados nos quatro clientes.
+- A implementação de cada plataforma é nativa; o token garante a mesma
+  experiência, não a mesma árvore de componentes.
+- Asset que só existe em uma plataforma é registrado na spec com a licença e o
+  motivo.
 
 ## Condições de parada
 

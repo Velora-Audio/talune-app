@@ -31,9 +31,9 @@ Regra: ciano ocupa menos de 5% da tela. Play, seleção e foco usam branco.
 
 ## 3. Tipografia
 
-- TIDAL usa Nationale (400–900) e Square Sans Text como alternativa. Ambas
-  proprietárias; não embutir sem licença.
-- Fallback do Talune: Inter, com números tabulares.
+- TIDAL usa fontes proprietárias; não embutir sem licença.
+- Fonte do Talune: Geist para texto e Geist Mono para números, com números
+  tabulares.
 - Escala: 12/14/16/20/24/32/48; line-height 16/20/24/28/36/40/60.
 - Labels 10–12, uppercase, tracking `0.12em`.
 - Título de página 32–48, tracking negativo; corpo 14–16.
@@ -112,7 +112,7 @@ Respeitar `prefers-reduced-motion`.
 ## 7. O que não copiar
 
 - Código, assets, fontes e layout de terceiros.
-- Fonte Nationale/Square Sans, logo, wordmark e assets TIDAL.
+- Fonte proprietária da TIDAL, logo, wordmark e assets TIDAL.
 - Layout pixel-perfect do app oficial.
 - Runtimes híbridos e injeção de estilo.
 - Mica, Acrylic e azul do sistema como identidade.
@@ -121,7 +121,6 @@ Respeitar `prefers-reduced-motion`.
 
 ## 8. Decisões abertas
 
-1. Licenciar Nationale ou usar Inter.
-2. Confirmar contraste de `muted` sobre `surface`.
-3. Definir se a Home usa hero editorial ou fileiras densas.
-4. Medir o ciano em tela cheia para manter abaixo de 5%.
+1. Confirmar contraste de `muted` sobre `surface`.
+2. Definir se a Home usa hero editorial ou fileiras densas.
+3. Medir o ciano em tela cheia para manter abaixo de 5%.

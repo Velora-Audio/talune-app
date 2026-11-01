@@ -1,9 +1,10 @@
 # UI/UX spec
 
-Última atualização: 2026-10-27. **Estado: planejado. Nenhuma UI existe hoje; o
-único produto é o CLI em `talune-core/docs/specs/cli.md`.** Esta spec guia a
-primeira fase de UI nativa, com engine Windows por IPC e FFI nas demais
-plataformas.
+Última atualização: 2026-11-01. **Estado: UI existe em branches, não na
+linha principal.** O produto na linha principal segue sendo o CLI em
+`talune-core/docs/specs/cli.md`. O mapa de telas do port (Windows WinUI 3
+canônico, macOS SwiftUI) vive em [kit/port-contract](../kit/port-contract.md);
+os componentes, em [kit/components](../kit/components.md).
 
 ## 1. Direção
 
@@ -14,7 +15,10 @@ tipografia forte.
 - Capa e faixa como herói.
 - Tipografia, preto e ciano como estado e qualidade.
 
-Regra: seguir os guidelines do TIDAL, não copiar a interface de outro app.
+Regra: design do Talune vence referências de terceiros em cor,
+tipografia e medida. Estudo de UI em
+`docs/reference/tidalfast-blueprint/` informa, não normatiza. Fonte
+única: Geist e Geist Mono; nenhuma outra família.
 
 ## 2. Princípios
 
@@ -27,7 +31,9 @@ Regra: seguir os guidelines do TIDAL, não copiar a interface de outro app.
 
 ## 3. Tokens
 
-Fonte canônica: [`tokens/talune.tokens.json`](../../tokens/talune.tokens.json).
+Fonte canônica: [`tokens/talune.tokens.json`](../../tokens/talune.tokens.json)
+(v3, com `size.sidebarRow`, `size.compactCard`, `size.exploreChip`,
+`size.playerAction` e `size.nowPlayingCover`).
 Nenhuma tela declara valor literal.
 
 ### Cor
@@ -38,8 +44,7 @@ e em [color](../color.md).
 
 ### Tipografia
 
-- Nationale é proprietária; usar somente com licença.
-- Fallback: Inter, com números tabulares.
+- Fonte do Talune: Geist e Geist Mono; nenhuma outra família.
 - Escala: 12/14/16/20/24/32/48; line-height 16/20/24/28/36/40/60.
 - Label: 10–12, uppercase, tracking 0.12em.
 
@@ -53,11 +58,13 @@ Escala 4/8/12/16/24/32/48/64. Grade: rail 240, top bar 56, player 88, fila
 | Tela | Conteúdo | Fonte de dados |
 | --- | --- | --- |
 | Login | botão “Entrar com TIDAL”; abre navegador, retorno automático | `Auth::login` |
-| Home | header com busca, fileiras de álbuns | v1/v2 catálogo |
+| Home | header com busca, abas Para você/Seleções dos Editores (`WIP`)/Uploads (`WIP`), fileiras de álbuns | v1/v2 catálogo |
+| Explore | Em destaque, Gêneros, Humores, Décadas, New/Top/Vídeos; página de dados (`WIP` sem backend) | shelves |
 | Busca | campo no topo, resultados em lista | `search` |
+| Biblioteca | 10 abas (Mixes, Playlists, Álbuns, Faixas, Vídeos, Perfis, Compras, Salvar, Baixados, Uploads); Compras/Salvar/Baixados/Uploads `WIP` | coleções |
 | Álbum | capa à esquerda, faixas à direita, “Tocar tudo” | `albums/{id}` |
-| Now Playing | capa, metadados, badge de qualidade, progresso, transporte | `playbackinfo` + motor |
-| Fila | painel lateral, reordenar, “Tocar agora” | fila do motor |
+| Now Playing | capa, metadados, badge de qualidade, progresso, transporte; 3 abas Letras/Créditos/Fila; letras e créditos `WIP` | `playbackinfo` + motor |
+| Fila | painel lateral, reordenar, “Tocar agora”; abas Fila/Recentes | fila do motor |
 | Ajustes | dispositivo de saída, qualidade, modo, Last.fm | `devices`, config |
 
 ## 5. Componentes
