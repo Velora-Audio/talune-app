@@ -2,9 +2,5 @@
   "type": "response",
   "id": 1,
   "method": "previous",
-  "error": {
-    "code": "unsupported_method",
-    "message": "método não suportado",
-    "retryable": false
-  }
+  "result": {}
 }

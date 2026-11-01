@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 3,
+  "method": "auth.complete",
+  "result": {
+    "logged_in": true,
+    "tier": "LOSSLESS",
+    "country": "BR"
+  }
+}

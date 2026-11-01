@@ -7,6 +7,159 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-11-01
+
+### Added
+
+- Métodos `queue.shuffle { seed?, pivot? }` e `queue.unshuffle {}`, com
+  resultado `{ tracks, index, seed, shuffled }`, fixtures de request e
+  response.
+- Payloads `QueueShuffleParams`, `QueueSnapshot`, `QueueShuffleResult` e
+  `QueueUnshuffleResult`.
+- Spec `docs/specs/2026-11-01-queue-shuffle.md`.
+
+### Changed
+
+- Crate `0.8.0`; `PROTOCOL_MINOR` = 10.
+- `queueSnapshot` no schema aceita `seed` e `shuffled` opcionais; `queue.get`
+  e `queue.set` continuam compatíveis.
+- Cobertura: 38 métodos e 12 eventos; 68 definições e 130 fixtures.
+- `docs/methods.md`, `docs/versioning.md` e `docs/status.md` descrevem o
+  shuffle com seed e pivot.
+
+### Fixed
+
+- Nada.
+
+## [1.9.0] - 2026-11-01
+
+### Added
+
+- `search` aceita `scope` (`catalog` ou `library`), `types`, `sort`,
+  `reverse` e `filters` opcionais, mantendo `query` e `limit`.
+- Payloads `SearchParams` e `SearchFilters`; módulos `search_scopes`,
+  `search_types`, `search_sorts` e `search_limits`.
+- Fixtures de request e response para busca de catálogo e de biblioteca.
+- Spec `docs/specs/2026-11-01-search-scope-filters.md`.
+
+### Changed
+
+- Crate `0.7.0`; `PROTOCOL_MINOR` = 9.
+- `searchResults` no schema descreve `top`, `tracks`, `albums`, `artists`,
+  `playlists` e `total_*`; `query`, `total` e `sections` continuam opcionais
+  para os fixtures v1.6.
+- `docs/methods.md`, `docs/status.md` e `docs/versioning.md` descrevem escopo,
+  filtros e degradação do catálogo.
+
+### Fixed
+
+- Nada.
+
+## [1.8.0] - 2026-11-01
+
+### Added
+
+- Método `library.query` com params `kind`, `limit`, `offset` e `sort`, e
+  resultado `items` (`CatalogItem`) mais `total`, com fixtures de request e
+  response.
+- Payloads `LibraryQueryParams` e `LibraryQueryResult`; módulos
+  `library_limits`, `library_kinds` e `library_sorts`.
+- `playback.state` aceita `position_ms` e `duration_ms` opcionais.
+- `FakeDaemon` responde `library.query` com paginação e recusa `kind`
+  desconhecido.
+- Spec `docs/specs/2026-11-01-library-query.md`.
+
+### Changed
+
+- Crate `0.6.0`; `PROTOCOL_MINOR` = 8.
+- Cobertura: 36 métodos e 12 eventos.
+- Fixture de response de `previous` passa a documentar sucesso.
+- `docs/methods.md`, `docs/versioning.md` e `docs/status.md` descrevem a
+  listagem da biblioteca e o estado de playback com posição.
+
+## [1.7.0] - 2026-11-01
+
+### Added
+
+- Capability `auth.external` no hello.
+- `auth.login` aceita `flow: "external"`: `AuthChallenge` com `user_code: ""`,
+  `verification_uri` igual à URL de autorização PKCE S256, `interval: 0` e
+  `expires_in: 300`.
+- Método `auth.complete { login_id, callback_url }`, com resposta `AuthState` e
+  fixtures de request e response.
+- Payload `AuthCompleteParams`; módulo `auth_flows` ganha `EXTERNAL`.
+- `FakeDaemon` com login external, conclusão, `code` repetido, `login_id`
+  desconhecido, callback vazio e negado.
+- Fixtures de compatibilidade v1.6 em `fixtures/compat/v1_6/`.
+- `docs/specs/2026-11-01-auth-external.md`, com fluxo, segurança, diferença
+  device × external, responsabilidades por cliente e decisões em aberto.
+
+### Changed
+
+- Crate `0.5.0`; `PROTOCOL_MINOR` = 7.
+- Cobertura: 35 métodos e 12 eventos.
+- `schema/v1/message.schema.json`: `authChallenge.user_code` passa a aceitar
+  string vazia (só o external usa); `authCompleteParams` exige `login_id` e
+  `callback_url`.
+- `docs/methods.md`, `docs/versioning.md` e `docs/status.md` descrevem o login
+  externo.
+
+### Deprecated
+
+- Nada. Device continua válido para catálogo e TV.
+
+## [1.6.0] - 2026-10-31
+
+### Added
+
+- Métodos aditivos `catalog.home`, `catalog.artist`, `catalog.album`,
+  `catalog.playlist` e `catalog.more`, com fixtures de request e response.
+- Capabilities `catalog.browse` e `catalog.guest` no hello; `catalog.guest`
+  declara que catálogo e busca funcionam sem sessão.
+- Payloads `CatalogPage`, `CatalogSection`, `CatalogItem`, `ImageTemplate` e
+  params dos cinco métodos; módulos `catalog_limits`, `item_types`,
+  `section_kinds`, `section_layouts` e `audiences`.
+- `search` aceita o campo opcional `sections` no resultado.
+- Imagem por `image_id` opaco e `ImageTemplate`; o schema recusa template com
+  query, fragmento ou usuário e `image_id` com URL.
+- `FakeDaemon` com os cinco métodos de catálogo, home `guest` e `user`, seção
+  pessoal sinalizada, `unauthorized` em playlist pessoal e cursor.
+- Fixtures de erro de catálogo (`unauthorized`, cursor inválido, `rate_limited`)
+  e de compatibilidade v1.5 em `fixtures/compat/v1_5/`.
+- `docs/specs/2026-10-31-catalog-browse.md`, com evidências, paridade IPC/FFI,
+  decisões em aberto e o que core, engine e app implementam.
+
+### Changed
+
+- Crate `0.4.0`; `PROTOCOL_MINOR` = 6.
+- Cobertura: 34 métodos e 12 eventos.
+- `docs/methods.md`, `docs/versioning.md`, `docs/errors.md` e `docs/status.md`
+  descrevem o catálogo.
+
+## [1.5.0] - 2026-10-31
+
+### Added
+
+- Métodos aditivos `auth.login` (device flow, `flow` opcional) e `auth.logout`,
+  com fixtures de request e response.
+- Evento `auth.changed` (`pending`, `logged_in`, `logged_out`, `failed`), com
+  fixtures por estado.
+- Capabilities `auth` e `auth.device` no hello.
+- `AuthState.pending` opcional.
+- Payloads `AuthChallenge`, `AuthChanged` e `AuthLoginParams`; módulos
+  `auth_flows`, `auth_states` e `auth_failures`.
+- `FakeDaemon` com `auth.status`, `auth.login`, `auth.logout`,
+  `complete_login` e `fail_login`.
+- Fixtures de compatibilidade v1.4 em `fixtures/compat/v1_4/`.
+- `docs/specs/2026-10-31-auth-device-flow.md`.
+
+### Changed
+
+- `docs/architecture.md`, `transport-ipc.md` e `transport-ffi.md`: macOS usa FFI
+  com o core embutido; Unix socket vale só para Linux.
+- Crate `0.3.0`; `PROTOCOL_MINOR` = 5.
+- Cobertura: 29 métodos e 12 eventos.
+
 ## [1.4.0] - 2026-10-31
 
 ### Added

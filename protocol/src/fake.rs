@@ -1,17 +1,33 @@
 use serde_json::{json, Value};
 
-use crate::payloads::{AudioFormat, DeviceInfo, FinishedTrack, StatusSnapshot};
-use crate::{
-    capabilities, error_codes, events, methods, playback_states, repeat_modes, Event, Hello,
-    Message, Peer, ProtocolError, Request, Response,
+use crate::payloads::{
+    AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
+    CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
+    LibraryQueryParams, LibraryQueryResult, Quality, QueueShuffleResult, QueueUnshuffleResult,
+    StatusSnapshot,
 };
+use crate::{
+    auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
+    methods, playback_states, repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request,
+    Response,
+};
+
+mod catalog;
+
+use catalog::PlaylistLookup;
 
 pub struct FakeDaemon {
     status: StatusSnapshot,
     queue: Vec<i64>,
+    original: Vec<i64>,
     index: usize,
+    seed: Option<u32>,
+    next_seed: u32,
     next_seq: u64,
     last_seq: u64,
+    logged_in: bool,
+    pending_login: Option<AuthChallenge>,
+    logins_started: u32,
 }
 
 impl Default for FakeDaemon {
@@ -44,9 +60,15 @@ impl FakeDaemon {
                 seq: None,
             },
             queue: Vec::new(),
+            original: Vec::new(),
             index: 0,
+            seed: None,
+            next_seed: 1,
             next_seq: 1,
             last_seq: 0,
+            logged_in: false,
+            pending_login: None,
+            logins_started: 0,
         }
     }
 
@@ -94,6 +116,8 @@ impl FakeDaemon {
             }
             methods::QUEUE_GET => vec![ok(&method, id, self.queue_value())],
             methods::QUEUE_SET => self.queue_set(&method, id, request.params),
+            methods::QUEUE_SHUFFLE => self.queue_shuffle(&method, id, request.params),
+            methods::QUEUE_UNSHUFFLE => self.queue_unshuffle(&method, id),
             methods::DEVICES_LIST => vec![ok(
                 &method,
                 id,
@@ -115,6 +139,16 @@ impl FakeDaemon {
                     "newest": null
                 }),
             )],
+            methods::AUTH_STATUS => vec![ok(&method, id, to_value(&self.auth_state()))],
+            methods::AUTH_LOGIN => self.auth_login(id, request.params),
+            methods::AUTH_COMPLETE => self.auth_complete(id, request.params),
+            methods::AUTH_LOGOUT => self.auth_logout(id),
+            methods::LIBRARY_QUERY => self.library_query(id, request.params),
+            methods::CATALOG_HOME => self.catalog_home(id, request.params),
+            methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
+                self.catalog_detail(&method, id, request.params)
+            }
+            methods::CATALOG_MORE => self.catalog_more(id, request.params),
             _ => vec![error(
                 &method,
                 id,
@@ -122,6 +156,256 @@ impl FakeDaemon {
                 "método não suportado",
             )],
         }
+    }
+
+    pub fn complete_login(&mut self) -> Vec<Message> {
+        if self.pending_login.take().is_none() {
+            return Vec::new();
+        }
+        self.logged_in = true;
+        let auth = self.auth_state();
+        vec![self.auth_event(auth_states::LOGGED_IN, None, None, Some(auth))]
+    }
+
+    pub fn fail_login(&mut self, reason: &str) -> Vec<Message> {
+        let Some(challenge) = self.pending_login.take() else {
+            return Vec::new();
+        };
+        vec![self.auth_event(
+            auth_states::FAILED,
+            Some(challenge.login_id),
+            Some(reason.to_owned()),
+            None,
+        )]
+    }
+
+    fn auth_state(&self) -> AuthState {
+        AuthState {
+            logged_in: self.logged_in,
+            tier: self.logged_in.then_some(Quality::Lossless),
+            expires_at: None,
+            country: self.logged_in.then(|| "BR".to_owned()),
+            pending: self.pending_login.is_some().then_some(true),
+        }
+    }
+
+    fn auth_login(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let params: AuthLoginParams = serde_json::from_value(params).unwrap_or_default();
+        let challenge = match params.flow() {
+            auth_flows::DEVICE => AuthChallenge {
+                login_id: String::new(),
+                flow: auth_flows::DEVICE.into(),
+                user_code: "ABCDE".into(),
+                verification_uri: "https://link.example/device".into(),
+                verification_uri_complete: Some("https://link.example/device/ABCDE".into()),
+                expires_in: 300,
+                interval: 5,
+            },
+            auth_flows::EXTERNAL => AuthChallenge {
+                login_id: String::new(),
+                flow: auth_flows::EXTERNAL.into(),
+                user_code: String::new(),
+                verification_uri: "https://login.example/authorize?response_type=code&client_id=fixture-client&redirect_uri=https%3A%2F%2F127.0.0.1%3A8788%2Fcallback&code_challenge_method=S256&code_challenge=fixture-challenge&state=fixture-state".into(),
+                verification_uri_complete: None,
+                expires_in: 300,
+                interval: 0,
+            },
+            _ => {
+                return vec![error(
+                    methods::AUTH_LOGIN,
+                    id,
+                    error_codes::UNSUPPORTED_CAPABILITY,
+                    "fluxo não suportado",
+                )];
+            }
+        };
+        if let Some(challenge) = &self.pending_login {
+            return vec![ok(methods::AUTH_LOGIN, id, to_value(challenge))];
+        }
+        self.logins_started += 1;
+        let challenge = AuthChallenge {
+            login_id: format!("login-{:04}", self.logins_started),
+            ..challenge
+        };
+        let response = ok(methods::AUTH_LOGIN, id, to_value(&challenge));
+        let login_id = challenge.login_id.clone();
+        self.pending_login = Some(challenge);
+        let event = self.auth_event(auth_states::PENDING, Some(login_id), None, None);
+        vec![response, event]
+    }
+
+    fn auth_complete(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<AuthCompleteParams>(params) else {
+            return vec![invalid_params(methods::AUTH_COMPLETE, id)];
+        };
+        if params.login_id.is_empty() || params.callback_url.trim().is_empty() {
+            return vec![invalid_params(methods::AUTH_COMPLETE, id)];
+        }
+        let matches = self
+            .pending_login
+            .as_ref()
+            .is_some_and(|challenge| challenge.login_id == params.login_id);
+        if !matches {
+            return vec![error(
+                methods::AUTH_COMPLETE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "login pendente não encontrado",
+            )];
+        }
+        if params.callback_url.contains("error=") {
+            self.pending_login = None;
+            return vec![
+                error(
+                    methods::AUTH_COMPLETE,
+                    id,
+                    error_codes::INTERNAL,
+                    "autorização negada",
+                ),
+                self.auth_event(
+                    auth_states::FAILED,
+                    Some(params.login_id),
+                    Some("denied".into()),
+                    None,
+                ),
+            ];
+        }
+        if !params.callback_url.contains("code=") {
+            return vec![error(
+                methods::AUTH_COMPLETE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "URL sem code",
+            )];
+        }
+        self.pending_login = None;
+        self.logged_in = true;
+        let auth = self.auth_state();
+        vec![
+            ok(methods::AUTH_COMPLETE, id, to_value(&auth)),
+            self.auth_event(auth_states::LOGGED_IN, None, None, Some(auth)),
+        ]
+    }
+
+    fn auth_logout(&mut self, id: u64) -> Vec<Message> {
+        let changed = self.logged_in || self.pending_login.is_some();
+        self.logged_in = false;
+        self.pending_login = None;
+        let mut messages = vec![ok(methods::AUTH_LOGOUT, id, json!({}))];
+        if changed {
+            let auth = self.auth_state();
+            messages.push(self.auth_event(auth_states::LOGGED_OUT, None, None, Some(auth)));
+        }
+        messages
+    }
+
+    fn library_query(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<LibraryQueryParams>(params) else {
+            return vec![invalid_params(methods::LIBRARY_QUERY, id)];
+        };
+        if params.kind.is_empty()
+            || params.limit == Some(0)
+            || params
+                .limit
+                .is_some_and(|limit| limit > library_limits::MAX)
+        {
+            return vec![invalid_params(methods::LIBRARY_QUERY, id)];
+        }
+        let Some(mut items) = catalog::library(&params.kind, params.sort()) else {
+            return vec![invalid_params(methods::LIBRARY_QUERY, id)];
+        };
+        let total = items.len() as u64;
+        let offset = params.offset() as usize;
+        items = items
+            .into_iter()
+            .skip(offset)
+            .take(params.limit() as usize)
+            .collect();
+        vec![ok(
+            methods::LIBRARY_QUERY,
+            id,
+            to_value(&LibraryQueryResult { items, total }),
+        )]
+    }
+
+    fn catalog_home(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            CatalogHomeParams::default()
+        } else {
+            match serde_json::from_value(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::CATALOG_HOME, id)],
+            }
+        };
+        if !valid_limit(params.limit) {
+            return vec![invalid_params(methods::CATALOG_HOME, id)];
+        }
+        let page = catalog::home(self.logged_in, params.seed.as_deref());
+        vec![ok(methods::CATALOG_HOME, id, to_value(&page))]
+    }
+
+    fn catalog_detail(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogDetailParams>(params) else {
+            return vec![invalid_params(method, id)];
+        };
+        if params.id.is_empty() || !valid_limit(params.limit) {
+            return vec![invalid_params(method, id)];
+        }
+        let page = match method {
+            methods::CATALOG_ARTIST => catalog::artist_page(self.logged_in, &params.id),
+            methods::CATALOG_ALBUM => catalog::album_page(self.logged_in, &params.id),
+            _ => match catalog::playlist_page(self.logged_in, &params.id) {
+                PlaylistLookup::Found(page) => Some(*page),
+                PlaylistLookup::NeedsSession => return vec![session_required(method, id)],
+                PlaylistLookup::Missing => None,
+            },
+        };
+        match page {
+            Some(page) => vec![ok(method, id, to_value(&page))],
+            None => vec![error(
+                method,
+                id,
+                error_codes::NOT_FOUND,
+                "entidade inexistente",
+            )],
+        }
+    }
+
+    fn catalog_more(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogMoreParams>(params) else {
+            return vec![invalid_params(methods::CATALOG_MORE, id)];
+        };
+        if params.cursor.is_empty()
+            || params.cursor.len() > catalog_limits::MAX_CURSOR_LEN
+            || !valid_limit(params.limit)
+        {
+            return vec![invalid_params(methods::CATALOG_MORE, id)];
+        }
+        match catalog::more(self.logged_in, &params.cursor) {
+            Some(page) => vec![ok(methods::CATALOG_MORE, id, to_value(&page))],
+            None => vec![error(
+                methods::CATALOG_MORE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "cursor inválido",
+            )],
+        }
+    }
+
+    fn auth_event(
+        &mut self,
+        state: &str,
+        login_id: Option<String>,
+        reason: Option<String>,
+        auth: Option<AuthState>,
+    ) -> Message {
+        let changed = AuthChanged {
+            state: state.to_owned(),
+            login_id,
+            reason,
+            auth,
+        };
+        self.event(events::AUTH_CHANGED, to_value(&changed))
     }
 
     fn play(&mut self, id: u64, params: Value) -> Vec<Message> {
@@ -142,7 +426,9 @@ impl FakeDaemon {
             )];
         }
         self.queue = tracks;
+        self.original = self.queue.clone();
         self.index = 0;
+        self.seed = None;
         self.status.status = playback_states::PLAYING.into();
         self.status.track_id = self.queue.first().copied();
         self.status.position_ms = 0;
@@ -175,10 +461,88 @@ impl FakeDaemon {
             )];
         }
         self.queue = tracks;
+        self.original = self.queue.clone();
         self.index = index as usize;
+        self.seed = None;
         self.status.index = self.index;
         self.status.track_id = self.queue.get(self.index).copied();
         vec![ok(method, id, json!({}))]
+    }
+
+    fn queue_shuffle(&mut self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let seed = match params.get("seed") {
+            Some(value) => match value.as_u64().and_then(|value| u32::try_from(value).ok()) {
+                Some(seed) => seed,
+                None => {
+                    return vec![error(
+                        method,
+                        id,
+                        error_codes::INVALID_REQUEST,
+                        "seed inválido",
+                    )]
+                }
+            },
+            None => {
+                let seed = self.next_seed;
+                self.next_seed = self.next_seed.wrapping_add(1);
+                seed
+            }
+        };
+        let pivot = params
+            .get("pivot")
+            .and_then(Value::as_i64)
+            .or_else(|| self.queue.get(self.index).copied())
+            .or_else(|| self.queue.first().copied());
+        if self.seed.is_none() {
+            self.original = self.queue.clone();
+        }
+        let base = self.original.clone();
+        let pivot_index = pivot
+            .and_then(|pivot| base.iter().position(|track| *track == pivot))
+            .unwrap_or(0);
+        let mut head = Vec::new();
+        let mut rest = Vec::new();
+        for (index, track) in base.iter().enumerate() {
+            if index == pivot_index {
+                head.push(*track);
+            } else {
+                rest.push(*track);
+            }
+        }
+        if !rest.is_empty() {
+            let offset = seed as usize % rest.len();
+            rest.rotate_left(offset);
+        }
+        let mut tracks = head;
+        tracks.extend(rest);
+        self.queue = tracks;
+        self.original = base;
+        self.index = 0;
+        self.seed = Some(seed);
+        self.status.index = 0;
+        self.status.track_id = self.queue.first().copied();
+        let result = QueueShuffleResult {
+            tracks: self.queue.clone(),
+            index: 0,
+            seed,
+            shuffled: true,
+        };
+        vec![ok(method, id, to_value(&result))]
+    }
+
+    fn queue_unshuffle(&mut self, method: &str, id: u64) -> Vec<Message> {
+        self.queue = self.original.clone();
+        self.index = 0;
+        self.seed = None;
+        self.status.index = 0;
+        self.status.track_id = self.queue.first().copied();
+        let result = QueueUnshuffleResult {
+            tracks: self.queue.clone(),
+            index: 0,
+            seed: None,
+            shuffled: false,
+        };
+        vec![ok(method, id, to_value(&result))]
     }
 
     fn transition(&mut self, method: &str, id: u64) -> Vec<Message> {
@@ -198,7 +562,12 @@ impl FakeDaemon {
     }
 
     fn queue_value(&self) -> Value {
-        json!({"tracks": self.queue, "index": self.index})
+        json!({
+            "tracks": self.queue,
+            "index": self.index,
+            "seed": self.seed,
+            "shuffled": self.seed.is_some()
+        })
     }
 }
 
@@ -221,6 +590,25 @@ fn error(method: &str, id: u64, code: &str, message: &str) -> Message {
         id,
         ProtocolError::new(code, message),
     ))
+}
+
+fn invalid_params(method: &str, id: u64) -> Message {
+    error(method, id, error_codes::INVALID_REQUEST, "params inválido")
+}
+
+fn session_required(method: &str, id: u64) -> Message {
+    Message::Response(Response::error_for(
+        method,
+        id,
+        ProtocolError::new(error_codes::UNAUTHORIZED, "sessão necessária").retryable(),
+    ))
+}
+
+fn valid_limit(limit: Option<u32>) -> bool {
+    match limit {
+        None => true,
+        Some(limit) => (catalog_limits::MIN..=catalog_limits::MAX).contains(&limit),
+    }
 }
 
 fn to_value<T: serde::Serialize>(value: &T) -> Value {

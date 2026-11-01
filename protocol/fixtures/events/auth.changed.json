@@ -1,0 +1,9 @@
+{
+  "type": "event",
+  "seq": 11,
+  "method": "auth.changed",
+  "params": {
+    "state": "pending",
+    "login_id": "login-0001"
+  }
+}

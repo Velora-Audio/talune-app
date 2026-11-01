@@ -1,0 +1,16 @@
+{
+  "type": "request",
+  "id": 21,
+  "method": "search",
+  "params": {
+    "query": "alfa",
+    "limit": 10,
+    "scope": "catalog",
+    "types": [
+      "tracks",
+      "artists"
+    ],
+    "sort": "relevance",
+    "reverse": false
+  }
+}

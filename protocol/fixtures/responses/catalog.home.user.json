@@ -1,0 +1,117 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.home",
+  "result": {
+    "sections": [
+      {
+        "id": "popular_artists",
+        "kind": "popular_artists",
+        "title": "Artistas populares",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "artist",
+            "id": "1001",
+            "title": "Artista Alfa",
+            "image_id": "art/1001"
+          },
+          {
+            "type": "artist",
+            "id": "1002",
+            "title": "Artista Beta",
+            "image_id": "art/1002"
+          },
+          {
+            "type": "artist",
+            "id": "1003",
+            "title": "Artista Gama",
+            "image_id": "art/1003"
+          }
+        ],
+        "next_cursor": "cur-popular-1",
+        "total": 5
+      },
+      {
+        "id": "featured_albums",
+        "kind": "featured_albums",
+        "title": "Álbuns em destaque",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "album",
+            "id": "2001",
+            "title": "Álbum Um",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2001",
+            "subtype": "album",
+            "release_date": "2024-03-01",
+            "item_count": 3,
+            "artist_id": "1001",
+            "quality": "LOSSLESS"
+          },
+          {
+            "type": "album",
+            "id": "2002",
+            "title": "Álbum Dois",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2002",
+            "subtype": "ep",
+            "release_date": "2025-06-15",
+            "item_count": 2,
+            "artist_id": "1001"
+          }
+        ]
+      },
+      {
+        "id": "featured_playlists",
+        "kind": "featured_playlists",
+        "title": "Playlists em destaque",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "playlist",
+            "id": "p-0001",
+            "title": "Playlist Pública",
+            "subtitle": "Editorial",
+            "image_id": "pl/0001",
+            "subtype": "editorial",
+            "item_count": 2
+          }
+        ]
+      },
+      {
+        "id": "made_for_you",
+        "kind": "generic",
+        "title": "Feito para você",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "playlist",
+            "id": "p-private",
+            "title": "Minha Playlist",
+            "subtitle": "Você",
+            "image_id": "pl/private",
+            "subtype": "user",
+            "item_count": 1
+          }
+        ]
+      }
+    ],
+    "audience": "user",
+    "country": "BR",
+    "locale": "pt-BR",
+    "seed": "seed-0001",
+    "ttl_seconds": 300,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        80,
+        160,
+        320,
+        640,
+        1280
+      ]
+    }
+  }
+}

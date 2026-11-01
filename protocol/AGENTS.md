@@ -32,9 +32,32 @@ regra de negócio, áudio, UI ou dependência de plataforma.
 
 ## Skills
 
-`.agents/skills`: `rust`, `api-and-interface-design`, `spec-driven-development`,
-`testing`, `clean-code`, `documentation-and-adrs`, `git-workflow-and-versioning`,
-`security-best-practices`.
+Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
+`test-driven-development`, `requesting-code-review`, `receiving-code-review`,
+`verification-before-completion`, `using-git-worktrees`,
+`finishing-a-development-branch`).
+
+Stack local (`.agents/skills`): `rust`, `testing`, `clean-code`,
+`security-best-practices`, `ci-cd-best-practices`.
+
+## Paridade entre clientes
+
+Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/macos`
+e `talune-android` ↔ `talune-apple/ios`. O contrato serve aos dois pares.
+
+- O wire carrega o que os quatro clientes precisam. Feature de experiência que
+  vale para dois ou mais clientes entra aqui como contrato; a implementação
+  compartilhada vai para `talune-core` quando não depender de plataforma.
+- Regra de experiência não entra aqui: tela, texto e estado de UI ficam no app.
+- Regra de negócio igual nos pares vive em `talune-core`; o contrato só a
+  transporta.
+- Auth, catálogo, biblioteca, faixa e fila têm uma implementação só, no core. O
+  que muda por plataforma é o transporte, não a regra. Bug corrigido no core vale
+  para os quatro clientes.
+- Método, evento ou campo novo entra nos fixtures e no `FakeDaemon` para os
+  clientes dos dois pares testarem o mesmo caso.
+- Diferença que só existe em uma plataforma é registrada como diferença na spec,
+  não escondida no app.
 
 ## Condições de parada
 

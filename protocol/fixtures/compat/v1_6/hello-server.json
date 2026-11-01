@@ -1,0 +1,22 @@
+{
+  "type": "hello",
+  "protocol": {
+    "major": 1,
+    "minor": 6
+  },
+  "server": {
+    "name": "taluned-win",
+    "version": "0.5.0"
+  },
+  "capabilities": [
+    "playback",
+    "library",
+    "catalog",
+    "lyrics",
+    "events",
+    "auth",
+    "auth.device",
+    "catalog.browse",
+    "catalog.guest"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "catalog.home",
+  "params": {
+    "limit": 20,
+    "locale": "pt-BR"
+  }
+}

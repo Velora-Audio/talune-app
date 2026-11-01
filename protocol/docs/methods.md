@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | `ping` | — | `pong` |
 | `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4) |
-| `search` | `query`, `limit` | resultados |
+| `search` | `query`, `limit`, `scope`, `types`, `sort`, `reverse`, `filters` (v1.9) | `SearchResults` |
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | metadados |
 | `lyrics` | `track_id` | texto e sincronizada |
@@ -22,6 +22,8 @@
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
 | `queue.get`, `queue.set` | fila | fila |
+| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10) | ordem, índice 0, `seed` e `shuffled: true` |
+| `queue.unshuffle` | — | ordem original, índice 0, `seed: null` e `shuffled: false` (v1.10) |
 | `devices.list` | — | dispositivos |
 | `device.select` | `device` | ok |
 | `exclusive.set` | `enabled` | ok |
@@ -31,18 +33,102 @@
 | `cache.clear` | — | arquivos removidos |
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
-| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2) |
+| `library.query` | `kind`, `limit`, `offset`, `sort` | `items` e `total` (v1.8) |
+| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5) |
+| `auth.login` | `flow` opcional, default `device`; `external` desde v1.7 | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
+| `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7) |
+| `auth.logout` | — | ok (v1.5) |
 | `settings.get`, `settings.set` | chave/valor | settings |
+| `catalog.home` | `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6) |
+| `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
+| `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
 
 `volume.set` e `previous` entraram no wire na v1.4. O engine Windows ainda
-responde `unsupported_method` para os dois até implementar o controle. O
-cliente deve tratar o erro tipado e manter o estado anterior.
+responde `unsupported_method` para `volume.set` até implementar o controle. O
+cliente deve tratar o erro tipado e manter o estado anterior. `previous` foi
+implementado no engine Windows na v1.8: volta uma faixa na fila e reinicia a
+faixa atual quando já está no primeiro item.
 
-`auth.login` e `auth.logout` não estão no wire da v1.4. O login depende do
-fluxo de credencial do engine e da plataforma; o contrato expõe apenas
-`auth.status`, que é leitura. Um cliente que envie um desses nomes recebe
-`unsupported_method`, como qualquer método desconhecido. A definição fica para
-uma versão aditiva depois da spec do fluxo.
+`auth.login` e `auth.logout` entraram no wire na v1.5, com o device flow
+definido em [specs/2026-10-31-auth-device-flow.md](specs/2026-10-31-auth-device-flow.md).
+O servidor anuncia as capabilities `auth` e `auth.device`. Servidor v1.4 ou
+anterior responde `unsupported_method`; o cliente trata como engine
+desatualizado.
+
+O resultado de `auth.login` nunca carrega `device_code`, token ou URL assinada.
+`verification_uri` e `user_code` são públicos pelo RFC 8628. O core faz o
+polling e o cliente apenas abre a URL ou mostra o código. `auth.login` com login
+pendente e não expirado devolve o mesmo desafio. `auth.logout` é idempotente e
+cancela login pendente. `flow` sem capability correspondente devolve
+`unsupported_capability`.
+
+`auth.external` e `auth.complete` entraram no wire na v1.7, com o contrato
+definido em
+[specs/2026-11-01-auth-external.md](specs/2026-11-01-auth-external.md). O
+servidor anuncia `auth.external`. `auth.login` com `flow: "external"` devolve
+`user_code: ""`, `interval: 0`, `expires_in: 300` e `verification_uri` igual à
+URL de autorização PKCE (S256) real. O cliente abre essa URL, o usuário autoriza
+e o cliente devolve a URL final do navegador em `auth.complete`. O core valida
+`state`, troca o `code` e emite `auth.changed`. O `callback_url` contém um
+`code` de uso único: não vai para log nem para disco. Device continua válido
+para catálogo e TV; servidor v1.6 ou anterior responde `unsupported_method` em
+`auth.complete` e não anuncia `auth.external`.
+
+`library.query` entrou no wire na v1.8, com o contrato definido em
+[specs/2026-11-01-library-query.md](specs/2026-11-01-library-query.md). A
+capability continua sendo `library`. Params: `kind` (`albums`, `artists`,
+`tracks`, `playlists` ou `favorites`), `limit` de 1 a 100 (default 50),
+`offset` (default 0) e `sort` (`added`, `alphabetical`, `release` ou `artist`;
+desconhecido degrada para `added`). Resultado: `items` com `CatalogItem` e
+`total` antes da paginação. O `type` do item é o singular do `kind`;
+`favorites` devolve faixas. Consulta vazia devolve lista vazia e `total` 0.
+`kind` desconhecido ou `limit` fora de 1..100 devolve `invalid_request`.
+
+`search` ganhou escopo, tipos, ordenação e filtros na v1.9, com o contrato em
+[specs/2026-11-01-search-scope-filters.md](specs/2026-11-01-search-scope-filters.md).
+`scope` escolhe `catalog` (default) ou `library`; `types` restringe `tracks`,
+`albums`, `artists` e `playlists`; `sort` aceita `relevance`, `added`,
+`updated`, `alphabetical`, `release`, `artist`, `label`, `random` e `listen`;
+`reverse` inverte a ordem; `filters` aceita `favorites`, `downloaded`, `hires`,
+`label`, `artist_id` e `genre`. `limit` continua de 1 a 100, com default 5.
+`query` vazia, `limit` fora da faixa, `scope` e `sort` desconhecidos devolvem
+`invalid_request`. No catálogo, filtros de biblioteca e `reverse` são ignorados
+e `sort` diferente de `relevance` degrada para `relevance`. Na biblioteca,
+`genre` é ignorado porque não existe coluna; `favorites` é aceito e não
+restringe. A resposta continua `SearchResults` do core: `tracks`, `albums`,
+`artists`, `playlists`, `top` e `total_*`, sem campo novo.
+
+`queue.shuffle` e `queue.unshuffle` entraram no wire na v1.10, com o contrato
+em [specs/2026-11-01-queue-shuffle.md](specs/2026-11-01-queue-shuffle.md).
+`queue.shuffle` aceita `seed` u32 e `pivot` i64 opcionais. Sem `seed`, o engine
+gera um u32 e devolve em `result.seed`. Sem `pivot`, usa a faixa atual do
+player; sem faixa atual, a primeira da fila. O pivot fica em primeiro e o
+índice devolvido é 0. A mesma seed, a mesma fila e o mesmo pivot devolvem a
+mesma ordem, porque o engine sempre parte da fila original guardada no daemon.
+Pivot desconhecido cai na primeira faixa. Fila vazia devolve `tracks: []` e
+`index: 0`, sem erro.
+
+`queue.unshuffle` devolve a ordem original com índice 0, `seed: null` e
+`shuffled: false`. `queue.get` continua com `tracks` e `index`; `seed` e
+`shuffled` são opcionais desde a v1.10 e ficam ausentes em engine antigo.
+Depois da v1.10 a UI não gera ordem local: o botão de aleatório chama o
+engine e o estado vem de `queue.get`. Servidor v1.9 ou anterior responde
+`unsupported_method` nos dois métodos novos. Cliente v1.9 com servidor v1.10
+mantém o shuffle local até ler `hello.protocol.minor` 10.
+
+Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
+[specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O
+servidor anuncia `catalog.browse` e, quando funcionam sem sessão,
+`catalog.guest`. Servidor v1.5 ou anterior responde `unsupported_method`; o
+cliente trata como engine desatualizado e mantém a tela anterior.
+
+O resultado é sempre `CatalogPage`: seções ordenadas (`CatalogSection`) com itens
+polimórficos por `type` (`CatalogItem`). `search` ganha o campo opcional
+`sections` com o mesmo tipo. O `id` de item `track` é o inteiro decimal aceito
+por `play`. Imagem é `image_id` opaco mais o `ImageTemplate` da página; nunca URL
+pronta, token ou URL assinada. Seção que exige sessão chega com
+`requires_session` e `items` vazio; método ou cursor pessoal sem sessão devolve
+`unauthorized`. `catalog.more` continua uma seção por `next_cursor` opaco.
 
 `settings.get` e `settings.set` têm request válido no schema, mas o engine
 ainda responde `unsupported_method`; os fixtures de response provam o erro
@@ -74,7 +160,7 @@ engine não implementar a leitura de sessão.
 
 | Evento | Quando |
 | --- | --- |
-| `playback.state` | play, pause, stop, rebuffer, fim; `buffering` opcional (v1.3) |
+| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8) |
 | `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |
@@ -84,7 +170,14 @@ engine não implementar a leitura de sessão.
 | `device.recovered` | device reaberto após queda, com `mode` (v1.1) |
 | `output.fallback` | modo exclusivo recusado; saída passa para `shared` (v1.1) |
 | `playback.denied` | `reason` + `detail`; recusa de playback com motivo tipado (v1.2) |
+| `auth.changed` | `state` (`pending`, `logged_in`, `logged_out`, `failed`), `login_id`, `reason` e `auth` opcionais (v1.5) |
 | `error` | falha recuperável |
+
+`auth.changed` com `state: failed` traz `reason`: `expired`, `denied`,
+`cancelled`, `network` ou `internal`. `logged_in` e `logged_out` trazem `auth`.
+`state` e `reason` são códigos string extensíveis; valor desconhecido é tratado
+como falha ou saída genérica, nunca rejeitado. O evento só é emitido quando o
+estado muda: `auth.logout` sem sessão e sem login pendente não emite nada.
 
 Eventos são enviados sem `subscribe` na v1. Todos podem carregar `seq`
 opcional (v1.4).

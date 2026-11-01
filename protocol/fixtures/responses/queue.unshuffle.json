@@ -1,0 +1,15 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "queue.unshuffle",
+  "result": {
+    "tracks": [
+      1,
+      2,
+      3
+    ],
+    "index": 0,
+    "seed": null,
+    "shuffled": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.more",
+  "error": {
+    "code": "invalid_request",
+    "message": "cursor inválido",
+    "retryable": false
+  }
+}

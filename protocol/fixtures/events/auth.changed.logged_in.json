@@ -1,0 +1,14 @@
+{
+  "type": "event",
+  "seq": 12,
+  "method": "auth.changed",
+  "params": {
+    "state": "logged_in",
+    "auth": {
+      "logged_in": true,
+      "tier": "LOSSLESS",
+      "expires_at": 1793324599,
+      "country": "BR"
+    }
+  }
+}

@@ -1,18 +1,56 @@
 # Status do Protocolo
 
-Data: 2026-10-31.
+Data: 2026-11-01.
 
 ## Feito
 
 - Envelope v1 em Rust e schema JSON v1.
-- Protocolo v1.4 (`PROTOCOL_MINOR` = 4, crate 0.2.0), aditivo.
+- Protocolo v1.10 (`PROTOCOL_MINOR` = 10, crate 0.8.0), aditivo. Entraram
+  `queue.shuffle { seed?, pivot? }` e `queue.unshuffle {}`, com
+  `tracks`, `index`, `seed` e `shuffled` no resultado e payloads
+  `QueueShuffleParams`, `QueueSnapshot`, `QueueShuffleResult` e
+  `QueueUnshuffleResult`. `queue.get` aceita `seed` e `shuffled` opcionais.
+  38 métodos e 12 eventos. Spec em
+  [specs/2026-11-01-queue-shuffle.md](specs/2026-11-01-queue-shuffle.md).
+- Protocolo v1.9 (`PROTOCOL_MINOR` = 9, crate 0.7.0), aditivo. `search` ganha
+  `scope` (`catalog` ou `library`), `types`, `sort`, `reverse` e `filters`
+  (`favorites`, `downloaded`, `hires`, `label`, `artist_id`, `genre`), com
+  payloads `SearchParams` e `SearchFilters`, módulos `search_scopes`,
+  `search_types`, `search_sorts` e `search_limits`. O resultado continua
+  `SearchResults`. 36 métodos e 12 eventos. Spec em
+  [specs/2026-11-01-search-scope-filters.md](specs/2026-11-01-search-scope-filters.md).
+- Protocolo v1.8 (`PROTOCOL_MINOR` = 8, crate 0.6.0), aditivo. Entrou
+  `library.query { kind, limit?, offset?, sort? }` com resultado
+  `{ items, total }`, a capability `library` passa a cobrir listagem e o evento
+  `playback.state` ganha `position_ms` e `duration_ms` opcionais. 36 métodos e
+  12 eventos. Spec em
+  [specs/2026-11-01-library-query.md](specs/2026-11-01-library-query.md).
+- Protocolo v1.7 (`PROTOCOL_MINOR` = 7, crate 0.5.0), aditivo. Entrou o login
+  externo PKCE: capability `auth.external`, `auth.login` com `flow: "external"`
+  (URL de autorização S256, `user_code` vazio, `interval` 0) e o método
+  `auth.complete { login_id, callback_url }` com resposta `AuthState`, com
+  `FakeDaemon` e fixtures. 35 métodos e 12 eventos. Spec em
+  [specs/2026-11-01-auth-external.md](specs/2026-11-01-auth-external.md).
+- Transporte híbrido registrado: contrato único, IPC em Windows/Linux e FFI em
+  macOS/iOS/Android; o wire v1.6 não muda. Paridade em
+  [transport-ipc.md](specs/transport-ipc.md) e
+  [transport-ffi.md](specs/transport-ffi.md); decisão na ADR 0016 do core.
+- Protocolo v1.6 (`PROTOCOL_MINOR` = 6, crate 0.4.0), aditivo. Entrou a
+  descoberta de catálogo sem login: `catalog.home`, `catalog.artist`,
+  `catalog.album`, `catalog.playlist` e `catalog.more`, capabilities
+  `catalog.browse` e `catalog.guest`, `search.sections` opcional, com
+  `FakeDaemon` e fixtures. 34 métodos e 12 eventos. Spec em
+  [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md).
+- Protocolo v1.5 (`PROTOCOL_MINOR` = 5, crate 0.3.0), aditivo. Entrou o device
+  flow: `auth.login`, `auth.logout`, evento `auth.changed` e capabilities
+  `auth` e `auth.device`, com `FakeDaemon` e fixtures. 29 métodos e 12 eventos.
 - `response.method` opcional; `event.seq` e `status.seq` opcionais.
 - 27 métodos com request e response fixture: os 25 da v1.3 mais `volume.set` e
   `previous`.
 - 11 eventos com fixture em `fixtures/events/`.
 - Schema valida request por método e response pelo `method`, sem tornar
   `method` obrigatório.
-- Compatibilidade v1.0–v1.3: fixtures em `fixtures/compat/` e campos antigos
+- Compatibilidade v1.0–v1.9: fixtures em `fixtures/compat/` e campos antigos
   continuam parseando.
 - `FakeDaemon` em `src/fake.rs`, feature `fake`, com testes de integração.
 - Validação recursiva de `fixtures/**/*.json` no CI via
@@ -23,29 +61,58 @@ Data: 2026-10-31.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 50 definições no schema; 90 fixtures.
-- Testes: 7 unitários + 35 de contrato + 4 de cobertura; 7 de fake com
-  `--features fake`. Total 46 sem feature e 53 com feature.
+- 68 definições no schema; 130 fixtures.
+- Testes: 17 unitários + 85 de contrato + 4 de cobertura; 31 de fake com
+  `--features fake`. Total 106 sem feature e 137 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
   em 2026-10-31; tag `v1.4.0` pendente de review.
 
 ## Não feito
 
-- `auth.login` e `auth.logout` no wire.
-- Implementação de `auth.status`, `settings.get`, `settings.set`, `volume.set`
+<<<<<<< HEAD
+- Implementação de `auth.complete` no core e no engine; a implementação da
+  mesma rodada vive nas branches `feat/core-catalog-guest` e
+  `feat/catalog-home` até o merge.
+- Loopback e deep link do login externo; o contrato usa redirect externo e
+  colagem da URL final.
+- Métodos de catálogo do usuário (favoritos, biblioteca, mixes, vídeo).
+- Implementação de `catalog.*` no engine e no app; a spec lista o que cada
+  camada precisa fazer e as decisões em aberto.
+- Implementação de `settings.get`, `settings.set` e `volume.set` no engine
+  Windows.
+=======
+- Implementação de `auth.login`, `auth.logout` e `auth.status` no engine
+  Windows fora da branch `feat/catalog-home`; a branch já tem `LoginManager` e
+  os métodos, mas não está integrada à linha principal.
+- Fluxo `auth.external` (redirect) e métodos de catálogo do usuário
+  (favoritos, biblioteca, mixes, vídeo).
+- Implementação de `catalog.*` no app; o core já tem os cinco métodos e a branch
+  `feat/catalog-home` do engine Windows já os serve.
+- Implementação de `settings.get`, `settings.set`, `volume.set`
   e `previous` no engine Windows.
+>>>>>>> 5d4e981 (docs(transport): align IPC and FFI parity)
 - Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
   emitidos pelo daemon.
 - Teste de framing de 8 MiB no protocolo (fica no engine).
 - Tipos UniFFI e bindings Swift/Kotlin. Dono dos tipos em
-  [ADR 0002](adr/0002-ffi-type-ownership.md).
+  [ADR 0002](adr/0002-ffi-type-ownership.md); ponte em
+  `talune-core/docs/specs/2026-11-01-ffi-runtime-auth.md`.
 - Matriz automatizada de compatibilidade core x app.
 
 ## Pendências
 
-- Implementar no engine os métodos aditivos e `status.seq`; `response.method` e
-  `event.seq` já são emitidos.
-- Escrever a spec do fluxo de login antes de adicionar `auth.login`/`logout`.
+- Paginação de `search` e fonte estável para `filters.genre`; o v1.9 não tem
+  `offset`/cursor e o gênero é reservado.
+- Implementar no engine os métodos aditivos restantes e `status.seq`;
+  `response.method` e `event.seq` já são emitidos.
+- Tag `v1.5.0`, `v1.6.0`, `v1.7.0`, `v1.8.0` e `v1.10.0` pendentes de review e
+  merge.
+- Resolver as decisões em aberto da spec de login externo, em especial loopback
+  e cancelamento no meio da troca do `code`.
+- Resolver as decisões em aberto da spec de catálogo, em especial a fonte de
+  `popular_artists` sem login e a serialização de requests por conexão.
 - Fiar a validação de `status`/`auth.status` ao engine real.
 - Adicionar testes de conformidade do core contra `FakeDaemon`.
+- Implementar `talune-ffi` e bindings; Apple e Android seguem bloqueados.
+- Linux: engine e app ainda não existem; só o contrato IPC está definido.

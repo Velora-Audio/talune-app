@@ -28,11 +28,46 @@ Major igual é compatível. Minor do servidor pode ser maior que o do cliente.
 O servidor anuncia no hello:
 
 ```json
-{"type":"hello","protocol":{"major":1,"minor":1},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events"]}
+{"type":"hello","protocol":{"major":1,"minor":10},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
 ```
 
 O cliente usa a lista para decidir o que mostrar. Método ausente devolve
 `unsupported_method`; capability ausente devolve `unsupported_capability`.
+
+| Capability | Desde | Significado |
+| --- | --- | --- |
+| `catalog` | v1.0 | busca, sugestão e faixa |
+| `library` | v1.0 | stats, sync e, desde v1.8, `library.query` |
+| `auth`, `auth.device` | v1.5 | `auth.login`, `auth.logout` e device flow |
+| `auth.external` | v1.7 | `auth.login` com `flow: "external"` e `auth.complete` |
+| `catalog.browse` | v1.6 | os cinco métodos `catalog.*` existem |
+| `catalog.guest` | v1.6 | `catalog.*`, `search`, `suggest` e `track` respondem sem sessão |
+
+Cliente v1.7 com servidor v1.6 não vê `auth.external` e cai no device. Servidor
+v1.6 responde `unsupported_method` em `auth.complete`. Cliente v1.6 com servidor
+v1.5 não vê `catalog.browse` e cai no comportamento anterior. Servidor v1.6 sem
+`catalog.guest` exige sessão e o cliente mostra o login em vez de chamar
+`catalog.*`.
+
+Cliente v1.8 com servidor v1.7 não vê `library.query` e mantém a tela de
+biblioteca anterior. Servidor v1.7 responde `unsupported_method` em
+`library.query`. O evento `playback.state` de servidor v1.7 continua válido sem
+`position_ms` e `duration_ms`.
+
+Cliente v1.9 com servidor v1.8 não envia os campos novos de `search`: o
+servidor v1.8 ignora `scope`, `types`, `sort`, `reverse` e `filters` e responde
+só catálogo. O cliente lê `hello.protocol.minor` e só usa os campos novos com
+minor pelo menos 9; sem esse gate a busca de biblioteca cairia no catálogo sem
+aviso. O servidor v1.9 aceita request v1.8 sem os campos e usa `catalog` com
+`relevance`. Nenhuma capability nova é necessária, porque `search` já existia
+e `library` cobre a biblioteca local.
+
+Cliente v1.10 com servidor v1.9 não chama `queue.shuffle` nem
+`queue.unshuffle`: o servidor responde `unsupported_method` e o cliente mantém
+o shuffle na UI. O gate é `hello.protocol.minor` pelo menos 10; não há
+capability nova porque `playback` já cobre a fila. Servidor v1.10 aceita
+`queue.get` v1.9 sem `seed` e `shuffled` e devolve os dois campos opcionais
+quando a fila estiver embaralhada.
 
 ## 5. Depreciação
 

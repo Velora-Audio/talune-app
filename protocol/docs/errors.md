@@ -26,6 +26,17 @@ Erro é dado, não stack trace.
 | `rate_limited` | limite do serviço | sim, com backoff |
 | `internal` | falha inesperada | sim |
 
+## Catálogo (v1.6)
+
+Nenhum código novo. Para `catalog.*`:
+
+| Situação | Código |
+| --- | --- |
+| sessão exigida (sem `catalog.guest`, playlist pessoal, cursor de seção pessoal) | `unauthorized` |
+| entidade inexistente, removida ou bloqueada na região | `not_found` |
+| `cursor` desconhecido, expirado ou corrompido; `limit` fora de 1 a 100; `id` vazio | `invalid_request` |
+| limite do serviço; `details.retry_after_seconds` opcional | `rate_limited` |
+
 ## Regras
 
 - `message` é curta e sem dado sensível.

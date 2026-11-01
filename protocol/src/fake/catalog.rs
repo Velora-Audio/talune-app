@@ -1,0 +1,354 @@
+use crate::payloads::{CatalogItem, CatalogPage, CatalogSection, ImageTemplate, Quality};
+use crate::{audiences, item_types, section_kinds, section_layouts};
+
+pub(super) const POPULAR_CURSOR: &str = "cur-popular-1";
+pub(super) const PRIVATE_PLAYLIST: &str = "p-private";
+pub(super) const DEFAULT_SEED: &str = "seed-0001";
+
+const ARTISTS: [(&str, &str); 5] = [
+    ("1001", "Artista Alfa"),
+    ("1002", "Artista Beta"),
+    ("1003", "Artista Gama"),
+    ("1004", "Artista Delta"),
+    ("1005", "Artista Épsilon"),
+];
+
+fn artist(id: &str, title: &str) -> CatalogItem {
+    CatalogItem {
+        image_id: Some(format!("art/{id}")),
+        ..CatalogItem::new(item_types::ARTIST, id, title)
+    }
+}
+
+fn artist_by_id(id: &str) -> Option<CatalogItem> {
+    ARTISTS
+        .iter()
+        .find(|(known, _)| *known == id)
+        .map(|(id, title)| artist(id, title))
+}
+
+fn album_one() -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Artista Alfa".into()),
+        image_id: Some("alb/2001".into()),
+        subtype: Some("album".into()),
+        release_date: Some("2024-03-01".into()),
+        item_count: Some(3),
+        artist_id: Some("1001".into()),
+        quality: Some(Quality::Lossless),
+        ..CatalogItem::new(item_types::ALBUM, "2001", "Álbum Um")
+    }
+}
+
+fn album_two() -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Artista Alfa".into()),
+        image_id: Some("alb/2002".into()),
+        subtype: Some("ep".into()),
+        release_date: Some("2025-06-15".into()),
+        item_count: Some(2),
+        artist_id: Some("1001".into()),
+        ..CatalogItem::new(item_types::ALBUM, "2002", "Álbum Dois")
+    }
+}
+
+fn album_by_id(id: &str) -> Option<CatalogItem> {
+    match id {
+        "2001" => Some(album_one()),
+        "2002" => Some(album_two()),
+        _ => None,
+    }
+}
+
+fn track(id: &str, title: &str) -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Artista Alfa".into()),
+        image_id: Some("alb/2001".into()),
+        duration_ms: Some(180_000),
+        quality: Some(Quality::Lossless),
+        artist_id: Some("1001".into()),
+        album_id: Some("2001".into()),
+        ..CatalogItem::new(item_types::TRACK, id, title)
+    }
+}
+
+fn numbered(mut item: CatalogItem, number: u32) -> CatalogItem {
+    item.track_number = Some(number);
+    item.volume_number = Some(1);
+    item
+}
+
+fn track_one() -> CatalogItem {
+    CatalogItem {
+        explicit: Some(false),
+        ..track("3001", "Faixa Um")
+    }
+}
+
+fn track_two() -> CatalogItem {
+    track("3002", "Faixa Dois")
+}
+
+fn track_three() -> CatalogItem {
+    CatalogItem {
+        available: Some(false),
+        ..track("3003", "Faixa Três")
+    }
+}
+
+fn public_playlist() -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Editorial".into()),
+        image_id: Some("pl/0001".into()),
+        subtype: Some("editorial".into()),
+        item_count: Some(2),
+        ..CatalogItem::new(item_types::PLAYLIST, "p-0001", "Playlist Pública")
+    }
+}
+
+fn private_playlist() -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Você".into()),
+        image_id: Some("pl/private".into()),
+        subtype: Some("user".into()),
+        item_count: Some(1),
+        ..CatalogItem::new(item_types::PLAYLIST, PRIVATE_PLAYLIST, "Minha Playlist")
+    }
+}
+
+fn grid(mut section: CatalogSection) -> CatalogSection {
+    section.layout = Some(section_layouts::GRID.into());
+    section
+}
+
+fn list(mut section: CatalogSection) -> CatalogSection {
+    section.layout = Some(section_layouts::LIST.into());
+    section
+}
+
+fn popular(items: Vec<CatalogItem>, next_cursor: Option<&str>) -> CatalogSection {
+    let mut section = grid(CatalogSection::new(
+        section_kinds::POPULAR_ARTISTS,
+        section_kinds::POPULAR_ARTISTS,
+        "Artistas populares",
+        items,
+    ));
+    section.next_cursor = next_cursor.map(str::to_owned);
+    section.total = Some(5);
+    section
+}
+
+fn tracks_section(items: Vec<CatalogItem>) -> CatalogSection {
+    let mut section = list(CatalogSection::new(
+        section_kinds::TRACKS,
+        section_kinds::TRACKS,
+        "Faixas",
+        items,
+    ));
+    section.total = Some(section.items.len() as u64);
+    section
+}
+
+fn page(
+    sections: Vec<CatalogSection>,
+    item: Option<CatalogItem>,
+    audience: &str,
+    ttl_seconds: u64,
+) -> CatalogPage {
+    CatalogPage {
+        item,
+        audience: Some(audience.into()),
+        country: Some("BR".into()),
+        locale: Some("pt-BR".into()),
+        ttl_seconds: Some(ttl_seconds),
+        images: Some(ImageTemplate {
+            url: "https://images.example/images/{id}/{size}x{size}.jpg".into(),
+            sizes: vec![80, 160, 320, 640, 1280],
+        }),
+        ..CatalogPage::new(sections)
+    }
+}
+
+fn audience(logged_in: bool) -> &'static str {
+    if logged_in {
+        audiences::USER
+    } else {
+        audiences::GUEST
+    }
+}
+
+pub(super) fn home(logged_in: bool, seed: Option<&str>) -> CatalogPage {
+    let made_for_you = if logged_in {
+        grid(CatalogSection::new(
+            "made_for_you",
+            section_kinds::GENERIC,
+            "Feito para você",
+            vec![private_playlist()],
+        ))
+    } else {
+        grid(CatalogSection::locked(
+            "made_for_you",
+            section_kinds::GENERIC,
+            "Feito para você",
+        ))
+    };
+    let sections = vec![
+        popular(
+            vec![
+                artist("1001", "Artista Alfa"),
+                artist("1002", "Artista Beta"),
+                artist("1003", "Artista Gama"),
+            ],
+            Some(POPULAR_CURSOR),
+        ),
+        grid(CatalogSection::new(
+            section_kinds::FEATURED_ALBUMS,
+            section_kinds::FEATURED_ALBUMS,
+            "Álbuns em destaque",
+            vec![album_one(), album_two()],
+        )),
+        grid(CatalogSection::new(
+            section_kinds::FEATURED_PLAYLISTS,
+            section_kinds::FEATURED_PLAYLISTS,
+            "Playlists em destaque",
+            vec![public_playlist()],
+        )),
+        made_for_you,
+    ];
+    CatalogPage {
+        seed: Some(seed.unwrap_or(DEFAULT_SEED).to_owned()),
+        ..page(sections, None, audience(logged_in), 300)
+    }
+}
+
+pub(super) fn more(logged_in: bool, cursor: &str) -> Option<CatalogPage> {
+    (cursor == POPULAR_CURSOR).then(|| {
+        page(
+            vec![popular(
+                vec![
+                    artist("1004", "Artista Delta"),
+                    artist("1005", "Artista Épsilon"),
+                ],
+                None,
+            )],
+            None,
+            audience(logged_in),
+            300,
+        )
+    })
+}
+
+pub(super) fn artist_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
+    let mut subject = artist_by_id(id)?;
+    let sections = if id == "1001" {
+        subject.followers = Some(12345);
+        subject.description = Some("Artista fictício para testes do contrato.".into());
+        vec![
+            list(CatalogSection::new(
+                section_kinds::TOP_TRACKS,
+                section_kinds::TOP_TRACKS,
+                "Músicas populares",
+                vec![track_one(), track_two(), track_three()],
+            )),
+            grid(CatalogSection::new(
+                section_kinds::ALBUMS,
+                section_kinds::ALBUMS,
+                "Álbuns",
+                vec![album_one(), album_two()],
+            )),
+        ]
+    } else {
+        Vec::new()
+    };
+    Some(page(sections, Some(subject), audience(logged_in), 600))
+}
+
+pub(super) fn album_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
+    let mut subject = album_by_id(id)?;
+    let sections = if id == "2001" {
+        subject.duration_ms = Some(540_000);
+        subject.description = Some("Álbum fictício para testes do contrato.".into());
+        vec![tracks_section(vec![
+            numbered(track_one(), 1),
+            numbered(track_two(), 2),
+            numbered(track_three(), 3),
+        ])]
+    } else {
+        Vec::new()
+    };
+    Some(page(sections, Some(subject), audience(logged_in), 600))
+}
+
+pub(super) fn library(kind: &str, sort: &str) -> Option<Vec<CatalogItem>> {
+    let mut items = match kind {
+        crate::library_kinds::ALBUMS => vec![album_one(), album_two()],
+        crate::library_kinds::ARTISTS => ARTISTS
+            .iter()
+            .map(|(id, title)| artist(id, title))
+            .collect(),
+        crate::library_kinds::TRACKS | crate::library_kinds::FAVORITES => {
+            vec![track_one(), track_two(), track_three()]
+        }
+        crate::library_kinds::PLAYLISTS => vec![public_playlist(), private_playlist()],
+        _ => return None,
+    };
+    match sort {
+        crate::library_sorts::ALPHABETICAL => items.sort_by(|left, right| {
+            left.title
+                .to_lowercase()
+                .cmp(&right.title.to_lowercase())
+                .then_with(|| left.id.cmp(&right.id))
+        }),
+        crate::library_sorts::RELEASE => items.sort_by(|left, right| {
+            right
+                .release_date
+                .cmp(&left.release_date)
+                .then_with(|| left.title.cmp(&right.title))
+        }),
+        crate::library_sorts::ARTIST => items.sort_by(|left, right| {
+            left.subtitle
+                .as_deref()
+                .unwrap_or(&left.title)
+                .to_lowercase()
+                .cmp(
+                    &right
+                        .subtitle
+                        .as_deref()
+                        .unwrap_or(&right.title)
+                        .to_lowercase(),
+                )
+                .then_with(|| left.title.cmp(&right.title))
+        }),
+        _ => {}
+    }
+    Some(items)
+}
+
+pub(super) enum PlaylistLookup {
+    Found(Box<CatalogPage>),
+    NeedsSession,
+    Missing,
+}
+
+pub(super) fn playlist_page(logged_in: bool, id: &str) -> PlaylistLookup {
+    match id {
+        "p-0001" => {
+            let mut subject = public_playlist();
+            subject.description = Some("Playlist fictícia para testes do contrato.".into());
+            PlaylistLookup::Found(Box::new(page(
+                vec![tracks_section(vec![track_one(), track_two()])],
+                Some(subject),
+                audience(logged_in),
+                600,
+            )))
+        }
+        PRIVATE_PLAYLIST if logged_in => PlaylistLookup::Found(Box::new(page(
+            vec![tracks_section(vec![track_one()])],
+            Some(private_playlist()),
+            audience(logged_in),
+            600,
+        ))),
+        PRIVATE_PLAYLIST => PlaylistLookup::NeedsSession,
+        _ => PlaylistLookup::Missing,
+    }
+}

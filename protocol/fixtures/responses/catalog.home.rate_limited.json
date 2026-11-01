@@ -1,0 +1,13 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.home",
+  "error": {
+    "code": "rate_limited",
+    "message": "limite do serviço",
+    "retryable": true,
+    "details": {
+      "retry_after_seconds": 5
+    }
+  }
+}

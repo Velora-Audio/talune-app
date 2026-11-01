@@ -1,0 +1,11 @@
+{
+  "type": "event",
+  "seq": 14,
+  "method": "auth.changed",
+  "params": {
+    "state": "logged_out",
+    "auth": {
+      "logged_in": false
+    }
+  }
+}
