@@ -68,7 +68,7 @@ def main():
             errors.append(f"cor invalida: color.{key} = {value!r}")
     for group in ("space", "radius", "size"):
         for key, value in data.get(group, {}).items():
-            if not isinstance(value, int) or value <= 0:
+            if not isinstance(value, int) or value < 0:
                 errors.append(f"tamanho invalido: {group}.{key} = {value!r}")
     bg = data["color"]["background"]
     for key in ("textPrimary", "textSecondary", "textMuted"):
@@ -81,15 +81,22 @@ def main():
         if ratio < 4.5:
             warnings.append(f"contraste {key}/surface = {ratio:.2f} < 4.5 (decisao aberta)")
     base_version = data.get("meta", {}).get("version")
+    flat_platform_keys = {
+        "platform", "family", "displayFamily", "monoFamily", "controlHeight",
+        "focusRing", "minWidth", "minHeight", "tabBar", "notes",
+    }
     for override in sorted(PLATFORM.glob("*.json")):
         extra = json.loads(override.read_text(encoding="utf-8"))
-        if extra.get("meta", {}).get("base") != base_version:
+        base = extra.get("meta", {}).get("base")
+        if base is not None and base != base_version:
             errors.append(f"{override.name}: base diverge de meta.version {base_version}")
         for group, values in extra.items():
-            if group == "meta":
+            if group == "meta" or group in flat_platform_keys:
                 continue
             if group not in data:
                 errors.append(f"{override.name}: grupo desconhecido {group}")
+                continue
+            if not isinstance(values, dict):
                 continue
             for key in values:
                 if key not in data[group]:

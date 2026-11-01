@@ -38,6 +38,14 @@ plataforma, tokens, estados, comportamento e acessibilidade.
 | Estado vazio e erro | `components/empty-state.md` |
 | Rail de navegação | `components/rail.md` |
 | Tab bar | `components/tab-bar.md` |
+| Cabeçalho de artista | `components/artist-header.md` |
+| Cabeçalho de coleção | `components/collection-header.md` |
+| Resultados de busca | `components/search-results.md` |
+| Menu de contexto | `components/context-menu.md` |
+| Letras | `components/lyrics-panel.md` |
+| Créditos | `components/credits-panel.md` |
+| Equalizador | `components/equalizer.md` |
+| Visualizador | `components/visualizer.md` |
 
 ## Tamanhos de referência
 

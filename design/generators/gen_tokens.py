@@ -11,8 +11,9 @@ def load():
     for path in sorted((ROOT / "tokens" / "platform").glob("*.json")):
         extra = json.loads(path.read_text(encoding="utf-8"))
         for group, values in extra.items():
-            if group != "meta":
-                data[group] = {**data[group], **values}
+            if group == "meta" or group not in data or not isinstance(values, dict):
+                continue
+            data[group] = {**data[group], **values}
     return data
 
 

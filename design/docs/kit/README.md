@@ -29,7 +29,8 @@ componentes; mudam navegação, densidade e tamanho de alvo.
 | `layout-desktop.md` | shell, rail, top bar, player, fila |
 | `layout-mobile.md` | header, conteúdo, mini player, tab bar, sheet |
 | `components.md` | regras gerais e índice |
-| `components/*.md` | 17 componentes |
+| `components/*.md` | 20 componentes |
+| `port-contract.md` | matriz Windows ↔ macOS |
 | `patterns.md` | estados, foco, carregamento, movimento |
 | `decisions.md` | pendências e divergências registradas |
 | `preview/index.html` | galeria gerada do token |
