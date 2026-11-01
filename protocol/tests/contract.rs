@@ -3,14 +3,15 @@ use talune_protocol::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
     CatalogSection, DenialReason, DeviceLost, DeviceRecovered, LibraryQueryParams,
-    LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, StatusSnapshot,
-    TrackStarted,
+    LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, SearchFilters,
+    SearchParams, StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
     hello_capabilities, item_types, library_kinds, library_limits, library_sorts, methods,
-    ok_response, output_modes, playback_states, section_kinds, Event, Hello, Message, Peer,
-    ProtocolError, ProtocolVersion, Request, Response,
+    ok_response, output_modes, playback_states, search_limits, search_scopes, search_sorts,
+    search_types, section_kinds, Event, Hello, Message, Peer, ProtocolError, ProtocolVersion,
+    Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -63,6 +64,8 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/volume.set.json"),
     include_str!("../fixtures/responses/previous.json"),
     include_str!("../fixtures/requests/search.json"),
+    include_str!("../fixtures/requests/search.catalog.json"),
+    include_str!("../fixtures/requests/search.library.json"),
     include_str!("../fixtures/requests/suggest.json"),
     include_str!("../fixtures/requests/track.json"),
     include_str!("../fixtures/requests/lyrics.json"),
@@ -79,6 +82,8 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/requests/settings.get.json"),
     include_str!("../fixtures/requests/settings.set.json"),
     include_str!("../fixtures/responses/search.json"),
+    include_str!("../fixtures/responses/search.catalog.json"),
+    include_str!("../fixtures/responses/search.library.json"),
     include_str!("../fixtures/responses/suggest.json"),
     include_str!("../fixtures/responses/track.json"),
     include_str!("../fixtures/responses/lyrics.json"),
@@ -566,9 +571,9 @@ fn volume_set_is_still_unsupported_by_the_engine() {
 }
 
 #[test]
-fn protocol_version_is_1_8() {
+fn protocol_version_is_1_9() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 8);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 9);
 }
 
 #[test]
@@ -1221,4 +1226,115 @@ fn library_kind_maps_to_the_singular_item_type() {
         Some(item_types::TRACK)
     );
     assert_eq!(library_kinds::item_type("future"), None);
+}
+
+#[test]
+fn search_params_default_to_catalog_relevance_and_every_type() {
+    let params: SearchParams = serde_json::from_value(json!({"query": "bob"})).unwrap();
+    assert_eq!(params.limit(), search_limits::DEFAULT);
+    assert_eq!(params.scope(), search_scopes::CATALOG);
+    assert_eq!(params.sort(), search_sorts::RELEVANCE);
+    assert!(!params.reverse);
+    assert!(params.types.is_empty());
+    assert_eq!(params.filters, None);
+    assert_eq!(
+        serde_json::to_value(&params).unwrap(),
+        json!({"query": "bob", "reverse": false})
+    );
+}
+
+#[test]
+fn search_catalog_fixture_is_typed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/search.catalog.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::SEARCH);
+    let params: SearchParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.query, "alfa");
+    assert_eq!(params.limit(), 10);
+    assert_eq!(params.scope(), search_scopes::CATALOG);
+    assert_eq!(
+        params.types,
+        [
+            search_types::TRACKS.to_owned(),
+            search_types::ARTISTS.to_owned()
+        ]
+    );
+    assert_eq!(params.sort(), search_sorts::RELEVANCE);
+    assert!(!params.reverse);
+    assert!(params.filters.is_none());
+}
+
+#[test]
+fn search_library_fixture_is_typed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/search.library.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::SEARCH);
+    let params: SearchParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.query, "bob");
+    assert_eq!(params.limit(), 25);
+    assert_eq!(params.scope(), search_scopes::LIBRARY);
+    assert_eq!(params.sort(), search_sorts::LISTEN);
+    assert!(params.reverse);
+    assert_eq!(params.types.len(), search_types::ALL.len());
+    let filters = params.filters.expect("filtros ausentes");
+    assert_eq!(filters.favorites, Some(true));
+    assert!(filters.downloaded());
+    assert!(filters.hires());
+    assert_eq!(filters.label.as_deref(), Some("Columbia"));
+    assert_eq!(filters.artist_id.as_deref(), Some("80"));
+    assert_eq!(filters.genre.as_deref(), Some("rock"));
+}
+
+#[test]
+fn unknown_search_scope_and_sort_are_preserved_and_rejected_by_is_known() {
+    let params: SearchParams =
+        serde_json::from_value(json!({"query": "bob", "scope": "future", "sort": "downloads"}))
+            .unwrap();
+    assert_eq!(params.scope, Some("future".to_owned()));
+    assert_eq!(params.sort, Some("downloads".to_owned()));
+    assert_eq!(params.scope(), "future");
+    assert_eq!(params.sort(), "downloads");
+    assert!(!search_scopes::is_known(params.scope()));
+    assert!(!search_sorts::is_known(params.sort()));
+    assert!(search_sorts::is_known(search_sorts::LISTEN));
+    assert_eq!(search_scopes::ALL.len(), 2);
+    assert_eq!(search_sorts::LIBRARY.len(), 8);
+    assert_eq!(search_limits::MAX, 100);
+}
+
+#[test]
+fn search_filters_ignore_unknown_keys_and_flags_default_off() {
+    let filters: SearchFilters =
+        serde_json::from_value(json!({"future_filter": true, "label": "ECM"})).unwrap();
+    assert!(!filters.downloaded());
+    assert!(!filters.hires());
+    assert_eq!(filters.favorites, None);
+    assert_eq!(filters.label.as_deref(), Some("ECM"));
+    assert_eq!(filters.artist_id, None);
+    assert_eq!(filters.genre, None);
+}
+
+#[test]
+fn search_fixtures_carry_the_typed_result_shape() {
+    let catalog = catalog_result(include_str!("../fixtures/responses/search.catalog.json"));
+    assert_eq!(catalog["top"]["kind"], "Artist");
+    assert_eq!(catalog["tracks"][0]["kind"], "Track");
+    assert_eq!(catalog["total_tracks"], 1);
+    assert_eq!(catalog["total_albums"], 0);
+    assert_eq!(catalog["artists"][0]["id"], "1001");
+    assert!(catalog.get("query").is_none());
+
+    let library = catalog_result(include_str!("../fixtures/responses/search.library.json"));
+    assert_eq!(library["top"]["id"], "11343638");
+    assert_eq!(library["tracks"].as_array().unwrap().len(), 2);
+    assert_eq!(library["albums"][0]["kind"], "Album");
+    assert_eq!(library["artists"][0]["title"], "Bob Dylan");
+    assert_eq!(library["tracks"][0]["popularity"], 0.0);
+    assert_eq!(library["total_playlists"], 0);
 }

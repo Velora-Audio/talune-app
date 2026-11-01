@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | `ping` | — | `pong` |
 | `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4) |
-| `search` | `query`, `limit` | resultados |
+| `search` | `query`, `limit`, `scope`, `types`, `sort`, `reverse`, `filters` (v1.9) | `SearchResults` |
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | metadados |
 | `lyrics` | `track_id` | texto e sincronizada |
@@ -81,6 +81,20 @@ desconhecido degrada para `added`). Resultado: `items` com `CatalogItem` e
 `total` antes da paginação. O `type` do item é o singular do `kind`;
 `favorites` devolve faixas. Consulta vazia devolve lista vazia e `total` 0.
 `kind` desconhecido ou `limit` fora de 1..100 devolve `invalid_request`.
+
+`search` ganhou escopo, tipos, ordenação e filtros na v1.9, com o contrato em
+[specs/2026-11-01-search-scope-filters.md](specs/2026-11-01-search-scope-filters.md).
+`scope` escolhe `catalog` (default) ou `library`; `types` restringe `tracks`,
+`albums`, `artists` e `playlists`; `sort` aceita `relevance`, `added`,
+`updated`, `alphabetical`, `release`, `artist`, `label`, `random` e `listen`;
+`reverse` inverte a ordem; `filters` aceita `favorites`, `downloaded`, `hires`,
+`label`, `artist_id` e `genre`. `limit` continua de 1 a 100, com default 5.
+`query` vazia, `limit` fora da faixa, `scope` e `sort` desconhecidos devolvem
+`invalid_request`. No catálogo, filtros de biblioteca e `reverse` são ignorados
+e `sort` diferente de `relevance` degrada para `relevance`. Na biblioteca,
+`genre` é ignorado porque não existe coluna; `favorites` é aceito e não
+restringe. A resposta continua `SearchResults` do core: `tracks`, `albums`,
+`artists`, `playlists`, `top` e `total_*`, sem campo novo.
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O

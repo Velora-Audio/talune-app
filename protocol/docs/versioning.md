@@ -28,7 +28,7 @@ Major igual é compatível. Minor do servidor pode ser maior que o do cliente.
 O servidor anuncia no hello:
 
 ```json
-{"type":"hello","protocol":{"major":1,"minor":8},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
+{"type":"hello","protocol":{"major":1,"minor":9},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
 ```
 
 O cliente usa a lista para decidir o que mostrar. Método ausente devolve
@@ -53,6 +53,14 @@ Cliente v1.8 com servidor v1.7 não vê `library.query` e mantém a tela de
 biblioteca anterior. Servidor v1.7 responde `unsupported_method` em
 `library.query`. O evento `playback.state` de servidor v1.7 continua válido sem
 `position_ms` e `duration_ms`.
+
+Cliente v1.9 com servidor v1.8 não envia os campos novos de `search`: o
+servidor v1.8 ignora `scope`, `types`, `sort`, `reverse` e `filters` e responde
+só catálogo. O cliente lê `hello.protocol.minor` e só usa os campos novos com
+minor pelo menos 9; sem esse gate a busca de biblioteca cairia no catálogo sem
+aviso. O servidor v1.9 aceita request v1.8 sem os campos e usa `catalog` com
+`relevance`. Nenhuma capability nova é necessária, porque `search` já existia
+e `library` cobre a biblioteca local.
 
 ## 5. Depreciação
 

@@ -7,6 +7,30 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-11-01
+
+### Added
+
+- `search` aceita `scope` (`catalog` ou `library`), `types`, `sort`,
+  `reverse` e `filters` opcionais, mantendo `query` e `limit`.
+- Payloads `SearchParams` e `SearchFilters`; módulos `search_scopes`,
+  `search_types`, `search_sorts` e `search_limits`.
+- Fixtures de request e response para busca de catálogo e de biblioteca.
+- Spec `docs/specs/2026-11-01-search-scope-filters.md`.
+
+### Changed
+
+- Crate `0.7.0`; `PROTOCOL_MINOR` = 9.
+- `searchResults` no schema descreve `top`, `tracks`, `albums`, `artists`,
+  `playlists` e `total_*`; `query`, `total` e `sections` continuam opcionais
+  para os fixtures v1.6.
+- `docs/methods.md`, `docs/status.md` e `docs/versioning.md` descrevem escopo,
+  filtros e degradação do catálogo.
+
+### Fixed
+
+- Nada.
+
 ## [1.8.0] - 2026-11-01
 
 ### Added

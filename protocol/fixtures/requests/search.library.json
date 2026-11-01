@@ -1,0 +1,26 @@
+{
+  "type": "request",
+  "id": 22,
+  "method": "search",
+  "params": {
+    "query": "bob",
+    "limit": 25,
+    "scope": "library",
+    "types": [
+      "tracks",
+      "albums",
+      "artists",
+      "playlists"
+    ],
+    "sort": "listen",
+    "reverse": true,
+    "filters": {
+      "favorites": true,
+      "downloaded": true,
+      "hires": true,
+      "label": "Columbia",
+      "artist_id": "80",
+      "genre": "rock"
+    }
+  }
+}

@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 8;
+pub const PROTOCOL_MINOR: u16 = 9;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -473,6 +473,79 @@ pub mod library_sorts {
     }
 }
 
+pub mod search_scopes {
+    pub const CATALOG: &str = "catalog";
+    pub const LIBRARY: &str = "library";
+
+    pub const ALL: &[&str] = &[CATALOG, LIBRARY];
+
+    pub fn parse(value: Option<&str>) -> &str {
+        value.unwrap_or(CATALOG)
+    }
+
+    pub fn is_known(value: &str) -> bool {
+        ALL.contains(&value)
+    }
+}
+
+pub mod search_types {
+    pub const TRACKS: &str = "tracks";
+    pub const ALBUMS: &str = "albums";
+    pub const ARTISTS: &str = "artists";
+    pub const PLAYLISTS: &str = "playlists";
+
+    pub const ALL: &[&str] = &[TRACKS, ALBUMS, ARTISTS, PLAYLISTS];
+}
+
+pub mod search_sorts {
+    pub const RELEVANCE: &str = "relevance";
+    pub const ADDED: &str = "added";
+    pub const UPDATED: &str = "updated";
+    pub const ALPHABETICAL: &str = "alphabetical";
+    pub const RELEASE: &str = "release";
+    pub const ARTIST: &str = "artist";
+    pub const LABEL: &str = "label";
+    pub const RANDOM: &str = "random";
+    pub const LISTEN: &str = "listen";
+
+    pub const ALL: &[&str] = &[
+        RELEVANCE,
+        ADDED,
+        UPDATED,
+        ALPHABETICAL,
+        RELEASE,
+        ARTIST,
+        LABEL,
+        RANDOM,
+        LISTEN,
+    ];
+
+    pub const LIBRARY: &[&str] = &[
+        ADDED,
+        UPDATED,
+        ALPHABETICAL,
+        RELEASE,
+        ARTIST,
+        LABEL,
+        RANDOM,
+        LISTEN,
+    ];
+
+    pub fn parse(value: Option<&str>) -> &str {
+        value.unwrap_or(RELEVANCE)
+    }
+
+    pub fn is_known(value: &str) -> bool {
+        ALL.contains(&value)
+    }
+}
+
+pub mod search_limits {
+    pub const MIN: u32 = 1;
+    pub const MAX: u32 = 100;
+    pub const DEFAULT: u32 = 5;
+}
+
 pub mod item_types {
     pub const ARTIST: &str = "artist";
     pub const ALBUM: &str = "album";
@@ -824,6 +897,63 @@ pub mod payloads {
 
         pub fn is_available(&self) -> bool {
             self.available.unwrap_or(true)
+        }
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SearchFilters {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub favorites: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub downloaded: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub hires: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub genre: Option<String>,
+    }
+
+    impl SearchFilters {
+        pub fn downloaded(&self) -> bool {
+            self.downloaded.unwrap_or(false)
+        }
+
+        pub fn hires(&self) -> bool {
+            self.hires.unwrap_or(false)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SearchParams {
+        pub query: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub scope: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub types: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub sort: Option<String>,
+        #[serde(default)]
+        pub reverse: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub filters: Option<SearchFilters>,
+    }
+
+    impl SearchParams {
+        pub fn limit(&self) -> u32 {
+            self.limit.unwrap_or(crate::search_limits::DEFAULT)
+        }
+
+        pub fn scope(&self) -> &str {
+            crate::search_scopes::parse(self.scope.as_deref())
+        }
+
+        pub fn sort(&self) -> &str {
+            crate::search_sorts::parse(self.sort.as_deref())
         }
     }
 
