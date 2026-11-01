@@ -4,9 +4,12 @@ Atualizado em 2026-11-01.
 
 ## 1. Fase
 
-Tokens v0.2 com grupo `size`, overrides por plataforma e validador.
-Kit de design com 11 componentes, layout desktop, patterns e contrato
-de port Windows/macOS. UI existe em branches, não na linha principal.
+Tokens v0.3 com grupo `size` de 31 medidas, overrides por plataforma e
+validador. Kit de design com 33 componentes, layout desktop, patterns e
+contrato de port Windows/macOS com telas novas (Explore, biblioteca de
+10 abas, now playing de 3 abas) e estados `WIP`. Referência de estudo em
+`docs/reference/tidalfast-blueprint/`; design vence refs, fonte única
+Geist/Geist Mono. UI existe em branches, não na linha principal.
 
 ## 2. Próximos passos
 

@@ -24,12 +24,15 @@ entre grupos.
 - Parcial: mostra grupos disponíveis com nota de incompleto.
 - Vazio: texto explicativo com link para créditos do álbum.
 - Erro: mensagem com retry.
+- `WIP`: créditos de faixa no port ainda são placeholder; créditos do
+  álbum usam abas de cartões por faixa mais Info.
 
 ## Comportamento
 
 Nome de pessoa navegável abre o artista quando existir vínculo;
-sem vínculo, abre busca pelo nome. Rota própria de créditos do álbum
-acessível pelo cabeçalho. Lista virtualizada em álbuns longos.
+sem vínculo, abre busca pelo nome. Aba de créditos do now playing lista
+papéis, pessoas, ano e linha de copyright. Rota própria de créditos do
+álbum acessível pelo cabeçalho. Lista virtualizada em álbuns longos.
 
 ## Acessibilidade
 

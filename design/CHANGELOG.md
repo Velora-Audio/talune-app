@@ -9,6 +9,31 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- Referência de estudo em `docs/reference/tidalfast-blueprint/` (01–11, 13,
+  TELAS-1/2/3 com README próprio): informa, não normatiza.
+- Componentes `sidebar-item`, `collection-menu`, `playlist-row`,
+  `home-tabs`, `explore-section`, `entity-header`, `player-bar` e
+  `overlay`; `lyrics-panel`, `credits-panel`, `queue`, `equalizer` e
+  `visualizer` atualizados com o estudo; índice e medidas em
+  `docs/kit/components.md`.
+- Layout desktop com rail (Música, Explorar, Feed, Upload, Coleção com
+  9 itens e “Todas as playlists”), home com 3 abas, Explore, biblioteca
+  de 10 abas, player bar 88, fila 334/r12 (estudo) e now playing de
+  3 abas com letras sincronizadas.
+- Tokens aditivos `size.sidebarRow`, `size.compactCard`,
+  `size.exploreChip`, `size.playerAction`, `size.nowPlayingCover`;
+  `meta.version` 3; galeria regenerada.
+- Contrato de port com Explore, biblioteca de 10 abas, fila com abas e
+  estados `WIP`; divergência fila 334 vs `size.queuePanel` 360 em
+  `docs/kit/decisions.md`.
+
+### Changed
+
+- Specs de UI/UX, status, rota e README refletem o estudo, o estado
+  `WIP` e a regra “design vence refs; Geist/Geist Mono”.
+
+### Added
+
 - Kit de design em `docs/kit/`: foundations, tipografia, adapt, layout
   desktop, 11 componentes, patterns, decisões e contrato de port
   Windows/macOS.

@@ -21,7 +21,7 @@ componentes; mudam navegação, densidade e tamanho de alvo.
 
 | Arquivo | Papel |
 | --- | --- |
-| `tokens/talune.tokens.json` | token canônico v2 |
+| `tokens/talune.tokens.json` | token canônico v3 |
 | `tokens/platform/*.json` | diferenças por plataforma |
 | `foundations.md` | cor, espaço, raio, elevação, opacidade, z-index |
 | `typography.md` | 11 estilos de texto e regras |
@@ -29,8 +29,9 @@ componentes; mudam navegação, densidade e tamanho de alvo.
 | `layout-desktop.md` | shell, rail, top bar, player, fila |
 | `layout-mobile.md` | header, conteúdo, mini player, tab bar, sheet |
 | `components.md` | regras gerais e índice |
-| `components/*.md` | 20 componentes |
+| `components/*.md` | 33 componentes |
 | `port-contract.md` | matriz Windows ↔ macOS |
+| `reference/tidalfast-blueprint/` | estudo de UI (informa, não normatiza) |
 | `patterns.md` | estados, foco, carregamento, movimento |
 | `decisions.md` | pendências e divergências registradas |
 | `preview/index.html` | galeria gerada do token |

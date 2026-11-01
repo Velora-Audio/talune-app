@@ -30,8 +30,12 @@ realce da linha.
 ## Comportamento
 
 Clique numa linha busca a posição (quando sincronizada). Rolagem
-manual pausa o acompanhamento por 5 s e mostra botão "seguir".
-Respeita `prefers-reduced-motion`: troca de linha vira corte.
+manual pausa o acompanhamento e mostra botão "Sync Lyrics" para voltar;
+nada se destaca antes da primeira linha. Linha instrumental vazia mostra
+banda tocando. Fullscreen usa o mesmo conteúdo do painel. Escape sai do
+fullscreen. Sem rede mostra aviso de offline com retry; skeleton de 8
+linhas enquanto busca. Respeita `prefers-reduced-motion`: troca de linha
+vira corte.
 
 ## Acessibilidade
 

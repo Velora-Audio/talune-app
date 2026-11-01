@@ -16,8 +16,16 @@ COMPONENTS = [
     ("lyrics-panel", "Lyrics panel"),
     ("credits-panel", "Credits panel"),
     ("context-menu", "Context menu"),
+    ("sidebar-item", "Sidebar item"),
+    ("collection-menu", "Collection menu"),
+    ("playlist-row", "Playlist row"),
+    ("home-tabs", "Home tabs"),
+    ("explore-section", "Explore section"),
+    ("entity-header", "Entity header"),
+    ("player-bar", "Player bar"),
     ("equalizer", "Equalizer"),
     ("visualizer", "Visualizer"),
+    ("overlay", "Overlay"),
     ("search-results", "Search results"),
 ]
 

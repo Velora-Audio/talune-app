@@ -28,6 +28,7 @@ plataforma, tokens, estados, comportamento e acessibilidade.
 | Badge de qualidade | `components/quality-badge.md` |
 | Progresso | `components/progress.md` |
 | Transporte | `components/transport.md` |
+| Player bar | `components/player-bar.md` |
 | Fila | `components/queue.md` |
 | Mini player | `components/mini-player.md` |
 | Abas | `components/tabs.md` |
@@ -37,6 +38,12 @@ plataforma, tokens, estados, comportamento e acessibilidade.
 | Toast | `components/toast.md` |
 | Estado vazio e erro | `components/empty-state.md` |
 | Rail de navegação | `components/rail.md` |
+| Item da rail | `components/sidebar-item.md` |
+| Menu da coleção | `components/collection-menu.md` |
+| Linha de playlist | `components/playlist-row.md` |
+| Abas da home | `components/home-tabs.md` |
+| Seção do Explore | `components/explore-section.md` |
+| Cabeçalho de entidade | `components/entity-header.md` |
 | Tab bar | `components/tab-bar.md` |
 | Cabeçalho de artista | `components/artist-header.md` |
 | Cabeçalho de coleção | `components/collection-header.md` |
@@ -46,6 +53,11 @@ plataforma, tokens, estados, comportamento e acessibilidade.
 | Créditos | `components/credits-panel.md` |
 | Equalizador | `components/equalizer.md` |
 | Visualizador | `components/visualizer.md` |
+| Overlay | `components/overlay.md` |
+
+Fila usa `components/queue.md` para página e painel; sem
+`queue-panel.md` separado. Letras e créditos usam os painéis próprios;
+sem arquivos duplicados.
 
 ## Tamanhos de referência
 
@@ -55,6 +67,11 @@ plataforma, tokens, estados, comportamento e acessibilidade.
 | Altura de controle mobile | 48 Android, 44 iOS |
 | Linha de faixa desktop | 48 |
 | Linha de lista mobile | 64 |
+| Linha de navegação | 40 (`size.sidebarRow`) |
+| Linha de playlist | 52 |
+| Grade compacta | 72 (`size.compactCard`) |
+| Pill do Explore | 46 (`size.exploreChip`) |
+| Ação do player | 32 (`size.playerAction`) |
 | Capa em linha | 40 |
 | Capa no player | 52 |
 | Raio de arte | 4 |
