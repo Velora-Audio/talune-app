@@ -1,7 +1,8 @@
 # Spec: autenticação por device flow (v1.5)
 
-Data: 2026-10-31. Status: contrato implementado no protocolo; core e engine
-pendentes. Base: `develop` `0b80d24`.
+Data: 2026-10-31. Status: contrato histórico. O device flow atende catálogo e
+TV; ele não recebe escopo de playback. O login de playback é `flow:"external"`
+da v1.7 ([spec](2026-11-01-auth-external.md)). Base: `develop` `0b80d24`.
 Branch: `feat/protocol-v1.5-auth`. Mudança aditiva; não quebra v1.0–v1.4.
 
 ## 1. Objetivo
@@ -17,7 +18,7 @@ Hoje o engine só sobe com sessão pré-existente no cofre e `auth.status` respo
 
 | Decisão | Escolha | Motivo |
 | --- | --- | --- |
-| Fluxo do v1.5 | device flow (RFC 8628) | funciona igual em desktop, mobile e TV, sem deep link nem navegador embutido |
+| Fluxo do v1.5 | device flow (RFC 8628) | catálogo, TV e validação de sessão; não recebe playback |
 | Fluxo com redirect | fora do v1.5; reservado à capability `auth.external` | exige URL scheme, `ASWebAuthenticationSession` ou intent por plataforma |
 | Quem abre o navegador | o cliente | abrir URL é ação de plataforma; o core não imprime nem abre navegador |
 | Onde vive o segredo | core e `SecretStore` da plataforma | invariante: UI nunca vê token |
