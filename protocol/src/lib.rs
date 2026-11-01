@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 7;
+pub const PROTOCOL_MINOR: u16 = 8;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -285,6 +285,7 @@ pub mod methods {
     pub const CACHE_CLEAR: &str = "cache.clear";
     pub const LIBRARY_STATS: &str = "library.stats";
     pub const LIBRARY_SYNC: &str = "library.sync";
+    pub const LIBRARY_QUERY: &str = "library.query";
     pub const AUTH_STATUS: &str = "auth.status";
     pub const AUTH_LOGIN: &str = "auth.login";
     pub const AUTH_COMPLETE: &str = "auth.complete";
@@ -322,6 +323,7 @@ pub mod methods {
         CACHE_CLEAR,
         LIBRARY_STATS,
         LIBRARY_SYNC,
+        LIBRARY_QUERY,
         AUTH_STATUS,
         AUTH_LOGIN,
         AUTH_COMPLETE,
@@ -427,6 +429,48 @@ pub mod catalog_limits {
     pub const DEFAULT: u32 = 20;
     pub const DEFAULT_MORE: u32 = 50;
     pub const MAX_CURSOR_LEN: usize = 2048;
+}
+
+pub mod library_limits {
+    pub const MIN: u32 = 1;
+    pub const MAX: u32 = 100;
+    pub const DEFAULT: u32 = 50;
+}
+
+pub mod library_kinds {
+    pub const ALBUMS: &str = "albums";
+    pub const ARTISTS: &str = "artists";
+    pub const TRACKS: &str = "tracks";
+    pub const PLAYLISTS: &str = "playlists";
+    pub const FAVORITES: &str = "favorites";
+
+    pub const ALL: &[&str] = &[ALBUMS, ARTISTS, TRACKS, PLAYLISTS, FAVORITES];
+
+    pub fn item_type(kind: &str) -> Option<&'static str> {
+        match kind {
+            ALBUMS => Some(crate::item_types::ALBUM),
+            ARTISTS => Some(crate::item_types::ARTIST),
+            TRACKS | FAVORITES => Some(crate::item_types::TRACK),
+            PLAYLISTS => Some(crate::item_types::PLAYLIST),
+            _ => None,
+        }
+    }
+}
+
+pub mod library_sorts {
+    pub const ADDED: &str = "added";
+    pub const ALPHABETICAL: &str = "alphabetical";
+    pub const RELEASE: &str = "release";
+    pub const ARTIST: &str = "artist";
+
+    pub const ALL: &[&str] = &[ADDED, ALPHABETICAL, RELEASE, ARTIST];
+
+    pub fn normalize(value: Option<&str>) -> &str {
+        match value {
+            Some(value) if ALL.contains(&value) => value,
+            _ => ADDED,
+        }
+    }
 }
 
 pub mod item_types {
@@ -784,6 +828,37 @@ pub mod payloads {
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryQueryParams {
+        pub kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub offset: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub sort: Option<String>,
+    }
+
+    impl LibraryQueryParams {
+        pub fn limit(&self) -> u32 {
+            self.limit.unwrap_or(crate::library_limits::DEFAULT)
+        }
+
+        pub fn offset(&self) -> u32 {
+            self.offset.unwrap_or(0)
+        }
+
+        pub fn sort(&self) -> &str {
+            crate::library_sorts::normalize(self.sort.as_deref())
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryQueryResult {
+        pub items: Vec<CatalogItem>,
+        pub total: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct CatalogSection {
         pub id: String,
         pub kind: String,
@@ -948,6 +1023,10 @@ pub mod payloads {
         pub status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub buffering: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub position_ms: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub duration_ms: Option<u64>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

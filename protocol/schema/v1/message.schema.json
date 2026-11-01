@@ -498,6 +498,22 @@
           "if": {
             "properties": {
               "method": {
+                "const": "library.query"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryQueryParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
                 "const": "auth.status"
               }
             }
@@ -1250,6 +1266,25 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/libraryStats"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.query"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryQueryResult"
               }
             }
           }
@@ -2206,6 +2241,56 @@
           "minimum": 0
         },
         "history": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryQueryParams": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "albums, artists, tracks, playlists ou favorites; valor desconhecido devolve invalid_request."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "sort": {
+          "type": "string",
+          "minLength": 1,
+          "description": "added, alphabetical, release ou artist; valor desconhecido degrada para added."
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryQueryResult": {
+      "type": "object",
+      "required": [
+        "items",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "total": {
           "type": "integer",
           "minimum": 0
         }

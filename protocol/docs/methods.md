@@ -31,6 +31,7 @@
 | `cache.clear` | — | arquivos removidos |
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
+| `library.query` | `kind`, `limit`, `offset`, `sort` | `items` e `total` (v1.8) |
 | `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5) |
 | `auth.login` | `flow` opcional, default `device`; `external` desde v1.7 | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
 | `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7) |
@@ -41,8 +42,10 @@
 | `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
 
 `volume.set` e `previous` entraram no wire na v1.4. O engine Windows ainda
-responde `unsupported_method` para os dois até implementar o controle. O
-cliente deve tratar o erro tipado e manter o estado anterior.
+responde `unsupported_method` para `volume.set` até implementar o controle. O
+cliente deve tratar o erro tipado e manter o estado anterior. `previous` foi
+implementado no engine Windows na v1.8: volta uma faixa na fila e reinicia a
+faixa atual quando já está no primeiro item.
 
 `auth.login` e `auth.logout` entraram no wire na v1.5, com o device flow
 definido em [specs/2026-10-31-auth-device-flow.md](specs/2026-10-31-auth-device-flow.md).
@@ -68,6 +71,16 @@ e o cliente devolve a URL final do navegador em `auth.complete`. O core valida
 `code` de uso único: não vai para log nem para disco. Device continua válido
 para catálogo e TV; servidor v1.6 ou anterior responde `unsupported_method` em
 `auth.complete` e não anuncia `auth.external`.
+
+`library.query` entrou no wire na v1.8, com o contrato definido em
+[specs/2026-11-01-library-query.md](specs/2026-11-01-library-query.md). A
+capability continua sendo `library`. Params: `kind` (`albums`, `artists`,
+`tracks`, `playlists` ou `favorites`), `limit` de 1 a 100 (default 50),
+`offset` (default 0) e `sort` (`added`, `alphabetical`, `release` ou `artist`;
+desconhecido degrada para `added`). Resultado: `items` com `CatalogItem` e
+`total` antes da paginação. O `type` do item é o singular do `kind`;
+`favorites` devolve faixas. Consulta vazia devolve lista vazia e `total` 0.
+`kind` desconhecido ou `limit` fora de 1..100 devolve `invalid_request`.
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O
@@ -113,7 +126,7 @@ engine não implementar a leitura de sessão.
 
 | Evento | Quando |
 | --- | --- |
-| `playback.state` | play, pause, stop, rebuffer, fim; `buffering` opcional (v1.3) |
+| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8) |
 | `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |

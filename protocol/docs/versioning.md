@@ -28,7 +28,7 @@ Major igual é compatível. Minor do servidor pode ser maior que o do cliente.
 O servidor anuncia no hello:
 
 ```json
-{"type":"hello","protocol":{"major":1,"minor":7},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
+{"type":"hello","protocol":{"major":1,"minor":8},"server":{"name":"taluned-win","version":"0.1.0"},"capabilities":["playback","library","catalog","lyrics","events","auth","auth.device","auth.external","catalog.browse","catalog.guest"]}
 ```
 
 O cliente usa a lista para decidir o que mostrar. Método ausente devolve
@@ -37,6 +37,7 @@ O cliente usa a lista para decidir o que mostrar. Método ausente devolve
 | Capability | Desde | Significado |
 | --- | --- | --- |
 | `catalog` | v1.0 | busca, sugestão e faixa |
+| `library` | v1.0 | stats, sync e, desde v1.8, `library.query` |
 | `auth`, `auth.device` | v1.5 | `auth.login`, `auth.logout` e device flow |
 | `auth.external` | v1.7 | `auth.login` com `flow: "external"` e `auth.complete` |
 | `catalog.browse` | v1.6 | os cinco métodos `catalog.*` existem |
@@ -47,6 +48,11 @@ v1.6 responde `unsupported_method` em `auth.complete`. Cliente v1.6 com servidor
 v1.5 não vê `catalog.browse` e cai no comportamento anterior. Servidor v1.6 sem
 `catalog.guest` exige sessão e o cliente mostra o login em vez de chamar
 `catalog.*`.
+
+Cliente v1.8 com servidor v1.7 não vê `library.query` e mantém a tela de
+biblioteca anterior. Servidor v1.7 responde `unsupported_method` em
+`library.query`. O evento `playback.state` de servidor v1.7 continua válido sem
+`position_ms` e `duration_ms`.
 
 ## 5. Depreciação
 

@@ -7,6 +7,28 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-01
+
+### Added
+
+- Método `library.query` com params `kind`, `limit`, `offset` e `sort`, e
+  resultado `items` (`CatalogItem`) mais `total`, com fixtures de request e
+  response.
+- Payloads `LibraryQueryParams` e `LibraryQueryResult`; módulos
+  `library_limits`, `library_kinds` e `library_sorts`.
+- `playback.state` aceita `position_ms` e `duration_ms` opcionais.
+- `FakeDaemon` responde `library.query` com paginação e recusa `kind`
+  desconhecido.
+- Spec `docs/specs/2026-11-01-library-query.md`.
+
+### Changed
+
+- Crate `0.6.0`; `PROTOCOL_MINOR` = 8.
+- Cobertura: 36 métodos e 12 eventos.
+- Fixture de response de `previous` passa a documentar sucesso.
+- `docs/methods.md`, `docs/versioning.md` e `docs/status.md` descrevem a
+  listagem da biblioteca e o estado de playback com posição.
+
 ## [1.7.0] - 2026-11-01
 
 ### Added

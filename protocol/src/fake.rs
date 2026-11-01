@@ -2,12 +2,13 @@ use serde_json::{json, Value};
 
 use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
-    CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, Quality,
-    StatusSnapshot,
+    CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
+    LibraryQueryParams, LibraryQueryResult, Quality, StatusSnapshot,
 };
 use crate::{
-    auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, methods,
-    playback_states, repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request, Response,
+    auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
+    methods, playback_states, repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request,
+    Response,
 };
 
 mod catalog;
@@ -133,6 +134,7 @@ impl FakeDaemon {
             methods::AUTH_LOGIN => self.auth_login(id, request.params),
             methods::AUTH_COMPLETE => self.auth_complete(id, request.params),
             methods::AUTH_LOGOUT => self.auth_logout(id),
+            methods::LIBRARY_QUERY => self.library_query(id, request.params),
             methods::CATALOG_HOME => self.catalog_home(id, request.params),
             methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
                 self.catalog_detail(&method, id, request.params)
@@ -286,6 +288,35 @@ impl FakeDaemon {
             messages.push(self.auth_event(auth_states::LOGGED_OUT, None, None, Some(auth)));
         }
         messages
+    }
+
+    fn library_query(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<LibraryQueryParams>(params) else {
+            return vec![invalid_params(methods::LIBRARY_QUERY, id)];
+        };
+        if params.kind.is_empty()
+            || params.limit == Some(0)
+            || params
+                .limit
+                .is_some_and(|limit| limit > library_limits::MAX)
+        {
+            return vec![invalid_params(methods::LIBRARY_QUERY, id)];
+        }
+        let Some(mut items) = catalog::library(&params.kind, params.sort()) else {
+            return vec![invalid_params(methods::LIBRARY_QUERY, id)];
+        };
+        let total = items.len() as u64;
+        let offset = params.offset() as usize;
+        items = items
+            .into_iter()
+            .skip(offset)
+            .take(params.limit() as usize)
+            .collect();
+        vec![ok(
+            methods::LIBRARY_QUERY,
+            id,
+            to_value(&LibraryQueryResult { items, total }),
+        )]
     }
 
     fn catalog_home(&self, id: u64, params: Value) -> Vec<Message> {

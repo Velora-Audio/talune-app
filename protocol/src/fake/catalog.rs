@@ -279,6 +279,51 @@ pub(super) fn album_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
     Some(page(sections, Some(subject), audience(logged_in), 600))
 }
 
+pub(super) fn library(kind: &str, sort: &str) -> Option<Vec<CatalogItem>> {
+    let mut items = match kind {
+        crate::library_kinds::ALBUMS => vec![album_one(), album_two()],
+        crate::library_kinds::ARTISTS => ARTISTS
+            .iter()
+            .map(|(id, title)| artist(id, title))
+            .collect(),
+        crate::library_kinds::TRACKS | crate::library_kinds::FAVORITES => {
+            vec![track_one(), track_two(), track_three()]
+        }
+        crate::library_kinds::PLAYLISTS => vec![public_playlist(), private_playlist()],
+        _ => return None,
+    };
+    match sort {
+        crate::library_sorts::ALPHABETICAL => items.sort_by(|left, right| {
+            left.title
+                .to_lowercase()
+                .cmp(&right.title.to_lowercase())
+                .then_with(|| left.id.cmp(&right.id))
+        }),
+        crate::library_sorts::RELEASE => items.sort_by(|left, right| {
+            right
+                .release_date
+                .cmp(&left.release_date)
+                .then_with(|| left.title.cmp(&right.title))
+        }),
+        crate::library_sorts::ARTIST => items.sort_by(|left, right| {
+            left.subtitle
+                .as_deref()
+                .unwrap_or(&left.title)
+                .to_lowercase()
+                .cmp(
+                    &right
+                        .subtitle
+                        .as_deref()
+                        .unwrap_or(&right.title)
+                        .to_lowercase(),
+                )
+                .then_with(|| left.title.cmp(&right.title))
+        }),
+        _ => {}
+    }
+    Some(items)
+}
+
 pub(super) enum PlaylistLookup {
     Found(Box<CatalogPage>),
     NeedsSession,

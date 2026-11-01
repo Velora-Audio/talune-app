@@ -9,6 +9,40 @@ fn request(id: u64, method: &str, params: serde_json::Value) -> Message {
 }
 
 #[test]
+fn library_query_pages_and_rejects_unknown_kinds() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(
+        1,
+        methods::LIBRARY_QUERY,
+        json!({"kind": "albums", "limit": 1, "offset": 1, "sort": "alphabetical"}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::LIBRARY_QUERY));
+    let result: talune_protocol::payloads::LibraryQueryResult =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(result.total, 2);
+    assert_eq!(result.items.len(), 1);
+    assert_eq!(result.items[0].item_type, "album");
+
+    for params in [
+        json!({"kind": "future"}),
+        json!({"kind": "albums", "limit": 0}),
+        json!({"kind": "albums", "limit": 101}),
+    ] {
+        let messages = daemon.handle(request(2, methods::LIBRARY_QUERY, params));
+        let Message::Response(response) = &messages[0] else {
+            panic!("response")
+        };
+        assert_eq!(
+            response.error.as_ref().map(|error| error.code.as_str()),
+            Some(error_codes::INVALID_REQUEST)
+        );
+    }
+}
+
+#[test]
 fn hello_then_ping_roundtrips() {
     let mut daemon = FakeDaemon::new();
     let hello = Message::Hello(Hello::client(Peer {

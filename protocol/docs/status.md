@@ -5,6 +5,12 @@ Data: 2026-11-01.
 ## Feito
 
 - Envelope v1 em Rust e schema JSON v1.
+- Protocolo v1.8 (`PROTOCOL_MINOR` = 8, crate 0.6.0), aditivo. Entrou
+  `library.query { kind, limit?, offset?, sort? }` com resultado
+  `{ items, total }`, a capability `library` passa a cobrir listagem e o evento
+  `playback.state` ganha `position_ms` e `duration_ms` opcionais. 36 métodos e
+  12 eventos. Spec em
+  [specs/2026-11-01-library-query.md](specs/2026-11-01-library-query.md).
 - Protocolo v1.7 (`PROTOCOL_MINOR` = 7, crate 0.5.0), aditivo. Entrou o login
   externo PKCE: capability `auth.external`, `auth.login` com `flow: "external"`
   (URL de autorização S256, `user_code` vazio, `interval` 0) e o método
@@ -26,7 +32,7 @@ Data: 2026-11-01.
 - 11 eventos com fixture em `fixtures/events/`.
 - Schema valida request por método e response pelo `method`, sem tornar
   `method` obrigatório.
-- Compatibilidade v1.0–v1.6: fixtures em `fixtures/compat/` e campos antigos
+- Compatibilidade v1.0–v1.7: fixtures em `fixtures/compat/` e campos antigos
   continuam parseando.
 - `FakeDaemon` em `src/fake.rs`, feature `fake`, com testes de integração.
 - Validação recursiva de `fixtures/**/*.json` no CI via
@@ -37,9 +43,9 @@ Data: 2026-11-01.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 61 definições no schema; 120 fixtures.
-- Testes: 17 unitários + 68 de contrato + 4 de cobertura; 29 de fake com
-  `--features fake`. Total 89 sem feature e 118 com feature.
+- 63 definições no schema; 122 fixtures.
+- Testes: 17 unitários + 74 de contrato + 4 de cobertura; 30 de fake com
+  `--features fake`. Total 95 sem feature e 125 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
   em 2026-10-31; tag `v1.4.0` pendente de review.
@@ -54,8 +60,8 @@ Data: 2026-11-01.
 - Métodos de catálogo do usuário (favoritos, biblioteca, mixes, vídeo).
 - Implementação de `catalog.*` no engine e no app; a spec lista o que cada
   camada precisa fazer e as decisões em aberto.
-- Implementação de `settings.get`, `settings.set`, `volume.set`
-  e `previous` no engine Windows.
+- Implementação de `settings.get`, `settings.set` e `volume.set` no engine
+  Windows.
 - Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
   emitidos pelo daemon.
 - Teste de framing de 8 MiB no protocolo (fica no engine).
@@ -65,9 +71,9 @@ Data: 2026-11-01.
 
 ## Pendências
 
-- Implementar no engine os métodos aditivos e `status.seq`; `response.method` e
-  `event.seq` já são emitidos.
-- Tag `v1.5.0`, `v1.6.0` e `v1.7.0` pendentes de review e merge.
+- Implementar no engine os métodos aditivos restantes e `status.seq`;
+  `response.method` e `event.seq` já são emitidos.
+- Tag `v1.5.0`, `v1.6.0`, `v1.7.0` e `v1.8.0` pendentes de review e merge.
 - Resolver as decisões em aberto da spec de login externo, em especial loopback
   e cancelamento no meio da troca do `code`.
 - Resolver as decisões em aberto da spec de catálogo, em especial a fonte de

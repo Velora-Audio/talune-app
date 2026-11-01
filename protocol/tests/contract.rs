@@ -2,13 +2,15 @@ use serde_json::json;
 use talune_protocol::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
-    CatalogSection, DenialReason, DeviceLost, DeviceRecovered, OutputFallback, PlaybackDenial,
-    PlaybackState, Quality, StatusSnapshot, TrackStarted,
+    CatalogSection, DenialReason, DeviceLost, DeviceRecovered, LibraryQueryParams,
+    LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, StatusSnapshot,
+    TrackStarted,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
-    hello_capabilities, item_types, methods, ok_response, output_modes, playback_states,
-    section_kinds, Event, Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
+    hello_capabilities, item_types, library_kinds, library_limits, library_sorts, methods,
+    ok_response, output_modes, playback_states, section_kinds, Event, Hello, Message, Peer,
+    ProtocolError, ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -69,6 +71,7 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/requests/cache.clear.json"),
     include_str!("../fixtures/requests/library.stats.json"),
     include_str!("../fixtures/requests/library.sync.json"),
+    include_str!("../fixtures/requests/library.query.json"),
     include_str!("../fixtures/requests/auth.status.json"),
     include_str!("../fixtures/requests/auth.login.json"),
     include_str!("../fixtures/requests/auth.login.external.json"),
@@ -84,6 +87,7 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/cache.clear.json"),
     include_str!("../fixtures/responses/library.stats.json"),
     include_str!("../fixtures/responses/library.sync.json"),
+    include_str!("../fixtures/responses/library.query.json"),
     include_str!("../fixtures/responses/auth.status.json"),
     include_str!("../fixtures/responses/auth.login.json"),
     include_str!("../fixtures/responses/auth.login.external.json"),
@@ -302,6 +306,8 @@ fn playback_state_serializes_buffering_only_when_set() {
     let absent = serde_json::to_value(PlaybackState {
         status: playback_states::PLAYING.into(),
         buffering: None,
+        position_ms: None,
+        duration_ms: None,
     })
     .unwrap();
     assert_eq!(absent, json!({"status": "Playing"}));
@@ -309,6 +315,8 @@ fn playback_state_serializes_buffering_only_when_set() {
     let paused = serde_json::to_value(PlaybackState {
         status: playback_states::PAUSED.into(),
         buffering: Some(false),
+        position_ms: None,
+        duration_ms: None,
     })
     .unwrap();
     assert_eq!(paused, json!({"status": "Paused", "buffering": false}));
@@ -316,9 +324,19 @@ fn playback_state_serializes_buffering_only_when_set() {
     let buffering = serde_json::to_value(PlaybackState {
         status: playback_states::PLAYING.into(),
         buffering: Some(true),
+        position_ms: Some(1_500),
+        duration_ms: Some(180_000),
     })
     .unwrap();
-    assert_eq!(buffering, json!({"status": "Playing", "buffering": true}));
+    assert_eq!(
+        buffering,
+        json!({
+            "status": "Playing",
+            "buffering": true,
+            "position_ms": 1500,
+            "duration_ms": 180000
+        })
+    );
 }
 
 #[test]
@@ -534,32 +552,28 @@ fn event_fixture_keeps_seq_when_present() {
 }
 
 #[test]
-fn ui_methods_are_additive_and_unsupported_by_the_engine() {
+fn volume_set_is_still_unsupported_by_the_engine() {
     assert_eq!(methods::VOLUME_SET, "volume.set");
-    assert_eq!(methods::PREVIOUS, "previous");
-    for fixture in [
-        include_str!("../fixtures/responses/volume.set.json"),
-        include_str!("../fixtures/responses/previous.json"),
-    ] {
-        let Message::Response(response) = Message::parse(fixture).unwrap() else {
-            panic!("fixture não é resposta");
-        };
-        assert_eq!(
-            response.error.unwrap().code,
-            error_codes::UNSUPPORTED_METHOD
-        );
-    }
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/volume.set.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(
+        response.error.unwrap().code,
+        error_codes::UNSUPPORTED_METHOD
+    );
 }
 
 #[test]
-fn protocol_version_is_1_7() {
+fn protocol_version_is_1_8() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 7);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 8);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 35);
+    assert_eq!(methods::ALL.len(), 36);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -1126,4 +1140,85 @@ fn catalog_fixtures_carry_no_secrets() {
             assert!(!lowered.contains(forbidden), "fixture contém {forbidden}");
         }
     }
+}
+
+#[test]
+fn playback_state_fixture_carries_position_and_duration() {
+    let state: PlaybackState = event(include_str!("../fixtures/events/playback.state.json"))
+        .payload()
+        .unwrap();
+    assert_eq!(state.position_ms, Some(42_000));
+    assert_eq!(state.duration_ms, Some(215_000));
+    assert_eq!(state.buffering, Some(true));
+}
+
+#[test]
+fn library_query_request_is_typed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/library.query.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::LIBRARY_QUERY);
+    let params: LibraryQueryParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.kind, library_kinds::ALBUMS);
+    assert_eq!(params.limit(), 2);
+    assert_eq!(params.offset(), 0);
+    assert_eq!(params.sort(), library_sorts::ADDED);
+    assert_eq!(params.sort, Some(library_sorts::ADDED.to_owned()));
+}
+
+#[test]
+fn library_query_defaults_match_the_contract() {
+    let params: LibraryQueryParams = serde_json::from_value(json!({"kind": "tracks"})).unwrap();
+    assert_eq!(params.limit(), library_limits::DEFAULT);
+    assert_eq!(params.offset(), 0);
+    assert_eq!(params.sort(), library_sorts::ADDED);
+    let encoded = serde_json::to_value(&params).unwrap();
+    assert_eq!(encoded, json!({"kind": "tracks"}));
+}
+
+#[test]
+fn unknown_library_sort_degrades_to_added() {
+    let params: LibraryQueryParams =
+        serde_json::from_value(json!({"kind": "tracks", "sort": "downloads"})).unwrap();
+    assert_eq!(params.sort(), library_sorts::ADDED);
+    assert_eq!(params.sort, Some("downloads".to_owned()));
+}
+
+#[test]
+fn library_query_response_is_typed() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/library.query.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::LIBRARY_QUERY));
+    let result: LibraryQueryResult = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(result.total, 2);
+    assert_eq!(result.items.len(), 2);
+    assert!(result
+        .items
+        .iter()
+        .all(|item| item.item_type == item_types::ALBUM));
+    assert_eq!(result.items[0].track_id(), None);
+}
+
+#[test]
+fn library_kind_maps_to_the_singular_item_type() {
+    assert_eq!(library_kinds::item_type("albums"), Some(item_types::ALBUM));
+    assert_eq!(
+        library_kinds::item_type("artists"),
+        Some(item_types::ARTIST)
+    );
+    assert_eq!(library_kinds::item_type("tracks"), Some(item_types::TRACK));
+    assert_eq!(
+        library_kinds::item_type("playlists"),
+        Some(item_types::PLAYLIST)
+    );
+    assert_eq!(
+        library_kinds::item_type("favorites"),
+        Some(item_types::TRACK)
+    );
+    assert_eq!(library_kinds::item_type("future"), None);
 }
