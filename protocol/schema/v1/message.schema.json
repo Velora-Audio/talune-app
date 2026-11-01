@@ -530,6 +530,22 @@
           "if": {
             "properties": {
               "method": {
+                "const": "auth.complete"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/authCompleteParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
                 "const": "auth.logout"
               }
             }
@@ -1272,6 +1288,25 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/authChallenge"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "auth.complete"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/authState"
               }
             }
           }
@@ -2472,6 +2507,24 @@
       },
       "additionalProperties": true
     },
+    "authCompleteParams": {
+      "type": "object",
+      "required": [
+        "login_id",
+        "callback_url"
+      ],
+      "properties": {
+        "login_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "callback_url": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
     "authChallenge": {
       "type": "object",
       "required": [
@@ -2493,7 +2546,7 @@
         },
         "user_code": {
           "type": "string",
-          "minLength": 1
+          "minLength": 0
         },
         "verification_uri": {
           "type": "string",

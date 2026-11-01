@@ -1,8 +1,9 @@
 use serde_json::{json, Value};
 
 use crate::payloads::{
-    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, CatalogDetailParams,
-    CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, Quality, StatusSnapshot,
+    AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
+    CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, Quality,
+    StatusSnapshot,
 };
 use crate::{
     auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, methods,
@@ -130,6 +131,7 @@ impl FakeDaemon {
             )],
             methods::AUTH_STATUS => vec![ok(&method, id, to_value(&self.auth_state()))],
             methods::AUTH_LOGIN => self.auth_login(id, request.params),
+            methods::AUTH_COMPLETE => self.auth_complete(id, request.params),
             methods::AUTH_LOGOUT => self.auth_logout(id),
             methods::CATALOG_HOME => self.catalog_home(id, request.params),
             methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
@@ -178,32 +180,100 @@ impl FakeDaemon {
 
     fn auth_login(&mut self, id: u64, params: Value) -> Vec<Message> {
         let params: AuthLoginParams = serde_json::from_value(params).unwrap_or_default();
-        if params.flow() != auth_flows::DEVICE {
-            return vec![error(
-                methods::AUTH_LOGIN,
-                id,
-                error_codes::UNSUPPORTED_CAPABILITY,
-                "fluxo não suportado",
-            )];
-        }
+        let challenge = match params.flow() {
+            auth_flows::DEVICE => AuthChallenge {
+                login_id: String::new(),
+                flow: auth_flows::DEVICE.into(),
+                user_code: "ABCDE".into(),
+                verification_uri: "https://link.example/device".into(),
+                verification_uri_complete: Some("https://link.example/device/ABCDE".into()),
+                expires_in: 300,
+                interval: 5,
+            },
+            auth_flows::EXTERNAL => AuthChallenge {
+                login_id: String::new(),
+                flow: auth_flows::EXTERNAL.into(),
+                user_code: String::new(),
+                verification_uri: "https://login.example/authorize?response_type=code&client_id=fixture-client&redirect_uri=https%3A%2F%2F127.0.0.1%3A8788%2Fcallback&code_challenge_method=S256&code_challenge=fixture-challenge&state=fixture-state".into(),
+                verification_uri_complete: None,
+                expires_in: 300,
+                interval: 0,
+            },
+            _ => {
+                return vec![error(
+                    methods::AUTH_LOGIN,
+                    id,
+                    error_codes::UNSUPPORTED_CAPABILITY,
+                    "fluxo não suportado",
+                )];
+            }
+        };
         if let Some(challenge) = &self.pending_login {
             return vec![ok(methods::AUTH_LOGIN, id, to_value(challenge))];
         }
         self.logins_started += 1;
         let challenge = AuthChallenge {
             login_id: format!("login-{:04}", self.logins_started),
-            flow: auth_flows::DEVICE.into(),
-            user_code: "ABCDE".into(),
-            verification_uri: "https://link.example/device".into(),
-            verification_uri_complete: Some("https://link.example/device/ABCDE".into()),
-            expires_in: 300,
-            interval: 5,
+            ..challenge
         };
         let response = ok(methods::AUTH_LOGIN, id, to_value(&challenge));
         let login_id = challenge.login_id.clone();
         self.pending_login = Some(challenge);
         let event = self.auth_event(auth_states::PENDING, Some(login_id), None, None);
         vec![response, event]
+    }
+
+    fn auth_complete(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<AuthCompleteParams>(params) else {
+            return vec![invalid_params(methods::AUTH_COMPLETE, id)];
+        };
+        if params.login_id.is_empty() || params.callback_url.trim().is_empty() {
+            return vec![invalid_params(methods::AUTH_COMPLETE, id)];
+        }
+        let matches = self
+            .pending_login
+            .as_ref()
+            .is_some_and(|challenge| challenge.login_id == params.login_id);
+        if !matches {
+            return vec![error(
+                methods::AUTH_COMPLETE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "login pendente não encontrado",
+            )];
+        }
+        if params.callback_url.contains("error=") {
+            self.pending_login = None;
+            return vec![
+                error(
+                    methods::AUTH_COMPLETE,
+                    id,
+                    error_codes::INTERNAL,
+                    "autorização negada",
+                ),
+                self.auth_event(
+                    auth_states::FAILED,
+                    Some(params.login_id),
+                    Some("denied".into()),
+                    None,
+                ),
+            ];
+        }
+        if !params.callback_url.contains("code=") {
+            return vec![error(
+                methods::AUTH_COMPLETE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "URL sem code",
+            )];
+        }
+        self.pending_login = None;
+        self.logged_in = true;
+        let auth = self.auth_state();
+        vec![
+            ok(methods::AUTH_COMPLETE, id, to_value(&auth)),
+            self.auth_event(auth_states::LOGGED_IN, None, None, Some(auth)),
+        ]
     }
 
     fn auth_logout(&mut self, id: u64) -> Vec<Message> {

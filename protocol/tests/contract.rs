@@ -1,9 +1,9 @@
 use serde_json::json;
 use talune_protocol::payloads::{
-    AudioFormat, AuthChallenge, AuthChanged, AuthLoginParams, AuthState, CatalogDetailParams,
-    CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage, CatalogSection, DenialReason,
-    DeviceLost, DeviceRecovered, OutputFallback, PlaybackDenial, PlaybackState, Quality,
-    StatusSnapshot, TrackStarted,
+    AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
+    CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
+    CatalogSection, DenialReason, DeviceLost, DeviceRecovered, OutputFallback, PlaybackDenial,
+    PlaybackState, Quality, StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
@@ -70,6 +70,9 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/requests/library.stats.json"),
     include_str!("../fixtures/requests/library.sync.json"),
     include_str!("../fixtures/requests/auth.status.json"),
+    include_str!("../fixtures/requests/auth.login.json"),
+    include_str!("../fixtures/requests/auth.login.external.json"),
+    include_str!("../fixtures/requests/auth.complete.json"),
     include_str!("../fixtures/requests/settings.get.json"),
     include_str!("../fixtures/requests/settings.set.json"),
     include_str!("../fixtures/responses/search.json"),
@@ -82,6 +85,9 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/library.stats.json"),
     include_str!("../fixtures/responses/library.sync.json"),
     include_str!("../fixtures/responses/auth.status.json"),
+    include_str!("../fixtures/responses/auth.login.json"),
+    include_str!("../fixtures/responses/auth.login.external.json"),
+    include_str!("../fixtures/responses/auth.complete.json"),
     include_str!("../fixtures/responses/settings.get.json"),
     include_str!("../fixtures/responses/settings.set.json"),
     include_str!("../fixtures/events/playback.state.json"),
@@ -102,6 +108,9 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/compat/v1_2/status.json"),
     include_str!("../fixtures/compat/v1_3/status.json"),
     include_str!("../fixtures/compat/v1_3/event-playback-state.json"),
+    include_str!("../fixtures/compat/v1_4/auth.status.json"),
+    include_str!("../fixtures/compat/v1_5/hello-server.json"),
+    include_str!("../fixtures/compat/v1_6/hello-server.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -216,6 +225,7 @@ fn hello_capabilities_are_stable() {
             "events",
             "auth",
             "auth.device",
+            "auth.external",
             "catalog.browse",
             "catalog.guest"
         ])
@@ -542,14 +552,14 @@ fn ui_methods_are_additive_and_unsupported_by_the_engine() {
 }
 
 #[test]
-fn protocol_version_is_1_5() {
+fn protocol_version_is_1_7() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 6);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 7);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 34);
+    assert_eq!(methods::ALL.len(), 35);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -564,6 +574,7 @@ fn hello_announces_auth_capabilities() {
         .collect();
     assert!(names.contains(&capabilities::AUTH));
     assert!(names.contains(&capabilities::AUTH_DEVICE));
+    assert!(names.contains(&capabilities::AUTH_EXTERNAL));
 }
 
 #[test]
@@ -642,6 +653,104 @@ fn auth_state_pending_is_optional() {
     assert_eq!(legacy.pending, None);
     let encoded = serde_json::to_value(&legacy).unwrap();
     assert!(encoded.get("pending").is_none());
+}
+
+#[test]
+fn auth_external_challenge_carries_the_pkce_url_without_secrets() {
+    let Message::Response(response) = Message::parse(include_str!(
+        "../fixtures/responses/auth.login.external.json"
+    ))
+    .unwrap() else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::AUTH_LOGIN));
+    let challenge: AuthChallenge = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(challenge.flow, auth_flows::EXTERNAL);
+    assert!(challenge.user_code.is_empty());
+    assert_eq!(challenge.interval, 0);
+    assert_eq!(challenge.expires_in, 300);
+    assert!(challenge.verification_uri.starts_with("https://"));
+    assert!(challenge
+        .verification_uri
+        .contains("code_challenge_method=S256"));
+    assert!(challenge.verification_uri.contains("state="));
+    assert!(challenge.verification_uri_complete.is_none());
+
+    let encoded = serde_json::to_string(&challenge).unwrap();
+    for forbidden in [
+        "code_verifier",
+        "device_code",
+        "access_token",
+        "refresh_token",
+    ] {
+        assert!(!encoded.contains(forbidden), "desafio contém {forbidden}");
+    }
+}
+
+#[test]
+fn auth_login_accepts_the_external_flow() {
+    let Message::Request(request) = Message::parse(include_str!(
+        "../fixtures/requests/auth.login.external.json"
+    ))
+    .unwrap() else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::AUTH_LOGIN);
+    let params: AuthLoginParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.flow(), auth_flows::EXTERNAL);
+}
+
+#[test]
+fn auth_complete_request_and_response_are_typed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/auth.complete.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::AUTH_COMPLETE);
+    let params: AuthCompleteParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.login_id, "login-0002");
+    assert!(params.callback_url.contains("code="));
+
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/auth.complete.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::AUTH_COMPLETE));
+    let auth: AuthState = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert!(auth.logged_in);
+    assert_eq!(auth.tier, Some(Quality::Lossless));
+}
+
+#[test]
+fn auth_complete_params_require_both_fields() {
+    assert!(serde_json::from_value::<AuthCompleteParams>(json!({"login_id": "a"})).is_err());
+    assert!(serde_json::from_value::<AuthCompleteParams>(json!({"callback_url": "b"})).is_err());
+    assert!(serde_json::from_value::<AuthCompleteParams>(
+        json!({"login_id": "", "callback_url": ""})
+    )
+    .is_ok());
+}
+
+#[test]
+fn v1_6_hello_is_accepted_without_auth_external() {
+    let Message::Hello(server) =
+        Message::parse(include_str!("../fixtures/compat/v1_6/hello-server.json")).unwrap()
+    else {
+        panic!("fixture não é hello");
+    };
+    let client = Hello::client(Peer {
+        name: "talune-windows".into(),
+        version: "0.5.0".into(),
+        pid: None,
+    });
+    assert_eq!(server.protocol.minor, 6);
+    assert!(client.accepts(&server));
+    assert!(!server
+        .capabilities
+        .iter()
+        .any(|value| value == capabilities::AUTH_EXTERNAL));
 }
 
 #[test]

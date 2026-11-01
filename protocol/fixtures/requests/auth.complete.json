@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 3,
+  "method": "auth.complete",
+  "params": {
+    "login_id": "login-0002",
+    "callback_url": "https://127.0.0.1:8788/callback?code=fixture-code&state=fixture-state"
+  }
+}

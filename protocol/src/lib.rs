@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 6;
+pub const PROTOCOL_MINOR: u16 = 7;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +242,7 @@ pub mod capabilities {
     pub const EVENTS: &str = "events";
     pub const AUTH: &str = "auth";
     pub const AUTH_DEVICE: &str = "auth.device";
+    pub const AUTH_EXTERNAL: &str = "auth.external";
     pub const CATALOG_BROWSE: &str = "catalog.browse";
     pub const CATALOG_GUEST: &str = "catalog.guest";
 
@@ -253,6 +254,7 @@ pub mod capabilities {
         EVENTS,
         AUTH,
         AUTH_DEVICE,
+        AUTH_EXTERNAL,
         CATALOG_BROWSE,
         CATALOG_GUEST,
     ];
@@ -285,6 +287,7 @@ pub mod methods {
     pub const LIBRARY_SYNC: &str = "library.sync";
     pub const AUTH_STATUS: &str = "auth.status";
     pub const AUTH_LOGIN: &str = "auth.login";
+    pub const AUTH_COMPLETE: &str = "auth.complete";
     pub const AUTH_LOGOUT: &str = "auth.logout";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
@@ -321,6 +324,7 @@ pub mod methods {
         LIBRARY_SYNC,
         AUTH_STATUS,
         AUTH_LOGIN,
+        AUTH_COMPLETE,
         AUTH_LOGOUT,
         SETTINGS_GET,
         SETTINGS_SET,
@@ -399,6 +403,7 @@ pub mod repeat_modes {
 
 pub mod auth_flows {
     pub const DEVICE: &str = "device";
+    pub const EXTERNAL: &str = "external";
 }
 
 pub mod auth_states {
@@ -669,6 +674,12 @@ pub mod payloads {
         pub fn flow(&self) -> &str {
             self.flow.as_deref().unwrap_or(crate::auth_flows::DEVICE)
         }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AuthCompleteParams {
+        pub login_id: String,
+        pub callback_url: String,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

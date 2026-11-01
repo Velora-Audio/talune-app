@@ -227,7 +227,11 @@ fn logout_is_idempotent_and_cancels_pending_login() {
 #[test]
 fn unknown_login_flow_is_unsupported_capability() {
     let mut daemon = FakeDaemon::new();
-    let messages = daemon.handle(request(1, methods::AUTH_LOGIN, json!({"flow": "external"})));
+    let messages = daemon.handle(request(
+        1,
+        methods::AUTH_LOGIN,
+        json!({"flow": "carrier_pigeon"}),
+    ));
     let Message::Response(response) = &messages[0] else {
         panic!("response")
     };
@@ -236,6 +240,102 @@ fn unknown_login_flow_is_unsupported_capability() {
         error_codes::UNSUPPORTED_CAPABILITY
     );
     assert_eq!(messages.len(), 1);
+}
+
+#[test]
+fn external_login_returns_a_pkce_url_and_completes_with_the_callback() {
+    let mut daemon = FakeDaemon::new();
+    let login = daemon.handle(request(1, methods::AUTH_LOGIN, json!({"flow": "external"})));
+    let challenge = result_of(&login[0]);
+    assert_eq!(challenge["flow"], "external");
+    assert_eq!(challenge["user_code"], "");
+    assert_eq!(challenge["interval"], 0);
+    assert_eq!(challenge["expires_in"], 300);
+    let url = challenge["verification_uri"].as_str().unwrap();
+    assert!(url.starts_with("https://"));
+    assert!(url.contains("code_challenge_method=S256"));
+    assert!(url.contains("state="));
+    assert!(!url.contains("code_verifier"));
+    assert_eq!(auth_event_state(&login[1]), ("pending".to_owned(), 1));
+
+    let done = daemon.handle(request(
+        2,
+        methods::AUTH_COMPLETE,
+        json!({
+            "login_id": challenge["login_id"],
+            "callback_url": "https://127.0.0.1:8788/callback?code=fixture-code&state=fixture-state"
+        }),
+    ));
+    assert_eq!(result_of(&done[0])["logged_in"], true);
+    assert_eq!(auth_event_state(&done[1]), ("logged_in".to_owned(), 2));
+    let again = daemon.handle(request(
+        3,
+        methods::AUTH_COMPLETE,
+        json!({
+            "login_id": challenge["login_id"],
+            "callback_url": "https://127.0.0.1:8788/callback?code=fixture-code&state=fixture-state"
+        }),
+    ));
+    let Message::Response(response) = &again[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+    assert_eq!(again.len(), 1);
+}
+
+#[test]
+fn complete_rejects_unknown_login_and_empty_callback() {
+    let mut daemon = FakeDaemon::new();
+    daemon.handle(request(1, methods::AUTH_LOGIN, json!({"flow": "external"})));
+    let unknown = daemon.handle(request(
+        2,
+        methods::AUTH_COMPLETE,
+        json!({"login_id": "login-9999", "callback_url": "https://127.0.0.1/callback?code=x"}),
+    ));
+    let Message::Response(response) = &unknown[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+    let empty = daemon.handle(request(
+        3,
+        methods::AUTH_COMPLETE,
+        json!({"login_id": "login-0001", "callback_url": ""}),
+    ));
+    let Message::Response(response) = &empty[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+    assert_eq!(empty.len(), 1);
+}
+
+#[test]
+fn complete_maps_denied_callback_to_a_failed_event() {
+    let mut daemon = FakeDaemon::new();
+    let login = daemon.handle(request(1, methods::AUTH_LOGIN, json!({"flow": "external"})));
+    let challenge = result_of(&login[0]);
+    let denied = daemon.handle(request(
+        2,
+        methods::AUTH_COMPLETE,
+        json!({
+            "login_id": challenge["login_id"],
+            "callback_url": "https://127.0.0.1:8788/callback?error=access_denied&state=fixture-state"
+        }),
+    ));
+    assert_eq!(denied.len(), 2);
+    let Message::Event(event) = &denied[1] else {
+        panic!("event")
+    };
+    assert_eq!(event.params["state"], "failed");
+    assert_eq!(event.params["reason"], "denied");
 }
 
 fn fixture_request_params(text: &str) -> serde_json::Value {
