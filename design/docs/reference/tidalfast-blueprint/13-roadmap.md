@@ -19,8 +19,8 @@ real ligado por FFI. Hoje nenhuma das três coisas aconteceu.
 
 | Fase | Tema | Estado | O que já existe | O que falta |
 |---|---|---|---|---|
-| 1 | Fundação | Concluída no Windows | Cliente do engine, sessão, login external/device, rotas tipadas, settings básicos, estados de conexão | Persistência de settings, toasts, erro global |
-| 2 | Catálogo e biblioteca | Quase concluída | Home (Para você), busca completa, detalhe de álbum/playlist/artista, biblioteca de 5 abas | Explore, menus/diálogos, mix/rádio/perfil, abas profundas, compras/salvar depois |
+| 1 | Fundação | Quase concluída | Cliente do engine, sessão, login external/device, rotas tipadas, settings básicos, estados de conexão | Persistência de settings, toasts, erro global |
+| 2 | Catálogo e biblioteca | Quase concluída | Home (Para você), busca completa, detalhe de álbum/playlist/artista (mix como playlist), biblioteca de 5 abas | Explore, menus/diálogos, rádio/perfil, abas profundas, compras/salvar depois |
 | 3 | Reprodução | Quase concluída | Player bar, fila, now playing, qualidade, dispositivos, seek, shuffle/repeat | Volume editável, letras, créditos, downloads/offline |
 | 4 | Paridade fina | Não iniciada | Nada além do esqueleto de settings | Settings completos, EQ, visualizador, fundo, compacto, tray, uploads |
 | 5 | Swift | Em código | Shell, home, busca, biblioteca, detalhe, fila, now playing, player, login, settings, qualidade | Compilar, FFI, testes, paridade de superfície |
@@ -35,7 +35,7 @@ Contagem: Windows **8 prontas, 3 parciais, 5 WIP, 8 faltando**. Swift
 | 1 | Fechar reprodução | O engine já toca, enfileira e responde letras; falta a UI e o volume | Fila e player atuais |
 | 2 | Fechar navegação | Biblioteca e detalhe existem, mas não são operáveis sem menus e mutações | Protocolo de mutações |
 | 3 | Paridade de sistema | Settings, tray, compacto e fundo fecham o uso diário | Onda 1 e 2 |
-| 4 | Catálogo editorial | Explore, mix, rádio e perfil exigem core novo | Modelo de shelves |
+| 4 | Explore editorial | Exige modelo de shelf e páginas de módulo | Core de shelves |
 | 5 | Swift | Só faz sentido depois que o contrato estabilizar | FFI e build macOS |
 | 6 | Extras | EQ, visualizador e uploads são caros e adiáveis | DSP e API de upload |
 
@@ -77,8 +77,8 @@ listas.
 | 2.5 | Diálogos restantes | UI | 2.2 | Confirmar exclusão, atalhos, bio e organizar upload |
 | 2.6 | Biblioteca plena | UI + engine | Listagens | Mixes, vídeos, compras, salvar depois, downloads e uploads |
 | 2.7 | Paginação e sort persistente | UI + engine | `library.query` | “Carregar mais” funciona; sort sobrevive ao restart |
-| 2.8 | Mix, rádio e perfil | Core + protocolo + UI | Modelo de catálogo | Cada tipo abre, toca e salva |
-| 2.9 | Feed: Editores e Uploads | Core + UI | Modelo de feed | Abas deixam de ser WIP ou somem do produto |
+| 2.8 | Rádio e perfil | Core + protocolo + UI | Modelo de catálogo | Cada tipo abre, toca e salva |
+| 2.9 | Feed: Seleções dos Editores | Core + UI | Modelo de feed | Aba deixa de ser WIP ou some do produto |
 
 **Critério de pronto:** criar playlist, adicionar faixa, remover, favoritar e
 desfazer funcionam sem placeholder. Toda aba tem vazio, erro e retry.
@@ -107,7 +107,7 @@ mídia, reabrir e encontrar tudo como deixou.
 
 ---
 
-## Onda 4 — Catálogo editorial
+## Onda 4 — Explore editorial
 
 **Objetivo:** sair da Home única e cobrir a entrada do produto TIDAL.
 
@@ -116,7 +116,6 @@ mídia, reabrir e encontrar tudo como deixou.
 | 4.1 | Modelo de shelf no core | Core | Nenhuma | Shelf tem id, título, itens, cursor e tipo |
 | 4.2 | Explore: gêneros, humores, décadas | Core + protocolo | 4.1 | Pill abre página de dados |
 | 4.3 | Página de módulo e “Ver tudo” | UI | 4.1, 4.2 | Grade/tabela carrega mais sem perder posição |
-| 4.4 | Home: Editores e Uploads | Core + UI | 4.1 | Abas com dado real ou removidas |
 
 **Critério de pronto:** Home → Explore → módulo → álbum funciona sem
 placeholder. Se o core não tiver shelf, esta onda fica para depois da 5.

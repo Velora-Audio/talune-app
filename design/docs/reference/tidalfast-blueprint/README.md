@@ -1,10 +1,11 @@
 # Referência de estudo: blueprint tidalfast
 
 Material de estudo de UI copiado de
-`labs/docs/tidalfast-blueprint/` em 2026-11-01: arquivos `01`–`11`,
-`13-roadmap.md` e `TELAS-1/2/3.json`. O arquivo `12-talune-mapping.md`
-ficou de fora de propósito: outro agente o mantém e ele não é entrada
-deste kit.
+`labs/docs/tidalfast-blueprint/` em 2026-11-01: arquivos `01`–`13`,
+`TELAS-1/2/3.json` e `blueprint.json`. O `12-talune-mapping.md` é o mapa
+| `blueprint.json` | Estudo consolidado por maquina |
+de estado Talune × tidalfast; ele é referência de acompanhamento, não
+entrada normativa do kit.
 
 ## Fonte
 
@@ -42,8 +43,10 @@ entre estudo e contrato ficam em `docs/kit/decisions.md`, não aqui.
 | `09-settings.md` | 50 registros de settings |
 | `10-atalhos-input.md` | Teclado, mouse, drag & drop |
 | `11-tokens-componentes.md` | Cores, tipografia, widgets do estudo |
+| `12-talune-mapping.md` | Matriz de estado Talune Windows x Swift |
 | `13-roadmap.md` | Ordem de implementação do estudo |
 | `TELAS-1/2/3.json` | Inventários brutos da extração |
+| `blueprint.json` | Estudo consolidado por maquina |
 
 ## Limites
 
