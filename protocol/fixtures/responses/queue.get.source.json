@@ -1,0 +1,20 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "queue.get",
+  "result": {
+    "tracks": [
+      1,
+      2
+    ],
+    "index": 0,
+    "seed": 42,
+    "shuffled": true,
+    "source": {
+      "kind": "playlist",
+      "title": "Favoritas",
+      "item_type": "playlist",
+      "item_id": "uuid-1"
+    }
+  }
+}

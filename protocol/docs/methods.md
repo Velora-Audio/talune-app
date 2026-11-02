@@ -12,22 +12,22 @@
 | Método | Params | Resultado |
 | --- | --- | --- |
 | `ping` | — | `pong` |
-| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4) |
+| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4), `source`, `quality_tier`, `quality_label` e `volume_forced` opcionais (v1.11) |
 | `search` | `query`, `limit`, `scope`, `types`, `sort`, `reverse`, `filters` (v1.9) | `SearchResults` |
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | metadados |
 | `lyrics` | `track_id` | texto e sincronizada |
-| `play` | `tracks`, `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds` | ok |
+| `play` | `tracks`, `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11) | ok |
 | `pause`, `resume`, `stop` | — | ok |
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
-| `queue.get`, `queue.set` | fila | fila |
-| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10) | ordem, índice 0, `seed` e `shuffled: true` |
-| `queue.unshuffle` | — | ordem original, índice 0, `seed: null` e `shuffled: false` (v1.10) |
+| `queue.get`, `queue.set` | fila; `source` opcional no `queue.set` (v1.11), ecoado no `queue.get` | fila |
+| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11) |
+| `queue.unshuffle` | — | ordem original, índice 0, `seed: null`, `shuffled: false` (v1.10) e `source` (v1.11) |
 | `devices.list` | — | dispositivos |
 | `device.select` | `device` | ok |
 | `exclusive.set` | `enabled` | ok |
-| `volume.set` | `volume` de 0 a 1 | ok |
+| `volume.set` | `volume` de 0 a 1; `force` opcional (v1.11) | ok |
 | `cache.stats` | — | arquivos, bytes e idades |
 | `cache.prune` | — | removidos e bytes liberados |
 | `cache.clear` | — | arquivos removidos |
@@ -43,11 +43,14 @@
 | `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
 | `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
 
-`volume.set` e `previous` entraram no wire na v1.4. O engine Windows ainda
-responde `unsupported_method` para `volume.set` até implementar o controle. O
-cliente deve tratar o erro tipado e manter o estado anterior. `previous` foi
+`volume.set` e `previous` entraram no wire na v1.4. `previous` foi
 implementado no engine Windows na v1.8: volta uma faixa na fila e reinicia a
-faixa atual quando já está no primeiro item.
+faixa atual quando já está no primeiro item. `volume.set` está implementado no
+engine Windows e aplica o volume no player compartilhado. Desde a v1.11 o params
+aceita `force` (default `false`): com `force: true` o volume de software vale
+também em modo exclusivo, abrindo mão do bit-perfect; sem `force`, modo
+exclusivo mantém volume 1. O snapshot de `status` devolve `volume_forced` com
+o estado do toggle.
 
 `auth.login` e `auth.logout` entraram no wire na v1.5, com o device flow
 definido em [specs/2026-10-31-auth-device-flow.md](specs/2026-10-31-auth-device-flow.md).
@@ -116,6 +119,23 @@ engine e o estado vem de `queue.get`. Servidor v1.9 ou anterior responde
 `unsupported_method` nos dois métodos novos. Cliente v1.9 com servidor v1.10
 mantém o shuffle local até ler `hello.protocol.minor` 10.
 
+`play`, `queue.set`, `queue.get`, `queue.shuffle`, `queue.unshuffle`,
+`playback.state` e `status` ganham `source` opcional na v1.11, definido em
+[specs/2026-11-02-playback-source-quality.md](specs/2026-11-02-playback-source-quality.md).
+`source` é a origem da fila: `kind` (`library`, `search`, `album`, `artist`,
+`playlist` ou `section`), `title` e, quando a origem é um item de catálogo,
+`item_type` e `item_id`. O cliente envia no `queue.set`/`play` que cria a
+fila; o engine guarda, ecoa no `queue.get` e nos resultados de shuffle
+(a origem não muda com a ordem) e devolve no `playback.state` e no snapshot de
+`status`. Sem `source` no `queue.set`, a origem anterior é limpa. Servidor
+v1.10 ou anterior ignora o campo; cliente v1.10 mantém inferência local.
+
+`status` e `track.started` ganham `quality_tier` e `quality_label` opcionais
+na v1.11: o tier (`lossy`, `lossless` ou `hi_res`) e o rótulo
+(`16-BIT 44.1KHZ`) são derivados no core a partir do formato negociado e da
+qualidade pedida, uma implementação para os quatro clientes. Campo ausente
+significa faixa sem formato negociado; cliente v1.10 deriva local como hoje.
+
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O
 servidor anuncia `catalog.browse` e, quando funcionam sem sessão,
@@ -160,8 +180,8 @@ engine não implementar a leitura de sessão.
 
 | Evento | Quando |
 | --- | --- |
-| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8) |
-| `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1) |
+| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8); `source` opcional (v1.11) |
+| `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1); `quality_tier` e `quality_label` opcionais (v1.11) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |
 | `queue.changed` | fila alterada |

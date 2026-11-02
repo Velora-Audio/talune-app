@@ -90,18 +90,44 @@ fn play_emits_sequenced_state_and_unknown_is_typed() {
 }
 
 #[test]
-fn volume_and_previous_stay_unsupported() {
+fn volume_set_updates_snapshot_and_previous_stays_unsupported() {
     let mut daemon = FakeDaemon::new();
-    for method in [methods::VOLUME_SET, methods::PREVIOUS] {
-        let messages = daemon.handle(request(1, method, json!({})));
-        let Message::Response(response) = &messages[0] else {
-            panic!("response")
-        };
-        assert_eq!(
-            response.error.as_ref().unwrap().code,
-            error_codes::UNSUPPORTED_METHOD
-        );
-    }
+    let messages = daemon.handle(request(
+        1,
+        methods::VOLUME_SET,
+        json!({"volume": 0.5, "force": true}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert!(response.error.is_none());
+
+    let messages = daemon.handle(request(2, methods::STATUS, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    let snapshot: talune_protocol::payloads::StatusSnapshot =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(snapshot.volume, 0.5);
+    assert_eq!(snapshot.volume_forced, Some(true));
+
+    let messages = daemon.handle(request(3, methods::VOLUME_SET, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+
+    let messages = daemon.handle(request(4, methods::PREVIOUS, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::UNSUPPORTED_METHOD
+    );
 }
 
 #[test]
@@ -134,7 +160,7 @@ fn queue_set_and_get_roundtrip() {
     let messages = daemon.handle(request(
         1,
         methods::QUEUE_SET,
-        json!({"tracks": [10, 20], "index": 1}),
+        json!({"tracks": [10, 20], "index": 1, "source": {"kind": "search", "title": "Busca"}}),
     ));
     let Message::Response(response) = &messages[0] else {
         panic!("response")
@@ -147,7 +173,12 @@ fn queue_set_and_get_roundtrip() {
     };
     assert_eq!(
         response.result,
-        Some(json!({"tracks": [10, 20], "index": 1, "seed": null, "shuffled": false}))
+        Some(json!({
+            "tracks": [10, 20],
+            "index": 1,
+            "shuffled": false,
+            "source": {"kind": "search", "title": "Busca"}
+        }))
     );
 }
 

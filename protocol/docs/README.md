@@ -16,4 +16,5 @@
 - [Spec de auth por device flow (v1.5)](specs/2026-10-31-auth-device-flow.md): rascunho.
 - [Spec de descoberta de catálogo sem login (v1.6)](specs/2026-10-31-catalog-browse.md): home, artista, álbum, playlist e paginação.
 - [Spec de login externo PKCE (v1.7)](specs/2026-11-01-auth-external.md): `auth.external`, `auth.complete` e colagem da URL final.
+- [Spec de origem da fila, tier de qualidade e volume forçado (v1.11)](specs/2026-11-02-playback-source-quality.md): `source`, `quality_tier`, `quality_label` e `volume.set { force }`.
 - [Skills](skills.md).

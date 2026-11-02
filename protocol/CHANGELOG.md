@@ -7,6 +7,37 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-11-02
+
+### Added
+
+- Payload `QueueSource` (`kind`, `title`, `item_type?`, `item_id?`) e módulo
+  `queue_source_kinds`; `quality_tiers` com `lossy`, `lossless` e `hi_res`.
+- `play` e `queue.set` aceitam `source` opcional; `queue.get`, `queue.shuffle`
+  e `queue.unshuffle` devolvem `source` quando a fila tem origem.
+- `playback.state` e `StatusSnapshot` ganham `source` opcional.
+- `StatusSnapshot` e `TrackStarted` ganham `quality_tier` e `quality_label`
+  opcionais, derivados no core do formato negociado.
+- `volume.set` aceita `force` (default `false`); `StatusSnapshot` devolve
+  `volume_forced`.
+- Fixtures de request/response/event para source, qualidade e volume com
+  force; schema `queueSource` e campos novos nas definições afetadas.
+- Spec `docs/specs/2026-11-02-playback-source-quality.md`.
+- `FakeDaemon` guarda e ecoa `source`, responde `volume.set` com `force` e
+  devolve `volume_forced` no `status`.
+
+### Changed
+
+- Crate `0.9.0`; `PROTOCOL_MINOR` = 11.
+- Cobertura: 38 métodos e 12 eventos; 69 definições e 137 fixtures.
+- `docs/methods.md` descreve `source`, tier de qualidade e `force`; a nota de
+  `volume.set` não suportado no engine foi corrigida.
+
+### Fixed
+
+- Marcadores de conflito não resolvidos em `docs/status.md` herdados do merge
+  da integração 2026-11-01.
+
 ## [1.10.0] - 2026-11-01
 
 ### Added

@@ -4,15 +4,15 @@ use talune_protocol::payloads::{
     CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
     CatalogSection, DenialReason, DeviceLost, DeviceRecovered, LibraryQueryParams,
     LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, QueueShuffleParams,
-    QueueShuffleResult, QueueSnapshot, QueueUnshuffleResult, SearchFilters, SearchParams,
-    StatusSnapshot, TrackStarted,
+    QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult, SearchFilters,
+    SearchParams, StatusSnapshot, TrackStarted,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
     hello_capabilities, item_types, library_kinds, library_limits, library_sorts, methods,
-    ok_response, output_modes, playback_states, search_limits, search_scopes, search_sorts,
-    search_types, section_kinds, Event, Hello, Message, Peer, ProtocolError, ProtocolVersion,
-    Request, Response,
+    ok_response, output_modes, playback_states, queue_source_kinds, search_limits, search_scopes,
+    search_sorts, search_types, section_kinds, Event, Hello, Message, Peer, ProtocolError,
+    ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -291,6 +291,10 @@ fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
         fallback_reason: None,
         buffering,
         seq: None,
+        source: None,
+        quality_tier: None,
+        quality_label: None,
+        volume_forced: None,
     }
 }
 
@@ -318,6 +322,7 @@ fn playback_state_serializes_buffering_only_when_set() {
         buffering: None,
         position_ms: None,
         duration_ms: None,
+        source: None,
     })
     .unwrap();
     assert_eq!(absent, json!({"status": "Playing"}));
@@ -327,6 +332,7 @@ fn playback_state_serializes_buffering_only_when_set() {
         buffering: Some(false),
         position_ms: None,
         duration_ms: None,
+        source: None,
     })
     .unwrap();
     assert_eq!(paused, json!({"status": "Paused", "buffering": false}));
@@ -336,6 +342,7 @@ fn playback_state_serializes_buffering_only_when_set() {
         buffering: Some(true),
         position_ms: Some(1_500),
         duration_ms: Some(180_000),
+        source: None,
     })
     .unwrap();
     assert_eq!(
@@ -353,12 +360,118 @@ fn playback_state_serializes_buffering_only_when_set() {
 fn status_snapshot_serializes_buffering_only_when_set() {
     let absent = serde_json::to_value(snapshot(None)).unwrap();
     assert!(absent.get("buffering").is_none());
+    assert!(absent.get("source").is_none());
+    assert!(absent.get("quality_tier").is_none());
+    assert!(absent.get("quality_label").is_none());
+    assert!(absent.get("volume_forced").is_none());
 
     let active = serde_json::to_value(snapshot(Some(true))).unwrap();
     assert_eq!(active.get("buffering"), Some(&json!(true)));
 
     let resumed = serde_json::to_value(snapshot(Some(false))).unwrap();
     assert_eq!(resumed.get("buffering"), Some(&json!(false)));
+}
+
+#[test]
+fn queue_source_serializes_optional_item_only_when_set() {
+    let full = QueueSource {
+        kind: queue_source_kinds::ALBUM.into(),
+        title: "Desire".into(),
+        item_type: Some(item_types::ALBUM.into()),
+        item_id: Some("7".into()),
+    };
+    let value = serde_json::to_value(&full).unwrap();
+    assert_eq!(
+        value,
+        json!({
+            "kind": "album",
+            "title": "Desire",
+            "item_type": "album",
+            "item_id": "7"
+        })
+    );
+
+    let minimal = QueueSource {
+        kind: queue_source_kinds::SEARCH.into(),
+        title: "Busca".into(),
+        item_type: None,
+        item_id: None,
+    };
+    let value = serde_json::to_value(&minimal).unwrap();
+    assert_eq!(value, json!({"kind": "search", "title": "Busca"}));
+}
+
+#[test]
+fn playback_state_parses_source() {
+    let state: PlaybackState = event(include_str!(
+        "../fixtures/events/playback.state.source.json"
+    ))
+    .payload()
+    .unwrap();
+    let source = state.source.expect("source");
+    assert_eq!(source.kind, queue_source_kinds::ARTIST);
+    assert_eq!(source.title, "Bob Dylan");
+    assert_eq!(source.item_type.as_deref(), Some(item_types::ARTIST));
+    assert_eq!(source.item_id.as_deref(), Some("3"));
+}
+
+#[test]
+fn track_started_parses_quality_tier_and_label() {
+    let started: TrackStarted = event(include_str!(
+        "../fixtures/events/track.started.quality.json"
+    ))
+    .payload()
+    .unwrap();
+    assert_eq!(started.quality_tier.as_deref(), Some("hi_res"));
+    assert_eq!(started.quality_label.as_deref(), Some("24-BIT 96KHZ"));
+}
+
+#[test]
+fn status_snapshot_parses_source_quality_and_volume_forced() {
+    let text = include_str!("../fixtures/responses/status.quality.json");
+    let envelope: serde_json::Value = serde_json::from_str(text).unwrap();
+    let snapshot: StatusSnapshot =
+        serde_json::from_value(envelope.get("result").cloned().unwrap()).unwrap();
+    let source = snapshot.source.expect("source");
+    assert_eq!(source.kind, queue_source_kinds::ALBUM);
+    assert_eq!(source.title, "Desire");
+    assert_eq!(snapshot.quality_tier.as_deref(), Some("lossless"));
+    assert_eq!(snapshot.quality_label.as_deref(), Some("16-BIT 44.1KHZ"));
+    assert_eq!(snapshot.volume_forced, Some(false));
+}
+
+#[test]
+fn queue_snapshot_parses_source() {
+    let text = include_str!("../fixtures/responses/queue.get.source.json");
+    let envelope: serde_json::Value = serde_json::from_str(text).unwrap();
+    let snapshot: QueueSnapshot =
+        serde_json::from_value(envelope.get("result").cloned().unwrap()).unwrap();
+    let source = snapshot.source.expect("source");
+    assert_eq!(source.kind, queue_source_kinds::PLAYLIST);
+    assert_eq!(source.title, "Favoritas");
+    assert_eq!(snapshot.shuffled, Some(true));
+}
+
+#[test]
+fn status_snapshot_serializes_source_quality_and_volume_forced_only_when_set() {
+    let mut with_all = snapshot(None);
+    with_all.source = Some(QueueSource {
+        kind: queue_source_kinds::LIBRARY.into(),
+        title: "Músicas".into(),
+        item_type: None,
+        item_id: None,
+    });
+    with_all.quality_tier = Some("lossless".into());
+    with_all.quality_label = Some("16-BIT 44.1KHZ".into());
+    with_all.volume_forced = Some(false);
+    let value = serde_json::to_value(&with_all).unwrap();
+    assert_eq!(
+        value.get("source").and_then(|s| s.get("kind")),
+        Some(&json!("library"))
+    );
+    assert_eq!(value.get("quality_tier"), Some(&json!("lossless")));
+    assert_eq!(value.get("quality_label"), Some(&json!("16-BIT 44.1KHZ")));
+    assert_eq!(value.get("volume_forced"), Some(&json!(false)));
 }
 
 #[test]
@@ -576,9 +689,9 @@ fn volume_set_is_still_unsupported_by_the_engine() {
 }
 
 #[test]
-fn protocol_version_is_1_10() {
+fn protocol_version_is_1_11() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 10);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 11);
 }
 
 #[test]

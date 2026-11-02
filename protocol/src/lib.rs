@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 10;
+pub const PROTOCOL_MINOR: u16 = 11;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -399,6 +399,25 @@ pub mod playback_states {
 pub mod output_modes {
     pub const EXCLUSIVE: &str = "exclusive";
     pub const SHARED: &str = "shared";
+}
+
+pub mod queue_source_kinds {
+    pub const LIBRARY: &str = "library";
+    pub const SEARCH: &str = "search";
+    pub const ALBUM: &str = "album";
+    pub const ARTIST: &str = "artist";
+    pub const PLAYLIST: &str = "playlist";
+    pub const SECTION: &str = "section";
+
+    pub const ALL: &[&str] = &[LIBRARY, SEARCH, ALBUM, ARTIST, PLAYLIST, SECTION];
+}
+
+pub mod quality_tiers {
+    pub const LOSSY: &str = "lossy";
+    pub const LOSSLESS: &str = "lossless";
+    pub const HI_RES: &str = "hi_res";
+
+    pub const ALL: &[&str] = &[LOSSY, LOSSLESS, HI_RES];
 }
 
 pub mod repeat_modes {
@@ -1153,6 +1172,16 @@ pub mod payloads {
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueSource {
+        pub kind: String,
+        pub title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub item_type: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub item_id: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct PlaybackState {
         pub status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1161,6 +1190,8 @@ pub mod payloads {
         pub position_ms: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub duration_ms: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1176,6 +1207,10 @@ pub mod payloads {
         pub device_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub mode: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality_tier: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality_label: Option<String>,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1213,6 +1248,8 @@ pub mod payloads {
         pub seed: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub shuffled: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1221,6 +1258,8 @@ pub mod payloads {
         pub index: usize,
         pub seed: u32,
         pub shuffled: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1229,6 +1268,8 @@ pub mod payloads {
         pub index: usize,
         pub seed: Option<u32>,
         pub shuffled: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1300,6 +1341,14 @@ pub mod payloads {
         pub buffering: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub seq: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality_tier: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality_label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub volume_forced: Option<bool>,
     }
 }
 

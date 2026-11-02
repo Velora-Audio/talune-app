@@ -1,9 +1,17 @@
 # Status do Protocolo
 
-Data: 2026-11-01.
+Data: 2026-11-02.
 
 ## Feito
 
+- Protocolo v1.11 (`PROTOCOL_MINOR` = 11, crate 0.9.0), aditivo. `play` e
+  `queue.set` ganham `source` opcional (origem da fila: `kind`, `title`,
+  `item_type`, `item_id`), ecoado em `queue.get`, `queue.shuffle`,
+  `queue.unshuffle`, `playback.state` e `status`. `status` e `track.started`
+  ganham `quality_tier` e `quality_label` derivados no core do formato
+  negociado. `volume.set` ganha `force` e o snapshot devolve `volume_forced`.
+  Spec em
+  [specs/2026-11-02-playback-source-quality.md](specs/2026-11-02-playback-source-quality.md).
 - Envelope v1 em Rust e schema JSON v1.
 - Protocolo v1.10 (`PROTOCOL_MINOR` = 10, crate 0.8.0), aditivo. Entraram
   `queue.shuffle { seed?, pivot? }` e `queue.unshuffle {}`, com
@@ -70,28 +78,18 @@ Data: 2026-11-01.
 
 ## Não feito
 
-<<<<<<< HEAD
-- Implementação de `auth.complete` no core e no engine; a implementação da
-  mesma rodada vive nas branches `feat/core-catalog-guest` e
-  `feat/catalog-home` até o merge.
 - Loopback e deep link do login externo; o contrato usa redirect externo e
   colagem da URL final.
 - Métodos de catálogo do usuário (favoritos, biblioteca, mixes, vídeo).
-- Implementação de `catalog.*` no engine e no app; a spec lista o que cada
-  camada precisa fazer e as decisões em aberto.
-- Implementação de `settings.get`, `settings.set` e `volume.set` no engine
-  Windows.
-=======
-- Implementação de `auth.login`, `auth.logout` e `auth.status` no engine
-  Windows fora da branch `feat/catalog-home`; a branch já tem `LoginManager` e
-  os métodos, mas não está integrada à linha principal.
-- Fluxo `auth.external` (redirect) e métodos de catálogo do usuário
-  (favoritos, biblioteca, mixes, vídeo).
-- Implementação de `catalog.*` no app; o core já tem os cinco métodos e a branch
-  `feat/catalog-home` do engine Windows já os serve.
-- Implementação de `settings.get`, `settings.set`, `volume.set`
-  e `previous` no engine Windows.
->>>>>>> 5d4e981 (docs(transport): align IPC and FFI parity)
+- Implementação de `settings.get` e `settings.set` no engine Windows;
+  `volume.set` já é atendido, com `force` desde a v1.11.
+- Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
+  emitidos pelo daemon.
+- Teste de framing de 8 MiB no protocolo (fica no engine).
+- Tipos UniFFI e bindings Swift/Kotlin. Dono dos tipos em
+  [ADR 0002](adr/0002-ffi-type-ownership.md); ponte em
+  `talune-core/docs/specs/2026-11-01-ffi-runtime-auth.md`.
+- Matriz automatizada de compatibilidade core x app.
 - Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
   emitidos pelo daemon.
 - Teste de framing de 8 MiB no protocolo (fica no engine).

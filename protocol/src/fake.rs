@@ -3,8 +3,8 @@ use serde_json::{json, Value};
 use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
-    LibraryQueryParams, LibraryQueryResult, Quality, QueueShuffleResult, QueueUnshuffleResult,
-    StatusSnapshot,
+    LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality, QueueShuffleResult,
+    QueueSnapshot, QueueSource, QueueUnshuffleResult, StatusSnapshot,
 };
 use crate::{
     auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
@@ -22,6 +22,7 @@ pub struct FakeDaemon {
     original: Vec<i64>,
     index: usize,
     seed: Option<u32>,
+    source: Option<QueueSource>,
     next_seed: u32,
     next_seq: u64,
     last_seq: u64,
@@ -58,11 +59,16 @@ impl FakeDaemon {
                 fallback_reason: None,
                 buffering: None,
                 seq: None,
+                source: None,
+                quality_tier: None,
+                quality_label: None,
+                volume_forced: None,
             },
             queue: Vec::new(),
             original: Vec::new(),
             index: 0,
             seed: None,
+            source: None,
             next_seed: 1,
             next_seq: 1,
             last_seq: 0,
@@ -128,6 +134,19 @@ impl FakeDaemon {
                 }]),
             )],
             methods::DEVICE_SELECT | methods::EXCLUSIVE_SET => vec![ok(&method, id, json!({}))],
+            methods::VOLUME_SET => {
+                let Some(volume) = request.params.get("volume").and_then(Value::as_f64) else {
+                    return vec![invalid_params(&method, id)];
+                };
+                let forced = request
+                    .params
+                    .get("force")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                self.status.volume = volume.clamp(0.0, 1.0) as f32;
+                self.status.volume_forced = Some(forced);
+                vec![ok(&method, id, json!({}))]
+            }
             methods::CACHE_STATS => vec![ok(
                 &method,
                 id,
@@ -429,9 +448,11 @@ impl FakeDaemon {
         self.original = self.queue.clone();
         self.index = 0;
         self.seed = None;
+        self.source = parse_source(&params);
         self.status.status = playback_states::PLAYING.into();
         self.status.track_id = self.queue.first().copied();
         self.status.position_ms = 0;
+        self.status.source = self.source.clone();
         self.transition(methods::PLAY, id)
     }
 
@@ -464,8 +485,10 @@ impl FakeDaemon {
         self.original = self.queue.clone();
         self.index = index as usize;
         self.seed = None;
+        self.source = parse_source(&params);
         self.status.index = self.index;
         self.status.track_id = self.queue.get(self.index).copied();
+        self.status.source = self.source.clone();
         vec![ok(method, id, json!({}))]
     }
 
@@ -526,6 +549,7 @@ impl FakeDaemon {
             index: 0,
             seed,
             shuffled: true,
+            source: self.source.clone(),
         };
         vec![ok(method, id, to_value(&result))]
     }
@@ -541,16 +565,21 @@ impl FakeDaemon {
             index: 0,
             seed: None,
             shuffled: false,
+            source: self.source.clone(),
         };
         vec![ok(method, id, to_value(&result))]
     }
 
     fn transition(&mut self, method: &str, id: u64) -> Vec<Message> {
         let response = ok(method, id, json!({}));
-        let event = self.event(
-            events::PLAYBACK_STATE,
-            json!({"status": self.status.status.clone()}),
-        );
+        let state = PlaybackState {
+            status: self.status.status.clone(),
+            buffering: None,
+            position_ms: None,
+            duration_ms: None,
+            source: self.source.clone(),
+        };
+        let event = self.event(events::PLAYBACK_STATE, to_value(&state));
         vec![response, event]
     }
 
@@ -562,13 +591,21 @@ impl FakeDaemon {
     }
 
     fn queue_value(&self) -> Value {
-        json!({
-            "tracks": self.queue,
-            "index": self.index,
-            "seed": self.seed,
-            "shuffled": self.seed.is_some()
-        })
+        let snapshot = QueueSnapshot {
+            tracks: self.queue.clone(),
+            index: self.index,
+            seed: self.seed,
+            shuffled: Some(self.seed.is_some()),
+            source: self.source.clone(),
+        };
+        to_value(&snapshot)
     }
+}
+
+fn parse_source(params: &Value) -> Option<QueueSource> {
+    params
+        .get("source")
+        .and_then(|value| serde_json::from_value::<QueueSource>(value.clone()).ok())
 }
 
 fn parse_tracks(params: &Value) -> Option<Vec<i64>> {
