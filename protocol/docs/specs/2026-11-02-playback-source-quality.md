@@ -54,9 +54,12 @@ em `talune-protocol`/`talune-core`, nunca no app.
 ### 2.3 Volume forçado
 
 - `volume.set { volume, force? }`; `force` default `false`.
-- Sem `force`, modo exclusivo mantém volume efetivo 1.0 (bit-perfect).
-- Com `force: true`, o volume de software vale também em exclusivo; o usuário
-  abre mão do bit-perfect conscientemente.
+- Com `force: true` a saída fica travada em volume efetivo 1.0 em qualquer
+  modo: o volume do TALUNE fica indisponível e o controle passa ao volume do
+  sistema/dispositivo.
+- Com `force: false` o player aplica o volume de software normalmente. Modo
+  exclusivo sem `force` segue em 1.0 por bit-perfect.
+- O travamento preserva a saída a pleno sinal; não abre mão do bit-perfect.
 - `StatusSnapshot.volume_forced` devolve o estado do toggle; `volume` continua
   sendo o volume efetivo.
 

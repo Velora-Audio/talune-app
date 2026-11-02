@@ -7,6 +7,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Semântica do volume forçado corrigida na documentação antes de qualquer
+  release: `force: true` trava a saída em 100% e passa o controle ao
+  sistema/dispositivo, em vez de abrir mão do bit-perfect. O wire não muda.
+
 ### Added
 
 - Planejado (sem implementação): método `quality.set { quality }`, que recarrega

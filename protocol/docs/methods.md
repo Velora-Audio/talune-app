@@ -47,10 +47,11 @@
 implementado no engine Windows na v1.8: volta uma faixa na fila e reinicia a
 faixa atual quando já está no primeiro item. `volume.set` está implementado no
 engine Windows e aplica o volume no player compartilhado. Desde a v1.11 o params
-aceita `force` (default `false`): com `force: true` o volume de software vale
-também em modo exclusivo, abrindo mão do bit-perfect; sem `force`, modo
-exclusivo mantém volume 1. O snapshot de `status` devolve `volume_forced` com
-o estado do toggle.
+aceita `force` (default `false`): com `force: true` a saída fica travada em
+volume 1.0 em qualquer modo, o volume do TALUNE fica indisponível e o controle
+passa ao volume do sistema/dispositivo; sem `force`, o player aplica o volume
+de software e o modo exclusivo segue em 1.0 por bit-perfect. O snapshot de
+`status` devolve `volume_forced` com o estado do toggle.
 
 `auth.login` e `auth.logout` entraram no wire na v1.5, com o device flow
 definido em [specs/2026-10-31-auth-device-flow.md](specs/2026-10-31-auth-device-flow.md).
