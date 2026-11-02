@@ -7,6 +7,17 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Added
+
+- Planejado (sem implementação): método `quality.set { quality }`, que recarrega
+  a faixa atual na nova qualidade na mesma posição e reporta a troca em
+  `track.started`/`playback.state` (v1.12 aditiva, gate por
+  `hello.protocol.minor`). Spec em `docs/specs/2026-11-02-quality-set.md`.
+- Planejado (sem implementação): `queue.shuffle` com `scope` opcional
+  (`tracks`, `favorites`, `albums`, `artists`, `playlists`) e `seed` do
+  sorteio; o engine resolve o item, monta a fila e devolve `source` (v1.12
+  aditiva). Spec em `docs/specs/2026-11-02-queue-shuffle-scope.md`.
+
 ## [1.11.0] - 2026-11-02
 
 ### Added

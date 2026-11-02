@@ -100,6 +100,14 @@ Data: 2026-11-02.
 
 ## Pendências
 
+- Planejado (sem implementação): `quality.set` para trocar a qualidade da faixa
+  em reprodução, recarregando na mesma posição e reportando a troca pelos
+  eventos vigentes (v1.12 aditiva). Spec em
+  [specs/2026-11-02-quality-set.md](specs/2026-11-02-quality-set.md).
+- Planejado (sem implementação): `queue.shuffle` com escopo, em que o engine
+  sorteia o álbum, artista ou playlist, monta a fila e devolve `source`
+  (v1.12 aditiva). Spec em
+  [specs/2026-11-02-queue-shuffle-scope.md](specs/2026-11-02-queue-shuffle-scope.md).
 - Paginação de `search` e fonte estável para `filters.genre`; o v1.9 não tem
   `offset`/cursor e o gênero é reservado.
 - Implementar no engine os métodos aditivos restantes e `status.seq`;
