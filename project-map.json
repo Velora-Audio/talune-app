@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-02T15:29:26+00:00",
+  "generated_at": "2026-11-02T16:00:47+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -1584,13 +1584,13 @@
               "path": "crates/talune-api/src/v1.rs",
               "role": "Cliente TIDAL v1: catálogo, faixa, álbum, playlist, letras, rádio e mixes.",
               "status": "active",
-              "function_count": 67,
+              "function_count": 69,
               "functions": [
                 {
                   "name": "PlaybackError::reason",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 40,
+                  "line": 42,
                   "signature": "pub fn reason(&self) -> DenialReason",
                   "impl": "PlaybackError"
                 },
@@ -1598,7 +1598,7 @@
                   "name": "PlaybackError::from_response",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 54,
+                  "line": 56,
                   "signature": "pub fn from_response(status: u16, body: &str) -> Option<Self>",
                   "impl": "PlaybackError"
                 },
@@ -1606,7 +1606,7 @@
                   "name": "track_ids",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 88,
+                  "line": 91,
                   "signature": "fn track_ids(value: &Value) -> Vec<i64>",
                   "impl": null
                 },
@@ -1614,7 +1614,7 @@
                   "name": "retry_after_seconds",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 101,
+                  "line": 104,
                   "signature": "fn retry_after_seconds(headers: &reqwest::header::HeaderMap) -> Option<u64>",
                   "impl": null
                 },
@@ -1622,7 +1622,7 @@
                   "name": "retry_delay",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 108,
+                  "line": 111,
                   "signature": "fn retry_delay(seconds: Option<u64>) -> std::time::Duration",
                   "impl": null
                 },
@@ -1630,7 +1630,7 @@
                   "name": "normalize_base",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 112,
+                  "line": 115,
                   "signature": "fn normalize_base(base: &str) -> Result<String>",
                   "impl": null
                 },
@@ -1638,7 +1638,7 @@
                   "name": "is_loopback",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 131,
+                  "line": 134,
                   "signature": "fn is_loopback(url: &url::Url) -> bool",
                   "impl": null
                 },
@@ -1646,7 +1646,7 @@
                   "name": "V1Client::new",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 141,
+                  "line": 144,
                   "signature": "pub fn new(token: String, country: impl Into<String>) -> Self",
                   "impl": "V1Client"
                 },
@@ -1654,7 +1654,7 @@
                   "name": "V1Client::with_base_url",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 145,
+                  "line": 148,
                   "signature": "pub fn with_base_url( token: String, country: impl Into<String>, base: impl AsRef<str>, ) -> Result<Self>",
                   "impl": "V1Client"
                 },
@@ -1662,7 +1662,7 @@
                   "name": "V1Client::build",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 154,
+                  "line": 157,
                   "signature": "fn build(token: String, country: impl Into<String>, base: impl Into<String>) -> Self",
                   "impl": "V1Client"
                 },
@@ -1670,15 +1670,23 @@
                   "name": "V1Client::with_token_source",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 169,
+                  "line": 173,
                   "signature": "pub fn with_token_source(mut self, source: Arc<dyn TokenSource>) -> Self",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::with_openapi_base_url",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 178,
+                  "signature": "pub fn with_openapi_base_url(mut self, base: impl AsRef<str>) -> Result<Self>",
                   "impl": "V1Client"
                 },
                 {
                   "name": "V1Client::current_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 174,
+                  "line": 183,
                   "signature": "fn current_token(&self) -> String",
                   "impl": "V1Client"
                 },
@@ -1686,7 +1694,7 @@
                   "name": "V1Client::store_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 181,
+                  "line": 190,
                   "signature": "fn store_token(&self, token: String)",
                   "impl": "V1Client"
                 },
@@ -1694,7 +1702,7 @@
                   "name": "V1Client::refresh_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 188,
+                  "line": 197,
                   "signature": "async fn refresh_token(&self) -> bool",
                   "impl": "V1Client"
                 },
@@ -1702,7 +1710,7 @@
                   "name": "V1Client::search_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 201,
+                  "line": 210,
                   "signature": "pub async fn search_tracks(&self, query: &str, limit: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1710,7 +1718,7 @@
                   "name": "V1Client::search_all",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 213,
+                  "line": 222,
                   "signature": "pub async fn search_all(&self, query: &str, limit: u32) -> Result<SearchResults>",
                   "impl": "V1Client"
                 },
@@ -1718,7 +1726,7 @@
                   "name": "V1Client::autocomplete",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 228,
+                  "line": 237,
                   "signature": "pub async fn autocomplete(&self, query: &str, limit: u32) -> Result<Vec<Suggestion>>",
                   "impl": "V1Client"
                 },
@@ -1726,7 +1734,7 @@
                   "name": "V1Client::favorite_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 242,
+                  "line": 251,
                   "signature": "pub async fn favorite_tracks(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1734,7 +1742,7 @@
                   "name": "V1Client::favorite_albums",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 254,
+                  "line": 263,
                   "signature": "pub async fn favorite_albums(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1742,7 +1750,7 @@
                   "name": "V1Client::favorite_artists",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 266,
+                  "line": 275,
                   "signature": "pub async fn favorite_artists(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1750,7 +1758,7 @@
                   "name": "V1Client::favorite_playlists",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 278,
+                  "line": 287,
                   "signature": "pub async fn favorite_playlists(&self, user: &str, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1758,7 +1766,7 @@
                   "name": "V1Client::album_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 290,
+                  "line": 299,
                   "signature": "pub async fn album_tracks(&self, id: i64, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1766,7 +1774,7 @@
                   "name": "V1Client::artist_top_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 302,
+                  "line": 311,
                   "signature": "pub async fn artist_top_tracks(&self, id: i64, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1774,7 +1782,7 @@
                   "name": "V1Client::playlist_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 314,
+                  "line": 323,
                   "signature": "pub async fn playlist_tracks(&self, uuid: &str, limit: u32, offset: u32) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1782,7 +1790,7 @@
                   "name": "V1Client::track_radio",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 326,
+                  "line": 335,
                   "signature": "pub async fn track_radio(&self, id: i64, limit: u32) -> Result<Vec<i64>>",
                   "impl": "V1Client"
                 },
@@ -1790,7 +1798,7 @@
                   "name": "V1Client::mixes",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 339,
+                  "line": 348,
                   "signature": "pub async fn mixes(&self) -> Result<Vec<MixSummary>>",
                   "impl": "V1Client"
                 },
@@ -1798,7 +1806,7 @@
                   "name": "V1Client::mix_tracks",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 376,
+                  "line": 385,
                   "signature": "pub async fn mix_tracks(&self, mix_id: &str) -> Result<Vec<i64>>",
                   "impl": "V1Client"
                 },
@@ -1806,7 +1814,7 @@
                   "name": "V1Client::lyrics",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 407,
+                  "line": 416,
                   "signature": "pub async fn lyrics(&self, id: i64) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1814,7 +1822,7 @@
                   "name": "V1Client::track",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 415,
+                  "line": 424,
                   "signature": "pub async fn track(&self, id: i64) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1822,7 +1830,7 @@
                   "name": "V1Client::album",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 423,
+                  "line": 432,
                   "signature": "pub async fn album(&self, id: i64) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1830,15 +1838,23 @@
                   "name": "V1Client::playback_info",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 431,
+                  "line": 440,
                   "signature": "pub async fn playback_info( &self, id: i64, quality: &str, ) -> std::result::Result<PlaybackInfo, PlaybackError>",
+                  "impl": "V1Client"
+                },
+                {
+                  "name": "V1Client::track_manifests",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 504,
+                  "signature": "pub async fn track_manifests( &self, id: i64, formats: &[&str], ) -> std::result::Result<PlaybackInfo, PlaybackError>",
                   "impl": "V1Client"
                 },
                 {
                   "name": "V1Client::get_json",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 495,
+                  "line": 560,
                   "signature": "async fn get_json(&self, path: &str, query: &[(&str, String)]) -> Result<Value>",
                   "impl": "V1Client"
                 },
@@ -1846,7 +1862,7 @@
                   "name": "response",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 541,
+                  "line": 606,
                   "signature": "fn response(status: &str, headers: &str, body: &str) -> String",
                   "impl": null
                 },
@@ -1854,7 +1870,7 @@
                   "name": "server",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 548,
+                  "line": 613,
                   "signature": "fn server(responses: &[&str]) -> (String, Arc<AtomicUsize>)",
                   "impl": null
                 },
@@ -1862,7 +1878,7 @@
                   "name": "maps_expired_token",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 570,
+                  "line": 635,
                   "signature": "fn maps_expired_token()",
                   "impl": null
                 },
@@ -1870,7 +1886,7 @@
                   "name": "maps_tier_and_quota",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 576,
+                  "line": 641,
                   "signature": "fn maps_tier_and_quota()",
                   "impl": null
                 },
@@ -1878,7 +1894,7 @@
                   "name": "maps_geo_and_unavailable",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 592,
+                  "line": 657,
                   "signature": "fn maps_geo_and_unavailable()",
                   "impl": null
                 },
@@ -1886,7 +1902,7 @@
                   "name": "unknown_status_is_other",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 608,
+                  "line": 673,
                   "signature": "fn unknown_status_is_other()",
                   "impl": null
                 },
@@ -1894,7 +1910,7 @@
                   "name": "retry_delay_is_capped_at_ten_seconds",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 613,
+                  "line": 678,
                   "signature": "fn retry_delay_is_capped_at_ten_seconds()",
                   "impl": null
                 },
@@ -1902,7 +1918,7 @@
                   "name": "base_url_requires_https_off_loopback",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 621,
+                  "line": 686,
                   "signature": "fn base_url_requires_https_off_loopback()",
                   "impl": null
                 },
@@ -1910,7 +1926,7 @@
                   "name": "base_url_allows_loopback_http",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 636,
+                  "line": 701,
                   "signature": "fn base_url_allows_loopback_http()",
                   "impl": null
                 },
@@ -1918,7 +1934,7 @@
                   "name": "base_url_rejects_userinfo_query_and_fragment",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 650,
+                  "line": 715,
                   "signature": "fn base_url_rejects_userinfo_query_and_fragment()",
                   "impl": null
                 },
@@ -1926,7 +1942,7 @@
                   "name": "base_url_strips_trailing_slashes",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 661,
+                  "line": 726,
                   "signature": "fn base_url_strips_trailing_slashes()",
                   "impl": null
                 },
@@ -1934,7 +1950,7 @@
                   "name": "new_keeps_the_default_base",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 669,
+                  "line": 734,
                   "signature": "fn new_keeps_the_default_base()",
                   "impl": null
                 },
@@ -1942,7 +1958,7 @@
                   "name": "playback_info_retries_a_rate_limit",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 675,
+                  "line": 740,
                   "signature": "async fn playback_info_retries_a_rate_limit()",
                   "impl": null
                 },
@@ -1950,7 +1966,7 @@
                   "name": "playback_info_reports_a_persistent_rate_limit",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 688,
+                  "line": 753,
                   "signature": "async fn playback_info_reports_a_persistent_rate_limit()",
                   "impl": null
                 },
@@ -1958,7 +1974,7 @@
                   "name": "playback_info_rejects_a_drm_license",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 704,
+                  "line": 769,
                   "signature": "async fn playback_info_rejects_a_drm_license()",
                   "impl": null
                 },
@@ -1966,7 +1982,7 @@
                   "name": "playback_info_rejects_drm_data",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 719,
+                  "line": 784,
                   "signature": "async fn playback_info_rejects_drm_data()",
                   "impl": null
                 },
@@ -1974,7 +1990,7 @@
                   "name": "recording_server",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 731,
+                  "line": 796,
                   "signature": "fn recording_server(responses: &[&str]) -> (String, Arc<Mutex<Vec<String>>>)",
                   "impl": null
                 },
@@ -1982,7 +1998,7 @@
                   "name": "unauthorized",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 755,
+                  "line": 820,
                   "signature": "fn unauthorized() -> String",
                   "impl": null
                 },
@@ -1990,7 +2006,7 @@
                   "name": "ok_json",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 763,
+                  "line": 828,
                   "signature": "fn ok_json(body: &str) -> String",
                   "impl": null
                 },
@@ -1998,7 +2014,7 @@
                   "name": "MockTokenSource::new",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 772,
+                  "line": 837,
                   "signature": "fn new() -> Arc<Self>",
                   "impl": "MockTokenSource"
                 },
@@ -2006,7 +2022,7 @@
                   "name": "TokenSource::access_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 780,
+                  "line": 845,
                   "signature": "fn access_token(&self) -> String",
                   "impl": "TokenSource"
                 },
@@ -2014,7 +2030,7 @@
                   "name": "TokenSource::refresh",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 784,
+                  "line": 849,
                   "signature": "fn refresh(&self) -> Pin<Box<dyn Future<Output = Result<String>> + Send + '_>>",
                   "impl": "TokenSource"
                 },
@@ -2022,7 +2038,7 @@
                   "name": "TokenSource::access_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 793,
+                  "line": 858,
                   "signature": "fn access_token(&self) -> String",
                   "impl": "TokenSource"
                 },
@@ -2030,7 +2046,7 @@
                   "name": "TokenSource::refresh",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 797,
+                  "line": 862,
                   "signature": "fn refresh(&self) -> Pin<Box<dyn Future<Output = Result<String>> + Send + '_>>",
                   "impl": "TokenSource"
                 },
@@ -2038,7 +2054,7 @@
                   "name": "TokenSource::used_old_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 802,
+                  "line": 867,
                   "signature": "fn used_old_token(request: &str) -> bool",
                   "impl": "TokenSource"
                 },
@@ -2046,7 +2062,7 @@
                   "name": "TokenSource::used_new_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 808,
+                  "line": 873,
                   "signature": "fn used_new_token(request: &str) -> bool",
                   "impl": "TokenSource"
                 },
@@ -2054,7 +2070,7 @@
                   "name": "TokenSource::playback_info_refreshes_once_on_unauthorized",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 815,
+                  "line": 880,
                   "signature": "async fn playback_info_refreshes_once_on_unauthorized()",
                   "impl": "TokenSource"
                 },
@@ -2062,7 +2078,7 @@
                   "name": "TokenSource::playback_info_refreshes_only_once_on_persistent_unauthorized",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 833,
+                  "line": 898,
                   "signature": "async fn playback_info_refreshes_only_once_on_persistent_unauthorized()",
                   "impl": "TokenSource"
                 },
@@ -2070,7 +2086,7 @@
                   "name": "TokenSource::get_json_refreshes_once_on_unauthorized",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 855,
+                  "line": 920,
                   "signature": "async fn get_json_refreshes_once_on_unauthorized()",
                   "impl": "TokenSource"
                 },
@@ -2078,7 +2094,7 @@
                   "name": "TokenSource::get_json_retries_a_rate_limit",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 874,
+                  "line": 939,
                   "signature": "async fn get_json_retries_a_rate_limit()",
                   "impl": "TokenSource"
                 },
@@ -2086,7 +2102,7 @@
                   "name": "TokenSource::get_json_reports_a_persistent_rate_limit",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 888,
+                  "line": 953,
                   "signature": "async fn get_json_reports_a_persistent_rate_limit()",
                   "impl": "TokenSource"
                 },
@@ -2094,7 +2110,7 @@
                   "name": "TokenSource::get_json_refreshes_only_once_on_persistent_unauthorized",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 902,
+                  "line": 967,
                   "signature": "async fn get_json_refreshes_only_once_on_persistent_unauthorized()",
                   "impl": "TokenSource"
                 },
@@ -2102,7 +2118,7 @@
                   "name": "TokenSource::unauthorized_without_a_source_is_not_retried",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 925,
+                  "line": 990,
                   "signature": "async fn unauthorized_without_a_source_is_not_retried()",
                   "impl": "TokenSource"
                 },
@@ -2110,7 +2126,7 @@
                   "name": "TokenSource::failed_refresh_returns_the_current_error_without_retrying",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 938,
+                  "line": 1003,
                   "signature": "async fn failed_refresh_returns_the_current_error_without_retrying()",
                   "impl": "TokenSource"
                 },
@@ -2118,7 +2134,7 @@
                   "name": "TokenSource::clones_share_the_refreshed_token",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 954,
+                  "line": 1019,
                   "signature": "async fn clones_share_the_refreshed_token()",
                   "impl": "TokenSource"
                 }
@@ -2127,19 +2143,19 @@
                 {
                   "name": "PlaybackError",
                   "kind": "enum",
-                  "line": 16,
+                  "line": 18,
                   "signature": "pub enum PlaybackError"
                 },
                 {
                   "name": "MixSummary",
                   "kind": "struct",
-                  "line": 73,
+                  "line": 75,
                   "signature": "pub struct MixSummary"
                 },
                 {
                   "name": "V1Client",
                   "kind": "struct",
-                  "line": 80,
+                  "line": 82,
                   "signature": "pub struct V1Client"
                 }
               ],
@@ -2149,13 +2165,29 @@
               "path": "crates/talune-api/src/v2.rs",
               "role": "Cliente TIDAL v2: search, track, user e trackManifests.",
               "status": "active",
-              "function_count": 7,
+              "function_count": 17,
               "functions": [
+                {
+                  "name": "ManifestDocument::into_playback_info",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 51,
+                  "signature": "pub fn into_playback_info(self) -> std::result::Result<PlaybackInfo, PlaybackError>",
+                  "impl": "ManifestDocument"
+                },
+                {
+                  "name": "tier_for_formats",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 96,
+                  "signature": "pub fn tier_for_formats(formats: &[String]) -> String",
+                  "impl": null
+                },
                 {
                   "name": "V2Client::new",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 49,
+                  "line": 111,
                   "signature": "pub fn new(token: String, country: impl Into<String>) -> Self",
                   "impl": "V2Client"
                 },
@@ -2163,7 +2195,7 @@
                   "name": "V2Client::search",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 62,
+                  "line": 124,
                   "signature": "pub async fn search(&self, query: &str) -> Result<Value>",
                   "impl": "V2Client"
                 },
@@ -2171,7 +2203,7 @@
                   "name": "V2Client::user",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 76,
+                  "line": 138,
                   "signature": "pub async fn user(&self, id: i64) -> Result<Value>",
                   "impl": "V2Client"
                 },
@@ -2179,7 +2211,7 @@
                   "name": "V2Client::track",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 84,
+                  "line": 146,
                   "signature": "pub async fn track(&self, id: i64) -> Result<Value>",
                   "impl": "V2Client"
                 },
@@ -2187,7 +2219,7 @@
                   "name": "V2Client::album_provider",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 95,
+                  "line": 157,
                   "signature": "pub async fn album_provider(&self, id: i64) -> Result<Option<String>>",
                   "impl": "V2Client"
                 },
@@ -2195,7 +2227,7 @@
                   "name": "V2Client::manifest",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 119,
+                  "line": 181,
                   "signature": "pub async fn manifest(&self, id: i64) -> Result<ManifestDocument>",
                   "impl": "V2Client"
                 },
@@ -2203,47 +2235,111 @@
                   "name": "V2Client::get_json",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 136,
+                  "line": 198,
                   "signature": "async fn get_json(&self, path: &str, query: &[(&str, String)]) -> Result<Value>",
                   "impl": "V2Client"
+                },
+                {
+                  "name": "document",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 225,
+                  "signature": "fn document(attributes: &str) -> ManifestDocument",
+                  "impl": null
+                },
+                {
+                  "name": "manifest_becomes_playback_info_with_the_served_tier",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 231,
+                  "signature": "fn manifest_becomes_playback_info_with_the_served_tier()",
+                  "impl": null
+                },
+                {
+                  "name": "hires_served_format_maps_to_the_max_tier",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 246,
+                  "signature": "fn hires_served_format_maps_to_the_max_tier()",
+                  "impl": null
+                },
+                {
+                  "name": "lossy_served_formats_map_to_their_tiers",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 257,
+                  "signature": "fn lossy_served_formats_map_to_their_tiers()",
+                  "impl": null
+                },
+                {
+                  "name": "preview_presentation_is_refused",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 275,
+                  "signature": "fn preview_presentation_is_refused()",
+                  "impl": null
+                },
+                {
+                  "name": "drm_data_is_carried_and_refused_by_ensure_clear",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 285,
+                  "signature": "fn drm_data_is_carried_and_refused_by_ensure_clear()",
+                  "impl": null
+                },
+                {
+                  "name": "missing_data_url_is_refused",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 300,
+                  "signature": "fn missing_data_url_is_refused()",
+                  "impl": null
+                },
+                {
+                  "name": "tier_for_formats_picks_the_best_served_and_defaults_to_lossless",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 310,
+                  "signature": "fn tier_for_formats_picks_the_best_served_and_defaults_to_lossless()",
+                  "impl": null
                 }
               ],
               "types": [
                 {
                   "name": "V2Client",
                   "kind": "struct",
-                  "line": 9,
+                  "line": 11,
                   "signature": "pub struct V2Client"
                 },
                 {
                   "name": "ManifestDocument",
                   "kind": "struct",
-                  "line": 16,
+                  "line": 18,
                   "signature": "pub struct ManifestDocument"
                 },
                 {
                   "name": "ManifestData",
                   "kind": "struct",
-                  "line": 21,
+                  "line": 23,
                   "signature": "pub struct ManifestData"
                 },
                 {
                   "name": "ManifestAttributes",
                   "kind": "struct",
-                  "line": 28,
+                  "line": 30,
                   "signature": "pub struct ManifestAttributes"
                 },
                 {
                   "name": "DrmData",
                   "kind": "struct",
-                  "line": 40,
+                  "line": 42,
                   "signature": "pub struct DrmData"
                 }
               ],
               "modules": []
             }
           ],
-          "function_count": 224
+          "function_count": 236
         },
         {
           "name": "talune-library",
@@ -3306,13 +3402,29 @@
               "path": "crates/talune-playback/src/lib.rs",
               "role": "Prepare, download, decrypt, cache, decode FLAC/AAC e fila de reprodução.",
               "status": "active",
-              "function_count": 21,
+              "function_count": 29,
               "functions": [
+                {
+                  "name": "playback_manifest",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 18,
+                  "signature": "pub async fn playback_manifest( client: &V1Client, track_id: i64, quality: &str, ) -> Result<PlaybackInfo>",
+                  "impl": null
+                },
+                {
+                  "name": "fallback_to_playback_info",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 34,
+                  "signature": "fn fallback_to_playback_info(error: &talune_api::PlaybackError) -> bool",
+                  "impl": null
+                },
                 {
                   "name": "prepare",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 18,
+                  "line": 38,
                   "signature": "pub async fn prepare(client: &V1Client, track_id: i64, quality: &str) -> Result<PathBuf>",
                   "impl": null
                 },
@@ -3320,7 +3432,7 @@
                   "name": "fetch_audio",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 61,
+                  "line": 81,
                   "signature": "async fn fetch_audio(http: &reqwest::Client, url: &str, context: &'static str) -> Result<Vec<u8>>",
                   "impl": null
                 },
@@ -3328,7 +3440,7 @@
                   "name": "http_error",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 136,
+                  "line": 156,
                   "signature": "pub fn http_error(context: &'static str, error: reqwest::Error) -> anyhow::Error",
                   "impl": null
                 },
@@ -3336,7 +3448,7 @@
                   "name": "content_range_start",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 140,
+                  "line": 160,
                   "signature": "fn content_range_start(headers: &reqwest::header::HeaderMap) -> Option<u64>",
                   "impl": null
                 },
@@ -3344,7 +3456,7 @@
                   "name": "ensure_full_track",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 148,
+                  "line": 168,
                   "signature": "pub(crate) fn ensure_full_track(info: &PlaybackInfo) -> Result<()>",
                   "impl": null
                 },
@@ -3352,7 +3464,7 @@
                   "name": "decode_cached",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 159,
+                  "line": 179,
                   "signature": "pub fn decode_cached(path: &PathBuf) -> Result<Decoded>",
                   "impl": null
                 },
@@ -3360,7 +3472,7 @@
                   "name": "decode",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 169,
+                  "line": 189,
                   "signature": "pub fn decode(path: &PathBuf) -> Result<Decoded>",
                   "impl": null
                 },
@@ -3368,7 +3480,7 @@
                   "name": "closed_port",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 187,
+                  "line": 208,
                   "signature": "fn closed_port() -> u16",
                   "impl": null
                 },
@@ -3376,7 +3488,7 @@
                   "name": "truncated_server",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 194,
+                  "line": 215,
                   "signature": "fn truncated_server() -> u16",
                   "impl": null
                 },
@@ -3384,7 +3496,7 @@
                   "name": "resume_server",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 209,
+                  "line": 230,
                   "signature": "fn resume_server() -> u16",
                   "impl": null
                 },
@@ -3392,7 +3504,7 @@
                   "name": "mismatched_resume_server",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 235,
+                  "line": 256,
                   "signature": "fn mismatched_resume_server() -> u16",
                   "impl": null
                 },
@@ -3400,7 +3512,7 @@
                   "name": "assert_secret_absent",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 261,
+                  "line": 282,
                   "signature": "fn assert_secret_absent(error: &anyhow::Error)",
                   "impl": null
                 },
@@ -3408,7 +3520,7 @@
                   "name": "buffered_download_send_error_strips_the_signed_url",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 279,
+                  "line": 300,
                   "signature": "async fn buffered_download_send_error_strips_the_signed_url()",
                   "impl": null
                 },
@@ -3416,7 +3528,7 @@
                   "name": "redacted_http_error_strips_the_signed_url",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 294,
+                  "line": 315,
                   "signature": "async fn redacted_http_error_strips_the_signed_url()",
                   "impl": null
                 },
@@ -3424,7 +3536,7 @@
                   "name": "buffered_download_resumes_at_the_first_missing_byte",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 308,
+                  "line": 329,
                   "signature": "async fn buffered_download_resumes_at_the_first_missing_byte()",
                   "impl": null
                 },
@@ -3432,7 +3544,7 @@
                   "name": "buffered_download_rejects_a_mismatched_content_range",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 317,
+                  "line": 338,
                   "signature": "async fn buffered_download_rejects_a_mismatched_content_range()",
                   "impl": null
                 },
@@ -3440,7 +3552,7 @@
                   "name": "buffered_download_body_error_strips_the_signed_url",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 330,
+                  "line": 351,
                   "signature": "async fn buffered_download_body_error_strips_the_signed_url()",
                   "impl": null
                 },
@@ -3448,7 +3560,7 @@
                   "name": "info",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 341,
+                  "line": 362,
                   "signature": "fn info(presentation: Option<&str>) -> PlaybackInfo",
                   "impl": null
                 },
@@ -3456,7 +3568,7 @@
                   "name": "bts",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 355,
+                  "line": 376,
                   "signature": "fn bts(key_id: Option<&str>) -> BtsManifest",
                   "impl": null
                 },
@@ -3464,7 +3576,7 @@
                   "name": "rejects_preview_presentation",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 367,
+                  "line": 388,
                   "signature": "fn rejects_preview_presentation()",
                   "impl": null
                 },
@@ -3472,8 +3584,56 @@
                   "name": "encrypted_bts_is_refused",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 375,
+                  "line": 396,
                   "signature": "fn encrypted_bts_is_refused()",
+                  "impl": null
+                },
+                {
+                  "name": "rate_limited_never_falls_back_to_playback_info",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 406,
+                  "signature": "fn rate_limited_never_falls_back_to_playback_info()",
+                  "impl": null
+                },
+                {
+                  "name": "strategy_server",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 420,
+                  "signature": "fn strategy_server( track_manifests_status: u16, track_manifests_body: &str, playback_info_body: Option<&str>, ) -> u16",
+                  "impl": null
+                },
+                {
+                  "name": "strategy_client",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 456,
+                  "signature": "fn strategy_client(port: u16) -> talune_api::V1Client",
+                  "impl": null
+                },
+                {
+                  "name": "track_manifests_body",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 467,
+                  "signature": "fn track_manifests_body(formats: &str, manifest: &str) -> String",
+                  "impl": null
+                },
+                {
+                  "name": "playback_manifest_prefers_track_manifests",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 474,
+                  "signature": "async fn playback_manifest_prefers_track_manifests()",
+                  "impl": null
+                },
+                {
+                  "name": "playback_manifest_falls_back_to_playback_info",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 486,
+                  "signature": "async fn playback_manifest_falls_back_to_playback_info()",
                   "impl": null
                 }
               ],
@@ -3767,7 +3927,7 @@
               "modules": []
             }
           ],
-          "function_count": 102
+          "function_count": 110
         },
         {
           "name": "talune-cli",
@@ -4033,7 +4193,7 @@
           "function_count": 24
         }
       ],
-      "function_count": 404
+      "function_count": 424
     },
     {
       "name": "talune-protocol",
