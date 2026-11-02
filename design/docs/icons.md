@@ -61,15 +61,19 @@ tamanhos e as regras são os mesmos.
 
 - Pill de altura 22 no player bar, padding 8, raio pill.
 - Fundo a 10% da cor do tier e borda de 1 px a 50% da cor do tier.
-- Texto curto no estilo badge: `16-bit 44.1kHz`, `24/96 FLAC`, `MAX`.
-- Tokens: `color.qualityLossless`, `color.qualityHiRes`,
-  `color.qualityMaster`, `color.qualityLow`.
+- Texto na cor do tier, no formato oficial `%d-BIT %sHZ %s`, com exemplo
+  `16-BIT 44.1KHZ FLAC`. Sem codec conhecido, usar só `16-BIT 44.1KHZ`.
+- Tokens: `color.qualityLossless` `#33FFEE`, `color.qualityHiRes` `#33FFEE`,
+  `color.qualityMaster` `#FFD432`, `color.qualityLow` `#E4E4E7`.
+- Valores observados no app oficial (`labs/UI-Official/components.md`,
+  seções 5 e 6): MAX fundo `#1AFFD432` texto `#FFD432`; High fundo
+  `#1A33FFEE` texto `#33FFEE`; Low fundo `#1AFFFFFF` texto `#E4E4E7`.
+  No desktop a cor vai no texto e no realce; fundo a 10% é o padrão Android.
 - Badge de bit-perfect é separado: fundo `accent` a 10% e texto `accent`,
   com rótulo `BIT-PERFECT`. Sem bit-perfect, o estado usa `textSecondary`
   (`COMPARTILHADO`, `CONVERTIDO`, `PRONTO`).
-
-Divergência registrada: `qualityHiRes` está `#F59E0B` no token, e o app
-oficial usa ciano. A decisão segue pendente; até lá vale o token.
+- Números da barra (tempos e rótulo de qualidade) usam Geist normal, nunca
+  Geist Mono.
 
 ## 7. Diferenças em relação ao TIDAL oficial
 
