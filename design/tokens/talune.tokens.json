@@ -2,7 +2,7 @@
   "meta": {
     "name": "Talune Design Tokens",
     "version": 3,
-    "updated": "2026-11-01"
+    "updated": "2026-11-02"
   },
   "color": {
     "background": "#000000",
@@ -20,9 +20,9 @@
     "danger": "#FF5A5F",
     "glass": "#66EBEBFF",
     "qualityLossless": "#33FFEE",
-    "qualityHiRes": "#33FFEE",
+    "qualityHiRes": "#FFD432",
     "qualityMaster": "#FFD432",
-    "qualityLow": "#787887",
+    "qualityLow": "#E4E4E7",
     "overlayHover": "#FFFFFF0F",
     "overlayPressed": "#FFFFFF1F",
     "overlaySelected": "#FFFFFF26",

@@ -30,7 +30,7 @@ class TokenTest(unittest.TestCase):
         self.tokens = load_tokens()
 
     def test_meta_version(self):
-        self.assertEqual(self.tokens["meta"]["version"], 2)
+        self.assertEqual(self.tokens["meta"]["version"], 3)
 
     def test_color_format(self):
         for name, value in self.tokens["color"].items():

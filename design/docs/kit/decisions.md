@@ -2,13 +2,16 @@
 
 ## 1. Cor de Hi-Res
 
-`qualityHiRes` está `#F59E0B` (âmbar). O estudo do app oficial
-(`labs/UI-Official`) encontrou ciano para Hi-Res, com MAX como único dourado.
+Decisão fechada em 2026-11-02: `qualityHiRes` usa `#FFD432`, a mesma cor de
+`qualityMaster`. A spec oficial (`labs/UI-Official/screens/now-playing.md`,
+seção **Qualidade exibida**) mostra MAX em dourado e HiFi em ciano, sem tier
+âmbar. Hi-Res e MAX são o mesmo tier exibido, então não há cor própria.
 
-- Estado: âmbar mantido para não alterar a paleta base sem aprovação.
-- Impacto: badge Hi-Res pode parecer um tier que não existe no produto.
-- Opções: manter âmbar; trocar para `accent`; criar tier próprio.
-- Bloqueio: mudança de paleta base exige decisão de produto.
+- Estado: aplicado no token; `#F59E0B` não está em uso.
+- Impacto: o badge Hi-Res deixa de parecer um tier que o produto não tem.
+- Par de uso: fundo `#1AFFD432` (ARGB medido) e texto ou borda `#FFD432`.
+- Espelho: Windows no build `develop-48333b4`; Apple e Android consomem os
+  mesmos tokens.
 
 ## 2. Line height do corpo
 

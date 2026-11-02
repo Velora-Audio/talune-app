@@ -18,6 +18,11 @@ cor do tier. Formato do exemplo: `24/96 FLAC`, `16/44 FLAC`, `MAX`, `LOSSLESS`.
 `color.qualityLossless`, `color.qualityHiRes`, `color.qualityMaster`,
 `color.qualityLow`, `radius.pill`, `type.styles.badge`.
 
+Fundo a 10% da cor do tier e texto ou borda na cor sólida. MAX `#FFD432`,
+HiFi `#33FFEE`, Low `#E4E4E7`. O token não guarda o par; o componente aplica a
+opacidade. Origem: `labs/UI-Official/screens/now-playing.md`, seção
+**Qualidade exibida**.
+
 ## Bit-perfect
 
 Badge separado, com texto `BIT-PERFECT`, fundo `accent` a 10% e texto
@@ -36,8 +41,7 @@ decodificado e volume em 100%. Caso contrário, mostra `COMPARTILHADO`,
 ## Regras
 
 - Nunca use cor como única indicação; o texto sempre acompanha.
-- `MAX` é o único tier dourado.
-- Hi-Res segue em revisão: âmbar no token, ciano no app oficial.
+- `MAX` é o único tier dourado; Hi-Res usa a mesma cor `#FFD432`.
 - Não invente tier; valor desconhecido cai em `qualityLow`.
 
 ## Acessibilidade

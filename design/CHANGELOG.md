@@ -32,6 +32,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Changed
 
+- Cores de qualidade alinhadas à spec oficial do TIDAL
+  (`labs/UI-Official/screens/now-playing.md`, seção **Qualidade exibida**):
+  `qualityHiRes` passa de `#33FFEE` para `#FFD432` (mesmo tier de MAX) e
+  `qualityLow` passa de `#787887` para `#E4E4E7`. Documentação de cor, kit,
+  badge, ícones, status e galeria regenerada. Windows espelha no build
+  `develop-48333b4`; Apple e Android usam os mesmos tokens.
 - Specs de UI/UX, status, rota e README refletem o estudo, o estado
   `WIP` e a regra “design vence refs; Geist/Geist Mono”.
 

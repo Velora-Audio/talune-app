@@ -63,12 +63,18 @@ tamanhos e as regras são os mesmos.
 - Fundo a 10% da cor do tier e borda de 1 px a 50% da cor do tier.
 - Texto na cor do tier, no formato oficial `%d-BIT %sHZ %s`, com exemplo
   `16-BIT 44.1KHZ FLAC`. Sem codec conhecido, usar só `16-BIT 44.1KHZ`.
-- Tokens: `color.qualityLossless` `#33FFEE`, `color.qualityHiRes` `#33FFEE`,
+- Tokens: `color.qualityLossless` `#33FFEE`, `color.qualityHiRes` `#FFD432`,
   `color.qualityMaster` `#FFD432`, `color.qualityLow` `#E4E4E7`.
-- Valores observados no app oficial (`labs/UI-Official/components.md`,
-  seções 5 e 6): MAX fundo `#1AFFD432` texto `#FFD432`; High fundo
-  `#1A33FFEE` texto `#33FFEE`; Low fundo `#1AFFFFFF` texto `#E4E4E7`.
-  No desktop a cor vai no texto e no realce; fundo a 10% é o padrão Android.
+- Valores medidos na spec oficial (`labs/UI-Official/screens/now-playing.md`,
+  seção **Qualidade exibida**): MAX fundo `#1AFFD432` texto `#FFD432`; High e
+  HiFi fundo `#1A33FFEE` texto `#33FFEE`; Low fundo `#1AFFFFFF` texto
+  `#E4E4E7`; Atmos fundo `#1AFFFFFF` com stroke `#E4E4E7`. "MAX in gold and
+  HiFi in cyan" (`settings_player_quality_color_description`). No desktop a
+  cor vai no texto e no realce; fundo a 10% é o padrão Android.
+- Hi-Res usa a cor de MAX, porque é o mesmo tier exibido. Não existe tier
+  âmbar.
+- O Windows já espelha esses valores no build `develop-48333b4`; Apple e
+  Android consomem os mesmos tokens.
 - Badge de bit-perfect é separado: fundo `accent` a 10% e texto `accent`,
   com rótulo `BIT-PERFECT`. Sem bit-perfect, o estado usa `textSecondary`
   (`COMPARTILHADO`, `CONVERTIDO`, `PRONTO`).

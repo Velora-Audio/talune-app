@@ -2,7 +2,7 @@
 
 Arquivo canônico: [`tokens/talune.tokens.json`](../tokens/talune.tokens.json).
 
-Versão 2. Grupos v1 continuam válidos; o kit adiciona sem remover.
+Versão 3. Grupos v1 continuam válidos; o kit adiciona sem remover.
 
 ## Grupos
 
@@ -53,4 +53,6 @@ python -m unittest generators/preview/test_tokens.py -v
 
 `generated/` é ignorado pelo git; o preview é versionado. Overrides por
 plataforma em `tokens/platform/`; override de token inexistente falha a
-validação. Nenhum gerador escreve direto no repo do app.
+validação. Nenhum gerador escreve direto no repo do app. Este repositório não
+versiona cópia gerada: cada app consome o token e regenera XAML, Swift ou
+Compose no próprio build.

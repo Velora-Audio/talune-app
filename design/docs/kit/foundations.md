@@ -43,13 +43,15 @@ decoração.
 
 | Token | Valor | Tier |
 | --- | --- | --- |
-| `qualityLossless` | `#33FFEE` | Lossless |
-| `qualityHiRes` | `#F59E0B` | Hi-Res |
+| `qualityLossless` | `#33FFEE` | Lossless e HiFi |
+| `qualityHiRes` | `#FFD432` | Hi-Res, mesma cor de MAX |
 | `qualityMaster` | `#FFD432` | MAX |
-| `qualityLow` | `#787887` | abaixo de lossless |
+| `qualityLow` | `#E4E4E7` | abaixo de lossless |
 
-`qualityHiRes` está em revisão: o app oficial usa ciano para Hi-Res. Ver
-`decisions.md`. Não use o tier como única informação; sempre acompanhe o texto.
+MAX é o único dourado; Hi-Res exibe a mesma cor porque é o mesmo tier. O badge
+usa fundo a 10% e texto ou borda na cor sólida. Valores medidos no app oficial
+em `labs/UI-Official/screens/now-playing.md`, seção **Qualidade exibida**. Não
+use o tier como única informação; sempre acompanhe o texto.
 
 ### Overlays e scrim
 

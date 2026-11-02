@@ -1,6 +1,6 @@
 # Status de Design
 
-Data: 2026-11-01.
+Data: 2026-11-02.
 
 ## Feito
 
@@ -16,6 +16,10 @@ Data: 2026-11-01.
 - Galeria HTML gerada do token canônico.
 - Validação de cor, contraste e overrides em Python.
 - Geradores XAML, Swift e Kotlin disponíveis em `generators/`.
+- Cores de qualidade sincronizadas com a spec oficial
+  (`labs/UI-Official/screens/now-playing.md`, seção **Qualidade exibida**):
+  MAX e Hi-Res `#FFD432`, Lossless e HiFi `#33FFEE`, Low `#E4E4E7`. Windows
+  espelha no build `develop-48333b4`; Apple e Android usam os mesmos tokens.
 
 ## Não feito
 
@@ -29,7 +33,6 @@ Data: 2026-11-01.
 - Truncamento de sidebar e player bar: ellipsis + tooltip + largura mínima,
   sem quebra nem abreviação. Planejado em
   `docs/specs/2026-11-01-truncation.md`; sem código.
-- `qualityHiRes` decidido: ciano `#33FFEE`, igual ao app oficial (era âmbar).
 - Decidir fila flutuante: estudo 334/r12 ou contrato `size.queuePanel` 360.
 - Migrar apps de `sizeBody` e `lineHeightBody` para `type.styles`.
 - Embarcar Geist e Geist Mono em `assets/fonts` com o OFL.txt.
