@@ -63,7 +63,7 @@ A raiz tem uma biblioteca ampla em `.agents/skills` (34 packs) e seu próprio
 | `labs/libs/core.json` | 21.434 crates de domínio |
 | `labs/libs/copyleft.json` | 8.537 crates com copyleft |
 | `labs/libs/deps.json` | dependências diretas usadas pelos 25 refs |
-| `labs/refs/` | 25 repositórios clonados, sem `.git`, somente leitura |
+| `labs/refs/` | 52 repositórios clonados, sem `.git`, somente leitura |
 | `labs/refs/refs.json` | ficha de cada ref: licença, resumo, stack, API, LOC |
 
 Antes de adicionar dependência ou copiar solução, consulte o acervo e siga
