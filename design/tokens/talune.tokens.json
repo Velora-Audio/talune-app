@@ -20,7 +20,7 @@
     "danger": "#FF5A5F",
     "glass": "#66EBEBFF",
     "qualityLossless": "#33FFEE",
-    "qualityHiRes": "#F59E0B",
+    "qualityHiRes": "#33FFEE",
     "qualityMaster": "#FFD432",
     "qualityLow": "#787887",
     "overlayHover": "#FFFFFF0F",

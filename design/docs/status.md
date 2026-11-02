@@ -29,7 +29,7 @@ Data: 2026-11-01.
 - Truncamento de sidebar e player bar: ellipsis + tooltip + largura mínima,
   sem quebra nem abreviação. Planejado em
   `docs/specs/2026-11-01-truncation.md`; sem código.
-- Decidir `qualityHiRes`: âmbar do token ou ciano do app oficial.
+- `qualityHiRes` decidido: ciano `#33FFEE`, igual ao app oficial (era âmbar).
 - Decidir fila flutuante: estudo 334/r12 ou contrato `size.queuePanel` 360.
 - Migrar apps de `sizeBody` e `lineHeightBody` para `type.styles`.
 - Embarcar Geist e Geist Mono em `assets/fonts` com o OFL.txt.
