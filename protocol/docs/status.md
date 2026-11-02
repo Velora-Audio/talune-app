@@ -4,6 +4,12 @@ Data: 2026-11-02.
 
 ## Feito
 
+- Protocolo v1.12 (`PROTOCOL_MINOR` = 12, crate 0.10.0), aditivo. `quality.set
+  { quality }` recarrega a faixa atual na nova qualidade e na mesma posição;
+  `HI_RES` é alias de `HI_RES_LOSSLESS` e valor desconhecido responde
+  `invalid_request`. Resultado vazio; a troca sai em `track.started` e
+  `playback.state`. Spec em
+  [specs/2026-11-02-quality-set.md](specs/2026-11-02-quality-set.md).
 - Protocolo v1.11 (`PROTOCOL_MINOR` = 11, crate 0.9.0), aditivo. `play` e
   `queue.set` ganham `source` opcional (origem da fila: `kind`, `title`,
   `item_type`, `item_id`), ecoado em `queue.get`, `queue.shuffle`,

@@ -28,6 +28,7 @@
 | `device.select` | `device` | ok |
 | `exclusive.set` | `enabled` | ok |
 | `volume.set` | `volume` de 0 a 1; `force` opcional (v1.11) | ok |
+| `quality.set` | `quality` (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`; `HI_RES` é alias, v1.12) | ok |
 | `cache.stats` | — | arquivos, bytes e idades |
 | `cache.prune` | — | removidos e bytes liberados |
 | `cache.clear` | — | arquivos removidos |

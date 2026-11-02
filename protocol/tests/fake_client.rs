@@ -131,6 +131,43 @@ fn volume_set_updates_snapshot_and_previous_stays_unsupported() {
 }
 
 #[test]
+fn quality_set_accepts_alias_and_rejects_unknown() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(1, methods::PLAY, json!({"tracks": [1]})));
+    assert!(matches!(messages[0], Message::Response(_)));
+    let messages = daemon.handle(request(
+        2,
+        methods::QUALITY_SET,
+        json!({"quality": "HI_RES"}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert!(response.error.is_none());
+    let Message::Event(event) = messages.last().unwrap() else {
+        panic!("event")
+    };
+    assert_eq!(event.method, events::TRACK_STARTED);
+
+    let messages = daemon.handle(request(3, methods::QUALITY_SET, json!({"quality": "MEGA"})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+
+    let messages = daemon.handle(request(4, methods::STATUS, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    let snapshot: talune_protocol::payloads::StatusSnapshot =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(snapshot.quality_tier.as_deref(), Some("hi_res"));
+}
+
+#[test]
 fn playback_transitions_increment_sequence() {
     let mut daemon = FakeDaemon::new();
     let mut sequences = Vec::new();

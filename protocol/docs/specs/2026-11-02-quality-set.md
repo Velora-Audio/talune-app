@@ -1,8 +1,7 @@
 # Spec — Troca de qualidade ao vivo (`quality.set`)
 
-Data: 2026-11-02. Status: **planejado, sem implementação.** Protocolo alvo:
-v1.12 (aditivo). Crate `0.10.0` quando entrar. Esta spec só desenha o
-contrato; o wire vigente continua o da v1.11.
+Data: 2026-11-02. Status: **implementado na v1.12.** Protocolo v1.12
+(`PROTOCOL_MINOR` = 12, crate `0.10.0`, aditivo).
 
 ## 1. Problema
 

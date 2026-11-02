@@ -15,10 +15,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
-- Planejado (sem implementação): método `quality.set { quality }`, que recarrega
-  a faixa atual na nova qualidade na mesma posição e reporta a troca em
-  `track.started`/`playback.state` (v1.12 aditiva, gate por
-  `hello.protocol.minor`). Spec em `docs/specs/2026-11-02-quality-set.md`.
+- Protocolo v1.12 (`PROTOCOL_MINOR` = 12, crate 0.10.0), aditivo. Método
+  `quality.set { quality }` recarrega a faixa atual na nova qualidade e na
+  mesma posição, com `HI_RES` aceito como alias de `HI_RES_LOSSLESS`; valor
+  desconhecido responde `invalid_request`. O resultado é vazio e a troca sai
+  em `track.started`/`playback.state`. Spec em
+  `docs/specs/2026-11-02-quality-set.md`.
 - Planejado (sem implementação): `queue.shuffle` com `scope` opcional
   (`tracks`, `favorites`, `albums`, `artists`, `playlists`) e `seed` do
   sorteio; o engine resolve o item, monta a fila e devolve `source` (v1.12

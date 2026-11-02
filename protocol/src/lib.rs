@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 11;
+pub const PROTOCOL_MINOR: u16 = 12;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -282,6 +282,7 @@ pub mod methods {
     pub const DEVICE_SELECT: &str = "device.select";
     pub const EXCLUSIVE_SET: &str = "exclusive.set";
     pub const VOLUME_SET: &str = "volume.set";
+    pub const QUALITY_SET: &str = "quality.set";
     pub const CACHE_STATS: &str = "cache.stats";
     pub const CACHE_PRUNE: &str = "cache.prune";
     pub const CACHE_CLEAR: &str = "cache.clear";
@@ -322,6 +323,7 @@ pub mod methods {
         DEVICE_SELECT,
         EXCLUSIVE_SET,
         VOLUME_SET,
+        QUALITY_SET,
         CACHE_STATS,
         CACHE_PRUNE,
         CACHE_CLEAR,

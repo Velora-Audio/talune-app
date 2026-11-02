@@ -4,12 +4,12 @@ use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
     LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality, QueueShuffleResult,
-    QueueSnapshot, QueueSource, QueueUnshuffleResult, StatusSnapshot,
+    QueueSnapshot, QueueSource, QueueUnshuffleResult, StatusSnapshot, TrackStarted,
 };
 use crate::{
     auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
-    methods, playback_states, repeat_modes, Event, Hello, Message, Peer, ProtocolError, Request,
-    Response,
+    methods, playback_states, quality_tiers, repeat_modes, Event, Hello, Message, Peer,
+    ProtocolError, Request, Response,
 };
 
 mod catalog;
@@ -147,6 +147,7 @@ impl FakeDaemon {
                 self.status.volume_forced = Some(forced);
                 vec![ok(&method, id, json!({}))]
             }
+            methods::QUALITY_SET => self.quality_set(id, request.params),
             methods::CACHE_STATS => vec![ok(
                 &method,
                 id,
@@ -454,6 +455,56 @@ impl FakeDaemon {
         self.status.position_ms = 0;
         self.status.source = self.source.clone();
         self.transition(methods::PLAY, id)
+    }
+
+    fn quality_set(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Some(value) = params.get("quality").and_then(Value::as_str) else {
+            return vec![error(
+                methods::QUALITY_SET,
+                id,
+                error_codes::INVALID_REQUEST,
+                "quality ausente",
+            )];
+        };
+        let Some(quality) = Quality::parse(value) else {
+            return vec![error(
+                methods::QUALITY_SET,
+                id,
+                error_codes::INVALID_REQUEST,
+                "quality inválida",
+            )];
+        };
+        let tier = match quality {
+            Quality::Low | Quality::High => quality_tiers::LOSSY,
+            Quality::Lossless => quality_tiers::LOSSLESS,
+            Quality::HiResLossless => quality_tiers::HI_RES,
+            Quality::Unknown(_) => {
+                return vec![error(
+                    methods::QUALITY_SET,
+                    id,
+                    error_codes::INVALID_REQUEST,
+                    "quality inválida",
+                )];
+            }
+        };
+        self.status.quality_tier = Some(tier.to_string());
+        let response = ok(methods::QUALITY_SET, id, json!({}));
+        let Some(track_id) = self.status.track_id else {
+            return vec![response];
+        };
+        let started = TrackStarted {
+            track_id,
+            index: self.index,
+            format: self.status.format,
+            bit_perfect: self.status.bit_perfect,
+            device: self.status.device.clone(),
+            device_id: self.status.device_id.clone(),
+            mode: self.status.mode.clone(),
+            quality_tier: self.status.quality_tier.clone(),
+            quality_label: self.status.quality_label.clone(),
+        };
+        let event = self.event(events::TRACK_STARTED, to_value(&started));
+        vec![response, event]
     }
 
     fn queue_set(&mut self, method: &str, id: u64, params: Value) -> Vec<Message> {

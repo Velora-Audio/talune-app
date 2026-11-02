@@ -65,8 +65,11 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/device.select.json"),
     include_str!("../fixtures/responses/exclusive.set.json"),
     include_str!("../fixtures/requests/volume.set.json"),
+    include_str!("../fixtures/requests/quality.set.json"),
+    include_str!("../fixtures/requests/quality.set.alias.json"),
     include_str!("../fixtures/requests/previous.json"),
     include_str!("../fixtures/responses/volume.set.json"),
+    include_str!("../fixtures/responses/quality.set.json"),
     include_str!("../fixtures/responses/previous.json"),
     include_str!("../fixtures/requests/search.json"),
     include_str!("../fixtures/requests/search.catalog.json"),
@@ -689,14 +692,14 @@ fn volume_set_is_still_unsupported_by_the_engine() {
 }
 
 #[test]
-fn protocol_version_is_1_11() {
+fn protocol_version_is_1_12() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 11);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 12);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 38);
+    assert_eq!(methods::ALL.len(), 39);
     assert_eq!(events::ALL.len(), 12);
 }
 
