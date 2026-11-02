@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-02T15:18:33+00:00",
+  "generated_at": "2026-11-02T15:29:26+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -4076,7 +4076,7 @@
           ],
           "cargo": {
             "name": "talune-protocol",
-            "version": "0.8.0",
+            "version": "0.9.0",
             "edition": "2021",
             "license": "LicenseRef-Proprietary"
           },
@@ -4243,7 +4243,7 @@
                   "name": "item_type",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 453,
+                  "line": 472,
                   "signature": "pub fn item_type(kind: &str) -> Option<&'static str>",
                   "impl": null
                 },
@@ -4251,7 +4251,7 @@
                   "name": "normalize",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 472,
+                  "line": 491,
                   "signature": "pub fn normalize(value: Option<&str>) -> &str",
                   "impl": null
                 },
@@ -4259,7 +4259,7 @@
                   "name": "parse",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 486,
+                  "line": 505,
                   "signature": "pub fn parse(value: Option<&str>) -> &str",
                   "impl": null
                 },
@@ -4267,7 +4267,7 @@
                   "name": "is_known",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 490,
+                  "line": 509,
                   "signature": "pub fn is_known(value: &str) -> bool",
                   "impl": null
                 },
@@ -4275,7 +4275,7 @@
                   "name": "parse",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 538,
+                  "line": 557,
                   "signature": "pub fn parse(value: Option<&str>) -> &str",
                   "impl": null
                 },
@@ -4283,7 +4283,7 @@
                   "name": "is_known",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 542,
+                  "line": 561,
                   "signature": "pub fn is_known(value: &str) -> bool",
                   "impl": null
                 },
@@ -4291,7 +4291,7 @@
                   "name": "Quality::as_str",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 612,
+                  "line": 631,
                   "signature": "pub fn as_str(&self) -> &str",
                   "impl": "Quality"
                 },
@@ -4299,7 +4299,7 @@
                   "name": "Quality::parse",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 622,
+                  "line": 641,
                   "signature": "pub fn parse(value: &str) -> Option<Self>",
                   "impl": "Quality"
                 },
@@ -4307,7 +4307,7 @@
                   "name": "Quality::rank",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 632,
+                  "line": 651,
                   "signature": "pub fn rank(&self) -> Option<u8>",
                   "impl": "Quality"
                 },
@@ -4315,7 +4315,7 @@
                   "name": "Quality::is_known",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 642,
+                  "line": 661,
                   "signature": "pub fn is_known(&self) -> bool",
                   "impl": "Quality"
                 },
@@ -4323,7 +4323,7 @@
                   "name": "Quality::highest",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 646,
+                  "line": 665,
                   "signature": "pub fn highest<'a>(candidates: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self>",
                   "impl": "Quality"
                 },
@@ -4331,7 +4331,7 @@
                   "name": "Quality::min",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 653,
+                  "line": 672,
                   "signature": "pub fn min(self, other: Self) -> Self",
                   "impl": "Quality"
                 },
@@ -4339,7 +4339,7 @@
                   "name": "Ord::cmp",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 665,
+                  "line": 684,
                   "signature": "fn cmp(&self, other: &Self) -> std::cmp::Ordering",
                   "impl": "Ord"
                 },
@@ -4347,7 +4347,7 @@
                   "name": "PartialOrd::partial_cmp",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 676,
+                  "line": 695,
                   "signature": "fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering>",
                   "impl": "PartialOrd"
                 },
@@ -4355,7 +4355,7 @@
                   "name": "From::from",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 682,
+                  "line": 701,
                   "signature": "fn from(value: String) -> Self",
                   "impl": "From"
                 },
@@ -4363,7 +4363,7 @@
                   "name": "From::from",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 688,
+                  "line": 707,
                   "signature": "fn from(quality: Quality) -> Self",
                   "impl": "From"
                 },
@@ -4371,7 +4371,7 @@
                   "name": "std::fmt::Display::fmt",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 694,
+                  "line": 713,
                   "signature": "fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result",
                   "impl": "std::fmt::Display"
                 },
@@ -4379,7 +4379,7 @@
                   "name": "DenialReason::as_str",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 713,
+                  "line": 732,
                   "signature": "pub fn as_str(&self) -> &str",
                   "impl": "DenialReason"
                 },
@@ -4387,7 +4387,7 @@
                   "name": "DenialReason::parse",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 726,
+                  "line": 745,
                   "signature": "pub fn parse(value: &str) -> Option<Self>",
                   "impl": "DenialReason"
                 },
@@ -4395,7 +4395,7 @@
                   "name": "From::from",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 741,
+                  "line": 760,
                   "signature": "fn from(value: String) -> Self",
                   "impl": "From"
                 },
@@ -4403,7 +4403,7 @@
                   "name": "From::from",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 747,
+                  "line": 766,
                   "signature": "fn from(reason: DenialReason) -> Self",
                   "impl": "From"
                 },
@@ -4411,7 +4411,7 @@
                   "name": "PlaybackDenial::new",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 760,
+                  "line": 779,
                   "signature": "pub fn new(reason: DenialReason) -> Self",
                   "impl": "PlaybackDenial"
                 },
@@ -4419,7 +4419,7 @@
                   "name": "PlaybackDenial::with_detail",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 767,
+                  "line": 786,
                   "signature": "pub fn with_detail(reason: DenialReason, detail: impl Into<String>) -> Self",
                   "impl": "PlaybackDenial"
                 },
@@ -4427,7 +4427,7 @@
                   "name": "AuthLoginParams::flow",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 795,
+                  "line": 814,
                   "signature": "pub fn flow(&self) -> &str",
                   "impl": "AuthLoginParams"
                 },
@@ -4435,7 +4435,7 @@
                   "name": "CatalogItem::new",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 868,
+                  "line": 887,
                   "signature": "pub fn new( item_type: impl Into<String>, id: impl Into<String>, title: impl Into<String>, ) -> Self",
                   "impl": "CatalogItem"
                 },
@@ -4443,7 +4443,7 @@
                   "name": "CatalogItem::track_id",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 895,
+                  "line": 914,
                   "signature": "pub fn track_id(&self) -> Option<i64>",
                   "impl": "CatalogItem"
                 },
@@ -4451,7 +4451,7 @@
                   "name": "CatalogItem::is_available",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 902,
+                  "line": 921,
                   "signature": "pub fn is_available(&self) -> bool",
                   "impl": "CatalogItem"
                 },
@@ -4459,7 +4459,7 @@
                   "name": "SearchFilters::downloaded",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 924,
+                  "line": 943,
                   "signature": "pub fn downloaded(&self) -> bool",
                   "impl": "SearchFilters"
                 },
@@ -4467,7 +4467,7 @@
                   "name": "SearchFilters::hires",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 928,
+                  "line": 947,
                   "signature": "pub fn hires(&self) -> bool",
                   "impl": "SearchFilters"
                 },
@@ -4475,7 +4475,7 @@
                   "name": "SearchParams::limit",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 951,
+                  "line": 970,
                   "signature": "pub fn limit(&self) -> u32",
                   "impl": "SearchParams"
                 },
@@ -4483,7 +4483,7 @@
                   "name": "SearchParams::scope",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 955,
+                  "line": 974,
                   "signature": "pub fn scope(&self) -> &str",
                   "impl": "SearchParams"
                 },
@@ -4491,7 +4491,7 @@
                   "name": "SearchParams::sort",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 959,
+                  "line": 978,
                   "signature": "pub fn sort(&self) -> &str",
                   "impl": "SearchParams"
                 },
@@ -4499,7 +4499,7 @@
                   "name": "LibraryQueryParams::limit",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 976,
+                  "line": 995,
                   "signature": "pub fn limit(&self) -> u32",
                   "impl": "LibraryQueryParams"
                 },
@@ -4507,7 +4507,7 @@
                   "name": "LibraryQueryParams::offset",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 980,
+                  "line": 999,
                   "signature": "pub fn offset(&self) -> u32",
                   "impl": "LibraryQueryParams"
                 },
@@ -4515,7 +4515,7 @@
                   "name": "LibraryQueryParams::sort",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 984,
+                  "line": 1003,
                   "signature": "pub fn sort(&self) -> &str",
                   "impl": "LibraryQueryParams"
                 },
@@ -4523,7 +4523,7 @@
                   "name": "CatalogSection::new",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1014,
+                  "line": 1033,
                   "signature": "pub fn new( id: impl Into<String>, kind: impl Into<String>, title: impl Into<String>, items: Vec<CatalogItem>, ) -> Self",
                   "impl": "CatalogSection"
                 },
@@ -4531,7 +4531,7 @@
                   "name": "CatalogSection::locked",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1033,
+                  "line": 1052,
                   "signature": "pub fn locked( id: impl Into<String>, kind: impl Into<String>, title: impl Into<String>, ) -> Self",
                   "impl": "CatalogSection"
                 },
@@ -4539,7 +4539,7 @@
                   "name": "CatalogSection::needs_session",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1044,
+                  "line": 1063,
                   "signature": "pub fn needs_session(&self) -> bool",
                   "impl": "CatalogSection"
                 },
@@ -4547,7 +4547,7 @@
                   "name": "CatalogSection::has_more",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1048,
+                  "line": 1067,
                   "signature": "pub fn has_more(&self) -> bool",
                   "impl": "CatalogSection"
                 },
@@ -4555,7 +4555,7 @@
                   "name": "ImageTemplate::pick_size",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1060,
+                  "line": 1079,
                   "signature": "pub fn pick_size(&self, wanted: u32) -> Option<u32>",
                   "impl": "ImageTemplate"
                 },
@@ -4563,7 +4563,7 @@
                   "name": "ImageTemplate::url_for",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1070,
+                  "line": 1089,
                   "signature": "pub fn url_for(&self, image_id: &str, wanted: u32) -> Option<String>",
                   "impl": "ImageTemplate"
                 },
@@ -4571,7 +4571,7 @@
                   "name": "CatalogPage::new",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1103,
+                  "line": 1122,
                   "signature": "pub fn new(sections: Vec<CatalogSection>) -> Self",
                   "impl": "CatalogPage"
                 },
@@ -4579,7 +4579,7 @@
                   "name": "CatalogPage::is_guest",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1116,
+                  "line": 1135,
                   "signature": "pub fn is_guest(&self) -> bool",
                   "impl": "CatalogPage"
                 },
@@ -4587,7 +4587,7 @@
                   "name": "CatalogPage::section",
                   "kind": "method",
                   "visibility": "public",
-                  "line": 1120,
+                  "line": 1139,
                   "signature": "pub fn section(&self, id: &str) -> Option<&CatalogSection>",
                   "impl": "CatalogPage"
                 },
@@ -4595,7 +4595,7 @@
                   "name": "error_response",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 1306,
+                  "line": 1355,
                   "signature": "pub fn error_response(id: u64, code: &str, message: impl Into<String>) -> Message",
                   "impl": null
                 },
@@ -4603,7 +4603,7 @@
                   "name": "error_response_for",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 1310,
+                  "line": 1359,
                   "signature": "pub fn error_response_for( method: impl Into<String>, id: u64, code: &str, message: impl Into<String>, ) -> Message",
                   "impl": null
                 },
@@ -4611,7 +4611,7 @@
                   "name": "ok_response",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 1323,
+                  "line": 1372,
                   "signature": "pub fn ok_response(id: u64, result: Value) -> Message",
                   "impl": null
                 },
@@ -4619,7 +4619,7 @@
                   "name": "ok_response_for",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 1327,
+                  "line": 1376,
                   "signature": "pub fn ok_response_for(method: impl Into<String>, id: u64, result: Value) -> Message",
                   "impl": null
                 },
@@ -4627,7 +4627,7 @@
                   "name": "hello_capabilities",
                   "kind": "function",
                   "visibility": "public",
-                  "line": 1331,
+                  "line": 1380,
                   "signature": "pub fn hello_capabilities() -> Value",
                   "impl": null
                 },
@@ -4635,7 +4635,7 @@
                   "name": "parses_quality_aliases",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1340,
+                  "line": 1389,
                   "signature": "fn parses_quality_aliases()",
                   "impl": null
                 },
@@ -4643,7 +4643,7 @@
                   "name": "orders_quality",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1351,
+                  "line": 1400,
                   "signature": "fn orders_quality()",
                   "impl": null
                 },
@@ -4651,7 +4651,7 @@
                   "name": "unknown_quality_sorts_below_known",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1358,
+                  "line": 1407,
                   "signature": "fn unknown_quality_sorts_below_known()",
                   "impl": null
                 },
@@ -4659,7 +4659,7 @@
                   "name": "unknown_quality_never_raises_the_ceiling",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1366,
+                  "line": 1415,
                   "signature": "fn unknown_quality_never_raises_the_ceiling()",
                   "impl": null
                 },
@@ -4667,7 +4667,7 @@
                   "name": "unknown_quality_is_never_selected",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1378,
+                  "line": 1427,
                   "signature": "fn unknown_quality_is_never_selected()",
                   "impl": null
                 },
@@ -4675,7 +4675,7 @@
                   "name": "serializes_denial",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1389,
+                  "line": 1438,
                   "signature": "fn serializes_denial()",
                   "impl": null
                 },
@@ -4683,7 +4683,7 @@
                   "name": "quality_wire_format",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1397,
+                  "line": 1446,
                   "signature": "fn quality_wire_format()",
                   "impl": null
                 },
@@ -4691,7 +4691,7 @@
                   "name": "template",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 1410,
+                  "line": 1459,
                   "signature": "fn template() -> ImageTemplate",
                   "impl": null
                 },
@@ -4699,7 +4699,7 @@
                   "name": "picks_smallest_size_that_covers_the_request",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1418,
+                  "line": 1467,
                   "signature": "fn picks_smallest_size_that_covers_the_request()",
                   "impl": null
                 },
@@ -4707,7 +4707,7 @@
                   "name": "picks_largest_size_when_none_covers",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1426,
+                  "line": 1475,
                   "signature": "fn picks_largest_size_when_none_covers()",
                   "impl": null
                 },
@@ -4715,7 +4715,7 @@
                   "name": "empty_sizes_yield_no_url",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1431,
+                  "line": 1480,
                   "signature": "fn empty_sizes_yield_no_url()",
                   "impl": null
                 },
@@ -4723,7 +4723,7 @@
                   "name": "builds_image_url_from_template",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1440,
+                  "line": 1489,
                   "signature": "fn builds_image_url_from_template()",
                   "impl": null
                 },
@@ -4731,7 +4731,7 @@
                   "name": "image_id_that_looks_like_a_url_is_ignored",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1448,
+                  "line": 1497,
                   "signature": "fn image_id_that_looks_like_a_url_is_ignored()",
                   "impl": null
                 },
@@ -4739,7 +4739,7 @@
                   "name": "track_id_is_decimal_and_only_for_tracks",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1454,
+                  "line": 1503,
                   "signature": "fn track_id_is_decimal_and_only_for_tracks()",
                   "impl": null
                 },
@@ -4747,7 +4747,7 @@
                   "name": "missing_available_means_available",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1464,
+                  "line": 1513,
                   "signature": "fn missing_available_means_available()",
                   "impl": null
                 },
@@ -4755,7 +4755,7 @@
                   "name": "locked_section_has_no_items",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1472,
+                  "line": 1521,
                   "signature": "fn locked_section_has_no_items()",
                   "impl": null
                 },
@@ -4763,7 +4763,7 @@
                   "name": "page_without_audience_is_guest",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1480,
+                  "line": 1529,
                   "signature": "fn page_without_audience_is_guest()",
                   "impl": null
                 },
@@ -4771,7 +4771,7 @@
                   "name": "optional_fields_are_omitted_on_the_wire",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1490,
+                  "line": 1539,
                   "signature": "fn optional_fields_are_omitted_on_the_wire()",
                   "impl": null
                 }
@@ -4787,7 +4787,7 @@
                   "name": "PROTOCOL_MINOR",
                   "kind": "const",
                   "line": 6,
-                  "signature": "pub const PROTOCOL_MINOR: u16 = 10;"
+                  "signature": "pub const PROTOCOL_MINOR: u16 = 11;"
                 },
                 {
                   "name": "MAX_FRAME_BYTES",
@@ -5348,693 +5348,765 @@
                   "signature": "pub const SHARED: &str = \"shared\";"
                 },
                 {
-                  "name": "OFF",
+                  "name": "LIBRARY",
                   "kind": "const",
                   "line": 405,
+                  "signature": "pub const LIBRARY: &str = \"library\";"
+                },
+                {
+                  "name": "SEARCH",
+                  "kind": "const",
+                  "line": 406,
+                  "signature": "pub const SEARCH: &str = \"search\";"
+                },
+                {
+                  "name": "ALBUM",
+                  "kind": "const",
+                  "line": 407,
+                  "signature": "pub const ALBUM: &str = \"album\";"
+                },
+                {
+                  "name": "ARTIST",
+                  "kind": "const",
+                  "line": 408,
+                  "signature": "pub const ARTIST: &str = \"artist\";"
+                },
+                {
+                  "name": "PLAYLIST",
+                  "kind": "const",
+                  "line": 409,
+                  "signature": "pub const PLAYLIST: &str = \"playlist\";"
+                },
+                {
+                  "name": "SECTION",
+                  "kind": "const",
+                  "line": 410,
+                  "signature": "pub const SECTION: &str = \"section\";"
+                },
+                {
+                  "name": "ALL",
+                  "kind": "const",
+                  "line": 412,
+                  "signature": "pub const ALL: &[&str] = &[LIBRARY, SEARCH, ALBUM, ARTIST, PLAYLIST, SECTION];"
+                },
+                {
+                  "name": "LOSSY",
+                  "kind": "const",
+                  "line": 416,
+                  "signature": "pub const LOSSY: &str = \"lossy\";"
+                },
+                {
+                  "name": "LOSSLESS",
+                  "kind": "const",
+                  "line": 417,
+                  "signature": "pub const LOSSLESS: &str = \"lossless\";"
+                },
+                {
+                  "name": "HI_RES",
+                  "kind": "const",
+                  "line": 418,
+                  "signature": "pub const HI_RES: &str = \"hi_res\";"
+                },
+                {
+                  "name": "ALL",
+                  "kind": "const",
+                  "line": 420,
+                  "signature": "pub const ALL: &[&str] = &[LOSSY, LOSSLESS, HI_RES];"
+                },
+                {
+                  "name": "OFF",
+                  "kind": "const",
+                  "line": 424,
                   "signature": "pub const OFF: &str = \"Off\";"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 406,
+                  "line": 425,
                   "signature": "pub const ALL: &str = \"All\";"
                 },
                 {
                   "name": "ONE",
                   "kind": "const",
-                  "line": 407,
+                  "line": 426,
                   "signature": "pub const ONE: &str = \"One\";"
                 },
                 {
                   "name": "DEVICE",
                   "kind": "const",
-                  "line": 411,
+                  "line": 430,
                   "signature": "pub const DEVICE: &str = \"device\";"
                 },
                 {
                   "name": "EXTERNAL",
                   "kind": "const",
-                  "line": 412,
+                  "line": 431,
                   "signature": "pub const EXTERNAL: &str = \"external\";"
                 },
                 {
                   "name": "PENDING",
                   "kind": "const",
-                  "line": 416,
+                  "line": 435,
                   "signature": "pub const PENDING: &str = \"pending\";"
                 },
                 {
                   "name": "LOGGED_IN",
                   "kind": "const",
-                  "line": 417,
+                  "line": 436,
                   "signature": "pub const LOGGED_IN: &str = \"logged_in\";"
                 },
                 {
                   "name": "LOGGED_OUT",
                   "kind": "const",
-                  "line": 418,
+                  "line": 437,
                   "signature": "pub const LOGGED_OUT: &str = \"logged_out\";"
                 },
                 {
                   "name": "FAILED",
                   "kind": "const",
-                  "line": 419,
+                  "line": 438,
                   "signature": "pub const FAILED: &str = \"failed\";"
                 },
                 {
                   "name": "EXPIRED",
                   "kind": "const",
-                  "line": 423,
+                  "line": 442,
                   "signature": "pub const EXPIRED: &str = \"expired\";"
                 },
                 {
                   "name": "DENIED",
                   "kind": "const",
-                  "line": 424,
+                  "line": 443,
                   "signature": "pub const DENIED: &str = \"denied\";"
                 },
                 {
                   "name": "CANCELLED",
                   "kind": "const",
-                  "line": 425,
+                  "line": 444,
                   "signature": "pub const CANCELLED: &str = \"cancelled\";"
                 },
                 {
                   "name": "NETWORK",
                   "kind": "const",
-                  "line": 426,
+                  "line": 445,
                   "signature": "pub const NETWORK: &str = \"network\";"
                 },
                 {
                   "name": "INTERNAL",
                   "kind": "const",
-                  "line": 427,
+                  "line": 446,
                   "signature": "pub const INTERNAL: &str = \"internal\";"
                 },
                 {
                   "name": "MIN",
                   "kind": "const",
-                  "line": 431,
+                  "line": 450,
                   "signature": "pub const MIN: u32 = 1;"
                 },
                 {
                   "name": "MAX",
                   "kind": "const",
-                  "line": 432,
+                  "line": 451,
                   "signature": "pub const MAX: u32 = 100;"
                 },
                 {
                   "name": "DEFAULT",
                   "kind": "const",
-                  "line": 433,
+                  "line": 452,
                   "signature": "pub const DEFAULT: u32 = 20;"
                 },
                 {
                   "name": "DEFAULT_MORE",
                   "kind": "const",
-                  "line": 434,
+                  "line": 453,
                   "signature": "pub const DEFAULT_MORE: u32 = 50;"
                 },
                 {
                   "name": "MAX_CURSOR_LEN",
                   "kind": "const",
-                  "line": 435,
+                  "line": 454,
                   "signature": "pub const MAX_CURSOR_LEN: usize = 2048;"
                 },
                 {
                   "name": "MIN",
                   "kind": "const",
-                  "line": 439,
+                  "line": 458,
                   "signature": "pub const MIN: u32 = 1;"
                 },
                 {
                   "name": "MAX",
                   "kind": "const",
-                  "line": 440,
+                  "line": 459,
                   "signature": "pub const MAX: u32 = 100;"
                 },
                 {
                   "name": "DEFAULT",
                   "kind": "const",
-                  "line": 441,
+                  "line": 460,
                   "signature": "pub const DEFAULT: u32 = 50;"
                 },
                 {
                   "name": "ALBUMS",
                   "kind": "const",
-                  "line": 445,
+                  "line": 464,
                   "signature": "pub const ALBUMS: &str = \"albums\";"
                 },
                 {
                   "name": "ARTISTS",
                   "kind": "const",
-                  "line": 446,
+                  "line": 465,
                   "signature": "pub const ARTISTS: &str = \"artists\";"
                 },
                 {
                   "name": "TRACKS",
                   "kind": "const",
-                  "line": 447,
+                  "line": 466,
                   "signature": "pub const TRACKS: &str = \"tracks\";"
                 },
                 {
                   "name": "PLAYLISTS",
                   "kind": "const",
-                  "line": 448,
+                  "line": 467,
                   "signature": "pub const PLAYLISTS: &str = \"playlists\";"
                 },
                 {
                   "name": "FAVORITES",
                   "kind": "const",
-                  "line": 449,
+                  "line": 468,
                   "signature": "pub const FAVORITES: &str = \"favorites\";"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 451,
+                  "line": 470,
                   "signature": "pub const ALL: &[&str] = &[ALBUMS, ARTISTS, TRACKS, PLAYLISTS, FAVORITES];"
                 },
                 {
                   "name": "ADDED",
                   "kind": "const",
-                  "line": 465,
+                  "line": 484,
                   "signature": "pub const ADDED: &str = \"added\";"
                 },
                 {
                   "name": "ALPHABETICAL",
                   "kind": "const",
-                  "line": 466,
+                  "line": 485,
                   "signature": "pub const ALPHABETICAL: &str = \"alphabetical\";"
                 },
                 {
                   "name": "RELEASE",
                   "kind": "const",
-                  "line": 467,
+                  "line": 486,
                   "signature": "pub const RELEASE: &str = \"release\";"
                 },
                 {
                   "name": "ARTIST",
                   "kind": "const",
-                  "line": 468,
+                  "line": 487,
                   "signature": "pub const ARTIST: &str = \"artist\";"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 470,
+                  "line": 489,
                   "signature": "pub const ALL: &[&str] = &[ADDED, ALPHABETICAL, RELEASE, ARTIST];"
                 },
                 {
                   "name": "CATALOG",
                   "kind": "const",
-                  "line": 481,
+                  "line": 500,
                   "signature": "pub const CATALOG: &str = \"catalog\";"
                 },
                 {
                   "name": "LIBRARY",
                   "kind": "const",
-                  "line": 482,
+                  "line": 501,
                   "signature": "pub const LIBRARY: &str = \"library\";"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 484,
+                  "line": 503,
                   "signature": "pub const ALL: &[&str] = &[CATALOG, LIBRARY];"
                 },
                 {
                   "name": "TRACKS",
                   "kind": "const",
-                  "line": 496,
+                  "line": 515,
                   "signature": "pub const TRACKS: &str = \"tracks\";"
                 },
                 {
                   "name": "ALBUMS",
                   "kind": "const",
-                  "line": 497,
+                  "line": 516,
                   "signature": "pub const ALBUMS: &str = \"albums\";"
                 },
                 {
                   "name": "ARTISTS",
                   "kind": "const",
-                  "line": 498,
+                  "line": 517,
                   "signature": "pub const ARTISTS: &str = \"artists\";"
                 },
                 {
                   "name": "PLAYLISTS",
                   "kind": "const",
-                  "line": 499,
+                  "line": 518,
                   "signature": "pub const PLAYLISTS: &str = \"playlists\";"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 501,
+                  "line": 520,
                   "signature": "pub const ALL: &[&str] = &[TRACKS, ALBUMS, ARTISTS, PLAYLISTS];"
                 },
                 {
                   "name": "RELEVANCE",
                   "kind": "const",
-                  "line": 505,
+                  "line": 524,
                   "signature": "pub const RELEVANCE: &str = \"relevance\";"
                 },
                 {
                   "name": "ADDED",
                   "kind": "const",
-                  "line": 506,
+                  "line": 525,
                   "signature": "pub const ADDED: &str = \"added\";"
                 },
                 {
                   "name": "UPDATED",
                   "kind": "const",
-                  "line": 507,
+                  "line": 526,
                   "signature": "pub const UPDATED: &str = \"updated\";"
                 },
                 {
                   "name": "ALPHABETICAL",
                   "kind": "const",
-                  "line": 508,
+                  "line": 527,
                   "signature": "pub const ALPHABETICAL: &str = \"alphabetical\";"
                 },
                 {
                   "name": "RELEASE",
                   "kind": "const",
-                  "line": 509,
+                  "line": 528,
                   "signature": "pub const RELEASE: &str = \"release\";"
                 },
                 {
                   "name": "ARTIST",
                   "kind": "const",
-                  "line": 510,
+                  "line": 529,
                   "signature": "pub const ARTIST: &str = \"artist\";"
                 },
                 {
                   "name": "LABEL",
                   "kind": "const",
-                  "line": 511,
+                  "line": 530,
                   "signature": "pub const LABEL: &str = \"label\";"
                 },
                 {
                   "name": "RANDOM",
                   "kind": "const",
-                  "line": 512,
+                  "line": 531,
                   "signature": "pub const RANDOM: &str = \"random\";"
                 },
                 {
                   "name": "LISTEN",
                   "kind": "const",
-                  "line": 513,
+                  "line": 532,
                   "signature": "pub const LISTEN: &str = \"listen\";"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 515,
+                  "line": 534,
                   "signature": "pub const ALL: &[&str] = &["
                 },
                 {
                   "name": "LIBRARY",
                   "kind": "const",
-                  "line": 527,
+                  "line": 546,
                   "signature": "pub const LIBRARY: &[&str] = &["
                 },
                 {
                   "name": "MIN",
                   "kind": "const",
-                  "line": 548,
+                  "line": 567,
                   "signature": "pub const MIN: u32 = 1;"
                 },
                 {
                   "name": "MAX",
                   "kind": "const",
-                  "line": 549,
+                  "line": 568,
                   "signature": "pub const MAX: u32 = 100;"
                 },
                 {
                   "name": "DEFAULT",
                   "kind": "const",
-                  "line": 550,
+                  "line": 569,
                   "signature": "pub const DEFAULT: u32 = 5;"
                 },
                 {
                   "name": "ARTIST",
                   "kind": "const",
-                  "line": 554,
+                  "line": 573,
                   "signature": "pub const ARTIST: &str = \"artist\";"
                 },
                 {
                   "name": "ALBUM",
                   "kind": "const",
-                  "line": 555,
+                  "line": 574,
                   "signature": "pub const ALBUM: &str = \"album\";"
                 },
                 {
                   "name": "PLAYLIST",
                   "kind": "const",
-                  "line": 556,
+                  "line": 575,
                   "signature": "pub const PLAYLIST: &str = \"playlist\";"
                 },
                 {
                   "name": "TRACK",
                   "kind": "const",
-                  "line": 557,
+                  "line": 576,
                   "signature": "pub const TRACK: &str = \"track\";"
                 },
                 {
                   "name": "POPULAR_ARTISTS",
                   "kind": "const",
-                  "line": 561,
+                  "line": 580,
                   "signature": "pub const POPULAR_ARTISTS: &str = \"popular_artists\";"
                 },
                 {
                   "name": "FEATURED_ALBUMS",
                   "kind": "const",
-                  "line": 562,
+                  "line": 581,
                   "signature": "pub const FEATURED_ALBUMS: &str = \"featured_albums\";"
                 },
                 {
                   "name": "FEATURED_PLAYLISTS",
                   "kind": "const",
-                  "line": 563,
+                  "line": 582,
                   "signature": "pub const FEATURED_PLAYLISTS: &str = \"featured_playlists\";"
                 },
                 {
                   "name": "NEW_RELEASES",
                   "kind": "const",
-                  "line": 564,
+                  "line": 583,
                   "signature": "pub const NEW_RELEASES: &str = \"new_releases\";"
                 },
                 {
                   "name": "TOP_TRACKS",
                   "kind": "const",
-                  "line": 565,
+                  "line": 584,
                   "signature": "pub const TOP_TRACKS: &str = \"top_tracks\";"
                 },
                 {
                   "name": "ALBUMS",
                   "kind": "const",
-                  "line": 566,
+                  "line": 585,
                   "signature": "pub const ALBUMS: &str = \"albums\";"
                 },
                 {
                   "name": "SINGLES",
                   "kind": "const",
-                  "line": 567,
+                  "line": 586,
                   "signature": "pub const SINGLES: &str = \"singles\";"
                 },
                 {
                   "name": "COMPILATIONS",
                   "kind": "const",
-                  "line": 568,
+                  "line": 587,
                   "signature": "pub const COMPILATIONS: &str = \"compilations\";"
                 },
                 {
                   "name": "SIMILAR_ARTISTS",
                   "kind": "const",
-                  "line": 569,
+                  "line": 588,
                   "signature": "pub const SIMILAR_ARTISTS: &str = \"similar_artists\";"
                 },
                 {
                   "name": "TRACKS",
                   "kind": "const",
-                  "line": 570,
+                  "line": 589,
                   "signature": "pub const TRACKS: &str = \"tracks\";"
                 },
                 {
                   "name": "TOP_HITS",
                   "kind": "const",
-                  "line": 571,
+                  "line": 590,
                   "signature": "pub const TOP_HITS: &str = \"top_hits\";"
                 },
                 {
                   "name": "ARTISTS",
                   "kind": "const",
-                  "line": 572,
+                  "line": 591,
                   "signature": "pub const ARTISTS: &str = \"artists\";"
                 },
                 {
                   "name": "PLAYLISTS",
                   "kind": "const",
-                  "line": 573,
+                  "line": 592,
                   "signature": "pub const PLAYLISTS: &str = \"playlists\";"
                 },
                 {
                   "name": "GENERIC",
                   "kind": "const",
-                  "line": 574,
+                  "line": 593,
                   "signature": "pub const GENERIC: &str = \"generic\";"
                 },
                 {
                   "name": "GRID",
                   "kind": "const",
-                  "line": 578,
+                  "line": 597,
                   "signature": "pub const GRID: &str = \"grid\";"
                 },
                 {
                   "name": "LIST",
                   "kind": "const",
-                  "line": 579,
+                  "line": 598,
                   "signature": "pub const LIST: &str = \"list\";"
                 },
                 {
                   "name": "SHORTCUT",
                   "kind": "const",
-                  "line": 580,
+                  "line": 599,
                   "signature": "pub const SHORTCUT: &str = \"shortcut\";"
                 },
                 {
                   "name": "GUEST",
                   "kind": "const",
-                  "line": 584,
+                  "line": 603,
                   "signature": "pub const GUEST: &str = \"guest\";"
                 },
                 {
                   "name": "USER",
                   "kind": "const",
-                  "line": 585,
+                  "line": 604,
                   "signature": "pub const USER: &str = \"user\";"
                 },
                 {
                   "name": "AudioFormat",
                   "kind": "struct",
-                  "line": 592,
+                  "line": 611,
                   "signature": "pub struct AudioFormat"
                 },
                 {
                   "name": "Quality",
                   "kind": "enum",
-                  "line": 601,
+                  "line": 620,
                   "signature": "pub enum Quality"
                 },
                 {
                   "name": "ALL",
                   "kind": "const",
-                  "line": 610,
+                  "line": 629,
                   "signature": "pub const ALL: [Self; 4] = [Self::Low, Self::High, Self::Lossless, Self::HiResLossless];"
                 },
                 {
                   "name": "DenialReason",
                   "kind": "enum",
-                  "line": 701,
+                  "line": 720,
                   "signature": "pub enum DenialReason"
                 },
                 {
                   "name": "PlaybackDenial",
                   "kind": "struct",
-                  "line": 753,
+                  "line": 772,
                   "signature": "pub struct PlaybackDenial"
                 },
                 {
                   "name": "AuthState",
                   "kind": "struct",
-                  "line": 776,
+                  "line": 795,
                   "signature": "pub struct AuthState"
                 },
                 {
                   "name": "AuthLoginParams",
                   "kind": "struct",
-                  "line": 789,
+                  "line": 808,
                   "signature": "pub struct AuthLoginParams"
                 },
                 {
                   "name": "AuthCompleteParams",
                   "kind": "struct",
-                  "line": 801,
+                  "line": 820,
                   "signature": "pub struct AuthCompleteParams"
                 },
                 {
                   "name": "AuthChallenge",
                   "kind": "struct",
-                  "line": 807,
+                  "line": 826,
                   "signature": "pub struct AuthChallenge"
                 },
                 {
                   "name": "AuthChanged",
                   "kind": "struct",
-                  "line": 819,
+                  "line": 838,
                   "signature": "pub struct AuthChanged"
                 },
                 {
                   "name": "CatalogItem",
                   "kind": "struct",
-                  "line": 830,
+                  "line": 849,
                   "signature": "pub struct CatalogItem"
                 },
                 {
                   "name": "SearchFilters",
                   "kind": "struct",
-                  "line": 908,
+                  "line": 927,
                   "signature": "pub struct SearchFilters"
                 },
                 {
                   "name": "SearchParams",
                   "kind": "struct",
-                  "line": 934,
+                  "line": 953,
                   "signature": "pub struct SearchParams"
                 },
                 {
                   "name": "LibraryQueryParams",
                   "kind": "struct",
-                  "line": 965,
+                  "line": 984,
                   "signature": "pub struct LibraryQueryParams"
                 },
                 {
                   "name": "LibraryQueryResult",
                   "kind": "struct",
-                  "line": 990,
+                  "line": 1009,
                   "signature": "pub struct LibraryQueryResult"
                 },
                 {
                   "name": "CatalogSection",
                   "kind": "struct",
-                  "line": 996,
+                  "line": 1015,
                   "signature": "pub struct CatalogSection"
                 },
                 {
                   "name": "ImageTemplate",
                   "kind": "struct",
-                  "line": 1054,
+                  "line": 1073,
                   "signature": "pub struct ImageTemplate"
                 },
                 {
                   "name": "CatalogPage",
                   "kind": "struct",
-                  "line": 1084,
+                  "line": 1103,
                   "signature": "pub struct CatalogPage"
                 },
                 {
                   "name": "CatalogHomeParams",
                   "kind": "struct",
-                  "line": 1126,
+                  "line": 1145,
                   "signature": "pub struct CatalogHomeParams"
                 },
                 {
                   "name": "CatalogDetailParams",
                   "kind": "struct",
-                  "line": 1138,
+                  "line": 1157,
                   "signature": "pub struct CatalogDetailParams"
                 },
                 {
                   "name": "CatalogMoreParams",
                   "kind": "struct",
-                  "line": 1149,
+                  "line": 1168,
                   "signature": "pub struct CatalogMoreParams"
+                },
+                {
+                  "name": "QueueSource",
+                  "kind": "struct",
+                  "line": 1175,
+                  "signature": "pub struct QueueSource"
                 },
                 {
                   "name": "PlaybackState",
                   "kind": "struct",
-                  "line": 1156,
+                  "line": 1185,
                   "signature": "pub struct PlaybackState"
                 },
                 {
                   "name": "TrackStarted",
                   "kind": "struct",
-                  "line": 1167,
+                  "line": 1198,
                   "signature": "pub struct TrackStarted"
                 },
                 {
                   "name": "TrackEnded",
                   "kind": "struct",
-                  "line": 1182,
+                  "line": 1217,
                   "signature": "pub struct TrackEnded"
                 },
                 {
                   "name": "Position",
                   "kind": "struct",
-                  "line": 1189,
+                  "line": 1224,
                   "signature": "pub struct Position"
                 },
                 {
                   "name": "QueueChanged",
                   "kind": "struct",
-                  "line": 1195,
+                  "line": 1230,
                   "signature": "pub struct QueueChanged"
                 },
                 {
                   "name": "QueueShuffleParams",
                   "kind": "struct",
-                  "line": 1201,
+                  "line": 1236,
                   "signature": "pub struct QueueShuffleParams"
                 },
                 {
                   "name": "QueueSnapshot",
                   "kind": "struct",
-                  "line": 1209,
+                  "line": 1244,
                   "signature": "pub struct QueueSnapshot"
                 },
                 {
                   "name": "QueueShuffleResult",
                   "kind": "struct",
-                  "line": 1219,
+                  "line": 1256,
                   "signature": "pub struct QueueShuffleResult"
                 },
                 {
                   "name": "QueueUnshuffleResult",
                   "kind": "struct",
-                  "line": 1227,
+                  "line": 1266,
                   "signature": "pub struct QueueUnshuffleResult"
                 },
                 {
                   "name": "ErrorEvent",
                   "kind": "struct",
-                  "line": 1235,
+                  "line": 1276,
                   "signature": "pub struct ErrorEvent"
                 },
                 {
                   "name": "OutputFallback",
                   "kind": "struct",
-                  "line": 1242,
+                  "line": 1283,
                   "signature": "pub struct OutputFallback"
                 },
                 {
                   "name": "DeviceLost",
                   "kind": "struct",
-                  "line": 1250,
+                  "line": 1291,
                   "signature": "pub struct DeviceLost"
                 },
                 {
                   "name": "DeviceRecovered",
                   "kind": "struct",
-                  "line": 1256,
+                  "line": 1297,
                   "signature": "pub struct DeviceRecovered"
                 },
                 {
                   "name": "DeviceInfo",
                   "kind": "struct",
-                  "line": 1263,
+                  "line": 1304,
                   "signature": "pub struct DeviceInfo"
                 },
                 {
                   "name": "FinishedTrack",
                   "kind": "struct",
-                  "line": 1270,
+                  "line": 1311,
                   "signature": "pub struct FinishedTrack"
                 },
                 {
                   "name": "StatusSnapshot",
                   "kind": "struct",
-                  "line": 1277,
+                  "line": 1318,
                   "signature": "pub struct StatusSnapshot"
                 }
               ],
@@ -6049,7 +6121,7 @@
               "path": "tests/contract.rs",
               "role": "Testes de fixtures e compatibilidade do contrato.",
               "status": "active",
-              "function_count": 91,
+              "function_count": 97,
               "functions": [
                 {
                   "name": "event",
@@ -6151,7 +6223,7 @@
                   "name": "playback_state_without_buffering_keeps_none",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 298,
+                  "line": 302,
                   "signature": "fn playback_state_without_buffering_keeps_none()",
                   "impl": null
                 },
@@ -6159,7 +6231,7 @@
                   "name": "playback_state_with_buffering_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 304,
+                  "line": 308,
                   "signature": "fn playback_state_with_buffering_parses()",
                   "impl": null
                 },
@@ -6167,7 +6239,7 @@
                   "name": "playback_state_serializes_buffering_only_when_set",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 315,
+                  "line": 319,
                   "signature": "fn playback_state_serializes_buffering_only_when_set()",
                   "impl": null
                 },
@@ -6175,15 +6247,63 @@
                   "name": "status_snapshot_serializes_buffering_only_when_set",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 353,
+                  "line": 360,
                   "signature": "fn status_snapshot_serializes_buffering_only_when_set()",
+                  "impl": null
+                },
+                {
+                  "name": "queue_source_serializes_optional_item_only_when_set",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 376,
+                  "signature": "fn queue_source_serializes_optional_item_only_when_set()",
+                  "impl": null
+                },
+                {
+                  "name": "playback_state_parses_source",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 405,
+                  "signature": "fn playback_state_parses_source()",
+                  "impl": null
+                },
+                {
+                  "name": "track_started_parses_quality_tier_and_label",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 419,
+                  "signature": "fn track_started_parses_quality_tier_and_label()",
+                  "impl": null
+                },
+                {
+                  "name": "status_snapshot_parses_source_quality_and_volume_forced",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 430,
+                  "signature": "fn status_snapshot_parses_source_quality_and_volume_forced()",
+                  "impl": null
+                },
+                {
+                  "name": "queue_snapshot_parses_source",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 444,
+                  "signature": "fn queue_snapshot_parses_source()",
+                  "impl": null
+                },
+                {
+                  "name": "status_snapshot_serializes_source_quality_and_volume_forced_only_when_set",
+                  "kind": "test",
+                  "visibility": "private",
+                  "line": 456,
+                  "signature": "fn status_snapshot_serializes_source_quality_and_volume_forced_only_when_set()",
                   "impl": null
                 },
                 {
                   "name": "status_snapshot_from_v1_2_engine_still_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 365,
+                  "line": 478,
                   "signature": "fn status_snapshot_from_v1_2_engine_still_parses()",
                   "impl": null
                 },
@@ -6191,7 +6311,7 @@
                   "name": "track_started_keeps_flat_format_on_the_wire",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 372,
+                  "line": 485,
                   "signature": "fn track_started_keeps_flat_format_on_the_wire()",
                   "impl": null
                 },
@@ -6199,7 +6319,7 @@
                   "name": "track_started_from_v1_0_engine_still_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 390,
+                  "line": 503,
                   "signature": "fn track_started_from_v1_0_engine_still_parses()",
                   "impl": null
                 },
@@ -6207,7 +6327,7 @@
                   "name": "device_events_are_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 398,
+                  "line": 511,
                   "signature": "fn device_events_are_typed()",
                   "impl": null
                 },
@@ -6215,7 +6335,7 @@
                   "name": "device_error_response_is_retryable",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 411,
+                  "line": 524,
                   "signature": "fn device_error_response_is_retryable()",
                   "impl": null
                 },
@@ -6223,7 +6343,7 @@
                   "name": "payload_mismatch_is_invalid_message",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 421,
+                  "line": 534,
                   "signature": "fn payload_mismatch_is_invalid_message()",
                   "impl": null
                 },
@@ -6231,7 +6351,7 @@
                   "name": "unknown_quality_code_survives_roundtrip",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 427,
+                  "line": 540,
                   "signature": "fn unknown_quality_code_survives_roundtrip()",
                   "impl": null
                 },
@@ -6239,7 +6359,7 @@
                   "name": "unknown_denial_reason_survives_roundtrip",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 435,
+                  "line": 548,
                   "signature": "fn unknown_denial_reason_survives_roundtrip()",
                   "impl": null
                 },
@@ -6247,7 +6367,7 @@
                   "name": "response_with_method_serializes_and_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 448,
+                  "line": 561,
                   "signature": "fn response_with_method_serializes_and_parses()",
                   "impl": null
                 },
@@ -6255,7 +6375,7 @@
                   "name": "response_with_method_fixture_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 456,
+                  "line": 569,
                   "signature": "fn response_with_method_fixture_parses()",
                   "impl": null
                 },
@@ -6263,7 +6383,7 @@
                   "name": "response_without_method_still_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 467,
+                  "line": 580,
                   "signature": "fn response_without_method_still_parses()",
                   "impl": null
                 },
@@ -6271,7 +6391,7 @@
                   "name": "error_response_for_keeps_method",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 476,
+                  "line": 589,
                   "signature": "fn error_response_for_keeps_method()",
                   "impl": null
                 },
@@ -6279,7 +6399,7 @@
                   "name": "event_seq_is_optional_and_serialized_when_set",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 487,
+                  "line": 600,
                   "signature": "fn event_seq_is_optional_and_serialized_when_set()",
                   "impl": null
                 },
@@ -6287,7 +6407,7 @@
                   "name": "status_snapshot_seq_is_optional",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 499,
+                  "line": 612,
                   "signature": "fn status_snapshot_seq_is_optional()",
                   "impl": null
                 },
@@ -6295,7 +6415,7 @@
                   "name": "settings_responses_are_typed_unsupported_method",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 510,
+                  "line": 623,
                   "signature": "fn settings_responses_are_typed_unsupported_method()",
                   "impl": null
                 },
@@ -6303,7 +6423,7 @@
                   "name": "auth_status_result_is_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 527,
+                  "line": 640,
                   "signature": "fn auth_status_result_is_typed()",
                   "impl": null
                 },
@@ -6311,7 +6431,7 @@
                   "name": "parses_v1_0_and_v1_2_fixtures",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 541,
+                  "line": 654,
                   "signature": "fn parses_v1_0_and_v1_2_fixtures()",
                   "impl": null
                 },
@@ -6319,7 +6439,7 @@
                   "name": "event_fixture_keeps_seq_when_present",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 558,
+                  "line": 671,
                   "signature": "fn event_fixture_keeps_seq_when_present()",
                   "impl": null
                 },
@@ -6327,23 +6447,23 @@
                   "name": "volume_set_is_still_unsupported_by_the_engine",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 565,
+                  "line": 678,
                   "signature": "fn volume_set_is_still_unsupported_by_the_engine()",
                   "impl": null
                 },
                 {
-                  "name": "protocol_version_is_1_10",
+                  "name": "protocol_version_is_1_11",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 579,
-                  "signature": "fn protocol_version_is_1_10()",
+                  "line": 692,
+                  "signature": "fn protocol_version_is_1_11()",
                   "impl": null
                 },
                 {
                   "name": "method_and_event_lists_are_stable",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 585,
+                  "line": 698,
                   "signature": "fn method_and_event_lists_are_stable()",
                   "impl": null
                 },
@@ -6351,7 +6471,7 @@
                   "name": "hello_announces_auth_capabilities",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 591,
+                  "line": 704,
                   "signature": "fn hello_announces_auth_capabilities()",
                   "impl": null
                 },
@@ -6359,7 +6479,7 @@
                   "name": "auth_login_result_is_a_challenge_without_secrets",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 605,
+                  "line": 718,
                   "signature": "fn auth_login_result_is_a_challenge_without_secrets()",
                   "impl": null
                 },
@@ -6367,7 +6487,7 @@
                   "name": "auth_login_request_defaults_to_device_flow",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 623,
+                  "line": 736,
                   "signature": "fn auth_login_request_defaults_to_device_flow()",
                   "impl": null
                 },
@@ -6375,7 +6495,7 @@
                   "name": "auth_changed_fixtures_cover_every_state",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 637,
+                  "line": 750,
                   "signature": "fn auth_changed_fixtures_cover_every_state()",
                   "impl": null
                 },
@@ -6383,7 +6503,7 @@
                   "name": "auth_changed_ignores_unknown_state_and_reason",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 663,
+                  "line": 776,
                   "signature": "fn auth_changed_ignores_unknown_state_and_reason()",
                   "impl": null
                 },
@@ -6391,7 +6511,7 @@
                   "name": "auth_state_pending_is_optional",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 675,
+                  "line": 788,
                   "signature": "fn auth_state_pending_is_optional()",
                   "impl": null
                 },
@@ -6399,7 +6519,7 @@
                   "name": "auth_external_challenge_carries_the_pkce_url_without_secrets",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 683,
+                  "line": 796,
                   "signature": "fn auth_external_challenge_carries_the_pkce_url_without_secrets()",
                   "impl": null
                 },
@@ -6407,7 +6527,7 @@
                   "name": "auth_login_accepts_the_external_flow",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 715,
+                  "line": 828,
                   "signature": "fn auth_login_accepts_the_external_flow()",
                   "impl": null
                 },
@@ -6415,7 +6535,7 @@
                   "name": "auth_complete_request_and_response_are_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 728,
+                  "line": 841,
                   "signature": "fn auth_complete_request_and_response_are_typed()",
                   "impl": null
                 },
@@ -6423,7 +6543,7 @@
                   "name": "auth_complete_params_require_both_fields",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 751,
+                  "line": 864,
                   "signature": "fn auth_complete_params_require_both_fields()",
                   "impl": null
                 },
@@ -6431,7 +6551,7 @@
                   "name": "v1_6_hello_is_accepted_without_auth_external",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 761,
+                  "line": 874,
                   "signature": "fn v1_6_hello_is_accepted_without_auth_external()",
                   "impl": null
                 },
@@ -6439,7 +6559,7 @@
                   "name": "v1_4_auth_status_is_accepted",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 781,
+                  "line": 894,
                   "signature": "fn v1_4_auth_status_is_accepted()",
                   "impl": null
                 },
@@ -6447,7 +6567,7 @@
                   "name": "auth_logout_is_idempotent_empty_result",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 793,
+                  "line": 906,
                   "signature": "fn auth_logout_is_idempotent_empty_result()",
                   "impl": null
                 },
@@ -6455,7 +6575,7 @@
                   "name": "catalog_result",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 804,
+                  "line": 917,
                   "signature": "fn catalog_result(fixture: &str) -> serde_json::Value",
                   "impl": null
                 },
@@ -6463,7 +6583,7 @@
                   "name": "catalog_page",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 812,
+                  "line": 925,
                   "signature": "fn catalog_page(fixture: &str) -> CatalogPage",
                   "impl": null
                 },
@@ -6471,7 +6591,7 @@
                   "name": "catalog_error",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 816,
+                  "line": 929,
                   "signature": "fn catalog_error(fixture: &str) -> ProtocolError",
                   "impl": null
                 },
@@ -6479,7 +6599,7 @@
                   "name": "catalog_request_params",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 824,
+                  "line": 937,
                   "signature": "fn catalog_request_params(fixture: &str, method: &str) -> serde_json::Value",
                   "impl": null
                 },
@@ -6487,7 +6607,7 @@
                   "name": "hello_announces_catalog_capabilities",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 833,
+                  "line": 946,
                   "signature": "fn hello_announces_catalog_capabilities()",
                   "impl": null
                 },
@@ -6495,7 +6615,7 @@
                   "name": "v1_5_server_hello_is_accepted_without_catalog_browse",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 847,
+                  "line": 960,
                   "signature": "fn v1_5_server_hello_is_accepted_without_catalog_browse()",
                   "impl": null
                 },
@@ -6503,7 +6623,7 @@
                   "name": "guest_home_serves_popular_artists_and_flags_personal_section",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 875,
+                  "line": 988,
                   "signature": "fn guest_home_serves_popular_artists_and_flags_personal_section()",
                   "impl": null
                 },
@@ -6511,7 +6631,7 @@
                   "name": "user_home_fills_the_personal_section",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 893,
+                  "line": 1006,
                   "signature": "fn user_home_fills_the_personal_section()",
                   "impl": null
                 },
@@ -6519,7 +6639,7 @@
                   "name": "home_sections_keep_unique_ids_and_bounded_cursors",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 903,
+                  "line": 1016,
                   "signature": "fn home_sections_keep_unique_ids_and_bounded_cursors()",
                   "impl": null
                 },
@@ -6527,7 +6647,7 @@
                   "name": "image_ids_resolve_through_the_page_template",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 927,
+                  "line": 1040,
                   "signature": "fn image_ids_resolve_through_the_page_template()",
                   "impl": null
                 },
@@ -6535,7 +6655,7 @@
                   "name": "every_catalog_page_declares_a_template_when_items_have_images",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 939,
+                  "line": 1052,
                   "signature": "fn every_catalog_page_declares_a_template_when_items_have_images()",
                   "impl": null
                 },
@@ -6543,7 +6663,7 @@
                   "name": "artist_page_has_subject_and_ordered_sections",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 959,
+                  "line": 1072,
                   "signature": "fn artist_page_has_subject_and_ordered_sections()",
                   "impl": null
                 },
@@ -6551,7 +6671,7 @@
                   "name": "album_tracks_carry_numbers_and_playable_ids",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 973,
+                  "line": 1086,
                   "signature": "fn album_tracks_carry_numbers_and_playable_ids()",
                   "impl": null
                 },
@@ -6559,7 +6679,7 @@
                   "name": "playlist_page_has_subject_and_tracks",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 987,
+                  "line": 1100,
                   "signature": "fn playlist_page_has_subject_and_tracks()",
                   "impl": null
                 },
@@ -6567,7 +6687,7 @@
                   "name": "more_page_continues_one_section_without_subject",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 994,
+                  "line": 1107,
                   "signature": "fn more_page_continues_one_section_without_subject()",
                   "impl": null
                 },
@@ -6575,7 +6695,7 @@
                   "name": "catalog_request_fixtures_are_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1005,
+                  "line": 1118,
                   "signature": "fn catalog_request_fixtures_are_typed()",
                   "impl": null
                 },
@@ -6583,7 +6703,7 @@
                   "name": "catalog_home_params_may_be_empty",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1042,
+                  "line": 1155,
                   "signature": "fn catalog_home_params_may_be_empty()",
                   "impl": null
                 },
@@ -6591,7 +6711,7 @@
                   "name": "catalog_errors_use_existing_codes",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1050,
+                  "line": 1163,
                   "signature": "fn catalog_errors_use_existing_codes()",
                   "impl": null
                 },
@@ -6599,7 +6719,7 @@
                   "name": "catalog_page_ignores_unknown_types_kinds_and_fields",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1070,
+                  "line": 1183,
                   "signature": "fn catalog_page_ignores_unknown_types_kinds_and_fields()",
                   "impl": null
                 },
@@ -6607,7 +6727,7 @@
                   "name": "minimal_catalog_page_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1098,
+                  "line": 1211,
                   "signature": "fn minimal_catalog_page_parses()",
                   "impl": null
                 },
@@ -6615,7 +6735,7 @@
                   "name": "item_quality_reuses_the_open_quality_code",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1107,
+                  "line": 1220,
                   "signature": "fn item_quality_reuses_the_open_quality_code()",
                   "impl": null
                 },
@@ -6623,7 +6743,7 @@
                   "name": "search_result_may_carry_catalog_sections",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1122,
+                  "line": 1235,
                   "signature": "fn search_result_may_carry_catalog_sections()",
                   "impl": null
                 },
@@ -6631,7 +6751,7 @@
                   "name": "search_result_without_sections_still_parses",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1132,
+                  "line": 1245,
                   "signature": "fn search_result_without_sections_still_parses()",
                   "impl": null
                 },
@@ -6639,7 +6759,7 @@
                   "name": "catalog_fixtures_carry_no_secrets",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1138,
+                  "line": 1251,
                   "signature": "fn catalog_fixtures_carry_no_secrets()",
                   "impl": null
                 },
@@ -6647,7 +6767,7 @@
                   "name": "playback_state_fixture_carries_position_and_duration",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1156,
+                  "line": 1269,
                   "signature": "fn playback_state_fixture_carries_position_and_duration()",
                   "impl": null
                 },
@@ -6655,7 +6775,7 @@
                   "name": "library_query_request_is_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1166,
+                  "line": 1279,
                   "signature": "fn library_query_request_is_typed()",
                   "impl": null
                 },
@@ -6663,7 +6783,7 @@
                   "name": "library_query_defaults_match_the_contract",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1182,
+                  "line": 1295,
                   "signature": "fn library_query_defaults_match_the_contract()",
                   "impl": null
                 },
@@ -6671,7 +6791,7 @@
                   "name": "unknown_library_sort_degrades_to_added",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1192,
+                  "line": 1305,
                   "signature": "fn unknown_library_sort_degrades_to_added()",
                   "impl": null
                 },
@@ -6679,7 +6799,7 @@
                   "name": "library_query_response_is_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1200,
+                  "line": 1313,
                   "signature": "fn library_query_response_is_typed()",
                   "impl": null
                 },
@@ -6687,7 +6807,7 @@
                   "name": "library_kind_maps_to_the_singular_item_type",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1218,
+                  "line": 1331,
                   "signature": "fn library_kind_maps_to_the_singular_item_type()",
                   "impl": null
                 },
@@ -6695,7 +6815,7 @@
                   "name": "search_params_default_to_catalog_relevance_and_every_type",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1237,
+                  "line": 1350,
                   "signature": "fn search_params_default_to_catalog_relevance_and_every_type()",
                   "impl": null
                 },
@@ -6703,7 +6823,7 @@
                   "name": "search_catalog_fixture_is_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1252,
+                  "line": 1365,
                   "signature": "fn search_catalog_fixture_is_typed()",
                   "impl": null
                 },
@@ -6711,7 +6831,7 @@
                   "name": "search_library_fixture_is_typed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1276,
+                  "line": 1389,
                   "signature": "fn search_library_fixture_is_typed()",
                   "impl": null
                 },
@@ -6719,7 +6839,7 @@
                   "name": "unknown_search_scope_and_sort_are_preserved_and_rejected_by_is_known",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1300,
+                  "line": 1413,
                   "signature": "fn unknown_search_scope_and_sort_are_preserved_and_rejected_by_is_known()",
                   "impl": null
                 },
@@ -6727,7 +6847,7 @@
                   "name": "search_filters_ignore_unknown_keys_and_flags_default_off",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1317,
+                  "line": 1430,
                   "signature": "fn search_filters_ignore_unknown_keys_and_flags_default_off()",
                   "impl": null
                 },
@@ -6735,7 +6855,7 @@
                   "name": "search_fixtures_carry_the_typed_result_shape",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1329,
+                  "line": 1442,
                   "signature": "fn search_fixtures_carry_the_typed_result_shape()",
                   "impl": null
                 },
@@ -6743,7 +6863,7 @@
                   "name": "queue_shuffle_params_are_optional",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1348,
+                  "line": 1461,
                   "signature": "fn queue_shuffle_params_are_optional()",
                   "impl": null
                 },
@@ -6751,7 +6871,7 @@
                   "name": "queue_shuffle_fixture_keeps_pivot_first_and_returns_seed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1360,
+                  "line": 1473,
                   "signature": "fn queue_shuffle_fixture_keeps_pivot_first_and_returns_seed()",
                   "impl": null
                 },
@@ -6759,7 +6879,7 @@
                   "name": "queue_unshuffle_returns_original_order_without_seed",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1385,
+                  "line": 1498,
                   "signature": "fn queue_unshuffle_returns_original_order_without_seed()",
                   "impl": null
                 },
@@ -6767,7 +6887,7 @@
                   "name": "queue_snapshot_keeps_seed_and_shuffled_optional",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1410,
+                  "line": 1523,
                   "signature": "fn queue_snapshot_keeps_seed_and_shuffled_optional()",
                   "impl": null
                 },
@@ -6775,7 +6895,7 @@
                   "name": "queue_fixture_v1_9_still_parses_the_old_shape",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 1426,
+                  "line": 1539,
                   "signature": "fn queue_fixture_v1_9_still_parses_the_old_shape()",
                   "impl": null
                 }
@@ -6784,10 +6904,10 @@
               "modules": []
             }
           ],
-          "function_count": 177
+          "function_count": 183
         }
       ],
-      "function_count": 177
+      "function_count": 183
     },
     {
       "name": "talune-design",
@@ -6931,13 +7051,13 @@
               "path": "engine/src/main.rs",
               "role": "",
               "status": "active",
-              "function_count": 33,
+              "function_count": 34,
               "functions": [
                 {
                   "name": "cli_vault_bridge",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 44,
+                  "line": 46,
                   "signature": "fn cli_vault_bridge() -> Option<Arc<dyn SecretStore + 'static>>",
                   "impl": null
                 },
@@ -6945,7 +7065,7 @@
                   "name": "main",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 68,
+                  "line": 70,
                   "signature": "async fn main() -> Result<()>",
                   "impl": null
                 },
@@ -6953,7 +7073,7 @@
                   "name": "Drop::drop",
                   "kind": "method",
                   "visibility": "private",
-                  "line": 186,
+                  "line": 188,
                   "signature": "fn drop(&mut self)",
                   "impl": "Drop"
                 },
@@ -6961,7 +7081,7 @@
                   "name": "handle",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 192,
+                  "line": 194,
                   "signature": "async fn handle(pipe: NamedPipeServer, daemon: Arc<Daemon>) -> Result<()>",
                   "impl": null
                 },
@@ -6969,7 +7089,7 @@
                   "name": "read_frame",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 303,
+                  "line": 305,
                   "signature": "async fn read_frame<R: AsyncBufRead + Unpin>( reader: &mut R, ) -> Result<Option<String>, ProtocolError>",
                   "impl": null
                 },
@@ -6977,7 +7097,7 @@
                   "name": "send",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 347,
+                  "line": 349,
                   "signature": "async fn send(writer: &Writer, message: &Message) -> Result<()>",
                   "impl": null
                 },
@@ -6985,7 +7105,7 @@
                   "name": "invalid",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 359,
+                  "line": 361,
                   "signature": "fn invalid(message: &str) -> ProtocolError",
                   "impl": null
                 },
@@ -6993,7 +7113,7 @@
                   "name": "internal",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 364,
+                  "line": 366,
                   "signature": "fn internal(error: impl std::fmt::Display) -> ProtocolError",
                   "impl": null
                 },
@@ -7001,7 +7121,7 @@
                   "name": "output_failure",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 369,
+                  "line": 371,
                   "signature": "fn output_failure(error: OutputError) -> ProtocolError",
                   "impl": null
                 },
@@ -7009,7 +7129,7 @@
                   "name": "to_json",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 374,
+                  "line": 376,
                   "signature": "fn to_json(value: impl serde::Serialize) -> Result<Value, ProtocolError>",
                   "impl": null
                 },
@@ -7017,7 +7137,7 @@
                   "name": "tracks_param",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 379,
+                  "line": 381,
                   "signature": "fn tracks_param(params: &Value) -> Vec<i64>",
                   "impl": null
                 },
@@ -7025,15 +7145,23 @@
                   "name": "string_param",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 388,
+                  "line": 390,
                   "signature": "fn string_param(params: &Value, key: &str) -> Option<String>",
+                  "impl": null
+                },
+                {
+                  "name": "queue_source_param",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 395,
+                  "signature": "fn queue_source_param(params: &Value) -> Option<QueueSource>",
                   "impl": null
                 },
                 {
                   "name": "search_limit",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 393,
+                  "line": 402,
                   "signature": "fn search_limit(params: &Value) -> u32",
                   "impl": null
                 },
@@ -7041,7 +7169,7 @@
                   "name": "sanitize_start_seconds",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 402,
+                  "line": 411,
                   "signature": "fn sanitize_start_seconds(params: &Value) -> f64",
                   "impl": null
                 },
@@ -7049,7 +7177,7 @@
                   "name": "seek_seconds",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 415,
+                  "line": 424,
                   "signature": "fn seek_seconds(params: &Value) -> Result<f64, ProtocolError>",
                   "impl": null
                 },
@@ -7057,7 +7185,7 @@
                   "name": "dispatch",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 427,
+                  "line": 436,
                   "signature": "async fn dispatch( daemon: &Daemon, id: u64, method: &str, params: &Value, ) -> Result<Value, ProtocolError>",
                   "impl": null
                 },
@@ -7065,7 +7193,7 @@
                   "name": "reader_with",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 648,
+                  "line": 672,
                   "signature": "fn reader_with(input: Vec<u8>, capacity: usize) -> BufReader<tokio::io::DuplexStream>",
                   "impl": null
                 },
@@ -7073,7 +7201,7 @@
                   "name": "collect_frames",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 657,
+                  "line": 681,
                   "signature": "async fn collect_frames(input: Vec<u8>) -> Result<Vec<String>, ProtocolError>",
                   "impl": null
                 },
@@ -7081,7 +7209,7 @@
                   "name": "reads_one_frame_per_line",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 667,
+                  "line": 691,
                   "signature": "async fn reads_one_frame_per_line()",
                   "impl": null
                 },
@@ -7089,7 +7217,7 @@
                   "name": "accepts_last_line_without_newline",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 678,
+                  "line": 702,
                   "signature": "async fn accepts_last_line_without_newline()",
                   "impl": null
                 },
@@ -7097,7 +7225,7 @@
                   "name": "ignores_empty_lines_and_crlf",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 684,
+                  "line": 708,
                   "signature": "async fn ignores_empty_lines_and_crlf()",
                   "impl": null
                 },
@@ -7105,7 +7233,7 @@
                   "name": "reassembles_a_frame_split_across_reads",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 692,
+                  "line": 716,
                   "signature": "async fn reassembles_a_frame_split_across_reads()",
                   "impl": null
                 },
@@ -7113,7 +7241,7 @@
                   "name": "accepts_frame_exactly_at_limit",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 706,
+                  "line": 730,
                   "signature": "async fn accepts_frame_exactly_at_limit()",
                   "impl": null
                 },
@@ -7121,7 +7249,7 @@
                   "name": "accepts_crlf_frame_exactly_at_limit",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 715,
+                  "line": 739,
                   "signature": "async fn accepts_crlf_frame_exactly_at_limit()",
                   "impl": null
                 },
@@ -7129,7 +7257,7 @@
                   "name": "rejects_frame_over_limit",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 724,
+                  "line": 748,
                   "signature": "async fn rejects_frame_over_limit()",
                   "impl": null
                 },
@@ -7137,7 +7265,7 @@
                   "name": "rejects_invalid_utf8",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 733,
+                  "line": 757,
                   "signature": "async fn rejects_invalid_utf8()",
                   "impl": null
                 },
@@ -7145,7 +7273,7 @@
                   "name": "rejects_over_limit_without_newline",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 740,
+                  "line": 764,
                   "signature": "async fn rejects_over_limit_without_newline()",
                   "impl": null
                 },
@@ -7153,7 +7281,7 @@
                   "name": "keeps_trailing_carriage_return_as_content",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 748,
+                  "line": 772,
                   "signature": "async fn keeps_trailing_carriage_return_as_content()",
                   "impl": null
                 },
@@ -7161,7 +7289,7 @@
                   "name": "empty_line_at_eof_is_ignored",
                   "kind": "function",
                   "visibility": "private",
-                  "line": 754,
+                  "line": 778,
                   "signature": "async fn empty_line_at_eof_is_ignored()",
                   "impl": null
                 },
@@ -7169,7 +7297,7 @@
                   "name": "search_limit_defaults_and_clamps",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 760,
+                  "line": 784,
                   "signature": "fn search_limit_defaults_and_clamps()",
                   "impl": null
                 },
@@ -7177,7 +7305,7 @@
                   "name": "start_seconds_rejects_negative_and_non_finite",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 771,
+                  "line": 795,
                   "signature": "fn start_seconds_rejects_negative_and_non_finite()",
                   "impl": null
                 },
@@ -7185,7 +7313,7 @@
                   "name": "seek_rejects_missing_and_non_finite_and_clamps_negative",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 784,
+                  "line": 808,
                   "signature": "fn seek_rejects_missing_and_non_finite_and_clamps_negative()",
                   "impl": null
                 },
@@ -7193,7 +7321,7 @@
                   "name": "tracks_param_ignores_non_integer",
                   "kind": "test",
                   "visibility": "private",
-                  "line": 794,
+                  "line": 818,
                   "signature": "fn tracks_param_ignores_non_integer()",
                   "impl": null
                 }
@@ -7571,7 +7699,7 @@
               "modules": []
             }
           ],
-          "function_count": 75
+          "function_count": 76
         },
         {
           "name": "app",
@@ -7620,7 +7748,7 @@
           "function_count": 0
         }
       ],
-      "function_count": 75
+      "function_count": 76
     },
     {
       "name": "talune-apple",
