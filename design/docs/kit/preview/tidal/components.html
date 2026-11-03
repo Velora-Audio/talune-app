@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Componentes isolados — referência TIDAL</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body{overflow:auto;height:auto}
+.cmp{max-width:1280px;margin:0 auto;padding:32px 24px 64px;display:flex;flex-direction:column;gap:40px}
+.cmp>header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.cmp>header .btn{margin-left:auto;text-decoration:none;color:inherit}
+.cmp h1{font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.02em}
+.cmp h2{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;color:var(--accent);margin-bottom:12px}
+.cmp .row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cmp .box{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:100%;overflow:auto}
+.cmp .box>small{font-size:11px;color:var(--t3);font-family:var(--mono)}
+.cmp .box>small span{color:var(--t2)}
+.cmp .in{position:relative;border-radius:8px}
+.cmp .in .player{grid-column:auto;grid-row:auto}
+.cmp .menu,.cmp .pop{position:static}
+.cmp .dlg{box-shadow:none}
+.cmp .toasts{position:static;transform:none}
+.cmp .tbl{min-width:760px}
+</style>
+</head>
+<body>
+<main class="cmp" id="root"></main>
+<script src="kit.js"></script>
+<script>
+const box = (title, src, inner) => `<div class="box"><small>${title} <span>· ${src}</span></small><div class="in">${inner}</div></div>`;
+const sec = (title, boxes) => `<section><h2>${title}</h2><div class="row">${boxes.join('')}</div></section>`;
+const wrap = (inner, w, h) => `<div style="display:flex;width:${w}px;height:${h}px;background:var(--bg)">${inner}</div>`;
+const bands = `<div class="bands">${['60', '170', '310', '600', '1k', '3k', '6k', '12k', '14k', '16k'].map((f, i) => `<div><i style="--y:${[35, 40, 52, 60, 55, 48, 40, 32, 28, 26][i]}%"></i>${f}</div>`).join('')}</div>`;
+const npPanel = inner => `<div class="np" style="--h:190;grid-template-columns:1fr;position:relative;inset:auto;width:520px;height:420px;padding:16px">${inner}</div>`;
+const staticQueue = queuePanel().replace('class="q"', 'class="q" style="position:static;width:360px;height:560px"');
+const staticOut = outPop().replace('class="pop menu" style="right:48px;bottom:100px;width:320px"', 'class="pop menu" style="position:static;width:320px"');
+const staticFlyout = collFlyout().replace('left:232px;top:268px;', 'position:static;');
+const staticToasts = toasts().replace('class="toasts"', 'class="toasts" style="position:static;transform:none"');
+const staticCompact = compactWin(false).replace('class="stage"', 'class="stage" style="position:static;width:340px;height:340px;border:0"');
+const bannerOnly = detailArtist().match(/<div class="banner2">[\s\S]*?<\/div><\/div>/)[0].replace('class="banner2"', 'class="banner2" style="margin:0;height:240px;width:900px"');
+
+const sections = [
+  sec('Navegação', [
+    box('Sidebar cheia (240)', 'rail.md · sidebar-item.md', wrap(rail({ nav: 'home', pl: 1 }), 240, 600)),
+    box('Sidebar com coleção expandida', 'rail.md · collection-menu.md', wrap(rail({ nav: 'collection', colRows: 1, colSel: 1 }), 240, 600)),
+    box('Rail colapsado (72)', 'rail.md', `<div class="app mini" style="position:static;display:flex;width:72px;height:600px;border-radius:0;border:0;box-shadow:none;--rail:72px">${rail({ nav: 'home', rail: 'mini', pl: 1 })}</div>`),
+    box('Top bar', 'search-field.md', `<div style="width:900px">${topbar({ activity: 1 })}</div>`),
+    box('Top bar com busca ativa', 'search-field.md', `<div style="width:900px">${topbar({ search: { q: 'luna marés' } })}</div>`),
+    box('Abas', 'home-tabs.md · tabs.md', `<div style="width:420px">${tabs(['Para você', 'Seleções dos Editores', 'Uploads'], 0)}</div>`),
+    box('Pills', 'tabs.md', pills(['Top resultados', 'Perfis', 'Músicas', 'Álbuns'], 0))
+  ]),
+  sec('Barra de música', [
+    box('Tocando', 'player-bar.md', `<div style="width:1100px">${player({ liked: 1, shuf: 1 })}</div>`),
+    box('Fila, letras e saída ativas', 'player-bar.md', `<div style="width:1100px">${player({ queue: 1, lyrics: 1, dev: 1 })}</div>`),
+    box('Sem faixa', 'player-bar.md', `<div style="width:1100px">${player({ empty: 1 })}</div>`),
+    box('Transporte', 'transport.md', `<div class="btns" style="padding:8px">${ib('shuffle', 16, 'act')}${ib('prev', 20, 'big')}${disk('', 'pause')}${ib('next', 20, 'big')}${ib('repeat')}</div>`),
+    box('Progresso', 'progress.md', `<div class="seek" style="width:420px"><span class="mono">1:24</span><div class="bar" style="--p:37%"><i style="width:37%"></i></div><span class="mono">3:48</span></div>`),
+    box('Volume', 'player-bar.md', `<div class="pop vol"><i><b></b></i></div>`),
+    box('Saída de áudio', 'player-bar.md', staticOut),
+    box('Selos de qualidade', 'quality-badge.md', `<div style="display:flex;gap:8px;flex-wrap:wrap">${quality('lo', 'Lossless')}${quality('lo', '24-BIT 96KHZ FLAC')}${quality('mx', 'MAX')}${quality('lw', 'AAC 320')}</div>`),
+    box('Mini player', 'mini-player.md', staticCompact)
+  ]),
+  sec('Faixas e listas', [
+    box('Tabela de faixas', 'track-row.md · playlist-row.md', table(tracks(5), { play: 1, sel: 3 })),
+    box('Top faixas', 'artist-header.md', `<div style="width:520px">${top5(tracks(5))}</div>`),
+    box('Linha de resultado', 'search-results.md', `<div style="width:520px">${resRow('Maré Alta', 'Faixa', 'Luna Marés', '3:48', 190, { e: 1 })}${resRow('Luna Marés', 'Artista', '', '', 190, { round: 1 })}</div>`),
+    box('Painel de fila', 'queue.md', staticQueue)
+  ]),
+  sec('Cartões e capas', [
+    box('Cartão de álbum', 'album-card.md · cover.md', `<div style="width:184px">${cardPB('Noite Azul', 'Luna Marés · 2024', 200)}</div>`),
+    box('Cartão de artista', 'album-card.md', `<div style="width:184px">${cardPB('Luna Marés', 'Artista', 190, 'ctr')}</div>`),
+    box('Cartão de vídeo 16:9', 'album-card.md', `<div style="width:260px"><div class="card v"><div style="position:relative">${cv(80)}<span class="pb">${disk()}</span></div><b>Maré Alta (clipe)</b><s>Luna Marés</s></div></div>`),
+    box('Tile de atalho', 'explore-section.md', `<div style="width:320px"><div class="tile">${cv(190, 60)}<span>Músicas Curtidas</span><span class="pb">${disk('s')}</span></div></div>`),
+    box('Destaque editorial', 'explore-section.md', `<div style="width:240px">${feat('Os discos do mês', 'Editorial', 200)}</div>`),
+    box('Pills de explorar', 'explore-section.md', `<div style="display:flex;gap:12px"><div class="cloud">Rock</div><div class="cloud">Hi-Res</div></div>`),
+    box('Capas', 'cover.md', `<div style="display:flex;gap:12px;align-items:flex-end">${cv(190, 120)}${cv(60, 56)}${cv(200, 40)}${cv(300, 56, 'round')}</div>`)
+  ]),
+  sec('Cabeçalhos e controles', [
+    box('Hero de coleção', 'entity-header.md · collection-header.md', `<div style="width:760px">${heroBlock('Álbum', 'Noite Azul', `${cv(190, 24, 'round')}<b>Luna Marés</b><span>· 2024</span>`, '12 FAIXAS (42:18) ' + quality('mx', 'MAX'), 200)}${actions([['plus', 'Adicionar'], ['share', 'Compartilhar']])}</div>`),
+    box('Banner de artista', 'artist-header.md', `<div style="position:relative">${bannerOnly}</div>`),
+    box('Botões', 'button.md', `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${disk()}<span class="btn pri">Tocar</span><span class="btn">Embaralhar</span><span class="btn acc">Seguindo</span><span class="btn ghost">Cancelar</span><span class="btn danger">Apagar</span>${ib('more', 20)}</div>`),
+    box('Campo de filtro', 'search-field.md', filter('Filtrar faixas'))
+  ]),
+  sec('Menus, diálogos e avisos', [
+    box('Menu de contexto', 'context-menu.md', `<div class="pop menu">${menuHead(190, 'Casa de Vidro', 'Luna Marés')}${menuItem('next', 'Tocar a seguir')}${menuItem('queue', 'Adicionar à fila')}${menuItem('plus', 'Adicionar à playlist', { chev: 1, h: 1 })}${menuItem('share', 'Compartilhar', { chev: 1 })}<div class="msep"></div>${menuItem('x', 'Bloquear', { dg: 1 })}</div>`),
+    box('Menu de coleção', 'collection-menu.md', staticFlyout),
+    box('Diálogo de confirmação', 'dialog.md', `<div class="dlg" style="width:440px"><h3>Apagar playlist?</h3><p>Essa ação não pode ser desfeita.</p><div class="ft"><span class="btn">Cancelar</span><span class="btn danger">Apagar</span></div></div>`),
+    box('Toasts', 'toast.md', staticToasts),
+    box('Estado vazio', 'empty-state.md', `<div style="width:420px">${emptyState('disc', 'Nenhum álbum salvo', 'Álbuns salvos aparecem aqui.')}</div>`),
+    box('Erro', 'empty-state.md', errRow('Não foi possível carregar')),
+    box('Skeleton', 'empty-state.md', `<div style="width:420px">${skeletonRows(3)}</div>`)
+  ]),
+  sec('Tocando agora', [
+    box('Painel de letras', 'lyrics-panel.md', npPanel(lyrics())),
+    box('Painel de créditos', 'credits-panel.md', npPanel(credits()))
+  ]),
+  sec('Equalizador e configurações', [
+    box('Gráfico do EQ', 'equalizer.md', `<div style="width:760px">${eqGraph(false)}</div>`),
+    box('Bandas gráficas', 'equalizer.md', `<div style="width:760px">${bands}</div>`),
+    box('Linhas de configuração', 'settings-row.md', `<div style="width:640px"><div class="sbox">${sRow('Normalizar volume', 'ReplayGain', sw(0))}${sRow('Crossfade', 'Desativado com bit-perfect.', `${slider(30, 160)}<span class="mono">3,0 s</span>`)}${sRow('Buffer de saída', '', seg(['50 ms', '100 ms', '200 ms'], 1))}${sRow('Dispositivo', '', cmb('Padrão do sistema'))}</div></div>`),
+    box('Visualizador', 'visualizer.md', `<div style="width:360px;height:160px;background:var(--surface);display:flex;align-items:flex-end;gap:4px;padding:12px">${Array.from({ length: 32 }, (_, i) => `<i style="flex:1;background:var(--accent);border-radius:2px;height:${20 + Math.abs(Math.sin(i * .7)) * 100}px"></i>`).join('')}</div>`)
+  ])
+];
+
+document.getElementById('root').innerHTML = `<header><h1>Componentes isolados</h1><a class="btn" href="index.html">Ver telas</a></header>` + sections.join('');
+</script>
+</body>
+</html>
