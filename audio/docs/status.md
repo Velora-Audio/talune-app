@@ -27,6 +27,7 @@ fica no `talune-client`.
   `coreaudio.rs` exigem macOS e não entram nessa contagem.
 - `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
   `cargo test` e `cargo build --release` entrou no gate.
+- CI com jobs Windows, macOS e check cruzado dos alvos aarch64.
 
 ## Procedência
 
@@ -81,7 +82,6 @@ macOS e ainda não foi executado nesta máquina.
 - **Adapter**: `talune-player::Output` ainda não envolve
   `talune-audio-interface`; sem ele, o player não usa esta saída.
 - **Apple**: CoreAudio não foi compilado em macOS após a migração de imports.
-- **CI**: não existe workflow.
 - **Keychain**: não existe código de Keychain em `talune-apple/native`, então
   nenhum cofre Apple foi migrado.
 
@@ -93,8 +93,7 @@ macOS e ainda não foi executado nesta máquina.
 2. Implementar o adapter de `Output`/`OutputFactory` para o player.
 3. Portar o adapter para o CoreAudio.
 4. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
-5. Adicionar CI com matriz Windows e macOS.
-6. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
+5. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
    `CHANGELOG.md`, quando o sidecar voltar a tocar áudio.
 
 ## Regras de segurança
