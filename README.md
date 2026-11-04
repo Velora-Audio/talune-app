@@ -2,7 +2,7 @@
 
 > Repositório privado: https://github.com/Velora-Audio/velora-audio
 
-Cliente TIDAL third-party com UI nativa por plataforma e núcleo Rust portátil.
+Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2 e núcleo Rust portátil.
 
 ## Repositórios
 
@@ -13,11 +13,13 @@ Git da raiz.
 | Repo | Papel |
 | --- | --- |
 | `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | auth, catálogo, biblioteca, fila e decoding |
+| `talune-core` | auth, catálogo, biblioteca, fila e decode |
+| `talune-platform` (novo) | engine de plataforma: cliente do engine, supervisor, sidecar WASAPI, DPAPI e CoreAudio |
 | `talune-design` | tokens, UI/UX, tipografia e assets |
-| `talune-windows` | engine WASAPI e app WinUI 3 |
-| `talune-apple` | apps macOS e iOS |
-| `talune-android` | apps Android e Android TV |
+| `talune-client` (novo) | cliente Svelte 5 + Tauri 2: UI, shell e empacotamento |
+| `talune-windows` | arquivamento: engine WASAPI e app WinUI 3 antigo |
+| `talune-apple` | arquivamento: CoreAudio e apps SwiftUI antigos |
+| `talune-android` | arquivamento: docs de Media3 e app Compose antigo |
 | `labs` | acervo de pesquisa: catálogo de libs/licenças e refs (ignorado pelo Git) |
 
 Linux entra depois, com repo próprio quando houver a primeira fatia de áudio
@@ -28,15 +30,16 @@ Linux entra depois, com repo próprio quando houver a primeira fatia de áudio
 ```
 talune-protocol
       │
-talune-core
-      │
-      ├── talune-windows   engine Rust + app WinUI 3 (windows-reactor)
-      ├── talune-apple     SwiftUI + CoreAudio/AVPlayer
-      └── talune-android   Compose + Media3
+      ├── talune-core       domínio Rust portátil
+      └── talune-platform   engine, sidecar e segredos
+
+talune-core ─────┐
+talune-platform ─┼── talune-client   Svelte 5 + Tauri 2
+talune-design ───┘
 ```
 
-Cada app pina uma versão do core. Atualização é bump de tag, não sincronização
-de branch.
+Cada cliente pina uma versão do core e do protocolo. Atualização é bump de tag,
+não sincronização de branch.
 
 ## Começo
 
@@ -50,8 +53,8 @@ cd talune-core
 
 ## Regras
 
-- UI nativa em todas as plataformas.
-- Rust no núcleo, no contrato e nos engines.
+- UI em Svelte 5 sobre Tauri 2 em todos os alvos, com o WebView do sistema.
+- Rust no núcleo, no contrato, na plataforma e no shell Tauri.
 - Nenhum segredo em commit, log ou fixture.
 - Nenhum bypass de DRM.
 - Nenhum código GPL/AGPL no produto.
@@ -59,36 +62,35 @@ cd talune-core
 
 ## Estado
 
-Fase ativa: contrato, core, Windows e adapter Apple.
+Fase ativa: 0 — verdade e governança do programa 0.1. Os cinco alvos são Windows
+11, macOS 13+, Android, iOS 16.4+ e Android TV.
 
 - `talune-core`: funcional; auth, catálogo, biblioteca, fila, decode e CLI.
-- `talune-protocol`: contrato v1 com schema, fixtures e validação no CI.
-- `talune-windows`: engine `taluned-win` com WASAPI, controller e named pipe em
-  `engine/`; app WinUI 3 ainda não existe.
-- `talune-apple`: `talune-apple-native` com CoreAudio compilando em macOS; sem
-  app nem FFI.
-- `talune-android`: só docs. Nenhum Gradle, nenhum código.
+- `talune-protocol`: contrato 0.10.0/wire 1.12 com schema, fixtures e validação
+  no CI.
+- `talune-platform`: planejado; recebe o engine Windows, o CoreAudio e os docs
+  Android em extração move-only.
+- `talune-client`: planejado; Svelte 5 com Vite e shell Tauri 2.
+- `talune-windows`: congelado; engine e app WinUI 3 servem de referência até a
+  extração.
+- `talune-apple`: congelado; CoreAudio serve de referência até a extração.
+- `talune-android`: congelado; só docs.
 - Linux: roadmap, sem repo até a primeira fatia de áudio.
-
-Android e Linux não estão em desenvolvimento. A Apple tem apenas o adapter de
-áudio; os apps entram depois de FFI e pacote Swift.
 
 
 ## Versões
 
-| Repo | Tag | Conteúdo |
-| --- | --- | --- |
-| `talune-protocol` | `v1.2.0` | contrato: envelope, eventos tipados, `auth.status`, `playback.denied` |
-| `talune-core` | `v0.2.0` | auth PKCE, catálogo, playback v1, DASH, player compartilhado |
-| `talune-windows` | `v0.2.0` | engine WASAPI sobre o player compartilhado |
-| `talune-apple` | `v0.2.0` | saída CoreAudio validada em device |
-| `talune-android` | `v0.1.0` | documentação apenas |
+Cada repo publica `vX.Y.Z` e mantém o próprio `CHANGELOG.md`. O protocolo
+versiona o contrato à frente dos apps; consulte
+[`talune-protocol/CHANGELOG.md`](talune-protocol/CHANGELOG.md).
 
 Como testar playback: [talune-core/README.md](talune-core/README.md#como-testar-playback).
 
 ## Documentação
 
 - [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
+- [docs/adr/0001-tauri-svelte-client-stack.md](docs/adr/0001-tauri-svelte-client-stack.md):
+  stack do cliente 0.1.
 - [labs/AGENTS.md](labs/AGENTS.md): acervo de bibliotecas, licenças e refs.
 - [project-map.json](project-map.json): mapa de funções e camadas.
 - [GOALS.md](GOALS.md): metas de estabilização do backend.

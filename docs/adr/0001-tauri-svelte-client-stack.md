@@ -19,9 +19,10 @@ tipografia, cor e movimento. O que faltava era uma camada de UI capaz de
 consumir esses tokens em todos os alvos sem reescrever o produto.
 
 O `windows-reactor` ficou em preview (`0.100.0`), exige pin, está vendorizado
-com 77.469 linhas e não cobre mobile nem TV. O app Windows tem 20.934 linhas,
-das quais 45,8% dependem de `windows-reactor` ou de `windows-rs` diretamente.
-Esse código não é reutilizável fora do WinUI 3.
+com 79.012 linhas, das quais 55.446 são binding gerado, e não cobre mobile nem
+TV. O app Windows tem 20.934 linhas; 7.528 (36,0%) constroem a árvore de
+widgets e 7.264 (34,7%) são estado e lógica manual. A camada de apresentação não
+é reutilizável fora do WinUI 3.
 
 Tauri 2 não é Electron. Ele não embute Chromium nem Node: usa o mesmo WebView
 do sistema que qualquer shell moderno usa — WebView2 no Windows, WKWebView no
@@ -88,7 +89,7 @@ Negativas:
 - Tauri com React: bundle maior e nenhum ganho sobre Svelte para este app.
 - Tauri com Astro: framework de conteúdo, não de app interativo.
 - SvelteKit: SSR é peso morto dentro de um shell desktop e mobile.
-- Continuar com `windows-reactor`: preview, vendor de 77.469 linhas, sem
+- Continuar com `windows-reactor`: preview, vendor de 79.012 linhas, sem
   caminho para mobile, iOS ou TV.
 
 ## Gatilho de reversão
@@ -107,12 +108,12 @@ e engine não dependem da UI.
 
 | ADR | Repositório | Efeito |
 | --- | --- | --- |
-| 0004 — UI Rust com `windows-reactor` | `talune-windows` | revogado por inteiro |
-| 0006 — Shell com `windows-reactor` 0.100.0 | `talune-windows` | revogado por inteiro |
-| 0003 — `windows-rs` como binding canônico | `talune-windows` | parcial: segue canônico para Win32, COM e WinRT no engine e na plataforma; deixa de valer para a UI |
-| 0003 — UI desacoplada por IPC | `talune-core` | já superado pelo ADR 0005; a premissa de UI nativa não vale mais |
-| 0001 — Um repo para macOS e iOS | `talune-apple` | emenda necessária: a alternativa "UI cross-platform" deixa de ser rejeitada |
-| 0001 — Um repo para Android e Android TV | `talune-android` | emenda necessária: a alternativa "UI web" deixa de ser rejeitada |
+| 0004 — UI Rust com `windows-reactor` (`docs/adr/0004-ui-rust-windows-reactor.md`) | `talune-windows` | revogado por inteiro |
+| 0006 — Shell com `windows-reactor` 0.100.0 (`docs/adr/0006-reactor-shell.md`) | `talune-windows` | revogado por inteiro |
+| 0003 — `windows-rs` como binding canônico (`docs/adr/0003-windows-rs-canonical.md`) | `talune-windows` | parcial: segue canônico para Win32, COM e WinRT no engine e na plataforma; deixa de valer para a UI |
+| 0003 — UI desacoplada por IPC (`docs/adr/0003-ui-ipc.md`) | `talune-core` | já superado pelo ADR 0005; a premissa de UI nativa não vale mais |
+| 0001 — Um repo para macOS e iOS (`docs/adr/0001-one-apple-repo.md`) | `talune-apple` | emenda necessária: a alternativa "UI cross-platform" deixa de ser rejeitada |
+| 0001 — Um repo para Android e Android TV (`docs/adr/0001-one-repo-two-form-factors.md`) | `talune-android` | emenda necessária: a alternativa "UI web" deixa de ser rejeitada |
 
 Os ADRs de produto não são editados por este repositório. Cada dono registra a
 revogação ou a emenda no próprio repo.
