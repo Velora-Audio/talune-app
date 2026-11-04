@@ -183,8 +183,22 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 ## 12. Skills
 
 O repositório tem `.agents/skills` e `skills-lock.json`, no formato dos irmãos.
-Packs instalados: `design-systems`, `rust`, `svelte`, `tauri-development`,
-`test-driven-development`, `ui-design` e `ux-design`. Cada pasta tem um
-`SKILL.md` e cada pasta tem uma entrada no lock. Pack novo entra com a cópia da
-raiz e a entrada no lock no mesmo commit. `modern-css` ainda não existe em
-`D:\Velora Audio\.agents\skills`; até lá, não há pack local para CSS moderno.
+Cada pasta tem um `SKILL.md` e uma entrada no lock. Pack novo entra com a cópia
+da raiz e a entrada no lock no mesmo commit.
+
+Dezesseis packs, escolhidos por cobrirem arquivos que um agente abre aqui:
+
+- Svelte, três dos cinco da raiz: `svelte-core-bestpractices` e
+  `svelte-code-writer` (oficiais do `sveltejs`, o segundo traz CLI de consulta
+  de documentação) e `svelte5-best-practices`. Os outros dois se sobrepõem e
+  brigam pela mesma decisão
+- CSS e UI: `modern-css`, `design-systems`, `ui-design`, `ux-design`
+- Shell e Rust curto: `tauri-development`, `rust`, `rust-best-practices`,
+  `rust-patterns`
+- Processo: `test-driven-development`, `testing`, `clean-code`,
+  `security-best-practices`
+
+`auth-implementation-patterns` fica de fora de propósito: a tela de auth mostra
+estado, não implementa auth. `rust-async-patterns`, `rust-engineer`,
+`rust-refactor-helper`, `rust-code-navigator` e `rust-trait-explorer` também: o
+shell é composition root fino, não domínio.
