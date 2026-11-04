@@ -16,8 +16,8 @@ Não entram aqui:
 
 - catálogo, auth, biblioteca, fila e decode;
 - normalização de dados do engine, incluindo `trackResult` e `lyricsResult`;
-- cliente do named pipe, framing, handshake, timeout, reconexão e supervisão de
-  processo, que vivem em `talune-core/crates/talune-engine-pipe`;
+- cliente do named pipe, timeout, reconexão e supervisão de processo, que vivem
+  em `talune-core/crates/talune-engine-pipe`; o servidor do pipe fica aqui;
 - UI, janela, permissão de app e empacotamento;
 - contrato e tipos do protocolo.
 
@@ -37,7 +37,7 @@ Não entram aqui:
 | Caminho | Conteúdo |
 | --- | --- |
 | `interface/` | `PcmFormat`, `DeviceInfo`, `Output`, `OutputFactory`, `OutputError` e `Fallback` |
-| `windows/sidecar/` | `win.rs` (WASAPI) e `pipe.rs` (SID, DACL e criação do named pipe) |
+| `windows/sidecar/` | `win.rs` (WASAPI), `pipe.rs` (SID, DACL e criação do named pipe) e `session/` (servidor de sessão) |
 | `windows/secret/` | cofre DPAPI, `Secret` sem `Debug` e worker em thread dedicada |
 | `apple/apple-audio/` | `coreaudio.rs` e `format.rs` (negociação de formato físico) |
 | `docs/` | rota e status da migração |
