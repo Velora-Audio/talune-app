@@ -40,7 +40,7 @@ tooltip. Marca no topo vira seta de expandir no hover.
 - Colapso manual persiste entre sessões; abaixo de 1024 colapsa sozinho.
 - Item ativo nunca usa ciano como fundo, só a barra lateral de 2 px.
 - Upload some da lista quando a aba de uploads está oculta. `WIP`: sem
-  backend no port.
+  backend no cliente.
 
 ## Acessibilidade
 

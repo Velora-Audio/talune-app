@@ -21,7 +21,7 @@ disabled. Quando fizer sentido: selected, loading, error, offline, empty.
 - Ordem segue a leitura: rail, header, conteúdo, player, overlay.
 - Overlay prende o foco e devolve ao fechar.
 - Nenhuma tela perde foco ao trocar de faixa.
-- Foco de TV fica fora deste kit.
+- TV usa foco ampliado; D-pad e densidade têm spec própria.
 
 ## 3. Carregamento
 

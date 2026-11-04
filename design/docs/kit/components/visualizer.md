@@ -1,9 +1,8 @@
 # Visualizer
 
-Visualizador de espectro da reprodução atual. Sem visualizador nativo no
-estudo: o app expõe tap de áudio e API de plugin; barras e presets são
-do plugin, não do app. Este componente fixa o contrato visual que o
-Talune desenha por conta própria.
+Visualizador de espectro da reprodução atual. O contrato visual é do
+Talune; o cliente não depende de plugin de terceiro para desenhar barras e
+presets. Este componente fixa o contrato visual.
 
 ## Anatomia
 
@@ -33,7 +32,7 @@ no fundo do espectro, `motion.backdrop` 800 ms na transição de modo.
 Modos barra e forma; troca com transição de 800 ms. Nunca rouba foco
 de teclado. Em tela cheia, controles de transporte permanecem visíveis.
 Desliga automaticamente em janela oculta para economizar CPU.
-`WIP`: visualizador sem implementação no port; via plugin no estudo.
+`WIP`: visualizador sem implementação no cliente.
 
 ## Acessibilidade
 

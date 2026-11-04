@@ -2,9 +2,10 @@
 
 Data: 2026-11-01. Branch: `feat/ui-port`. Repositório: `talune-design`.
 
-> **Status: planejado, não implementado.** Esta spec só desenha o contrato.
-> Nenhum código muda por causa dela. Vale para Windows e macOS; o Windows
-> (WinUI 3 via `windows-reactor`) é canônico e o macOS segue o mesmo mapa.
+> **Status: histórico, não implementado.** Spec escrita para o port nativo
+> Windows/macOS, arquivado. As regras de truncamento valem para o cliente único
+> Svelte 5 + Tauri 2; os caminhos do app Windows abaixo são evidência
+> histórica.
 
 ## 1. Problema e impacto
 
@@ -17,7 +18,7 @@ reprodução ilegíveis; leitor de tela sem texto alternativo completo.
 
 ## 2. Evidência
 
-App Windows (efeito visível):
+App Windows arquivado (evidência histórica):
 
 - `app/src/sidebar.rs:44`: rótulo "Salvar para depois".
 - `app/src/shell.rs:315-384`: `collection_tab_item` monta `TextBlock`
@@ -46,10 +47,9 @@ Kit (medidas e lacunas):
   de playlist 52; `:104-115` player bar com esquerda flexível.
 - `docs/kit/typography.md:28-42`: estilos e papéis; `:57` "Não corte texto
   essencial: use quebra ou elipse com tooltip".
-- `docs/kit/adapt.md:18-27`: Windows e macOS só divergem em altura de
-  controle (32/28), anel de foco (2/3) e atalhos; truncamento é idêntico.
-- `docs/kit/port-contract.md:16-20`: shell Windows/macOS com rail
-  240/72 e player bar 88/capa 52.
+- `docs/kit/adapt.md`: Windows e macOS divergem em altura de controle (32/28)
+  e anel de foco (2/3); truncamento é idêntico.
+- `docs/kit/port-contract.md`: shell com rail 240/72 e player bar 88/capa 52.
 - Tokens: `size.rail` 240, `size.railCollapsed` 72, `size.playerBar` 88,
   `size.sidebarRow` 40 (`tokens/talune.tokens.json:196-228`).
 
@@ -125,7 +125,7 @@ tooltip + nome acessível. `caption` 12 é o piso; nada abaixo disso.
 
 ## 6. Testes e roteiro visual
 
-- Teste de unidade (app): cada `TextBlock` de rótulo declara ellipsis de
+- Teste de unidade (cliente): cada rótulo declara ellipsis de
   fim; cada controle tem tooltip e nome acessível iguais ao texto
   completo (incluir "Salvar para depois" e "Nada tocando" como casos).
 - Teste de layout: rail 240 com selo `WIP` não corta rótulo de 17+
@@ -133,26 +133,25 @@ tooltip + nome acessível. `caption` 12 é o piso; nada abaixo disso.
   (mínima) mantém esquerda ≥ 160.
 - Roteiro visual manual: janela 960×640 e 1440; rail expandida/colapsada;
   faixa com título de 80 caracteres; estado vazio; zoom de texto do
-  Windows em 125% (títulos podem parar em 200%, corpo escala —
-  `typography.md:59`).
-- Matriz Windows/macOS: mesma spec; macOS confere altura de controle 28
-  e anel 3, sem divergir no corte. iOS/Android fora desta spec.
+  navegador em 125% (títulos podem parar em 200%, corpo escala).
+- Matriz desktop/mobile: mesma spec; mobile respeita alvo de 44/48.
+  TV entra quando a spec de TV fechar.
 
 ## 7. Rollout, fases e riscos
 
 - Fase 1 (kit): escrever as regras em `sidebar-item.md` e
   `player-bar.md`; sem código.
-- Fase 2 (Windows): aplicar ellipsis/tooltip/mínimos no app; testes de
-  unidade + roteiro visual.
-- Fase 3 (macOS): seguir o mapa quando o port existir.
-- Riscos: tooltip do WinUI some rápido (forma do smoke cobre texto
-  declarado; validar duração); zoom 125%+ pode exigir mínimo maior que
-  160 (medir, não chutar); selo `WIP` temporário não vira medida fixa.
+- Fase 2 (cliente): aplicar ellipsis/tooltip/mínimos no cliente Svelte 5 +
+  Tauri 2; testes de unidade + roteiro visual.
+- Fase 3 (desktop e mobile): validar medidas nos cinco alvos.
+- Riscos: tooltip do WebView some rápido (validar duração); zoom 125%+ pode
+  exigir mínimo maior que 160 (medir, não chutar); selo `WIP` temporário não
+  vira medida fixa.
 
 ## 8. Decisões em aberto
 
-1. Tooltip com delay próprio? Recomendação: não; usar o nativo da
-   plataforma nas duas.
+1. Tooltip com delay próprio? Recomendação: não; usar o nativo do
+   navegador.
 2. Largura mínima 160 da zona esquerda é final? Recomendação: piso para
    a spec; validar em 960 com zoom 125% e ajustar com medida, não palpite.
 3. Marquee (rolagem) no título da player bar? Recomendação: não; viola

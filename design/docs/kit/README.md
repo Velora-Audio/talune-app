@@ -1,21 +1,24 @@
 # Kit de UI Talune
 
-Fonte de verdade visual do Talune para Windows, macOS, Android e iOS. O kit é
-um contrato de design: valores, medidas, estados e comportamento. Ele não
-contém código de produto, tela implementada nem asset final.
+Fonte de verdade visual do Talune nos cinco alvos do cliente único: Windows 11,
+macOS 13+, Android, iOS 16.4+ e Android TV. O kit é um contrato de design:
+valores, medidas, estados e comportamento. Ele não contém código de produto,
+tela implementada nem asset final.
 
 ## Escopo
 
-| Plataforma | Layout | Entrada principal |
+| Alvo | Layout | Entrada principal |
 | --- | --- | --- |
 | Windows | desktop | mouse, teclado |
 | macOS | desktop | trackpad, teclado |
-| Android | mobile | toque, D-pad em TV fora do kit |
+| Android | mobile | toque |
 | iOS | mobile | toque |
+| Android TV | TV | D-pad, controle |
 
 Desktop cobre uma família de layout com overrides de plataforma. Mobile cobre
-outra. As duas compartilham cor, tipografia, espaço, raio, movimento e
-componentes; mudam navegação, densidade e tamanho de alvo.
+outra. TV cobre uma terceira, com foco ampliado e densidade de 10 pés. As três
+compartilham cor, tipografia, espaço, raio, movimento e componentes; mudam
+navegação, densidade e tamanho de alvo.
 
 ## Conteúdo
 
@@ -42,7 +45,7 @@ componentes; mudam navegação, densidade e tamanho de alvo.
 3. Componente novo entra em `components/` com anatomia, estados e tokens.
 4. Mudou token? Rode `python generators/preview/build.py` e atualize a
    galeria no mesmo commit.
-5. Nenhum app declara cor, tamanho ou raio literal.
+5. Nenhum cliente declara cor, tamanho ou raio literal.
 
 ## Tema
 
@@ -54,5 +57,5 @@ sistema. Cor de destaque do sistema não substitui o acento do produto.
 - Sem Mica, Acrylic, vibrancy ou azul do sistema como identidade.
 - Sem ícones e splash finais.
 - Sem fonte proprietária embutida até existir licença de distribuição.
-- Medidas observadas do app oficial estão marcadas em `decisions.md`; o resto
-  é decisão do Talune.
+- Medidas sem origem no token são decisão do Talune, registradas em
+  `decisions.md`.

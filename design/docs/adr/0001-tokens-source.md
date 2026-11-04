@@ -1,6 +1,8 @@
 # ADR 0001 — Tokens como fonte única
 
-Status: aceito em 2026-10-27.
+Status: aceito em 2026-10-27. Superado em parte pelo ADR 0001 da raiz: o
+cliente é único, Svelte 5 + Tauri 2, e consome os tokens em CSS; os artefatos
+XAML, Swift e Kotlin ficam como legado dos clientes arquivados.
 
 ## Contexto
 

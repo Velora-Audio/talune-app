@@ -18,19 +18,21 @@ principal.
 ```
 tokens/      JSON canônico
 assets/      ícones, logos e splash
-generators/  geração para XAML, Swift e Compose
+generators/  geração dos artefatos de token
 docs/        princípios, tokens e acessibilidade
 ```
 
 ## Uso
 
-Cada app gera seus artefatos a partir de `tokens/talune.tokens.json`:
+O cliente único consome o token canônico em CSS:
 
-- Windows: `ResourceDictionary` XAML.
-- Apple: Swift `Color`/`Font` extensions.
-- Android: Compose theme.
+- Cliente Svelte 5 + Tauri 2: custom properties geradas do token, nos cinco
+  alvos.
+- Legado: `Tokens.xaml`, `Tokens.swift` e `Tokens.kt` continuam em
+  `generated/`, sem cliente ativo.
 
-Nenhum app declara cor literal.
+A exportação CSS ainda não está na linha principal; os geradores atuais emitem
+os artefatos XAML, Swift e Kotlin. Nenhum cliente declara cor literal.
 
 ## Documentação
 
@@ -48,7 +50,7 @@ Nenhum app declara cor literal.
 - [Componentes](docs/specs/components.md)
 - [Kit de UI](docs/kit/README.md)
 - [Galeria do kit](docs/kit/preview/index.html)
-- [Contrato de port](docs/kit/port-contract.md)
+- [Contrato de telas](docs/kit/port-contract.md)
 - [ADR 0001](docs/adr/0001-tokens-source.md)
 
 ## Licença

@@ -20,7 +20,7 @@
 
 ## Texto
 
-- Dynamic Type e escala do sistema.
+- Escala de texto do navegador.
 - Não cortar texto essencial.
 - Não depender só de cor.
 
