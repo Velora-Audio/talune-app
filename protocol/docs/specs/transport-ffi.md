@@ -1,19 +1,26 @@
 # Transporte FFI
 
-Usado por macOS, iOS e Android, inclusive Android TV. Windows e Linux usam
-[IPC](transport-ipc.md). A decisão de contrato único com transporte por
-plataforma está na ADR 0016 do core
-(`talune-core/docs/adr/0016-transport-per-platform.md`).
+> **Status: histórico.** Esta spec registrava a ponte FFI/UniFFI cogitada em
+> 2026-10-31. O ADR 0002 da raiz e o ADR 0004 da raiz substituíram esse caminho:
+> o mobile roda a metade Rust do plugin do `talune-client` no processo, com o
+> mesmo `talune-engine-dispatch`, e `talune-ffi`/UniFFI não serão criados. O
+> conteúdo abaixo fica como registro da paridade de comportamento; as regras de
+> auth, erro, capability e segredo continuam válidas.
 
-- `talune-ffi` é dono dos DTOs Swift e Kotlin e dos bindings UniFFI.
+Esta spec descrevia o transporte FFI para macOS, iOS e Android, inclusive Android
+TV. O Windows usa [IPC](transport-ipc.md); o mobile usa hoje o core no processo.
+A decisão de contrato único com transporte por plataforma está na ADR 0016 do
+core (`talune-core/docs/adr/0016-transport-per-platform.md`).
+
+- `talune-ffi` seria dono dos DTOs Swift e Kotlin e dos bindings UniFFI.
 - O protocolo é dono do wire JSON e dos fixtures; a UI não reutiliza o tipo de
   wire.
 - O core não conhece Swift nem Kotlin.
 - Chamadas assíncronas rodam no runtime do core.
 - Eventos chegam por callback; o app converte para `AsyncStream` ou `Flow`.
-- A semântica é a mesma do IPC; o wire não muda por causa da FFI.
+- A semântica é a mesma do IPC; o wire não muda por causa do transporte.
 
-## Paridade IPC x FFI
+## Paridade IPC x FFI (histórica)
 
 | Capacidade | IPC (Windows, Linux) | FFI (macOS, iOS, Android) |
 | --- | --- | --- |
@@ -35,10 +42,10 @@ O polling do device flow é do core nas duas pontes. A UI não chama
 `auth.status` em laço; ela observa `auth.changed` e reconcilia com
 `auth.status` ao iniciar ou voltar do background.
 
-A paridade é de comportamento e de campos, não de tipo. `talune-ffi` converte
-os payloads do protocolo em DTOs idiomáticos e prova a conversão com os mesmos
-fixtures do IPC (ADR 0002). Nenhum campo, método ou evento novo nasce na FFI;
-mudança de contrato começa no protocolo.
+A paridade é de comportamento e de campos, não de tipo. `talune-ffi` converteria
+os payloads do protocolo em DTOs idiomáticos e provaria a conversão com os
+mesmos fixtures do IPC (ADR 0002 local, histórico). Nenhum campo, método ou
+evento novo nasceria na FFI; mudança de contrato começa no protocolo.
 
 ## Device flow e playback
 

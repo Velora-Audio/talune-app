@@ -1,6 +1,6 @@
 # Status do Protocolo
 
-Data: 2026-11-02.
+Data: 2026-11-04.
 
 ## Feito
 
@@ -45,10 +45,11 @@ Data: 2026-11-02.
   `auth.complete { login_id, callback_url }` com resposta `AuthState`, com
   `FakeDaemon` e fixtures. 35 métodos e 12 eventos. Spec em
   [specs/2026-11-01-auth-external.md](specs/2026-11-01-auth-external.md).
-- Transporte híbrido registrado: contrato único, IPC em Windows/Linux e FFI em
-  macOS/iOS/Android; o wire v1.6 não muda. Paridade em
-  [transport-ipc.md](specs/transport-ipc.md) e
-  [transport-ffi.md](specs/transport-ffi.md); decisão na ADR 0016 do core.
+- Transporte registrado: contrato único, IPC no Windows e core no processo no
+  mobile, atrás do plugin do `talune-client`; não há FFI/UniFFI. O wire não muda
+  por causa do transporte. Paridade em [transport-ipc.md](specs/transport-ipc.md)
+  e no registro histórico [transport-ffi.md](specs/transport-ffi.md); decisão nos
+  ADR 0002 e 0004 da raiz e na ADR 0016 do core, emendada.
 - Protocolo v1.6 (`PROTOCOL_MINOR` = 6, crate 0.4.0), aditivo. Entrou a
   descoberta de catálogo sem login: `catalog.home`, `catalog.artist`,
   `catalog.album`, `catalog.playlist` e `catalog.more`, capabilities
@@ -83,42 +84,39 @@ Data: 2026-11-02.
   em 2026-10-31; a tag `v1.4.0` não foi criada e não será retroativa (ADR 0003
   da raiz).
 
+## Topologia (2026-11-04)
+
+- Cliente único: Svelte 5 com runes sobre Tauri 2 em Windows 11, macOS 13+,
+  Android, iOS 16.4+ e Android TV. Os quatro clientes nativos anteriores estão
+  arquivados.
+- Consumidores do contrato: `talune-core` (transporte e despacho),
+  `talune-audio` (servidor do pipe e áudio nativo) e `talune-client` (shell, UI,
+  composition root e áudio de mobile).
+- FFI/UniFFI não será criado. A spec [transport-ffi.md](specs/transport-ffi.md)
+  fica como registro histórico.
+
 ## Não feito
 
 - Loopback e deep link do login externo; o contrato usa redirect externo e
   colagem da URL final.
 - Métodos de catálogo do usuário (favoritos, biblioteca, mixes, vídeo).
-- Implementação de `settings.get` e `settings.set` no engine Windows;
+- Implementação de `settings.get` e `settings.set` no despacho e no root;
   `volume.set` já é atendido, com `force` desde a v1.11.
-- Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
-  emitidos pelo daemon.
-- Teste de framing de 8 MiB no protocolo (fica no engine).
-- Tipos UniFFI e bindings Swift/Kotlin. Dono dos tipos em
-  [ADR 0002](adr/0002-ffi-type-ownership.md); ponte em
-  `talune-core/docs/specs/2026-11-01-ffi-runtime-auth.md`.
-- Matriz automatizada de compatibilidade core x app.
-- Adoção de `status.seq` no engine; `response.method` e `event.seq` já são
-  emitidos pelo daemon.
-- Teste de framing de 8 MiB no protocolo (fica no engine).
-- Tipos UniFFI e bindings Swift/Kotlin. Dono dos tipos em
-  [ADR 0002](adr/0002-ffi-type-ownership.md); ponte em
-  `talune-core/docs/specs/2026-11-01-ffi-runtime-auth.md`.
-- Matriz automatizada de compatibilidade core x app.
+- Adoção de `status.seq` no despacho e no root; `response.method` e `event.seq`
+  já são emitidos pelo daemon.
+- Teste de framing de 8 MiB no protocolo (fica no transporte).
+- Matriz automatizada de compatibilidade core x cliente.
 
 ## Pendências
 
-- Planejado (sem implementação): `quality.set` para trocar a qualidade da faixa
-  em reprodução, recarregando na mesma posição e reportando a troca pelos
-  eventos vigentes (v1.12 aditiva). Spec em
-  [specs/2026-11-02-quality-set.md](specs/2026-11-02-quality-set.md).
 - Planejado (sem implementação): `queue.shuffle` com escopo, em que o engine
   sorteia o álbum, artista ou playlist, monta a fila e devolve `source`
   (v1.12 aditiva). Spec em
   [specs/2026-11-02-queue-shuffle-scope.md](specs/2026-11-02-queue-shuffle-scope.md).
 - Paginação de `search` e fonte estável para `filters.genre`; o v1.9 não tem
   `offset`/cursor e o gênero é reservado.
-- Implementar no engine os métodos aditivos restantes e `status.seq`;
-  `response.method` e `event.seq` já são emitidos.
+- Implementar no despacho e no root os métodos aditivos restantes e
+  `status.seq`; `response.method` e `event.seq` já são emitidos.
 - Tags retroativas não são criadas (ADR 0003 da raiz). A próxima tag nomeia a
   wire vigente e exige entrada de release no `CHANGELOG.md` com a versão do
   crate.
@@ -126,7 +124,6 @@ Data: 2026-11-02.
   e cancelamento no meio da troca do `code`.
 - Resolver as decisões em aberto da spec de catálogo, em especial a fonte de
   `popular_artists` sem login e a serialização de requests por conexão.
-- Fiar a validação de `status`/`auth.status` ao engine real.
+- Fiar a validação de `status`/`auth.status` ao servidor real.
 - Adicionar testes de conformidade do core contra `FakeDaemon`.
-- Implementar `talune-ffi` e bindings; Apple e Android seguem bloqueados.
-- Linux: engine e app ainda não existem; só o contrato IPC está definido.
+- Linux: só o contrato IPC está definido; não é alvo do programa 0.1.
