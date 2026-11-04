@@ -96,7 +96,7 @@
     {
       "name": "talune-core",
       "path": "talune-core",
-      "role": "Núcleo Rust portátil: auth, catálogo, biblioteca, fila, resolução de playback, normalização de dados do engine e decode.",
+      "role": "Núcleo Rust portátil: auth, catálogo, biblioteca, fila, resolução de playback, normalização de dados do engine, decode, transporte e despacho do engine.",
       "status": "active",
       "language": "rust",
       "owner": "core",
@@ -105,7 +105,7 @@
           "name": "talune-api",
           "path": "crates/talune-api",
           "kind": "crate",
-          "role": "Rede, autenticação, contrato TIDAL, manifests, busca e decrypt.",
+          "role": "Rede, autenticação, contrato TIDAL, manifests e busca.",
           "owns": [
             "oauth_pkce",
             "token_refresh",
@@ -114,7 +114,6 @@
             "tidal_v1",
             "tidal_v2",
             "manifest_parse",
-            "old_aes",
             "search_rank"
           ],
           "does_not_own": [
@@ -4227,7 +4226,7 @@
             "audio_device",
             "domain_dispatch"
           ],
-          "status": "planned",
+          "status": "active",
           "files": [],
           "function_count": 0
         },
@@ -4265,7 +4264,7 @@
       "name": "talune-audio",
       "path": "talune-audio",
       "role": "Áudio nativo: sidecar WASAPI, servidor do named pipe, DPAPI e armazenamento de segredo no Windows; CoreAudio no Apple.",
-      "status": "planned",
+      "status": "active",
       "language": "rust",
       "owner": "audio",
       "packages": [
@@ -4292,7 +4291,7 @@
             "domain_dispatch",
             "protocol_types"
           ],
-          "status": "planned",
+          "status": "active",
           "files": [],
           "function_count": 0
         },
@@ -4309,7 +4308,7 @@
             "ui",
             "webview"
           ],
-          "status": "planned",
+          "status": "active",
           "files": [],
           "function_count": 0
         },
@@ -4328,7 +4327,7 @@
             "catalog",
             "auth_rules"
           ],
-          "status": "planned",
+          "status": "partial",
           "files": [],
           "function_count": 0
         }
@@ -4339,7 +4338,7 @@
       "name": "talune-client",
       "path": "talune-client",
       "role": "Cliente Svelte 5 + Tauri 2 para Windows, macOS, Android, iOS e Android TV: shell, UI, composition root do engine e áudio nativo de mobile.",
-      "status": "planned",
+      "status": "active",
       "language": "typescript+rust",
       "owner": "client",
       "packages": [
@@ -4361,7 +4360,7 @@
             "audio_device",
             "token"
           ],
-          "status": "planned",
+          "status": "partial",
           "files": [],
           "function_count": 0
         },
@@ -4390,7 +4389,7 @@
             "domain_dispatch",
             "audio_device"
           ],
-          "status": "planned",
+          "status": "partial",
           "files": [],
           "function_count": 0
         },
@@ -7340,7 +7339,7 @@
           "name": "talune-design",
           "path": ".",
           "kind": "assets",
-          "role": "Tokens e specs de design; geradores e componentes ainda vazios.",
+          "role": "Tokens e specs de design; geradores ativos e componentes ainda em spec.",
           "owns": [
             "design_tokens",
             "typography",
@@ -7368,8 +7367,13 @@
             },
             {
               "path": "generators",
-              "kind": "planned",
-              "role": "Geradores XAML/Swift/Compose; ainda vazio."
+              "kind": "generators",
+              "role": "Geradores XAML, Swift, Kotlin e CSS."
+            },
+            {
+              "path": "generated",
+              "kind": "generated",
+              "role": "Tokens CSS, fontes e artefatos nativos gerados."
             }
           ],
           "files": [],
@@ -7381,7 +7385,7 @@
     {
       "name": "talune-windows",
       "path": "talune-windows",
-      "role": "Arquivamento: engine WASAPI e app WinUI 3 em extração para talune-audio.",
+      "role": "Arquivamento: engine WASAPI em extração para talune-audio; app WinUI 3 substituído pelo talune-client.",
       "status": "migration",
       "language": "rust",
       "owner": "audio",
@@ -8123,8 +8127,8 @@
         {
           "name": "app",
           "path": "app",
-          "kind": "planned_app",
-          "role": "App C# WinUI 3.",
+          "kind": "archived_app",
+          "role": "App WinUI 3 em Rust sobre windows-reactor; arquivado.",
           "owns": [
             "windows_ui",
             "navigation",
@@ -8172,7 +8176,7 @@
     {
       "name": "talune-apple",
       "path": "talune-apple",
-      "role": "Arquivamento: CoreAudio e apps SwiftUI em extração para talune-audio.",
+      "role": "Arquivamento: CoreAudio em extração para talune-audio; apps SwiftUI substituídos pelo talune-client.",
       "status": "migration",
       "language": "rust+swift",
       "owner": "audio",
@@ -8642,123 +8646,33 @@
     {
       "name": "talune-android",
       "path": "talune-android",
-      "role": "Arquivamento: docs de Media3 e app Compose antigo em extração.",
+      "role": "Arquivamento: docs de Media3; o repositório não contém código de app.",
       "status": "migration",
-      "language": "rust+kotlin",
+      "language": "markdown",
       "owner": "client",
       "packages": [
         {
-          "name": "native",
-          "path": "native",
-          "kind": "planned_crate",
-          "role": "Adapter Rust e bindings Kotlin.",
+          "name": "docs",
+          "path": "docs",
+          "kind": "docs",
+          "role": "Documentação de Media3, TV, arquitetura e roteiro; sem código de app.",
           "owns": [
-            "ffi_bindings",
-            "playback_ticket"
+            "docs"
           ],
           "does_not_own": [
-            "compose",
-            "media3",
-            "ui"
-          ],
-          "status": "empty",
-          "files": [],
-          "function_count": 0
-        },
-        {
-          "name": "android/app",
-          "path": "android",
-          "kind": "planned_gradle_app",
-          "role": "Application module com flavors phone e tv.",
-          "owns": [
             "android_app",
-            "navigation",
-            "manifest",
-            "flavors"
-          ],
-          "does_not_own": [
-            "catalog_rules",
-            "auth_rules",
-            "decode"
-          ],
-          "status": "empty",
-          "files": [],
-          "function_count": 0
-        },
-        {
-          "name": "android/core",
-          "path": "android/core",
-          "kind": "planned_gradle_lib",
-          "role": "Cliente do contrato e modelos.",
-          "owns": [
-            "contract_client",
-            "models"
-          ],
-          "does_not_own": [
-            "audio_device"
-          ],
-          "status": "empty",
-          "files": [],
-          "function_count": 0
-        },
-        {
-          "name": "android/playback",
-          "path": "android/playback",
-          "kind": "planned_gradle_lib",
-          "role": "Media3, MediaSessionService e USB audio opcional.",
-          "owns": [
             "media3",
-            "media_session",
-            "notification",
-            "audio_focus",
-            "usb_audio"
+            "ui",
+            "native_code"
           ],
-          "does_not_own": [
-            "catalog_rules",
-            "auth_rules",
-            "drm_bypass"
-          ],
-          "status": "planned",
+          "status": "migration",
           "artifacts": [
             {
-              "path": "../../docs/specs/playback-service.md",
+              "path": "specs/playback-service.md",
               "kind": "spec",
               "role": "Serviço de playback Android com Media3 e USB audio opcional."
             }
           ],
-          "files": [],
-          "function_count": 0
-        },
-        {
-          "name": "android/design",
-          "path": "android/design",
-          "kind": "planned_gradle_lib",
-          "role": "Tema e componentes Compose gerados do design.",
-          "owns": [
-            "compose_theme",
-            "components"
-          ],
-          "does_not_own": [
-            "catalog",
-            "audio"
-          ],
-          "status": "empty",
-          "files": [],
-          "function_count": 0
-        },
-        {
-          "name": "android/feature-*",
-          "path": "android",
-          "kind": "planned_gradle_modules",
-          "role": "Home, busca, biblioteca, álbum e player.",
-          "owns": [
-            "feature_screens"
-          ],
-          "does_not_own": [
-            "business_rules",
-            "audio_device"
-          ],
-          "status": "empty",
           "files": [],
           "function_count": 0
         }
@@ -8893,19 +8807,6 @@
       "note": "Contrato de playbackinfo e BTS."
     },
     {
-      "capability": "old_aes",
-      "owner": "talune-core/crates/talune-api/src/decryption.rs",
-      "symbols": [
-        "derive_old_aes_key",
-        "decrypt_with_key"
-      ],
-      "not_in": [
-        "ui",
-        "app"
-      ],
-      "note": "Modo legado experimental; isolado."
-    },
-    {
       "capability": "decode_flac",
       "owner": "talune-core/crates/talune-playback/src/lib.rs",
       "symbols": [
@@ -9007,7 +8908,7 @@
         "talune-core",
         "talune-audio"
       ],
-      "note": "Svelte 5 no shell Tauri 2; o app WinUI 3 antigo fica em talune-windows/archive."
+      "note": "Svelte 5 no shell Tauri 2; o app WinUI 3 antigo fica em talune-windows/app."
     },
     {
       "capability": "apple_ui",
@@ -9021,7 +8922,7 @@
         "talune-core",
         "talune-audio"
       ],
-      "note": "Mesma UI Svelte 5; áudio e ciclo de vida Apple ficam em talune-audio/apple."
+      "note": "Mesma UI Svelte 5; CoreAudio fica em talune-audio/apple; ciclo de vida e AVAudioSession no cliente."
     },
     {
       "capability": "android_ui",
@@ -9186,7 +9087,7 @@
         },
         {
           "severity": "high",
-          "path": "talune-core/crates/talune-playback/src/player.rs",
+          "path": "talune-core/crates/talune-player/src/player.rs",
           "issue": "emenda de faixas AAC sem trim de priming/padding."
         },
         {
@@ -9307,7 +9208,7 @@
     {
       "severity": "high",
       "area": "aac",
-      "path": "talune-core/crates/talune-playback/src/player.rs",
+      "path": "talune-core/crates/talune-player/src/player.rs",
       "issue": "Gapless AAC sem trim de priming/padding.",
       "owner": "talune-core"
     },
@@ -9321,13 +9222,6 @@
     {
       "severity": "medium",
       "area": "contract",
-      "path": "talune-core/crates/taluned/src/main.rs",
-      "issue": "Daemon usa JSON literal e códigos de erro fora de talune-protocol.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "medium",
-      "area": "contract",
       "path": "talune-core/crates/talune-engine-dispatch",
       "issue": "Crate planejado; o despacho de referência em talune-windows/engine/src/main.rs usa JSON literal e não serve de molde.",
       "owner": "talune-core"
@@ -9335,16 +9229,9 @@
     {
       "severity": "medium",
       "area": "apple",
-      "path": "talune-apple/native/src/coreaudio.rs",
+      "path": "talune-audio/apple/apple-audio/src/coreaudio.rs",
       "issue": "CoreAudio movido, mas ainda não compila/validado em macOS real.",
-      "owner": "talune-apple"
-    },
-    {
-      "severity": "low",
-      "area": "design",
-      "path": "talune-design/generators",
-      "issue": "Geradores XAML/Swift/Compose ainda não existem.",
-      "owner": "talune-design"
+      "owner": "talune-audio"
     }
   ]
 }
