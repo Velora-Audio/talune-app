@@ -42,6 +42,7 @@ Não entram aqui:
 | `windows/secret/` | cofre DPAPI, `Secret` sem `Debug` e worker em thread dedicada |
 | `apple/apple-audio/` | `coreaudio.rs` e `format.rs` (negociação de formato físico) |
 | `docs/` | rota e status da migração |
+| `CHANGELOG.md` | release e mudanças por versão |
 
 `apple/` é um workspace Cargo separado. A raiz cobre os crates Windows.
 
@@ -90,7 +91,8 @@ causa do SDK e das crates `objc2`.
 8. Nenhum bypass de DRM.
 9. Nenhum comentário novo em código, salvo protocolo complexo e pedido
    explícito. Código se explica por nomes.
-10. Mudança de comportamento atualiza `docs/status.md` e `docs/route.md`.
+10. Mudança de comportamento atualiza `docs/status.md`, `docs/route.md` e
+    `CHANGELOG.md`.
 11. Commits atômicos e Conventional Commits.
 
 ## 6. Fluxo
@@ -99,7 +101,7 @@ causa do SDK e das crates `objc2`.
 2. Confirmar se a mudança toca API de SO. Se não, ela pertence a outro repo.
 3. Implementar em fatia pequena com teste.
 4. Rodar `cargo fmt`, `cargo clippy` e `cargo test` na árvore afetada.
-5. Atualizar status e rota.
+5. Atualizar status, rota e changelog.
 6. Commitar.
 
 ## 7. Condições de parada
@@ -130,11 +132,13 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 | --- | --- | --- | --- |
 | `main` | estável; só release e tag | `release/*` | tag |
 | `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `main` via release |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | PR para `develop` |
+| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` ou a branch que contém o trabalho documentado | PR para `develop` |
 | `release/x.y.z` | estabilização | `develop` | PR para `main` |
 | `hotfix/*` | correção urgente | `main` | PR para `main`, depois backmerge |
 
 - Nunca commit ou push direto em `main` ou `develop`.
-- Tag `vX.Y.Z` por repo, cobrindo as duas árvores Cargo.
+- Tag `vX.Y.Z` por repo, cobrindo as duas árvores Cargo, só com entrada
+  `[X.Y.Z]` no `CHANGELOG.md`.
+- Só o dono cria tag.
 - Nunca reescreva tag publicada.
 - Não use `--no-verify`.

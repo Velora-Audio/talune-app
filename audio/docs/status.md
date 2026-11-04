@@ -93,7 +93,8 @@ macOS e ainda não foi executado nesta máquina.
 3. Portar o adapter para o CoreAudio.
 4. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
 5. Adicionar CI com matriz Windows e macOS.
-6. Definir a primeira tag `vX.Y.Z` quando o sidecar voltar a tocar áudio.
+6. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
+   `CHANGELOG.md`, quando o sidecar voltar a tocar áudio.
 
 ## Regras de segurança
 
