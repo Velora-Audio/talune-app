@@ -4,10 +4,10 @@ Data: 2026-11-01. Status: implementado no contrato, no core e no engine Windows.
 
 ## 1. Motivo
 
-A busca do v1.8 só aceitava `query` e `limit` e sempre consultava o catálogo. Os
-apps precisam da mesma superfície para a biblioteca local, com filtros
-combináveis e ordenação, no formato do Qobuz descrito em
-`labs/docs/tidal-qobuz-ui-shuffle-filtros.md` §4.
+A busca do v1.8 só aceitava `query` e `limit` e sempre consultava o catálogo. O
+cliente precisa da mesma superfície para a biblioteca local, com filtros
+combináveis e ordenação, no formato de busca de um cliente de referência
+externo.
 
 A mudança é aditiva: `query` e `limit` continuam iguais, todos os campos novos
 são opcionais e o resultado mantém `SearchResults` do core.

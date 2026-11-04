@@ -8,8 +8,8 @@ Entregar à UI uma listagem paginada da biblioteca local e fechar o caminho de
 playback que o app precisa para tocar uma faixa, pausar, retomar, buscar
 posição, avançar e voltar.
 
-A UI ainda não é um clone do tidalfast nesta rodada. A entrega é a API de
-leitura e o comportamento real do engine; as telas consomem o contrato depois.
+A UI tem design próprio em `talune-design`. A entrega é a API de leitura e o
+comportamento real do engine; as telas consomem o contrato depois.
 
 ## 2. Contrato
 

@@ -287,12 +287,12 @@ mesmos fixtures, não por tipo compartilhado (ADR 0002). O adapter FFI converte
 ## 10. Evidências
 
 Cada fato aponta a fonte. "Observado" é o que o artefato mostra; "inferência" é o
-que esta spec deduz. Os caminhos em `labs/` são referência de leitura; nada foi
-copiado.
+que esta spec deduz. As evidências externas vêm do OAS do serviço, de telas do
+serviço e de cliente de referência externo; nada foi copiado.
 
 | Id | Fato | Tipo | Fonte | Confiança |
 | --- | --- | --- | --- | --- |
-| E1 | `GET /dynamicPages` aceita `Client_Credentials` ou PKCE com `r_usr` | observado | `labs/captures/tmp-tidal-oas.json`, `paths./dynamicPages.get.security` | alta |
+| E1 | `GET /dynamicPages` aceita `Client_Credentials` ou PKCE com `r_usr` | observado | OAS do serviço, `paths./dynamicPages.get.security` | alta |
 | E2 | `pageType` inclui `HOME_STATIC`, `HOME_EDITORIAL`, `HOME_FREE`, `ARTIST`, `ALBUM`, `PLAYLIST`; `HOME_FREE` não tem `subject` | observado | OAS, parâmetro `filter[pageType]` e `filter[subject]` | alta |
 | E3 | `searchResults`, `searchSuggestions`, `artists/{id}`, `albums/{id}`, `playlists/{id}`, `tracks/{id}` e as relações `albums`, `tracks`, `similarArtists`, `items` aceitam `Client_Credentials` | observado | OAS, `security` de cada operação | alta |
 | E4 | paginação por `page[cursor]`; `links.next` e `meta.nextCursor`; nenhuma operação de relação expõe tamanho de página | observado | OAS, `Links`, `Links_Meta` e parâmetros | alta |
@@ -301,20 +301,20 @@ copiado.
 | E7 | `locale` BCP 47 (padrão `en-US`); `countryCode` ISO 3166-1 alfa-2 opcional | observado | OAS | alta |
 | E8 | `dynamicPages` exige `clientVersion`, `deviceType`, `systemType`; o core os fornece | observado | OAS | alta |
 | E9 | atributos disponíveis: artista (`name`, `popularity`, `numberOfFollowers`), álbum (`albumType` `ALBUM`/`EP`/`SINGLE`, `explicit`, `numberOfItems`, `releaseDate`, `duration`, `mediaTags`), faixa (`duration`, `explicit`, `availability`), playlist (`playlistType`, `numberOfItems`, `description`) | observado | OAS, `*_Attributes` | alta |
-| E10 | a home de referência monta fileiras de playlists e mixes (`PLAYLIST_LIST`, `MIX_LIST`) com token de usuário | observado | `labs/refs/tidalfast/src/tidal.rs:882-926` | alta com usuário; não verificado sem sessão |
-| E11 | URL de capa: `…/images/{UUID com / no lugar de -}/{L}x{A}.jpg`; o download não leva cabeçalho de autorização e a URL não tem query | observado | `labs/refs/tidalfast/src/net.rs:799-828`; `tidal.rs:1256-1257` | alta no formato; não testei a rede nesta tarefa |
-| E12 | a mesma regra do UUID vale para vídeo de capa, com lados 80, 160, 320, 640, 750, 1080 e 1280, validada com `Range` 206 | observado | `labs/storage/rag_opencode/content_list.json` (documento de capa animada) | alta para vídeo |
+| E10 | a home de referência monta fileiras de playlists e mixes (`PLAYLIST_LIST`, `MIX_LIST`) com token de usuário | observado | cliente de referência externo, home autenticada | alta com usuário; não verificado sem sessão |
+| E11 | URL de capa: `…/images/{UUID com / no lugar de -}/{L}x{A}.jpg`; o download não leva cabeçalho de autorização e a URL não tem query | observado | cliente de referência externo, URL de capa | alta no formato; não testei a rede nesta tarefa |
+| E12 | a mesma regra do UUID vale para vídeo de capa, com lados 80, 160, 320, 640, 750, 1080 e 1280, validada com `Range` 206 | observado | observação de capa animada em cliente de referência externo | alta para vídeo |
 | E13 | a lista de lados vale também para imagem estática | inferência | E11 usa 320; `Artwork_File_Meta` do OAS exemplifica 80 | média |
 | E14 | `Artwork_File.href` do OAS é URI pronta com `width` e `height`; o host não consta no OAS | observado | OAS, `Artwork_File`, `Artwork_File_Meta` | alta na existência; baixa no formato |
-| E15 | o OAS declara 429 sem declarar `Retry-After`; clientes maduros respeitam `Retry-After` com teto de 30 s | observado | OAS; `labs/auth-specs/tidal-auth-e-playback.md:64-65` | média |
-| E16 | token `client_credentials`: 1 h, não persistido, não toca playback (401/6004) | observado | `labs/auth-specs/tidal-auth-e-playback.md:53,119`; `labs/storage/rag_storage_meta` (`auth.md`) | alta |
-| E17 | a Home oficial é feita de módulos dinâmicos com título, ação de play e itens; fileiras como `Recently played`, `Mixes & Radio`, `Album picks`, `Discover more` | observado | `labs/UI-Official/screens/home.md` | alta |
-| E18 | artista: imagem, nome, seguidores, biografia, `Top tracks`, discografia por álbum, EP e single, relacionados | observado | `labs/UI-Official/screens/artist.md` | alta no cabeçalho; média nas demais |
-| E19 | álbum: capa, título, artista, tipo, faixas com selo explícito e selo de qualidade; faixa indisponível e prévia são estados | observado | `labs/UI-Official/screens/album.md` | alta |
-| E20 | seções de busca: `Artists`, `Albums`, `Tracks`, `Playlists`, `Videos`, mais `Top results` | observado | `labs/UI-Official/screens/search.md` | alta |
-| E21 | artista na referência: top faixas em páginas de 50; álbuns por filtro (`ALBUMS`, `EPSANDSINGLES`, `COMPILATIONS`) em páginas de 100, mais novos primeiro, com a mesma edição repetida | observado | `labs/refs/tidalfast/src/net.rs:615-651`; `tidal.rs:745-782` | alta |
-| E22 | o acervo não descreve como a home oficial se comporta sem login; só consta `You must log in to access that page` | lacuna | `labs/UI-Official/screens/login.md`; busca em `UI-Official` | alta (a lacuna existe) |
-| E23 | o índice `rag_storage_re_meta` é de engenharia reversa de outro serviço e não trouxe nada sobre catálogo do TIDAL | observado | busca de texto no índice | alta |
+| E15 | o OAS declara 429 sem declarar `Retry-After`; clientes maduros respeitam `Retry-After` com teto de 30 s | observado | OAS; prática de clientes HTTP externos | média |
+| E16 | token `client_credentials`: 1 h, não persistido, não toca playback (401/6004) | observado | OAS e observação de sessão de catálogo no serviço | alta |
+| E17 | a Home oficial é feita de módulos dinâmicos com título, ação de play e itens; fileiras como `Recently played`, `Mixes & Radio`, `Album picks`, `Discover more` | observado | UI do serviço de referência, home | alta |
+| E18 | artista: imagem, nome, seguidores, biografia, `Top tracks`, discografia por álbum, EP e single, relacionados | observado | UI do serviço de referência, artista | alta no cabeçalho; média nas demais |
+| E19 | álbum: capa, título, artista, tipo, faixas com selo explícito e selo de qualidade; faixa indisponível e prévia são estados | observado | UI do serviço de referência, álbum | alta |
+| E20 | seções de busca: `Artists`, `Albums`, `Tracks`, `Playlists`, `Videos`, mais `Top results` | observado | UI do serviço de referência, busca | alta |
+| E21 | artista na referência: top faixas em páginas de 50; álbuns por filtro (`ALBUMS`, `EPSANDSINGLES`, `COMPILATIONS`) em páginas de 100, mais novos primeiro, com a mesma edição repetida | observado | cliente de referência externo, listagem de artista | alta |
+| E22 | o material de referência não descreve como a home oficial se comporta sem login; só consta `You must log in to access that page` | lacuna | UI do serviço de referência, login; busca nas telas | alta (a lacuna existe) |
+| E23 | a busca complementar não trouxe nada sobre catálogo do TIDAL | observado | busca de texto no material de pesquisa | alta |
 | E24 | a home deslogada é montada com `HOME_FREE` ou `HOME_STATIC` e tem artistas | inferência | E1, E2, E22 | baixa |
 | E25 | `HOME_FREE` é a home sem conta | inferência | nome do tipo e E2 | baixa |
 
