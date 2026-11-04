@@ -9,11 +9,14 @@ código vence: corrija o documento antes de continuar.
 
 - Onda 2A concluída: repositório criado e áudio nativo migrado de
   `talune-windows/engine` e `talune-apple/native`.
-- O transporte do engine ainda não existe aqui nem no core. Ele vai para
-  `talune-core/crates/talune-engine-pipe` na Onda 2B.
-- O binário `taluned-win` ainda não foi remontado. As peças de SO estão neste
-  repo; o loop do daemon, o framing e o despacho de domínio continuam na fonte
-  arquivada.
+- Onda 2B concluída no `talune-core`: `talune-engine-pipe` fala o lado cliente
+  do protocolo de sessão.
+- Onda 2C concluída: o sidecar responde `Hello`, `session.open`,
+  `session.subscribe`, `session.resync`, `session.close` e `session.shutdown`.
+- O binário `taluned-win` ainda não foi remontado. As peças de SO e o servidor
+  de sessão estão neste repo. O composition root fica no `talune-client`; o
+  despacho de domínio fica em `talune-core/crates/talune-engine-dispatch` e é
+  injetado por ele. Os dois papéis continuam na fonte arquivada.
 - Nenhuma UI, catálogo, auth, fila ou decode existe neste repositório.
 
 ## 2. Implementado
@@ -23,20 +26,28 @@ código vence: corrija o documento antes de continuar.
 | Porta de saída (`Output`, `OutputFactory`, `PcmFormat`, `DeviceInfo`, `Fallback`) | `interface/src/lib.rs` | feito; tipos locais, sem contrato |
 | WASAPI shared/exclusive, dispositivo por id, bit-perfect, retry de formato | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
 | SID do usuário, DACL e primeira instância do named pipe | `windows/sidecar/src/pipe.rs` | migrado de `talune-windows/engine/src/pipe.rs` |
+| Negociação, snapshot, `seq`, assinatura e encerramento da sessão do pipe | `windows/sidecar/src/session/` | feito; servidor sem domínio |
 | DPAPI, escrita atômica e nomes de conta seguros | `windows/secret/src/store.rs` | migrado de `talune-windows/engine/src/secret.rs` |
 | Segredo sem `Debug`, erro opaco e worker em thread dedicada | `windows/secret/src/store.rs` | endurecido na migração |
 | CoreAudio shared/hog, listener de device e bit-perfect | `apple/apple-audio/src/coreaudio.rs` | migrado de `talune-apple/native/src/coreaudio.rs` |
 | Negociação de formato físico | `apple/apple-audio/src/format.rs` | migrado de `talune-apple/native/src/format.rs` |
 
-Testes migrados: WASAPI (1), pipe (3), DPAPI e segredo (5), CoreAudio (7) e
-porta de saída (2).
+Testes migrados no workspace Windows: WASAPI (1), pipe (3), DPAPI e segredo
+(5) e porta de saída (2). O servidor de sessão do pipe acrescenta 27 testes,
+todos em `windows/sidecar/src/session/`; o workspace Windows totaliza 38. No
+workspace Apple, a negociação de formato tem 7 testes, que rodam em Windows, e
+o CoreAudio tem 6, que exigem macOS.
 
 ## 3. Não implementado
 
 Não afirmar que existe:
 
 - binário `taluned-win` remontado;
-- cliente do named pipe, framing, handshake, supervisão ou reconexão;
+- loop de aceitação do pipe no composition root do `talune-client` e despacho
+  de `status`, `queue.get` e demais métodos de domínio em
+  `talune-core/crates/talune-engine-dispatch`;
+- cliente do named pipe, framing do cliente, handshake do cliente, supervisão ou
+  reconexão, que vivem em `talune-core/crates/talune-engine-pipe`;
 - adapter entre `interface` e `talune-player`;
 - cofre Keychain no Apple;
 - CI, release, tag ou empacotamento;
@@ -52,7 +63,7 @@ Não afirmar que existe:
 | `talune-apple/native/src/coreaudio.rs` | `apple/apple-audio/src/coreaudio.rs` | 593 |
 | `talune-apple/native/src/format.rs` | `apple/apple-audio/src/format.rs` | 118 |
 
-Ficaram na fonte, de propósito:
+Ficaram na fonte arquivada, de propósito:
 
 | Caminho | Motivo |
 | --- | --- |
@@ -63,12 +74,19 @@ Ficaram na fonte, de propósito:
 | `talune-windows/ipc/src/lib.rs` | SID e nome do pipe pelo lado do cliente |
 | `talune-apple/native/src/lib.rs` | monta `talune_player::Player` |
 
+O código veio de `talune-windows` e `talune-apple`, hoje arquivados. A tabela
+acima é a referência escrita para o `diff -r` de conferência e para a validação
+do CoreAudio em macOS, que ainda não rodou.
+
 ## 5. Próximos passos
 
-1. Onda 2B: criar `talune-engine-pipe` no core com framing, handshake,
-   supervisão e cliente do pipe.
-2. Remontar o sidecar Windows sobre `talune-audio-sidecar` e
-   `talune-audio-secret`, com o despacho de domínio no lugar próprio.
+1. Montar o composition root `taluned-win` no `talune-client` sobre
+   `talune-audio-sidecar` e `talune-audio-secret`; ele cria o pipe, aceita a
+   conexão e chama `session::serve`.
+2. Injetar o despacho de `talune-core/crates/talune-engine-dispatch` no
+   composition root do `talune-client`. O servidor de sessão deste repo não
+   interpreta domínio: recebe o snapshot pela porta local `SnapshotSource`,
+   implementada pelo consumidor.
 3. Escrever o adapter `talune-player::Output` sobre `talune-audio-interface` no
    consumidor.
 4. Portar o mesmo adapter para `talune-audio-apple`.
@@ -81,15 +99,24 @@ Windows, na raiz:
 
 ```powershell
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
+cargo check --target aarch64-apple-darwin
+cargo check --target aarch64-apple-ios
+cargo check --target aarch64-linux-android
 ```
+
+`cargo build --release` é obrigatório. `--all-targets` e `cargo test` trazem as
+dev-dependencies, unificam features e escondem feature faltante no crate
+publicado. O build de release só compila dependência normal.
 
 Apple, em macOS:
 
 ```bash
 cd apple
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
@@ -97,7 +124,16 @@ cargo test
 ## 7. Invariantes
 
 - Áudio não conhece contrato, core, UI nem domínio.
-- Transporte não entra neste repo.
+- Cliente de transporte não entra neste repo. O servidor do pipe entra; o
+  cliente, framing do cliente, timeout, reconexão e supervisão ficam no core.
+- O servidor de sessão não interpreta `state` nem métodos de domínio; só
+  serializa, numera e filtra. A porta local `SnapshotSource` é implementada
+  pelo consumidor.
+- O despacho de domínio não mora aqui. Ele fica em
+  `talune-core/crates/talune-engine-dispatch`, é portátil e é injetado pelo
+  composition root do `talune-client`.
+- Snapshot e `seq` são estáveis por conexão; nenhum evento incremental atravessa
+  a montagem do snapshot.
 - Segredo não tem `Debug`, não aparece em log e só é tocado na thread dedicada.
 - Bit-perfect = formato negociado == formato decodificado.
 - Fallback shared é sempre declarado.

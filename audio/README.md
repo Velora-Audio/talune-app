@@ -3,8 +3,8 @@
 > Repositório privado: https://github.com/Velora-Audio/talune-audio
 
 Áudio nativo do Talune. Contém só o que toca API de sistema operacional: saída
-WASAPI, servidor de named pipe, cofre DPAPI e saída CoreAudio. Não contém
-domínio, transporte, contrato nem UI.
+WASAPI, servidor de named pipe com a sessão do engine, cofre DPAPI e saída
+CoreAudio. Não contém domínio, cliente de transporte, contrato nem UI.
 
 ## Escopo
 
@@ -12,18 +12,19 @@ domínio, transporte, contrato nem UI.
 | --- | --- |
 | Windows | WASAPI shared/exclusive, seleção de dispositivo, bit-perfect |
 | Windows | Named pipe por SID do usuário, com DACL e primeira instância exclusiva |
+| Windows | Servidor de sessão do pipe: `Hello`, snapshot, `seq`, assinatura e encerramento |
 | Windows | DPAPI, escrita atômica do cofre e worker dedicado |
 | Apple | CoreAudio shared/hog, negociação de formato físico e bit-perfect |
 
 Fora do escopo: catálogo, auth, biblioteca, fila, decode, normalização de
 `trackResult`/`lyricsResult`, UI, janela, empacotamento, cliente do named pipe,
-framing, handshake e supervisão de processo.
+supervisão de processo e o conteúdo do snapshot.
 
 ## Crates
 
 ```
 interface/          portas de saída e tipos de áudio
-windows/sidecar/    saída WASAPI e primitivas do named pipe
+windows/sidecar/    saída WASAPI, primitivas do named pipe e servidor de sessão
 windows/secret/     cofre DPAPI, segredo e worker dedicado
 apple/apple-audio/  saída CoreAudio
 ```
@@ -37,8 +38,11 @@ depende do SDK da Apple.
 - Nenhum crate conhece `talune-protocol` nem `talune-core`.
 - `interface/` define a porta local de saída. O adapter para o core mora no
   consumidor, não aqui.
-- O transporte do engine não entra aqui: cliente de pipe, framing, handshake,
-  timeout, reconexão e supervisão ficam em `talune-core`.
+- O cliente do engine não entra aqui: cliente de pipe, timeout, reconexão e
+  supervisão ficam em `talune-core`. O sidecar só cria o pipe e responde o
+  protocolo de sessão.
+- O servidor de sessão não produz estado de domínio: recebe o snapshot pela
+  porta local `SnapshotSource`.
 - O código de áudio não decide catálogo, auth, fila nem decode.
 - Segredo não implementa `Debug`, erro de cofre é opaco e o acesso ao
   armazenamento acontece em thread dedicada.
@@ -49,15 +53,24 @@ Windows, na raiz:
 
 ```powershell
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
+cargo check --target aarch64-apple-darwin
+cargo check --target aarch64-apple-ios
+cargo check --target aarch64-linux-android
 ```
+
+`cargo build --release` compila só as dependências normais. `--all-targets` e
+`cargo test` compilam as dev-dependencies, unificam features e escondem feature
+faltante no crate publicado.
 
 Apple, em macOS:
 
 ```bash
 cd apple
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```

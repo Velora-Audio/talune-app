@@ -1,7 +1,10 @@
 # Status
 
-Data: 2026-11-04. Fase: Onda 2A concluída; áudio nativo migrado, transporte
-pendente na Onda 2B.
+Data: 2026-11-04. Fase: Onda 2A concluída e Onda 2C concluída; áudio nativo
+migrado e lado servidor da sessão do pipe implementado. O daemon ainda não foi
+remontado. O produto tem um cliente só, Svelte 5 sobre Tauri 2, nos cinco
+alvos; este repo entrega o áudio nativo que ele consome, e o composition root
+fica no `talune-client`.
 
 ## Feito
 
@@ -10,12 +13,27 @@ pendente na Onda 2B.
   `Fallback`, `FallbackReason`, `OutputError`, `Output` e `OutputFactory`.
 - `talune-audio-sidecar` com WASAPI shared/exclusive, seleção de dispositivo,
   bit-perfect, SID do usuário, DACL e criação do named pipe.
+- `talune-audio-sidecar::session` com negociação de capacidades por família e
+  versão, `Hello` do servidor, `session.open`, `session.subscribe`,
+  `session.resync`, `session.close`, `session.shutdown` e `ping`; snapshot
+  completo na resposta de abertura, `seq` contínuo e barreira entre snapshot e
+  evento incremental.
 - `talune-audio-secret` com DPAPI, escrita atômica, `Secret` sem `Debug`,
   `SecretError` opaco e `SecretVault` em thread dedicada.
 - `talune-audio-apple` com CoreAudio shared/hog, listener de device,
   negociação de formato físico e bit-perfect.
-- 18 testes: 11 no workspace Windows e 7 no workspace Apple (os 7 do Apple rodam
-  em Windows porque cobrem só `format.rs`).
+- 45 testes executados: 38 no workspace Windows e 7 no workspace Apple (os 7
+  do Apple rodam em Windows porque cobrem só `format.rs`). Os 6 de
+  `coreaudio.rs` exigem macOS e não entram nessa contagem.
+- `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
+  `cargo test` e `cargo build --release` entrou no gate.
+
+## Procedência
+
+O código migrou de `talune-windows/engine` e `talune-apple/native`, hoje
+arquivados. A tabela de migração de `docs/route.md` registra cada arquivo de
+origem. Essa referência serve ao `diff -r` de conferência e à validação do
+CoreAudio em macOS, que ainda não rodou.
 
 ## Gate
 
@@ -23,14 +41,25 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 
 ```text
 cargo fmt --all --check                    ok
+cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
-cargo test                                 ok, 11 testes
+cargo test                                 ok, 38 testes
+cargo check --target aarch64-apple-darwin  ok
+cargo check --target aarch64-apple-ios     ok
+cargo check --target aarch64-linux-android ok
+cargo check --target x86_64-apple-darwin   não verificado, std do alvo ausente
 ```
+
+`cargo build --release` entrou no gate porque o gate antigo passava com o crate
+quebrado: `--all-targets` e `cargo test` compilam as dev-dependencies, que
+unificam `tokio/macros` e escondem a feature faltante no crate publicado. O
+build de release compila só dependência normal, como um consumidor.
 
 No workspace `apple/`:
 
 ```text
 cargo fmt --all --check                    ok
+cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
 cargo test                                 ok, 7 testes
 ```
@@ -40,10 +69,15 @@ macOS e ainda não foi executado nesta máquina.
 
 ## Bloqueios
 
-- **Transporte**: cliente do pipe, framing, handshake, timeout, reconexão e
-  supervisão continuam em `talune-windows` até a Onda 2B.
-- **Sidecar**: não existe binário `taluned-win` neste repo. O loop do daemon e o
-  despacho de domínio dependem do transporte e do núcleo.
+- **Daemon**: não existe binário `taluned-win` neste repo nem no
+  `talune-client` ainda. O composition root, que mora no `talune-client`, vai
+  criar o pipe, aceitar a conexão, chamar `session::serve` e injetar o despacho
+  de domínio.
+- **Domínio no pipe**: o servidor de sessão responde `unsupported_method` para
+  métodos fora de `ping` e `session.*`. É comportamento deliberado: o servidor
+  não interpreta domínio e o cliente depende dessa degradação. `status`,
+  `queue.get` e os demais métodos ficam a cargo do composition root, sobre
+  `talune-engine-dispatch`, fora deste repo.
 - **Adapter**: `talune-player::Output` ainda não envolve
   `talune-audio-interface`; sem ele, o player não usa esta saída.
 - **Apple**: CoreAudio não foi compilado em macOS após a migração de imports.
@@ -53,13 +87,15 @@ macOS e ainda não foi executado nesta máquina.
 
 ## Pendências
 
-1. Criar `talune-engine-pipe` no `talune-core` e remover o transporte da fonte.
-2. Remontar o sidecar Windows com o despacho de domínio no repo correto.
-3. Implementar o adapter de `Output`/`OutputFactory` para o player.
-4. Portar o adapter para o CoreAudio.
-5. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
-6. Adicionar CI com matriz Windows e macOS.
-7. Definir a primeira tag `vX.Y.Z` quando o sidecar voltar a tocar áudio.
+1. Escrever o composition root `taluned-win` no `talune-client` sobre
+   `create_pipe` e `session::serve`; ele injeta o despacho de
+   `talune-engine-dispatch`.
+2. Implementar o adapter de `Output`/`OutputFactory` para o player.
+3. Portar o adapter para o CoreAudio.
+4. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
+5. Adicionar CI com matriz Windows e macOS.
+6. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
+   `CHANGELOG.md`, quando o sidecar voltar a tocar áudio.
 
 ## Regras de segurança
 

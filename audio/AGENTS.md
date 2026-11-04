@@ -5,7 +5,8 @@ Instruções para agentes de IA e humanos neste repositório. Leia
 
 ## 1. Papel deste repo
 
-Este repositório contém o áudio nativo do Talune. Ele só recebe código que toca
+O cliente do produto é um só: Svelte 5 sobre Tauri 2, nos cinco alvos. Este
+repositório contém o áudio nativo que ele consome. Ele só recebe código que toca
 API de sistema operacional: sidecar WASAPI, servidor de named pipe, DPAPI,
 armazenamento de segredo e CoreAudio.
 
@@ -16,8 +17,8 @@ Não entram aqui:
 
 - catálogo, auth, biblioteca, fila e decode;
 - normalização de dados do engine, incluindo `trackResult` e `lyricsResult`;
-- cliente do named pipe, framing, handshake, timeout, reconexão e supervisão de
-  processo, que vivem em `talune-core/crates/talune-engine-pipe`;
+- cliente do named pipe, timeout, reconexão e supervisão de processo, que vivem
+  em `talune-core/crates/talune-engine-pipe`; o servidor do pipe fica aqui;
 - UI, janela, permissão de app e empacotamento;
 - contrato e tipos do protocolo.
 
@@ -25,7 +26,7 @@ Não entram aqui:
 
 - Este repo não depende de `talune-protocol` nem de `talune-core`.
 - `interface/` define as portas locais de áudio. O adapter entre essas portas e
-  o contrato do core mora no consumidor.
+  o contrato do core mora no composition root do `talune-client`.
 - Windows: `windows-rs` é o binding canônico de Win32, COM e WinRT. Toolchain
   MSVC. Sem C#, sem .NET.
 - Apple: CoreAudio em crate próprio. O crate `apple` não exige Windows e o crate
@@ -37,10 +38,11 @@ Não entram aqui:
 | Caminho | Conteúdo |
 | --- | --- |
 | `interface/` | `PcmFormat`, `DeviceInfo`, `Output`, `OutputFactory`, `OutputError` e `Fallback` |
-| `windows/sidecar/` | `win.rs` (WASAPI) e `pipe.rs` (SID, DACL e criação do named pipe) |
+| `windows/sidecar/` | `win.rs` (WASAPI), `pipe.rs` (SID, DACL e criação do named pipe) e `session/` (servidor de sessão) |
 | `windows/secret/` | cofre DPAPI, `Secret` sem `Debug` e worker em thread dedicada |
 | `apple/apple-audio/` | `coreaudio.rs` e `format.rs` (negociação de formato físico) |
 | `docs/` | rota e status da migração |
+| `CHANGELOG.md` | release e mudanças por versão |
 
 `apple/` é um workspace Cargo separado. A raiz cobre os crates Windows.
 
@@ -50,15 +52,26 @@ Windows, na raiz:
 
 ```powershell
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
+cargo check --target aarch64-apple-darwin
+cargo check --target aarch64-apple-ios
+cargo check --target aarch64-linux-android
 ```
+
+`cargo build --release` é obrigatório. `--all-targets` e `cargo test` compilam
+as dev-dependencies, que unificam as features das dependências normais e
+escondem feature faltante no crate publicado. O build de release compila só as
+dependências normais, como faz um consumidor. Foi assim que `tokio/macros`
+faltou e o gate antigo passou.
 
 Apple, em macOS:
 
 ```bash
 cd apple
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
@@ -78,7 +91,8 @@ causa do SDK e das crates `objc2`.
 8. Nenhum bypass de DRM.
 9. Nenhum comentário novo em código, salvo protocolo complexo e pedido
    explícito. Código se explica por nomes.
-10. Mudança de comportamento atualiza `docs/status.md` e `docs/route.md`.
+10. Mudança de comportamento atualiza `docs/status.md`, `docs/route.md` e
+    `CHANGELOG.md`.
 11. Commits atômicos e Conventional Commits.
 
 ## 6. Fluxo
@@ -87,7 +101,7 @@ causa do SDK e das crates `objc2`.
 2. Confirmar se a mudança toca API de SO. Se não, ela pertence a outro repo.
 3. Implementar em fatia pequena com teste.
 4. Rodar `cargo fmt`, `cargo clippy` e `cargo test` na árvore afetada.
-5. Atualizar status e rota.
+5. Atualizar status, rota e changelog.
 6. Commitar.
 
 ## 7. Condições de parada
@@ -118,11 +132,13 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 | --- | --- | --- | --- |
 | `main` | estável; só release e tag | `release/*` | tag |
 | `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `main` via release |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | PR para `develop` |
+| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` ou a branch que contém o trabalho documentado | PR para `develop` |
 | `release/x.y.z` | estabilização | `develop` | PR para `main` |
 | `hotfix/*` | correção urgente | `main` | PR para `main`, depois backmerge |
 
 - Nunca commit ou push direto em `main` ou `develop`.
-- Tag `vX.Y.Z` por repo, cobrindo as duas árvores Cargo.
+- Tag `vX.Y.Z` por repo, cobrindo as duas árvores Cargo, só com entrada
+  `[X.Y.Z]` no `CHANGELOG.md`.
+- Só o dono cria tag.
 - Nunca reescreva tag publicada.
 - Não use `--no-verify`.
