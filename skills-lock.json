@@ -7,18 +7,6 @@
       "skillPath": "skills/api-and-interface-design/SKILL.md",
       "computedHash": "8bdbf1fca81bef9258d7e0d9726f933f25677ec8537792e084a3fb7c54acf2ba"
     },
-    "ci-cd-and-automation": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/ci-cd-and-automation/SKILL.md",
-      "computedHash": "578b098a7d2352ccdac8b8abdc40eb6803538e81cf8382f138da6188a655087c"
-    },
-    "ci-cd-best-practices": {
-      "source": "Mindrally/skills",
-      "sourceType": "github",
-      "skillPath": "ci-cd-best-practices/SKILL.md",
-      "computedHash": "523731e762a6c6573bfe9c7183ca0ba6bd321ff4aab3dd8b56103689e69a61e0"
-    },
     "clean-architecture": {
       "source": "Mindrally/skills",
       "sourceType": "github",
@@ -37,23 +25,11 @@
       "skillPath": "skills/code-review-and-quality/SKILL.md",
       "computedHash": "0667c7af98996c0bec4fb0eb444680bdbf1da1d6a3cfdf5dbe8cbd350d9d2752"
     },
-    "code-simplification": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/code-simplification/SKILL.md",
-      "computedHash": "7973e746e8e2ea5004d520da970c15a106824b8d6be1bcff48908aec021f3677"
-    },
     "constraint-driven-development": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/constraint-driven-development/SKILL.md",
       "computedHash": "7cdf20ff7d27eb3103b206033a1d87af7afe4a648162f09cd382fc8e3cb9a42b"
-    },
-    "context-engineering": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/context-engineering/SKILL.md",
-      "computedHash": "807434a4b178635a5539a1da241815ba7228f00b71f8e3ccd529472ce3bcaf80"
     },
     "debugging-and-error-recovery": {
       "source": "addyosmani/agent-skills",
@@ -91,29 +67,11 @@
       "skillPath": "skills/git-workflow-and-versioning/SKILL.md",
       "computedHash": "e8e0d1cc98c0a6b81d2979442ae92addae32cd5194fb5c4eac4ac5228b408770"
     },
-    "github-actions-efficiency": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
-      "skillPath": "skills/github-actions-efficiency/SKILL.md",
-      "computedHash": "92628da7f3eb2ae5625168f31587712a3cd77ac9ba5a23ffc24e86fd12c4408c"
-    },
-    "idea-refine": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/idea-refine/SKILL.md",
-      "computedHash": "77739c4f6a29c0fad465a30bab9e862445a3f1b0f92808ffcd541fa02ed0637b"
-    },
     "incremental-implementation": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/incremental-implementation/SKILL.md",
       "computedHash": "bb1198705f46dc9ff75fb5685a7a872de5924d743b44eb202135f5046750ab7e"
-    },
-    "interview-me": {
-      "source": "addyosmani/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/interview-me/SKILL.md",
-      "computedHash": "4229002dd862e6e037c8a01c3e31d9af097465c58b2c3611912edb2af005f303"
     },
     "kotlin-development": {
       "source": "Mindrally/skills",
@@ -140,7 +98,7 @@
       "computedHash": "0dc14a1402cdabd376f2d81d2225fcb4a18ee63d58b945ff83affeb024285b8f"
     },
     "rust": {
-      "source": "Mindrally/skills",
+      "source": "mindrally/skills",
       "sourceType": "github",
       "skillPath": "rust/SKILL.md",
       "computedHash": "780eb2f940cd2e7b7de6e89b8540fa1cfd9eee710577d4044f58121ba878ebd0"
@@ -169,6 +127,12 @@
       "skillPath": "skills/spec-driven-development/SKILL.md",
       "computedHash": "90a53ee823e49fd1518a01e6cf64968d4848bce3fc0b0115b1c19b7e5a87a5ca"
     },
+    "svelte": {
+      "source": "mindrally/skills",
+      "sourceType": "github",
+      "skillPath": "svelte/SKILL.md",
+      "computedHash": "617ba8b4d9d21d182c0e9da53303e4af3e76fdee9339eb5669796f9a05aba99f"
+    },
     "swift": {
       "source": "Mindrally/skills",
       "sourceType": "github",
@@ -180,6 +144,12 @@
       "sourceType": "github",
       "skillPath": "swiftui-development/SKILL.md",
       "computedHash": "b45cd64a808e4bd56bac2d09f2137e79a67ddbe42691e016a0e65ce5154690fd"
+    },
+    "tauri-development": {
+      "source": "mindrally/skills",
+      "sourceType": "github",
+      "skillPath": "tauri-development/SKILL.md",
+      "computedHash": "cc782575c81895cec3e51be4a1f7f3ef8e6b9906a5e7f3a8db80ec8c9004a254"
     },
     "test-driven-development": {
       "source": "addyosmani/agent-skills",

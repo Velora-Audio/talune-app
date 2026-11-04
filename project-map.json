@@ -4196,6 +4196,201 @@
       "function_count": 424
     },
     {
+      "name": "talune-platform",
+      "path": "talune-platform",
+      "role": "Engine de plataforma: cliente do engine, supervisor, sidecar WASAPI, DPAPI, CoreAudio e docs Android.",
+      "status": "planned",
+      "language": "rust",
+      "owner": "platform",
+      "packages": [
+        {
+          "name": "talune-engine-client",
+          "path": "crates/talune-engine-client",
+          "kind": "crate",
+          "role": "Cliente tipado do named pipe: framing JSON Lines, handshake, timeout e reconexão.",
+          "owns": [
+            "engine_client",
+            "pipe_framing",
+            "handshake",
+            "reconnect"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog",
+            "auth_rules"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "supervisor",
+          "path": "windows/supervisor",
+          "kind": "crate",
+          "role": "Ciclo de vida do sidecar: spawn, lock de instância, kill no exit e TALUNE_NO_SPAWN.",
+          "owns": [
+            "engine_lifecycle",
+            "instance_lock",
+            "orphan_cleanup"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog",
+            "auth_rules"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "sidecar",
+          "path": "windows/sidecar",
+          "kind": "crate",
+          "role": "Binário taluned-win com WASAPI, controller e servidor do named pipe.",
+          "owns": [
+            "wasapi_device",
+            "exclusive_mode",
+            "bit_perfect",
+            "player_controller",
+            "ipc_server"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog_rules",
+            "auth_rules"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "secret",
+          "path": "windows/secret",
+          "kind": "crate",
+          "role": "DPAPI no sidecar e store atômico de tokens.",
+          "owns": [
+            "dpapi",
+            "token_store"
+          ],
+          "does_not_own": [
+            "ui",
+            "webview"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "apple-audio",
+          "path": "apple/apple-audio",
+          "kind": "crate",
+          "role": "CoreAudio com hog mode e saída para o shell Apple.",
+          "owns": [
+            "coreaudio_device",
+            "hog_mode",
+            "audio_format"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog",
+            "auth_rules"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "android-docs",
+          "path": "android",
+          "kind": "docs",
+          "role": "Plano de Media3, MediaSession e foreground service.",
+          "owns": [
+            "android_audio_spec"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 0
+    },
+    {
+      "name": "talune-client",
+      "path": "talune-client",
+      "role": "Cliente Svelte 5 + Tauri 2 para Windows, macOS, Android, iOS e Android TV.",
+      "status": "planned",
+      "language": "typescript+rust",
+      "owner": "client",
+      "packages": [
+        {
+          "name": "src",
+          "path": "src",
+          "kind": "svelte_app",
+          "role": "UI Svelte 5 com runes, rotas, stores e componentes.",
+          "owns": [
+            "client_ui",
+            "routes",
+            "state_stores",
+            "i18n"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth_rules",
+            "decode",
+            "audio_device",
+            "token"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "src-tauri",
+          "path": "src-tauri",
+          "kind": "crate",
+          "role": "Shell Tauri 2: comandos, eventos, state, capabilities e CSP.",
+          "owns": [
+            "tauri_commands",
+            "tauri_events",
+            "capabilities",
+            "csp",
+            "window_lifecycle"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth_rules",
+            "decode",
+            "pipe_client"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "packaging",
+          "path": "packaging",
+          "kind": "assets",
+          "role": "NSIS/MSI, dmg, assinatura, notarização e updater.",
+          "owns": [
+            "packaging",
+            "signing",
+            "updater"
+          ],
+          "does_not_own": [
+            "runtime_code"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 0
+    },
+    {
       "name": "talune-protocol",
       "path": "talune-protocol",
       "role": "Contrato versionado entre core e apps. Sem regra de negócio, áudio ou UI.",

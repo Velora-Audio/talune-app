@@ -1,6 +1,6 @@
-# Metas do backend
+# Metas
 
-Objetivo: backend multiplataforma correto, auditável e mais forte que as
+Objetivo: cliente multiplataforma correto, auditável e mais forte que as
 referências externas. Não basta tocar áudio: precisa ser honesto, seguro,
 testável e previsível em Windows, macOS, iOS, Android e TV.
 
@@ -14,18 +14,46 @@ Este arquivo é a fila de trabalho. O mapa de donos e funções está em
 | --- | --- | --- |
 | Contrato | `talune-protocol` | regra de negócio, áudio, UI |
 | Core | `talune-core` | UI, janela, device, ciclo de vida de app |
-| Engine Windows | `talune-windows/engine` | catálogo, auth, UI |
-| Apple | `talune-apple/native` + apps | catálogo, auth, regra de biblioteca |
-| Android/TV | `talune-android/playback` + apps | catálogo, auth, UI no core |
+| Plataforma | `talune-platform` | catálogo, auth, UI, regra de biblioteca |
+| Shell | `talune-client/src-tauri` | catálogo, auth, fila, decode, regra de negócio |
+| UI | `talune-client/src` | token, URL assinada, decode, device, segredo |
 | Design | `talune-design` | código de produto |
-| Cliente | app da plataforma | token, URL assinada, decode, device |
 
 Regra: se precisa de device, driver, janela, permissão de sistema ou ciclo de
-vida, não é core.
+vida, não é core. Se precisa de token ou URL assinada, não é UI.
 
-## 2. Metas por fase
+`talune-windows`, `talune-apple` e `talune-android` ficam arquivados depois da
+extração. Não recebem feature nem correção nova.
 
-### Fase 0 — Limpeza e verdade
+## 2. Programa Talune Client 0.1 — fases 0 a 7
+
+Stack: Svelte 5 com runes, Vite SPA e Tauri 2. Cinco alvos no 0.1: Windows 11,
+macOS 13+, Android, iOS 16.4+ e Android TV.
+
+| Fase | Entrega | Gate | Rollback |
+| --- | --- | --- | --- |
+| **0 — Verdade** | ADR Tauri/Svelte revogando os ADR 0004/0006; `AGENTS.md`, `GOALS.md` e `project-map.json` atualizados; baseline `fmt/clippy/test`; censo do app antigo | ADRs aceitos, mapa com `talune-client` e `talune-platform`, baseline verde | reverter docs |
+| **1 — Plataforma** | `talune-platform`: `engine-client`, `supervisor`, `sidecar`, `secret`, `apple-audio`; extração move-only; `FakeDaemon` e fixtures 1.12 | testes idênticos antes/depois; pipe/DACL/DPAPI round-trip; áudio 10 min | tag pré-movimento; `app/` intacto |
+| **2 — Design** | `gen_css.py`, `tokens.css`, `fonts.css`, correções de a11y, congelamento dos geradores nativos, contrato web | CSS determinístico; contrastes no alvo; fontes commitadas | geradores antigos preservados |
+| **3 — Shell** | Scaffold Tauri 2 + Svelte 5, capabilities, CSP, comandos com backend fake, tokens e i18n | `tauri dev` offline; zero segredo no WebView; CSP sem wildcard | nada em produção |
+| **4 — Fatias** | auth, home, busca, biblioteca, detalhe, fila/playback e settings; paridade pelo `port-contract` | checklist por tela e matriz de áudio | feature flag por rota |
+| **5 — Atmosfera e SO** | Mica/glass, accent do sistema, title bar, tray, single-instance, global shortcuts e media keys | fallback sem Mica; contraste preservado | `--tl-atmosphere: none` |
+| **6 — Empacotamento** | NSIS/MSI, `.dmg` assinado, notarização, updater com chave, migração de `settings.json`, piloto | instalar, desinstalar, atualizar e rollback testados | app antigo com app id separado por 1 release |
+| **7 — Mobile/TV** | Android Media3 + MediaSession; iOS background + Now Playing; leanback/D-pad | toca em background; foco navegável | alvo sai do 0.1 por decisão explícita |
+
+Ordem dentro do 0.1: Windows, macOS, Android, iOS e Android TV. Windows
+primeiro porque é o único alvo com áudio testável hoje; TV por último porque
+depende da UI estabilizada.
+
+Spikes bloqueantes: S1 (MSVC), S2 (WebView2), S3 (sidecar em `Program Files`),
+S4 (IPC sob carga), S5 (CoreAudio com WebView ocupado), S6 (lista de 5 mil
+itens), S7 (zero token no WebView), S8 (D-pad), S9 (Media3 em background) e S10
+(`AVAudioSession` + Now Playing). Falha em S1 bloqueia o build Windows; falha em
+S8, S9 ou S10 tira o alvo do 0.1 por decisão explícita.
+
+## 3. Fila de estabilização do backend
+
+### B0 — Limpeza e verdade
 
 - Remover `win.rs`, `player.rs`, `mac.rs` e `taluned` do Git do core.
 - Corrigir BOM e mojibake em `talune-playback/src/lib.rs`.
@@ -36,7 +64,7 @@ vida, não é core.
 Saída: core sem código morto, sem texto corrompido e sem dependência de
 plataforma.
 
-### Fase 1 — Conformidade bloqueante
+### B1 — Conformidade bloqueante
 
 1. `OLD_AES` só com opt-in explícito; nunca no caminho padrão.
 2. `desktop_session` fora do binário padrão; feature desligada por padrão.
@@ -48,7 +76,7 @@ plataforma.
 
 Saída: nenhum invariante do `AGENTS.md` violado.
 
-### Fase 2 — Correção de áudio e cache
+### B2 — Correção de áudio e cache
 
 1. DASH: escolher uma Representation de áudio; tratar `$Number%0Nd$`,
    `$Time$`, `BaseURL` e `&amp;`.
@@ -62,7 +90,7 @@ Saída: nenhum invariante do `AGENTS.md` violado.
 
 Saída: álbum contínuo sem gap, LOW honesto, memória limitada.
 
-### Fase 3 — Auth e sessão
+### B3 — Auth e sessão
 
 1. `SecretStore` real: DPAPI, Keychain, Keystore.
 2. PKCE público sem `client_secret` no core.
@@ -75,7 +103,7 @@ Saída: álbum contínuo sem gap, LOW honesto, memória limitada.
 
 Saída: sessão estável, sem segredo no binário e sem corrida de refresh.
 
-### Fase 4 — Biblioteca, fila e contrato
+### B4 — Biblioteca, fila e contrato
 
 1. Core consumir `talune-protocol`; remover JSON literal do engine.
 2. `queue.get/set`, `track`, `radio`, `mix`, `library.sync`, `settings.*`.
@@ -87,33 +115,34 @@ Saída: sessão estável, sem segredo no binário e sem corrida de refresh.
 
 Saída: contrato único, fila reproduzível e biblioteca íntegra.
 
-### Fase 5 — Plataformas
+### B5 — Plataformas
 
-- Windows: engine consumindo contrato, cliente C# mínimo, MSIX.
+- Windows: engine consumindo contrato, sidecar no bundle e MSVC.
 - macOS: CoreAudio compilando e hog mode validado.
-- iOS: AVPlayer no app; sem daemon.
-- Android/TV: `TalunePlaybackService` com Media3 e USB audio opcional.
+- iOS: `AVAudioSession` e Now Playing no shell Tauri.
+- Android/TV: Media3 e `MediaSessionService` em foreground.
 - Linux: ALSA/PipeWire quando houver primeira fatia.
 
 Saída: mesma conta, biblioteca e fila em todas as plataformas.
 
-## 3. Quem recebe o quê
+## 4. Quem recebe o quê
 
-| Recurso | Core | Windows engine | Apple | Android | Design |
-| --- | --- | --- | --- | --- | --- |
-| Auth PKCE / token model | sim | consome | consome | consome | não |
-| SecretStore | trait | DPAPI | Keychain | Keystore | não |
-| Catálogo / busca | sim | consome | consome | consome | não |
-| SQLite / fila | sim | consome | consome | consome | não |
-| Decode FLAC/AAC-LC | sim | consome | consome | consome | não |
-| HE-AAC/LOW | política | decoder nativo | decoder nativo | decoder nativo | não |
-| WASAPI / bit-perfect | não | sim | não | não | não |
-| CoreAudio / hog mode | não | não | sim | não | não |
-| Media3 / USB audio | não | não | não | sim | não |
-| UI / tray / media keys | não | app | app | app | tokens |
-| Tokens visuais | não | gera | gera | gera | fonte |
+| Recurso | Core | Plataforma | Cliente | Design |
+| --- | --- | --- | --- | --- |
+| Auth PKCE / token model | sim | consome | consome | não |
+| SecretStore | trait | DPAPI/Keychain/Keystore | não | não |
+| Catálogo / busca | sim | consome | consome | não |
+| SQLite / fila | sim | consome | consome | não |
+| Decode FLAC/AAC-LC | sim | consome | consome | não |
+| HE-AAC/LOW | política | decoder nativo | consome | não |
+| WASAPI / bit-perfect | não | sim | não | não |
+| CoreAudio / hog mode | não | sim | não | não |
+| Media3 / USB audio | não | sim | não | não |
+| Comandos e eventos Tauri | não | consome | sim | não |
+| UI / tray / media keys | não | não | sim | tokens |
+| Tokens visuais | não | não | consome | fonte |
 
-## 4. Critérios de superioridade
+## 5. Critérios de superioridade
 
 - Bit-perfect verificável, não marketing.
 - Nenhum resample silencioso; fallback shared visível.
@@ -121,22 +150,25 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 - Gapless auditável em álbum contínuo.
 - Sessão sobrevive a refresh, rede e app fechado.
 - Fila reproduzível por seed em qualquer plataforma.
-- Zero segredo em log, fixture, cache ou binário.
+- Zero segredo em log, fixture, cache, WebView ou binário.
 - Contrato versionado e testado por fixtures.
-- UX nativa em cada plataforma, sem webview.
+- UX consistente com o sistema em cada alvo, com WebView do sistema e sem
+  runtime embutido.
 - Custo de memória limitado por streaming/ring buffer.
 
-## 5. Ordem de execução
+## 6. Ordem de execução
 
-1. Fase 0.
-2. Itens 1–2 de conformidade e 5–6 de áudio.
-3. Bugs 7–9, 11 e 13–16.
-4. Auth 3–6.
-5. Biblioteca/fila 18–21.
-6. Streaming, gapless e HE-AAC.
-7. FFI e apps.
+1. Fase 0 do cliente: verdade, ADR e mapa.
+2. B0 a B2 do backend, em paralelo à fase 1.
+3. Fase 1: extração de `talune-platform`.
+4. Fase 2: contrato CSS e correções de acessibilidade.
+5. Fase 3: scaffold do shell.
+6. Fase 4: fatias de UI com paridade.
+7. Fase 5: atmosfera e integração com o sistema.
+8. Fase 6: empacotamento e updater.
+9. Fase 7: mobile e TV.
 
-## 6. Política de referências
+## 7. Política de referências
 
 - Implementar primeiro; ler referência depois, para comparar sem viés.
 - Código permissivo: estudar e reimplementar; dependência só via upstream com
@@ -146,7 +178,7 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 - Nenhum asset, fonte, layout ou credencial de terceiro.
 - Toda conclusão de referência vira spec nossa, escrita do zero.
 
-## 7. Progresso em 2026-10-28
+## 8. Progresso em 2026-11-03
 
 Concluído:
 
@@ -166,7 +198,11 @@ Concluído:
 - `OLD_AES` opt-in (`prepare_legacy`/`TALUNE_LEGACY=1`);
 - 28 testes verdes no core;
 - `taluned-win.exe` release compilado;
-- `talune.exe` release compilado.
+- `talune.exe` release compilado;
+- ADR 0001 aceito: Svelte 5 + Tauri 2;
+- `AGENTS.md`, `GOALS.md` e `project-map.json` alinhados ao programa 0.1;
+- poda de skills na raiz concluída;
+- censo do app Windows registrado em `labs/TAURI-SVELTE-LABS/INVENTARIO-WINDOWS.md`.
 
 Continua aberto:
 
@@ -179,13 +215,24 @@ Continua aberto:
 - `.part` antigo;
 - PRNG fixo do shuffle;
 - handshake/JSON do engine via `talune-protocol`;
-- streaming/ring buffer, gapless AAC e decisão HE-AAC.
+- streaming/ring buffer, gapless AAC e decisão HE-AAC;
+- extração de `talune-platform`;
+- scaffold de `talune-client`;
+- spikes S1 a S10.
 
-## 8. Definição de pronto
+## 9. Definição de pronto
 
-- `cargo fmt`, `clippy -D warnings` e `test` verdes em core e engine.
-- `taluned-win` compila em release.
+- `cargo fmt`, `clippy -D warnings` e `test` verdes em core, protocolo,
+  plataforma e shell.
+- `svelte-check` e `vitest` verdes no cliente.
+- `taluned-win` compila em release com MSVC.
 - Nenhum invariante violado.
 - `project-map.json` atualizado.
 - Spec e status atualizados.
 - Nenhum segredo, GPL ou texto corrompido.
+- Instalador Windows e `.dmg` assinados, com atualização e rollback testados.
+- Login, catálogo, busca, biblioteca, fila e playback com paridade.
+- Áudio shared, exclusive e bit-perfect validados; troca de device sem
+  reiniciar a UI.
+- Nenhum token, JWT ou URL assinada no WebView, disco ou log.
+- Contraste maior ou igual a 4.5 em texto, 3 em limite de campo e foco visível.
