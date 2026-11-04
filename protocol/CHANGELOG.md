@@ -3,7 +3,9 @@
 Todas as mudanças relevantes deste repositório.
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
-Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
+Versionamento: [SemVer](https://semver.org/lang/pt-BR/) para o artefato. A tag
+`vX.Y.Z` nomeia a wire (`MAJOR.MINOR`); o terceiro número é sempre `0`. A versão
+do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [Unreleased]
 

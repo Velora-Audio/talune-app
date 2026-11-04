@@ -1,38 +1,36 @@
 # Rota do Protocolo
 
-Atualizado em 2026-10-31.
+Atualizado em 2026-11-04.
 
 ## 1. Fase
 
-Contrato v1.4 definido, com schema, fixtures por método e evento e `FakeDaemon`.
-A release é aditiva: `response.method`, `event.seq` e `status.seq` são
-opcionais; nenhum campo v1.3 deixou de existir. `volume.set` e `previous`
-entraram no wire, mas o engine ainda responde `unsupported_method`.
+Wire v1.12 (crate 0.10.0), com schema, fixtures por método e evento e
+`FakeDaemon`. O contrato é único; o cliente é um só, Svelte 5 com runes sobre
+Tauri 2, em cinco alvos: Windows 11, macOS 13+, Android, iOS 16.4+ e Android TV.
 
-Histórico: v1.3 adicionou `buffering`; v1.2 adicionou `auth.status`,
-`playback.denied`, qualidade e negação; v1.1 adicionou eventos e códigos de
-device.
+O transporte do engine vive no `talune-core` (`talune-engine-pipe`); o despacho
+de domínio portátil vai para `talune-core/crates/talune-engine-dispatch`
+(planejado) e o composition root para o `talune-client`. O `talune-audio` serve
+o pipe e o áudio nativo. Não há FFI nem `talune-ffi`.
 
 ## 2. Próximos passos
 
-1. Implementar no engine `volume.set`, `previous`, `auth.status` e
-   `settings.get`/`settings.set`, devolvendo os erros tipados atuais até lá.
-2. Adotar `response.method`, `event.seq` e `status.seq` no engine e no core.
-3. Rodar a matriz de conformidade do core contra os fixtures e o `FakeDaemon`.
-4. Definir o fluxo de `auth.login`/`auth.logout` antes de adicioná-los ao wire.
-5. Criar `talune-ffi` e gerar bindings Swift/Kotlin a partir dele, não do
-   protocolo ([ADR 0002](adr/0002-ffi-type-ownership.md)).
-6. Congelar v1 antes da primeira UI.
-7. Publicar a tag `v1.4.0` depois do review; o merge e o push para
-   `origin/main` já foram feitos em 2026-10-31.
+1. Implementar `talune-engine-dispatch`, começando por `status` e `snapshot`.
+2. Mover os adaptadores portáteis do engine arquivado para o dispatch, um método
+   por vez, com testes.
+3. Escrever o composition root do Windows no `talune-client` (`taluned-win`) e o
+   root de mobile no plugin.
+4. Adicionar a porta `DomainHandler` no servidor de sessão do `talune-audio`.
+5. Rodar a matriz de conformidade do core contra os fixtures e o `FakeDaemon`.
+6. Publicar o próximo release pela ordem do ADR 0003 da raiz; a tag é do dono.
 
 ## 3. Critério para congelar
 
 - Todo método implementado tem fixture.
 - Todo erro tem código estável.
 - Nenhum enum fechado no wire format.
-- Core e apps passam nos mesmos fixtures.
-- Changelog e tag assinados.
+- Core, áudio e cliente passam nos mesmos fixtures.
+- Changelog atualizado e tag criada pelo dono.
 
 ## 4. Invariantes
 

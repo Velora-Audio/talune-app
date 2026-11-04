@@ -8,12 +8,14 @@
 - Cliente fake em Rust.
 - Changelog.
 
-## Fase 2 — Adoção e bindings
+## Fase 2 — Consumo e cliente
 
-- Adoção de `response.method`, `event.seq` e `status.seq` no engine e no core.
-- Implementação de `volume.set`, `previous`, `auth.status` e settings no engine.
-- `talune-ffi` dono dos DTOs Swift/Kotlin; UniFFI gerado dele.
-- Matriz de compatibilidade core x app contra os mesmos fixtures.
+- Adoção de `response.method`, `event.seq` e `status.seq` no despacho e no root.
+- Implementação de `volume.set`, `previous`, `auth.status` e settings no
+  despacho e no root.
+- `talune-engine-dispatch` portátil no core, injetado pelo composition root do
+  `talune-client`; sem FFI e sem UniFFI.
+- Matriz de compatibilidade core x cliente contra os mesmos fixtures.
 
 ## Fase 3 — Governança
 

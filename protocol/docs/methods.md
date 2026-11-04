@@ -44,10 +44,10 @@
 | `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
 | `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
 
-`volume.set` e `previous` entraram no wire na v1.4. `previous` foi
-implementado no engine Windows na v1.8: volta uma faixa na fila e reinicia a
-faixa atual quando já está no primeiro item. `volume.set` está implementado no
-engine Windows e aplica o volume no player compartilhado. Desde a v1.11 o params
+`volume.set` e `previous` entraram no wire na v1.4. `previous` foi implementado
+no engine Windows, hoje arquivado, na v1.8: volta uma faixa na fila e reinicia a
+faixa atual quando já está no primeiro item. `volume.set` foi implementado no
+mesmo engine e aplica o volume no player compartilhado. Desde a v1.11 o params
 aceita `force` (default `false`): com `force: true` a saída fica travada em
 volume 1.0 em qualquer modo, o volume do TALUNE fica indisponível e o controle
 passa ao volume do sistema/dispositivo; sem `force`, o player aplica o volume
@@ -135,7 +135,7 @@ v1.10 ou anterior ignora o campo; cliente v1.10 mantém inferência local.
 `status` e `track.started` ganham `quality_tier` e `quality_label` opcionais
 na v1.11: o tier (`lossy`, `lossless` ou `hi_res`) e o rótulo
 (`16-BIT 44.1KHZ`) são derivados no core a partir do formato negociado e da
-qualidade pedida, uma implementação para os quatro clientes. Campo ausente
+qualidade pedida, uma implementação para o cliente único nos cinco alvos. Campo ausente
 significa faixa sem formato negociado; cliente v1.10 deriva local como hoje.
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em

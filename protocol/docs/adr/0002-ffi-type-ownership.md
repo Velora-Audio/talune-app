@@ -1,8 +1,11 @@
 # ADR 0002 — Dono dos tipos FFI
 
-- Status: aceito
+- Status: substituído em 2026-11-04
 - Data: 2026-10-31
 - Contexto: protocolo v1.4, primeira UI e transporte FFI
+- Substituído por: ADR 0002 da raiz (topologia) e ADR 0004 da raiz (despacho e
+  composition root). `talune-ffi` e UniFFI não serão criados; o mobile usa a
+  metade Rust do plugin do `talune-client` no processo.
 
 ## Decisão
 

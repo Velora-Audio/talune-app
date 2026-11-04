@@ -2,14 +2,15 @@
 
 Data: 2026-10-31. Status: contrato histórico. O device flow atende catálogo e
 TV; ele não recebe escopo de playback. O login de playback é `flow:"external"`
-da v1.7 ([spec](2026-11-01-auth-external.md)). Base: `develop` `0b80d24`.
+da v1.7 ([spec](2026-11-01-auth-external.md)). O transporte FFI da §5 é
+histórico: o mobile usa o core no processo, sem `talune-ffi` (ADR 0004 da raiz).
+Base: `develop` `0b80d24`.
 Branch: `feat/protocol-v1.5-auth`. Mudança aditiva; não quebra v1.0–v1.4.
 
 ## 1. Objetivo
 
-Permitir que qualquer cliente Talune (Windows, Linux, macOS, iOS, Android e TV)
-entre e saia da conta TIDAL pelo contrato, sem que token, `device_code` ou URL
-assinada cruzem a fronteira.
+Permitir que o cliente único, nos cinco alvos, entre e saia da conta TIDAL pelo
+contrato, sem que token, `device_code` ou URL assinada cruzem a fronteira.
 
 Hoje o engine só sobe com sessão pré-existente no cofre e `auth.status` responde
 `unsupported_method`. Nenhum cliente consegue fazer login.
@@ -106,7 +107,11 @@ Nenhum código novo.
 
 ## 5. Paridade entre transportes
 
-| Aspecto | IPC (Windows, Linux) | FFI (macOS, iOS, Android) |
+> Nota de topologia (2026-11-04): a coluna FFI desta tabela é histórica. O
+> mobile roda o core no processo atrás do plugin Tauri, sem `talune-ffi`
+> (ADR 0004 da raiz); a paridade de comportamento continua exigida.
+
+| Aspecto | IPC (Windows) | FFI (macOS, iOS, Android; histórico) |
 | --- | --- | --- |
 | `auth.login` | request/response | `auth_login()` devolve o desafio |
 | `auth.changed` | evento JSON Lines | callback, convertido em `AsyncStream` ou `Flow` |
@@ -114,7 +119,7 @@ Nenhum código novo.
 | Cofre | DPAPI (Windows), Secret Service (Linux) | Keychain, Keystore |
 
 A semântica e a ordem de eventos são idênticas. A conformidade é provada pelos
-mesmos fixtures, não por tipo compartilhado (ADR 0002).
+mesmos fixtures, não por tipo compartilhado (ADR 0002 local, histórico).
 
 ## 6. O que a spec exige do core
 
@@ -126,7 +131,8 @@ em spec própria lá.
 2. Injetar o `SecretStore` em `Auth::refresh`, para que nenhum caminho grave pelo
    `default_store`.
 3. Emitir os estados `pending`, `logged_in`, `logged_out` e `failed` por um
-   canal que as duas pontes (IPC e FFI) consumam.
+   canal que os transportes (IPC no Windows e core no processo no mobile)
+   consumam.
 4. Suportar `Auth` sem sessão sem derrubar o processo.
 
 ## 7. Compatibilidade

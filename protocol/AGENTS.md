@@ -4,12 +4,12 @@ Leia [docs/README.md](docs/README.md) antes de mudar o contrato.
 
 ## Papel
 
-Este repositório é a única fonte do contrato entre core e apps. Não contém
-regra de negócio, áudio, UI ou dependência de plataforma.
+Este repositório é a única fonte do contrato entre core, áudio e cliente. Não
+contém regra de negócio, áudio, UI ou dependência de plataforma.
 
 ## Regras
 
-1. Mudança de contrato começa aqui, nunca em um app.
+1. Mudança de contrato começa aqui, nunca no cliente.
 2. Minor só adiciona campo opcional, método ou capability.
 3. Major quebra e exige janela de suporte.
 4. Valor extensível usa código string. Enum fechado não entra no wire format.
@@ -21,6 +21,17 @@ regra de negócio, áudio, UI ou dependência de plataforma.
 10. `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` e
     `cargo test` precisam estar verdes.
 
+## Versão
+
+- A wire é `MAJOR.MINOR`, sem PATCH. Fonte: `PROTOCOL_MAJOR` e `PROTOCOL_MINOR`
+  em `src/lib.rs`.
+- O crate tem versão de artefato `MAJOR.MINOR.PATCH` no `Cargo.toml`; ela não
+  substitui a wire.
+- A tag `vX.Y.Z` nomeia a wire, com o terceiro número sempre `0`. Tag não existe
+  sem entrada `## [X.Y.Z]` no `CHANGELOG.md` com a versão do crate.
+- Só o dono cria, move ou apaga tag. A tabela de mapeamento está no ADR 0003 da
+  raiz (`docs/adr/0003-wire-and-artifact-versioning.md`).
+
 ## Fluxo
 
 1. Spec em `docs/specs`.
@@ -28,7 +39,8 @@ regra de negócio, áudio, UI ou dependência de plataforma.
 3. Fixture.
 4. Teste.
 5. Bump de versão e changelog.
-6. Core e apps consomem a tag.
+6. `talune-core`, `talune-audio` e `talune-client` consomem a tag, na ordem da
+   release.
 
 ## Skills
 
@@ -40,24 +52,31 @@ Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
 Stack local (`.agents/skills`): `rust`, `testing`, `clean-code`,
 `security-best-practices`, `ci-cd-best-practices`.
 
-## Paridade entre clientes
+## Consumidores e alvos
 
-Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/macos`
-e `talune-android` ↔ `talune-apple/ios`. O contrato serve aos dois pares.
+Há um cliente só: Svelte 5 com runes sobre Tauri 2, em cinco alvos: Windows 11,
+macOS 13+, Android, iOS 16.4+ e Android TV.
 
-- O wire carrega o que os quatro clientes precisam. Feature de experiência que
-  vale para dois ou mais clientes entra aqui como contrato; a implementação
-  compartilhada vai para `talune-core` quando não depender de plataforma.
-- Regra de experiência não entra aqui: tela, texto e estado de UI ficam no app.
-- Regra de negócio igual nos pares vive em `talune-core`; o contrato só a
-  transporta.
+- O wire é falado por `talune-engine-pipe` (framing e named pipe no Windows).
+  O `talune-engine-dispatch`, no mesmo repo, interpreta método, params e
+  resultado. `talune-audio` serve o pipe do engine; não fala a wire.
+- O composition root do `talune-client` injeta o despacho e o áudio. Ele não
+  mapeia método, não valida parâmetro de domínio e não implementa catálogo,
+  auth, fila ou decode.
+- O wire carrega o que o cliente único precisa nos cinco alvos. Feature que vale
+  para mais de um alvo entra aqui como contrato; a implementação compartilhada
+  vai para `talune-core` quando não depender de plataforma.
+- Regra de experiência não entra aqui: tela, texto e estado de UI ficam no
+  cliente.
 - Auth, catálogo, biblioteca, faixa e fila têm uma implementação só, no core. O
-  que muda por plataforma é o transporte, não a regra. Bug corrigido no core vale
-  para os quatro clientes.
-- Método, evento ou campo novo entra nos fixtures e no `FakeDaemon` para os
-  clientes dos dois pares testarem o mesmo caso.
-- Diferença que só existe em uma plataforma é registrada como diferença na spec,
-  não escondida no app.
+  que muda por alvo é o transporte, não a regra. Bug corrigido no core vale para
+  os cinco alvos.
+- Método, evento ou campo novo entra nos fixtures e no `FakeDaemon` para o
+  despacho e o root testarem o mesmo caso.
+- Diferença que só existe em um alvo é registrada como diferença na spec, não
+  escondida no cliente.
+- `talune-windows`, `talune-apple` e `talune-android` estão arquivados. Servem
+  de referência e não recebem feature nem correção nova.
 
 ## Condições de parada
 

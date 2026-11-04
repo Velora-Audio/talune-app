@@ -8,8 +8,8 @@ Entregar à UI uma listagem paginada da biblioteca local e fechar o caminho de
 playback que o app precisa para tocar uma faixa, pausar, retomar, buscar
 posição, avançar e voltar.
 
-A UI ainda não é um clone do tidalfast nesta rodada. A entrega é a API de
-leitura e o comportamento real do engine; as telas consomem o contrato depois.
+A UI tem design próprio em `talune-design`. A entrega é a API de leitura e o
+comportamento real do engine; as telas consomem o contrato depois.
 
 ## 2. Contrato
 
@@ -88,9 +88,10 @@ Playlist: nome, descrição, contagem em `item_count`.
 quando o diretório, o SQLite ou o schema falham. `Library::query` devolve
 `QueryPage { items, total }`.
 
-## 5. Engine
+## 5. Despacho e root
 
-- `library.query` é roteado no dispatch do daemon.
+- `library.query` é mapeado pelo despacho portátil
+  (`talune-engine-dispatch`, planejado).
 - `library` já é capability desde a v1.0; nenhuma capability nova é anunciada.
 - `previous` deixa de responder `unsupported_method`: volta uma faixa na fila;
   no primeiro item, reinicia a faixa atual.
@@ -98,8 +99,8 @@ quando o diretório, o SQLite ou o schema falham. `Library::query` devolve
   faixa, com posição e duração quando a faixa está carregada.
 - `position` continua sendo o evento periódico enquanto `Playing`.
 
-O player compartilhado em `talune-player` continua dono do áudio. O engine só
-traduz o contrato.
+O player compartilhado em `talune-player` continua dono do áudio. O despacho só
+mapeia o contrato; o root não interpreta domínio.
 
 ## 6. Testes
 
@@ -117,7 +118,7 @@ traduz o contrato.
   API fica ausente no item.
 - Playlists não têm tabela de faixas local; `library.query` lista a playlist,
   não as faixas dela.
-- O player bar do app ainda não consome `playback.state`; a UI desta rodada
+- O player bar do cliente ainda não consome `playback.state`; a UI desta rodada
   recebe o contrato, não a tela pronta.
 
 ## 8. Decisões em aberto
