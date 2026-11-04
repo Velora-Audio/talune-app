@@ -1,0 +1,20 @@
+import type { Component } from 'svelte';
+import Auth from '../../routes/Auth.svelte';
+import Home from '../../routes/Home.svelte';
+import Search from '../../routes/Search.svelte';
+import Library from '../../routes/Library.svelte';
+import Detail from '../../routes/Detail.svelte';
+import Queue from '../../routes/Queue.svelte';
+import Settings from '../../routes/Settings.svelte';
+
+export const routes: Record<string, Component> = {
+  '/': Home,
+  '/auth': Auth,
+  '/search': Search,
+  '/library': Library,
+  '/detail/:id': Detail,
+  '/queue': Queue,
+  '/settings': Settings,
+};
+
+export const routePaths = Object.keys(routes);
