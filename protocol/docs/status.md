@@ -4,6 +4,10 @@ Data: 2026-11-04.
 
 ## Feito
 
+- Schema v1 fecha o conjunto de métodos: todo nome de `methods::ALL` tem ramo
+  de request e response, método sem ramo declarado é inválido e `quality.set`
+  tem params no schema. `tests/schema.rs` trava a paridade; nenhum método,
+  campo ou evento novo entra.
 - Protocolo v1.12 (`PROTOCOL_MINOR` = 12, crate 0.10.0), aditivo. `quality.set
   { quality }` recarrega a faixa atual na nova qualidade e na mesma posição;
   `HI_RES` é alias de `HI_RES_LOSSLESS` e valor desconhecido responde

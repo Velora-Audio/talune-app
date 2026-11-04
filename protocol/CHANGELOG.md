@@ -14,6 +14,9 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 - Semântica do volume forçado corrigida na documentação antes de qualquer
   release: `force: true` trava a saída em 100% e passa o controle ao
   sistema/dispositivo, em vez de abrir mão do bit-perfect. O wire não muda.
+- Schema v1 passa a cobrir `quality.set`, a recusar método sem ramo declarado e
+  a provar a paridade com `methods::ALL`. O fixture de `volume.set` volta a
+  documentar sucesso, como `docs/methods.md` e o `FakeDaemon` já faziam.
 
 ### Added
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Velora-Audio/talune-protocol/schema/v1/message.schema.json",
   "title": "Talune protocol envelope",
-  "description": "Mensagem JSON Lines do contrato Talune v1. Campos desconhecidos são ignorados.",
+  "description": "Mensagem JSON Lines do contrato Talune v1. Campos desconhecidos são ignorados; método sem ramo declarado é inválido.",
   "oneOf": [
     {
       "$ref": "#/$defs/hello"
@@ -58,6 +58,52 @@
       },
       "additionalProperties": true
     },
+    "requestMethod": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "ping",
+        "status",
+        "search",
+        "suggest",
+        "track",
+        "lyrics",
+        "play",
+        "pause",
+        "resume",
+        "stop",
+        "seek",
+        "next",
+        "previous",
+        "queue.get",
+        "queue.set",
+        "queue.shuffle",
+        "queue.unshuffle",
+        "devices.list",
+        "device.select",
+        "exclusive.set",
+        "volume.set",
+        "quality.set",
+        "cache.stats",
+        "cache.prune",
+        "cache.clear",
+        "library.stats",
+        "library.sync",
+        "library.query",
+        "auth.status",
+        "auth.login",
+        "auth.complete",
+        "auth.logout",
+        "settings.get",
+        "settings.set",
+        "catalog.home",
+        "catalog.artist",
+        "catalog.album",
+        "catalog.playlist",
+        "catalog.more"
+      ],
+      "description": "Método declarado nos ramos de request e response do schema. Método fora desta lista não tem ramo e é inválido."
+    },
     "hello": {
       "type": "object",
       "required": [
@@ -103,8 +149,7 @@
           "minimum": 0
         },
         "method": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/requestMethod"
         },
         "params": {}
       },
@@ -362,6 +407,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/volumeSetParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "quality.set"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/qualitySetParams"
               }
             }
           }
@@ -757,8 +818,7 @@
           "minimum": 0
         },
         "method": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/requestMethod"
         },
         "result": {},
         "error": {
@@ -919,6 +979,26 @@
             "properties": {
               "method": {
                 "const": "volume.set"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "quality.set"
               }
             }
           },
@@ -1919,6 +1999,18 @@
         "force": {
           "type": "boolean",
           "default": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "qualitySetParams": {
+      "type": "object",
+      "required": [
+        "quality"
+      ],
+      "properties": {
+        "quality": {
+          "$ref": "#/$defs/quality"
         }
       },
       "additionalProperties": true
