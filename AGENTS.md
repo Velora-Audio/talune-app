@@ -159,8 +159,14 @@ release. O CI deles só roda enquanto o arquivamento não termina.
 - A raiz versiona apenas o meta: `AGENTS.md`, `README.md`, `.editorconfig`,
   `.gitignore`, `.github`, `.agents`, `docs`, `skills-lock.json`,
   `project-map.json` e `GOALS.md`.
-- Tag `vX.Y.Z` por repo.
-- Bump de contrato: tag no protocolo, depois no core, depois nos apps.
+- Duas linhas de versão: a wire (`MAJOR.MINOR`, só no protocolo) e o artefato
+  (`MAJOR.MINOR.PATCH`, em cada repo). A tabela única está no ADR 0003.
+- Tag `vX.Y.Z` por repo, igual à linha primária: wire no protocolo, artefato
+  nos demais. Tag não existe sem entrada correspondente no `CHANGELOG.md`.
+- Bump de contrato: tag no protocolo, depois no core, depois no áudio, no
+  design e no cliente.
+- Só o dono cria tag, sobe MAJOR ou declara `1.0.0`. Agente sobe PATCH/MINOR e,
+  na wire, MINOR com spec aprovada.
 - Nunca reescreva tag publicada.
 - Nunca faça push de `.env`, token ou artefato de build.
 
@@ -175,6 +181,10 @@ Antes de finalizar:
 4. Nenhuma menção a tema privado.
 5. `skills-lock.json` batendo com `.agents/skills`.
 6. `CHANGELOG.md` e `docs/status.md` atualizados quando o comportamento muda.
+7. Toda tag `vX.Y.Z` tem entrada `[X.Y.Z]` no `CHANGELOG.md`; no protocolo, a
+   tag bate com `PROTOCOL_MAJOR`/`PROTOCOL_MINOR` e a entrada com o crate; nos
+   demais, a tag bate com o manifesto. A linha do repo na tabela do ADR 0003
+   bate com o manifesto e a wire.
 
 ## 10. Shell
 
