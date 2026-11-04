@@ -6,10 +6,10 @@ Atualizado em 2026-11-01.
 
 Tokens v0.3 com grupo `size` de 31 medidas, overrides por plataforma e
 validador. Kit de design com 33 componentes, layout desktop, patterns e
-contrato de port Windows/macOS com telas novas (Explore, biblioteca de
-10 abas, now playing de 3 abas) e estados `WIP`. Referência de estudo em
-`docs/reference/tidalfast-blueprint/`; design vence refs, fonte única
-Geist/Geist Mono. UI existe em branches, não na linha principal.
+especificação de telas (Explore, biblioteca de 10 abas, now playing de
+3 abas) e estados `WIP`. O design do Talune é fonte própria; fonte única
+Geist/Geist Mono. A UI do cliente Svelte 5 + Tauri 2 existe em branches,
+não na linha principal.
 
 ## 2. Próximos passos
 

@@ -1,7 +1,7 @@
 # Layout desktop
 
-Vale para Windows e macOS. Números vêm de `size` no token; medidas do
-estudo em `../reference/tidalfast-blueprint/` informam, não normatizam.
+Vale para Windows e macOS. Números vêm de `size` no token; o kit é a
+referência de medida.
 
 ## 1. Grade
 

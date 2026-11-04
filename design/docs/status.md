@@ -11,8 +11,8 @@ Data: 2026-11-02.
 - Overrides de Windows, macOS, Android e iOS.
 - Kit de UI: fundamentos, tipografia, adaptação, layout desktop, layout mobile,
   33 componentes, padrões, decisões e contrato de port Windows/macOS.
-- Referência de estudo em `docs/reference/tidalfast-blueprint/` (01–11, 13,
-  TELAS-1/2/3): informa, não normatiza; kit vence em cor, tipografia e medida.
+- Design próprio: o kit é a referência de cor, tipografia e medida, sem
+  material de terceiro no repositório.
 - Galeria HTML gerada do token canônico.
 - Validação de cor, contraste e overrides em Python.
 - Geradores XAML, Swift e Kotlin disponíveis em `generators/`.

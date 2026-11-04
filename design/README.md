@@ -6,12 +6,12 @@ Fonte única de tokens, tipografia, cor, movimento e assets do Talune.
 
 ## Estado
 
-Tokens v3 definidos, kit de UI desktop/mobile com 33 componentes e contrato de
-port Windows/macOS com telas novas e estados `WIP`. Estudo de UI em
-`docs/reference/tidalfast-blueprint/` informa, não normatiza: o design do
-Talune vence em cor, tipografia e medida; fonte única Geist/Geist Mono.
+Tokens v3 definidos, kit de UI desktop/mobile com 33 componentes e
+especificação de telas com estados `WIP`. O design do Talune é fonte própria:
+cor, tipografia e medida vêm do token e do kit; fonte única Geist/Geist Mono.
 Validador e geradores existem; componentes ainda são especificação, não
-código. UI existe em branches, não na linha principal.
+código. A UI do cliente Svelte 5 + Tauri 2 existe em branches, não na linha
+principal.
 
 ## Estrutura
 

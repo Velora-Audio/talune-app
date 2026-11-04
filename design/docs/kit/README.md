@@ -30,8 +30,7 @@ componentes; mudam navegação, densidade e tamanho de alvo.
 | `layout-mobile.md` | header, conteúdo, mini player, tab bar, sheet |
 | `components.md` | regras gerais e índice |
 | `components/*.md` | 33 componentes |
-| `port-contract.md` | matriz Windows ↔ macOS |
-| `reference/tidalfast-blueprint/` | estudo de UI (informa, não normatiza) |
+| `port-contract.md` | matriz de telas e estados do cliente único |
 | `patterns.md` | estados, foco, carregamento, movimento |
 | `decisions.md` | pendências e divergências registradas |
 | `preview/index.html` | galeria gerada do token |

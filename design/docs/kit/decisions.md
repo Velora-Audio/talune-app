@@ -82,18 +82,18 @@ O kit define uma densidade confortável. Uma densidade compacta para desktop
 (linha 40, controle 28) não está definida e não deve ser improvisada por
 tela.
 
-## 9. Estudo tidalfast vs contrato
+## 9. Divergências de contrato
 
-O estudo em `docs/reference/tidalfast-blueprint/` informa, não normatiza.
-O kit vence em cor, tipografia e medida. Divergências registradas:
+O design do Talune é fonte própria. O kit vence em cor, tipografia e
+medida. Divergências registradas:
 
-- Fila flutuante: estudo 334/r12; contrato `size.queuePanel` 360. Token
+- Fila flutuante: candidato 334/r12; contrato `size.queuePanel` 360. Token
   mantido até decisão de produto.
-- Player bar do estudo: shuffle e repeat 32, anterior/play/próximo 40,
-  seek clamp 120–704. Adotado em `player-bar.md` via `size.playerAction`.
-- EQ do estudo: gráfico ±12 dB, paramétrico ±24 dB, 26+6 presets.
-  Contrato mantém subconjunto próprio; resto é `WIP`.
-- Sem visualizador nativo no estudo (via plugin). Contrato desenha o
-  próprio; `WIP` sem implementação.
-- Fonte do estudo não entra: Talune usa Geist e Geist Mono em todo lugar.
-- Rótulos em inglês do estudo são texto observado, não strings do produto.
+- Player bar: shuffle e repeat 32, anterior/play/próximo 40, seek clamp
+  120–704. Adotado em `player-bar.md` via `size.playerAction`.
+- EQ: gráfico ±12 dB, paramétrico ±24 dB, 26+6 presets. Contrato mantém
+  subconjunto próprio; resto é `WIP`.
+- Sem visualizador nativo; o contrato desenha o próprio, `WIP` sem
+  implementação.
+- Fonte: Talune usa Geist e Geist Mono em todo lugar.
+- Rótulos em inglês não são strings do produto.
