@@ -12,7 +12,9 @@ de meta: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
 Git da raiz.
 
 Decisões estruturais do workspace ficam em `docs/adr`. O ADR 0001 aceita Svelte
-5 com Tauri 2 como stack do cliente.
+5 com Tauri 2 como stack do cliente. O ADR 0002 define a topologia de
+repositórios: transporte no core, áudio nativo em `talune-audio` e mobile no
+cliente.
 
 `C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
 para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
@@ -23,10 +25,10 @@ Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs
 | Pasta | Papel |
 | --- | --- |
 | `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | núcleo Rust portátil |
-| `talune-platform` | engine de plataforma: cliente do engine, supervisor, sidecar WASAPI, DPAPI e CoreAudio |
+| `talune-core` | núcleo Rust portátil, com o transporte do engine em `talune-engine-pipe` |
+| `talune-audio` | áudio nativo: sidecar WASAPI, DPAPI, armazenamento de segredo e CoreAudio |
 | `talune-design` | tokens, UI/UX, tipografia e assets |
-| `talune-client` | cliente Svelte 5 + Tauri 2: UI, shell e empacotamento |
+| `talune-client` | cliente Svelte 5 + Tauri 2: shell, UI, empacotamento e áudio nativo de mobile |
 | `labs` | acervo de pesquisa: catálogo de bibliotecas, licenças e refs (ignorado pelo Git) |
 
 `talune-windows`, `talune-apple` e `talune-android` estão em arquivamento. Servem
@@ -39,13 +41,14 @@ pasta do repo e leia `AGENTS.md` e `docs/route.md`.
 
 1. Contrato: `talune-protocol`.
 2. Núcleo: `talune-core`.
-3. Plataforma: `talune-platform`.
+3. Áudio: `talune-audio`.
 4. Design: `talune-design`.
 5. Cliente: `talune-client`.
 
 Nunca comece pelo cliente quando a mudança é de contrato, de núcleo ou de
-plataforma. Nunca faça fork local de tipo do protocolo. O cliente consome o
-contrato e os tokens; não implementa catálogo, auth, fila, decode ou device.
+áudio. Nunca faça fork local de tipo do protocolo. O cliente consome o contrato
+e os tokens; não implementa catálogo, auth, fila nem decode. O áudio mobile fica
+em plugin nativo, sem regra de negócio.
 
 ## 3. Specs e skills
 
@@ -84,12 +87,22 @@ reimplementação independente.
 - UI em Svelte 5 sobre Tauri 2 em todos os alvos. O WebView é o do sistema:
   WebView2 no Windows, WKWebView no Apple e System WebView no Android. Sem
   Electron, sem Chromium embutido, sem Node no runtime e sem SSR.
-- Rust onde reduz risco ou compartilha lógica: núcleo, contrato, engine,
-  plataforma, shell Tauri e ferramentas.
-- Windows: `windows-rs` é o binding canônico para Win32, COM e WinRT no engine e
-  na plataforma; toolchain MSVC; shell Tauri em Rust; sem C# ou .NET.
-- Apple: shell Tauri sobre WKWebView; áudio CoreAudio/AVPlayer.
-- Android/TV: shell Tauri sobre System WebView; áudio Media3.
+- Rust onde reduz risco ou compartilha lógica: núcleo, contrato, transporte do
+  engine, áudio nativo, shell Tauri e ferramentas.
+- O transporte do engine vive em `talune-core/crates/talune-engine-pipe`:
+  cliente do named pipe, supervisor do processo do sidecar e serialização do
+  wire. O crate é gated por alvo e não depende de `talune-api` nem de
+  `talune-player`.
+- O áudio nativo vive em `talune-audio`: sidecar WASAPI, DPAPI, armazenamento de
+  segredo e CoreAudio. Não depende de UI.
+- A normalização de dados vindos do engine, incluindo `trackResult` e
+  `lyricsResult`, fica no `talune-core`, porque é transformação portátil e roda
+  nos cinco alvos.
+- Windows: `windows-rs` é o binding canônico para Win32, COM e WinRT no motor de
+  áudio e no transporte; toolchain MSVC; shell Tauri em Rust; sem C# ou .NET.
+- Apple: shell Tauri sobre WKWebView; CoreAudio no `talune-audio`;
+  `AVAudioSession`/`AVPlayer` no cliente.
+- Android/TV: shell Tauri sobre System WebView; Media3 no cliente.
 - Nenhum segredo em commit, log, fixture ou doc. Token, JWT, `device_code` e URL
   assinada nunca cruzam para o WebView.
 - Nenhum bypass de DRM.
@@ -115,8 +128,13 @@ cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 
-# talune-platform
-cd talune-platform
+# talune-audio
+cd talune-audio/windows
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+
+cd ../apple
 cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test
@@ -182,9 +200,19 @@ Antes de criar ou mover uma função:
    commit.
 4. Se o código divergir do mapa, corrija o código ou o mapa antes de concluir.
 
-Regra de corte: UI, janela, device, permissão de sistema e ciclo de vida de app
-não entram no core. Catálogo, auth, fila e decode não entram no app. Contrato
-não carrega regra de negócio, áudio ou UI.
+Regra de corte: UI, janela, permissão de sistema e ciclo de vida de app não
+entram no core. Catálogo, auth, fila e decode não entram no app nem no áudio.
+Contrato não carrega regra de negócio, áudio ou UI.
+
+- Entra em `talune-engine-pipe`: cliente do named pipe, framing, handshake,
+  timeout, reconexão, supervisão do processo do sidecar e serialização do wire.
+  Fica gated por `cfg(target_os)` e não depende de `talune-api` nem de
+  `talune-player`.
+- Entra em `talune-audio`: só o que toca API de sistema operacional — sidecar
+  WASAPI, servidor do named pipe, DPAPI, armazenamento de segredo e CoreAudio.
+- Entra no `talune-client`: shell Tauri, UI Svelte e áudio nativo de mobile
+  (Media3 e `AVAudioSession`). Plugin mobile não carrega catálogo, auth, fila nem
+  decode.
 
 ## 12. Metas
 

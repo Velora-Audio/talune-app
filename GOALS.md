@@ -14,13 +14,15 @@ Este arquivo é a fila de trabalho. O mapa de donos e funções está em
 | --- | --- | --- |
 | Contrato | `talune-protocol` | regra de negócio, áudio, UI |
 | Core | `talune-core` | UI, janela, device, ciclo de vida de app |
-| Plataforma | `talune-platform` | catálogo, auth, UI, regra de biblioteca |
+| Áudio | `talune-audio` | catálogo, auth, UI, regra de biblioteca |
 | Shell | `talune-client/src-tauri` | catálogo, auth, fila, decode, regra de negócio |
 | UI | `talune-client/src` | token, URL assinada, decode, device, segredo |
 | Design | `talune-design` | código de produto |
 
-Regra: se precisa de device, driver, janela, permissão de sistema ou ciclo de
-vida, não é core. Se precisa de token ou URL assinada, não é UI.
+Regra: se precisa de device, driver, janela ou permissão de sistema, não é core.
+O transporte do engine é a exceção: fica no core em `talune-engine-pipe`,
+isolado, gated por alvo e sem depender de `talune-api` nem de `talune-player`. Se
+precisa de token ou URL assinada, não é UI.
 
 `talune-windows`, `talune-apple` e `talune-android` ficam arquivados depois da
 extração. Não recebem feature nem correção nova.
@@ -32,8 +34,8 @@ macOS 13+, Android, iOS 16.4+ e Android TV.
 
 | Fase | Entrega | Gate | Rollback |
 | --- | --- | --- | --- |
-| **0 — Verdade** | ADR Tauri/Svelte revogando os ADR 0004/0006; `AGENTS.md`, `GOALS.md` e `project-map.json` atualizados; baseline `fmt/clippy/test`; censo do app antigo | ADRs aceitos, mapa com `talune-client` e `talune-platform`, baseline verde | reverter docs |
-| **1 — Plataforma** | `talune-platform`: `engine-client`, `supervisor`, `sidecar`, `secret`, `apple-audio`; extração move-only; `FakeDaemon` e fixtures 1.12 | testes idênticos antes/depois; pipe/DACL/DPAPI round-trip; áudio 10 min | tag pré-movimento; `app/` intacto |
+| **0 — Verdade** | ADR Tauri/Svelte revogando os ADR 0004/0006; ADR 0002 de topologia; `AGENTS.md`, `GOALS.md` e `project-map.json` atualizados; baseline `fmt/clippy/test`; censo do app antigo | ADRs aceitos, mapa com `talune-client` e `talune-audio`, baseline verde | reverter docs |
+| **1 — Áudio** | `talune-core`: `talune-engine-pipe`; `talune-audio`: `sidecar`, `secret`, `apple-audio`; extração move-only; `FakeDaemon` e fixtures 1.12 | testes idênticos antes/depois; pipe/DACL/DPAPI round-trip; áudio 10 min | tag pré-movimento; `app/` intacto |
 | **2 — Design** | `gen_css.py`, `tokens.css`, `fonts.css`, correções de a11y, congelamento dos geradores nativos, contrato web | CSS determinístico; contrastes no alvo; fontes commitadas | geradores antigos preservados |
 | **3 — Shell** | Scaffold Tauri 2 + Svelte 5, capabilities, CSP, comandos com backend fake, tokens e i18n | `tauri dev` offline; zero segredo no WebView; CSP sem wildcard | nada em produção |
 | **4 — Fatias** | auth, home, busca, biblioteca, detalhe, fila/playback e settings; paridade pelo `port-contract` | checklist por tela e matriz de áudio | feature flag por rota |
@@ -127,7 +129,7 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 
 ## 4. Quem recebe o quê
 
-| Recurso | Core | Plataforma | Cliente | Design |
+| Recurso | Core | Áudio | Cliente | Design |
 | --- | --- | --- | --- | --- |
 | Auth PKCE / token model | sim | consome | consome | não |
 | SecretStore | trait | DPAPI/Keychain/Keystore | não | não |
@@ -135,10 +137,12 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 | SQLite / fila | sim | consome | consome | não |
 | Decode FLAC/AAC-LC | sim | consome | consome | não |
 | HE-AAC/LOW | política | decoder nativo | consome | não |
+| Transporte do engine | sim | não | consome | não |
+| Supervisor do sidecar | sim | não | não | não |
 | WASAPI / bit-perfect | não | sim | não | não |
 | CoreAudio / hog mode | não | sim | não | não |
-| Media3 / USB audio | não | sim | não | não |
-| Comandos e eventos Tauri | não | consome | sim | não |
+| Media3 / USB audio | não | não | sim | não |
+| Comandos e eventos Tauri | não | não | sim | não |
 | UI / tray / media keys | não | não | sim | tokens |
 | Tokens visuais | não | não | consome | fonte |
 
@@ -160,7 +164,7 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 
 1. Fase 0 do cliente: verdade, ADR e mapa.
 2. B0 a B2 do backend, em paralelo à fase 1.
-3. Fase 1: extração de `talune-platform`.
+3. Fase 1: extração para `talune-audio` e transporte no core.
 4. Fase 2: contrato CSS e correções de acessibilidade.
 5. Fase 3: scaffold do shell.
 6. Fase 4: fatias de UI com paridade.
@@ -216,14 +220,14 @@ Continua aberto:
 - PRNG fixo do shuffle;
 - handshake/JSON do engine via `talune-protocol`;
 - streaming/ring buffer, gapless AAC e decisão HE-AAC;
-- extração de `talune-platform`;
+- extração para `talune-audio` e `talune-engine-pipe`;
 - scaffold de `talune-client`;
 - spikes S1 a S10.
 
 ## 9. Definição de pronto
 
-- `cargo fmt`, `clippy -D warnings` e `test` verdes em core, protocolo,
-  plataforma e shell.
+- `cargo fmt`, `clippy -D warnings` e `test` verdes em core, protocolo, áudio e
+  shell.
 - `svelte-check` e `vitest` verdes no cliente.
 - `taluned-win` compila em release com MSVC.
 - Nenhum invariante violado.

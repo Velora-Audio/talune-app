@@ -2,7 +2,8 @@
 
 > Repositório privado: https://github.com/Velora-Audio/velora-audio
 
-Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2 e núcleo Rust portátil.
+Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil e
+áudio nativo por plataforma.
 
 ## Repositórios
 
@@ -13,10 +14,10 @@ Git da raiz.
 | Repo | Papel |
 | --- | --- |
 | `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | auth, catálogo, biblioteca, fila e decode |
-| `talune-platform` (novo) | engine de plataforma: cliente do engine, supervisor, sidecar WASAPI, DPAPI e CoreAudio |
+| `talune-core` | auth, catálogo, biblioteca, fila, decode e transporte do engine (`talune-engine-pipe`) |
+| `talune-audio` (novo) | áudio nativo: sidecar WASAPI, DPAPI, armazenamento de segredo e CoreAudio |
 | `talune-design` | tokens, UI/UX, tipografia e assets |
-| `talune-client` (novo) | cliente Svelte 5 + Tauri 2: UI, shell e empacotamento |
+| `talune-client` (novo) | cliente Svelte 5 + Tauri 2: shell, UI, empacotamento e áudio nativo de mobile |
 | `talune-windows` | arquivamento: engine WASAPI e app WinUI 3 antigo |
 | `talune-apple` | arquivamento: CoreAudio e apps SwiftUI antigos |
 | `talune-android` | arquivamento: docs de Media3 e app Compose antigo |
@@ -30,16 +31,16 @@ Linux entra depois, com repo próprio quando houver a primeira fatia de áudio
 ```
 talune-protocol
       │
-      ├── talune-core       domínio Rust portátil
-      └── talune-platform   engine, sidecar e segredos
+      ├── talune-core       domínio Rust portátil e transporte do engine
+      └── talune-audio      sidecar, segredos e CoreAudio
 
 talune-core ─────┐
-talune-platform ─┼── talune-client   Svelte 5 + Tauri 2
+talune-audio ────┼── talune-client   Svelte 5 + Tauri 2
 talune-design ───┘
 ```
 
-Cada cliente pina uma versão do core e do protocolo. Atualização é bump de tag,
-não sincronização de branch.
+Cada cliente pina uma versão do core, do áudio e do protocolo. Atualização é
+bump de tag, não sincronização de branch.
 
 ## Começo
 
@@ -54,7 +55,8 @@ cd talune-core
 ## Regras
 
 - UI em Svelte 5 sobre Tauri 2 em todos os alvos, com o WebView do sistema.
-- Rust no núcleo, no contrato, na plataforma e no shell Tauri.
+- Rust no núcleo, no contrato, no transporte do engine, no áudio e no shell
+  Tauri.
 - Nenhum segredo em commit, log ou fixture.
 - Nenhum bypass de DRM.
 - Nenhum código GPL/AGPL no produto.
@@ -65,12 +67,14 @@ cd talune-core
 Fase ativa: 0 — verdade e governança do programa 0.1. Os cinco alvos são Windows
 11, macOS 13+, Android, iOS 16.4+ e Android TV.
 
-- `talune-core`: funcional; auth, catálogo, biblioteca, fila, decode e CLI.
+- `talune-core`: funcional; auth, catálogo, biblioteca, fila, decode, CLI e
+  transporte do engine.
 - `talune-protocol`: contrato 0.10.0/wire 1.12 com schema, fixtures e validação
   no CI.
-- `talune-platform`: planejado; recebe o engine Windows, o CoreAudio e os docs
-  Android em extração move-only.
-- `talune-client`: planejado; Svelte 5 com Vite e shell Tauri 2.
+- `talune-audio`: planejado; recebe o sidecar WASAPI, o DPAPI, o armazenamento
+  de segredo e o CoreAudio em extração move-only.
+- `talune-client`: planejado; Svelte 5 com Vite, shell Tauri 2 e plugins de
+  áudio mobile.
 - `talune-windows`: congelado; engine e app WinUI 3 servem de referência até a
   extração.
 - `talune-apple`: congelado; CoreAudio serve de referência até a extração.
@@ -91,6 +95,8 @@ Como testar playback: [talune-core/README.md](talune-core/README.md#como-testar-
 - [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
 - [docs/adr/0001-tauri-svelte-client-stack.md](docs/adr/0001-tauri-svelte-client-stack.md):
   stack do cliente 0.1.
+- [docs/adr/0002-repository-topology-core-audio-client.md](docs/adr/0002-repository-topology-core-audio-client.md):
+  topologia de repositórios e fronteira entre core, áudio e cliente.
 - [labs/AGENTS.md](labs/AGENTS.md): acervo de bibliotecas, licenças e refs.
 - [project-map.json](project-map.json): mapa de funções e camadas.
 - [GOALS.md](GOALS.md): metas de estabilização do backend.
