@@ -15,14 +15,16 @@ Este arquivo é a fila de trabalho. O mapa de donos e funções está em
 | Contrato | `talune-protocol` | regra de negócio, áudio, UI |
 | Core | `talune-core` | UI, janela, device, ciclo de vida de app |
 | Áudio | `talune-audio` | catálogo, auth, UI, regra de biblioteca |
-| Shell | `talune-client/src-tauri` | catálogo, auth, fila, decode, regra de negócio |
+| Shell | `talune-client/src-tauri` | implementação de catálogo, auth, fila, decode e regra de negócio; o composition root só injeta dispatch e áudio |
 | UI | `talune-client/src` | token, URL assinada, decode, device, segredo |
 | Design | `talune-design` | código de produto |
 
 Regra: se precisa de device, driver, janela ou permissão de sistema, não é core.
-O transporte do engine é a exceção: fica no core em `talune-engine-pipe`,
-isolado, gated por alvo e sem depender de `talune-api` nem de `talune-player`. Se
-precisa de token ou URL assinada, não é UI.
+O core hospeda dois crates de engine. `talune-engine-pipe` é a exceção: fica
+isolado, gated por alvo e sem depender de `talune-api` nem de `talune-player`.
+`talune-engine-dispatch` não é exceção: é portátil por natureza, roda nos cinco
+alvos e depende só do contrato e dos crates de domínio do core. Se precisa de
+token ou URL assinada, não é UI.
 
 `talune-windows`, `talune-apple` e `talune-android` ficam arquivados depois da
 extração. Não recebem feature nem correção nova.
@@ -57,18 +59,18 @@ S8, S9 ou S10 tira o alvo do 0.1 por decisão explícita.
 
 ### B0 — Limpeza e verdade
 
-- Remover `win.rs`, `player.rs`, `mac.rs` e `taluned` do Git do core.
-- Corrigir BOM e mojibake em `talune-playback/src/lib.rs`.
-- Remover menção a apps de terceiros de specs públicas.
-- Manter `taluned-win` compilado para teste.
-- Atualizar `project-map.json` no mesmo commit de mudança estrutural.
+- `win.rs`, `player.rs`, `mac.rs` e `taluned` estão fora do Git do core.
+- BOM e mojibake corrigidos em `talune-playback/src/lib.rs`.
+- Menções a apps de terceiros removidas das specs públicas.
+- Manter `taluned-win` compilado no `talune-client` quando o composition root entrar.
+- `project-map.json` é atualizado no mesmo commit de mudança estrutural.
 
 Saída: core sem código morto, sem texto corrompido e sem dependência de
 plataforma.
 
 ### B1 — Conformidade bloqueante
 
-1. `OLD_AES` só com opt-in explícito; nunca no caminho padrão.
+1. `OLD_AES` removido; manifesto cifrado ou protegido recusa com erro tipado.
 2. `desktop_session` fora do binário padrão; feature desligada por padrão.
 3. Cache de áudio decifrado: documentar o risco ou remover o plaintext.
 4. `QueueState` sem nome de device.
@@ -132,7 +134,7 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 | Recurso | Core | Áudio | Cliente | Design |
 | --- | --- | --- | --- | --- |
 | Auth PKCE / token model | sim | consome | consome | não |
-| SecretStore | trait | DPAPI/Keychain/Keystore | não | não |
+| SecretStore | trait | DPAPI/Keychain | Keystore | não |
 | Catálogo / busca | sim | consome | consome | não |
 | SQLite / fila | sim | consome | consome | não |
 | Decode FLAC/AAC-LC | sim | consome | consome | não |
@@ -199,7 +201,6 @@ Concluído:
 - callback OAuth com timeout, loopback por endereço, `[::1]`, `localhost` em
   `127.0.0.1` e `state` antes do 200;
 - `QueueState` sem nome de device;
-- `OLD_AES` opt-in (`prepare_legacy`/`TALUNE_LEGACY=1`);
 - 28 testes verdes no core;
 - `taluned-win.exe` release compilado;
 - `talune.exe` release compilado;
@@ -220,8 +221,7 @@ Continua aberto:
 - PRNG fixo do shuffle;
 - handshake/JSON do engine via `talune-protocol`;
 - streaming/ring buffer, gapless AAC e decisão HE-AAC;
-- extração para `talune-audio` e `talune-engine-pipe`;
-- scaffold de `talune-client`;
+- implementação de `talune-engine-dispatch` e composition root no `talune-client`;
 - spikes S1 a S10.
 
 ## 9. Definição de pronto
