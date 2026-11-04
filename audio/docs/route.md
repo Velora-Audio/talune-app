@@ -50,7 +50,7 @@ Não afirmar que existe:
   reconexão, que vivem em `talune-core/crates/talune-engine-pipe`;
 - adapter entre `interface` e `talune-player`;
 - cofre Keychain no Apple;
-- CI, release, tag ou empacotamento;
+- release, tag ou empacotamento;
 - áudio nativo de mobile, que fica no `talune-client`.
 
 ## 4. Migração
@@ -91,7 +91,6 @@ do CoreAudio em macOS, que ainda não rodou.
    consumidor.
 4. Portar o mesmo adapter para `talune-audio-apple`.
 5. Adicionar Keychain ao `apple/` quando o cliente macOS precisar de cofre.
-6. Ligar CI com matriz Windows e macOS.
 
 ## 6. Comandos
 
