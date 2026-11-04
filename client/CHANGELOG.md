@@ -1,0 +1,28 @@
+# Changelog
+
+Todas as mudanças notáveis deste repositório. O formato segue Keep a Changelog.
+A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-04
+
+### Added
+
+- Repositório criado com branch `develop` e versão `0.1.0`.
+- Frontend Vite 8 com Svelte 5 (runes) e TypeScript, sem SvelteKit e sem SSR.
+- `svelte-spa-router` 5.1.1 com roteamento por hash e tabela de rotas tipada.
+- Sete rotas vazias: auth, home, busca, biblioteca, detalhe, fila/playback e
+  settings.
+- Focus manager por `data-focus-key`, preparado para D-pad.
+- `src-tauri` com Tauri 2, CSP declarada e capability por comando.
+- Comando `client_info`, único comando exposto, sem campo de segredo.
+- Consumo dos tokens do `talune-design` com lock SHA-256 e teste de
+  sincronização.
+- Testes de contrato de rota, de sincronização de token e de tripwire de
+  segredo.
+
+### Security
+
+- Nenhum segredo cruza para o WebView: a capability da janela concede apenas
+  `allow-client-info` e a CSP não abre `connect-src` para a rede.

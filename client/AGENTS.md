@@ -1,0 +1,188 @@
+# AGENTS.md — Talune Client
+
+Instruções para agentes de IA e humanos neste repositório. Leia
+[docs/route.md](docs/route.md) antes de qualquer tarefa.
+
+## 1. Papel deste repo
+
+Este repositório contém o cliente do Talune: shell Tauri 2, UI Svelte 5, o
+composition root do engine e, no futuro, o áudio nativo de mobile (Media3 no
+Android e `AVAudioSession` no iOS).
+
+Regra de corte: se a mudança não é UI, shell, empacotamento, composition root ou
+áudio nativo de mobile, ela pertence a outro repositório.
+
+O composition root injeta o dispatch do engine e o áudio. Ele não mapeia método
+do wire, não valida parâmetro de domínio e não implementa catálogo, auth, fila,
+decode ou regra de negócio.
+
+Não entram aqui:
+
+- catálogo, auth, biblioteca, fila e decode, que vivem em `talune-core`;
+- normalização de `trackResult` e `lyricsResult`, que vive em `talune-core`;
+- cliente do named pipe, framing, handshake de sessão e supervisão do sidecar,
+  que vivem em `talune-core/crates/talune-engine-pipe`;
+- sidecar WASAPI, servidor do pipe, DPAPI, armazenamento de segredo e CoreAudio,
+  que vivem em `talune-audio`;
+- contrato e tipos do protocolo, que vivem em `talune-protocol`;
+- token, tipografia e assets canônicos, que vivem em `talune-design`.
+
+Repos irmãos:
+
+| Repo | Conteúdo |
+| --- | --- |
+| `talune-protocol` | contrato versionado, schema e fixtures |
+| `talune-core` | núcleo portátil, incluindo o transporte do engine |
+| `talune-audio` | áudio nativo de sistema operacional |
+| `talune-design` | tokens, tipografia e assets |
+
+## 2. Stack
+
+- Svelte 5 com runes, Vite como SPA e Tauri 2 como shell.
+- Sem SvelteKit, sem SSR, sem Node no runtime e sem Chromium embutido. O WebView
+  é sempre o do sistema: WebView2, WKWebView ou System WebView.
+- Roteamento por hash com `svelte-spa-router`. A decisão está em
+  [docs/adr/0001-shell-and-router.md](docs/adr/0001-shell-and-router.md).
+- CSS puro com os tokens do `talune-design`. Sem Tailwind e sem CSS-in-JS.
+- TypeScript estrito no frontend; Rust no shell.
+
+## 3. Mapa do repositório
+
+| Caminho | Conteúdo |
+| --- | --- |
+| `src/routes/` | sete telas, hoje placeholders de rota |
+| `src/lib/router/` | tabela de rotas e focus manager |
+| `src/lib/ipc/` | DTOs e chamadas tipadas para o shell Rust |
+| `src/styles/` | cópia sincronizada dos tokens e o lock SHA-256 |
+| `src-tauri/src/commands/` | comandos Tauri agrupados por intenção |
+| `src-tauri/capabilities/` | permissões por janela e por comando |
+| `scripts/` | sincronização de tokens |
+| `docs/specs/` | specs vivas |
+| `docs/adr/` | decisões estruturais |
+
+## 4. Comandos
+
+```powershell
+npm ci
+npm run check
+npm run test
+npm run build
+cd src-tauri
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+```
+
+`npm run build` precede os comandos Cargo: `tauri::generate_context!` embute
+`dist/` no binário e falha quando o diretório não existe. A ordem do gate é a
+acima, não a ordem alfabética.
+
+`cargo build --release` não é redundante: `clippy --all-targets` e `cargo test`
+arrastam dev-dependencies, e a unificação de features pode esconder feature
+faltando no build real.
+
+Windows usa `stable-x86_64-pc-windows-gnu`. O build de release precisa de
+`dlltool` do MinGW no `PATH`.
+
+## 5. Invariantes
+
+1. Token, JWT, `device_code`, URL assinada, `client_secret` e callback com
+   código nunca cruzam para o WebView, para disco ou para log.
+2. Comando Tauri é uma intenção do usuário, nunca o espelho de um campo.
+3. Comando novo exige entrada em `src-tauri/build.rs` e permissão
+   `allow-<comando>` na capability da janela. Sem isso o comando não é
+   alcançável pela UI.
+4. A CSP fica só no `tauri.conf.json`, sem wildcard em `script-src`,
+   `connect-src` ou `frame-src`.
+5. Nenhum `{@html}` com dado do engine. Letra e metadado entram como texto.
+6. Nenhum segredo em commit, log, fixture ou doc.
+7. Nenhum código GPL/AGPL no binário do produto.
+8. Nenhum comentário novo em código. Código se explica por nomes.
+9. A UI consome o contrato; nunca faz fork local de tipo do protocolo.
+10. A UI não declara cor nem tamanho literal. Valor visual vem de token.
+11. Commits atômicos e Conventional Commits.
+
+## 6. Fronteira de segredo
+
+A fronteira é estrutural, não um aviso:
+
+- `src-tauri/commands.rs` é a lista fechada de comandos, lida por `build.rs` e
+  pela lib. O `tauri-build` gera `allow-<comando>` e `deny-<comando>`, com `_`
+  trocado por `-`.
+- `src-tauri/capabilities/main.json` concede apenas as permissões que a janela
+  usa. Comando fora da lista não é chamável.
+- O comando devolve DTO explícito. Nenhum DTO tem campo de token, código de
+  dispositivo ou URL assinada.
+- `src/lib/ipc/boundary.test.ts` varre `src/` atrás dos nomes proibidos e de
+  `{@html}`. É tripwire, não prova; a revisão do DTO continua obrigatória.
+- Device code flow: o Rust guarda o `device_code` e devolve só `user_code`,
+  `verification_uri` e `expires_in` quando esse fluxo for implementado.
+- URL assinada: o Rust resolve e abre o stream. A UI recebe `trackId`,
+  `positionMs`, `durationMs` e `isPlaying`, nunca a URL.
+
+## 7. Ordem de mudança entre repos
+
+1. `talune-protocol`: contrato e fixtures.
+2. `talune-core`: domínio e transporte.
+3. `talune-audio`: áudio de sistema operacional.
+4. `talune-design`: token e asset.
+5. `talune-client`: shell e UI.
+
+Nunca comece pelo cliente quando a mudança é de contrato, núcleo ou áudio.
+
+## 8. Fluxo
+
+1. Ler `docs/route.md`, `docs/status.md` e a spec do domínio.
+2. Escrever ou ajustar a spec quando o comportamento muda.
+3. Implementar em fatia pequena com teste.
+4. Rodar o gate completo.
+5. Atualizar status e rota.
+6. Commitar.
+
+## 9. Condições de parada
+
+Pare e pergunte antes de:
+
+- adicionar comando que devolva segredo ou URL assinada;
+- acrescentar dependência nova sem verificar licença;
+- afrouxar a CSP ou conceder permissão ampla na capability;
+- trocar o roteador, o framework de UI ou o shell;
+- introduzir Tailwind, SSR, Node no runtime ou Chromium embutido;
+- copiar token do `talune-design` sem atualizar o lock;
+- usar `unwrap()` ou `panic!` em caminho de produção;
+- alterar `.gitignore` para permitir artefato de build.
+
+## 10. Shell
+
+Windows tem Coreutils for Windows (`winget install Microsoft.Coreutils`). Use os
+comandos Unix nativos no PowerShell: `ls`, `cat`, `grep`, `find`, `xargs`,
+`sort`, `tee`, `head`, `tail`, `wc`. Não traduza para `Get-ChildItem`,
+`Select-String` ou cmdlets equivalentes.
+
+Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
+alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
+
+## 11. Git e branches
+
+| Branch | Papel | Origem | Destino |
+| --- | --- | --- | --- |
+| `main` | estável; só release e tag | `release/*` | tag |
+| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `main` via release |
+| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | PR para `develop` |
+| `release/x.y.z` | estabilização | `develop` | PR para `main` |
+| `hotfix/*` | correção urgente | `main` | PR para `main`, depois backmerge em `develop` |
+
+- Nunca commit ou push direto em `main`.
+- Feature, fix e docs entram por squash em `develop`; um PR vira um commit.
+- Release entra em `main` por merge commit, seguida da tag `vX.Y.Z`.
+- Nunca mergear `develop` numa feature; rebase a feature em `develop`.
+- Branch mergeada é apagada.
+- Não use `--no-verify`.
+
+## 12. Skills
+
+O repositório ainda não tem `.agents/skills` nem `skills-lock.json`. Os packs
+`tauri-development`, `svelte`, `rust`, `modern-css`, `ui-design`, `ux-design`,
+`design-systems` e `test-driven-development` entram com o lock na fase de
+fatias. Até lá, use os packs da raiz e registre a pendência em `docs/status.md`.
