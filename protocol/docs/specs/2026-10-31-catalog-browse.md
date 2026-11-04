@@ -1,7 +1,9 @@
 # Spec: descoberta de catálogo sem login (v1.6)
 
-Data: 2026-10-31. Status: contrato implementado no protocolo; core implementado;
-engine Windows na branch `feat/catalog-home`; app pendente. Base:
+Data: 2026-10-31. Status: contrato implementado no protocolo; core implementado.
+A camada de engine citada abaixo foi escrita no então `talune-windows`; na
+topologia de 2026-11-04, o despacho vai para
+`talune-core/crates/talune-engine-dispatch` e o root para `talune-client`. Base:
 `feat/protocol-v1.5-auth` `ccf1d05`.
 Branch: `feat/protocol-v1.6-catalog`. Mudança aditiva; não quebra v1.0–v1.5.
 
@@ -263,17 +265,18 @@ devolver o erro.
 
 ## 8. Paridade entre transportes
 
-| Aspecto | IPC (Windows, Linux) | FFI (macOS, iOS, Android) |
+| Aspecto | Daemon com IPC (Windows) | Core no processo (macOS, iOS, Android, TV) |
 | --- | --- | --- |
-| Chamada | request/response JSON | `catalog_home()`, `catalog_artist()`, `catalog_album()`, `catalog_playlist()` e `catalog_more()` devolvem o DTO da página |
-| Erro | `error.code` estável | erro tipado com o mesmo código |
+| Chamada | request/response JSON no named pipe | `dispatch(&Request)` com o mesmo método e params |
+| Erro | `error.code` estável | mesmo código no resultado do despacho |
 | Capabilities | lista no hello | lista na inicialização do core |
-| Imagem | cliente baixa pela URL do template | app baixa pela URL do template |
+| Imagem | cliente baixa pela URL do template | cliente baixa pela URL do template |
 | Evento novo | nenhum | nenhum |
 
 A semântica e a ordem de campos são idênticas. A conformidade é provada pelos
-mesmos fixtures, não por tipo compartilhado (ADR 0002). O adapter FFI converte
-`CatalogItem.type`, `kind` e `layout` em enum idiomático com caso desconhecido.
+mesmos fixtures, não por tipo compartilhado. O despacho converte
+`CatalogItem.type`, `kind` e `layout` em código string com caso desconhecido; o
+root não mapeia método (ADR 0004 da raiz).
 
 ## 9. Compatibilidade
 
@@ -372,7 +375,7 @@ Testes:
 
 1. **Requests serializados.** O wire v1 serializa requests por conexão: um
    `catalog.*` lento atrasa `pause` e `status`. Recomendação: o core impõe teto de
-   8 s por chamada de catálogo e responde `internal` retentável; o app usa
+   8 s por chamada de catálogo e responde `internal` retentável; o cliente usa
    `ttl_seconds`; a v1.7 avalia respostas fora de ordem por `id`.
 2. **Fonte de `popular_artists` sem login.** O OAS não tem endpoint de artistas
    populares. Recomendação: o core usa o módulo de artistas da página de home gratuita,
@@ -391,7 +394,7 @@ Testes:
    do serviço e o contexto) para sobreviver a reinício do core; vida mínima de
    uma hora.
 7. **Apresentação de seção pessoal.** `requires_session` com itens vazios ou
-   omissão da seção. Recomendação: sinalizar, para o app mostrar o convite de login
+   omissão da seção. Recomendação: sinalizar, para o cliente mostrar o convite de login
    no lugar certo; o core omite quando o produto não quiser convite.
 8. **Imagem não quadrada.** Banner e foto de artista em outra proporção. Recomendação:
    minor futuro com `image_ratio` ou lista de imagens por item.
@@ -418,13 +421,14 @@ Testes:
    404 para `not_found`, 429 para `rate_limited`, resto para `internal`.
 7. Recarregar token e invalidar cursores em `auth.changed`.
 
-### Engine
+### Despacho e root
 
-1. Rotear os cinco métodos para o core e anunciar `catalog.browse` e `catalog.guest`.
+1. O despacho mapeia os cinco métodos para a API do core; o root anuncia
+   `catalog.browse` e `catalog.guest` e expõe o resultado.
 2. Subir sem sessão e responder `catalog.*` deslogado (spec do v1.5, seção 4).
 3. Manter o hello e a ordem de eventos; nenhum evento novo.
 
-### App
+### Cliente
 
 1. Consultar capabilities antes de desenhar Home, artista, álbum e playlist.
 2. Home deslogada com `catalog.home`, convite de login e recarga em `auth.changed`.
@@ -443,4 +447,4 @@ Testes:
 - [x] `PROTOCOL_MINOR` = 6 e crate `0.4.0`.
 - [x] Nenhum campo, método ou evento existente removido.
 - [x] Core implementa os cinco métodos e os erros do contrato.
-- [ ] Engine Windows integrado à linha principal e app consumindo `catalog.*`.
+- [ ] Despacho e root integrados e cliente consumindo `catalog.*`.

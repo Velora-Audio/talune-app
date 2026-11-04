@@ -7,9 +7,9 @@ Data: 2026-11-02. Status: implementado no protocolo; core e engine na branch
 
 A origem da fila ("tocando de: Álbum X / Busca / Músicas"), o tier de
 qualidade do formato negociado (lossy/lossless/hi-res) e o rótulo compacto
-(`16-BIT 44.1KHZ`) eram derivados no cliente Windows
-(`app/src/origin.rs`, `app/src/quality.rs`). Cada cliente novo reimplementaria
-a mesma regra. O volume em modo exclusivo não tinha toggle no contrato.
+(`16-BIT 44.1KHZ`) eram derivados no cliente Windows, hoje arquivado
+(`app/src/origin.rs`, `app/src/quality.rs`). O cliente único reimplementaria
+a mesma regra em cada alvo. O volume em modo exclusivo não tinha toggle no contrato.
 
 A regra do projeto: comportamento compartilhado por dois ou mais clientes mora
 em `talune-protocol`/`talune-core`, nunca no app.
@@ -45,7 +45,7 @@ em `talune-protocol`/`talune-core`, nunca no app.
   (`valid_bits` quando maior que zero) e taxa com uma casa decimal sem zeros à
   direita.
 - Derivação no core (`talune-player`), publicada no snapshot de `status` e no
-  `track.started`. Uma implementação; os quatro clientes leem.
+  `track.started`. Uma implementação; o cliente único lê nos cinco alvos.
 - Limitação registrada: o tier não distingue codec com perda entregue a 16/44
   do FLAC 16/44 porque o código de qualidade servido (pós-ladder) não chega ao
   player. Decisão em aberto: subir o qualidade servido pelo `Resolver`/`Source`

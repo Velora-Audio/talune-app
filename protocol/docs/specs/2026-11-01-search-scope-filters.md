@@ -1,6 +1,7 @@
 # Busca por escopo, tipos, ordenação e filtros — protocolo v1.9
 
-Data: 2026-11-01. Status: implementado no contrato, no core e no engine Windows.
+Data: 2026-11-01. Status: implementado no contrato, no core e no engine Windows,
+hoje arquivado.
 
 ## 1. Motivo
 
@@ -153,9 +154,10 @@ busca; `sections` continua sendo o formato de `catalog.*`.
   fixtures e esta spec.
 - `talune-core`: `SearchResults::from_entries` e `retain_types` no `talune-api`;
   `Library::search` no `talune-library`, com filtros no SQL e ordenação em Rust.
-- `talune-windows/engine`: valida params, escolhe `V1Client::search_all` ou
-  `Library::search`, passa o `id` do request como seed e serializa
-  `SearchResults`.
+- `talune-core/crates/talune-engine-dispatch` (planejado): valida params, escolhe
+  `V1Client::search_all` ou `Library::search`, passa o `id` do request como seed
+  e devolve `SearchResults`. O root só transporta o resultado; não interpreta
+  domínio.
 
 ## 9. Fixtures
 

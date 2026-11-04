@@ -1,7 +1,9 @@
 # Spec: login externo PKCE (v1.7)
 
-Data: 2026-11-01. Status: contrato implementado no protocolo; core, engine e app
-Windows implementam na mesma rodada. Base: `fc710ef`.
+Data: 2026-11-01. Status: contrato implementado no protocolo; a implementação
+citada de engine e app Windows é histórica. Na topologia de 2026-11-04, o papel
+é do despacho portátil e do composition root do `talune-client`; a §7 descreve
+as camadas atuais. Base: `fc710ef`.
 Branch: `feat/protocol-v1.7-external`. Mudança aditiva; não quebra v1.0–v1.6.
 
 ## 1. Objetivo
@@ -121,15 +123,15 @@ cancelam o pendente e emitem `failed` com `reason: cancelled`.
 | `interval` | segundos do serviço | `0` |
 | `user_code` | não vazio | vazio |
 
-## 7. O que cada cliente faz
+## 7. O que cada camada faz
 
-| Cliente | Responsabilidade |
+| Camada | Responsabilidade |
 | --- | --- |
-| Windows (engine) | roteia `flow`, chama `LoginManager`, anuncia `auth.external`, emite `auth.changed` |
-| Windows (app) | tela padrão “Entrar com TIDAL”, abre o navegador, mostra a URL, aceita colar a URL final, envia `auth.complete`, limpa o campo, device como opção secundária |
+| Despacho (`talune-engine-dispatch`, planejado) | roteia `flow`, chama `LoginManager`, anuncia `auth.external`, emite `auth.changed` |
+| Composition root do Windows (`talune-client`, planejado) | expõe o despacho no named pipe e bombeia os eventos |
+| UI do cliente | tela padrão “Entrar com TIDAL”, abre o navegador, mostra a URL, aceita colar a URL final, envia `auth.complete`, limpa o campo, device como opção secundária |
 | Core/CLI | `talune login --paste` segue como invólucro de iniciar/concluir |
-| macOS/iOS/Android | usam `ASWebAuthenticationSession`/Custom Tabs quando existirem; se não houver, colam a URL como o desktop |
-| TV | device |
+| Mobile/TV | o plugin do cliente usa `ASWebAuthenticationSession`/Custom Tabs quando existirem; se não houver, cola a URL como o desktop; TV usa device |
 
 ## 8. Erros
 

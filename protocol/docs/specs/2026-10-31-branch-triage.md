@@ -8,8 +8,7 @@ Gestor de branch: GLM. Base da avaliação: `main` `79ca95c`, remoto limpo.
 | --- | --- | --- | --- |
 | `audit/2026-10-31-protocol` (`5ca0386`) | `79ca95c` (filha direta) | 3 | Merge FF em `main`, como auditoria/hardening |
 
-Nenhuma branch rejeitada. Backup pré-merge em
-`/private/var/folders/9c/nvxsw1ns4s1d_rmmf2_b19f40000gn/T/opencode/talune-audit-backup-20261031`.
+Nenhuma branch rejeitada. Backup pré-merge feito fora do repositório.
 
 ## Commits mergeados
 

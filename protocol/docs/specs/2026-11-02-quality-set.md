@@ -7,11 +7,11 @@ Data: 2026-11-02. Status: **implementado na v1.12.** Protocolo v1.12
 
 A qualidade escolhida vale só para a próxima reprodução. Mudar de Baixa para
 Max exige parar, trocar e tocar de novo: a posição ouvida se perde e o usuário
-repete o trecho. A escolha também é local, então cada cliente inventaria a
+repete o trecho. A escolha também é local, então o cliente inventaria a
 própria regra de "recarregar a faixa na nova qualidade".
 
-A regra do projeto: comportamento que os quatro clientes precisam mora no
-contrato e no core, não no app.
+A regra do projeto: comportamento que o cliente único precisa nos cinco alvos
+mora no contrato e no core, não no cliente.
 
 ## 2. Contrato
 
