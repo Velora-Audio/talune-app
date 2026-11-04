@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["interface"]
+members = ["interface", "windows/sidecar"]
 exclude = ["apple"]
 
 [workspace.package]
