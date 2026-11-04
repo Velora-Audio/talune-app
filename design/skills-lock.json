@@ -48,6 +48,12 @@
       "sourceType": "github",
       "skillPath": "ux-design/SKILL.md",
       "computedHash": "9653b3bc69a791e9fda25b42ae2c31f5303ddcc7f06e79e73a8fd28b6a477983"
+    },
+    "modern-css": {
+      "source": "moderncss/skills",
+      "sourceType": "github",
+      "skillPath": "skills/modern-css/SKILL.md",
+      "computedHash": "8c7b2be15b61aeb4657cf4f61a6d8879a4ffdaaf13bb381b67d8675891b806f6"
     }
   }
 }
