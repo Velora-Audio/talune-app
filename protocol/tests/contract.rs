@@ -678,17 +678,16 @@ fn event_fixture_keeps_seq_when_present() {
 }
 
 #[test]
-fn volume_set_is_still_unsupported_by_the_engine() {
+fn volume_set_response_is_a_success() {
     assert_eq!(methods::VOLUME_SET, "volume.set");
     let Message::Response(response) =
         Message::parse(include_str!("../fixtures/responses/volume.set.json")).unwrap()
     else {
         panic!("fixture não é resposta");
     };
-    assert_eq!(
-        response.error.unwrap().code,
-        error_codes::UNSUPPORTED_METHOD
-    );
+    assert_eq!(response.method.as_deref(), Some(methods::VOLUME_SET));
+    assert!(response.error.is_none());
+    assert_eq!(response.result.unwrap(), json!({}));
 }
 
 #[test]
