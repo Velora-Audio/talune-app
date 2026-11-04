@@ -20,8 +20,7 @@ cor do tier. Formato do exemplo: `24/96 FLAC`, `16/44 FLAC`, `MAX`, `LOSSLESS`.
 
 Fundo a 10% da cor do tier e texto ou borda na cor sólida. MAX `#FFD432`,
 HiFi `#33FFEE`, Low `#E4E4E7`. O token não guarda o par; o componente aplica a
-opacidade. Origem: `labs/UI-Official/screens/now-playing.md`, seção
-**Qualidade exibida**.
+opacidade.
 
 ## Bit-perfect
 
