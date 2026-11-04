@@ -218,11 +218,16 @@ Contrato não carrega regra de negócio, áudio ou UI.
   timeout, reconexão, supervisão do processo do sidecar e serialização do wire.
   Fica gated por `cfg(target_os)` e não depende de `talune-api` nem de
   `talune-player`.
+- Entra em `talune-engine-dispatch`: despacho de domínio portátil — método do
+  wire para API do core, validação de parâmetro, erro de protocolo e snapshot de
+  sessão. Não chama API de sistema operacional, não abre socket nem processo e
+  depende de `talune-protocol` e dos crates de domínio do core.
 - Entra em `talune-audio`: só o que toca API de sistema operacional — sidecar
   WASAPI, servidor do named pipe, DPAPI, armazenamento de segredo e CoreAudio.
-- Entra no `talune-client`: shell Tauri, UI Svelte e áudio nativo de mobile
-  (Media3 e `AVAudioSession`). Plugin mobile não carrega catálogo, auth, fila nem
-  decode.
+- Entra no `talune-client`: shell Tauri, UI Svelte, composition root do engine e
+  áudio nativo de mobile (Media3 e `AVAudioSession`). O composition root injeta
+  dispatch e áudio; não mapeia método nem implementa catálogo, auth, fila,
+  decode ou regra de negócio.
 
 ## 12. Metas
 
