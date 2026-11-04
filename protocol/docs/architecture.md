@@ -38,7 +38,7 @@ da raiz para o mobile:
   protocolo, não por compartilhar tipo de wire.
 
 Estado nesta data: o Windows tem transporte IPC ligado; o Linux tem só o
-contrato; macOS, iOS, Android e Android TV usam o core no processo quando o
+contrato; macOS, iOS, Android e Android TV terão o core no processo quando o
 `talune-client` entrar. O wire v1.12 não muda por causa do transporte.
 
 ## 4. Responsabilidades

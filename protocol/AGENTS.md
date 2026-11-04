@@ -57,9 +57,9 @@ Stack local (`.agents/skills`): `rust`, `testing`, `clean-code`,
 Há um cliente só: Svelte 5 com runes sobre Tauri 2, em cinco alvos: Windows 11,
 macOS 13+, Android, iOS 16.4+ e Android TV.
 
-- O wire é falado por `talune-engine-pipe` (named pipe no Windows) e por
-  `talune-engine-dispatch` (despacho de método), ambos em `talune-core`.
-  `talune-audio` serve o pipe do engine; não fala a wire.
+- O wire é falado por `talune-engine-pipe` (framing e named pipe no Windows).
+  O `talune-engine-dispatch`, no mesmo repo, interpreta método, params e
+  resultado. `talune-audio` serve o pipe do engine; não fala a wire.
 - O composition root do `talune-client` injeta o despacho e o áudio. Ele não
   mapeia método, não valida parâmetro de domínio e não implementa catálogo,
   auth, fila ou decode.

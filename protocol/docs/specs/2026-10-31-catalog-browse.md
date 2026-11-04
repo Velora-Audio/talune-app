@@ -9,10 +9,11 @@ Branch: `feat/protocol-v1.6-catalog`. Mudança aditiva; não quebra v1.0–v1.5.
 
 ## 1. Objetivo
 
-Permitir que qualquer cliente Talune (Windows, Linux, macOS, iOS, Android e TV)
-abra com a interface do catálogo mesmo sem sessão: artistas populares, descoberta,
-e navegação até artista, álbum e playlist. O contrato descreve só o que cruza a
-fronteira. Credencial de serviço, fonte dos dados e política de cache são do core.
+Permitir que o cliente único, nos cinco alvos (Windows 11, macOS 13+, Android,
+iOS 16.4+ e Android TV), abra com a interface do catálogo mesmo sem sessão:
+artistas populares, descoberta e navegação até artista, álbum e playlist. O
+contrato descreve só o que cruza a fronteira. Credencial de serviço, fonte dos
+dados e política de cache são do core.
 
 Hoje a v1.5 só entrega busca, sugestão e faixa, e a spec do v1.5 manda todo
 método de catálogo sem sessão para `unauthorized`. O cliente deslogado não tem

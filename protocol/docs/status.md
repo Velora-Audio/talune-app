@@ -109,7 +109,7 @@ Data: 2026-11-04.
 
 ## Pendências
 
-- Planejado (sem implementação): `queue.shuffle` com escopo, em que o engine
+- Planejado (sem implementação): `queue.shuffle` com escopo, em que o despacho
   sorteia o álbum, artista ou playlist, monta a fila e devolve `source`
   (v1.12 aditiva). Spec em
   [specs/2026-11-02-queue-shuffle-scope.md](specs/2026-11-02-queue-shuffle-scope.md).

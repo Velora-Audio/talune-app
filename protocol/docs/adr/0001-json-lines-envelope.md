@@ -22,7 +22,8 @@ Positivas:
 
 - Debug com `cat`, `jq` e log de linha.
 - Fixtures legíveis.
-- Funciona em pipe, socket e FFI.
+- Funciona em pipe, socket e transporte in-process. O FFI citado no plano
+  original não será criado; o mobile usa o core no processo (ADR 0004 da raiz).
 
 Negativas:
 

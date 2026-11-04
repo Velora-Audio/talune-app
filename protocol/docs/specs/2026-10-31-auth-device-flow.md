@@ -119,7 +119,7 @@ Nenhum código novo.
 | Cofre | DPAPI (Windows), Secret Service (Linux) | Keychain, Keystore |
 
 A semântica e a ordem de eventos são idênticas. A conformidade é provada pelos
-mesmos fixtures, não por tipo compartilhado (ADR 0002).
+mesmos fixtures, não por tipo compartilhado (ADR 0002 local, histórico).
 
 ## 6. O que a spec exige do core
 
