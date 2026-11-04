@@ -1,0 +1,82 @@
+# Status
+
+Data: 2026-11-04. Fase: 3 (shell) — scaffold criado e gate executado.
+
+## Feito
+
+- Repositório criado com `git init -b develop`, versão `0.1.0`.
+- Frontend Vite 8.3.5 com Svelte 5.57.3, TypeScript 6.0.3 e `svelte-check`
+  4.7.8.
+- `svelte-spa-router` 5.1.1 com roteamento por hash e versão fixa.
+- Sete rotas vazias em `src/routes/`, tabela tipada em
+  `src/lib/router/routes.ts`.
+- Focus manager por `data-focus-key` em `src/lib/router/focus.ts`.
+- Tokens do `talune-design` sincronizados por `scripts/sync-tokens.mjs`, com
+  `src/styles/tokens.lock` em SHA-256.
+- Shell Tauri 2.12.5 com `frontendDist` em `../dist`, CSP declarada e
+  capability por comando.
+- Comando `client_info`, único exposto, sem campo de segredo.
+- Tripwire de segredo, contrato de rota e lock de token cobertos por teste.
+- Ícones placeholder gerados por script local; não vieram do `talune-design`.
+
+## Gate
+
+Executado em Windows, toolchain `stable-x86_64-pc-windows-gnu` (rustc 1.99.1).
+
+```text
+npm ci                                     ok, 68 pacotes, 2 low severity
+npm run check                              ok, 0 errors and 0 warnings
+npm run test                               ok, 3 files, 14 tests
+npm run build                              ok, 134 modules, dist/ em 286 ms
+cargo fmt --all --check                    ok, sem saída
+cargo clippy --all-targets -- -D warnings  ok
+cargo test                                 ok, 2 tests (lib), 0 (bin)
+cargo build --release                       ok
+```
+
+`npm run build` não está nos oito comandos do gate da raiz, mas precede os
+comandos Cargo: `tauri::generate_context!` embute `dist/` e falha sem ele.
+
+O `cargo build --release` da árvore limpa levou 4m59s; as execuções seguintes
+foram incrementais e reaproveitaram o cache.
+
+## Condições de ambiente do gate
+
+1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos
+   criados fora do Windows e não executam (`Os error 448`). Todo comando Cargo
+   rodou via `rustup.exe run stable-x86_64-pc-windows-gnu`, com `RUSTC` e
+   `RUSTDOC` apontando para o binário real do toolchain.
+2. **Espaço no caminho.** `windres` do MinGW quebra com espaço no caminho do
+   `target`: `cc1.exe: fatal error: Audio\talune-client\...`. O gate usa
+   `CARGO_TARGET_DIR` em caminho sem espaço. Sem essa variável, o build para no
+   `tauri-winres`.
+3. **`common-controls-v6` desligado.** Com a feature padrão, `muda` importa
+   `TaskDialogIndirect` do `comctl32.dll` v6. O binário do app recebe o
+   manifesto e carrega; o executável de teste não recebe, cai no `comctl32` v5 e
+   morre com `0xC0000139` (`STATUS_ENTRYPOINT_NOT_FOUND`). A feature ficou
+   desligada: `tauri` usa `default-features = false` com `wry`, `compression` e
+   `dynamic-acl`. Nenhuma tela usa diálogo nativo do sistema.
+4. **`crate-type` só `rlib`.** Com `cdylib`, o linker GNU falha com
+   `error: export ordinal too large: 90847`. `staticlib`/`cdylib` voltam quando o
+   projeto mobile entrar, que depende do MSVC (S1).
+
+## Bloqueios
+
+- **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta
+  máquina. O gate Windows roda em GNU com as três condições acima. Empacotar
+  (`tauri build`) e gerar instalador não foram executados.
+- **Hash em aparelho.** A navegação por hash não foi medida em WebView de
+  Android, iOS ou TV. O S8 continua sendo o spike de foco e tecla voltar.
+- **MSRV e auditoria.** `npm audit` reporta 2 vulnerabilidades low em
+  dependência transitiva; não foram triadas.
+
+## Pendências
+
+1. Fase 4: preencher as sete telas em fatias, começando por auth.
+2. Criar `.agents/skills` e `skills-lock.json` com os oito packs do plano.
+3. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`
+   correspondente. Hoje `--tl-font-body` cai em `sans-serif`.
+4. Trocar os ícones placeholder pelos assets do `talune-design`.
+5. Revisar a CSP quando a UI passar a carregar capa por `blob:` ou
+   `tauri::ipc::Response`.
+6. Rodar `tauri build` e o empacotamento quando o S1 fechar.

@@ -1,0 +1,90 @@
+# Rota do Talune Client
+
+Atualizado em 2026-11-04. Este repositório inicia um histórico novo.
+
+Leia este arquivo antes de qualquer tarefa. Se código e documento divergirem, o
+código vence: corrija o documento antes de continuar.
+
+## 1. Fase atual
+
+Fase 3 do programa 0.1 (shell). O scaffold existe, compila e passa no gate. Não
+há conexão com o core, não há dado de domínio e as sete telas são placeholders
+de rota.
+
+## 2. Implementado
+
+| Área | Onde | Estado |
+| --- | --- | --- |
+| Build SPA | `vite.config.ts`, `package.json` | Vite 8 com Svelte 5 e TypeScript |
+| Roteamento por hash | `src/lib/router/routes.ts` | sete rotas, tabela tipada |
+| Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
+| Tokens do design | `src/styles/`, `scripts/sync-tokens.mjs` | cópia sincronizada com lock SHA-256 |
+| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist` |
+| Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
+| CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
+| Testes | `src/**/*.test.ts` | contrato de rota, lock de token e tripwire |
+
+## 3. Não implementado
+
+Não afirmar que existe:
+
+- conexão com `talune-core` ou com `talune-engine-pipe`;
+- auth, catálogo, busca, biblioteca, fila e playback;
+- áudio nativo de desktop ou de mobile;
+- i18n, tema claro, atmosfera Mica ou glass;
+- empacotamento, assinatura, updater e deep link;
+- skills locais e `skills-lock.json`.
+
+## 4. Próximos passos
+
+1. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
+   settings, nessa ordem.
+2. Ligar `src/lib/ipc/commands.ts` ao primeiro comando real do shell quando o
+   `talune-engine-pipe` estiver disponível no cliente.
+3. Resolver o bloqueio de toolchain MSVC (S1) antes do primeiro empacotamento.
+4. Copiar os packs de skill e criar o `skills-lock.json`.
+5. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
+   quando as fontes existirem.
+
+## 5. Comandos
+
+```powershell
+npm ci
+npm run check
+npm run test
+npm run build
+
+cd src-tauri
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+```
+
+`npm run build` antes do Cargo: `generate_context!` embute `dist/` e falha sem
+ele. No Windows GNU, `dlltool` do MinGW precisa estar no `PATH`.
+
+## 6. Invariantes
+
+- Nenhum token, JWT, `device_code`, URL assinada ou `client_secret` no WebView.
+- Nenhum comando fora da lista de `build.rs` e da capability da janela.
+- CSP sem wildcard.
+- Nenhum código GPL/AGPL no binário.
+- UI consome contrato; não faz fork de tipo do protocolo.
+- Cor e tamanho vêm de token do `talune-design`.
+- Sem Tailwind, sem SSR, sem Node no runtime, sem Chromium embutido.
+
+## 7. Armadilhas conhecidas
+
+- `src/styles/tokens.css` e `fonts.css` são cópias geradas. Editar à mão quebra
+  o teste de lock. Rode `npm run sync:tokens`.
+- A captura do `dist/` por `generate_context!` acontece em tempo de compilação.
+  Mudou a UI, rode `npm run build` antes de `cargo build`.
+- O roteador usa hash: link interno é `#/rota`. Deep link do sistema deve ser
+  traduzido para `push('/rota')` no handler do plugin.
+- A toolchain disponível é GNU. MSVC é bloqueio de ambiente (S1).
+- `windres` do MinGW quebra com espaço no caminho. Use `CARGO_TARGET_DIR` em
+  caminho sem espaço neste workspace.
+- `tauri` está sem `common-controls-v6`: o executável de teste não recebe o
+  manifesto v6 e morre em `TaskDialogIndirect`. Ver `docs/status.md`.
+- O crate é `rlib` só. `cdylib` no GNU falha com `export ordinal too large`.
