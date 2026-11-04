@@ -14,7 +14,8 @@ Git da raiz.
 Decisões estruturais do workspace ficam em `docs/adr`. O ADR 0001 aceita Svelte
 5 com Tauri 2 como stack do cliente. O ADR 0002 define a topologia de
 repositórios: transporte no core, áudio nativo em `talune-audio` e mobile no
-cliente.
+cliente. O ADR 0003 separa a versão da wire da versão do artefato. O ADR 0004
+coloca o despacho de domínio portátil no core e o composition root no cliente.
 
 `C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
 para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
@@ -25,7 +26,7 @@ Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs
 | Pasta | Papel |
 | --- | --- |
 | `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | núcleo Rust portátil, com o transporte do engine em `talune-engine-pipe` |
+| `talune-core` | núcleo Rust portátil, com transporte em `talune-engine-pipe` e despacho em `talune-engine-dispatch` |
 | `talune-audio` | áudio nativo: sidecar WASAPI, DPAPI, armazenamento de segredo e CoreAudio |
 | `talune-design` | tokens, UI/UX, tipografia e assets |
 | `talune-client` | cliente Svelte 5 + Tauri 2: shell, UI, empacotamento e áudio nativo de mobile |
@@ -93,6 +94,10 @@ reimplementação independente.
   cliente do named pipe, supervisor do processo do sidecar e serialização do
   wire. O crate é gated por alvo e não depende de `talune-api` nem de
   `talune-player`.
+- O despacho de domínio vive em `talune-core/crates/talune-engine-dispatch`:
+  método do wire para API do core, validação de parâmetro, erro de protocolo e
+  snapshot de sessão. É portátil, roda nos cinco alvos e não chama API de SO,
+  socket nem processo.
 - O áudio nativo vive em `talune-audio`: sidecar WASAPI, DPAPI, armazenamento de
   segredo e CoreAudio. Não depende de UI.
 - A normalização de dados vindos do engine, incluindo `trackResult` e
