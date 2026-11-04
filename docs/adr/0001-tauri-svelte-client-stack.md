@@ -40,8 +40,8 @@ deve degradar por método quando `settings.*` responder `unsupported_method`.
 3. O cliente vive em `talune-client`: `src/` para Svelte e `src-tauri/` para o
    shell Rust.
 4. O cliente do named pipe fica em
-   `talune-platform/crates/talune-engine-client`. O `src-tauri` só traduz
-   comando em chamada tipada e reemite eventos.
+   `talune-core/crates/talune-engine-pipe`, por decisão do ADR 0002. O
+   `src-tauri` só traduz comando em chamada tipada e reemite eventos.
 5. Comandos Tauri são agrupados por intenção do usuário, nunca por campo. Uma
    chamada por ação; posição de reprodução vai por `Channel` a 1–4 Hz.
 6. Token, JWT, `device_code`, URL assinada, `client_secret` e callback com
@@ -53,7 +53,9 @@ deve degradar por método quando `settings.*` responder `unsupported_method`.
    iOS e Android TV.
 9. O toolchain Windows migra de GNU para MSVC antes do primeiro código de UI.
 10. `talune-windows`, `talune-apple` e `talune-android` são arquivados depois da
-    extração. `talune-platform` e `talune-client` são os repositórios ativos.
+    extração. Os repositórios ativos estão definidos no ADR 0002:
+    `talune-protocol`, `talune-core`, `talune-audio`, `talune-design` e
+    `talune-client`.
 
 ## Consequências
 
@@ -63,7 +65,7 @@ Positivas:
 - O design system vira CSS consumido direto, sem gerador nativo por plataforma.
 - O shell Rust mantém capabilities, CSP, updater e ciclo de vida sob controle.
 - O WebView do sistema evita Chromium embutido e mantém o binário pequeno.
-- `talune-core`, `talune-platform` e o contrato não mudam quando a UI muda.
+- `talune-core`, `talune-audio` e o contrato não mudam quando a UI muda.
 - Ferramental web de acessibilidade e teste fica disponível no cliente.
 
 Negativas:
