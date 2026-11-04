@@ -1,12 +1,16 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-02T16:00:47+00:00",
+  "generated_at": "2026-11-04T03:03:50+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
     "Consulte routing antes de criar função nova.",
     "Se a capability não existir, decida a camada e atualize este mapa no mesmo commit.",
     "Core não conhece UI, janela, device ou ciclo de vida de app.",
+    "Áudio não depende de UI; transporte não depende de áudio.",
+    "Transporte do engine fica em talune-core/crates/talune-engine-pipe e não depende de talune-api nem de talune-player.",
+    "Despacho de domínio fica em talune-core/crates/talune-engine-dispatch e não chama API de SO.",
+    "Composition root injeta dispatch e áudio; não mapeia método nem implementa regra de domínio.",
     "App não implementa catálogo, auth, fila ou decode.",
     "Contrato não carrega regra de negócio, áudio ou UI.",
     "Design não carrega código de produto.",
@@ -27,7 +31,7 @@
     },
     {
       "name": "lab",
-      "path": "lab",
+      "path": "labs",
       "role": "Pesquisa privada: refs, rust-libs, captures, RAG e protótipos. Nada entra no produto por cópia.",
       "owns": [
         "research",
@@ -42,47 +46,57 @@
   "platform_engines": [
     {
       "platform": "windows",
-      "crate": "talune-windows-engine",
+      "crate": "taluned-win",
       "binary": "taluned-win",
-      "path": "talune-windows/engine",
-      "status": "active",
+      "path": "talune-client/src-tauri",
+      "status": "planned",
       "transport": "named pipe \\\\.\\pipe\\talune",
-      "daemon": true
+      "daemon": true,
+      "composition_root": "talune-client/src-tauri",
+      "audio": "talune-audio/windows/sidecar",
+      "dispatch": "talune-core/crates/talune-engine-dispatch",
+      "note": "O binário é o composition root; WASAPI e servidor do pipe vêm de talune-audio; o mapeamento vem do core."
     },
     {
       "platform": "macos",
-      "crate": "talune-apple-native",
-      "binary": "taluned-macos",
-      "path": "talune-apple/native",
-      "status": "migration",
-      "transport": "UniFFI",
-      "daemon": false
+      "crate": "apple-audio",
+      "binary": null,
+      "path": "talune-audio/apple",
+      "status": "planned",
+      "transport": "in-process",
+      "daemon": false,
+      "composition_root": "talune-client/src-tauri",
+      "dispatch": "talune-core/crates/talune-engine-dispatch"
     },
     {
       "platform": "ios",
-      "crate": "talune-apple-native",
+      "crate": "av-audio-session",
       "binary": null,
-      "path": "talune-apple/ios",
+      "path": "talune-client/plugins/av-audio-session",
       "status": "planned",
-      "transport": "UniFFI",
-      "daemon": false
+      "transport": "AVAudioSession",
+      "daemon": false,
+      "composition_root": "talune-client/plugins/av-audio-session",
+      "dispatch": "talune-core/crates/talune-engine-dispatch"
     },
     {
       "platform": "android",
-      "crate": "talune-android-playback",
+      "crate": "media3",
       "binary": null,
-      "path": "talune-android/android/playback",
+      "path": "talune-client/plugins/media3",
       "status": "planned",
-      "transport": "UniFFI",
+      "transport": "Media3",
       "daemon": false,
-      "service": "TalunePlaybackService"
+      "service": "TalunePlaybackService",
+      "composition_root": "talune-client/plugins/media3",
+      "dispatch": "talune-core/crates/talune-engine-dispatch"
     }
   ],
   "repos": [
     {
       "name": "talune-core",
       "path": "talune-core",
-      "role": "Núcleo Rust portátil: auth, catálogo, biblioteca, fila, resolução de playback e decode.",
+      "role": "Núcleo Rust portátil: auth, catálogo, biblioteca, fila, resolução de playback, normalização de dados do engine e decode.",
       "status": "active",
       "language": "rust",
       "owner": "core",
@@ -4191,9 +4205,254 @@
             }
           ],
           "function_count": 24
+        },
+        {
+          "name": "talune-engine-pipe",
+          "path": "crates/talune-engine-pipe",
+          "kind": "crate",
+          "role": "Transporte do engine: cliente do named pipe, framing, handshake, timeout, reconexão, supervisão do sidecar e serialização do wire.",
+          "owns": [
+            "engine_client",
+            "pipe_framing",
+            "handshake",
+            "reconnect",
+            "pipe_connector",
+            "sidecar_supervisor"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog",
+            "auth_rules",
+            "playback_decode",
+            "audio_device",
+            "domain_dispatch"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "talune-engine-dispatch",
+          "path": "crates/talune-engine-dispatch",
+          "kind": "crate",
+          "role": "Despacho de domínio portátil: método do wire para API do core, validação de parâmetro, erro de protocolo e snapshot de sessão.",
+          "owns": [
+            "domain_dispatch",
+            "method_params",
+            "protocol_error_mapping"
+          ],
+          "does_not_own": [
+            "ui",
+            "audio_device",
+            "pipe_framing",
+            "handshake",
+            "sidecar_supervisor",
+            "session_state",
+            "catalog",
+            "auth_rules",
+            "queue",
+            "playback",
+            "playback_decode"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
         }
       ],
       "function_count": 424
+    },
+    {
+      "name": "talune-audio",
+      "path": "talune-audio",
+      "role": "Áudio nativo: sidecar WASAPI, servidor do named pipe, DPAPI e armazenamento de segredo no Windows; CoreAudio no Apple.",
+      "status": "planned",
+      "language": "rust",
+      "owner": "audio",
+      "packages": [
+        {
+          "name": "sidecar",
+          "path": "windows/sidecar",
+          "kind": "crate",
+          "role": "Crate de áudio do sidecar: WASAPI e servidor do named pipe. Não hospeda o binário nem o despacho.",
+          "owns": [
+            "wasapi_device",
+            "exclusive_mode",
+            "bit_perfect",
+            "ipc_server",
+            "session_state"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog_rules",
+            "auth_rules",
+            "queue",
+            "playback",
+            "playback_decode",
+            "domain_rules",
+            "domain_dispatch",
+            "protocol_types"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "secret",
+          "path": "windows/secret",
+          "kind": "crate",
+          "role": "DPAPI no sidecar e store atômico de tokens.",
+          "owns": [
+            "dpapi",
+            "token_store"
+          ],
+          "does_not_own": [
+            "ui",
+            "webview"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "apple-audio",
+          "path": "apple/apple-audio",
+          "kind": "crate",
+          "role": "CoreAudio com hog mode e saída para o shell Apple.",
+          "owns": [
+            "coreaudio_device",
+            "hog_mode",
+            "audio_format"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog",
+            "auth_rules"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 0
+    },
+    {
+      "name": "talune-client",
+      "path": "talune-client",
+      "role": "Cliente Svelte 5 + Tauri 2 para Windows, macOS, Android, iOS e Android TV: shell, UI, composition root do engine e áudio nativo de mobile.",
+      "status": "planned",
+      "language": "typescript+rust",
+      "owner": "client",
+      "packages": [
+        {
+          "name": "src",
+          "path": "src",
+          "kind": "svelte_app",
+          "role": "UI Svelte 5 com runes, rotas, stores e componentes.",
+          "owns": [
+            "client_ui",
+            "routes",
+            "state_stores",
+            "i18n"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth_rules",
+            "decode",
+            "audio_device",
+            "token"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "src-tauri",
+          "path": "src-tauri",
+          "kind": "crate",
+          "role": "Shell Tauri 2: comandos, eventos, state, capabilities, CSP e composition root do engine.",
+          "owns": [
+            "tauri_commands",
+            "tauri_events",
+            "capabilities",
+            "csp",
+            "window_lifecycle",
+            "composition_root",
+            "sidecar_packaging"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth_rules",
+            "queue",
+            "playback",
+            "decode",
+            "pipe_client",
+            "domain_rules",
+            "domain_dispatch",
+            "audio_device"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "media3",
+          "path": "plugins/media3",
+          "kind": "tauri_plugin",
+          "role": "Plugin Kotlin com Media3, MediaSessionService e foreground service.",
+          "owns": [
+            "media3_playback",
+            "media_session",
+            "foreground_service"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth_rules",
+            "decode",
+            "pipe_client"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "av-audio-session",
+          "path": "plugins/av-audio-session",
+          "kind": "tauri_plugin",
+          "role": "Plugin Swift com AVAudioSession, Now Playing e áudio em background.",
+          "owns": [
+            "av_audio_session",
+            "now_playing",
+            "background_audio"
+          ],
+          "does_not_own": [
+            "catalog",
+            "auth_rules",
+            "decode",
+            "pipe_client"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "packaging",
+          "path": "packaging",
+          "kind": "assets",
+          "role": "NSIS/MSI, dmg, assinatura, notarização e updater.",
+          "owns": [
+            "packaging",
+            "signing",
+            "updater"
+          ],
+          "does_not_own": [
+            "runtime_code"
+          ],
+          "status": "planned",
+          "files": [],
+          "function_count": 0
+        }
+      ],
+      "function_count": 0
     },
     {
       "name": "talune-protocol",
@@ -7122,10 +7381,10 @@
     {
       "name": "talune-windows",
       "path": "talune-windows",
-      "role": "Produto Windows: engine WASAPI e app WinUI 3.",
-      "status": "docs_only",
-      "language": "rust+csharp",
-      "owner": "platform",
+      "role": "Arquivamento: engine WASAPI e app WinUI 3 em extração para talune-audio.",
+      "status": "migration",
+      "language": "rust",
+      "owner": "audio",
       "packages": [
         {
           "name": "engine",
@@ -7913,10 +8172,10 @@
     {
       "name": "talune-apple",
       "path": "talune-apple",
-      "role": "Apps macOS e iOS, SwiftUI, CoreAudio/AVPlayer e FFI Rust.",
-      "status": "docs_only",
+      "role": "Arquivamento: CoreAudio e apps SwiftUI em extração para talune-audio.",
+      "status": "migration",
       "language": "rust+swift",
-      "owner": "platform",
+      "owner": "audio",
       "packages": [
         {
           "name": "native",
@@ -8383,10 +8642,10 @@
     {
       "name": "talune-android",
       "path": "talune-android",
-      "role": "Apps Android e Android TV, Compose, Media3 e FFI Rust.",
-      "status": "docs_only",
+      "role": "Arquivamento: docs de Media3 e app Compose antigo em extração.",
+      "status": "migration",
       "language": "rust+kotlin",
-      "owner": "platform",
+      "owner": "client",
       "packages": [
         {
           "name": "native",
@@ -8520,7 +8779,7 @@
         "talune-apple/shared",
         "talune-android/android"
       ],
-      "note": "Lógica de protocolo no core; browser, socket e secret store são adapter da plataforma."
+      "note": "Lógica de protocolo no core; browser, socket e secret store são adapter do talune-audio."
     },
     {
       "capability": "token_store",
@@ -8534,7 +8793,7 @@
         "ui",
         "app"
       ],
-      "note": "Alvo é a trait SecretStore; armazenamento de plataforma fora do core."
+      "note": "Alvo é a trait SecretStore; o armazenamento de segredo fica no talune-audio."
     },
     {
       "capability": "desktop_session",
@@ -8687,85 +8946,96 @@
     },
     {
       "capability": "wasapi_device",
-      "owner": "talune-windows/engine",
+      "owner": "talune-audio/windows/sidecar",
       "symbols": [
-        "Output",
-        "Player"
+        "WasapiOutput",
+        "WasapiFactory",
+        "list_devices"
       ],
       "not_in": [
         "talune-core"
       ],
-      "note": "Migrado do core em 2026-10-28."
+      "note": "Migrado de talune-windows/engine/src/win.rs; o adapter Output do core mora no consumidor."
     },
     {
       "capability": "coreaudio_device",
-      "owner": "talune-apple/native",
+      "owner": "talune-audio/apple",
       "symbols": [
-        "Output"
+        "CoreAudioOutput",
+        "CoreAudioFactory"
       ],
       "not_in": [
         "talune-core"
       ],
-      "note": "Código movido do core em 2026-10-28; não validado em macOS."
+      "note": "Migrado de talune-apple/native/src/coreaudio.rs; o adapter Output do core mora no consumidor."
     },
     {
       "capability": "player_controller",
-      "owner": "talune-windows/engine",
+      "owner": "talune-core/crates/talune-player",
       "symbols": [
         "Player",
-        "Engine"
+        "PlayRequest",
+        "PlayerEvent"
       ],
       "not_in": [
-        "talune-core"
+        "talune-audio"
       ],
-      "note": "Controller, fila e eventos no engine Windows."
+      "note": "Fila, controller e eventos no core; o áudio só abre o device."
     },
     {
       "capability": "media3_playback",
-      "owner": "talune-android/android/playback",
+      "owner": "talune-client/plugins/media3",
       "symbols": [
         "TalunePlaybackService",
         "MediaSessionService"
       ],
       "not_in": [
-        "talune-core"
+        "talune-core",
+        "talune-audio"
       ],
-      "note": "Serviço em primeiro plano, Media3 e USB audio opcional."
+      "note": "Plugin nativo do cliente: serviço em primeiro plano, Media3 e USB audio opcional."
     },
     {
       "capability": "windows_ui",
-      "owner": "talune-windows/app",
+      "owner": "talune-client/src",
       "symbols": [
-        "Views",
-        "ViewModels",
-        "Services"
+        "routes",
+        "views",
+        "stores"
       ],
       "not_in": [
-        "talune-core"
+        "talune-core",
+        "talune-audio"
       ],
-      "note": "UI nativa WinUI 3."
+      "note": "Svelte 5 no shell Tauri 2; o app WinUI 3 antigo fica em talune-windows/archive."
     },
     {
       "capability": "apple_ui",
-      "owner": "talune-apple/macos + talune-apple/ios",
+      "owner": "talune-client/src",
       "symbols": [
-        "SwiftUI Views"
+        "routes",
+        "views",
+        "stores"
       ],
       "not_in": [
-        "talune-core"
+        "talune-core",
+        "talune-audio"
       ],
-      "note": "UI nativa SwiftUI."
+      "note": "Mesma UI Svelte 5; áudio e ciclo de vida Apple ficam em talune-audio/apple."
     },
     {
       "capability": "android_ui",
-      "owner": "talune-android/android/app + feature-*",
+      "owner": "talune-client/src",
       "symbols": [
-        "Compose screens"
+        "routes",
+        "views",
+        "stores"
       ],
       "not_in": [
-        "talune-core"
+        "talune-core",
+        "talune-audio"
       ],
-      "note": "UI nativa Compose."
+      "note": "Mesma UI Svelte 5; Media3 e foreground service ficam em talune-client/plugins/media3."
     },
     {
       "capability": "design_tokens",
@@ -8800,17 +9070,33 @@
     },
     {
       "capability": "ipc_daemon",
-      "owner": "talune-windows/engine",
+      "owner": "talune-client/src-tauri",
       "symbols": [
         "main",
-        "handle",
-        "dispatch"
+        "accept",
+        "run"
       ],
       "not_in": [
         "talune-core",
+        "talune-audio",
         "ui"
       ],
-      "note": "Binário taluned-win; migrado do core em 2026-10-28."
+      "note": "Composition root do binário taluned-win: loop, lock, encerramento e empacotamento. O servidor do pipe é do áudio; o despacho é do core."
+    },
+    {
+      "capability": "domain_dispatch",
+      "owner": "talune-core/crates/talune-engine-dispatch",
+      "symbols": [
+        "Dispatcher",
+        "dispatch",
+        "snapshot"
+      ],
+      "not_in": [
+        "talune-audio",
+        "talune-client/src-tauri",
+        "talune-protocol"
+      ],
+      "note": "Método do wire para API do core, validação de parâmetro, erro de protocolo e snapshot de sessão. Sem SO, sem áudio, sem framing."
     },
     {
       "capability": "cli",
@@ -8825,16 +9111,60 @@
       "note": "Ferramenta de desenvolvimento."
     },
     {
-      "capability": "packaging",
-      "owner": "talune-windows/packaging + platform repos",
+      "capability": "engine_client",
+      "owner": "talune-core/crates/talune-engine-pipe",
       "symbols": [
-        "MSIX",
-        "signing"
+        "EngineClient",
+        "Connection",
+        "EventStream"
+      ],
+      "not_in": [
+        "talune-client/src-tauri"
+      ],
+      "note": "Cliente tipado do named pipe; o shell Tauri só traduz comando e evento. Não depende de talune-api nem de talune-player."
+    },
+    {
+      "capability": "sidecar_supervisor",
+      "owner": "talune-core/crates/talune-engine-pipe",
+      "symbols": [
+        "Supervisor",
+        "plan"
+      ],
+      "not_in": [
+        "talune-client/src-tauri",
+        "talune-audio"
+      ],
+      "note": "Spawn, lock de instância, kill no exit e TALUNE_NO_SPAWN; isolado no transporte."
+    },
+    {
+      "capability": "tauri_shell",
+      "owner": "talune-client/src-tauri",
+      "symbols": [
+        "commands",
+        "events",
+        "capabilities",
+        "csp"
+      ],
+      "not_in": [
+        "talune-core",
+        "talune-audio"
+      ],
+      "note": "Comandos, eventos, state, capabilities e CSP. Sem catálogo, auth ou decode."
+    },
+    {
+      "capability": "packaging",
+      "owner": "talune-client/packaging",
+      "symbols": [
+        "NSIS",
+        "MSI",
+        "dmg",
+        "signing",
+        "updater"
       ],
       "not_in": [
         "talune-core"
       ],
-      "note": "Assinatura e distribuição."
+      "note": "Assinatura, notarização, instalação e atualização."
     }
   ],
   "audits": [
@@ -8997,10 +9327,10 @@
     },
     {
       "severity": "medium",
-      "area": "windows",
-      "path": "talune-windows/engine/src/main.rs",
-      "issue": "Engine ainda usa JSON literal; falta consumir talune-protocol.",
-      "owner": "talune-windows"
+      "area": "contract",
+      "path": "talune-core/crates/talune-engine-dispatch",
+      "issue": "Crate planejado; o despacho de referência em talune-windows/engine/src/main.rs usa JSON literal e não serve de molde.",
+      "owner": "talune-core"
     },
     {
       "severity": "medium",
