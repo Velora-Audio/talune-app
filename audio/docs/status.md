@@ -2,7 +2,9 @@
 
 Data: 2026-11-04. Fase: Onda 2A concluída e Onda 2C concluída; áudio nativo
 migrado e lado servidor da sessão do pipe implementado. O daemon ainda não foi
-remontado.
+remontado. O produto tem um cliente só, Svelte 5 sobre Tauri 2, nos cinco
+alvos; este repo entrega o áudio nativo que ele consome, e o composition root
+fica no `talune-client`.
 
 ## Feito
 
@@ -24,6 +26,13 @@ remontado.
   em Windows porque cobrem só `format.rs`).
 - `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
   `cargo test` e `cargo build --release` entrou no gate.
+
+## Procedência
+
+O código migrou de `talune-windows/engine` e `talune-apple/native`, hoje
+arquivados. A tabela de migração de `docs/route.md` registra cada arquivo de
+origem. Essa referência serve ao `diff -r` de conferência e à validação do
+CoreAudio em macOS, que ainda não rodou.
 
 ## Gate
 

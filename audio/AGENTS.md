@@ -5,7 +5,8 @@ Instruções para agentes de IA e humanos neste repositório. Leia
 
 ## 1. Papel deste repo
 
-Este repositório contém o áudio nativo do Talune. Ele só recebe código que toca
+O cliente do produto é um só: Svelte 5 sobre Tauri 2, nos cinco alvos. Este
+repositório contém o áudio nativo que ele consome. Ele só recebe código que toca
 API de sistema operacional: sidecar WASAPI, servidor de named pipe, DPAPI,
 armazenamento de segredo e CoreAudio.
 
@@ -25,7 +26,7 @@ Não entram aqui:
 
 - Este repo não depende de `talune-protocol` nem de `talune-core`.
 - `interface/` define as portas locais de áudio. O adapter entre essas portas e
-  o contrato do core mora no consumidor.
+  o contrato do core mora no composition root do `talune-client`.
 - Windows: `windows-rs` é o binding canônico de Win32, COM e WinRT. Toolchain
   MSVC. Sem C#, sem .NET.
 - Apple: CoreAudio em crate próprio. O crate `apple` não exige Windows e o crate

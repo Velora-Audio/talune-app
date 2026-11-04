@@ -33,9 +33,11 @@ código vence: corrija o documento antes de continuar.
 | CoreAudio shared/hog, listener de device e bit-perfect | `apple/apple-audio/src/coreaudio.rs` | migrado de `talune-apple/native/src/coreaudio.rs` |
 | Negociação de formato físico | `apple/apple-audio/src/format.rs` | migrado de `talune-apple/native/src/format.rs` |
 
-Testes migrados: WASAPI (1), pipe (3), DPAPI e segredo (5), CoreAudio (7) e
-porta de saída (2). O servidor de sessão do pipe acrescenta 27 testes, todos em
-`windows/sidecar/src/session/`; o workspace Windows totaliza 38.
+Testes migrados no workspace Windows: WASAPI (1), pipe (3), DPAPI e segredo
+(5) e porta de saída (2). O servidor de sessão do pipe acrescenta 27 testes,
+todos em `windows/sidecar/src/session/`; o workspace Windows totaliza 38. No
+workspace Apple, a negociação de formato tem 7 testes, que rodam em Windows, e
+o CoreAudio tem 6, que exigem macOS.
 
 ## 3. Não implementado
 
@@ -61,7 +63,7 @@ Não afirmar que existe:
 | `talune-apple/native/src/coreaudio.rs` | `apple/apple-audio/src/coreaudio.rs` | 593 |
 | `talune-apple/native/src/format.rs` | `apple/apple-audio/src/format.rs` | 118 |
 
-Ficaram na fonte, de propósito:
+Ficaram na fonte arquivada, de propósito:
 
 | Caminho | Motivo |
 | --- | --- |
@@ -71,6 +73,10 @@ Ficaram na fonte, de propósito:
 | `talune-windows/app/src/engine/` | cliente do pipe e supervisor |
 | `talune-windows/ipc/src/lib.rs` | SID e nome do pipe pelo lado do cliente |
 | `talune-apple/native/src/lib.rs` | monta `talune_player::Player` |
+
+O código veio de `talune-windows` e `talune-apple`, hoje arquivados. A tabela
+acima é a referência escrita para o `diff -r` de conferência e para a validação
+do CoreAudio em macOS, que ainda não rodou.
 
 ## 5. Próximos passos
 
