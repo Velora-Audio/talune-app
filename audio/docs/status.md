@@ -59,12 +59,15 @@ macOS e ainda não foi executado nesta máquina.
 
 ## Bloqueios
 
-- **Daemon**: não existe binário `taluned-win` neste repo. O loop do daemon
-  precisa criar o pipe, aceitar a conexão, chamar `session::serve` e despachar
-  os métodos de domínio.
+- **Daemon**: não existe binário `taluned-win` neste repo nem no
+  `talune-client` ainda. O composition root, que mora no `talune-client`, cria
+  o pipe, aceita a conexão, chama `session::serve` e injeta o despacho de
+  domínio.
 - **Domínio no pipe**: o servidor de sessão responde `unsupported_method` para
-  métodos fora de `ping` e `session.*`. `status`, `queue.get` e demais métodos
-  dependem do despacho do daemon.
+  métodos fora de `ping` e `session.*`. É comportamento deliberado: o servidor
+  não interpreta domínio e o cliente depende dessa degradação. `status`,
+  `queue.get` e os demais métodos são servidos pelo composition root sobre
+  `talune-engine-dispatch`, fora deste repo.
 - **Adapter**: `talune-player::Output` ainda não envolve
   `talune-audio-interface`; sem ele, o player não usa esta saída.
 - **Apple**: CoreAudio não foi compilado em macOS após a migração de imports.
@@ -74,8 +77,9 @@ macOS e ainda não foi executado nesta máquina.
 
 ## Pendências
 
-1. Remontar o sidecar Windows sobre `create_pipe` e `session::serve`, com o
-   despacho de domínio no repo correto.
+1. Escrever o composition root `taluned-win` no `talune-client` sobre
+   `create_pipe` e `session::serve`; ele injeta o despacho de
+   `talune-engine-dispatch`.
 2. Implementar o adapter de `Output`/`OutputFactory` para o player.
 3. Portar o adapter para o CoreAudio.
 4. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.

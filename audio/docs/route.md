@@ -14,8 +14,10 @@ código vence: corrija o documento antes de continuar.
 - Onda 2C concluída: o sidecar responde `Hello`, `session.open`,
   `session.subscribe`, `session.resync`, `session.close` e `session.shutdown`.
 - O binário `taluned-win` ainda não foi remontado. As peças de SO e o servidor
-  de sessão estão neste repo; o loop do daemon e o despacho de domínio continuam
-  na fonte arquivada.
+  de sessão estão neste repo. O loop do daemon e o composition root ficam no
+  `talune-client`; o despacho de domínio fica em
+  `talune-core/crates/talune-engine-dispatch` e é injetado por ele. Os dois
+  papéis continuam na fonte arquivada.
 - Nenhuma UI, catálogo, auth, fila ou decode existe neste repositório.
 
 ## 2. Implementado
@@ -72,10 +74,13 @@ Ficaram na fonte, de propósito:
 
 ## 5. Próximos passos
 
-1. Remontar o sidecar Windows sobre `talune-audio-sidecar` e
-   `talune-audio-secret`, aceitar o pipe e chamar `session::serve`.
-2. Ligar o despacho de domínio na porta `SnapshotSource` e nos métodos fora de
-   `session.*`.
+1. Montar o composition root `taluned-win` no `talune-client` sobre
+   `talune-audio-sidecar` e `talune-audio-secret`; ele cria o pipe, aceita a
+   conexão e chama `session::serve`.
+2. Injetar o despacho de `talune-core/crates/talune-engine-dispatch` no
+   composition root do `talune-client`. O servidor de sessão deste repo não
+   interpreta domínio: recebe o snapshot pela porta local `SnapshotSource`,
+   implementada pelo consumidor.
 3. Escrever o adapter `talune-player::Output` sobre `talune-audio-interface` no
    consumidor.
 4. Portar o mesmo adapter para `talune-audio-apple`.
@@ -116,7 +121,11 @@ cargo test
 - Cliente de transporte não entra neste repo. O servidor do pipe entra; o
   cliente, framing do cliente, timeout, reconexão e supervisão ficam no core.
 - O servidor de sessão não interpreta `state` nem métodos de domínio; só
-  serializa, numera e filtra.
+  serializa, numera e filtra. A porta local `SnapshotSource` é implementada
+  pelo consumidor.
+- O despacho de domínio não mora aqui. Ele fica em
+  `talune-core/crates/talune-engine-dispatch`, é portátil e é injetado pelo
+  composition root do `talune-client`.
 - Snapshot e `seq` são estáveis por conexão; nenhum evento incremental atravessa
   a montagem do snapshot.
 - Segredo não tem `Debug`, não aparece em log e só é tocado na thread dedicada.
