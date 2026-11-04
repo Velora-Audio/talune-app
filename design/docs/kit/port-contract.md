@@ -12,7 +12,7 @@ ou comportamento), `decisão` (escolha do Talune).
 
 | Aspecto | Contrato |
 | --- | --- |
-| Janela | desktop com mínima 960 × 640; mobile em tela cheia; TV em 1920 × 1080 |
+| Janela | desktop com mínima 960 × 640; mobile e TV em tela cheia |
 | Rail | 240 / colapsado 72, barra ativa 2 px; itens 40, submenu Coleção 9 itens, playlists 52 |
 | Top bar | 56, voltar `Alt+Left` no desktop e gesto no mobile |
 | Player bar | 88, capa 52, teclas de mídia pela integração do shell |

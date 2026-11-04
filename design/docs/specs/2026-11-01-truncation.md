@@ -143,7 +143,8 @@ tooltip + nome acessível. `caption` 12 é o piso; nada abaixo disso.
   `player-bar.md`; sem código.
 - Fase 2 (cliente): aplicar ellipsis/tooltip/mínimos no cliente Svelte 5 +
   Tauri 2; testes de unidade + roteiro visual.
-- Fase 3 (desktop e mobile): validar medidas nos cinco alvos.
+- Fase 3 (desktop e mobile): validar medidas nos alvos cobertos; TV entra
+  quando a spec de TV fechar.
 - Riscos: tooltip do WebView some rápido (validar duração); zoom 125%+ pode
   exigir mínimo maior que 160 (medir, não chutar); selo `WIP` temporário não
   vira medida fixa.
