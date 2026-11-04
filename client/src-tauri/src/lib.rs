@@ -1,0 +1,49 @@
+mod commands;
+
+include!("../commands.rs");
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![commands::client_info])
+        .run(tauri::generate_context!())
+        .expect("failed to run talune client");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use crate::COMMANDS;
+
+    const CAPABILITY: &str = include_str!("../capabilities/main.json");
+
+    fn declared() -> Vec<String> {
+        COMMANDS
+            .iter()
+            .map(|command| format!("allow-{}", command.replace('_', "-")))
+            .collect()
+    }
+
+    #[test]
+    fn command_list_is_not_empty_and_has_no_duplicates() {
+        let unique: BTreeSet<&str> = COMMANDS.iter().copied().collect();
+
+        assert!(!COMMANDS.is_empty());
+        assert_eq!(COMMANDS.len(), unique.len());
+    }
+
+    #[test]
+    fn capability_grants_exactly_the_declared_commands() {
+        let capability: serde_json::Value =
+            serde_json::from_str(CAPABILITY).expect("capability is valid json");
+        let permissions: Vec<&str> = capability["permissions"]
+            .as_array()
+            .expect("permissions is an array")
+            .iter()
+            .map(|value| value.as_str().expect("permission is a string"))
+            .collect();
+
+        assert_eq!(permissions, declared());
+    }
+}
