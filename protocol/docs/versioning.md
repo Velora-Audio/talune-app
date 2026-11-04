@@ -2,11 +2,24 @@
 
 ## 1. Regra
 
+A wire e o artefato têm linhas de versão separadas.
+
+- Wire `MAJOR.MINOR`: contrato falado pelo engine e pelo cliente. Não tem
+  PATCH.
+- Artefato `MAJOR.MINOR.PATCH`: versão do crate no manifesto, consumida pelo
+  core.
+
+Na wire:
+
 - `major`: quebra compatibilidade.
 - `minor`: adiciona campo opcional, método ou capability.
-- `patch`: correção sem mudança de wire format.
+- Correção sem mudança de wire sobe PATCH do crate, não da wire.
 
 Major igual é compatível. Minor do servidor pode ser maior que o do cliente.
+A tag `vX.Y.Z` nomeia a wire, com o terceiro número sempre `0`; a versão do
+crate fica no `Cargo.toml` e na entrada do `CHANGELOG.md`. Tag exige entrada
+`## [X.Y.Z]` e só o dono a cria. A regra completa está no ADR 0003 da raiz
+(`docs/adr/0003-wire-and-artifact-versioning.md`).
 
 ## 2. O que é aditivo
 

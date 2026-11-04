@@ -21,6 +21,17 @@ regra de negócio, áudio, UI ou dependência de plataforma.
 10. `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` e
     `cargo test` precisam estar verdes.
 
+## Versão
+
+- A wire é `MAJOR.MINOR`, sem PATCH. Fonte: `PROTOCOL_MAJOR` e `PROTOCOL_MINOR`
+  em `src/lib.rs`.
+- O crate tem versão de artefato `MAJOR.MINOR.PATCH` no `Cargo.toml`; ela não
+  substitui a wire.
+- A tag `vX.Y.Z` nomeia a wire, com o terceiro número sempre `0`. Tag não existe
+  sem entrada `## [X.Y.Z]` no `CHANGELOG.md` com a versão do crate.
+- Só o dono cria, move ou apaga tag. A tabela de mapeamento está no ADR 0003 da
+  raiz (`docs/adr/0003-wire-and-artifact-versioning.md`).
+
 ## Fluxo
 
 1. Spec em `docs/specs`.

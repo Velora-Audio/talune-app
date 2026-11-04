@@ -80,7 +80,8 @@ Data: 2026-11-02.
   `--features fake`. Total 106 sem feature e 137 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
-  em 2026-10-31; tag `v1.4.0` pendente de review.
+  em 2026-10-31; a tag `v1.4.0` não foi criada e não será retroativa (ADR 0003
+  da raiz).
 
 ## Não feito
 
@@ -118,8 +119,9 @@ Data: 2026-11-02.
   `offset`/cursor e o gênero é reservado.
 - Implementar no engine os métodos aditivos restantes e `status.seq`;
   `response.method` e `event.seq` já são emitidos.
-- Tag `v1.5.0`, `v1.6.0`, `v1.7.0`, `v1.8.0` e `v1.10.0` pendentes de review e
-  merge.
+- Tags retroativas não são criadas (ADR 0003 da raiz). A próxima tag nomeia a
+  wire vigente e exige entrada de release no `CHANGELOG.md` com a versão do
+  crate.
 - Resolver as decisões em aberto da spec de login externo, em especial loopback
   e cancelamento no meio da troca do `code`.
 - Resolver as decisões em aberto da spec de catálogo, em especial a fonte de
