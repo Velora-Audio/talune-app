@@ -22,8 +22,9 @@ fica no `talune-client`.
   `SecretError` opaco e `SecretVault` em thread dedicada.
 - `talune-audio-apple` com CoreAudio shared/hog, listener de device,
   negociação de formato físico e bit-perfect.
-- 45 testes: 38 no workspace Windows e 7 no workspace Apple (os 7 do Apple rodam
-  em Windows porque cobrem só `format.rs`).
+- 45 testes executados: 38 no workspace Windows e 7 no workspace Apple (os 7
+  do Apple rodam em Windows porque cobrem só `format.rs`). Os 6 de
+  `coreaudio.rs` exigem macOS e não entram nessa contagem.
 - `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
   `cargo test` e `cargo build --release` entrou no gate.
 
@@ -69,9 +70,9 @@ macOS e ainda não foi executado nesta máquina.
 ## Bloqueios
 
 - **Daemon**: não existe binário `taluned-win` neste repo nem no
-  `talune-client` ainda. O composition root, que mora no `talune-client`, cria
-  o pipe, aceita a conexão, chama `session::serve` e injeta o despacho de
-  domínio.
+  `talune-client` ainda. O composition root, que mora no `talune-client`, vai
+  criar o pipe, aceitar a conexão, chamar `session::serve` e injetar o despacho
+  de domínio.
 - **Domínio no pipe**: o servidor de sessão responde `unsupported_method` para
   métodos fora de `ping` e `session.*`. É comportamento deliberado: o servidor
   não interpreta domínio e o cliente depende dessa degradação. `status`,

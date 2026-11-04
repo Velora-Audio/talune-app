@@ -27,9 +27,9 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 - Gate com `cargo fmt`, `cargo build --release`, `cargo clippy`, `cargo test`
   e `cargo check` para `aarch64-apple-darwin`, `aarch64-apple-ios` e
   `aarch64-linux-android`.
-- 45 testes: 38 no workspace Windows e 7 no workspace Apple. Os 7 do Apple
-  rodam em Windows porque cobrem `format.rs`; os 6 de `coreaudio.rs` exigem
-  macOS.
+- 45 testes executados: 38 no workspace Windows e 7 no workspace Apple. Os 7
+  do Apple rodam em Windows porque cobrem `format.rs`; os 6 de `coreaudio.rs`
+  exigem macOS.
 
 ### Notas
 

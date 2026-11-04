@@ -14,10 +14,9 @@ código vence: corrija o documento antes de continuar.
 - Onda 2C concluída: o sidecar responde `Hello`, `session.open`,
   `session.subscribe`, `session.resync`, `session.close` e `session.shutdown`.
 - O binário `taluned-win` ainda não foi remontado. As peças de SO e o servidor
-  de sessão estão neste repo. O loop do daemon e o composition root ficam no
-  `talune-client`; o despacho de domínio fica em
-  `talune-core/crates/talune-engine-dispatch` e é injetado por ele. Os dois
-  papéis continuam na fonte arquivada.
+  de sessão estão neste repo. O composition root fica no `talune-client`; o
+  despacho de domínio fica em `talune-core/crates/talune-engine-dispatch` e é
+  injetado por ele. Os dois papéis continuam na fonte arquivada.
 - Nenhuma UI, catálogo, auth, fila ou decode existe neste repositório.
 
 ## 2. Implementado
