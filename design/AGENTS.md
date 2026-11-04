@@ -11,7 +11,7 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 
 1. Token canônico vive em `tokens/talune.tokens.json`.
 2. App não declara cor ou tamanho literal.
-3. Mudança de token exige regenerar os artefatos dos apps.
+3. Mudança de token exige regenerar os artefatos do cliente.
 4. Contraste mínimo 4.5:1 para texto.
 5. Movimento respeita `prefers-reduced-motion`.
 6. Fonte proprietária só entra com licença de distribuição.
@@ -24,8 +24,8 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 1. Decidir o token.
 2. Atualizar o JSON.
 3. Atualizar a spec.
-4. Regenerar XAML/Swift/Compose.
-5. Validar contraste e build dos apps.
+4. Regenerar os artefatos de token e validar contraste.
+5. Validar o consumo no cliente.
 
 ## Skills
 
@@ -37,17 +37,17 @@ Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
 Stack local (`.agents/skills`): `design-systems`, `ui-design`, `ux-design`,
 `clean-code`, `testing`, `security-best-practices`, `ci-cd-best-practices`.
 
-## Paridade entre clientes
+## Cliente único
 
-Os clientes são pareados por form factor: `talune-windows` ↔ `talune-apple/macos`
-e `talune-android` ↔ `talune-apple/ios`.
+O produto tem um cliente: Svelte 5 com runes sobre Tauri 2, nos cinco alvos:
+Windows 11, macOS 13+, Android, iOS 16.4+ e Android TV. `talune-windows`,
+`talune-apple` e `talune-android` estão arquivados.
 
-- Token novo ou alterado vale para os quatro clientes e é regenerado para XAML,
-  Swift e Compose no mesmo commit.
+- Token novo ou alterado vale para os cinco alvos e chega ao cliente como CSS.
 - Componente e layout não moram aqui: só token, asset e regra de uso.
-- Contraste e movimento são verificados nos quatro clientes.
-- A implementação de cada plataforma é nativa; o token garante a mesma
-  experiência, não a mesma árvore de componentes.
+- Contraste e movimento são verificados no cliente único.
+- A implementação de tela é uma só; diferenças de plataforma ficam no token e
+  em plugin nativo de áudio.
 - Asset que só existe em uma plataforma é registrado na spec com a licença e o
   motivo.
 
@@ -59,7 +59,7 @@ Pare e pergunte antes de:
 - copiar asset de terceiro;
 - mudar a paleta base;
 - quebrar contraste;
-- remover token usado por app.
+- remover token usado pelo cliente.
 
 ## Shell
 

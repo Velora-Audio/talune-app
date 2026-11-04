@@ -3,24 +3,22 @@
 ## 1. Cor de Hi-Res
 
 Decisão fechada em 2026-11-02: `qualityHiRes` usa `#FFD432`, a mesma cor de
-`qualityMaster`. A spec oficial (`labs/UI-Official/screens/now-playing.md`,
-seção **Qualidade exibida**) mostra MAX em dourado e HiFi em ciano, sem tier
-âmbar. Hi-Res e MAX são o mesmo tier exibido, então não há cor própria.
+`qualityMaster`. Hi-Res e MAX são o mesmo tier exibido, então não há cor
+própria.
 
 - Estado: aplicado no token; `#F59E0B` não está em uso.
 - Impacto: o badge Hi-Res deixa de parecer um tier que o produto não tem.
-- Par de uso: fundo `#1AFFD432` (ARGB medido) e texto ou borda `#FFD432`.
-- Espelho: Windows no build `develop-48333b4`; Apple e Android consomem os
-  mesmos tokens.
+- Par de uso: fundo `#FFD4321A` no token e texto ou borda `#FFD432`.
+- Consumo: o cliente único usa o mesmo par em todos os alvos.
 
 ## 2. Line height do corpo
 
-`lineHeightBody` é 1.4. O app oficial usa 1.5 no corpo (16/24).
+`lineHeightBody` é 1.4. O corpo usa 1.5 (16/24).
 
 - Estado: token legado mantido; os estilos nomeados usam px explícitos
   (16/24 = 1.5).
 - Impacto: quem consumir o token antigo obtém 22,4 em vez de 24.
-- Próximo passo: marcar o token como legado e migrar os apps para
+- Próximo passo: marcar o token como legado e migrar o cliente para
   `type.styles`. Remoção só depois da migração.
 
 ## 3. Fonte
@@ -38,12 +36,12 @@ Decisão fechada em 2026-10-31:
 - Fonte de display: não existe corte dedicado; `title` e `display` usam
   Geist 700 com tracking -0.02.
 - Origem e licença: `assets/fonts/README.md`. Binários entram em
-  `assets/fonts/` com o `OFL.txt` de cada família quando os geradores
-  XAML, Swift, Compose e Reactor forem rodados.
+  `assets/fonts/` com o `OFL.txt` de cada família quando a exportação CSS do
+  cliente for rodada.
 
 ## 4. Tema claro
 
-Não existe tema claro. O app oficial só tem overrides escuros de biblioteca.
+Não existe tema claro. O produto tem tema escuro por decisão.
 
 - Estado: o kit é escuro por decisão, não por falta de tempo.
 - Impacto: `prefers-color-scheme` não muda a UI.
@@ -52,29 +50,30 @@ Não existe tema claro. O app oficial só tem overrides escuros de biblioteca.
 
 ## 5. Proveniência das medidas
 
-Medidas do app oficial vêm de observação de artefatos locais (bundle web,
-capturas desktop e APK). Material proprietário.
+Medidas de layout partem do token `size` e do kit. Quando um valor não existe
+no token, a decisão é do Talune e entra aqui.
 
-- Uso permitido: observação e reimplementação independente.
-- Proibido: copiar CSS, assets, fontes ou layout pixel a pixel.
-- Lacuna: CSS do web não foi capturado; grade, z-index, sombra e easing do
-  web não estão medidos. Onde o kit precisa desses valores, ele decide, não
-  copia.
+- Permitido: decidir o valor e documentar a origem da decisão.
+- Proibido: copiar CSS, assets, fontes ou layout pixel a pixel de produto de
+  terceiro.
+- Lacuna: valores sem decisão registrada não entram em componente; o kit
+  decide antes de medir.
 
-## 6. Plataformas sem medida direta
+## 6. Convenções por plataforma
 
-Android tem capturas e strings; iOS não tem artefato no acervo. Medidas de
-iOS usam convenção da plataforma (44 pt, safe area, tab bar 49), não
-observação.
+iOS usa convenções da plataforma (44 pt de alvo, safe area, tab bar 49);
+Android usa 48 dp. Esses números são proposta de design, não medida de
+produto de terceiro.
 
-- Impacto: números de iOS são proposta, não medida.
-- Próximo passo: capturar o app iOS antes de tratar esses valores como
+- Impacto: números de iOS são proposta até validação no cliente.
+- Próximo passo: validar esses valores no cliente antes de tratá-los como
   contrato.
 
 ## 7. Escopo TV
 
-Android TV fica fora deste kit. Foco ampliado, D-pad e densidade de TV
-exigem spec própria.
+Android TV entra no kit como layout de 10 pés. Foco ampliado, D-pad e
+densidade de TV exigem spec própria; até a spec, os valores de TV são `WIP` e
+não se improvisam por tela.
 
 ## 8. Densidade compacta
 
@@ -82,18 +81,18 @@ O kit define uma densidade confortável. Uma densidade compacta para desktop
 (linha 40, controle 28) não está definida e não deve ser improvisada por
 tela.
 
-## 9. Estudo tidalfast vs contrato
+## 9. Divergências de contrato
 
-O estudo em `docs/reference/tidalfast-blueprint/` informa, não normatiza.
-O kit vence em cor, tipografia e medida. Divergências registradas:
+O design do Talune é fonte própria. O kit vence em cor, tipografia e
+medida. Divergências registradas:
 
-- Fila flutuante: estudo 334/r12; contrato `size.queuePanel` 360. Token
+- Fila flutuante: candidato 334/r12; contrato `size.queuePanel` 360. Token
   mantido até decisão de produto.
-- Player bar do estudo: shuffle e repeat 32, anterior/play/próximo 40,
-  seek clamp 120–704. Adotado em `player-bar.md` via `size.playerAction`.
-- EQ do estudo: gráfico ±12 dB, paramétrico ±24 dB, 26+6 presets.
-  Contrato mantém subconjunto próprio; resto é `WIP`.
-- Sem visualizador nativo no estudo (via plugin). Contrato desenha o
-  próprio; `WIP` sem implementação.
-- Fonte do estudo não entra: Talune usa Geist e Geist Mono em todo lugar.
-- Rótulos em inglês do estudo são texto observado, não strings do produto.
+- Player bar: shuffle e repeat 32, anterior/play/próximo 40, seek clamp
+  120–704. Adotado em `player-bar.md` via `size.playerAction`.
+- EQ: gráfico ±12 dB, paramétrico ±24 dB, 26+6 presets. Contrato mantém
+  subconjunto próprio; resto é `WIP`.
+- Sem visualizador nativo; o contrato desenha o próprio, `WIP` sem
+  implementação.
+- Fonte: Talune usa Geist e Geist Mono em todo lugar.
+- Rótulos em inglês não são strings do produto.

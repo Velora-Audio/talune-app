@@ -39,7 +39,7 @@ e estado colapsado; indentação marca profundidade.
 - Play na capa toca ou pausa; retoma no lugar quando é a playlist atual.
 - Arrastar solta em linha de pasta ou slot; ordem local por arrasto.
 - Filtro de texto e ordenação aplicados antes de pins; menu de ordenação
-  mostra só modos suportados. `WIP`: persistência de ordem no port.
+  mostra só modos suportados. `WIP`: persistência de ordem no cliente.
 - Criar oferece "Playlist" ou "Pasta".
 
 ## Acessibilidade

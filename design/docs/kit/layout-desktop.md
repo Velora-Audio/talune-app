@@ -1,7 +1,7 @@
 # Layout desktop
 
-Vale para Windows e macOS. Números vêm de `size` no token; medidas do
-estudo em `../reference/tidalfast-blueprint/` informam, não normatizam.
+Vale para Windows e macOS. Números vêm de `size` no token; o kit é a
+referência de medida.
 
 ## 1. Grade
 
@@ -65,7 +65,7 @@ colapsado.
 Coluna limitada a 1500 (1540 com padding), 40 entre blocos.
 
 - Abas do feed: Para você, Seleções dos Editores, Uploads. Estado
-  `WIP`: abas de Editores e Uploads sem dado real no port.
+  `WIP`: abas de Editores e Uploads sem dado real no cliente.
 - Atalhos em grade de 3 colunas: tile de 60 com arte 44.
 - Grade compacta de músicas: linhas de 72 com capa 56, até 3 colunas,
   vão 32, 3 linhas.
@@ -99,7 +99,7 @@ título 27, filtro 32 e grade de cartões 232; ordenação salva por página
 - Baixados com fila, coleções e tabela; Uploads com grade própria e
   pílula "+ Upload".
 - Estado `WIP`: Compras, Salvar para depois, Baixados e Uploads sem
-  backend no port.
+  backend no cliente.
 
 ## 7. Player bar
 
@@ -129,14 +129,14 @@ Takeover de duas colunas.
 
 ## 9. Fila
 
-- Painel flutuante de 334 com raio 12 (estudo); contrato vigente usa
+- Painel flutuante candidato de 334 com raio 12; contrato vigente usa
   `size.queuePanel` 360 com cabeçalho de 56 e linhas de 48. Divergência
   registrada em [decisions](decisions.md).
 - Página de fila com abas Fila e Recentes; salvar como playlist, limpar,
   inserir, mover e remover.
 - Reordenar por arraste; item atual com `accent` e barra de 2 px.
 - Ações por linha: tocar agora, remover, mover para o topo.
-- Vazia: "Queued tracks appear here." com ação de adicionar.
+- Vazia: "As faixas na fila aparecem aqui." com ação de adicionar.
 
 ## 10. Overlays
 

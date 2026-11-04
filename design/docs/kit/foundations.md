@@ -49,9 +49,8 @@ decoração.
 | `qualityLow` | `#E4E4E7` | abaixo de lossless |
 
 MAX é o único dourado; Hi-Res exibe a mesma cor porque é o mesmo tier. O badge
-usa fundo a 10% e texto ou borda na cor sólida. Valores medidos no app oficial
-em `labs/UI-Official/screens/now-playing.md`, seção **Qualidade exibida**. Não
-use o tier como única informação; sempre acompanhe o texto.
+usa fundo a 10% e texto ou borda na cor sólida. Não use o tier como única
+informação; sempre acompanhe o texto.
 
 ### Overlays e scrim
 
@@ -65,7 +64,7 @@ use o tier como única informação; sempre acompanhe o texto.
 ### Bordas e foco
 
 `border` `#FFFFFF14` é divisor de 1 px. Foco usa `focus` com espessura de
-`size.focusRing` (3 desktop, 2 Windows e Android). O anel nunca é a única
+`size.focusRing` (3; override 2 em Windows e Android). O anel nunca é a única
 indicação de estado.
 
 ## 2. Espaço

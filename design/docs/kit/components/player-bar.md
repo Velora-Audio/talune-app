@@ -48,7 +48,7 @@ pill de qualidade na extrema direita.
   local aplica contínuo, remoto só no release.
 - Pill de qualidade abre Configurações de reprodução; some sem playback
   local.
-- `WIP`: volume editável e mute no port.
+- `WIP`: volume editável e mute no cliente.
 
 ## Acessibilidade
 

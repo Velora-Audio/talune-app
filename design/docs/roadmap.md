@@ -2,15 +2,15 @@
 
 ## Fase 1 — Tokens
 
-- JSON canônico v2.
+- JSON canônico v3.
 - Overrides por plataforma.
 - Contraste validado no gerador.
-- Geradores Windows, Apple e Android.
+- Geradores de artefatos de token e exportação CSS para o cliente.
 
 ## Fase 2 — Componentes
 
-- Kit especificado: 17 componentes com estados.
-- Implementação por plataforma: XAML, SwiftUI, Compose e Reactor.
+- Kit especificado: 33 componentes com estados.
+- Implementação única em Svelte 5 sobre Tauri 2, nos cinco alvos.
 - Variante TV com foco ampliado.
 
 ## Fase 3 — Assets
@@ -24,4 +24,4 @@
 
 - Galeria no CI.
 - Contraste automatizado em PR.
-- Captura do app iOS para fechar medidas.
+- Validação de medidas de iOS no cliente.

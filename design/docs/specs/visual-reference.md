@@ -1,29 +1,29 @@
-# Referência visual — TIDAL
+# Referência visual — Talune
 
 Direção visual do produto. Nada aqui autoriza copiar assets, fontes
 proprietárias ou layout exato de terceiros.
 
 ## 1. Tese
 
-TIDAL não é “app ciano”. É preto absoluto, texto branco e tipografia
-editorial. Ciano é estado e qualidade, não decoração. O botão primário do app
-Android é cinza (`#242429`), não ciano.
+Talune não é “app ciano”. É preto absoluto, texto branco e tipografia
+editorial. Ciano é estado e qualidade, não decoração. O botão primário é
+cinza (`#242429`), não ciano.
 
-## 2. Paleta medida
+## 2. Paleta
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `bg` | `#000000` | janela e páginas |
+| `background` | `#000000` | janela e páginas |
 | `surface` | `#18181B` | cards, painéis |
-| `elevated` | `#242429` | botão, hover, controle |
-| `high` | `#303036` | seleção, campo |
-| `text` | `#FFFFFF` | títulos e corpo |
-| `muted` | `#AFAFB6` | secundário |
-| `dim` | `#787887` | terciário |
+| `surfaceRaised` | `#242429` | botão, hover, controle |
+| `surfaceOverlay` | `#303036` | seleção, campo |
+| `textPrimary` | `#FFFFFF` | títulos e corpo |
+| `textSecondary` | `#AFAFB6` | secundário |
+| `textMuted` | `#787887` | terciário |
 | `accent` | `#33FFEE` | tocando, Lossless, progresso, foco |
-| `accent-bright` | `#99FFF7` | hover do acento |
-| `accent-dark` | `#3D8F88` | acento pressionado |
-| `gold` | `#FFD432` | MAX |
+| `accentBright` | `#99FFF7` | hover do acento |
+| `accentPressed` | `#3D8F88` | acento pressionado |
+| `qualityMaster` | `#FFD432` | MAX e Hi-Res |
 | `border` | `#FFFFFF14` | divisor sutil |
 | `glass` | `#66EBEBFF` | realce de qualidade, com moderação |
 
@@ -31,12 +31,12 @@ Regra: ciano ocupa menos de 5% da tela. Play, seleção e foco usam branco.
 
 ## 3. Tipografia
 
-- TIDAL usa fontes proprietárias; não embutir sem licença.
 - Fonte do Talune: Geist para texto e Geist Mono para números, com números
   tabulares.
 - Escala: 12/14/16/20/24/32/48; line-height 16/20/24/28/36/40/60.
 - Labels 10–12, uppercase, tracking `0.12em`.
 - Título de página 32–48, tracking negativo; corpo 14–16.
+- Nenhuma família de terceiro entra como fallback ou display.
 
 ## 4. Grade
 
@@ -78,7 +78,7 @@ Regra: ciano ocupa menos de 5% da tela. Play, seleção e foco usam branco.
 
 ### Now Playing
 
-- Takeover 50/50: capa 500–620 à esquerda; tabs Lyrics/Credits/Queue à
+- Takeover 50/50: capa 500–620 à esquerda; tabs Letras/Créditos/Fila à
   direita.
 - Letra atual branca 16 semibold; demais 30–40% branco.
 - Fundo é a cor dominante da capa em lightness ~30%, escurecida.
@@ -112,8 +112,8 @@ Respeitar `prefers-reduced-motion`.
 ## 7. O que não copiar
 
 - Código, assets, fontes e layout de terceiros.
-- Fonte proprietária da TIDAL, logo, wordmark e assets TIDAL.
-- Layout pixel-perfect do app oficial.
+- Marca, logo, wordmark e assets de terceiros.
+- Layout pixel-perfect de app de terceiro.
 - Runtimes híbridos e injeção de estilo.
 - Mica, Acrylic e azul do sistema como identidade.
 - Temas de usuário de outros apps.
@@ -121,6 +121,6 @@ Respeitar `prefers-reduced-motion`.
 
 ## 8. Decisões abertas
 
-1. Confirmar contraste de `muted` sobre `surface`.
+1. Confirmar contraste de `textSecondary` sobre `surface`.
 2. Definir se a Home usa hero editorial ou fileiras densas.
 3. Medir o ciano em tela cheia para manter abaixo de 5%.

@@ -30,16 +30,11 @@ Fonte canônica: [`tokens/talune.tokens.json`](../tokens/talune.tokens.json).
 | `qualityLow` | `#E4E4E7` | Low e lossy |
 
 Par de uso do badge: fundo na cor do tier a 10% e texto ou borda na cor
-sólida. Na notação ARGB medida pelo app oficial: MAX `#1AFFD432` / `#FFD432`;
-HiFi `#1A33FFEE` / `#33FFEE`; Low `#1AFFFFFF` / `#E4E4E7`; Atmos `#1AFFFFFF`
-com stroke `#E4E4E7`. No token a alfa é o oitavo par, então o fundo de MAX é
+sólida. No token a alfa é o oitavo par, então o fundo de MAX é
 `#FFD4321A`. O JSON não tem estrutura de par; quem monta o badge aplica a
 opacidade.
 
-Origem: `labs/UI-Official/screens/now-playing.md`, seção **Qualidade exibida**
-(`settings_player_quality_color_description`, "MAX in gold and HiFi in cyan").
-O Windows já espelha esses valores no build `develop-48333b4`; Apple e Android
-consomem os mesmos tokens.
+O cliente único usa os mesmos tokens em todos os alvos.
 
 ## Regras
 

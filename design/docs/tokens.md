@@ -20,7 +20,7 @@ Versão 3. Grupos v1 continuam válidos; o kit adiciona sem remover.
 | `z` | camadas de empilhamento |
 | `opacity` | estados de opacidade |
 
-O port adicionou apenas chaves; nenhum token existente foi renomeado ou
+O kit adicionou apenas chaves; nenhum token existente foi renomeado ou
 removido.
 
 ## Regras
@@ -29,16 +29,17 @@ removido.
 - Duração em milissegundos.
 - Cor em hexadecimal RGB; alfa como oitavo par.
 - Nome em camelCase e semântico.
-- Token novo é aditivo; remoção exige migração nos apps.
+- Token novo é aditivo; remoção exige migração no cliente.
 - Valor fora da escala não entra sem passar por `docs/kit/decisions.md`.
 
 ## Geração
 
-| Plataforma | Destino |
+| Alvo | Destino |
 | --- | --- |
-| Windows | `generated/Tokens.xaml` |
-| Apple | `generated/Tokens.swift` |
-| Android | `generated/Tokens.kt` |
+| Cliente Svelte 5 + Tauri 2 | CSS do token (pendente na linha principal) |
+| XAML (cliente arquivado) | `generated/Tokens.xaml` |
+| Swift (cliente arquivado) | `generated/Tokens.swift` |
+| Kotlin (cliente arquivado) | `generated/Tokens.kt` |
 | Galeria | `docs/kit/preview/index.html` |
 
 Gerar e validar:
@@ -53,6 +54,6 @@ python -m unittest generators/preview/test_tokens.py -v
 
 `generated/` é ignorado pelo git; o preview é versionado. Overrides por
 plataforma em `tokens/platform/`; override de token inexistente falha a
-validação. Nenhum gerador escreve direto no repo do app. Este repositório não
-versiona cópia gerada: cada app consome o token e regenera XAML, Swift ou
-Compose no próprio build.
+validação. Nenhum gerador escreve direto no repo do cliente. Este repositório
+não versiona cópia gerada: o cliente consome CSS e os artefatos XAML, Swift e
+Kotlin ficam como legado dos clientes arquivados.

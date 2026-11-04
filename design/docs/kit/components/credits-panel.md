@@ -24,7 +24,7 @@ entre grupos.
 - Parcial: mostra grupos disponíveis com nota de incompleto.
 - Vazio: texto explicativo com link para créditos do álbum.
 - Erro: mensagem com retry.
-- `WIP`: créditos de faixa no port ainda são placeholder; créditos do
+- `WIP`: créditos de faixa no cliente ainda são placeholder; créditos do
   álbum usam abas de cartões por faixa mais Info.
 
 ## Comportamento

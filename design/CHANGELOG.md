@@ -41,6 +41,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 - Specs de UI/UX, status, rota e README refletem o estudo, o estado
   `WIP` e a regra “design vence refs; Geist/Geist Mono”.
 
+### Removed
+
+- Diretório `docs/reference/tidalfast-blueprint/` (18 arquivos) e as
+  referências a ele. O design do Talune é fonte própria e não mantém
+  blueprint de UI de terceiro no repositório de produto.
+
 ### Added
 
 - Kit de design em `docs/kit/`: foundations, tipografia, adapt, layout

@@ -1,10 +1,10 @@
 # Equalizer
 
-Equalizador gráfico e paramétrico com gráfico de resposta. O estudo
-observa 10 bandas gráficas em 60–16000 Hz com ±12 dB, modo paramétrico
-de até 20 bandas com ±24 dB, 26 presets gráficos e 6 paramétricos, mais
-importação e correção por fone. O contrato abaixo mantém o subconjunto
-do Talune; o restante é `WIP`.
+Equalizador gráfico e paramétrico com gráfico de resposta. O contrato
+mantém 10 bandas gráficas em 60–16000 Hz com ±12 dB, modo paramétrico de
+até 20 bandas com ±24 dB, 26 presets gráficos e 6 paramétricos, mais
+importação e correção por fone. O subconjunto abaixo é o do Talune; o
+restante é `WIP`.
 
 ## Anatomia
 
@@ -38,7 +38,7 @@ Tipos por banda: low shelf na primeira, high shelf na última, peak
 nas demais, low/high cut opcionais. Mudança de parâmetro aplica rampa
 curta sem clique. Preset guarda nome, preamp e as 10 bandas. Reset
 volta ao layout ISO com resposta plana. Com bit-perfect ligado, o
-estágio é pulado com aviso. `WIP`: EQ sem implementação no port; sem
+estágio é pulado com aviso. `WIP`: EQ sem implementação no cliente; sem
 importação de perfis nem correção por fone nesta versão.
 
 ## Acessibilidade

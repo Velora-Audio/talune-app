@@ -39,7 +39,7 @@ Baixados. Clique na linha abre Faixas por padrão.
   próprias sob o cabeçalho "Coleção".
 - Rota por item: mixes, playlists, albums, liked, videos, artists,
   purchases, save-for-later, downloaded.
-- Itens sem backend no port (Compras, Salvar para depois, Baixados)
+- Itens sem backend no cliente (Compras, Salvar para depois, Baixados)
   levam a vazio honesto. `WIP`.
 
 ## Acessibilidade

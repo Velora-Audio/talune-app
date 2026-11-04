@@ -9,9 +9,10 @@ Duas famílias de layout, uma linguagem visual.
 | expanded | 1024 a 1439 | desktop |
 | wide | 1440 ou mais | desktop com fila fixa |
 
-O app escolhe layout pela largura da janela, não pelo sistema. Janela de
+O cliente escolhe layout pela largura da viewport, não pelo sistema. Janela de
 desktop estreita usa o layout mobile? Não: abaixo de 960 a janela para de
-encolher. O layout mobile só roda em Android e iOS.
+encolher. O layout mobile roda em Android e iOS; Android TV usa o layout de
+10 pés, com D-pad e foco ampliado.
 
 ## Overrides
 
@@ -51,14 +52,14 @@ Nada além disso muda entre plataformas.
 
 ## Entrada
 
-| Entrada | Desktop | Mobile |
-| --- | --- | --- |
-| Ponteiro | hover e pressed | toque sem hover |
-| Teclado | foco visível, atalhos | teclado externo opcional |
-| D-pad | não é alvo do kit | só em TV, fora deste kit |
+| Entrada | Desktop | Mobile | TV |
+| --- | --- | --- | --- |
+| Ponteiro | hover e pressed | toque sem hover | não |
+| Teclado | foco visível, atalhos | teclado externo opcional | não |
+| D-pad | não é alvo do kit | controle opcional | foco visível e navegação completa |
 
 `hover` não existe em toque. Em mobile, `overlayHover` nunca aparece; use
-`overlayPressed`.
+`overlayPressed`. Em TV, o foco é o estado principal e nunca some.
 
 ## Movimento
 
@@ -75,16 +76,18 @@ passa a ser instantânea.
 
 ## Conversão de token
 
-| Token | Windows | macOS e iOS | Android |
-| --- | --- | --- | --- |
-| cor hex | `Color` em XAML | `UIColor`/`Color` | `Color(0xAARRGGBB)` |
-| tamanho px | `x:Double` | `CGFloat` | `dp` |
-| tracking em | `FontStretch`/`CharacterSpacing` | `kern` = em × tamanho | `letterSpacing` em sp |
-| easing | `KeySpline` | `CAMediaTimingFunction` | `CubicBezierEasing` |
-| duração ms | `Duration` | `TimeInterval` em segundos | `tween` em ms |
+O cliente consome os tokens como CSS custom properties:
 
-Tracking `0.12` em corpo 12 equivale a 1,44 px. Arredonde para o inteiro mais
-próximo na plataforma que só aceita pixel.
+| Token | CSS |
+| --- | --- |
+| cor hex | `--tl-color-*` com hex RGB e alfa como oitavo par |
+| tamanho px | `px` lógicos |
+| tracking em | `letter-spacing` em `em` |
+| easing | `cubic-bezier` |
+| duração ms | `ms` |
+
+Tracking `0.12` em corpo 12 equivale a 1,44 px. O CSS usa o valor fracionário;
+não arredonde antes da composição.
 
 Cores de 8 dígitos seguem a ordem do token: RGB + alfa. Não reordene para
 ARGB sem converter.

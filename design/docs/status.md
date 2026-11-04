@@ -1,6 +1,6 @@
 # Status de Design
 
-Data: 2026-11-02.
+Data: 2026-11-04.
 
 ## Feito
 
@@ -10,20 +10,19 @@ Data: 2026-11-02.
   `lyricsInactive`, `sizeMicro` e `weightDemi`.
 - Overrides de Windows, macOS, Android e iOS.
 - Kit de UI: fundamentos, tipografia, adaptação, layout desktop, layout mobile,
-  33 componentes, padrões, decisões e contrato de port Windows/macOS.
-- Referência de estudo em `docs/reference/tidalfast-blueprint/` (01–11, 13,
-  TELAS-1/2/3): informa, não normatiza; kit vence em cor, tipografia e medida.
+  33 componentes, padrões, decisões e contrato de telas do cliente único.
+- Design próprio: o kit é a referência de cor, tipografia e medida, sem
+  material de terceiro no repositório.
 - Galeria HTML gerada do token canônico.
 - Validação de cor, contraste e overrides em Python.
-- Geradores XAML, Swift e Kotlin disponíveis em `generators/`.
-- Cores de qualidade sincronizadas com a spec oficial
-  (`labs/UI-Official/screens/now-playing.md`, seção **Qualidade exibida**):
-  MAX e Hi-Res `#FFD432`, Lossless e HiFi `#33FFEE`, Low `#E4E4E7`. Windows
-  espelha no build `develop-48333b4`; Apple e Android usam os mesmos tokens.
+- Geradores de artefatos XAML, Swift e Kotlin em `generators/`; a exportação
+  CSS do cliente ainda não está na linha principal.
+- Cores de qualidade definidas nos tokens: MAX e Hi-Res `#FFD432`, Lossless e
+  HiFi `#33FFEE`, Low `#E4E4E7`.
 
 ## Não feito
 
-- Componentes implementados em código nos apps.
+- Componentes implementados em código no cliente.
 - Ícones e logo finais.
 - Exportação da fonte display com licença de distribuição fechada.
 - Validação de contraste no CI.
@@ -33,10 +32,10 @@ Data: 2026-11-02.
 - Truncamento de sidebar e player bar: ellipsis + tooltip + largura mínima,
   sem quebra nem abreviação. Planejado em
   `docs/specs/2026-11-01-truncation.md`; sem código.
-- Decidir fila flutuante: estudo 334/r12 ou contrato `size.queuePanel` 360.
-- Migrar apps de `sizeBody` e `lineHeightBody` para `type.styles`.
+- Decidir fila flutuante: candidato 334/r12 ou contrato `size.queuePanel` 360.
+- Migrar o cliente de `sizeBody` e `lineHeightBody` para `type.styles`.
 - Embarcar Geist e Geist Mono em `assets/fonts` com o OFL.txt.
-- Capturar o app iOS antes de tratar medidas de iOS como contrato.
+- Validar medidas de iOS no cliente antes de tratá-las como contrato.
 - Ligar `generators/preview/build.py --check` ao CI.
 - Fechar contraste de `textMuted` sobre `surface` (4.08, alvo 4.5).
-- Decidir hero da Home, Touch Bar e bandeja no macOS.
+- Decidir hero da Home e bandeja no macOS.

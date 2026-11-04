@@ -10,7 +10,8 @@
 - `loading` substitui conteúdo por skeleton com a mesma medida.
 - Nome acessível em todo controle, inclusive ícone.
 - Nada de hover em mobile; use pressed.
-- Variante de TV fica fora deste kit.
+- TV usa o mesmo componente com foco ampliado e alvo de 48; D-pad e
+  densidade têm spec própria.
 
 ## Anatomia mínima
 
@@ -75,4 +76,4 @@ sem arquivos duplicados.
 | Capa em linha | 40 |
 | Capa no player | 52 |
 | Raio de arte | 4 |
-| Anel de foco | 3 desktop, 2 Windows e Android |
+| Anel de foco | 3; override 2 em Windows e Android |

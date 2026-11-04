@@ -1,7 +1,7 @@
 # Overlay
 
 Camadas sobre a página: fundo do now playing, vidro da player bar e
-modo compacto. Sem janela overlay dedicada no estudo; "overlay" aqui são
+modo compacto. Não existe janela overlay dedicada; "overlay" aqui são
 camadas de tinta, desfoque e scrim.
 
 ## Anatomia
@@ -42,7 +42,7 @@ compacto como janela própria always-on-top.
 - Compacto lembra posição e tamanho; arrasta pelos 30 px do topo e capa.
 - Fila flutuante ancora na borda direita entre top bar e player bar, com
   fade e deslize de 40 px.
-- `WIP`: fundo do player e modo compacto sem implementação no port.
+- `WIP`: fundo do player e modo compacto sem implementação no cliente.
 
 ## Acessibilidade
 

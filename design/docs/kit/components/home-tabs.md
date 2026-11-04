@@ -37,7 +37,7 @@ uploads está oculta.
   carregamento, erro com retry e vazio.
 - Seleções dos Editores e Uploads leem feeds próprios; cartões e grade
   compacta seguem o mesmo padrão do Para você.
-- Sem dado real no port, abas de Editores e Uploads são `WIP` e não
+- Sem dado real no cliente, abas de Editores e Uploads são `WIP` e não
   inventam conteúdo.
 
 ## Acessibilidade

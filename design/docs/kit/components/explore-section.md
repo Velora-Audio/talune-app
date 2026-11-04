@@ -41,7 +41,7 @@ linhas antes do "Ver tudo". Promos viram cartões editoriais largos.
 - "Ver tudo" abre página de dados (grade ou tabela) com "Carregar mais".
 - Abertura de módulo guarda o título para o cabeçalho.
 - Gêneros, humores e décadas vêm do servidor, sem lista fixa. `WIP`:
-  sem backend no port.
+  sem backend no cliente.
 
 ## Acessibilidade
 

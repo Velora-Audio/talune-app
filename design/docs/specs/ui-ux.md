@@ -1,10 +1,9 @@
 # UI/UX spec
 
-Última atualização: 2026-11-01. **Estado: UI existe em branches, não na
-linha principal.** O produto na linha principal segue sendo o CLI em
-`talune-core/docs/specs/cli.md`. O mapa de telas do port (Windows WinUI 3
-canônico, macOS SwiftUI) vive em [kit/port-contract](../kit/port-contract.md);
-os componentes, em [kit/components](../kit/components.md).
+Última atualização: 2026-11-04. **Estado: a UI do cliente Svelte 5 +
+Tauri 2 existe em branches, não na linha principal.** O mapa de telas e
+estados vive em [kit/port-contract](../kit/port-contract.md); os
+componentes, em [kit/components](../kit/components.md).
 
 ## 1. Direção
 
@@ -15,10 +14,8 @@ tipografia forte.
 - Capa e faixa como herói.
 - Tipografia, preto e ciano como estado e qualidade.
 
-Regra: design do Talune vence referências de terceiros em cor,
-tipografia e medida. Estudo de UI em
-`docs/reference/tidalfast-blueprint/` informa, não normatiza. Fonte
-única: Geist e Geist Mono; nenhuma outra família.
+Regra: o design do Talune é fonte própria em cor, tipografia e medida.
+Fonte única: Geist e Geist Mono; nenhuma outra família.
 
 ## 2. Princípios
 
@@ -53,7 +50,7 @@ e em [color](../color.md).
 Escala 4/8/12/16/24/32/48/64. Grade: rail 240, top bar 56, player 88, fila
 360, padding 20, gap 40, linha 48.
 
-## 4. Telas planejadas
+## 4. Telas do cliente
 
 | Tela | Conteúdo | Fonte de dados |
 | --- | --- | --- |
@@ -84,8 +81,8 @@ Escala 4/8/12/16/24/32/48/64. Grade: rail 240, top bar 56, player 88, fila
 
 O motor expõe hoje (via `talune-playback`): `play_queue` com
 `PlayOptions { device, start_seconds, max_seconds }` e `list_devices`. A UI
-consome o contrato `talune-protocol` pelo engine Windows ou pela FFI nas demais
-plataformas.
+consome o contrato `talune-protocol` pelo cliente do engine em
+`talune-engine-pipe`; o shell Tauri traduz comando em chamada tipada.
 
 Estado honesto obrigatório: o badge de bit-perfect mostra o formato real do
 dispositivo (comparando o formato negociado, não o solicitado — ver
