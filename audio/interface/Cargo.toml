@@ -1,0 +1,8 @@
+[package]
+name = "talune-audio-interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Portas de saída de áudio do Talune Audio"
