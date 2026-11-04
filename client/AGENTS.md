@@ -182,7 +182,9 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
 ## 12. Skills
 
-O repositório ainda não tem `.agents/skills` nem `skills-lock.json`. Os packs
-`tauri-development`, `svelte`, `rust`, `modern-css`, `ui-design`, `ux-design`,
-`design-systems` e `test-driven-development` entram com o lock na fase de
-fatias. Até lá, use os packs da raiz e registre a pendência em `docs/status.md`.
+O repositório tem `.agents/skills` e `skills-lock.json`, no formato dos irmãos.
+Packs instalados: `design-systems`, `rust`, `svelte`, `tauri-development`,
+`test-driven-development`, `ui-design` e `ux-design`. Cada pasta tem um
+`SKILL.md` e cada pasta tem uma entrada no lock. Pack novo entra com a cópia da
+raiz e a entrada no lock no mesmo commit. `modern-css` ainda não existe em
+`D:\Velora Audio\.agents\skills`; até lá, não há pack local para CSS moderno.

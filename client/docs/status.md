@@ -73,7 +73,7 @@ foram incrementais e reaproveitaram o cache.
 ## Pendências
 
 1. Fase 4: preencher as sete telas em fatias, começando por auth.
-2. Criar `.agents/skills` e `skills-lock.json` com os oito packs do plano.
+2. Instalar `modern-css` em `.agents/skills` e no `skills-lock.json`. Os outros sete packs do plano já estão instalados; `modern-css` não existe em `D:\Velora Audio\.agents\skills`.
 3. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`
    correspondente. Hoje `--tl-font-body` cai em `sans-serif`.
 4. Trocar os ícones placeholder pelos assets do `talune-design`.

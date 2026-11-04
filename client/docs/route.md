@@ -32,8 +32,7 @@ Não afirmar que existe:
 - auth, catálogo, busca, biblioteca, fila e playback;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
-- empacotamento, assinatura, updater e deep link;
-- skills locais e `skills-lock.json`.
+- empacotamento, assinatura, updater e deep link.
 
 ## 4. Próximos passos
 
@@ -42,7 +41,7 @@ Não afirmar que existe:
 2. Ligar `src/lib/ipc/commands.ts` ao primeiro comando real do shell quando o
    `talune-engine-pipe` estiver disponível no cliente.
 3. Resolver o bloqueio de toolchain MSVC (S1) antes do primeiro empacotamento.
-4. Copiar os packs de skill e criar o `skills-lock.json`.
+4. Copiar o pack `modern-css` quando existir na raiz e atualizar o `skills-lock.json`.
 5. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
    quando as fontes existirem.
 
