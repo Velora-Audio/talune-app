@@ -75,7 +75,7 @@ macOS e ainda não foi executado nesta máquina.
 - **Domínio no pipe**: o servidor de sessão responde `unsupported_method` para
   métodos fora de `ping` e `session.*`. É comportamento deliberado: o servidor
   não interpreta domínio e o cliente depende dessa degradação. `status`,
-  `queue.get` e os demais métodos são servidos pelo composition root sobre
+  `queue.get` e os demais métodos ficam a cargo do composition root, sobre
   `talune-engine-dispatch`, fora deste repo.
 - **Adapter**: `talune-player::Output` ainda não envolve
   `talune-audio-interface`; sem ele, o player não usa esta saída.

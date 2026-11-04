@@ -44,8 +44,9 @@ o CoreAudio tem 6, que exigem macOS.
 Não afirmar que existe:
 
 - binário `taluned-win` remontado;
-- loop de aceitação do pipe e despacho de `status`, `queue.get` e demais métodos
-  de domínio no daemon;
+- loop de aceitação do pipe no composition root do `talune-client` e despacho
+  de `status`, `queue.get` e demais métodos de domínio em
+  `talune-core/crates/talune-engine-dispatch`;
 - cliente do named pipe, framing do cliente, handshake do cliente, supervisão ou
   reconexão, que vivem em `talune-core/crates/talune-engine-pipe`;
 - adapter entre `interface` e `talune-player`;
