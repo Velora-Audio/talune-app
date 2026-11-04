@@ -88,15 +88,24 @@ Windows, na raiz:
 
 ```powershell
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
+cargo check --target aarch64-apple-darwin
+cargo check --target aarch64-apple-ios
+cargo check --target aarch64-linux-android
 ```
+
+`cargo build --release` é obrigatório. `--all-targets` e `cargo test` trazem as
+dev-dependencies, unificam features e escondem feature faltante no crate
+publicado. O build de release só compila dependência normal.
 
 Apple, em macOS:
 
 ```bash
 cd apple
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```

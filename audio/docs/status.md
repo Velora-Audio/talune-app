@@ -22,6 +22,8 @@ remontado.
   negociação de formato físico e bit-perfect.
 - 45 testes: 38 no workspace Windows e 7 no workspace Apple (os 7 do Apple rodam
   em Windows porque cobrem só `format.rs`).
+- `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
+  `cargo test` e `cargo build --release` entrou no gate.
 
 ## Gate
 
@@ -29,14 +31,25 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 
 ```text
 cargo fmt --all --check                    ok
+cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
 cargo test                                 ok, 38 testes
+cargo check --target aarch64-apple-darwin  ok
+cargo check --target aarch64-apple-ios     ok
+cargo check --target aarch64-linux-android ok
+cargo check --target x86_64-apple-darwin   não verificado, std do alvo ausente
 ```
+
+`cargo build --release` entrou no gate porque o gate antigo passava com o crate
+quebrado: `--all-targets` e `cargo test` compilam as dev-dependencies, que
+unificam `tokio/macros` e escondem a feature faltante no crate publicado. O
+build de release compila só dependência normal, como um consumidor.
 
 No workspace `apple/`:
 
 ```text
 cargo fmt --all --check                    ok
+cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
 cargo test                                 ok, 7 testes
 ```

@@ -53,15 +53,24 @@ Windows, na raiz:
 
 ```powershell
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
+cargo check --target aarch64-apple-darwin
+cargo check --target aarch64-apple-ios
+cargo check --target aarch64-linux-android
 ```
+
+`cargo build --release` compila só as dependências normais. `--all-targets` e
+`cargo test` compilam as dev-dependencies, unificam features e escondem feature
+faltante no crate publicado.
 
 Apple, em macOS:
 
 ```bash
 cd apple
 cargo fmt --all --check
+cargo build --release
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
