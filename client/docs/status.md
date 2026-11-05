@@ -180,6 +180,34 @@ Não verificado: conteúdo interno dos instaladores (sidecar dentro do MSI/NSIS
 só inferido pelo sucesso do bundler, que falha com binário ausente); execução
 do app instalado; fiação do shell ao caminho instalado do sidecar.
 
+## Task 13 — composition root macOS in-process (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-mac-root`, sem push, sem merge, sem tag.
+
+- `engine/src/mac.rs` (só `cfg(target_os = "macos")`): `MacEngine` guarda
+  `Arc<Player>` + `Arc<Dispatcher>` pelo tempo de vida do shell. `start()`
+  espelha o `run()` do Windows (env, `Auth`, `valid_tokens`, `V1Client` com
+  `TokenSource`, `TidalResolver`, `Player`, `Dispatcher`) sem pipe, sem
+  daemon e sem spawn. `with_factory` é a costura de teste e o ponto de
+  injeção do shell. `dispatch` repassa ao `Dispatcher` sem `block_in_place`.
+- `CoreAudioPort`/`CoreAudioOutputPort`: mesma tradução porta a porta do
+  `WasapiPort` (PCM, modo, erro, fallback, dispositivo); sem `match` em nome
+  de método, sem validação de domínio.
+- Cofre via `talune_api::secret::default_store()`: Keychain no macOS,
+  arquivo com `0o600` fora dele. Sem `VaultBridge` DPAPI no Mac.
+- `engine/src/lib.rs`: exporta `MacEngine` só no macOS; plataforma fora de
+  Windows/macOS recusa compilar. `engine/src/main.rs`: binário segue
+  Windows-only; no macOS recusa executar com erro.
+- `engine/Cargo.toml`: `talune-audio-apple` + `talune-audio-interface` só em
+  `cfg(target_os = "macos")`. `engine/tests/mac.rs`: dispatch sem pipe com
+  stubs (`status`, `queue.get`, método ausente, dispatcher compartilhado).
+- Spec em `docs/specs/2026-11-05-mac-root.md`.
+
+Só o Mac valida: `cargo check`/`clippy`/`test` em macOS, `start()` com
+sessão real, primeira saída audível e `devices` via CoreAudio. Fiação no
+`src-tauri` (`manage(MacEngine)` + comandos via `dispatch`) fica para a
+próxima fatia, fora deste escopo.
+
 ## Condições de ambiente do gate
 
 1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos

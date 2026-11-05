@@ -28,3 +28,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-uti
 talune-audio-interface = { path = "../../talune-audio/interface" }
 talune-audio-secret = { path = "../../talune-audio/windows/secret" }
 talune-audio-sidecar = { path = "../../talune-audio/windows/sidecar" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+talune-audio-interface = { path = "../../talune-audio/interface" }
+talune-audio-apple = { path = "../../talune-audio/apple/apple-audio" }
