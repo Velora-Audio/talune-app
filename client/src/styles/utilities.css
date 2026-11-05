@@ -8,4 +8,18 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+
+  &:focus-visible {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    background-color: var(--tl-color-surface);
+    color: var(--tl-color-text-primary);
+    padding-block: var(--tl-space-sm);
+    padding-inline: var(--tl-size-page-padding);
+  }
 }

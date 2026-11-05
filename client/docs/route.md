@@ -87,8 +87,9 @@ ele. No Windows GNU, `dlltool` do MinGW precisa estar no `PATH`.
 
 ## 7. Armadilhas conhecidas
 
-- `src/styles/tokens.css` e `fonts.css` são cópias geradas. Editar à mão quebra
-  o lock. Rode `npm run sync:tokens`.
+- `src/styles/tokens.css` e `fonts.css` são cópias geradas — não editar.
+  Para atualizar, rode `npm run sync:tokens` (não há teste de lock no gate;
+  a conferência é o SHA em `tokens.lock`).
 - CSS global vive em `src/styles/` e é importado uma vez em `main.ts`. O
   componente usa `<style>` scoped; `@scope` só para conteúdo projetado.
 - A captura do `dist/` por `generate_context!` acontece em tempo de compilação.
