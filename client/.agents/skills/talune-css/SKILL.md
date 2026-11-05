@@ -137,6 +137,10 @@ Permitido:
 `1px` de borda ou de utilitário de acessibilidade vem de
 `--tl-size-hairline`, não do literal.
 
+Exceção única e sancionada: o próprio `--tl-size-hairline: 1px` em
+`theme.css`, primitivo de borda que mora no cliente até o design entregar
+o token (seção 13). Nenhum outro literal entra.
+
 ## 5. Nomenclatura de classe
 
 - Classe de componente é em português, kebab-case, curta e sem prefixo. O
@@ -236,6 +240,8 @@ O `modern-css` é diretriz de escrita, não lei cega. Vale:
   `inline-size`, `text-align: start`.
 - Aninhamento com `&` para estado e combinador implícito para descendente.
 - Sintaxe de intervalo em media/container query, sem faixas sobrepostas.
+  Arquivos gerados (`tokens.css`, `fonts.css`) estão isentos; o pedido de
+  sintaxe vai ao `talune-design` (seção 13).
 - `clamp()` com termo em `rem` para tipo fluido.
 - `text-wrap: balance` em título e `pretty` no corpo.
 - `oklch()` para cor nova. No cliente, cor nova só entra pelo design.
@@ -311,7 +317,8 @@ WebView do sistema não precisa.
 Só existe utilitário global para necessidade transversal, usado em três ou
 mais lugares. Hoje:
 
-- `.tl-visualmente-oculto`: texto para leitor de tela sem caixa visível.
+- `.tl-visualmente-oculto`: texto para leitor de tela sem caixa visível,
+  usado pelo atalho de teclado em `App.svelte` (aparece em `:focus-visible`).
 
 Não criar utilitário de layout (`flex`, `grid`, `gap-*`), de espaçamento
 (`mt-*`, `p-*`) ou de tipografia (`text-lg`). Isso vira Tailwind manual e
@@ -353,6 +360,8 @@ compete com o token.
 - Token de deslocamento de foco e de anel de foco por alvo (desktop, mobile,
   TV), hoje resolvido no cliente.
 - Token de largura de borda, hoje resolvido por `--tl-size-hairline`.
+- Sintaxe de intervalo no `fonts.css` gerado (`@media (width < …)` no lugar
+  de `max-width`).
 
 ## 14. Lock desta skill
 

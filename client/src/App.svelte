@@ -10,6 +10,13 @@
 </script>
 
 <div class="casca">
+  <button
+    type="button"
+    class="tl-visualmente-oculto"
+    onclick={() => document.getElementById('main')?.focus()}
+  >
+    Pular para o conteúdo
+  </button>
   <header class="cabecalho">
     <a class="marca" href="#/">Talune</a>
     <nav class="navegacao" aria-label="Principal">
@@ -21,7 +28,7 @@
       <a href="#/settings">Ajustes</a>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" tabindex="-1">
     <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
   </main>
   <footer class="rodape">

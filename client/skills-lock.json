@@ -89,7 +89,7 @@
       "source": "./.agents/skills/talune-css",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "67f0da6534107227c7f6c37a8cc10569ffeb6ee1e4cd2d71c429e781ca38e53e"
+      "computedHash": "6c25328d4eaf046c38a8abe9ceb104f3cc466906020ca8eb04d1460a967e1c1b"
     },
     "tauri-development": {
       "source": "mindrally/skills",

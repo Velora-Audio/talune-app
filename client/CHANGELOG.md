@@ -39,7 +39,8 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - `src/App.svelte` e `src/routes/*.svelte`: classes do shell em português
   (`casca`, `cabecalho`, `marca`, `navegacao`, `rodape`, `rota`, `nota-rota`,
   `lista-boas-vindas`) com `<style>` scoped mínimo, só sobre token, sem UI
-  nova.
+  nova. `App.svelte` tem atalho de teclado "Pular para o conteúdo" usando
+  `.tl-visualmente-oculto`.
 
 ## [0.1.0] - 2026-11-04
 

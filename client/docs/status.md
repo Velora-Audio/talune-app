@@ -261,3 +261,4 @@ próxima fatia, fora deste escopo.
    `tauri::ipc::Response`.
 6. Empacotamento com assinatura, updater e deep link; fiação do shell ao
    caminho instalado do sidecar.
+7. Pedir ao `talune-design` sintaxe de intervalo no `fonts.css` gerado.
