@@ -38,6 +38,14 @@ fica no `talune-client`.
   (medido: 960 com a fila esgotada e buffer de 960), então o laço antigo nunca
   saía e o `drain()` gastava os 2 s de `DRAIN_TIMEOUT` com o dispositivo
   relendo o último período. Medido depois da mudança: 86 ms.
+- `talune-audio-sidecar` com o exclusivo em polling com buffer de dezesseis
+  períodos e espera dimensionada pela taxa (256 frames, 1–5 ms). O exemplo
+  `playnoise_exclusive_poll` do `wasapi` 0.26.0 usa 16 períodos de buffer e
+  dorme metade do buffer por vez; o lado de cá dormia 5 ms fixos em cada
+  escrita após o `Start`. A 192 kHz, 512 frames valem 2,6 ms, então cada
+  escrita dormia mais do que entregava e a fila esvaziava. Agora a escrita
+  consulta o espaço antes de esperar e só espera quando o buffer está cheio,
+  com nova consulta após a espera. A 48 kHz a espera segue em 5 ms.
 - `talune-audio-sidecar::session` com negociação de capacidades por família e
   versão, `Hello` do servidor, `session.open`, `session.subscribe`,
   `session.resync`, `session.close`, `session.shutdown` e `ping`; snapshot
@@ -52,7 +60,7 @@ fica no `talune-client`.
   DPAPI para o root consumir igual nos dois alvos. Código e 5 testes só
   compilam em macOS (`security-framework`); neste Windows o crate compila vazio
   e o gate Apple desta crate está pendente de runner macOS.
-- 74 testes executados: 67 no workspace Windows (4 ignorados, as sondas de
+- 75 testes executados: 68 no workspace Windows (4 ignorados, as sondas de
   hardware) e 7 no workspace Apple (os 7 do Apple rodam em Windows porque
   cobrem só `format.rs`). Os 6 de `coreaudio.rs` exigem macOS e não entram
   nessa contagem.
@@ -78,7 +86,7 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 cargo fmt --all --check                    ok
 cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
-cargo test                                 ok, 67 testes (4 ignorados, as sondas)
+cargo test                                 ok, 68 testes (4 ignorados, as sondas)
 cargo check --target aarch64-apple-darwin  ok
 cargo check --target aarch64-apple-ios     ok
 cargo check --target aarch64-linux-android ok

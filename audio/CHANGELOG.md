@@ -27,6 +27,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
   com evento o padding devolve sempre o buffer inteiro, então o laço antigo
   nunca saía e o dreno gastava os 2 s de `DRAIN_TIMEOUT` com o dispositivo
   relendo o último período. Medido: 2019–2039 ms antes, 86 ms depois.
+- Exclusivo em polling com espera fixa de 5 ms por escrita após o `Start`
+  morria de fome a 192 kHz: 512 frames valem 2,6 ms, então cada escrita dormia
+  mais do que entregava. A escrita agora consulta o espaço antes de esperar,
+  só espera com o buffer cheio e a espera segue a taxa (256 frames, 1–5 ms);
+  o buffer de polling passou de 4 para 16 períodos, como no exemplo
+  `playnoise_exclusive_poll` do `wasapi` 0.26.0.
 
 ### Added
 
