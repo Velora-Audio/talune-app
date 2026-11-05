@@ -12,6 +12,9 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
   `talune-audio-secret`: lock por primeira instância do pipe, loop de aceitação
   e encerramento limpo. Empacotamento via `externalBin` fica para frente
   própria.
+- `engine/taluned-win`: `Player` real com `TidalResolver` e sessão do cofre
+  DPAPI via bridge `Secret`/`String` no root. `ClosedResolver` removido; sem
+  sessão válida o binário recusa subir.
 
 ## [0.1.0] - 2026-11-04
 
