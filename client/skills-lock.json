@@ -85,6 +85,12 @@
       "skillPath": "svelte/skills/svelte5-best-practices/SKILL.md",
       "computedHash": "ce40e28405a4c17006580d6766edf2deddfad8893c7887b73c68cb71644ceadb"
     },
+    "talune-css": {
+      "source": "./.agents/skills/talune-css",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "9f7cb364a974627001c35f2e4a287203ac021bf48f36189069f8c4cdcc91c39a"
+    },
     "tauri-development": {
       "source": "mindrally/skills",
       "sourceType": "github",

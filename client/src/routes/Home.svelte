@@ -5,6 +5,6 @@
     <li>Shell com cabeçalho, navegação, conteúdo e rodapé.</li>
     <li>Rotas por hash sem recarregar a página.</li>
     <li>Tokens de cor, tipo, espaço e raio aplicados.</li>
-    <li>Lint de CSS verde sem exceção nova.</li>
+    <li>Base de CSS com tokens e camadas.</li>
   </ul>
 </section>

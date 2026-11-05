@@ -1,6 +1,6 @@
 # Status
 
-Data: 2026-11-04. Fase: 3 (shell) — scaffold criado e gate executado.
+Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
@@ -13,10 +13,16 @@ Data: 2026-11-04. Fase: 3 (shell) — scaffold criado e gate executado.
 - Focus manager por `data-focus-key` em `src/lib/router/focus.ts`.
 - Tokens do `talune-design` sincronizados por `scripts/sync-tokens.mjs`, com
   `src/styles/tokens.lock` em SHA-256.
+- Base CSS em `src/styles/`: tokens em `@layer`, tema derivado em `theme.css`,
+  reset em `base.css`, utilitário de acessibilidade em `utilities.css` e import
+  único em `index.css`.
+- Skill local `talune-css` em `.agents/skills/talune-css/SKILL.md`, registrada
+  no `skills-lock.json`.
 - Shell Tauri 2.12.5 com `frontendDist` em `../dist`, CSP declarada e
   capability por comando.
 - Comando `client_info`, único exposto, sem campo de segredo.
-- Tripwire de segredo, contrato de rota e lock de token cobertos por teste.
+- Tripwire de segredo e contrato de rota cobertos por teste; lock de token
+  gerado por script.
 - Ícones placeholder gerados por script local; não vieram do `talune-design`.
 
 ## Gate
@@ -242,9 +248,10 @@ próxima fatia, fora deste escopo.
 ## Pendências
 
 1. Fase 4: preencher as sete telas em fatias, começando por auth.
-2. Instalar `modern-css` em `.agents/skills` do client e no `skills-lock.json`. O pack existe na raiz; falta copiar para este repo.
-3. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`
+2. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`
    correspondente. Hoje `--tl-font-body` cai em `sans-serif`.
+3. Decidir no `talune-design` o token nativo em `oklch()` sem fallback e o tema
+   claro, se o produto tiver tema claro.
 4. Trocar os ícones placeholder pelos assets do `talune-design`.
 5. Revisar a CSP quando a UI passar a carregar capa por `blob:` ou
    `tauri::ipc::Response`.

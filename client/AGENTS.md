@@ -53,7 +53,7 @@ Repos irmãos:
 | `src/routes/` | sete telas, hoje placeholders de rota |
 | `src/lib/router/` | tabela de rotas e focus manager |
 | `src/lib/ipc/` | DTOs e chamadas tipadas para o shell Rust |
-| `src/styles/` | cópia sincronizada dos tokens e o lock SHA-256 |
+| `src/styles/` | tokens sincronizados, tema derivado, reset e utilitários |
 | `src-tauri/src/commands/` | comandos Tauri agrupados por intenção |
 | `src-tauri/capabilities/` | permissões por janela e por comando |
 | `scripts/` | sincronização de tokens |
@@ -183,16 +183,18 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 ## 12. Skills
 
 O repositório tem `.agents/skills` e `skills-lock.json`, no formato dos irmãos.
-Cada pasta tem um `SKILL.md` e uma entrada no lock. Pack novo entra com a cópia
-da raiz e a entrada no lock no mesmo commit.
+Cada pasta tem um `SKILL.md` e uma entrada no lock. Pack externo entra com a
+cópia da raiz; pack local entra com `sourceType: local` e a entrada no lock no
+mesmo commit.
 
-Dezesseis packs, escolhidos por cobrirem arquivos que um agente abre aqui:
+Dezessete packs, escolhidos por cobrirem arquivos que um agente abre aqui:
 
 - Svelte, três dos cinco da raiz: `svelte-core-bestpractices` e
   `svelte-code-writer` (oficiais do `sveltejs`, o segundo traz CLI de consulta
   de documentação) e `svelte5-best-practices`. Os outros dois se sobrepõem e
   brigam pela mesma decisão
-- CSS e UI: `modern-css`, `design-systems`, `ui-design`, `ux-design`
+- CSS e UI: `talune-css` (local, regras do produto), `modern-css`,
+  `design-systems`, `ui-design`, `ux-design`
 - Shell e Rust curto: `tauri-development`, `rust`, `rust-best-practices`,
   `rust-patterns`
 - Processo: `test-driven-development`, `testing`, `clean-code`,
