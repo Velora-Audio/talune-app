@@ -20,7 +20,7 @@ de rota.
 | Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
 | Tokens do design | `src/styles/`, `scripts/sync-tokens.mjs` | cópia sincronizada com lock SHA-256 |
 | Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist` |
-| Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI e cofre; sem `tauri-build` |
+| Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
 | Testes | `src/**/*.test.ts` | contrato de rota, lock de token e tripwire |
@@ -30,8 +30,10 @@ de rota.
 Não afirmar que existe:
 
 - conexão do shell/UI com o engine: `src-tauri` continua só com `client_info`;
-  o `taluned-win` serve o pipe, mas nenhum comando Tauri o consome;
-- auth, catálogo, busca, biblioteca, fila e playback;
+  o `taluned-win` serve o pipe com `Player` real e sessão do cofre, mas nenhum
+  comando Tauri o consome;
+- catálogo, busca e biblioteca (auth de sessão e playback com `TidalResolver`
+  já vivem no `taluned-win`);
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
 - empacotamento, assinatura, updater e deep link.

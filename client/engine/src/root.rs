@@ -2,20 +2,21 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use serde_json::Value;
+use talune_api::{Auth, Config, SecretStore as ApiSecretStore, TokenSource, V1Client};
 use talune_audio_interface::{
     DeviceInfo as AudioDevice, FallbackReason, Output as AudioOutput, OutputError as AudioError,
     OutputFactory as AudioFactory, OutputMode as AudioMode, PcmFormat,
 };
-use talune_audio_secret::SecretVault;
+use talune_audio_secret::{Secret, SecretStore as VaultSecretStore, SecretVault};
 use talune_audio_sidecar::{
     channel, create_pipe, current_user_sid, pipe_name_for_sid, serve, DomainError, DomainHandler,
     ServerOptions, SessionHandle, Snapshot, SnapshotError, SnapshotSource, WasapiFactory,
 };
 use talune_engine_dispatch::Dispatcher;
+use talune_playback::resolver::TidalResolver;
 use talune_player::{
-    AudioFormat, Fallback as PlayerFallback, LoadFuture, Output as PlayerOutput,
-    OutputError as PlayerError, OutputFactory as PlayerFactory, OutputMode as PlayerMode, Player,
-    Resolver,
+    AudioFormat, Fallback as PlayerFallback, Output as PlayerOutput, OutputError as PlayerError,
+    OutputFactory as PlayerFactory, OutputMode as PlayerMode, Player,
 };
 use talune_protocol::{error_codes, payloads::DeviceInfo as ProtocolDevice};
 use tokio::task::JoinHandle;
@@ -73,11 +74,29 @@ pub fn server_options(dispatcher: &Dispatcher) -> ServerOptions {
     options
 }
 
-struct ClosedResolver;
+struct VaultBridge {
+    vault: Arc<SecretVault>,
+}
 
-impl Resolver for ClosedResolver {
-    fn load(&self, _track: i64, _quality: &str) -> LoadFuture {
-        Box::pin(async { Err(anyhow::anyhow!("resolver indisponível")) })
+impl ApiSecretStore for VaultBridge {
+    fn load(&self, account: &str) -> anyhow::Result<Option<String>> {
+        let stored = self
+            .vault
+            .load(account)
+            .map_err(|_| anyhow::anyhow!("secret store unavailable"))?;
+        Ok(stored.map(|secret| secret.expose().to_owned()))
+    }
+
+    fn save(&self, account: &str, value: &str) -> anyhow::Result<()> {
+        self.vault
+            .save(account, &Secret::new(value))
+            .map_err(|_| anyhow::anyhow!("secret store unavailable"))
+    }
+
+    fn clear(&self, account: &str) -> anyhow::Result<()> {
+        self.vault
+            .clear(account)
+            .map_err(|_| anyhow::anyhow!("secret store unavailable"))
     }
 }
 
@@ -228,13 +247,24 @@ struct ActiveSession {
 }
 
 pub async fn run() -> anyhow::Result<()> {
-    let _vault = SecretVault::open().map_err(|_| anyhow::anyhow!("secret store unavailable"))?;
+    let vault =
+        Arc::new(SecretVault::open().map_err(|_| anyhow::anyhow!("secret store unavailable"))?);
+    let bridge: Arc<dyn ApiSecretStore> = Arc::new(VaultBridge {
+        vault: vault.clone(),
+    });
+    let config = Config::from_env().context("carregar configuração")?;
+    let auth = Auth::new(config.clone(), bridge);
+    let tokens = auth.valid_tokens().await?;
+    let source: Arc<dyn TokenSource> = Arc::new(auth);
+    let client =
+        V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);
+    let resolver = Arc::new(TidalResolver::new(client, false));
     let player = Arc::new(
         Player::new(
             Box::new(WasapiPort {
                 factory: WasapiFactory,
             }),
-            Arc::new(ClosedResolver),
+            resolver,
             tokio::runtime::Handle::current(),
         )
         .context("iniciar player")?,

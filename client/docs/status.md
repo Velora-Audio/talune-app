@@ -54,8 +54,6 @@ Branch `feat/TAURI-SVELTE-sidecar-root`, sem push, sem merge, sem tag.
 
 Dívida, caminho relativo:
 
-- `engine/src/root.rs`: `ClosedResolver` recusa toda faixa; some quando auth
-  entrar e o `TidalResolver` for injetado.
 - `engine/src/root.rs`: `DispatchPort::handle` usa `block_in_place` porque a
   porta do áudio é síncrona e o dispatch é assíncrono; exige runtime
   multi-thread (o binário usa `#[tokio::main]` padrão, os testes usam
@@ -66,6 +64,35 @@ Dívida, caminho relativo:
   decidir o dono da tradução (Q3 do plano de dispatch).
 - `src-tauri` não consome o pipe: nenhum comando Tauri novo, nenhuma capability
   nova.
+
+## Task 2 — composition root com Player real (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-root-real-player`, sem push, sem merge, sem tag.
+
+- `engine/src/root.rs`: `VaultBridge` adapta o cofre DPAPI
+  (`talune-audio-secret`) para `talune-api::SecretStore` (`Secret`↔`String`,
+  erro opaco). `Auth` com `Config::from_env`, sessão via `valid_tokens`
+  (mesmo formato do CLI), `V1Client` com `Auth` como `TokenSource`,
+  `TidalResolver` (sem legado) injetado no `Player`. `ClosedResolver` removido.
+- Sem sessão válida o binário recusa subir; sem `unwrap`/`panic` novo em
+  produção; sem segredo em código, log ou fixture.
+- Play 14234195 pelo pipe, volume zerado, resolvido nas quatro qualidades com
+  cache evitado (re-download pelo engine): LOW e HIGH 44100/16/2 `lossy`,
+  LOSSLESS 44100/16/2 `lossless`, HI_RES_LOSSLESS 192000/32 (24 válidos)/2
+  `hi_res`; `status` com `error` nulo e posição avançando. HI_RES falhou uma
+  vez com erro transitório de segmento DASH e passou na repetição.
+- `engine/Cargo.toml`: dependências `talune-api` e `talune-playback` por
+  caminho, mesmo estilo das existentes.
+
+```text
+cargo fmt --check                            ok
+cargo clippy --all-targets -- -D warnings    ok
+cargo test                                   ok, 4 tests (tests/root.rs)
+cargo build --release                        ok, C:\tleng\release\taluned-win.exe (15532840 bytes)
+```
+
+`cargo fmt` sem `--all`, como no Task 1: o flag formataria as dependências por
+caminho de outro repo.
 
 Executado em Windows, toolchain `stable-x86_64-pc-windows-gnu` (rustc 1.99.1).
 
