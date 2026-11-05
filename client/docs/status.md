@@ -37,7 +37,7 @@ sem `--all`, que cobre só o crate.
 
 ## Task 1 — composition root Windows (2026-11-04)
 
-Branch `feat/TAURI-SVELTE-sidecar-root`, sem push, sem merge, sem tag.
+Branch `feat/TAURI-SVELTE-sidecar-root`, mergeada em PR #5.
 
 - Crate `engine/taluned-win`, binário `taluned-win.exe`, target separado do
   shell: `src-tauri` não foi tocado e não há `tauri-build` no grafo do root.
@@ -67,7 +67,7 @@ Dívida, caminho relativo:
 
 ## Task 2 — composition root com Player real (2026-11-05)
 
-Branch `feat/TAURI-SVELTE-root-real-player`, sem push, sem merge, sem tag.
+Branch `feat/TAURI-SVELTE-root-real-player`, mergeada em PR #7.
 
 - `engine/src/root.rs`: `VaultBridge` adapta o cofre DPAPI
   (`talune-audio-secret`) para `talune-api::SecretStore` (`Secret`↔`String`,
@@ -115,7 +115,7 @@ foram incrementais e reaproveitaram o cache.
 
 ## Task 3 — shell Tauri com pipe real (2026-11-05)
 
-Branch `feat/TAURI-SVELTE-shell-real`, sem push, sem merge, sem tag.
+Branch `feat/TAURI-SVELTE-shell-real`, mergeada em PR #8.
 
 - `src-tauri/src/engine.rs`: conexão por comando ao pipe do `taluned-win`
   (hello, request id 1, timeout de 5 s no hello e 10 s no request), erro
@@ -153,7 +153,7 @@ toolchain 1.87.0 contra rmeta de outro compilador, erro E0514).
 
 ## Task 4 — externalBin do sidecar e `tauri build` (2026-11-05)
 
-Branch `feat/TAURI-SVELTE-externalbin-build`, sem push, sem merge, sem tag.
+Branch `feat/TAURI-SVELTE-externalbin-build`, mergeada em PR #9.
 
 - `src-tauri/tauri.conf.json`: `bundle.externalBin` com `binaries/taluned-win`
   e `build.beforeBundleCommand` com `npm run build:sidecar`.
@@ -182,7 +182,7 @@ do app instalado; fiação do shell ao caminho instalado do sidecar.
 
 ## Task 13 — composition root macOS in-process (2026-11-05)
 
-Branch `feat/TAURI-SVELTE-mac-root`, sem push, sem merge, sem tag.
+Branch `feat/TAURI-SVELTE-mac-root`, mergeada em PR #10.
 
 - `engine/src/mac.rs` (só `cfg(target_os = "macos")`): `MacEngine` guarda
   `Arc<Player>` + `Arc<Dispatcher>` pelo tempo de vida do shell. `start()`
@@ -242,7 +242,7 @@ próxima fatia, fora deste escopo.
 ## Pendências
 
 1. Fase 4: preencher as sete telas em fatias, começando por auth.
-2. Instalar `modern-css` em `.agents/skills` e no `skills-lock.json`. Os outros sete packs do plano já estão instalados; `modern-css` não existe em `D:\Velora Audio\.agents\skills`.
+2. Instalar `modern-css` em `.agents/skills` do client e no `skills-lock.json`. O pack existe na raiz; falta copiar para este repo.
 3. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`
    correspondente. Hoje `--tl-font-body` cai em `sans-serif`.
 4. Trocar os ícones placeholder pelos assets do `talune-design`.
