@@ -37,6 +37,14 @@ Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs
 `talune-windows`, `talune-apple` e `talune-android` estão em arquivamento. Servem
 como referência de comportamento e não recebem feature nova.
 
+Regra permanente: tudo o que vem de `talune-windows`, `talune-apple` e
+`talune-android`, incluindo a branch `feat/nova-ui`, é só para conferência e
+nunca é canônico. A interface mudou, a base daquela UI era beta e tinha defeitos,
+e o repositório foi arquivado. Não copie layout, medida, estilo, comportamento nem
+tolerância como verdade: use como pista de lógica e armadilha, e valide no
+contrato e no código atuais. Onde divergir, valem o contrato, o core, os mocks
+atuais e os ADRs.
+
 Abra a raiz no Zed para enxergar todos os repos. Antes de editar, entre na
 pasta do repo e leia `AGENTS.md` e `docs/route.md`.
 
