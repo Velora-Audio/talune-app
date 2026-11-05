@@ -4238,7 +4238,10 @@
           "owns": [
             "domain_dispatch",
             "method_params",
-            "protocol_error_mapping"
+            "protocol_error_mapping",
+            "Dispatcher",
+            "Snapshot",
+            "QueueState"
           ],
           "does_not_own": [
             "ui",
@@ -4247,13 +4250,13 @@
             "handshake",
             "sidecar_supervisor",
             "session_state",
-            "catalog",
+            "catalog_rules",
             "auth_rules",
-            "queue",
+            "queue_rules",
             "playback",
             "playback_decode"
           ],
-          "status": "planned",
+          "status": "active",
           "files": [],
           "function_count": 0
         }
