@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 import Auth from '../../routes/Auth.svelte';
 import Home from '../../routes/Home.svelte';
 import Search from '../../routes/Search.svelte';
+import Feed from '../../routes/Feed.svelte';
 import Library from '../../routes/Library.svelte';
 import Detail from '../../routes/Detail.svelte';
 import Queue from '../../routes/Queue.svelte';
@@ -11,6 +12,7 @@ export const routes: Record<string, Component> = {
   '/': Home,
   '/auth': Auth,
   '/search': Search,
+  '/feed': Feed,
   '/library': Library,
   '/detail/:id': Detail,
   '/queue': Queue,

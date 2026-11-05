@@ -218,6 +218,26 @@ sessão real, primeira saída audível e `devices` via CoreAudio. Fiação no
 `src-tauri` (`manage(MacEngine)` + comandos via `dispatch`) fica para a
 próxima fatia, fora deste escopo.
 
+## Trilho lateral logada/deslogada (2026-11-05)
+
+Spec em `docs/specs/2026-11-05-trilho-logada-deslogada.md`.
+
+- `Sidebar.svelte` reescrito: marca, principal (Música, Explorar, Fila),
+  Coleção em `<details>` só logada, rodapé com Entrar (só deslogada) e Ajustes.
+  Hover da variante A, item atual com barra accent, CSS só com token.
+- `Icone.svelte`: ícones de traço inline, desenhados no repositório.
+- `stylelint.config.js` + `npm run lint:css` sobre `src/styles/*.css`; `base.css`
+  corrigido para `dvb` e `block flow`. `<style>` de `.svelte` fica sem lint.
+- Fora: contagem, lista de playlists, topo, tocador, bloqueio de `/library`
+  deslogada.
+
+```text
+npm run check     ok, 0 errors
+npm run test      ok, 15 tests
+npm run lint:css  ok
+npm run build     ok
+```
+
 ## Condições de ambiente do gate
 
 1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos

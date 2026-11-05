@@ -10,12 +10,22 @@ describe('secoesVisiveis', () => {
   });
 
   it('esconde a colecao quando deslogada', () => {
-    const secoes = secoesVisiveis(false);
-
-    expect(secoes.colecao).toEqual([]);
+    expect(secoesVisiveis(false).colecao).toEqual([]);
   });
 
   it('mantem o principal identico nos dois estados', () => {
     expect(secoesVisiveis(false).principal).toEqual(secoesVisiveis(true).principal);
+  });
+
+  it('oferece entrar so quando deslogada', () => {
+    const rotas = (logada: boolean) => secoesVisiveis(logada).rodape.map((d) => d.rota);
+
+    expect(rotas(false)).toContain('/auth');
+    expect(rotas(true)).not.toContain('/auth');
+  });
+
+  it('mantem ajustes nos dois estados', () => {
+    expect(secoesVisiveis(true).rodape.map((d) => d.rota)).toContain('/settings');
+    expect(secoesVisiveis(false).rodape.map((d) => d.rota)).toContain('/settings');
   });
 });

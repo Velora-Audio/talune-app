@@ -7,6 +7,9 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- `src/components/Sidebar.svelte` e `Icone.svelte`: trilho lateral com marca,
+  ícones, Coleção em accordion (só logada), rodapé com Entrar (só deslogada) e
+  Ajustes. `stylelint.config.js` e `npm run lint:css` para o CSS global.
 - `src-tauri/src/engine.rs`: comandos Tauri sobre o named pipe real do
   `taluned-win`, com timeout, erro tipado e mapeamento para DTOs sem segredo.
   Fake em memória só com `TALUNE_FAKE=1`.

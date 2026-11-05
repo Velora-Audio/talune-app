@@ -13,11 +13,13 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "lint:css": "stylelint \"src/styles/*.css\"",
     "sync:tokens": "node scripts/sync-tokens.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
+    "@lucide/svelte": "1.69.0",
     "@tauri-apps/api": "2.12.4",
     "svelte": "5.57.3",
     "svelte-spa-router": "5.1.1"

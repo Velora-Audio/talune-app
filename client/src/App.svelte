@@ -46,7 +46,7 @@
 <style>
   .casca {
     display: block grid;
-    grid-template-columns: var(--tl-size-rail) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     min-block-size: 100dvh;
   }
 

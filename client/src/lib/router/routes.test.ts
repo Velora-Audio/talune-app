@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { routePaths, routes } from './routes';
 
-const required = ['/', '/auth', '/search', '/library', '/detail/:id', '/queue', '/settings'];
+const required = [
+  '/',
+  '/auth',
+  '/search',
+  '/feed',
+  '/library',
+  '/detail/:id',
+  '/queue',
+  '/settings',
+];
 
 describe('route contract', () => {
-  it('exposes the seven routes of the 0.1 shell', () => {
+  it('exposes the eight routes of the 0.1 shell', () => {
     expect([...routePaths].sort()).toEqual([...required].sort());
   });
 
