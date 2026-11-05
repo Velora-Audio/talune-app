@@ -134,7 +134,7 @@
 **Dependencies:** Root real player
 **Estimated scope:** M
 
-## Task 17: `externalBin` + `tauri build` (GNU; MSVC pendente do dono)
+## [x] Task 17: `externalBin` + `tauri build` (GNU; MSVC pendente do dono) (PR talune-client#9, 05b4ebc)
 **Description:** Empacotar sidecar via `externalBin`, rodar `tauri build` e registrar o que falta (S1).
 **Acceptance criteria:**
 - [ ] `tauri build` passa ou falha documentada item a item
