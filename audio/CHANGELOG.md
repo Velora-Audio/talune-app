@@ -7,6 +7,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Exclusivo recusado (`Busy`, `FormatUnsupported`) cai para shared com
+  `Fallback` declarado (`DeviceBusy`, `FormatUnsupported`) em vez de erro
+  seco; falha dura (`NotFound`, `Disconnected`) continua como erro.
+
 ### Added
 
 - `talune-audio-secret-apple` com cofre Keychain e mesma API do cofre DPAPI

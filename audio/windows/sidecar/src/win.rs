@@ -404,9 +404,18 @@ impl OutputFactory for WasapiFactory {
             None,
         );
         let output = match mode {
-            OutputMode::Exclusive => {
-                open_exclusive(&device, format, fallback).map_err(exclusive_refusal)?
-            }
+            OutputMode::Exclusive => match open_exclusive(&device, format, fallback.clone()) {
+                Ok(output) => output,
+                Err(error)
+                    if matches!(
+                        error,
+                        OutputError::Busy(_) | OutputError::FormatUnsupported(_)
+                    ) =>
+                {
+                    open_shared_after_refusal(&device, &desired, format, fallback, error)?
+                }
+                Err(error) => return Err(exclusive_refusal(error)),
+            },
             OutputMode::Shared => open_shared(&device, &desired, format, fallback)?,
         };
         Ok(Box::new(output))
@@ -421,6 +430,41 @@ fn exclusive_refusal(error: OutputError) -> OutputError {
     match error {
         OutputError::Other(message) => OutputError::FormatUnsupported(message),
         other => other,
+    }
+}
+
+fn refusal_fallback(error: &OutputError, existing: Option<Fallback>) -> Option<Fallback> {
+    if existing.is_some() {
+        return existing;
+    }
+    let (reason, message) = match error {
+        OutputError::Busy(_) => (
+            FallbackReason::DeviceBusy,
+            "dispositivo em uso no exclusivo; usando shared",
+        ),
+        OutputError::FormatUnsupported(_) => (
+            FallbackReason::FormatUnsupported,
+            "formato recusado no exclusivo; usando shared",
+        ),
+        _ => return None,
+    };
+    Some(Fallback {
+        reason,
+        message: message.to_string(),
+    })
+}
+
+fn open_shared_after_refusal(
+    device: &Device,
+    desired: &WaveFormat,
+    source: PcmFormat,
+    fallback: Option<Fallback>,
+    refusal: OutputError,
+) -> Result<WasapiOutput, OutputError> {
+    let declared = refusal_fallback(&refusal, fallback);
+    match open_shared(device, desired, source, declared) {
+        Ok(output) => Ok(output),
+        Err(_) => Err(refusal),
     }
 }
 
@@ -705,6 +749,112 @@ mod tests {
     }
 
     #[test]
+    fn refusal_maps_busy_and_format_to_a_declared_fallback() {
+        let busy = refusal_fallback(&OutputError::Busy("ocupado".to_string()), None);
+        assert_eq!(
+            busy.as_ref().map(|fallback| fallback.reason),
+            Some(FallbackReason::DeviceBusy)
+        );
+        assert!(busy
+            .as_ref()
+            .is_some_and(|fallback| !fallback.message.is_empty()));
+        let format = refusal_fallback(
+            &OutputError::FormatUnsupported("recusado".to_string()),
+            None,
+        );
+        assert_eq!(
+            format.as_ref().map(|fallback| fallback.reason),
+            Some(FallbackReason::FormatUnsupported)
+        );
+        assert!(format
+            .as_ref()
+            .is_some_and(|fallback| !fallback.message.is_empty()));
+        for hard in [
+            OutputError::Disconnected("caiu".to_string()),
+            OutputError::NotFound("sumiu".to_string()),
+            OutputError::Other("interno".to_string()),
+        ] {
+            assert_eq!(refusal_fallback(&hard, None), None);
+        }
+    }
+
+    #[test]
+    fn refusal_keeps_an_existing_device_fallback() {
+        let existing = Some(Fallback {
+            reason: FallbackReason::DeviceNotFound,
+            message: "dispositivo não encontrado; usando o padrão".to_string(),
+        });
+        assert_eq!(
+            refusal_fallback(&OutputError::Busy("ocupado".to_string()), existing.clone()),
+            existing
+        );
+        assert_eq!(
+            refusal_fallback(
+                &OutputError::FormatUnsupported("recusado".to_string()),
+                existing.clone()
+            ),
+            existing
+        );
+    }
+
+    #[test]
+    fn exclusive_refusal_falls_back_to_shared_with_a_declared_reason() {
+        let wanted = format(192_000, 2, 24, 24);
+        let supported = match probe_exclusive_formats(None) {
+            Ok(layouts) => layouts,
+            Err(error) => {
+                eprintln!("sonda indisponível nesta máquina: {error}");
+                return;
+            }
+        };
+        if supported.contains(&wanted) {
+            eprintln!("dispositivo aceita 192k exclusivo; coberto pelos testes de hardware");
+            return;
+        }
+        let mut factory = WasapiFactory;
+        let output = match factory.open(wanted, None, OutputMode::Exclusive) {
+            Ok(output) => output,
+            Err(OutputError::NotFound(_)) => {
+                eprintln!("sem dispositivo de saída nesta máquina");
+                return;
+            }
+            Err(error) => {
+                assert_eq!(
+                    error,
+                    OutputError::FormatUnsupported("formato recusado".to_string()),
+                    "recusa inesperada: {error}"
+                );
+                return;
+            }
+        };
+        assert_eq!(output.mode(), OutputMode::Shared);
+        assert!(!output.bit_perfect());
+        assert_eq!(output.format(), wanted);
+        assert_eq!(
+            output.fallback().map(|fallback| fallback.reason),
+            Some(FallbackReason::FormatUnsupported)
+        );
+    }
+
+    #[test]
+    fn expand_keeps_the_sign_of_negative_24_bit_samples() {
+        let mut expanded = Vec::new();
+        expand_24_in_32(&[0x00, 0x00, 0x80], 1, &mut expanded);
+        assert_eq!(expanded, vec![0x00, 0x00, 0x00, 0x80]);
+        assert_eq!(i32::from_le_bytes([0x00, 0x00, 0x00, 0x80]), i32::MIN);
+        let mut repacked = Vec::new();
+        pack_32_to_24(&expanded, 1, &mut repacked);
+        assert_eq!(repacked, vec![0x00, 0x00, 0x80]);
+        let mut full_scale = Vec::new();
+        expand_24_in_32(&[0xFF, 0xFF, 0xFF], 1, &mut full_scale);
+        assert_eq!(full_scale, vec![0x00, 0xFF, 0xFF, 0xFF]);
+        assert_eq!(i32::from_le_bytes([0x00, 0xFF, 0xFF, 0xFF]), -256);
+        let mut back = Vec::new();
+        pack_32_to_24(&full_scale, 1, &mut back);
+        assert_eq!(back, vec![0xFF, 0xFF, 0xFF]);
+    }
+
+    #[test]
     fn alternate_container_keeps_rate_channels_and_valid_bits() {
         for wanted in [format(192_000, 2, 24, 24), format(192_000, 2, 32, 24)] {
             for candidate in exclusive_candidates(wanted) {
@@ -833,5 +983,83 @@ mod tests {
                 layout.sample_rate, layout.channels, layout.bits, layout.valid_bits
             );
         }
+    }
+
+    #[test]
+    #[ignore]
+    fn exclusive_second_open_reports_busy_and_drop_releases_the_device() {
+        let wanted = format(192_000, 2, 32, 24);
+        let enumerator = match DeviceEnumerator::new() {
+            Ok(enumerator) => enumerator,
+            Err(error) => {
+                eprintln!("enumerador indisponível nesta máquina: {error}");
+                return;
+            }
+        };
+        let (device, _) = match resolve_device(&enumerator, None) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                eprintln!("sem dispositivo de saída nesta máquina: {error}");
+                return;
+            }
+        };
+        let first = match open_exclusive(&device, wanted, None) {
+            Ok(output) => output,
+            Err(OutputError::FormatUnsupported(_)) => {
+                eprintln!("dispositivo padrão não aceita 192k exclusivo");
+                return;
+            }
+            Err(OutputError::Busy(_)) => {
+                eprintln!("dispositivo ocupado: feche o app e rode de novo");
+                return;
+            }
+            Err(error) => {
+                eprintln!("abertura indisponível nesta máquina: {error}");
+                return;
+            }
+        };
+        assert!(matches!(
+            open_exclusive(&device, wanted, None),
+            Err(OutputError::Busy(_))
+        ));
+        drop(first);
+        assert!(open_exclusive(&device, wanted, None).is_ok());
+    }
+
+    #[test]
+    #[ignore]
+    fn shared_192k_silence_write_advances_played_frames() {
+        let wanted = format(192_000, 2, 24, 24);
+        let mut factory = WasapiFactory;
+        let mut output = match factory.open(wanted, None, OutputMode::Shared) {
+            Ok(output) => output,
+            Err(error) => {
+                eprintln!("abertura shared indisponível nesta máquina: {error}");
+                return;
+            }
+        };
+        let stride_bytes = 6;
+        let chunk = vec![0u8; 1_920 * stride_bytes];
+        let frames = chunk.len() / stride_bytes;
+        let mut written = 0;
+        for _ in 0..200 {
+            if written >= frames {
+                break;
+            }
+            match output.write(&chunk[written * stride_bytes..]) {
+                Ok(consumed) => written += consumed,
+                Err(error) => {
+                    eprintln!("escrita indisponível nesta máquina: {error}");
+                    return;
+                }
+            }
+        }
+        assert_eq!(written, frames);
+        if output.flush().is_err() {
+            eprintln!("flush indisponível nesta máquina");
+            return;
+        }
+        output.drain();
+        assert!(output.played_frames() > 0);
     }
 }

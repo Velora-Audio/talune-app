@@ -24,7 +24,7 @@ código vence: corrija o documento antes de continuar.
 | Área | Onde | Estado |
 | --- | --- | --- |
 | Porta de saída (`Output`, `OutputFactory`, `PcmFormat`, `DeviceInfo`, `Fallback`) | `interface/src/lib.rs` | feito; tipos locais, sem contrato |
-| WASAPI shared/exclusive, dispositivo por id, bit-perfect, ordem de candidatos com container alterno de 24 bits e tradução 24/24 para 32/24 no `write`, sonda de layouts exclusivos | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
+| WASAPI shared/exclusive, dispositivo por id, bit-perfect, ordem de candidatos com container alterno de 24 bits e tradução 24/24 para 32/24 no `write`, queda para shared com fallback declarado quando o exclusivo é recusado, sonda de layouts exclusivos | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
 | SID do usuário, DACL e primeira instância do named pipe | `windows/sidecar/src/pipe.rs` | migrado de `talune-windows/engine/src/pipe.rs` |
 | Negociação, snapshot, `seq`, assinatura e encerramento da sessão do pipe | `windows/sidecar/src/session/` | feito; servidor sem domínio |
 | DPAPI, escrita atômica e nomes de conta seguros | `windows/secret/src/store.rs` | migrado de `talune-windows/engine/src/secret.rs` |
@@ -33,10 +33,10 @@ código vence: corrija o documento antes de continuar.
 | CoreAudio shared/hog, listener de device e bit-perfect | `apple/apple-audio/src/coreaudio.rs` | migrado de `talune-apple/native/src/coreaudio.rs` |
 | Negociação de formato físico | `apple/apple-audio/src/format.rs` | migrado de `talune-apple/native/src/format.rs` |
 
-Testes migrados no workspace Windows: WASAPI (6, um ignorado, a sonda de
+Testes migrados no workspace Windows: WASAPI (22, três ignorados, as sondas de
 hardware), pipe (3), DPAPI e segredo (5) e porta de saída (2). O servidor de
 sessão do pipe acrescenta 24 testes, todos em `windows/sidecar/src/session/`;
-o workspace Windows totaliza 39 executados e 1 ignorado. No workspace Apple, a negociação de formato tem 7 testes, que rodam em Windows, e
+o workspace Windows totaliza 60 executados e 3 ignorados. No workspace Apple, a negociação de formato tem 7 testes, que rodam em Windows, e
 o CoreAudio tem 6, que exigem macOS.
 
 ## 3. Não implementado
