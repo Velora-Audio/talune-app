@@ -25,6 +25,11 @@ fica no `talune-client`.
   `SecretError` opaco e `SecretVault` em thread dedicada.
 - `talune-audio-apple` com CoreAudio shared/hog, listener de device,
   negociação de formato físico e bit-perfect.
+- `talune-audio-secret-apple` com Keychain (`Secret` sem `Debug`,
+  `SecretError` opaco e `SecretVault` em thread dedicada), mesma API do cofre
+  DPAPI para o root consumir igual nos dois alvos. Código e 5 testes só
+  compilam em macOS (`security-framework`); neste Windows o crate compila vazio
+  e o gate Apple desta crate está pendente de runner macOS.
 - 46 testes executados: 39 no workspace Windows (1 ignorado, a sonda de
   hardware) e 7 no workspace Apple (os 7 do Apple rodam em Windows porque
   cobrem só `format.rs`). Os 6 de `coreaudio.rs` exigem macOS e não entram
@@ -75,6 +80,14 @@ cargo test                                 ok, 7 testes
 O módulo `coreaudio` não é compilado em Windows. O gate real do CoreAudio exige
 macOS e ainda não foi executado nesta máquina.
 
+O crate `talune-audio-secret-apple` compila vazio em Windows (módulo Keychain
+gated a `target_os = "macos"`): `cargo check` e `cargo test` passam aqui sem
+tocar `security-framework`, com 0 testes do cofre. Os 5 testes do Keychain
+(round-trip, sanitização de conta, thread dedicada, erro opaco e
+ausente/idempotente) só rodam em macOS. Gate Apple desta crate pendente de
+runner macOS: `cd apple` + `cargo fmt --all --check`, `cargo build --release`,
+`cargo clippy --all-targets -- -D warnings`, `cargo test`.
+
 ## Bloqueios
 
 - **Daemon**: não existe binário `taluned-win` neste repo nem no
@@ -89,8 +102,9 @@ macOS e ainda não foi executado nesta máquina.
 - **Adapter**: `talune-player::Output` ainda não envolve
   `talune-audio-interface`; sem ele, o player não usa esta saída.
 - **Apple**: CoreAudio não foi compilado em macOS após a migração de imports.
-- **Keychain**: não existe código de Keychain em `talune-apple/native`, então
-  nenhum cofre Apple foi migrado.
+- **Keychain**: crate `talune-audio-secret-apple` criado com paridade DPAPI,
+  mas o gate em macOS (`security-framework`, 5 testes) ainda não rodou. Em
+  Windows o crate compila vazio por gating de alvo.
 
 ## Pendências
 
@@ -104,7 +118,9 @@ macOS e ainda não foi executado nesta máquina.
    `talune-engine-dispatch`.
 3. Implementar o adapter de `Output`/`OutputFactory` para o player.
 4. Portar o adapter para o CoreAudio.
-5. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
+5. Rodar `cargo fmt`, `clippy`, `build --release` e `test` do workspace
+   `apple/` em macOS, incluindo os 5 testes do Keychain em
+   `apple/secret/src/store.rs`.
 6. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
    `CHANGELOG.md`, quando o sidecar voltar a tocar áudio.
 
