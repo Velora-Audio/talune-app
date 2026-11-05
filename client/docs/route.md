@@ -18,7 +18,7 @@ de rota.
 | Build SPA | `vite.config.ts`, `package.json` | Vite 8 com Svelte 5 e TypeScript |
 | Roteamento por hash | `src/lib/router/routes.ts` | sete rotas, tabela tipada |
 | Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
-| Tokens e base CSS | `src/styles/`, `scripts/sync-tokens.mjs` | tokens e fontes sincronizados com lock SHA-256; tema derivado, reset e utilitário mínimo |
+| Tokens e base CSS | `src/styles/`, `scripts/sync-tokens.mjs` | tokens e fontes sincronizados com lock SHA-256; derivado só com consumidor, reset, utilitário mínimo e `<style>` scoped no shell e nas rotas |
 | Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 8 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
 | Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `talune-audio-apple`, ciclo de vida no shell Tauri; sem pipe, sem daemon; só compila em `target_os = "macos"`, validado só em Mac real |

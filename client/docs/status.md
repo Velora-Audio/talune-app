@@ -13,11 +13,15 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 - Focus manager por `data-focus-key` em `src/lib/router/focus.ts`.
 - Tokens do `talune-design` sincronizados por `scripts/sync-tokens.mjs`, com
   `src/styles/tokens.lock` em SHA-256.
-- Base CSS em `src/styles/`: tokens em `@layer`, tema derivado em `theme.css`,
-  reset em `base.css`, utilitário de acessibilidade em `utilities.css` e import
-  único em `index.css`.
+- Base CSS em `src/styles/`: tokens em `@layer`, `theme.css` com os dois
+  derivados que têm consumidor (`--tl-size-focus-offset` e
+  `--tl-size-hairline`), reset em `base.css`, utilitário de acessibilidade em
+  `utilities.css` e import único em `index.css`.
+- Shell e rotas com `<style>` scoped mínimo sobre token: `casca`, `cabecalho`,
+  `marca`, `navegacao`, `rodape` no `App.svelte`; `rota` e `nota-rota` em cada
+  rota.
 - Skill local `talune-css` em `.agents/skills/talune-css/SKILL.md`, registrada
-  no `skills-lock.json`.
+  no `skills-lock.json` com SHA-256 dos bytes do `SKILL.md`.
 - Shell Tauri 2.12.5 com `frontendDist` em `../dist`, CSP declarada e
   capability por comando.
 - Comando `client_info`, único exposto, sem campo de segredo.

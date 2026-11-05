@@ -187,20 +187,31 @@ Cada pasta tem um `SKILL.md` e uma entrada no lock. Pack externo entra com a
 cópia da raiz; pack local entra com `sourceType: local` e a entrada no lock no
 mesmo commit.
 
-Dezessete packs, escolhidos por cobrirem arquivos que um agente abre aqui:
+Vinte e dois packs, escolhidos por cobrirem arquivos que um agente abre aqui:
 
-- Svelte, três dos cinco da raiz: `svelte-core-bestpractices` e
+- Svelte, quatro dos cinco da raiz: `svelte`, `svelte-core-bestpractices` e
   `svelte-code-writer` (oficiais do `sveltejs`, o segundo traz CLI de consulta
-  de documentação) e `svelte5-best-practices`. Os outros dois se sobrepõem e
-  brigam pela mesma decisão
+  de documentação) e `svelte5-best-practices`
 - CSS e UI: `talune-css` (local, regras do produto), `modern-css`,
-  `design-systems`, `ui-design`, `ux-design`
+  `modern-web-guidance`, `design-systems`, `ui-design`, `ux-design`,
+  `web-design-guidelines`
+- Movimento e performance: `motion`, `animation-performance`, `web-perf`
 - Shell e Rust curto: `tauri-development`, `rust`, `rust-best-practices`,
   `rust-patterns`
 - Processo: `test-driven-development`, `testing`, `clean-code`,
   `security-best-practices`
 
+A lista acima é a contagem e os nomes de `.agents/skills`; o `skills-lock.json`
+tem exatamente as mesmas entradas.
+
+`svelte-runes` fica de fora: `svelte-core-bestpractices` e
+`svelte5-best-practices` já cobrem rune e brigam menos pela mesma decisão.
 `auth-implementation-patterns` fica de fora de propósito: a tela de auth mostra
 estado, não implementa auth. `rust-async-patterns`, `rust-engineer`,
 `rust-refactor-helper`, `rust-code-navigator` e `rust-trait-explorer` também: o
 shell é composition root fino, não domínio.
+
+O pack local `talune-css` entra no lock com `computedHash`: SHA-256 dos bytes
+de `.agents/skills/talune-css/SKILL.md` em hexadecimal minúsculo. O
+`.gitattributes` força `eol=lf`, então o hash é o mesmo em qualquer plataforma.
+O comando está na seção 14 da skill.

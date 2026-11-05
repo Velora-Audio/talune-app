@@ -27,6 +27,19 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - `engine/src/mac.rs`: composition root macOS in-process (`MacEngine`,
   `CoreAudioPort`), sem pipe/daemon/spawn; validação em hardware pendente.
   `apple/secret` (Keychain) ainda não consumido pelo shell.
+- `src/styles/`: base CSS em camadas (`@layer tokens, base, utilities`) com
+  import único em `main.ts`. `tokens.css` e `fonts.css` são gerados;
+  `theme.css` guarda só os derivados com consumidor (`--tl-size-focus-offset`
+  e `--tl-size-hairline`), `base.css` traz o reset e `utilities.css` traz
+  `.tl-visualmente-oculto`.
+- `.agents/skills/talune-css`: skill local com as regras de CSS do cliente —
+  camadas, nomenclatura de token e de classe em português, `<style>` scoped do
+  Svelte 5, `@scope` só para conteúdo projetado, isenção dos arquivos gerados e
+  método de hash da própria entrada no `skills-lock.json`.
+- `src/App.svelte` e `src/routes/*.svelte`: classes do shell em português
+  (`casca`, `cabecalho`, `marca`, `navegacao`, `rodape`, `rota`, `nota-rota`,
+  `lista-boas-vindas`) com `<style>` scoped mínimo, só sobre token, sem UI
+  nova.
 
 ## [0.1.0] - 2026-11-04
 

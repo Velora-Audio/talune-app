@@ -30,6 +30,10 @@ src/styles/
 
 - `tokens.css`, `fonts.css` e `tokens.lock` vêm de `npm run sync:tokens`.
 - `theme.css`, `base.css` e `utilities.css` são escritos à mão.
+- As regras desta skill valem para o CSS autoral. `tokens.css` e `fonts.css`
+  são artefatos gerados e estão isentos: eles declaram literal de cor, `rem`,
+  `px` e nome próprio do design por definição, e ninguém os corrige aqui. Se um
+  valor gerado está errado, o pedido é ao `talune-design`.
 - `main.ts` importa `./styles/index.css` uma vez.
 - Componente não importa CSS global. O estilo do componente fica no `<style>`
   do próprio `.svelte`.
@@ -74,15 +78,18 @@ outro nome. Se falta um valor, o pedido é ao design.
 ### 4.2 Derivado do cliente
 
 O `theme.css` cria só o que é função semântica recorrente, sempre a partir de
-token existente:
+token existente, e só quando já existe consumidor no repositório.
+
+Hoje o `theme.css` tem dois derivados, ambos com consumidor:
 
 ```css
-var(--tl-color-surface-sunken)
-var(--tl-color-surface-panel)
-var(--tl-color-line-subtle)
-var(--tl-color-focus-halo)
-var(--tl-color-art-1)
+var(--tl-size-focus-offset) /* base.css, :focus-visible */
+var(--tl-size-hairline)     /* utilities.css e borda do shell */
 ```
+
+Os nomes de cor derivada do porte — `surface-sunken`, `line-subtle`,
+`focus-halo`, `art-1` — servem de padrão de nome, não de token existente. Cada
+um entra quando a tela que o consome entrar, não antes.
 
 Regras:
 
@@ -92,17 +99,21 @@ Regras:
    `-focus`.
 4. Não usar nome de variante, agente ou mock: `--tl-velo-*`, `--alt-b-*`,
    `--tl-rail-fundo` e `--tl-painel-fundo` estão proibidos.
-5. Não usar nome de componente em token global. `--tl-faixa-*` e
-   `--tl-tocador-*` só existem como custom property local do componente, se
-   ele precisar expor API de estilo.
+5. Não usar nome de componente em token global, nem em português nem em
+   inglês. `--tl-faixa-*`, `--tl-tocador-*`, `--tl-color-surface-rail` e
+   `--tl-color-surface-list` nomeiam componente: só valem como custom property
+   local do componente, se ele precisar expor API de estilo.
 6. Não criar alias de alias. Um derivado referencia primitivo, não outro
    derivado, salvo quando o encadeamento for necessário para tema.
-7. Não criar dois nomes para o mesmo valor. Se dois papéis têm o mesmo valor
-   hoje, mas podem divergir, separe; se nunca vão divergir, use um só.
-8. Derivado só entra no `theme.css` quando serve dois ou mais componentes. Uso
-   único fica no `<style>` do componente com `color-mix()` sobre token.
-9. Número é permitido só em série sem papel semântico, como `--tl-color-art-1`
-   a `--tl-color-art-6`.
+7. Não criar dois nomes para o mesmo valor nem dois nomes indistinguíveis a
+   olho. Mistura de 44% e 42% sobre a mesma base é um papel só. Se dois papéis
+   podem divergir, separe; se nunca vão divergir, use um só.
+8. Derivado só entra no `theme.css` quando serve dois ou mais componentes que
+   existem agora. Sem consumidor, não entra; se o consumidor sai, o derivado
+   sai junto. Uso único fica no `<style>` do componente com `color-mix()` sobre
+   token.
+9. Número é permitido só em série sem papel semântico, como uma futura
+   `--tl-color-art-1` a `--tl-color-art-6` para capa sem arte.
 10. Não criar escala paralela de espaço, raio, tipo ou movimento. Use a escala
     do design.
 
@@ -324,14 +335,15 @@ compete com o token.
 1. O CSS global está em `@layer`?
 2. O componente usa `<style>` scoped e não `@scope` sem slot?
 3. Todo valor visual vem de token ou de `color-mix()` sobre token?
-4. A classe é em português e nomeia o domínio?
+4. A classe é em português, nomeia o domínio e tem CSS que a consome?
 5. O token novo é semântico, sem nome de variante ou componente?
-6. O token novo serve dois ou mais componentes?
+6. O token novo serve dois ou mais componentes que já existem?
 7. `cqi` tem `container-type` no ancestral?
 8. `display` de dois valores foi usado só onde ajuda a ler?
 9. `:global` é exceção documentada?
 10. Foco, contraste e movimento reduzido continuam corretos?
-11. `npm run check`, `npm run test` e `npm run build` passam?
+11. O `computedHash` do `talune-css` no `skills-lock.json` bate com a seção 14?
+12. `npm run check`, `npm run test` e `npm run build` passam?
 
 ## 13. Pendente para o design
 
@@ -341,3 +353,19 @@ compete com o token.
 - Token de deslocamento de foco e de anel de foco por alvo (desktop, mobile,
   TV), hoje resolvido no cliente.
 - Token de largura de borda, hoje resolvido por `--tl-size-hairline`.
+
+## 14. Lock desta skill
+
+`talune-css` é pack local. A entrada no `skills-lock.json` usa `source`
+`./.agents/skills/talune-css`, `sourceType` `local`, `skillPath` `SKILL.md` e
+`computedHash` com o SHA-256 dos bytes deste arquivo, em hexadecimal
+minúsculo. É o mesmo algoritmo do `src/styles/tokens.lock`.
+
+O `.gitattributes` força `eol=lf`, então os bytes no diretório de trabalho são
+os bytes do repositório e o hash é igual em Windows, Linux e macOS.
+
+```powershell
+sha256sum .agents/skills/talune-css/SKILL.md
+```
+
+Quem edita este arquivo regrava o `computedHash` no mesmo commit.
