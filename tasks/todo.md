@@ -1,214 +1,72 @@
-# Todo: develop vira main
+# Todo: develop vira main (Talune 0.1)
 
-## [x] Task 1: `taluned-win` composition root (PR talune-client#5, b12333f)
-**Description:** Criar binário `taluned-win` como package próprio no `talune-client`, ligando `Dispatcher` ao `serve()` do sidecar, com lock por `FILE_FLAG_FIRST_PIPE_INSTANCE`.
-**Acceptance criteria:**
-- [ ] `taluned-win.exe` existe em `target/release`
-- [ ] Pipe `talune-<SID>` abre e `daemon status` responde
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-windows-engine` (ou package novo)
-- [ ] Build succeeds: `cargo build --release`
-- [ ] Manual check: `daemon status` via `TALUNE_PIPE` retorna `Stopped`
-**Dependencies:** None
-**Files likely touched:**
-- `talune-client/engine/` (package próprio `taluned-win`, sem `tauri-build`)
-**Estimated scope:** M (3-5 files)
+Canônicos: `labs/TAURI-SVELTE-LABS/PLANO-CLIENT-0.1.md` + `labs/TAURI-SVELTE-LABS/PLANO-DISPATCH.md`.
+Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 
-## [x] Task 2: Porta `DomainHandler` no sidecar (talune-audio 1989e0f)
-**Description:** Expor porta de domínio no servidor de sessão do `talune-audio` para o root implementar sobre o dispatch, sem vazar tipo de core.
-**Acceptance criteria:**
-- [ ] `status` via pipe retorna `Snapshot.status` exato, sem `unsupported_method`
-- [ ] `ping`/`session.*` continuam funcionando
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-audio-sidecar`
-- [ ] Build succeeds: `cargo build --release`
-**Dependencies:** Task 1
-**Files likely touched:**
-- `talune-audio/windows/sidecar/src/session/server.rs`
-**Estimated scope:** S (1-2 files)
+## Fase 1 — Backend executável
 
-## Checkpoint: Backend executável
-- [x] Pipe abre, `status` responde snapshot exato
-- [x] `cargo fmt`, `clippy`, `test`, `build --release` verdes
+- [x] PR talune-audio#2 — servidor de sessão do pipe (frame, protocolo, server, state, tokio/macros)
+- [x] Porta `DomainHandler` + `NullHandler` (audio 1989e0f) — `serve()` recebe handler, fora de `session.*` vai ao root
+- [x] Task 1 — `taluned-win` composition root (PR talune-client#5, b12333f): package `engine/` próprio, lock por 1ª instância, loop de aceitação, `ctrl_c` com shutdown
+- [x] Task 5 (parte) — root real player (PR talune-client#7, 2ca97f7): TidalResolver + sessão vault, HI_RES 192k pelo caminho novo
+- [x] Checkpoint: pipe abre, `status` responde snapshot exato
 
-## [x] Task 3: GRAVES do transporte (PR talune-core#24, f19b27c)
-**Description:** Corrigir `open` surdo, `subscribe` surdo, supervisor órfão e `close` sem dreno no `talune-engine-pipe`.
-**Acceptance criteria:**
-- [ ] Timeout nunca anuncia `Online` sem snapshot
-- [ ] 100 reconnects deixam 1 filho rastreado
-- [ ] 200/200 eventos drenados no close
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-engine-pipe`
-**Dependencies:** Task 2
-**Files likely touched:**
-- `talune-core/crates/talune-engine-pipe/src/client.rs`
-- `talune-core/crates/talune-engine-pipe/src/supervisor.rs`
-**Estimated scope:** M
+## Fase 2 — Transporte
 
-## [x] Task 4: Fake substituído por teste real (PR talune-core#25, 4858347)
-**Description:** Trocar teste contra `FakeDaemon` por cliente contra `serve()` real via duplex.
-**Acceptance criteria:**
-- [ ] Teste cliente×servidor real verde, sem fake no caminho
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-engine-pipe`
-**Dependencies:** Task 3
-**Estimated scope:** S
+- [x] Task 3 — GRAVES do transporte (PR talune-core#24, f19b27c): spawn novo-antes-de-matar, 4 testes de regressão (dreno 0/200 sem fix)
+- [x] Task 4 — teste contra `serve()` real (PR talune-core#25, 4858347): `real_serve.rs`, 200 eventos drenados
+- [x] Checkpoint: reconnect com snapshot, zero órfão
 
-## Checkpoint: Transporte
-- [x] 10k requests sem perda, reconnect com snapshot
+## Fase 3 — Auth + contrato
 
-## [x] Task 5: Defeitos de auth (PR talune-core#23, b2a6487)
-**Description:** Sessão zumbi, `client_id` do grant, validação de `verification_uri`.
-**Acceptance criteria:**
-- [ ] Refresh falho derruba para `LoggedOut` com teste
-- [ ] Mismatch de client falha fechado
-- [ ] Fixture + teste negativo de URI verdes
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-api`
-**Dependencies:** None (paralelizável com Task 1-2)
-**Files likely touched:**
-- `talune-core/crates/talune-api/src/auth.rs`
-- `talune-core/crates/talune-api/src/auth/device.rs`
-**Estimated scope:** M
+- [x] `probe` DASH (PR talune-core#22, cbc04ba): escolhe parser por `manifest_mime_type`, 3 testes, prova real Hurricane
+- [x] Task 5 — defeitos de auth (PR talune-core#23, b2a6487): zumbi derrubada via `lose_session`, mismatch fecha sem rede, `verification_uri` validada; +8 testes, 414→422
+- [x] Task 6 — contrato (PR talune-protocol#12, 9f8a84e): 7 structs Q12 com round-trip, seed=0 paliativo, spec seq filtrado, `resolved_tier`/`served_tier`
+- [x] Schema fechado (PR talune-protocol#10, eabcd4f): `quality.set` coberto, método sem ramo é recusado
+- [x] Checkpoint: gate verde nos 3 repos + `probe` DASH real verde
 
-## [x] Task 6: Contrato Q12 + Q2 + `seq` + `quality_tier` (PR talune-protocol#12, 9f8a84e)
-**Description:** Tipos de params dos 7 métodos, seed `random`, spec de `seq` filtrado, texto de `quality_tier`.
-**Acceptance criteria:**
-- [ ] Params fazem round-trip, `random` com seed documentada
-- [ ] Spec bate com `server.rs:717`
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-protocol`
-**Dependencies:** Task 5
-**Estimated scope:** M
+## Fase 4 — Dispatch completo
 
-## Checkpoint: Núcleo
-- [x] Gate verde nos 3 repos + `probe` DASH real verde (PR talune-core#22, cbc04ba)
-- [x] Dispatch S2+S3 (PR talune-core#26, 7a1b835): 11 métodos, 13 suportados
-- [x] Dispatch S4+S5 (PR talune-core#27, b11bc16): shuffle + devices.list, 15 suportados
-- [x] Dispatch S6-S9 (PR talune-core#28, 0826a43): catalogo, busca, biblioteca, auth — 32 métodos, exaustivo
-- [x] Root real player (PR talune-client#7, 2ca97f7): TidalResolver + sessão vault, HI_RES 192k pelo caminho novo
+- [x] S0+S1 + esqueleto (PR talune-core#20): `status`, `queue.get`, `snapshot()`, portátil provado por grep
+- [x] S2+S3 (PR talune-core#26, 7a1b835): 9 transportes + `play`/`queue.set`, 13 suportados
+- [x] S4 (parte) shuffle + S5 devices (PR talune-core#27, b11bc16): `shuffle_tracks` migrado para `talune-player`, 15 suportados
+- [x] `queue.unshuffle` (PR talune-core#29, 8677b5a): arm + 3 testes. Ressalva: `set_queue` mesmo com fila vazia, decisão do dono pendente
+- [x] S6+S9 (PR talune-core#28, 0826a43): catálogo, busca, biblioteca, auth — 32 métodos, exaustivo, 38+38 testes
+- [x] Checkpoint: dispatch exaustivo, zero `unsupported_method` fora do escopo
 
-## Task 7: Comandos Tauri + 7 rotas
-[x] Shell fake (PR talune-client#6, 2761f02)
-[ ] 7 rotas com paridade UI (Onda 4)
-**Description:** Comandos por domínio com DTO fechado, eventos `engine://`, rotas com paridade contra WinUI.
-**Acceptance criteria:**
-- [ ] Login→playback funciona contra fake, grep de segredo limpo
-- [ ] CSP sem wildcard/inline
-**Verification:**
-- [ ] Tests pass: `npm run check`, `npm run test`, `cargo test`
-**Dependencies:** Tasks 1-6
-**Estimated scope:** L (fatiar por rota se crescer)
+## Fase 5 — Áudio DAC
 
-## Task 8: S6 + mocks com dono
-**Description:** Fixar limiar de virtualização com números reais e escolher mock A/B com o dono.
-**Acceptance criteria:**
-- [ ] Limiar registrado a partir de HTML aberto em navegador real
-- [ ] Mock escolhido e layout TV vira spec
-**Verification:**
-- [ ] Manual check: dono abre `SPIKE-S6/` + `UI-MOCKS/`
-**Dependencies:** Task 7
-**Estimated scope:** S
+- [x] Task 14 — container alterno 24 bits no exclusivo (PR talune-audio#5, 2cbe48c): `exclusive_candidates` 24/24↔32/24 + sonda `probe_exclusive_formats`
+- [ ] Validar no ALC5686: exclusivo 192k bit-perfect, ou registrar limite do aparelho (dono, com DAC)
 
-## Checkpoint: Cliente
-- [ ] Fluxo login→playback, CSP limpa, escolha registrada
+## Fase 6 — Shell + release (client)
 
-## [x] Task 14: Exclusivo 24/192 no DAC USB (ALC5686) (PR talune-audio#5, 2cbe48c)
+- [x] Shell fake (PR talune-client#6, 2761f02): 8 comandos, capabilities, CSP limpa
+- [x] Shell real (PR talune-client#8, 2c70087): pipe real via `PipeConnector`, fake atrás de `TALUNE_FAKE=1`, live resolve sem erro
+- [x] Task 17 — `externalBin` + `tauri build` (PR talune-client#9, 05b4ebc): exe 3,6 MB, MSI 8,64 MiB, NSIS 5,83 MiB, GNU
+- [ ] Updater + assinatura + migração settings + deep link (pendente)
+- [ ] Checkpoint: instalador instala, sidecar dentro provado por extração (hoje só inferido)
 
-## [x] Task 15: `queue.unshuffle` no wire (resto do S4) (PR talune-core#29, 8677b5a)
-**Description:** Arm `queue.unshuffle` no dispatch com os testes portados restantes.
-**Acceptance criteria:**
-- [ ] `unshuffle` responde e exaustividade continua verde
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-engine-dispatch`
-**Dependencies:** S4+S5
-**Estimated scope:** XS
+## Fase 7 — UI (Onda 4, NÃO INICIADA — parar aqui antes de codar sem mock escolhido)
 
-## [x] Task 16: Comandos Tauri reais no pipe + eventos `engine://` (PR talune-client#8, 2c70087)
-**Description:** `src-tauri` consome o pipe do sidecar (resolve real via dispatch S0-S9); fake vira fallback de dev. Eventos `engine://` do player.
-**Acceptance criteria:**
-- [ ] Comando real resolve faixa (sem áudio audível na sessão 0, resolve sem erro)
-- [ ] boundary.test.ts verde, CSP limpa
-**Verification:**
-- [ ] Tests pass: `npm run check`, `npm run test`, `cargo test`
-**Dependencies:** Root real player
-**Estimated scope:** M
+- [ ] Task 7: 7 rotas com paridade WinUI, uma fatia por vez
+- [ ] Task 8: S6 virtualização medida + mock A/B (dono: abrir HTML no navegador)
+- [ ] Checkpoint: login→playback, CSP limpa, escolha registrada
 
-## [x] Task 17: `externalBin` + `tauri build` (GNU; MSVC pendente do dono) (PR talune-client#9, 05b4ebc)
-**Description:** Empacotar sidecar via `externalBin`, rodar `tauri build` e registrar o que falta (S1).
-**Acceptance criteria:**
-- [ ] `tauri build` passa ou falha documentada item a item
-**Verification:**
-- [ ] Manual check: instalador/bundle gerado ou lista de bloqueio
-**Dependencies:** Task 16
-**Estimated scope:** M
+## Fase Mac — paridade primeira classe (bloqueada: sem Mac nesta máquina)
 
-## Task 18: Controle remoto / D-pad (TV + media keys desktop)
-**Description:** S8 TV: foco espacial do zero em HTML (roving tabindex, BACK em camadas, seek global, restoreFocusToken, overscan). Desktop: media keys via shell. Spec primeiro, sem TV real aqui — matriz de paridade contra Qobuz TV.
-**Acceptance criteria:**
-- [ ] Spec de foco espacial escrita; shell expõe media keys
-- [ ] Sem TV real: marcado como pendente de validação no aparelho
-**Verification:**
-- [ ] Tests pass: gate do client verde
-- [ ] Manual check: dono valida em TV real (bloqueado até lá)
-**Dependencies:** Task 7 rotas
-**Estimated scope:** L (fatiar: spec, shell keys, UI foco)
-**Description:** Negociar formato exclusivo 24/192 no DAC USB (PCM 24/192 declarado). Hoje `win.rs` recebe `Could not find a compatible format` e cai para shared declarado (correto, mas não bit-perfect).
-**Acceptance criteria:**
-- [ ] Exclusivo 24/192 abre com `bit_perfect: true`, ou lista de formatos do driver registrada provando limite do aparelho
-- [ ] Fallback shared continua declarado se negar
-**Verification:**
-- [ ] Tests pass: `cargo test -p talune-audio-sidecar`
-- [ ] Manual check: DAC USB, `daemon status` com `mode` e `fallback_reason`
-**Dependencies:** Task 4
-**Estimated scope:** S
+- [ ] Task 10: CoreAudio 10 min + troca + hog em macOS 13+ real
+- [ ] Task 11: Keychain (paridade DPAPI)
+- [ ] Task 12: CI macOS + `x86_64-apple-darwin` (gap E0463) + assinatura/notarização
+- [ ] Task 13: root macOS in-process (sem daemon)
+- [ ] Checkpoint: Mac toca, assina e passa no gate igual ao Windows
 
-## Task 9: Release
-**Description:** `tauri build` com bundler, migração settings, docs e `project-map.json`.
-**Acceptance criteria:**
-- [ ] Instalador instala limpo, gate 5 repos verde
-**Verification:**
-- [ ] Tests pass: CI dos 5 repos
-- [ ] Manual check: instalador em Windows limpo
-**Dependencies:** Tasks 1-8
-**Estimated scope:** M
+## Backlog — decisões do dono
 
-## Fase Mac — paridade primeira classe (PLANO-CLIENT-0.1 §2: macOS 13+ no 0.1, logo após Windows)
-
-## Task 10: CoreAudio 10 min + troca de device + hog em macOS real (S5)
-**Description:** Validar em macOS 13+ real: 10 min in-process com WebView ocupado, troca de device sem reiniciar UI, hog/exclusive com fallback declarado.
-**Acceptance criteria:**
-- [ ] 10 min contínuos sem underrun, troca de device sem restart
-- [ ] Exclusivo recusado cai para shared declarado
-**Verification:**
-- [ ] Manual check: macOS 13+ real, log de posição contínuo
-**Dependencies:** Task 4
-**Estimated scope:** M
-
-## Task 11: Cofre Keychain no macOS (paridade DPAPI)
-**Description:** SecretStore nativo Keychain injetado no init, mesma opacidade do cofre DPAPI (sem Debug/leitura fora da thread).
-**Acceptance criteria:**
-- [ ] Auth real no macOS com sessão persistida, sem segredo em log
-**Verification:**
-- [ ] Tests pass: cofre + auth no mac
-**Dependencies:** Task 10
-**Estimated scope:** M
-
-## Task 12: CI macOS + targets Apple + assinatura
-**Description:** Job macos-latest no core e no client, `cargo check` aarch64-apple-darwin + x86_64-apple-darwin (gap E0463), pipeline assinatura/notarização.
-**Acceptance criteria:**
-- [ ] CI verde no mac, `.dmg` assinado instala
-**Verification:**
-- [ ] Tests pass: CI dos 5 repos incluindo mac
-**Dependencies:** Task 10
-**Estimated scope:** M
-
-## Task 13: Root macOS in-process (sem daemon)
-**Description:** Composition root macOS no processo do shell Tauri (sem named pipe, sem `taluned-win`), plugin com ciclo de vida + Now Playing futuro.
-**Acceptance criteria:**
-- [ ] `play` resolve e toca no mac sem processo separado
-**Verification:**
-- [ ] Tests pass: engine + shell no mac
-- [ ] Manual check: macOS real com saída CoreAudio
-**Dependencies:** Tasks 10-11
-**Estimated scope:** L
+- [ ] S1 MSVC ou GNU por escrito (build hoje é 100% GNU)
+- [ ] `DegradeReason` com `#[non_exhaustive]` antes de 1.0?
+- [ ] Encerramento gracioso: `SessionCommand::Shutdown` ou observar pipe fechar?
+- [ ] `set_queue` com fila vazia no `unshuffle` (guarda como arquivado ou mantém?)
+- [ ] Versão e tag da release
+- [ ] Task 18: controle remoto / D-pad (spec + media keys desktop; TV real pendente)
+- [ ] Task 9 (resto): updater, migração settings, `project-map.json` final
