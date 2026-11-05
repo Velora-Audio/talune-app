@@ -12,7 +12,10 @@ fica no `talune-client`.
 - `talune-audio-interface` com `PcmFormat`, `DeviceInfo`, `OutputMode`,
   `Fallback`, `FallbackReason`, `OutputError`, `Output` e `OutputFactory`.
 - `talune-audio-sidecar` com WASAPI shared/exclusive, seleção de dispositivo,
-  bit-perfect, SID do usuário, DACL e criação do named pipe.
+  bit-perfect, SID do usuário, DACL e criação do named pipe. O exclusivo tenta
+  o layout decodificado primeiro e, para 24 bits válidos, o container alterno
+  (24 em 32 e 32 em 24); `probe_exclusive_formats` lista os layouts que o
+  dispositivo aceita em modo exclusivo.
 - `talune-audio-sidecar::session` com negociação de capacidades por família e
   versão, `Hello` do servidor, `session.open`, `session.subscribe`,
   `session.resync`, `session.close`, `session.shutdown` e `ping`; snapshot
@@ -22,9 +25,10 @@ fica no `talune-client`.
   `SecretError` opaco e `SecretVault` em thread dedicada.
 - `talune-audio-apple` com CoreAudio shared/hog, listener de device,
   negociação de formato físico e bit-perfect.
-- 45 testes executados: 38 no workspace Windows e 7 no workspace Apple (os 7
-  do Apple rodam em Windows porque cobrem só `format.rs`). Os 6 de
-  `coreaudio.rs` exigem macOS e não entram nessa contagem.
+- 46 testes executados: 39 no workspace Windows (1 ignorado, a sonda de
+  hardware) e 7 no workspace Apple (os 7 do Apple rodam em Windows porque
+  cobrem só `format.rs`). Os 6 de `coreaudio.rs` exigem macOS e não entram
+  nessa contagem.
 - `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
   `cargo test` e `cargo build --release` entrou no gate.
 - CI com jobs Windows, macOS e check cruzado dos alvos aarch64.
@@ -47,7 +51,7 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 cargo fmt --all --check                    ok
 cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
-cargo test                                 ok, 38 testes
+cargo test                                 ok, 46 testes (1 ignorado, a sonda)
 cargo check --target aarch64-apple-darwin  ok
 cargo check --target aarch64-apple-ios     ok
 cargo check --target aarch64-linux-android ok
@@ -90,13 +94,18 @@ macOS e ainda não foi executado nesta máquina.
 
 ## Pendências
 
-1. Escrever o composition root `taluned-win` no `talune-client` sobre
+1. Validar o exclusivo 24/192 no DAC USB do dono com
+   `cargo test probe_lists_exclusive_layouts_on_hardware -- --ignored --nocapture`:
+   a lista medida decide se o aparelho aceita 192k em algum container ou se o
+   limite é do aparelho. Medido nesta máquina (dispositivo padrão, sem o DAC):
+   44100 e 48000 em 16/16 e 32/24; nada em 24/24, 32/32 ou acima de 48k.
+2. Escrever o composition root `taluned-win` no `talune-client` sobre
    `create_pipe` e `session::serve`; ele injeta o despacho de
    `talune-engine-dispatch`.
-2. Implementar o adapter de `Output`/`OutputFactory` para o player.
-3. Portar o adapter para o CoreAudio.
-4. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
-5. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
+3. Implementar o adapter de `Output`/`OutputFactory` para o player.
+4. Portar o adapter para o CoreAudio.
+5. Rodar `cargo fmt`, `clippy` e `test` do workspace `apple/` em macOS.
+6. O dono cria a primeira tag `vX.Y.Z`, com entrada `[X.Y.Z]` no
    `CHANGELOG.md`, quando o sidecar voltar a tocar áudio.
 
 ## Regras de segurança
