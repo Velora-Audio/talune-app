@@ -94,6 +94,10 @@ causa do SDK e das crates `objc2`.
 10. Mudança de comportamento atualiza `docs/status.md`, `docs/route.md` e
     `CHANGELOG.md`.
 11. Commits atômicos e Conventional Commits.
+12. Regra dura de camada (ADR 0005 da raiz,
+    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): este repo só entrega o
+    fato da saída (formato negociado, modo, fallback). Quem decide o que isso
+    significa para o usuário é o core; a UI só exibe.
 
 ## 6. Fluxo
 
