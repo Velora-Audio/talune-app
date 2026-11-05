@@ -10,9 +10,8 @@ const DEVICE_IN_USE: u32 = 0x8889_000A;
 const EXCLUSIVE_NOT_ALLOWED: u32 = 0x8889_000E;
 const ELEMENT_NOT_FOUND: u32 = 0x8007_0490;
 const EVENT_WAIT_MS: u32 = 50;
-const POLL_WAIT: Duration = Duration::from_millis(5);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
-const EXCLUSIVE_BUFFER_PERIODS: i64 = 4;
+const EXCLUSIVE_BUFFER_PERIODS: i64 = 16;
 const DRAIN_BLIND_WAITS: u32 = 2;
 
 fn output_error(context: &str, error: WasapiError) -> OutputError {
@@ -93,6 +92,12 @@ struct WritePlan {
 
 fn padding_is_measurable(mode: OutputMode, with_event: bool) -> bool {
     !(mode == OutputMode::Exclusive && with_event)
+}
+
+fn poll_wait(sample_rate: u32) -> Duration {
+    let frames = 256u64;
+    let millis = frames * 1000 / u64::from(sample_rate.max(1));
+    Duration::from_millis(millis.clamp(1, 5))
 }
 
 fn prefilled(mode: OutputMode, queued: u64, buffer_frames: usize) -> bool {
@@ -225,7 +230,7 @@ impl WasapiOutput {
                 Err(error) => Err(output_error("event", error)),
             },
             None => {
-                std::thread::sleep(POLL_WAIT);
+                std::thread::sleep(poll_wait(self.format.sample_rate));
                 Ok(())
             }
         }
@@ -289,9 +294,28 @@ impl WasapiOutput {
     }
 
     fn write_available(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
-        if self.started {
-            self.wait()?;
+        let available = self
+            .client
+            .get_available_space_in_frames()
+            .map_err(|error| output_error("space", error))? as usize;
+        let plan = plan_write(
+            self.mode,
+            available,
+            pcm.len() / self.blockalign,
+            self.submitted,
+            self.buffer_frames,
+        );
+        if plan.frames > 0 {
+            self.submit(&pcm[..plan.frames * self.blockalign], plan.frames)?;
+            if plan.start {
+                self.start()?;
+            }
+            return Ok(plan.frames);
         }
+        if !self.started || pcm.len() < self.blockalign {
+            return Ok(0);
+        }
+        self.wait()?;
         let available = self
             .client
             .get_available_space_in_frames()
@@ -1036,7 +1060,7 @@ mod tests {
         assert_eq!(
             first,
             StreamMode::PollingExclusive {
-                buffer_duration_hns: 800_000,
+                buffer_duration_hns: 3_200_000,
                 period_hns: 200_000,
             }
         );
@@ -1048,6 +1072,14 @@ mod tests {
             }
         );
         assert!(second_event);
+    }
+
+    #[test]
+    fn polling_wait_stays_below_one_chunk_at_192k() {
+        let chunk_ms = 512u64 * 1000 / 192_000;
+        assert!(poll_wait(192_000).as_millis() < chunk_ms.into());
+        assert!(poll_wait(48_000) <= Duration::from_millis(5));
+        assert!(poll_wait(192_000) < poll_wait(48_000));
     }
 
     #[test]

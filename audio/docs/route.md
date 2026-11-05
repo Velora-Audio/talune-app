@@ -24,7 +24,7 @@ código vence: corrija o documento antes de continuar.
 | Área | Onde | Estado |
 | --- | --- | --- |
 | Porta de saída (`Output`, `OutputFactory`, `PcmFormat`, `DeviceInfo`, `Fallback`) | `interface/src/lib.rs` | feito; tipos locais, sem contrato |
-| WASAPI shared/exclusive, dispositivo por id, bit-perfect, ordem de candidatos com container alterno de 24 bits e tradução 24/24 para 32/24 no `write`, exclusivo por polling antes de evento, prefill do buffer antes do `Start`, dreno sem `GetCurrentPadding` quando ele não é legível, queda para shared com fallback declarado quando o exclusivo é recusado, sonda de layouts exclusivos | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
+| WASAPI shared/exclusive, dispositivo por id, bit-perfect, ordem de candidatos com container alterno de 24 bits e tradução 24/24 para 32/24 no `write`, exclusivo por polling antes de evento com buffer de dezesseis períodos e espera de polling dimensionada pela taxa, consulta de espaço antes de esperar com nova tentativa após espera só quando cheio, prefill do buffer antes do `Start`, dreno sem `GetCurrentPadding` quando ele não é legível, queda para shared com fallback declarado quando o exclusivo é recusado, sonda de layouts exclusivos | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
 | SID do usuário, DACL e primeira instância do named pipe | `windows/sidecar/src/pipe.rs` | migrado de `talune-windows/engine/src/pipe.rs` |
 | Negociação, snapshot, `seq`, assinatura e encerramento da sessão do pipe | `windows/sidecar/src/session/` | feito; servidor sem domínio |
 | DPAPI, escrita atômica e nomes de conta seguros | `windows/secret/src/store.rs` | migrado de `talune-windows/engine/src/secret.rs` |
