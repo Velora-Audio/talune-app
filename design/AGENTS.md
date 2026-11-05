@@ -18,6 +18,9 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 7. Asset novo precisa de origem e licença registradas.
 8. Nenhum comentário novo em código, salvo exceção explícita.
 9. Commits atômicos, Conventional Commits.
+10. Regra dura de camada (ADR 0005 da raiz,
+    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): este repo entrega token e
+    asset, nunca decisão de produto. A UI só formata e traduz o que o core devolve.
 
 ## Fluxo
 
