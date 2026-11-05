@@ -183,7 +183,10 @@ busca; `sections` continua sendo o formato de `catalog.*`.
 5. `downloaded` em playlist devolve vazio porque não existe tabela de faixas
    por playlist; inventar interseção seria mentira.
 6. `random` usa o `id` do request como seed. Paginação de busca fica fora do
-   v1.9.
+   v1.9. Registro em `2026-11-04-params-and-seq.md`: enquanto o payload não
+   tem `seed`, o engine usa `seed = 0` (ordem estável por consulta na mesma
+   biblioteca); `seed` opcional aditiva fica recomendada para a próxima
+   minor.
 7. `reverse` no catálogo é ignorado; a API remota não tem ordenação reversa
    estável.
 8. A resposta não ganha campo: `total_*` e `top` já existiam no core.

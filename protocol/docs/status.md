@@ -4,6 +4,14 @@ Data: 2026-11-04.
 
 ## Feito
 
+- Tipos de params para `play`, `seek`, `queue.set`, `volume.set`,
+  `quality.set`, `device.select` e `exclusive.set` em `payloads`, provados por
+  round-trip de fixture; `event.seq` especificado como contínuo quando o
+  servidor filtra família; `quality_tier` documentado como `resolved_tier`
+  (`served_tier` vence, formato como fallback) e o paliativo `seed = 0` do
+  `sort=random` registrado com a recomendação de `seed` opcional aditiva.
+  A wire continua v1.12. Spec em
+  [specs/2026-11-04-params-and-seq.md](specs/2026-11-04-params-and-seq.md).
 - Schema v1 fecha o conjunto de métodos: todo nome de `methods::ALL` tem ramo
   de request e response, método sem ramo declarado é inválido e `quality.set`
   tem params no schema. `tests/schema.rs` trava a paridade; nenhum método,

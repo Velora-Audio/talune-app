@@ -1274,6 +1274,61 @@ pub mod payloads {
         pub source: Option<QueueSource>,
     }
 
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct PlayParams {
+        pub tracks: Vec<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub device: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub autoplay: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub exclusive: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub start_seconds: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub max_seconds: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct SeekParams {
+        pub seconds: f64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueSetParams {
+        pub tracks: Vec<i64>,
+        pub index: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<QueueSource>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct VolumeSetParams {
+        pub volume: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub force: Option<bool>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QualitySetParams {
+        pub quality: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct DeviceSelectParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub device: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ExclusiveSetParams {
+        pub enabled: bool,
+    }
+
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct ErrorEvent {
         pub message: String,
