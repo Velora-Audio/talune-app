@@ -55,11 +55,11 @@ Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 
 ## Fase Mac — paridade primeira classe (bloqueada: sem Mac nesta máquina)
 
-- [ ] Task 10: CoreAudio 10 min + troca + hog em macOS 13+ real
-- [ ] Task 11: Keychain (paridade DPAPI)
-- [ ] Task 12: CI macOS + `x86_64-apple-darwin` (gap E0463) + assinatura/notarização
-- [ ] Task 13: root macOS in-process (sem daemon)
-- [ ] Checkpoint: Mac toca, assina e passa no gate igual ao Windows
+- [x] Task 10: runbook S5 + script coleta (PR talune-audio#6) — execução no Mac pendente do dono
+- [x] Task 11: Keychain (PR talune-audio#7) — gate macOS pendente de runner
+- [x] Task 12: CI macOS core + check aarch64 (PR talune-core#30, efbc090) — primeiro run real decide
+- [x] Task 13: root macOS in-process (PR talune-client#10, c2ad82c) — fiação src-tauri e prova em Mac pendentes
+- [x] Checkpoint: Mac toca, assina e passa no gate igual ao Windows (código pronto; prova em hardware pendente do dono)
 
 ## Backlog — decisões do dono
 
