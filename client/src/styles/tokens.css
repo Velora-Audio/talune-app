@@ -1,0 +1,168 @@
+/* Talune Design - tokens CSS v3 - gerado por generators/gen_css.py */
+
+:root {
+  color-scheme: dark;
+  --tl-atmosphere: none;
+
+  --tl-color-accent: #33FFEE;
+  --tl-color-accent-bright: #99FFF7;
+  --tl-color-accent-pressed: #3D8F88;
+  --tl-color-background: #000000;
+  --tl-color-border: #FFFFFF14;
+  --tl-color-danger: #FF5A5F;
+  --tl-color-disabled-surface: #242429;
+  --tl-color-disabled-text: #787887;
+  --tl-color-focus: #33FFEE;
+  --tl-color-glass: #66EBEBFF;
+  --tl-color-lyrics-inactive: #FFFFFF59;
+  --tl-color-now-playing-tint: #1A1B1E;
+  --tl-color-overlay-hover: #FFFFFF0F;
+  --tl-color-overlay-pressed: #FFFFFF1F;
+  --tl-color-overlay-selected: #FFFFFF26;
+  --tl-color-quality-hi-res: #FFD432;
+  --tl-color-quality-lossless: #33FFEE;
+  --tl-color-quality-low: #E4E4E7;
+  --tl-color-quality-master: #FFD432;
+  --tl-color-scrim: #000000B3;
+  --tl-color-surface: #18181B;
+  --tl-color-surface-overlay: #303036;
+  --tl-color-surface-raised: #242429;
+  --tl-color-text-muted: #787887;
+  --tl-color-text-primary: #FFFFFF;
+  --tl-color-text-secondary: #AFAFB6;
+  --tl-color-accent-tint: rgba(51, 255, 238, 0.1);
+  --tl-color-quality-hi-res-tint: rgba(255, 212, 50, 0.1);
+  --tl-color-quality-hi-res-stroke: rgba(255, 212, 50, 0.5);
+  --tl-color-quality-lossless-tint: rgba(51, 255, 238, 0.1);
+  --tl-color-quality-lossless-stroke: rgba(51, 255, 238, 0.5);
+  --tl-color-quality-low-tint: rgba(228, 228, 231, 0.1);
+  --tl-color-quality-low-stroke: rgba(228, 228, 231, 0.5);
+  --tl-color-quality-master-tint: rgba(255, 212, 50, 0.1);
+  --tl-color-quality-master-stroke: rgba(255, 212, 50, 0.5);
+
+  --tl-space-4xl: 4rem;
+  --tl-space-gap: 2.5rem;
+  --tl-space-lg: 1rem;
+  --tl-space-md: 0.75rem;
+  --tl-space-none: 0;
+  --tl-space-page: 1.25rem;
+  --tl-space-sm: 0.5rem;
+  --tl-space-xl: 1.5rem;
+  --tl-space-xs: 0.25rem;
+  --tl-space-xxl: 2rem;
+  --tl-space-xxs: 0.125rem;
+  --tl-space-xxxl: 3rem;
+
+  --tl-radius-art: 0.25rem;
+  --tl-radius-lg: 0.75rem;
+  --tl-radius-md: 0.5rem;
+  --tl-radius-none: 0;
+  --tl-radius-pill: 999px;
+  --tl-radius-sm: 0.25rem;
+  --tl-radius-xl: 1rem;
+
+  --tl-motion-backdrop: 800ms;
+  --tl-motion-base: 200ms;
+  --tl-motion-cover: 300ms;
+  --tl-motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --tl-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --tl-motion-fast: 150ms;
+  --tl-motion-slow: 300ms;
+  --tl-motion-tint: 450ms;
+
+  --tl-elevation-0: none;
+  --tl-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --tl-elevation-2: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --tl-elevation-3: 0 13px 20px rgba(0, 0, 0, 0.3);
+
+  --tl-size-artist-hero: 27.5rem;
+  --tl-size-collection-hero: 30rem;
+  --tl-size-compact-card: 4.5rem;
+  --tl-size-content-max: 90rem;
+  --tl-size-context-menu: 17.5rem;
+  --tl-size-control-height-desktop: 2rem;
+  --tl-size-control-height-mobile: 3rem;
+  --tl-size-cover-player: 3.25rem;
+  --tl-size-cover-row: 2.5rem;
+  --tl-size-explore-chip: 2.875rem;
+  --tl-size-focus-ring: 3px;
+  --tl-size-list-row-mobile: 4rem;
+  --tl-size-lyrics-panel: 35rem;
+  --tl-size-mini-player: 4rem;
+  --tl-size-mobile-min-width: 22.5rem;
+  --tl-size-now-playing-cover: 35.75rem;
+  --tl-size-page-padding: 1.25rem;
+  --tl-size-player-action: 2rem;
+  --tl-size-player-bar: 5.5rem;
+  --tl-size-queue-header: 3.5rem;
+  --tl-size-queue-panel: 22.5rem;
+  --tl-size-rail: 15rem;
+  --tl-size-rail-collapsed: 4.5rem;
+  --tl-size-section-gap: 2.5rem;
+  --tl-size-sidebar-row: 2.5rem;
+  --tl-size-tab-bar: 3.5rem;
+  --tl-size-top-bar: 3.5rem;
+  --tl-size-track-row: 3rem;
+  --tl-size-visualizer: 10rem;
+  --tl-size-window-min-height: 40rem;
+  --tl-size-window-min-width: 60rem;
+
+  --tl-z-content: 0;
+  --tl-z-dialog: 300;
+  --tl-z-overlay: 100;
+  --tl-z-sheet: 200;
+  --tl-z-sticky: 10;
+  --tl-z-toast: 400;
+
+  --tl-opacity-disabled: 0.4;
+  --tl-opacity-hover: 0.06;
+  --tl-opacity-muted: 0.6;
+  --tl-opacity-pressed: 0.12;
+  --tl-opacity-scrim: 0.7;
+}
+
+@supports (color: oklch(0% 0 0)) {
+  :root {
+    --tl-color-accent: oklch(90.35% 0.1509 185.98);
+    --tl-color-accent-bright: oklch(93.55% 0.0965 189.2);
+    --tl-color-accent-pressed: oklch(59.76% 0.0802 187.64);
+    --tl-color-background: oklch(0% 0 0);
+    --tl-color-border: oklch(100% 0 0 / 0.08);
+    --tl-color-danger: oklch(68.92% 0.2004 22.38);
+    --tl-color-disabled-surface: oklch(26.24% 0.0093 285.74);
+    --tl-color-disabled-text: oklch(57.78% 0.0228 285.66);
+    --tl-color-focus: oklch(90.35% 0.1509 185.98);
+    --tl-color-glass: oklch(86.68% 0.1161 195.22);
+    --tl-color-lyrics-inactive: oklch(100% 0 0 / 0.35);
+    --tl-color-now-playing-tint: oklch(22.23% 0.006 271.14);
+    --tl-color-overlay-hover: oklch(100% 0 0 / 0.06);
+    --tl-color-overlay-pressed: oklch(100% 0 0 / 0.12);
+    --tl-color-overlay-selected: oklch(100% 0 0 / 0.15);
+    --tl-color-quality-hi-res: oklch(88.21% 0.169 92.72);
+    --tl-color-quality-lossless: oklch(90.35% 0.1509 185.98);
+    --tl-color-quality-low: oklch(91.97% 0.004 286.32);
+    --tl-color-quality-master: oklch(88.21% 0.169 92.72);
+    --tl-color-scrim: oklch(0% 0 0 / 0.7);
+    --tl-color-surface: oklch(21.03% 0.0059 285.89);
+    --tl-color-surface-overlay: oklch(31.16% 0.0106 285.77);
+    --tl-color-surface-raised: oklch(26.24% 0.0093 285.74);
+    --tl-color-text-muted: oklch(57.78% 0.0228 285.66);
+    --tl-color-text-primary: oklch(100% 0 0);
+    --tl-color-text-secondary: oklch(75.62% 0.0099 286.16);
+    --tl-color-accent-tint: oklch(90.35% 0.1509 185.98 / 0.1);
+    --tl-color-quality-hi-res-tint: oklch(88.21% 0.169 92.72 / 0.1);
+    --tl-color-quality-hi-res-stroke: oklch(88.21% 0.169 92.72 / 0.5);
+    --tl-color-quality-lossless-tint: oklch(90.35% 0.1509 185.98 / 0.1);
+    --tl-color-quality-lossless-stroke: oklch(90.35% 0.1509 185.98 / 0.5);
+    --tl-color-quality-low-tint: oklch(91.97% 0.004 286.32 / 0.1);
+    --tl-color-quality-low-stroke: oklch(91.97% 0.004 286.32 / 0.5);
+    --tl-color-quality-master-tint: oklch(88.21% 0.169 92.72 / 0.1);
+    --tl-color-quality-master-stroke: oklch(88.21% 0.169 92.72 / 0.5);
+  }
+}
+
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  :root {
+    --tl-atmosphere: none !important;
+  }
+}

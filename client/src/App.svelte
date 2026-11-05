@@ -9,10 +9,10 @@
   });
 </script>
 
-<div class="shell">
-  <header class="shell-header">
-    <a class="shell-brand" href="#/">Talune</a>
-    <nav class="shell-nav" aria-label="Principal">
+<div class="casca">
+  <header class="cabecalho">
+    <a class="marca" href="#/">Talune</a>
+    <nav class="navegacao" aria-label="Principal">
       <a href="#/">Início</a>
       <a href="#/auth">Login</a>
       <a href="#/search">Buscar</a>
@@ -24,7 +24,7 @@
   <main id="main">
     <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
   </main>
-  <footer class="shell-footer">
+  <footer class="rodape">
     <p>Base mínima do shell Talune.</p>
   </footer>
 </div>

@@ -1,0 +1,145 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  block-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background: var(--tl-color-background);
+  color: var(--tl-color-text-primary);
+  font-family: var(--tl-font-body);
+  font-size: var(--tl-type-body-size);
+  font-weight: var(--tl-type-body-weight);
+  line-height: var(--tl-type-body-line-height);
+  letter-spacing: var(--tl-type-body-tracking);
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+dl,
+dd,
+fieldset {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--tl-type-display-size);
+  font-weight: var(--tl-type-display-weight);
+  line-height: var(--tl-type-display-line-height);
+  letter-spacing: var(--tl-type-display-tracking);
+}
+
+h2 {
+  font-size: var(--tl-type-title-size);
+  font-weight: var(--tl-type-title-weight);
+  line-height: var(--tl-type-title-line-height);
+  letter-spacing: var(--tl-type-title-tracking);
+}
+
+h3 {
+  font-size: var(--tl-type-heading-size);
+  font-weight: var(--tl-type-heading-weight);
+  line-height: var(--tl-type-heading-line-height);
+  letter-spacing: var(--tl-type-heading-tracking);
+}
+
+h4 {
+  font-size: var(--tl-type-subheading-size);
+  font-weight: var(--tl-type-subheading-weight);
+  line-height: var(--tl-type-subheading-line-height);
+  letter-spacing: var(--tl-type-subheading-tracking);
+}
+
+h5 {
+  font-size: var(--tl-type-body-size);
+  font-weight: var(--tl-type-body-weight);
+  line-height: var(--tl-type-body-line-height);
+  letter-spacing: var(--tl-type-body-tracking);
+}
+
+h6 {
+  font-size: var(--tl-type-label-size);
+  font-weight: var(--tl-type-label-weight);
+  line-height: var(--tl-type-label-line-height);
+  letter-spacing: var(--tl-type-label-tracking);
+  text-transform: var(--tl-type-label-transform);
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+fieldset {
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-inline-size: 100%;
+}
+
+:focus-visible {
+  outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+  outline-offset: var(--tl-size-focus-offset);
+}
+
+::selection {
+  background: var(--tl-color-accent-tint);
+  color: var(--tl-color-text-primary);
+}
