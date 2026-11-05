@@ -15,7 +15,9 @@ Decisões estruturais do workspace ficam em `docs/adr`. O ADR 0001 aceita Svelte
 5 com Tauri 2 como stack do cliente. O ADR 0002 define a topologia de
 repositórios: transporte no core, áudio nativo em `talune-audio` e mobile no
 cliente. O ADR 0003 separa a versão da wire da versão do artefato. O ADR 0004
-coloca o despacho de domínio portátil no core e o composition root no cliente.
+coloca o despacho de domínio portátil no core e o composition root no cliente. O
+ADR 0005 fixa a regra dura de camada (R1 a R8): a UI não decide, não infere
+campo e não é fonte de verdade; na dúvida, a regra vai para o Rust.
 
 `C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
 para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
