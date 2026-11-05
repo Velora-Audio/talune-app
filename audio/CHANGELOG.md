@@ -10,6 +10,8 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 ### Added
 
 - Porta local `DomainHandler` no servidor de sessão com `NullHandler` padrão.
+- Negociação exclusiva com container alterno de 24 bits e sonda
+  `probe_exclusive_formats` dos layouts aceitos em modo exclusivo.
 
 ## [0.1.0] - 2026-11-04
 

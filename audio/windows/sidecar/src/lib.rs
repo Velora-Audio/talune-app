@@ -13,4 +13,4 @@ pub use session::{
     SessionCommand, SessionHandle, Snapshot, SnapshotError, SnapshotSource, SERVER_CAPABILITIES,
 };
 #[cfg(windows)]
-pub use win::{list_devices, WasapiFactory, WasapiOutput};
+pub use win::{list_devices, probe_exclusive_formats, WasapiFactory, WasapiOutput};

@@ -268,6 +268,18 @@ impl Drop for WasapiOutput {
 
 pub struct WasapiFactory;
 
+fn exclusive_candidates(wanted: PcmFormat) -> Vec<PcmFormat> {
+    let alternate = match (wanted.bits, wanted.valid_bits) {
+        (24, 24) => Some(32),
+        (32, 24) => Some(24),
+        _ => None,
+    };
+    match alternate {
+        Some(bits) => vec![wanted, PcmFormat { bits, ..wanted }],
+        None => vec![wanted],
+    }
+}
+
 impl OutputFactory for WasapiFactory {
     fn open(
         &mut self,
@@ -293,7 +305,7 @@ impl OutputFactory for WasapiFactory {
         );
         let output = match mode {
             OutputMode::Exclusive => {
-                open_exclusive(&device, &desired, format, fallback).map_err(exclusive_refusal)?
+                open_exclusive(&device, format, fallback).map_err(exclusive_refusal)?
             }
             OutputMode::Shared => open_shared(&device, &desired, fallback)?,
         };
@@ -314,28 +326,58 @@ fn exclusive_refusal(error: OutputError) -> OutputError {
 
 fn open_exclusive(
     device: &Device,
-    desired: &WaveFormat,
     format: PcmFormat,
     fallback: Option<Fallback>,
 ) -> Result<WasapiOutput, OutputError> {
     let probe = device
         .get_iaudioclient()
         .map_err(|error| output_error("client", error))?;
-    let negotiated = probe
-        .is_supported_exclusive_with_quirks(desired)
-        .map_err(|error| output_error("formato exclusivo", error))?;
-    if !matches_exactly(&negotiated, format) {
-        return Err(OutputError::FormatUnsupported(
-            "formato exclusivo diferente do decodificado".to_string(),
-        ));
+    let mut last = OutputError::FormatUnsupported("exclusivo indisponível".to_string());
+    for candidate in exclusive_candidates(format) {
+        let wanted = WaveFormat::new(
+            usize::from(candidate.bits),
+            usize::from(candidate.valid_bits),
+            &SampleType::Int,
+            candidate.sample_rate as usize,
+            usize::from(candidate.channels),
+            None,
+        );
+        let negotiated = match probe.is_supported_exclusive_with_quirks(&wanted) {
+            Ok(negotiated) => negotiated,
+            Err(error) => {
+                last = output_error("formato exclusivo", error);
+                continue;
+            }
+        };
+        if !matches_candidate(&negotiated, candidate) {
+            last = OutputError::FormatUnsupported(
+                "formato exclusivo diferente do decodificado".to_string(),
+            );
+            continue;
+        }
+        match initialize_exclusive(device, &negotiated, fallback.clone()) {
+            Ok(output) => return Ok(output),
+            Err(error) => last = error,
+        }
     }
+    Err(last)
+}
+
+fn initialize_exclusive(
+    device: &Device,
+    negotiated: &WaveFormat,
+    fallback: Option<Fallback>,
+) -> Result<WasapiOutput, OutputError> {
+    let probe = device
+        .get_iaudioclient()
+        .map_err(|error| output_error("client", error))?;
     let minimum_period = probe
         .get_device_period()
         .map(|(_, minimum)| minimum)
         .unwrap_or(0);
     let mut periods = Vec::new();
     for target in [200_000i64, 3 * minimum_period / 2] {
-        if let Ok(period) = probe.calculate_aligned_period_near(target, Some(128), &negotiated) {
+        if let Ok(period) = probe.calculate_aligned_period_near(target, Some(128), negotiated) {
             if !periods.contains(&period) {
                 periods.push(period);
             }
@@ -360,11 +402,11 @@ fn open_exclusive(
             let mut client = device
                 .get_iaudioclient()
                 .map_err(|error| output_error("client", error))?;
-            match client.initialize_client(&negotiated, &Direction::Render, &stream_mode) {
+            match client.initialize_client(negotiated, &Direction::Render, &stream_mode) {
                 Ok(()) => {
                     return WasapiOutput::from_client(
                         client,
-                        &negotiated,
+                        negotiated,
                         OutputMode::Exclusive,
                         with_event,
                         device,
@@ -422,12 +464,51 @@ fn resolve_device(
     Ok((device, selector.is_some()))
 }
 
-fn matches_exactly(format: &WaveFormat, wanted: PcmFormat) -> bool {
+fn matches_candidate(format: &WaveFormat, wanted: PcmFormat) -> bool {
     format.get_samplespersec() == wanted.sample_rate
         && format.get_nchannels() == wanted.channels
         && format.get_bitspersample() == wanted.bits
         && format.get_validbitspersample() == wanted.valid_bits
         && matches!(format.get_subformat(), Ok(SampleType::Int))
+}
+
+const PROBE_RATES: [u32; 9] = [
+    44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 768_000,
+];
+const PROBE_DEPTHS: [(u16, u16); 4] = [(16, 16), (24, 24), (32, 24), (32, 32)];
+
+pub fn probe_exclusive_formats(device: Option<&str>) -> Result<Vec<PcmFormat>, OutputError> {
+    initialize_com()?;
+    let enumerator = DeviceEnumerator::new().map_err(|error| output_error("enumerator", error))?;
+    let (device, _) = resolve_device(&enumerator, device)?;
+    let probe = device
+        .get_iaudioclient()
+        .map_err(|error| output_error("client", error))?;
+    let mut supported = Vec::new();
+    for sample_rate in PROBE_RATES {
+        for (bits, valid_bits) in PROBE_DEPTHS {
+            let wanted = WaveFormat::new(
+                usize::from(bits),
+                usize::from(valid_bits),
+                &SampleType::Int,
+                sample_rate as usize,
+                2,
+                None,
+            );
+            if let Ok(negotiated) = probe.is_supported_exclusive_with_quirks(&wanted) {
+                let layout = PcmFormat {
+                    sample_rate: negotiated.get_samplespersec(),
+                    channels: negotiated.get_nchannels(),
+                    bits: negotiated.get_bitspersample(),
+                    valid_bits: negotiated.get_validbitspersample(),
+                };
+                if !supported.contains(&layout) {
+                    supported.push(layout);
+                }
+            }
+        }
+    }
+    Ok(supported)
 }
 
 pub fn list_devices() -> Result<Vec<DeviceInfo>, OutputError> {
@@ -475,12 +556,70 @@ mod tests {
     }
 
     #[test]
-    fn exact_format_requires_int_and_matching_depth() {
+    fn candidate_keeps_exact_layout_first() {
         let negotiated = WaveFormat::new(32, 24, &SampleType::Int, 96_000, 2, None);
-        assert!(matches_exactly(&negotiated, format(96_000, 2, 32, 24)));
-        assert!(!matches_exactly(&negotiated, format(48_000, 2, 32, 24)));
+        assert!(matches_candidate(&negotiated, format(96_000, 2, 32, 24)));
+        assert!(!matches_candidate(&negotiated, format(48_000, 2, 32, 24)));
 
         let float = WaveFormat::new(32, 24, &SampleType::Float, 96_000, 2, None);
-        assert!(!matches_exactly(&float, format(96_000, 2, 32, 24)));
+        assert!(!matches_candidate(&float, format(96_000, 2, 32, 24)));
+    }
+
+    #[test]
+    fn packed_24_is_followed_by_padded_24() {
+        assert_eq!(
+            exclusive_candidates(format(192_000, 2, 24, 24)),
+            vec![format(192_000, 2, 24, 24), format(192_000, 2, 32, 24)]
+        );
+    }
+
+    #[test]
+    fn padded_24_is_followed_by_packed_24() {
+        assert_eq!(
+            exclusive_candidates(format(192_000, 2, 32, 24)),
+            vec![format(192_000, 2, 32, 24), format(192_000, 2, 24, 24)]
+        );
+    }
+
+    #[test]
+    fn other_depths_keep_a_single_candidate() {
+        assert_eq!(
+            exclusive_candidates(format(44_100, 2, 16, 16)),
+            vec![format(44_100, 2, 16, 16)]
+        );
+        assert_eq!(
+            exclusive_candidates(format(48_000, 2, 32, 32)),
+            vec![format(48_000, 2, 32, 32)]
+        );
+    }
+
+    #[test]
+    fn alternate_container_keeps_rate_channels_and_valid_bits() {
+        for wanted in [format(192_000, 2, 24, 24), format(192_000, 2, 32, 24)] {
+            for candidate in exclusive_candidates(wanted) {
+                assert_eq!(candidate.sample_rate, wanted.sample_rate);
+                assert_eq!(candidate.channels, wanted.channels);
+                assert_eq!(candidate.valid_bits, wanted.valid_bits);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn probe_lists_exclusive_layouts_on_hardware() {
+        let layouts = match probe_exclusive_formats(None) {
+            Ok(layouts) => layouts,
+            Err(error) => {
+                eprintln!("probe indisponível nesta máquina: {error}");
+                return;
+            }
+        };
+        eprintln!("layouts exclusivos medidos no dispositivo padrão:");
+        for layout in &layouts {
+            eprintln!(
+                "{} Hz {}ch bits {} válidos {}",
+                layout.sample_rate, layout.channels, layout.bits, layout.valid_bits
+            );
+        }
     }
 }
