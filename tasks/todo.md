@@ -39,7 +39,7 @@ desmarca o feito.
 ## Fase 5 — Áudio DAC
 
 - [x] Task 14 — container alterno 24 bits no exclusivo (PR talune-audio#5, 2cbe48c): `exclusive_candidates` 24/24↔32/24 + sonda `probe_exclusive_formats`
-- [ ] Validar no ALC5686: exclusivo 192k bit-perfect, ou registrar limite do aparelho (dono, com DAC)
+- [x] Validado no ALC5686: exclusivo 16/44.1 e 24/192 bit-perfect sem chiado (dono, DAC; PRs #12 timing + #13 fome de polling)
 
 ## Fase 6 — Shell + release (client)
 
