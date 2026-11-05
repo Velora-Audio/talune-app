@@ -15,12 +15,18 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: talune-client
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: talune-client
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: talune-client/package-lock.json
       - name: install
         run: npm ci
       - name: check
@@ -34,9 +40,21 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: src-tauri
+        working-directory: talune-client/src-tauri
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: talune-client
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          path: talune-protocol
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          path: talune-core
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
       - name: system
         run: |
           sudo apt-get update
@@ -45,14 +63,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: talune-client/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: talune-client/src-tauri
       - name: frontend
-        working-directory: ${{ github.workspace }}
+        working-directory: talune-client
         run: |
           npm ci
           npm run build
@@ -64,3 +83,42 @@ jobs:
         run: cargo test
       - name: check
         run: cargo check
+
+  engine:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: talune-client/engine
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: talune-client
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          path: talune-protocol
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          path: talune-core
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          path: talune-audio
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: talune-client/engine
+      - name: fmt
+        run: cargo fmt --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: test
+        run: cargo test
+      - name: build
+        run: cargo build --release
