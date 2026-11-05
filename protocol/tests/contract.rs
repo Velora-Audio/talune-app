@@ -2,17 +2,17 @@ use serde_json::json;
 use talune_protocol::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
-    CatalogSection, DenialReason, DeviceLost, DeviceRecovered, LibraryQueryParams,
-    LibraryQueryResult, OutputFallback, PlaybackDenial, PlaybackState, Quality, QueueShuffleParams,
-    QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult, SearchFilters,
-    SearchParams, StatusSnapshot, TrackStarted,
+    CatalogSection, DenialReason, DeviceLost, DeviceRecovered, FallbackInfo, LibraryQueryParams,
+    LibraryQueryResult, NegotiatedFormat, OutputFallback, PlaybackDenial, PlaybackState, Quality,
+    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
+    RepeatSetParams, SearchFilters, SearchParams, StatusSnapshot, TrackDetail, TrackStarted,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
     hello_capabilities, item_types, library_kinds, library_limits, library_sorts, methods,
-    ok_response, output_modes, playback_states, queue_source_kinds, search_limits, search_scopes,
-    search_sorts, search_types, section_kinds, Event, Hello, Message, Peer, ProtocolError,
-    ProtocolVersion, Request, Response,
+    ok_response, output_modes, playback_states, queue_scope_kinds, queue_source_kinds,
+    search_limits, search_scopes, search_sorts, search_types, section_kinds, Event, Hello, Message,
+    Peer, ProtocolError, ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -285,7 +285,7 @@ fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
         device: None,
         bit_perfect: false,
         autoplay: true,
-        repeat: "off".into(),
+        repeat: "Off".into(),
         volume: 0.8,
         error: None,
         finished: Vec::new(),
@@ -298,6 +298,9 @@ fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
         quality_tier: None,
         quality_label: None,
         volume_forced: None,
+        output: None,
+        converted: None,
+        fallback: None,
     }
 }
 
@@ -325,6 +328,7 @@ fn playback_state_serializes_buffering_only_when_set() {
         buffering: None,
         position_ms: None,
         duration_ms: None,
+        repeat: None,
         source: None,
     })
     .unwrap();
@@ -335,6 +339,7 @@ fn playback_state_serializes_buffering_only_when_set() {
         buffering: Some(false),
         position_ms: None,
         duration_ms: None,
+        repeat: None,
         source: None,
     })
     .unwrap();
@@ -345,6 +350,7 @@ fn playback_state_serializes_buffering_only_when_set() {
         buffering: Some(true),
         position_ms: Some(1_500),
         duration_ms: Some(180_000),
+        repeat: None,
         source: None,
     })
     .unwrap();
@@ -663,11 +669,43 @@ fn parses_v1_0_and_v1_2_fixtures() {
         include_str!("../fixtures/compat/v1_2/status.json"),
         include_str!("../fixtures/compat/v1_3/status.json"),
         include_str!("../fixtures/compat/v1_3/event-playback-state.json"),
+        include_str!("../fixtures/compat/v1_12/status.json"),
+        include_str!("../fixtures/compat/v1_12/track.json"),
+        include_str!("../fixtures/compat/v1_12/track.started.json"),
     ] {
         let message = Message::parse(fixture).unwrap();
         let encoded = message.to_line().unwrap();
         assert!(Message::parse(&encoded).is_ok());
     }
+}
+
+#[test]
+fn v1_12_engine_response_stays_valid_on_a_1_13_client() {
+    let Message::Response(status) =
+        Message::parse(include_str!("../fixtures/compat/v1_12/status.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let snapshot: StatusSnapshot = serde_json::from_value(status.result.unwrap()).unwrap();
+    assert_eq!(snapshot.repeat, "off");
+    assert_eq!(snapshot.output, None);
+    assert_eq!(snapshot.converted, None);
+    assert_eq!(snapshot.fallback, None);
+
+    let Message::Response(track) =
+        Message::parse(include_str!("../fixtures/compat/v1_12/track.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let detail: TrackDetail = serde_json::from_value(track.result.unwrap()).unwrap();
+    assert_eq!(detail.id, 1);
+    assert_eq!(detail.artist, None);
+
+    let started: TrackStarted = event(include_str!("../fixtures/compat/v1_12/track.started.json"))
+        .payload()
+        .unwrap();
+    assert_eq!(started.title, None);
+    assert_eq!(started.output, None);
 }
 
 #[test]
@@ -691,14 +729,14 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_12() {
+fn protocol_version_is_1_13() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 12);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 13);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 39);
+    assert_eq!(methods::ALL.len(), 40);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -1549,4 +1587,180 @@ fn queue_fixture_v1_9_still_parses_the_old_shape() {
     assert_eq!(snapshot.index, 0);
     assert_eq!(snapshot.seed, None);
     assert_eq!(snapshot.shuffled, None);
+}
+
+#[test]
+fn repeat_set_only_accepts_the_repeat_modes() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/repeat.set.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::REPEAT_SET);
+    let params: RepeatSetParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.mode, "All");
+    assert!(params.is_known_mode());
+
+    let unknown: RepeatSetParams = serde_json::from_value(json!({"mode": "Off"})).unwrap();
+    assert!(unknown.is_known_mode());
+    let one: RepeatSetParams = serde_json::from_value(json!({"mode": "One"})).unwrap();
+    assert!(one.is_known_mode());
+
+    let lower: RepeatSetParams = serde_json::from_value(json!({"mode": "all"})).unwrap();
+    assert!(!lower.is_known_mode());
+    let legacy: RepeatSetParams = serde_json::from_value(json!({"mode": "off"})).unwrap();
+    assert!(!legacy.is_known_mode());
+    assert!(serde_json::from_value::<RepeatSetParams>(json!({})).is_err());
+    assert!(serde_json::from_value::<RepeatSetParams>(json!({"mode": 1})).is_err());
+
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/repeat.set.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::REPEAT_SET));
+    assert!(response.is_valid());
+    assert_eq!(response.result.unwrap(), json!({}));
+
+    let Message::Response(invalid) = Message::parse(include_str!(
+        "../fixtures/responses/repeat.set.invalid.json"
+    ))
+    .unwrap() else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(invalid.method.as_deref(), Some(methods::REPEAT_SET));
+    assert_eq!(invalid.error.unwrap().code, error_codes::INVALID_REQUEST);
+    let state: PlaybackState = event(include_str!(
+        "../fixtures/events/playback.state.repeat.json"
+    ))
+    .payload()
+    .unwrap();
+    assert_eq!(state.repeat.as_deref(), Some("All"));
+}
+
+#[test]
+fn playback_state_without_repeat_keeps_none() {
+    let state: PlaybackState = event(include_str!("../fixtures/events/playback.state.json"))
+        .payload()
+        .unwrap();
+    assert_eq!(state.repeat, None);
+    let value = serde_json::to_value(&state).unwrap();
+    assert!(value.get("repeat").is_none());
+}
+
+#[test]
+fn track_detail_fixture_is_typed() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/track.detail.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::TRACK));
+    let detail: TrackDetail = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(detail.id, 1);
+    assert_eq!(detail.title.as_deref(), Some("Faixa"));
+    assert_eq!(detail.artist.as_deref(), Some("Artista"));
+    assert_eq!(detail.album.as_deref(), Some("Álbum"));
+    assert_eq!(detail.image_id.as_deref(), Some("aa-bb-cc"));
+    assert_eq!(detail.duration_ms, Some(215000));
+    assert!(detail.images.is_some());
+}
+
+#[test]
+fn track_result_1_12_still_parses_without_a_table_key() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/track.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let detail: TrackDetail = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(detail.id, 1);
+    assert_eq!(detail.title.as_deref(), Some("Track"));
+    assert_eq!(detail.artist, None);
+    assert_eq!(detail.images, None);
+}
+
+#[test]
+fn status_output_fixture_carries_negotiated_format_and_fallback() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/status.output.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::STATUS));
+    let snapshot: StatusSnapshot = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(snapshot.repeat, "Off");
+    let output: NegotiatedFormat = snapshot.output.expect("output");
+    assert_eq!(output.sample_rate, 48000);
+    assert_eq!(output.channels, 2);
+    assert_eq!(output.bits, 24);
+    assert_eq!(output.valid_bits, 24);
+    assert_eq!(snapshot.converted, Some(true));
+    let fallback: FallbackInfo = snapshot.fallback.expect("fallback");
+    assert_eq!(fallback.requested_mode, "exclusive");
+    assert_eq!(fallback.mode, "shared");
+    assert_eq!(fallback.code, "format_unsupported");
+}
+
+#[test]
+fn status_without_output_keeps_none() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/status.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::STATUS));
+    let snapshot: StatusSnapshot = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(snapshot.output, None);
+    assert_eq!(snapshot.converted, None);
+    assert_eq!(snapshot.fallback, None);
+}
+
+#[test]
+fn track_started_meta_fixture_carries_optional_metadata() {
+    let started: TrackStarted = event(include_str!("../fixtures/events/track.started.meta.json"))
+        .payload()
+        .unwrap();
+    assert_eq!(started.title.as_deref(), Some("Faixa"));
+    assert_eq!(started.artist.as_deref(), Some("Artista"));
+    assert_eq!(started.album.as_deref(), Some("Álbum"));
+    assert_eq!(started.image_id.as_deref(), Some("aa-bb-cc"));
+    assert_eq!(started.duration_ms, Some(215000));
+    assert_eq!(started.output, None);
+}
+
+#[test]
+fn track_started_output_fixture_carries_negotiated_format_and_fallback() {
+    let started: TrackStarted = event(include_str!("../fixtures/events/track.started.output.json"))
+        .payload()
+        .unwrap();
+    assert_eq!(started.output.as_ref().map(|o| o.sample_rate), Some(48000));
+    assert_eq!(started.converted, Some(true));
+    assert_eq!(
+        started.fallback.as_ref().map(|f| f.code.as_str()),
+        Some("format_unsupported")
+    );
+}
+
+#[test]
+fn queue_shuffle_scope_requires_a_known_kind() {
+    let Message::Request(request) = Message::parse(include_str!(
+        "../fixtures/requests/queue.shuffle.scope.albums.json"
+    ))
+    .unwrap() else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::QUEUE_SHUFFLE);
+    let params: QueueShuffleParams = serde_json::from_value(request.params).unwrap();
+    let scope = params.scope.expect("scope");
+    assert_eq!(scope.kind, queue_scope_kinds::ALBUMS);
+    assert!(scope.is_known_kind());
+
+    let unknown: QueueShuffleParams =
+        serde_json::from_value(json!({"scope": {"kind": "mixes"}})).unwrap();
+    assert!(!unknown.scope.expect("scope").is_known_kind());
+
+    let plain: QueueShuffleParams =
+        serde_json::from_value(json!({"seed": 42, "pivot": 2})).unwrap();
+    assert_eq!(plain.scope, None);
 }

@@ -324,6 +324,68 @@ pub(super) fn library(kind: &str, sort: &str) -> Option<Vec<CatalogItem>> {
     Some(items)
 }
 
+pub(super) fn scoped_tracks(kind: &str) -> Option<(Vec<i64>, crate::payloads::QueueSource)> {
+    let library_kind = match kind {
+        crate::queue_scope_kinds::TRACKS => crate::library_kinds::TRACKS,
+        crate::queue_scope_kinds::FAVORITES => crate::library_kinds::FAVORITES,
+        crate::queue_scope_kinds::ALBUMS => crate::library_kinds::TRACKS,
+        crate::queue_scope_kinds::ARTISTS => crate::library_kinds::ARTISTS,
+        crate::queue_scope_kinds::PLAYLISTS => crate::library_kinds::PLAYLISTS,
+        _ => return None,
+    };
+    let items = match kind {
+        crate::queue_scope_kinds::ALBUMS => playlist_tracks_fixture(),
+        crate::queue_scope_kinds::PLAYLISTS => playlist_tracks_fixture(),
+        crate::queue_scope_kinds::ARTISTS => artist_tracks_fixture(),
+        _ => library(library_kind, crate::library_sorts::ADDED),
+    }?;
+    let ids: Vec<i64> = items
+        .iter()
+        .filter(|item| item.is_available())
+        .filter_map(|item| item.track_id())
+        .take(100)
+        .collect();
+    let source = match kind {
+        crate::queue_scope_kinds::ALBUMS => crate::payloads::QueueSource {
+            kind: crate::queue_source_kinds::ALBUM.into(),
+            title: "Álbum Um".into(),
+            item_type: Some(crate::item_types::ALBUM.into()),
+            item_id: Some("2001".into()),
+        },
+        crate::queue_scope_kinds::ARTISTS => crate::payloads::QueueSource {
+            kind: crate::queue_source_kinds::ARTIST.into(),
+            title: "Artista Alfa".into(),
+            item_type: Some(crate::item_types::ARTIST.into()),
+            item_id: Some("1001".into()),
+        },
+        crate::queue_scope_kinds::PLAYLISTS => crate::payloads::QueueSource {
+            kind: crate::queue_source_kinds::PLAYLIST.into(),
+            title: "Playlist Pública".into(),
+            item_type: Some(crate::item_types::PLAYLIST.into()),
+            item_id: Some("p-0001".into()),
+        },
+        _ => crate::payloads::QueueSource {
+            kind: crate::queue_source_kinds::LIBRARY.into(),
+            title: "Músicas".into(),
+            item_type: None,
+            item_id: None,
+        },
+    };
+    if ids.is_empty() {
+        None
+    } else {
+        Some((ids, source))
+    }
+}
+
+fn playlist_tracks_fixture() -> Option<Vec<CatalogItem>> {
+    Some(vec![track_one(), track_two()])
+}
+
+fn artist_tracks_fixture() -> Option<Vec<CatalogItem>> {
+    Some(vec![track_one(), track_two(), track_three()])
+}
+
 pub(super) enum PlaylistLookup {
     Found(Box<CatalogPage>),
     NeedsSession,

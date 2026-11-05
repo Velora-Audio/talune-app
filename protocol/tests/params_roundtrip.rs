@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use talune_protocol::payloads::{
     DeviceSelectParams, ExclusiveSetParams, PlayParams, QualitySetParams, QueueSetParams,
-    SearchParams, SeekParams, VolumeSetParams,
+    QueueShuffleParams, RepeatSetParams, SearchParams, SeekParams, VolumeSetParams,
 };
 use talune_protocol::Message;
 
@@ -102,6 +102,35 @@ fn quality_set_params_round_trip() {
 }
 
 #[test]
+fn repeat_set_params_round_trip() {
+    let repeat =
+        round_trip::<RepeatSetParams>(include_str!("../fixtures/requests/repeat.set.json"));
+    assert_eq!(repeat.mode, "All");
+    assert!(repeat.is_known_mode());
+}
+
+#[test]
+fn queue_shuffle_scope_round_trip() {
+    let scoped = round_trip::<QueueShuffleParams>(include_str!(
+        "../fixtures/requests/queue.shuffle.scope.tracks.json"
+    ));
+    let scope = scoped.scope.expect("scope");
+    assert_eq!(scope.kind, "tracks");
+    assert_eq!(scope.seed, Some(7));
+    assert!(scope.is_known_kind());
+    assert_eq!(scoped.seed, Some(42));
+}
+
+#[test]
+fn queue_shuffle_without_scope_still_parses() {
+    let plain =
+        round_trip::<QueueShuffleParams>(include_str!("../fixtures/requests/queue.shuffle.json"));
+    assert_eq!(plain.seed, Some(42));
+    assert_eq!(plain.pivot, Some(2));
+    assert_eq!(plain.scope, None);
+}
+
+#[test]
 fn device_select_params_round_trip() {
     let device =
         round_trip::<DeviceSelectParams>(include_str!("../fixtures/requests/device.select.json"));
@@ -195,4 +224,28 @@ fn missing_required_params_fail_parsing() {
     assert!(serde_json::from_value::<VolumeSetParams>(json!({"force": true})).is_err());
     assert!(serde_json::from_value::<QualitySetParams>(json!({})).is_err());
     assert!(serde_json::from_value::<ExclusiveSetParams>(json!({})).is_err());
+    assert!(serde_json::from_value::<RepeatSetParams>(json!({})).is_err());
+}
+
+#[test]
+fn unknown_wire_fields_are_ignored() {
+    let repeat: RepeatSetParams =
+        serde_json::from_value(json!({"mode": "All", "future": true})).unwrap();
+    assert!(repeat.is_known_mode());
+    let shuffled: QueueShuffleParams =
+        serde_json::from_value(json!({"scope": {"kind": "albums", "future": 1}})).unwrap();
+    assert!(shuffled.scope.expect("scope").is_known_kind());
+    let snapshot: talune_protocol::payloads::TrackStarted = serde_json::from_value(json!({
+        "track_id": 1,
+        "index": 0,
+        "sample_rate": 44100,
+        "channels": 2,
+        "bits": 16,
+        "valid_bits": 16,
+        "bit_perfect": false,
+        "future_field": {"nested": true}
+    }))
+    .unwrap();
+    assert_eq!(snapshot.track_id, 1);
+    assert_eq!(snapshot.title, None);
 }

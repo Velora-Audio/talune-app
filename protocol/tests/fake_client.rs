@@ -258,6 +258,122 @@ fn queue_shuffle_is_deterministic_and_unshuffle_restores() {
 }
 
 #[test]
+fn repeat_set_updates_status_and_emits_state() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(1, methods::REPEAT_SET, json!({"mode": "All"})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::REPEAT_SET));
+    assert!(response.error.is_none());
+    let Message::Event(event) = &messages[1] else {
+        panic!("event")
+    };
+    assert_eq!(event.method, events::PLAYBACK_STATE);
+    assert_eq!(event.params["repeat"], "All");
+
+    let status = daemon.handle(request(2, methods::STATUS, json!({})));
+    let Message::Response(response) = &status[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.result.as_ref().unwrap()["repeat"],
+        serde_json::Value::from("All")
+    );
+
+    for (id, mode) in [
+        (3, json!("off")),
+        (4, json!("Shuffle")),
+        (5, json!(1)),
+        (7, json!(null)),
+    ] {
+        let messages = daemon.handle(request(id, methods::REPEAT_SET, json!({"mode": mode})));
+        let Message::Response(response) = &messages[0] else {
+            panic!("response")
+        };
+        assert_eq!(
+            response.error.as_ref().unwrap().code,
+            error_codes::INVALID_REQUEST
+        );
+    }
+    let missing = daemon.handle(request(6, methods::REPEAT_SET, json!({})));
+    let Message::Response(response) = &missing[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+    let status = daemon.handle(request(6, methods::STATUS, json!({})));
+    let Message::Response(response) = &status[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.result.as_ref().unwrap()["repeat"],
+        serde_json::Value::from("All")
+    );
+}
+
+#[test]
+fn queue_shuffle_with_scope_resolves_a_fixed_item_and_echoes_source() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(
+        1,
+        methods::QUEUE_SHUFFLE,
+        json!({"scope": {"kind": "albums"}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert!(response.error.is_none());
+    let result: talune_protocol::payloads::QueueShuffleResult =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(result.tracks, vec![3001, 3002]);
+    assert_eq!(result.index, 0);
+    let source = result.source.clone().expect("source");
+    assert_eq!(source.item_id.as_deref(), Some("2001"));
+
+    let messages = daemon.handle(request(2, methods::QUEUE_GET, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    let queued: talune_protocol::payloads::QueueSnapshot =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(queued.source, result.source);
+    assert_eq!(queued.tracks, result.tracks);
+
+    let messages = daemon.handle(request(
+        3,
+        methods::QUEUE_SHUFFLE,
+        json!({"scope": {"kind": "mixes"}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+}
+
+#[test]
+fn queue_shuffle_with_private_scope_needs_a_session() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(
+        1,
+        methods::QUEUE_SHUFFLE,
+        json!({"scope": {"kind": "playlists"}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::UNAUTHORIZED
+    );
+}
+
+#[test]
 fn status_reports_last_sequence_and_track() {
     let mut daemon = FakeDaemon::new();
     daemon.handle(request(1, methods::PLAY, json!({"tracks": [7]})));

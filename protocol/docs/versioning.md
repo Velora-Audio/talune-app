@@ -82,6 +82,15 @@ capability nova porque `playback` já cobre a fila. Servidor v1.10 aceita
 `queue.get` v1.9 sem `seed` e `shuffled` e devolve os dois campos opcionais
 quando a fila estiver embaralhada.
 
+Cliente v1.12 com servidor v1.13 ignora os campos novos (`repeat` em
+`playback.state`, metadados em `track.started`, `output`, `converted`,
+`fallback`) e nunca envia `repeat.set` nem `scope`; servidor v1.13 aceita
+request v1.12 sem os campos e, para `repeat` minúsculo no snapshot, o schema
+aceita as duas formas. Cliente v1.13 com servidor v1.12 só envia `repeat.set`
+e `scope` com `hello.protocol.minor >= 13`; abaixo disso mantém o ciclo de
+repeat local desabilitado e o sorteio local, porque o engine antigo responderia
+`unsupported_method` ou ignoraria o `scope` e embaralharia a fila atual.
+
 ## 5. Depreciação
 
 1. Marcar na spec.

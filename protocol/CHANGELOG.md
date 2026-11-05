@@ -11,6 +11,27 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ### Added
 
+- Protocolo v1.13 (`PROTOCOL_MINOR` = 13, crate 0.11.0), aditivo. Método
+  `repeat.set { mode }` com `mode` em `Off`, `All` ou `One`, resultado vazio e
+  eco em `status.repeat` e `playback.state.repeat?`; `mode` desconhecido
+  responde `invalid_request` sem alterar o estado. Resultado de `track` tipado
+  como `TrackDetail` (`id` mais `title?`, `artist?`, `album?`, `image_id?`,
+  `duration_ms?`, `images?`); o fixture 1.12 (`id` + `title`) continua válido
+  porque o schema aceita campo adicional. `track.started` ganha metadados
+  opcionais (`title?`, `artist?`, `album?`, `image_id?`, `duration_ms?`), sem
+  `images` no evento. `StatusSnapshot` e `track.started` ganham `output?` (só o
+  formato negociado), `converted?` e `fallback?` (`requested_mode`, `mode`,
+  `code`, sem `message`); os campos achatados de formato continuam sendo a
+  fonte decodificada. `queue.shuffle` ganha `scope?` (`kind` em `tracks`,
+  `favorites`, `albums`, `artists` ou `playlists`, com `seed?` do sorteio);
+  sem `scope` o método é o da v1.10/v1.11. `FakeDaemon` resolve um item fixo
+  por `kind` e devolve `source`. Docs atualizados em `docs/methods.md`,
+  `docs/route.md`, `docs/status.md` e `docs/versioning.md`. Spec na unificada
+  da barra do player (perguntas 2, 3 e 7 ao dono; regra do `previous` de 3 s e
+  efeitos no player ficam no core, fora deste repo).
+
+### Added
+
 - Payloads tipados para params de `play` (`PlayParams`), `seek` (`SeekParams`),
   `queue.set` (`QueueSetParams`), `volume.set` (`VolumeSetParams`),
   `quality.set` (`QualitySetParams`), `device.select` (`DeviceSelectParams`) e

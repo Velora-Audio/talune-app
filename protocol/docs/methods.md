@@ -12,22 +12,23 @@
 | Método | Params | Resultado |
 | --- | --- | --- |
 | `ping` | — | `pong` |
-| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4), `source`, `quality_tier`, `quality_label` e `volume_forced` opcionais (v1.11) |
+| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4), `source`, `quality_tier`, `quality_label` e `volume_forced` opcionais (v1.11), `repeat` maiúsculo (`Off`, `All`, `One`, v1.13), `output?`, `converted?` e `fallback?` (v1.13) |
 | `search` | `query`, `limit`, `scope`, `types`, `sort`, `reverse`, `filters` (v1.9) | `SearchResults` |
 | `suggest` | `query`, `limit` | sugestões |
-| `track` | `id` | metadados |
+| `track` | `id` | `TrackDetail` (v1.13: `id` mais `title?`, `artist?`, `album?`, `image_id?`, `duration_ms?`, `images?`) |
 | `lyrics` | `track_id` | texto e sincronizada |
 | `play` | `tracks`, `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11) | ok |
 | `pause`, `resume`, `stop` | — | ok |
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
 | `queue.get`, `queue.set` | fila; `source` opcional no `queue.set` (v1.11), ecoado no `queue.get` | fila |
-| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11) |
+| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); `scope?` com `kind` (`tracks`, `favorites`, `albums`, `artists`, `playlists`) e `seed?` (v1.13); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11; obrigatório com `scope`) |
 | `queue.unshuffle` | — | ordem original, índice 0, `seed: null`, `shuffled: false` (v1.10) e `source` (v1.11) |
 | `devices.list` | — | dispositivos |
 | `device.select` | `device` | ok |
 | `exclusive.set` | `enabled` | ok |
 | `volume.set` | `volume` de 0 a 1; `force` opcional (v1.11) | ok |
+| `repeat.set` | `mode` (`Off`, `All` ou `One`, v1.13) | ok; `playback.state` com `repeat` |
 | `quality.set` | `quality` (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`; `HI_RES` é alias, v1.12) | ok |
 | `cache.stats` | — | arquivos, bytes e idades |
 | `cache.prune` | — | removidos e bytes liberados |
@@ -121,6 +122,33 @@ engine e o estado vem de `queue.get`. Servidor v1.9 ou anterior responde
 `unsupported_method` nos dois métodos novos. Cliente v1.9 com servidor v1.10
 mantém o shuffle local até ler `hello.protocol.minor` 10.
 
+`repeat.set`, `TrackDetail`, metadados em `track.started`, `output` plano,
+`fallback` estruturado e `scope` em `queue.shuffle` entram na v1.13, definidos
+na spec unificada da barra do player (v1.13, `docs/specs/2026-11-05-v1-13-barra-player-unificada.md`).
+`repeat.set { mode }` aceita só `Off`, `All` ou `One`; idempotente, fila vazia
+aceita e ecoa; `mode` ausente, de outro tipo ou desconhecido responde
+`invalid_request` sem alterar o estado. O eco sai em `status.repeat` (que passa
+ao maiúsculo do fio: `Off`, `All`, `One`; o schema aceita os dois, sem quebra)
+e em `playback.state.repeat?`. O cliente nunca envia código desconhecido e
+desenha ícone neutro ao receber um. O resultado de `track` é `TrackDetail`:
+`id` igual ao 1.12 mais opcionais `title`, `artist`, `album`, `image_id`
+(opaco, nunca URL; vazio ou com `://` é descartado), `duration_ms` e `images`
+(molde `{id}`/`{size}`, sem query assinada). Engine 1.13 não reemite chave fora
+da tabela. `track.started` carrega os mesmos opcionais menos `images`, mais
+`output?`/`converted?`/`fallback?`. Os campos achatados de formato no snapshot
+e em `track.started` são a fonte decodificada; `output?` carrega só o formato
+negociado (quatro inteiros); `converted?` é ausente sem `output` ou sem formato
+conhecido, `false` quando fonte e saída são iguais, `true` quando algum difere;
+`fallback?` tem `requested_mode`, `mode` e `code`
+(`device_busy`, `format_unsupported`, `device_not_found`), sem `message`
+(a mensagem segue só no evento `output.fallback`). `bit_perfect` significa
+exclusivo mais formato negociado igual ao decodificado nos quatro campos;
+shared é sempre falso. `queue.shuffle` com `scope` resolve o item no engine,
+monta a fila e devolve `source` obrigatório; `kind` desconhecido responde
+`invalid_request`. Cliente só envia `repeat.set` e `scope` com
+`hello.protocol.minor >= 13`. Fora desta minor: favorito, letra normalizada,
+settings reais, mute e trava de volume explicada.
+
 `play`, `queue.set`, `queue.get`, `queue.shuffle`, `queue.unshuffle`,
 `playback.state` e `status` ganham `source` opcional na v1.11, definido em
 [specs/2026-11-02-playback-source-quality.md](specs/2026-11-02-playback-source-quality.md).
@@ -191,8 +219,8 @@ engine não implementar a leitura de sessão.
 
 | Evento | Quando |
 | --- | --- |
-| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8); `source` opcional (v1.11) |
-| `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1); `quality_tier` e `quality_label` opcionais (v1.11) |
+| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8); `source` opcional (v1.11); `repeat` opcional (v1.13, eco de `repeat.set`) |
+| `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1); `quality_tier` e `quality_label` opcionais (v1.11); metadados opcionais `title`, `artist`, `album`, `image_id`, `duration_ms` (v1.13, sem `images`); `output?`, `converted?` e `fallback?` (v1.13) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |
 | `queue.changed` | fila alterada |
@@ -216,8 +244,10 @@ opcional (v1.4).
 `position` é emitido enquanto o estado é `Playing` e não há `buffering`. O alvo
 é uma amostra por segundo, com no máximo quatro por segundo; o engine pode
 emitir menos sob carga. O evento também é emitido logo após `play`, `resume` e
-`seek`. Não é emitido em `Paused` ou `Stopped`. Cliente usa o último valor
-recebido e não depende de intervalo exato.
+`seek`. Não é emitido em `Paused` ou `Stopped`, nem com `buffering == true`
+(v1.13: congela o ponteiro em vez de interpolar sobre a espera; ao cair o
+buffering, sai um `position` mais o `playback.state`). Cliente usa o último
+valor recebido e não depende de intervalo exato.
 
 Rebuffer não tem evento próprio: o campo opcional `buffering` viaja no
 `playback.state` e no snapshot de `status` (v1.3). `true` indica espera por

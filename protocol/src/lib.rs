@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 12;
+pub const PROTOCOL_MINOR: u16 = 13;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -282,6 +282,7 @@ pub mod methods {
     pub const DEVICE_SELECT: &str = "device.select";
     pub const EXCLUSIVE_SET: &str = "exclusive.set";
     pub const VOLUME_SET: &str = "volume.set";
+    pub const REPEAT_SET: &str = "repeat.set";
     pub const QUALITY_SET: &str = "quality.set";
     pub const CACHE_STATS: &str = "cache.stats";
     pub const CACHE_PRUNE: &str = "cache.prune";
@@ -323,6 +324,7 @@ pub mod methods {
         DEVICE_SELECT,
         EXCLUSIVE_SET,
         VOLUME_SET,
+        REPEAT_SET,
         QUALITY_SET,
         CACHE_STATS,
         CACHE_PRUNE,
@@ -401,6 +403,16 @@ pub mod playback_states {
 pub mod output_modes {
     pub const EXCLUSIVE: &str = "exclusive";
     pub const SHARED: &str = "shared";
+}
+
+pub mod queue_scope_kinds {
+    pub const TRACKS: &str = "tracks";
+    pub const FAVORITES: &str = "favorites";
+    pub const ALBUMS: &str = "albums";
+    pub const ARTISTS: &str = "artists";
+    pub const PLAYLISTS: &str = "playlists";
+
+    pub const ALL: &[&str] = &[TRACKS, FAVORITES, ALBUMS, ARTISTS, PLAYLISTS];
 }
 
 pub mod queue_source_kinds {
@@ -1193,7 +1205,41 @@ pub mod payloads {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub duration_ms: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub repeat: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub source: Option<QueueSource>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct NegotiatedFormat {
+        pub sample_rate: u32,
+        pub channels: u16,
+        pub bits: u16,
+        pub valid_bits: u16,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct FallbackInfo {
+        pub requested_mode: String,
+        pub mode: String,
+        pub code: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct TrackDetail {
+        pub id: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub album: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub image_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub duration_ms: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub images: Option<ImageTemplate>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1213,6 +1259,22 @@ pub mod payloads {
         pub quality_tier: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub quality_label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub album: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub image_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub duration_ms: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub output: Option<NegotiatedFormat>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub converted: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub fallback: Option<FallbackInfo>,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1234,12 +1296,27 @@ pub mod payloads {
         pub index: usize,
     }
 
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QueueShuffleScope {
+        pub kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seed: Option<u32>,
+    }
+
+    impl QueueShuffleScope {
+        pub fn is_known_kind(&self) -> bool {
+            crate::queue_scope_kinds::ALL.contains(&self.kind.as_str())
+        }
+    }
+
     #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub struct QueueShuffleParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub seed: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub pivot: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub scope: Option<QueueShuffleScope>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1311,6 +1388,22 @@ pub mod payloads {
         pub volume: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub force: Option<bool>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct RepeatSetParams {
+        pub mode: String,
+    }
+
+    impl RepeatSetParams {
+        pub fn is_known_mode(&self) -> bool {
+            [
+                crate::repeat_modes::OFF,
+                crate::repeat_modes::ALL,
+                crate::repeat_modes::ONE,
+            ]
+            .contains(&self.mode.as_str())
+        }
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1406,6 +1499,12 @@ pub mod payloads {
         pub quality_label: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub volume_forced: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub output: Option<NegotiatedFormat>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub converted: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub fallback: Option<FallbackInfo>,
     }
 }
 

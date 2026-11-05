@@ -1,0 +1,6 @@
+{
+  "type": "response",
+  "id": 4,
+  "method": "repeat.set",
+  "result": {}
+}

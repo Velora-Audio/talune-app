@@ -1,0 +1,17 @@
+{
+  "type": "response",
+  "id": 2,
+  "method": "queue.get",
+  "result": {
+    "tracks": [3001, 3002],
+    "index": 0,
+    "seed": 42,
+    "shuffled": true,
+    "source": {
+      "kind": "album",
+      "title": "Álbum Um",
+      "item_type": "album",
+      "item_id": "2001"
+    }
+  }
+}

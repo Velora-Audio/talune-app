@@ -3,13 +3,14 @@ use serde_json::{json, Value};
 use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
-    LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality, QueueShuffleResult,
-    QueueSnapshot, QueueSource, QueueUnshuffleResult, StatusSnapshot, TrackStarted,
+    LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality, QueueShuffleParams,
+    QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult, RepeatSetParams,
+    StatusSnapshot, TrackStarted,
 };
 use crate::{
     auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
-    methods, playback_states, quality_tiers, repeat_modes, Event, Hello, Message, Peer,
-    ProtocolError, Request, Response,
+    methods, playback_states, quality_tiers, queue_scope_kinds, repeat_modes, Event, Hello,
+    Message, Peer, ProtocolError, Request, Response,
 };
 
 mod catalog;
@@ -63,6 +64,9 @@ impl FakeDaemon {
                 quality_tier: None,
                 quality_label: None,
                 volume_forced: None,
+                output: None,
+                converted: None,
+                fallback: None,
             },
             queue: Vec::new(),
             original: Vec::new(),
@@ -134,6 +138,7 @@ impl FakeDaemon {
                 }]),
             )],
             methods::DEVICE_SELECT | methods::EXCLUSIVE_SET => vec![ok(&method, id, json!({}))],
+            methods::REPEAT_SET => self.repeat_set(&method, id, request.params),
             methods::VOLUME_SET => {
                 let Some(volume) = request.params.get("volume").and_then(Value::as_f64) else {
                     return vec![invalid_params(&method, id)];
@@ -502,6 +507,14 @@ impl FakeDaemon {
             mode: self.status.mode.clone(),
             quality_tier: self.status.quality_tier.clone(),
             quality_label: self.status.quality_label.clone(),
+            title: None,
+            artist: None,
+            album: None,
+            image_id: None,
+            duration_ms: None,
+            output: self.status.output.clone(),
+            converted: self.status.converted,
+            fallback: self.status.fallback.clone(),
         };
         let event = self.event(events::TRACK_STARTED, to_value(&started));
         vec![response, event]
@@ -544,29 +557,43 @@ impl FakeDaemon {
     }
 
     fn queue_shuffle(&mut self, method: &str, id: u64, params: Value) -> Vec<Message> {
-        let seed = match params.get("seed") {
-            Some(value) => match value.as_u64().and_then(|value| u32::try_from(value).ok()) {
-                Some(seed) => seed,
-                None => {
-                    return vec![error(
-                        method,
-                        id,
-                        error_codes::INVALID_REQUEST,
-                        "seed inválido",
-                    )]
-                }
-            },
-            None => {
-                let seed = self.next_seed;
-                self.next_seed = self.next_seed.wrapping_add(1);
-                seed
+        let parsed: QueueShuffleParams = match serde_json::from_value(params) {
+            Ok(parsed) => parsed,
+            Err(_) => {
+                return vec![error(
+                    method,
+                    id,
+                    error_codes::INVALID_REQUEST,
+                    "params inválidos",
+                )];
             }
         };
-        let pivot = params
-            .get("pivot")
-            .and_then(Value::as_i64)
-            .or_else(|| self.queue.get(self.index).copied())
-            .or_else(|| self.queue.first().copied());
+        let Some(scope) = parsed.scope.clone() else {
+            return self.queue_shuffle_plain(method, id, parsed.seed, parsed.pivot);
+        };
+        if !scope.is_known_kind() {
+            return vec![error(
+                method,
+                id,
+                error_codes::INVALID_REQUEST,
+                "scope inválido",
+            )];
+        }
+        self.queue_shuffle_scoped(method, id, parsed.seed.or(scope.seed), &scope.kind)
+    }
+
+    fn queue_shuffle_plain(
+        &mut self,
+        method: &str,
+        id: u64,
+        seed: Option<u32>,
+        pivot: Option<i64>,
+    ) -> Vec<Message> {
+        let seed = seed.unwrap_or_else(|| {
+            let seed = self.next_seed;
+            self.next_seed = self.next_seed.wrapping_add(1);
+            seed
+        });
         if self.seed.is_none() {
             self.original = self.queue.clone();
         }
@@ -605,6 +632,52 @@ impl FakeDaemon {
         vec![ok(method, id, to_value(&result))]
     }
 
+    fn queue_shuffle_scoped(
+        &mut self,
+        method: &str,
+        id: u64,
+        seed: Option<u32>,
+        kind: &str,
+    ) -> Vec<Message> {
+        if kind == queue_scope_kinds::PLAYLISTS && !self.logged_in {
+            return vec![error(
+                method,
+                id,
+                error_codes::UNAUTHORIZED,
+                "sessão necessária",
+            )];
+        }
+        let Some((tracks, source)) = catalog::scoped_tracks(kind) else {
+            return vec![error(
+                method,
+                id,
+                error_codes::NOT_FOUND,
+                "item do escopo inexistente",
+            )];
+        };
+        let seed = seed.unwrap_or_else(|| {
+            let seed = self.next_seed;
+            self.next_seed = self.next_seed.wrapping_add(1);
+            seed
+        });
+        self.queue = tracks;
+        self.original = self.queue.clone();
+        self.index = 0;
+        self.seed = Some(seed);
+        self.source = Some(source.clone());
+        self.status.index = 0;
+        self.status.track_id = self.queue.first().copied();
+        self.status.source = self.source.clone();
+        let result = QueueShuffleResult {
+            tracks: self.queue.clone(),
+            index: 0,
+            seed,
+            shuffled: true,
+            source: Some(source),
+        };
+        vec![ok(method, id, to_value(&result))]
+    }
+
     fn queue_unshuffle(&mut self, method: &str, id: u64) -> Vec<Message> {
         self.queue = self.original.clone();
         self.index = 0;
@@ -621,6 +694,32 @@ impl FakeDaemon {
         vec![ok(method, id, to_value(&result))]
     }
 
+    fn repeat_set(&mut self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<RepeatSetParams>(params) else {
+            return vec![invalid_params(method, id)];
+        };
+        if !params.is_known_mode() {
+            return vec![error(
+                method,
+                id,
+                error_codes::INVALID_REQUEST,
+                "mode inválido",
+            )];
+        }
+        self.status.repeat = params.mode;
+        let response = ok(method, id, json!({}));
+        let state = PlaybackState {
+            status: self.status.status.clone(),
+            buffering: None,
+            position_ms: None,
+            duration_ms: None,
+            repeat: Some(self.status.repeat.clone()),
+            source: self.source.clone(),
+        };
+        let event = self.event(events::PLAYBACK_STATE, to_value(&state));
+        vec![response, event]
+    }
+
     fn transition(&mut self, method: &str, id: u64) -> Vec<Message> {
         let response = ok(method, id, json!({}));
         let state = PlaybackState {
@@ -628,6 +727,7 @@ impl FakeDaemon {
             buffering: None,
             position_ms: None,
             duration_ms: None,
+            repeat: None,
             source: self.source.clone(),
         };
         let event = self.event(events::PLAYBACK_STATE, to_value(&state));

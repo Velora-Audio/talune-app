@@ -83,6 +83,7 @@
         "device.select",
         "exclusive.set",
         "volume.set",
+        "repeat.set",
         "quality.set",
         "cache.stats",
         "cache.prune",
@@ -439,6 +440,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "repeat.set"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/repeatSetParams"
               }
             }
           }
@@ -1019,6 +1036,26 @@
             "properties": {
               "method": {
                 "const": "previous"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "repeat.set"
               }
             }
           },
@@ -1954,6 +1991,142 @@
         },
         "pivot": {
           "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/$defs/queueShuffleScope"
+        }
+      },
+      "additionalProperties": true
+    },
+    "queueShuffleScope": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tracks",
+            "favorites",
+            "albums",
+            "artists",
+            "playlists"
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "additionalProperties": true
+    },
+    "repeatSetParams": {
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "Off",
+            "All",
+            "One"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "negotiatedFormat": {
+      "type": "object",
+      "required": [
+        "sample_rate",
+        "channels",
+        "bits",
+        "valid_bits"
+      ],
+      "properties": {
+        "sample_rate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_bits": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "fallbackInfo": {
+      "type": "object",
+      "required": [
+        "requested_mode",
+        "mode",
+        "code"
+      ],
+      "properties": {
+        "requested_mode": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "trackDetail": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "album": {
+          "type": "string"
+        },
+        "image_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "not": {
+            "pattern": "://"
+          }
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "images": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/imageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -2281,6 +2454,15 @@
         "repeat": {
           "type": "string"
         },
+        "output": {
+          "$ref": "#/$defs/negotiatedFormat"
+        },
+        "converted": {
+          "type": "boolean"
+        },
+        "fallback": {
+          "$ref": "#/$defs/fallbackInfo"
+        },
         "volume": {
           "type": "number"
         },
@@ -2566,8 +2748,15 @@
       }
     },
     "trackResult": {
-      "type": "object",
-      "additionalProperties": true
+      "anyOf": [
+        {
+          "$ref": "#/$defs/trackDetail"
+        },
+        {
+          "type": "object",
+          "additionalProperties": true
+        }
+      ]
     },
     "lyricsResult": {
       "type": "object",
@@ -2790,6 +2979,37 @@
             },
             "quality_label": {
               "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "artist": {
+              "type": "string"
+            },
+            "album": {
+              "type": "string"
+            },
+            "image_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "not": {
+                "pattern": "://"
+              }
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "output": {
+              "$ref": "#/$defs/negotiatedFormat"
+            },
+            "converted": {
+              "type": "boolean"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallbackInfo"
             }
           },
           "additionalProperties": true
@@ -2909,6 +3129,9 @@
         },
         "source": {
           "$ref": "#/$defs/queueSource"
+        },
+        "repeat": {
+          "type": "string"
         }
       },
       "additionalProperties": true

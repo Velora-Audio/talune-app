@@ -1,0 +1,17 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "track",
+  "result": {
+    "id": 1,
+    "title": "Faixa",
+    "artist": "Artista",
+    "album": "Álbum",
+    "image_id": "aa-bb-cc",
+    "duration_ms": 215000,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [80, 160, 320, 640]
+    }
+  }
+}

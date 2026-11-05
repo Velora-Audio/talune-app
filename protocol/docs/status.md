@@ -4,6 +4,15 @@ Data: 2026-11-04.
 
 ## Feito
 
+- Protocolo v1.13 (`PROTOCOL_MINOR` = 13, crate 0.11.0), aditivo. Entra
+  `repeat.set { mode }` (`Off`, `All`, `One`), com eco em `status.repeat` e
+  `playback.state.repeat?`. O resultado de `track` vira `TrackDetail` tipado;
+  `track.started` ganha metadados opcionais (`title`, `artist`, `album`,
+  `image_id`, `duration_ms`). `status` e `track.started` ganham `output?`
+  (formato negociado), `converted?` e `fallback?` sem `message`. `queue.shuffle`
+  ganha `scope?` (`tracks`, `favorites`, `albums`, `artists`, `playlists`), com
+  `source` obrigatório na resposta. 40 métodos e 12 eventos. Spec na
+  unificada da barra do player (`docs/specs/2026-11-05-v1-13-barra-player-unificada.md`).
 - Tipos de params para `play`, `seek`, `queue.set`, `volume.set`,
   `quality.set`, `device.select` e `exclusive.set` em `payloads`, provados por
   round-trip de fixture; `event.seq` especificado como contínuo quando o
@@ -88,9 +97,10 @@ Data: 2026-11-04.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 68 definições no schema; 130 fixtures.
-- Testes: 17 unitários + 85 de contrato + 4 de cobertura; 31 de fake com
-  `--features fake`. Total 106 sem feature e 137 com feature.
+- 73 definições no schema; 162 fixtures.
+- Testes: 17 unitários + 101 de contrato + 4 de cobertura; 35 de fake com
+  `--features fake`, 19 de round-trip de params e 5 de schema. Total 146 sem
+  feature e 181 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
   em 2026-10-31; a tag `v1.4.0` não foi criada e não será retroativa (ADR 0003
@@ -121,10 +131,10 @@ Data: 2026-11-04.
 
 ## Pendências
 
-- Planejado (sem implementação): `queue.shuffle` com escopo, em que o despacho
-  sorteia o álbum, artista ou playlist, monta a fila e devolve `source`
-  (v1.12 aditiva). Spec em
-  [specs/2026-11-02-queue-shuffle-scope.md](specs/2026-11-02-queue-shuffle-scope.md).
+- As perguntas abertas da v1.13 seguem com o dono (seção 8 da spec unificada da barra do player):
+  `next` manual em `One`, regra do `previous` de 3 s (efeito no core, fora
+  deste repo), aperto do `track`, `bit_perfect` sem volume/tier, igualdade no
+  CoreAudio, repeat sem persistência, escopo nesta minor e tag após os aceites.
 - Paginação de `search` e fonte estável para `filters.genre`; o v1.9 não tem
   `offset`/cursor e o gênero é reservado.
 - Implementar no despacho e no root os métodos aditivos restantes e

@@ -15,7 +15,7 @@
     "device": null,
     "bit_perfect": false,
     "autoplay": true,
-    "repeat": "off",
+    "repeat": "Off",
     "volume": 0.8,
     "error": null,
     "finished": [],
