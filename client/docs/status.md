@@ -113,6 +113,44 @@ comandos Cargo: `tauri::generate_context!` embute `dist/` e falha sem ele.
 O `cargo build --release` da árvore limpa levou 4m59s; as execuções seguintes
 foram incrementais e reaproveitaram o cache.
 
+## Task 3 — shell Tauri com pipe real (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-shell-real`, sem push, sem merge, sem tag.
+
+- `src-tauri/src/engine.rs`: conexão por comando ao pipe do `taluned-win`
+  (hello, request id 1, timeout de 5 s no hello e 10 s no request), erro
+  tipado `EngineError` (`engine_unavailable`, `engine_timeout`,
+  `engine_protocol`, mais `code`/`message`/`retryable` do wire) e mapeamento
+  de `status`, `search`, `library.query` e `auth.status` para os DTOs.
+- `src-tauri/src/commands/mod.rs`: os 8 comandos pedem o pipe;
+  `queue_play` aceita `trackId` opcional (`play` com ele, `resume` sem ele) e
+  `queue_play`/`queue_pause`/`queue_next` reemitem `talune://queue-status`
+  com o `status` do pipe. Fake só com `TALUNE_FAKE=1`.
+- `src-tauri/Cargo.toml`: `serde_json`, `tokio`, `talune-protocol` e
+  `talune-engine-pipe` (só Windows) por caminho. Mesma dívida do `engine/`:
+  quebra se a wire mudar sem bump; fora do Windows o pipe responde
+  `engine_unavailable`.
+- `src/lib/ipc/commands.ts` + `types.ts`: wrappers dos 8 comandos e
+  `onQueueStatus` para o evento do pipe.
+- Teste live `#[ignore]`: silencia o volume, toca 14234195 em LOSSLESS,
+  lê `status` sem erro, para e restaura o volume.
+- Play 14234195 pelo pipe real resolveu sem erro; `status` com `position_ms`
+  presente. Prova audível é do dono.
+
+```text
+cargo fmt --all --check                ok, sem saída
+cargo clippy --all-targets -- -D warnings  ok
+cargo test                             ok, 9 passed, 1 ignored (live)
+cargo test --lib -- --ignored live_engine  ok, 1 passed
+cargo check                            ok
+```
+
+Executado em Windows, toolchain `stable-x86_64-pc-windows-gnu` (rustc 1.99.1),
+`CARGO_TARGET_DIR=C:\tleng`, via `rustup.exe run` com `RUSTC`/`RUSTDOC`
+apontando para o binário real (receita da Task 2: o `rustc` do PATH resolve
+para shim e um `cargo test` sem `RUSTC` explícito compilou `urlpattern` com o
+toolchain 1.87.0 contra rmeta de outro compilador, erro E0514).
+
 ## Condições de ambiente do gate
 
 1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos

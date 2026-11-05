@@ -7,6 +7,12 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- `src-tauri/src/engine.rs`: comandos Tauri sobre o named pipe real do
+  `taluned-win`, com timeout, erro tipado e mapeamento para DTOs sem segredo.
+  Fake em memória só com `TALUNE_FAKE=1`.
+- `src/lib/ipc`: wrappers tipados dos oito comandos e `onQueueStatus` para
+  `talune://queue-status` emitido pelo pipe.
+
 - `engine/taluned-win`: composition root do Windows em crate separada do shell,
   sem `tauri-build`. Liga `talune-engine-dispatch`, `talune-audio-sidecar` e
   `talune-audio-secret`: lock por primeira instância do pipe, loop de aceitação

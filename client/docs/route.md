@@ -19,7 +19,7 @@ de rota.
 | Roteamento por hash | `src/lib/router/routes.ts` | sete rotas, tabela tipada |
 | Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
 | Tokens do design | `src/styles/`, `scripts/sync-tokens.mjs` | cópia sincronizada com lock SHA-256 |
-| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist` |
+| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 8 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
@@ -29,11 +29,11 @@ de rota.
 
 Não afirmar que existe:
 
-- conexão do shell/UI com o engine: `src-tauri` continua só com `client_info`;
-  o `taluned-win` serve o pipe com `Player` real e sessão do cofre, mas nenhum
-  comando Tauri o consome;
-- catálogo, busca e biblioteca (auth de sessão e playback com `TidalResolver`
-  já vivem no `taluned-win`);
+- o shell consome o pipe: `client_info` é local e os outros sete comandos pedem
+  ao `taluned-win` com timeout e erro tipado; o fake fica atrás de `TALUNE_FAKE=1`;
+- catálogo, busca e biblioteca nas telas: o shell já pede `search`,
+  `library.query`, `auth.status`, `status`, `play`/`resume`, `pause` e `next`
+  ao `taluned-win`, mas as sete telas continuam placeholders;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
 - empacotamento, assinatura, updater e deep link.
@@ -41,12 +41,10 @@ Não afirmar que existe:
 ## 4. Próximos passos
 
 1. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
-   settings, nessa ordem.
-2. Ligar `src/lib/ipc/commands.ts` ao primeiro comando real do shell quando o
-   `talune-engine-pipe` estiver disponível no cliente.
-3. Resolver o bloqueio de toolchain MSVC (S1) antes do primeiro empacotamento.
-4. Copiar o pack `modern-css` quando existir na raiz e atualizar o `skills-lock.json`.
-5. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
+   settings, nessa ordem, usando os wrappers de `src/lib/ipc/commands.ts`.
+2. Resolver o bloqueio de toolchain MSVC (S1) antes do primeiro empacotamento.
+3. Copiar o pack `modern-css` quando existir na raiz e atualizar o `skills-lock.json`.
+4. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
    quando as fontes existirem.
 
 ## 5. Comandos
