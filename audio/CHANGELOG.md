@@ -15,6 +15,9 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 - Porta local `DomainHandler` no servidor de sessão com `NullHandler` padrão.
 - Negociação exclusiva com container alterno de 24 bits e sonda
   `probe_exclusive_formats` dos layouts aceitos em modo exclusivo.
+- Tradução de container 24/24 para 32/24 no `write` exclusivo, com `format()`
+  reportando o layout decodificado e par não conversível recusado com
+  `FormatUnsupported`.
 
 ## [0.1.0] - 2026-11-04
 
