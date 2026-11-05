@@ -90,15 +90,14 @@ runner macOS: `cd apple` + `cargo fmt --all --check`, `cargo build --release`,
 
 ## Bloqueios
 
-- **Daemon**: não existe binário `taluned-win` neste repo nem no
-  `talune-client` ainda. O composition root, que mora no `talune-client`, vai
-  criar o pipe, aceitar a conexão, chamar `session::serve` e injetar o despacho
-  de domínio.
-- **Domínio no pipe**: o servidor de sessão responde `unsupported_method` para
-  métodos fora de `ping` e `session.*`. É comportamento deliberado: o servidor
-  não interpreta domínio e o cliente depende dessa degradação. `status`,
-  `queue.get` e os demais métodos ficam a cargo do composition root, sobre
-  `talune-engine-dispatch`, fora deste repo.
+- **Daemon**: o binário `taluned-win` vive no `talune-client/engine` (package
+  próprio, sem `tauri-build`). Este repo expõe `serve()` e a porta
+  `DomainHandler`; quem cria o pipe, aceita a conexão e injeta o despacho é o
+  composition root no cliente.
+- **Domínio no pipe**: sem handler plugado, o servidor responde
+  `unsupported_method` fora de `ping` e `session.*` (`NullHandler`). Com o
+  handler do root, os métodos vão ao dispatch. O servidor continua sem
+  interpretar domínio.
 - **Adapter**: `talune-player::Output` ainda não envolve
   `talune-audio-interface`; sem ele, o player não usa esta saída.
 - **Apple**: CoreAudio não foi compilado em macOS após a migração de imports.
