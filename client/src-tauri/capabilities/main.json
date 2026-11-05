@@ -3,5 +3,14 @@
   "identifier": "main",
   "description": "Janela principal",
   "windows": ["main"],
-  "permissions": ["allow-client-info"]
+  "permissions": [
+    "allow-client-info",
+    "allow-auth-status",
+    "allow-catalog-search",
+    "allow-library-list",
+    "allow-queue-status",
+    "allow-queue-play",
+    "allow-queue-pause",
+    "allow-queue-next"
+  ]
 }
