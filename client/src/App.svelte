@@ -9,6 +9,22 @@
   });
 </script>
 
-<main id="main">
-  <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
-</main>
+<div class="shell">
+  <header class="shell-header">
+    <a class="shell-brand" href="#/">Talune</a>
+    <nav class="shell-nav" aria-label="Principal">
+      <a href="#/">Início</a>
+      <a href="#/auth">Login</a>
+      <a href="#/search">Buscar</a>
+      <a href="#/library">Biblioteca</a>
+      <a href="#/queue">Fila</a>
+      <a href="#/settings">Ajustes</a>
+    </nav>
+  </header>
+  <main id="main">
+    <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
+  </main>
+  <footer class="shell-footer">
+    <p>Base mínima do shell Talune.</p>
+  </footer>
+</div>
