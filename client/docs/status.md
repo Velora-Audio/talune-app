@@ -24,6 +24,52 @@ Data: 2026-11-04. Fase: 3 (shell) — scaffold criado e gate executado.
 Executado em Windows, toolchain `stable-x86_64-pc-windows-gnu` (rustc 1.99.1).
 
 ```text
+cargo fmt --check                              ok, sem saída
+cargo clippy --all-targets -- -D warnings      ok
+cargo test                                     ok, 4 tests (tests/root.rs)
+cargo build --release                          ok, C:\tleng\release\taluned-win.exe
+```
+
+`cargo fmt --all` não é usado no `engine/`: o flag formata também as
+dependências por caminho (`talune-core`, `talune-audio`, `talune-protocol`) e
+o gate passaria a exigir árvore limpa de outro repo. O gate usa `cargo fmt`
+sem `--all`, que cobre só o crate.
+
+## Task 1 — composition root Windows (2026-11-04)
+
+Branch `feat/TAURI-SVELTE-sidecar-root`, sem push, sem merge, sem tag.
+
+- Crate `engine/taluned-win`, binário `taluned-win.exe`, target separado do
+  shell: `src-tauri` não foi tocado e não há `tauri-build` no grafo do root.
+- Liga `Dispatcher` ao `serve()` pela porta `DomainHandler` (`DispatchPort`) e
+  o snapshot pela porta `SnapshotSource` (`EngineSnapshot`); o cofre abre em
+  thread dedicada e o handle é guardado pelo tempo de vida do processo.
+- Lock por primeira instância do pipe (`create_pipe` com `first = true`),
+  loop de aceitação com reposição da instância e encerramento limpo por
+  `ctrl_c` com `shutdown` nas sessões ativas.
+- Adapters porta a porta, sem regra: `WasapiPort` traduz `Output`/`OutputFactory`
+  do player para WASAPI e `DispatchPort` converte `ProtocolError` em
+  `DomainError` por campo. Nenhum `match` em nome de método, nenhuma validação
+  de parâmetro de domínio.
+
+Dívida, caminho relativo:
+
+- `engine/src/root.rs`: `ClosedResolver` recusa toda faixa; some quando auth
+  entrar e o `TidalResolver` for injetado.
+- `engine/src/root.rs`: `DispatchPort::handle` usa `block_in_place` porque a
+  porta do áudio é síncrona e o dispatch é assíncrono; exige runtime
+  multi-thread (o binário usa `#[tokio::main]` padrão, os testes usam
+  `flavor = "multi_thread"`).
+- Empacotamento via `externalBin` no `tauri.conf.json` não foi feito; o exe
+  prova o disco, não o bundle.
+- Bombeamento de evento (`PlayerEvent` para `engine://`) não foi feito; exige
+  decidir o dono da tradução (Q3 do plano de dispatch).
+- `src-tauri` não consome o pipe: nenhum comando Tauri novo, nenhuma capability
+  nova.
+
+Executado em Windows, toolchain `stable-x86_64-pc-windows-gnu` (rustc 1.99.1).
+
+```text
 npm ci                                     ok, 68 pacotes, 2 low severity
 npm run check                              ok, 0 errors and 0 warnings
 npm run test                               ok, 3 files, 14 tests

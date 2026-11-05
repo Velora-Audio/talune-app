@@ -5,6 +5,14 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Added
+
+- `engine/taluned-win`: composition root do Windows em crate separada do shell,
+  sem `tauri-build`. Liga `talune-engine-dispatch`, `talune-audio-sidecar` e
+  `talune-audio-secret`: lock por primeira instância do pipe, loop de aceitação
+  e encerramento limpo. Empacotamento via `externalBin` fica para frente
+  própria.
+
 ## [0.1.0] - 2026-11-04
 
 ### Added

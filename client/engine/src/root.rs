@@ -1,0 +1,282 @@
+use std::sync::Arc;
+
+use anyhow::Context;
+use serde_json::Value;
+use talune_audio_interface::{
+    DeviceInfo as AudioDevice, FallbackReason, Output as AudioOutput, OutputError as AudioError,
+    OutputFactory as AudioFactory, OutputMode as AudioMode, PcmFormat,
+};
+use talune_audio_secret::SecretVault;
+use talune_audio_sidecar::{
+    channel, create_pipe, current_user_sid, pipe_name_for_sid, serve, DomainError, DomainHandler,
+    ServerOptions, SessionHandle, Snapshot, SnapshotError, SnapshotSource, WasapiFactory,
+};
+use talune_engine_dispatch::Dispatcher;
+use talune_player::{
+    AudioFormat, Fallback as PlayerFallback, LoadFuture, Output as PlayerOutput,
+    OutputError as PlayerError, OutputFactory as PlayerFactory, OutputMode as PlayerMode, Player,
+    Resolver,
+};
+use talune_protocol::{error_codes, payloads::DeviceInfo as ProtocolDevice};
+use tokio::task::JoinHandle;
+
+pub struct EngineSnapshot {
+    dispatcher: Arc<Dispatcher>,
+}
+
+impl EngineSnapshot {
+    pub fn new(dispatcher: Arc<Dispatcher>) -> Self {
+        Self { dispatcher }
+    }
+}
+
+impl SnapshotSource for EngineSnapshot {
+    fn snapshot(&self) -> Result<Snapshot, SnapshotError> {
+        let view = self.dispatcher.snapshot();
+        Ok(Snapshot::new(view.status, view.queue))
+    }
+}
+
+pub struct DispatchPort {
+    dispatcher: Arc<Dispatcher>,
+}
+
+impl DispatchPort {
+    pub fn new(dispatcher: Arc<Dispatcher>) -> Self {
+        Self { dispatcher }
+    }
+}
+
+impl DomainHandler for DispatchPort {
+    fn handle(&mut self, method: &str, params: &Value) -> Result<Value, DomainError> {
+        let dispatcher = self.dispatcher.clone();
+        let method = method.to_owned();
+        let params = params.clone();
+        tokio::task::block_in_place(move || {
+            tokio::runtime::Handle::current().block_on(dispatcher.dispatch(&method, &params))
+        })
+        .map_err(|error| DomainError::new(error.code, error.message))
+    }
+}
+
+pub fn server_options(dispatcher: &Dispatcher) -> ServerOptions {
+    let mut options = ServerOptions::default();
+    for capability in dispatcher.capabilities() {
+        if !options
+            .capabilities
+            .iter()
+            .any(|known| known == &capability)
+        {
+            options.capabilities.push(capability);
+        }
+    }
+    options
+}
+
+struct ClosedResolver;
+
+impl Resolver for ClosedResolver {
+    fn load(&self, _track: i64, _quality: &str) -> LoadFuture {
+        Box::pin(async { Err(anyhow::anyhow!("resolver indisponível")) })
+    }
+}
+
+struct WasapiPort {
+    factory: WasapiFactory,
+}
+
+struct WasapiOutputPort {
+    output: Box<dyn AudioOutput>,
+}
+
+fn to_pcm(format: AudioFormat) -> PcmFormat {
+    PcmFormat {
+        sample_rate: format.sample_rate,
+        channels: format.channels,
+        bits: format.bits,
+        valid_bits: format.valid_bits,
+    }
+}
+
+fn to_audio_format(format: PcmFormat) -> AudioFormat {
+    AudioFormat {
+        sample_rate: format.sample_rate,
+        channels: format.channels,
+        bits: format.bits,
+        valid_bits: format.valid_bits,
+    }
+}
+
+fn to_audio_mode(mode: PlayerMode) -> AudioMode {
+    match mode {
+        PlayerMode::Exclusive => AudioMode::Exclusive,
+        PlayerMode::Shared => AudioMode::Shared,
+    }
+}
+
+fn to_player_mode(mode: AudioMode) -> PlayerMode {
+    match mode {
+        AudioMode::Exclusive => PlayerMode::Exclusive,
+        AudioMode::Shared => PlayerMode::Shared,
+    }
+}
+
+fn to_player_error(error: AudioError) -> PlayerError {
+    match error {
+        AudioError::Disconnected(message) => PlayerError::Disconnected(message),
+        AudioError::Busy(message) => PlayerError::Busy(message),
+        AudioError::NotFound(message) => PlayerError::NotFound(message),
+        AudioError::FormatUnsupported(message) => PlayerError::FormatUnsupported(message),
+        AudioError::Other(message) => PlayerError::Other(message),
+    }
+}
+
+fn to_player_fallback_code(reason: FallbackReason) -> &'static str {
+    match reason {
+        FallbackReason::DeviceNotFound => error_codes::DEVICE_NOT_FOUND,
+        FallbackReason::DeviceBusy => error_codes::DEVICE_BUSY,
+        FallbackReason::FormatUnsupported => error_codes::FORMAT_UNSUPPORTED,
+    }
+}
+
+fn to_protocol_device(device: AudioDevice) -> ProtocolDevice {
+    ProtocolDevice {
+        id: device.id,
+        name: device.name,
+        is_default: device.is_default,
+    }
+}
+
+impl PlayerFactory for WasapiPort {
+    fn open(
+        &mut self,
+        format: AudioFormat,
+        device: Option<&str>,
+        mode: PlayerMode,
+    ) -> Result<Box<dyn PlayerOutput>, PlayerError> {
+        let output = self
+            .factory
+            .open(to_pcm(format), device, to_audio_mode(mode))
+            .map_err(to_player_error)?;
+        Ok(Box::new(WasapiOutputPort { output }))
+    }
+
+    fn devices(&self) -> Result<Vec<ProtocolDevice>, PlayerError> {
+        self.factory
+            .devices()
+            .map(|devices| devices.into_iter().map(to_protocol_device).collect())
+            .map_err(to_player_error)
+    }
+}
+
+impl PlayerOutput for WasapiOutputPort {
+    fn format(&self) -> AudioFormat {
+        to_audio_format(self.output.format())
+    }
+
+    fn mode(&self) -> PlayerMode {
+        to_player_mode(self.output.mode())
+    }
+
+    fn bit_perfect(&self) -> bool {
+        self.output.bit_perfect()
+    }
+
+    fn device_id(&self) -> Option<String> {
+        self.output.device_id()
+    }
+
+    fn device_name(&self) -> Option<String> {
+        self.output.device_name()
+    }
+
+    fn fallback(&self) -> Option<PlayerFallback> {
+        self.output.fallback().map(|fallback| PlayerFallback {
+            code: to_player_fallback_code(fallback.reason),
+            message: fallback.message,
+        })
+    }
+
+    fn write(&mut self, pcm: &[u8]) -> Result<usize, PlayerError> {
+        self.output.write(pcm).map_err(to_player_error)
+    }
+
+    fn flush(&mut self) -> Result<(), PlayerError> {
+        self.output.flush().map_err(to_player_error)
+    }
+
+    fn played_frames(&self) -> u64 {
+        self.output.played_frames()
+    }
+
+    fn pause(&mut self) -> Result<(), PlayerError> {
+        self.output.pause().map_err(to_player_error)
+    }
+
+    fn resume(&mut self) -> Result<(), PlayerError> {
+        self.output.resume().map_err(to_player_error)
+    }
+
+    fn drain(&mut self) {
+        self.output.drain();
+    }
+}
+
+struct ActiveSession {
+    handle: SessionHandle,
+    task: JoinHandle<std::io::Result<()>>,
+}
+
+pub async fn run() -> anyhow::Result<()> {
+    let _vault = SecretVault::open().map_err(|_| anyhow::anyhow!("secret store unavailable"))?;
+    let player = Arc::new(
+        Player::new(
+            Box::new(WasapiPort {
+                factory: WasapiFactory,
+            }),
+            Arc::new(ClosedResolver),
+            tokio::runtime::Handle::current(),
+        )
+        .context("iniciar player")?,
+    );
+    let dispatcher = Arc::new(Dispatcher::new(player));
+    let options = server_options(&dispatcher);
+    let sid = current_user_sid().context("descobrir SID do usuário")?;
+    let name = pipe_name_for_sid(&sid);
+    let mut server = create_pipe(&name, &sid, true).context("abrir named pipe")?;
+    eprintln!("taluned-win ouvindo em {name}");
+    let mut sessions: Vec<ActiveSession> = Vec::new();
+    loop {
+        tokio::select! {
+            connected = server.connect() => {
+                connected.context("conectar pipe")?;
+                let next = create_pipe(&name, &sid, false).context("criar named pipe")?;
+                let active = std::mem::replace(&mut server, next);
+                sessions.retain(|session| !session.handle.is_closed());
+                sessions.push(spawn_session(active, dispatcher.clone(), options.clone()));
+            }
+            _ = tokio::signal::ctrl_c() => {
+                break;
+            }
+        }
+    }
+    for session in &sessions {
+        session.handle.shutdown("server_stopping", true);
+    }
+    for session in sessions {
+        let _ = session.task.await;
+    }
+    Ok(())
+}
+
+fn spawn_session(
+    pipe: tokio::net::windows::named_pipe::NamedPipeServer,
+    dispatcher: Arc<Dispatcher>,
+    options: ServerOptions,
+) -> ActiveSession {
+    let (handle, commands) = channel();
+    let source = EngineSnapshot::new(dispatcher.clone());
+    let port = DispatchPort::new(dispatcher);
+    let task = tokio::spawn(serve(pipe, source, port, commands, options));
+    ActiveSession { handle, task }
+}
