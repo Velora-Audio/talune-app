@@ -7,6 +7,11 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- `src/lib/tocador/`: máquinas puras da barra (`maquinaSeek`, `geometriaSeek`,
+  `maquinaVolume` com `nivelPorRoda`/`nivelPorTecla`, `ponteiro` com relógio
+  monotônico, `tempo` com `m:ss`/`h:mm:ss`) mais `index.ts`, com 29 testes
+  Vitest em ambiente `node` (28 casos da spec mais reexporto de
+  `formatarTempoMs`). Sem componente, sem CSS, sem comando Rust.
 - `src/components/Sidebar.svelte` e `Icone.svelte`: trilho lateral com marca,
   ícones, Coleção em accordion (só logada), rodapé com Entrar (só deslogada) e
   Ajustes. `stylelint.config.js` e `npm run lint:css` para o CSS global.

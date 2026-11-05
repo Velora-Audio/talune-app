@@ -238,6 +238,32 @@ npm run lint:css  ok
 npm run build     ok
 ```
 
+## Fatia 1 — máquinas puras da barra (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-barra-maquinas`, a partir de
+`feat/TAURI-SVELTE-trilho-identico`. Spec em
+`docs/specs/2026-11-05-barra-do-player.md` (não versionada nesta fatia: spec
+ainda em revisão).
+
+- `src/lib/tocador/`: `maquinaSeek.ts`, `geometriaSeek.ts`, `maquinaVolume.ts`,
+  `ponteiro.ts`, `tempo.ts`, `index.ts`. Módulos puros, relógio por `agoraMs`,
+  sem DOM, sem Tauri. Constantes da spec exportadas (`PASSO_SEEK`,
+  `ECO_FRACAO`, `ACOMODACAO_MS`, `TEMPO_SEEK_MS`, `INTERVALO_ENVIO_SEEK_MS`,
+  `INTERVALO_ENVIO_VOLUME_MS`, passos de volume).
+- `formatarTempoMs` mora em `tempo.ts`; `geometriaSeek.ts` reexporta.
+- Divergências da spec registradas no commit: `nivelSobTrava` recebe
+  `(nivel, travado)`; `fracaoDeX` aceita `polegarPx` opcional (medido no DOM,
+  sem literal); `PASSO_VOLUME_PAGINA = 0.1` novo; `selecionarExibicaoMs`
+  limita a `[0, duracao]` com duração conhecida; corte de ícone baixo/alto em
+  0.5.
+
+```text
+npm run check     ok, 0 errors
+npm run test      ok, 44 tests (29 novos do tocador)
+npm run lint:css  ok
+npm run build     ok
+```
+
 ## Condições de ambiente do gate
 
 1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos
