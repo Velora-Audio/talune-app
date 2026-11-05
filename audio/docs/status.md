@@ -21,6 +21,23 @@ fica no `talune-client`.
 - `talune-audio-sidecar` com queda do exclusivo para o shared com fallback
   declarado (`DeviceBusy` ou `FormatUnsupported`) quando o dispositivo recusa
   o exclusivo; falha dura (`NotFound`, `Disconnected`) continua como erro.
+- `talune-audio-sidecar` com o exclusivo abrindo por polling antes de evento.
+  A crate `wasapi` 0.26.0 documenta, em `src/api.rs:1219-1220`, que o driver
+  USB de áudio padrão do Windows engasga em exclusivo com evento, e em
+  `src/api.rs:1228` que o polling exclusivo não tem esse defeito. Medido no
+  dispositivo padrão desta máquina, a 48 kHz e container 32/24: evento entrega
+  buffer de 960 frames (20 ms) e polling entrega 4096 frames (85 ms) no mesmo
+  período de 200.000 hns.
+- `talune-audio-sidecar` com prefill do buffer do dispositivo antes do `Start`
+  no exclusivo. Antes, com blocos de 512 frames, o `Start` saía com 512 de
+  4096 frames na fila e a fila nunca se recuperava: a margem real era de
+  10,6 ms, não de 85 ms. Agora o `Start` sai com o buffer cheio e a margem
+  medida é de 4032 frames. O shared segue partindo na primeira entrega.
+- `talune-audio-sidecar` com dreno sem `GetCurrentPadding` quando ele não é
+  legível. Em exclusivo com evento o padding devolve sempre o buffer inteiro
+  (medido: 960 com a fila esgotada e buffer de 960), então o laço antigo nunca
+  saía e o `drain()` gastava os 2 s de `DRAIN_TIMEOUT` com o dispositivo
+  relendo o último período. Medido depois da mudança: 86 ms.
 - `talune-audio-sidecar::session` com negociação de capacidades por família e
   versão, `Hello` do servidor, `session.open`, `session.subscribe`,
   `session.resync`, `session.close`, `session.shutdown` e `ping`; snapshot
@@ -35,7 +52,7 @@ fica no `talune-client`.
   DPAPI para o root consumir igual nos dois alvos. Código e 5 testes só
   compilam em macOS (`security-framework`); neste Windows o crate compila vazio
   e o gate Apple desta crate está pendente de runner macOS.
-- 67 testes executados: 60 no workspace Windows (3 ignorados, as sondas de
+- 74 testes executados: 67 no workspace Windows (4 ignorados, as sondas de
   hardware) e 7 no workspace Apple (os 7 do Apple rodam em Windows porque
   cobrem só `format.rs`). Os 6 de `coreaudio.rs` exigem macOS e não entram
   nessa contagem.
@@ -61,7 +78,7 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 cargo fmt --all --check                    ok
 cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
-cargo test                                 ok, 67 testes (3 ignorados, as sondas)
+cargo test                                 ok, 67 testes (4 ignorados, as sondas)
 cargo check --target aarch64-apple-darwin  ok
 cargo check --target aarch64-apple-ios     ok
 cargo check --target aarch64-linux-android ok
