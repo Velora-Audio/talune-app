@@ -102,6 +102,14 @@ Windows usa `stable-x86_64-pc-windows-gnu`. O build de release precisa de
 9. A UI consome o contrato; nunca faz fork local de tipo do protocolo.
 10. A UI não declara cor nem tamanho literal. Valor visual vem de token.
 11. Commits atômicos e Conventional Commits.
+12. Regra dura de camada (ADR 0005 da raiz,
+    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`), R1 a R8:
+    - a UI não decide: envia intenção e exibe o que o core devolve;
+    - a UI não infere campo nem guarda verdade; derivado vem tipado do core;
+    - otimismo é só visual, com prazo, e nunca persiste;
+    - comando Tauri é intenção 1:1 com método do wire, sem combinar chamadas;
+    - campo ausente no contrato desabilita o controle, nunca se simula;
+    - na dúvida, a regra vai para o Rust.
 
 ## 6. Fronteira de segredo
 
