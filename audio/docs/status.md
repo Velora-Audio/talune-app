@@ -18,6 +18,9 @@ fica no `talune-client`.
   24/24 para 32/24 e de volta sem tocar nos bits válidos, e `format()` segue
   reportando o layout decodificado; `probe_exclusive_formats` lista os layouts
   que o dispositivo aceita em modo exclusivo.
+- `talune-audio-sidecar` com queda do exclusivo para o shared com fallback
+  declarado (`DeviceBusy` ou `FormatUnsupported`) quando o dispositivo recusa
+  o exclusivo; falha dura (`NotFound`, `Disconnected`) continua como erro.
 - `talune-audio-sidecar::session` com negociação de capacidades por família e
   versão, `Hello` do servidor, `session.open`, `session.subscribe`,
   `session.resync`, `session.close`, `session.shutdown` e `ping`; snapshot
@@ -32,7 +35,7 @@ fica no `talune-client`.
   DPAPI para o root consumir igual nos dois alvos. Código e 5 testes só
   compilam em macOS (`security-framework`); neste Windows o crate compila vazio
   e o gate Apple desta crate está pendente de runner macOS.
-- 46 testes executados: 39 no workspace Windows (1 ignorado, a sonda de
+- 67 testes executados: 60 no workspace Windows (3 ignorados, as sondas de
   hardware) e 7 no workspace Apple (os 7 do Apple rodam em Windows porque
   cobrem só `format.rs`). Os 6 de `coreaudio.rs` exigem macOS e não entram
   nessa contagem.
@@ -58,7 +61,7 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 cargo fmt --all --check                    ok
 cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
-cargo test                                 ok, 46 testes (1 ignorado, a sonda)
+cargo test                                 ok, 67 testes (3 ignorados, as sondas)
 cargo check --target aarch64-apple-darwin  ok
 cargo check --target aarch64-apple-ios     ok
 cargo check --target aarch64-linux-android ok
@@ -114,6 +117,13 @@ runner macOS: `cd apple` + `cargo fmt --all --check`, `cargo build --release`,
    a lista medida decide se o aparelho aceita 192k em algum container ou se o
    limite é do aparelho. Medido nesta máquina (dispositivo padrão, sem o DAC):
    44100 e 48000 em 16/16 e 32/24; nada em 24/24, 32/32 ou acima de 48k.
+   Completam o roteiro no DAC:
+   `exclusive_second_open_reports_busy_and_drop_releases_the_device`
+   (arbitragem do exclusivo e liberação no `drop`) e
+   `shared_192k_silence_write_advances_played_frames` (escrita 192k no shared
+   avança `played_frames`). Se o segundo `open` exclusivo não voltar `Busy`
+   com o primeiro vivo, ou se o `drop` não liberar, há vazamento de stream
+   fora deste crate (composition root no `talune-client`).
 2. Escrever o composition root `taluned-win` no `talune-client` sobre
    `create_pipe` e `session::serve`; ele injeta o despacho de
    `talune-engine-dispatch`.
