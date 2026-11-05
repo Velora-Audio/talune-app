@@ -21,6 +21,7 @@ de rota.
 | Tokens do design | `src/styles/`, `scripts/sync-tokens.mjs` | cópia sincronizada com lock SHA-256 |
 | Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 8 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
+| Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `talune-audio-apple`, ciclo de vida no shell Tauri; sem pipe, sem daemon; só compila em `target_os = "macos"`, validado só em Mac real |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
 | Empacotamento | `src-tauri/tauri.conf.json`, `scripts/build-sidecar.mjs` | `externalBin` com `taluned-win`, MSI/NSIS gerados em GNU |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
