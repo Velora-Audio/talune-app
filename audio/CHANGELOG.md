@@ -9,6 +9,9 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Added
 
+- `talune-audio-secret-apple` com cofre Keychain e mesma API do cofre DPAPI
+  (`Secret`, `SecretError`, `SecretResult`, `SecretStore`, `SecretVault` com
+  thread dedicada). Gate macOS pendente de runner.
 - Porta local `DomainHandler` no servidor de sessão com `NullHandler` padrão.
 - Negociação exclusiva com container alterno de 24 bits e sonda
   `probe_exclusive_formats` dos layouts aceitos em modo exclusivo.
@@ -36,7 +39,7 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
   e `cargo check` para `aarch64-apple-darwin`, `aarch64-apple-ios` e
   `aarch64-linux-android`.
 - CI com jobs Windows, macOS e check cruzado dos alvos aarch64.
-- 45 testes executados: 38 no workspace Windows e 7 no workspace Apple. Os 7
+- 46 testes executados e 1 ignorado: 39 no workspace Windows e 7 no workspace Apple. Os 7
   do Apple rodam em Windows porque cobrem `format.rs`; os 6 de `coreaudio.rs`
   exigem macOS.
 

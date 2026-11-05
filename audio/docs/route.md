@@ -28,14 +28,15 @@ código vence: corrija o documento antes de continuar.
 | SID do usuário, DACL e primeira instância do named pipe | `windows/sidecar/src/pipe.rs` | migrado de `talune-windows/engine/src/pipe.rs` |
 | Negociação, snapshot, `seq`, assinatura e encerramento da sessão do pipe | `windows/sidecar/src/session/` | feito; servidor sem domínio |
 | DPAPI, escrita atômica e nomes de conta seguros | `windows/secret/src/store.rs` | migrado de `talune-windows/engine/src/secret.rs` |
+| Keychain, erro opaco e worker em thread dedicada | `apple/secret/src/store.rs` | feito, mesma API do DPAPI; gate macOS pendente |
 | Segredo sem `Debug`, erro opaco e worker em thread dedicada | `windows/secret/src/store.rs` | endurecido na migração |
 | CoreAudio shared/hog, listener de device e bit-perfect | `apple/apple-audio/src/coreaudio.rs` | migrado de `talune-apple/native/src/coreaudio.rs` |
 | Negociação de formato físico | `apple/apple-audio/src/format.rs` | migrado de `talune-apple/native/src/format.rs` |
 
 Testes migrados no workspace Windows: WASAPI (6, um ignorado, a sonda de
 hardware), pipe (3), DPAPI e segredo (5) e porta de saída (2). O servidor de
-sessão do pipe acrescenta 27 testes, todos em `windows/sidecar/src/session/`;
-o workspace Windows totaliza 46 executados e 1 ignorado. No workspace Apple, a negociação de formato tem 7 testes, que rodam em Windows, e
+sessão do pipe acrescenta 24 testes, todos em `windows/sidecar/src/session/`;
+o workspace Windows totaliza 39 executados e 1 ignorado. No workspace Apple, a negociação de formato tem 7 testes, que rodam em Windows, e
 o CoreAudio tem 6, que exigem macOS.
 
 ## 3. Não implementado
@@ -49,7 +50,8 @@ Não afirmar que existe:
 - cliente do named pipe, framing do cliente, handshake do cliente, supervisão ou
   reconexão, que vivem em `talune-core/crates/talune-engine-pipe`;
 - adapter entre `interface` e `talune-player`;
-- cofre Keychain no Apple;
+- cofre Keychain validado em macOS (`apple/secret` existe com paridade DPAPI,
+  mas o gate macOS ainda não rodou);
 - release, tag ou empacotamento;
 - áudio nativo de mobile, que fica no `talune-client`.
 
@@ -90,7 +92,9 @@ do CoreAudio em macOS, que ainda não rodou.
 3. Escrever o adapter `talune-player::Output` sobre `talune-audio-interface` no
    consumidor.
 4. Portar o mesmo adapter para `talune-audio-apple`.
-5. Adicionar Keychain ao `apple/` quando o cliente macOS precisar de cofre.
+5. Validar o Keychain em runner macOS (`cd apple`: `fmt`, `build --release`,
+   `clippy`, `test` cobrindo `apple/secret`) antes de o cliente macOS consumir
+   o cofre.
 
 ## 6. Comandos
 
