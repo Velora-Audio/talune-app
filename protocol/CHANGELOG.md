@@ -9,8 +9,24 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [Unreleased]
 
+### Added
+
+- Payloads tipados para params de `play` (`PlayParams`), `seek` (`SeekParams`),
+  `queue.set` (`QueueSetParams`), `volume.set` (`VolumeSetParams`),
+  `quality.set` (`QualitySetParams`), `device.select` (`DeviceSelectParams`) e
+  `exclusive.set` (`ExclusiveSetParams`), com round-trip de fixture em
+  `tests/params_roundtrip.rs`. Aditivo: nenhum campo de wire novo e
+  `PROTOCOL_MINOR` continua 12. Spec em
+  `docs/specs/2026-11-04-params-and-seq.md`.
+
 ### Fixed
 
+- `event.seq` documentado explicitamente como contínuo ao filtrar família:
+  evento filtrado não avança o contador, batendo com o sidecar de áudio. O
+  `quality_tier` passa a descrever a regra do core (`served_tier` vence,
+  formato como fallback). Decisão registrada: `search` sem `seed` usa
+  `seed = 0` no engine; `seed` opcional aditiva fica recomendada para a
+  próxima minor. Nos três casos o wire não muda.
 - Semântica do volume forçado corrigida na documentação antes de qualquer
   release: `force: true` trava a saída em 100% e passa o controle ao
   sistema/dispositivo, em vez de abrir mão do bit-perfect. O wire não muda.

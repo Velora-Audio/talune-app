@@ -13,8 +13,9 @@ evento da v1.3. Nenhum código de terceiros foi copiado.
 - v1.4 é aditivo: `response.method`, `event.seq` e `status.seq` são opcionais.
 - `response.method`, quando presente, ecoa o método da requisição; `id`
   continua sendo a correlação canônica.
-- `event.seq` e `status.seq` são monotônicos por conexão, sem semântica de
-  lacuna. Cliente não pode exigir sequência contínua.
+- `event.seq` e `status.seq` são monotônicos por conexão. Registro novo em
+  `docs/specs/2026-11-04-params-and-seq.md`: evento filtrado pelo servidor
+  não avança o contador.
 - `volume.set` e `previous` entram no wire. Até o engine implementar, a
   resposta correta continua sendo `unsupported_method`.
 - `Quality::Unknown` não sobe teto, não é escolhido automaticamente e não

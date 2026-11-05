@@ -36,20 +36,24 @@ em `talune-protocol`/`talune-core`, nunca no app.
 
 ### 2.2 Tier e rótulo de qualidade
 
-- `quality_tier`: `lossy`, `lossless` ou `hi_res`; ausente quando não há
-  formato negociado.
-- Regra (a mesma aprovada no cliente Windows): pedido `LOW` → `lossy`;
-  bits válidos acima de 16 ou taxa acima de 48 kHz → `hi_res`; demais casos com
-  formato → `lossless`.
+- `quality_tier`: `lossy`, `lossless` ou `hi_res`; ausente quando o tier
+  resolvido é vazio.
+- Regra (`resolved_tier`/`served_tier` em `talune-player/src/quality.rs`,
+  descrita no contrato em
+  `2026-11-04-params-and-seq.md`): o código de qualidade servido
+  (pós-ladder, entregue pelo Resolver) mapeado por `served_tier` decide;
+  sem tier servido, pedido `LOW` → `lossy`; bits válidos acima de 16 ou
+  taxa acima de 48 kHz → `hi_res`; demais casos com formato → `lossless`.
+  Código de qualidade desconhecido devolve `None` em `served_tier` e não
+  levanta o tier.
 - `quality_label`: `{bits}-BIT {TAXA}KHZ` em maiúsculas, com bits efetivos
   (`valid_bits` quando maior que zero) e taxa com uma casa decimal sem zeros à
   direita.
 - Derivação no core (`talune-player`), publicada no snapshot de `status` e no
   `track.started`. Uma implementação; o cliente único lê nos cinco alvos.
-- Limitação registrada: o tier não distingue codec com perda entregue a 16/44
-  do FLAC 16/44 porque o código de qualidade servido (pós-ladder) não chega ao
-  player. Decisão em aberto: subir o qualidade servido pelo `Resolver`/`Source`
-  e refinar o tier.
+- Limitação registrada: sem código de qualidade servido, o tier não
+  distingue codec com perda entregue a 16/44 do FLAC 16/44. A limitação só
+  desaparece quando o `Resolver` publica o código servido, que hoje vence.
 
 ### 2.3 Volume forçado
 

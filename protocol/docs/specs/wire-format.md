@@ -23,7 +23,7 @@ Campos opcionais da v1.4:
 | Campo | Onde | Regra |
 | --- | --- | --- |
 | `method` | `response` | ecoa o método do request; ausente é válido e a correlação fica só no `id` |
-| `seq` | `event` | monotônico por conexão, sem semântica de lacuna |
+| `seq` | `event` | monotônico por conexão; evento filtrado pelo servidor não avança o contador |
 | `seq` | `response.result` de `status` | último `event.seq` refletido no snapshot |
 
 Campos opcionais são omitidos quando ausentes. Cliente v1.0–v1.3 continua

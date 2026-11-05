@@ -133,10 +133,15 @@ fila; o engine guarda, ecoa no `queue.get` e nos resultados de shuffle
 v1.10 ou anterior ignora o campo; cliente v1.10 mantém inferência local.
 
 `status` e `track.started` ganham `quality_tier` e `quality_label` opcionais
-na v1.11: o tier (`lossy`, `lossless` ou `hi_res`) e o rótulo
-(`16-BIT 44.1KHZ`) são derivados no core a partir do formato negociado e da
-qualidade pedida, uma implementação para o cliente único nos cinco alvos. Campo ausente
-significa faixa sem formato negociado; cliente v1.10 deriva local como hoje.
+na v1.11: o tier (`lossy`, `lossless` ou `hi_res`) é o `resolved_tier` do core
+— o código de qualidade servido (pós-ladder) mapeado por `served_tier` tem
+prioridade; sem tier servido, a derivação pelo formato negociado e pela
+qualidade pedida decide (`LOW` → `lossy`; bits válidos acima de 16 ou taxa
+acima de 48 kHz → `hi_res`; formato não vazio → `lossless`) — e o rótulo
+(`16-BIT 44.1KHZ`) continua derivado só do formato. Uma implementação para o
+cliente único nos cinco alvos. Campo ausente significa qualidade servida
+desconhecida e sem formato negociado; cliente v1.10 deriva local como hoje.
+Regra em [specs/2026-11-04-params-and-seq.md](specs/2026-11-04-params-and-seq.md).
 
 Os cinco métodos `catalog.*` entraram no wire na v1.6, com o contrato definido em
 [specs/2026-10-31-catalog-browse.md](specs/2026-10-31-catalog-browse.md). O
@@ -171,8 +176,12 @@ engine não implementar a leitura de sessão.
 `event.seq` é opcional desde a v1.4. `status.seq` usa a mesma semântica.
 
 - `seq` é monotônico por conexão, começa em qualquer valor e nunca diminui.
-- Lacuna não tem semântica de retry: o cliente ignora a lacuna e não assume
-  contiguidade nem reenvio.
+- Evento filtrado pelo servidor (família fora da assinatura da sessão) não
+  avança o contador: a sequência observada continua contígua; servidor é a
+  fonte da contagem. Registro em
+  [specs/2026-11-04-params-and-seq.md](specs/2026-11-04-params-and-seq.md).
+- Cliente não assume contiguidade como contrato universal; trata `seq` como
+  ordem de entrega, não como índice de fila de eventos.
 - `status.seq` é o último `event.seq` refletido no snapshot. Cliente pode usar
   o valor para descartar snapshot antigo; ausente significa desconhecido.
 - `seq` ordena eventos, não requests ou responses. Response continua ordenada
