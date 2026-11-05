@@ -48,8 +48,8 @@
       "platform": "windows",
       "crate": "taluned-win",
       "binary": "taluned-win",
-      "path": "talune-client/src-tauri",
-      "status": "planned",
+      "path": "talune-client/engine",
+      "status": "active",
       "transport": "named pipe \\\\.\\pipe\\talune",
       "daemon": true,
       "composition_root": "talune-client/src-tauri",
@@ -62,10 +62,10 @@
       "crate": "apple-audio",
       "binary": null,
       "path": "talune-audio/apple",
-      "status": "planned",
+      "status": "active",
       "transport": "in-process",
       "daemon": false,
-      "composition_root": "talune-client/src-tauri",
+      "composition_root": "talune-client/engine (MacEngine, sem pipe/daemon)",
       "dispatch": "talune-core/crates/talune-engine-dispatch"
     },
     {
@@ -4394,6 +4394,34 @@
           ],
           "status": "partial",
           "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "engine",
+          "path": "engine",
+          "kind": "crate",
+          "role": "Composition root do engine: binário taluned-win (Windows, pipe + lock + loop + shutdown) e MacEngine in-process (macOS). Injeta Dispatcher + áudio, não mapeia domínio.",
+          "owns": [
+            "taluned-win",
+            "mac_engine",
+            "domain_port_wiring",
+            "snapshot_source_wiring",
+            "audio_port_adapter",
+            "vault_bridge"
+          ],
+          "does_not_own": [
+            "domain_rules",
+            "domain_dispatch",
+            "pipe_framing",
+            "ui"
+          ],
+          "status": "active",
+          "files": [
+            "src/root.rs",
+            "src/mac.rs",
+            "src/main.rs",
+            "src/lib.rs"
+          ],
           "function_count": 0
         },
         {

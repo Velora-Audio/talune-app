@@ -23,28 +23,40 @@ Fechar a `develop` como candidata a `main`. O buraco central é backend sem exec
 ### Phase 2: Transporte
 - [x] Task 3: `open`/`subscribe` surdos, supervisor órfão, `close` sem dreno (talune-core#24)
 - [x] Task 4: Fake substituído por teste contra `serve()` real (talune-core#25)
-- [x] Checkpoint: 10k requests, reconnect com snapshot, zero órfão
+- [x] Checkpoint: reconnect com snapshot, zero órfão, dreno completo (10k é número do spike S4, não meta deste checkpoint)
 
 ### Phase 3: Auth + contrato
 - [x] Task 5: Sessão zumbi, `client_id`, `verification_uri` (talune-core#23)
 - [x] Task 6: Q12 tipos params + Q2 seed `random` + `seq` filtrado + `quality_tier` (talune-protocol#12)
 - [x] Checkpoint: gate verde + `probe` DASH real verde
 
-### Phase 4: Shell + UI
-- [ ] Task 7: Comandos Tauri por domínio + eventos, 7 rotas com paridade
+### Phase 4: Shell + UI (comandos prontos; rotas NÃO INICIADAS sem mock escolhido)
+- [x] Comandos Tauri sobre pipe real + fake atrás de flag (PR talune-client#8)
+- [x] `externalBin` + `tauri build` GNU: exe + MSI + NSIS (PR talune-client#9)
+- [ ] Task 7: 7 rotas com paridade (Onda 4)
 - [ ] Task 8: S6 virtualização medida + mocks A/B com escolha do dono
-- [ ] Checkpoint: login→playback com fake, CSP sem wildcard
+- [ ] Checkpoint: login→playback, CSP limpa, escolha registrada (mock A/B do dono)
 
-### Phase 5: Release
-- [ ] Task 9: `tauri build` com bundler + migração settings + docs
-- [ ] Checkpoint: instalador instala, gate 5 repos verde
+## Rulings (decisões tomadas no caminho; custo de errar entre parênteses)
+- Opção A (decisão 3.4 do dispatch): `shuffle_tracks` migra para `talune-player`, playback reexporta (custo: reexport esquecido quebra build do playback)
+- `seed = 0` paliativo para `random` sem `seed` no contrato; seed opcional recomendada para minor 13 (custo: ordem estável mas não aleatória por consulta)
+- Q6: cliente `minor >= 9` exigido, sem adaptação de payload (custo: cliente antigo quebra em método novo)
+- Q4: `with_library(path)`, `dirs` fora do dispatch (custo: cada consumidor abre o banco do seu jeito)
+- Q1 leitura conservadora + Q9 wire-only: dispatch nunca toca `find_desktop_token`, `webbrowser`, `stdin` (custo: fluxos desktop legados ficam no CLI)
+- `set_queue` mesmo com fila vazia no `unshuffle` — PENDENTE decisão do dono
+- Rede de fallback: `NullHandler` mantém `unsupported_method` quando root não pluga handler (custo: zero)
 
-### Phase Mac: paridade primeira classe
-- [ ] Task 10: CoreAudio 10 min + troca + hog em macOS real
-- [ ] Task 11: Keychain (paridade DPAPI)
-- [ ] Task 12: CI macOS + targets Apple + assinatura
-- [ ] Task 13: root macOS in-process
-- [ ] Checkpoint: Mac toca, assina e passa no gate igual ao Windows
+### Phase 5: Release (resto — build pronto, falta assinar/publicar)
+- [x] `tauri build` GNU com `externalBin` (PR talune-client#9): exe + MSI + NSIS
+- [ ] Updater + assinatura + migração settings + deep link
+- [ ] `tauri build` validado por extração/instalação (sidecar provado via `7z l`)
+
+### Phase Mac: paridade primeira classe (código mergeado; prova em hardware pendente)
+- [x] Task 10: runbook S5 + script de coleta (PR talune-audio#6)
+- [x] Task 11: Keychain (PR talune-audio#7; gate macOS pendente de runner)
+- [x] Task 12: CI macOS core + check aarch64 (PR talune-core#31; primeiro run decide)
+- [x] Task 13: root macOS in-process (PR talune-client#10; fiação src-tauri pendente)
+- [x] Checkpoint: código no gate igual ao Windows; prova em hardware pendente do dono
 
 ## Risks and Mitigations
 | Risk | Impact | Mitigation |

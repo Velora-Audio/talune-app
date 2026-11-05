@@ -134,9 +134,9 @@ release.
 | --- | --- | --- | --- | --- | --- | --- |
 | `talune-protocol` | crate | `0.10.0` | `1.12` | `v1.3.0` | `1.11.0` | nove releases sem tag; linhas fora de fase |
 | `talune-core` | workspace | `0.1.0` | `1.12` via `0.10.0` | `v0.2.0` | `0.1.0` | tag sem entrada |
-| `talune-audio` | workspace | `0.1.0` | não fala | nenhuma | nenhum | nunca lançado |
+| `talune-audio` | workspace | `0.1.0` | não fala | nenhuma | `[0.1.0]` | nunca lançado com tag |
 | `talune-design` | tokens | `meta.version` 3 | não fala | `v0.1.0` | `0.1.0` | sem versão de artefato |
-| `talune-client` | app | não existe | `1.13` planejado | nenhuma | nenhum | repo planejado |
+| `talune-client` | app | `0.1.0` | `1.12` via `0.10.0` | nenhuma | `[Unreleased]` | sem tag; shell + engine existem, UI placeholder |
 | `talune-windows` | crates | `0.1.0` | `1.12` | `v0.2.0` | `0.1.0` | arquivado; tag sem entrada |
 | `talune-apple` | native | `0.1.0` | `1.12` via crate | `v0.2.0` | `0.1.0` | arquivado; tag sem entrada |
 | `talune-android` | app | não há | não fala | `v0.1.0` | `0.1.0` | arquivado |

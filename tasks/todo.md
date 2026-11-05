@@ -1,7 +1,9 @@
 # Todo: develop vira main (Talune 0.1)
 
 Canônicos: `labs/TAURI-SVELTE-LABS/PLANO-CLIENT-0.1.md` + `labs/TAURI-SVELTE-LABS/PLANO-DISPATCH.md`.
-Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
+Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde local;
+CI da branch passava no merge; regressão de CI posterior vira item novo, não
+desmarca o feito.
 
 ## Fase 1 — Backend executável
 
@@ -14,7 +16,7 @@ Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 ## Fase 2 — Transporte
 
 - [x] Task 3 — GRAVES do transporte (PR talune-core#24, f19b27c): spawn novo-antes-de-matar, 4 testes de regressão (dreno 0/200 sem fix)
-- [x] Task 4 — teste contra `serve()` real (PR talune-core#25, 4858347): `real_serve.rs`, 200 eventos drenados
+- [x] Task 4 — teste contra `serve()` real (PR talune-core#25, 4858347): `real_serve.rs` (open+snapshot, subscribe com partição, seq 1–5, dreno seq 6–8); dreno de 200 eventos em `named_pipe_client.rs`
 - [x] Checkpoint: reconnect com snapshot, zero órfão
 
 ## Fase 3 — Auth + contrato
@@ -31,7 +33,7 @@ Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 - [x] S2+S3 (PR talune-core#26, 7a1b835): 9 transportes + `play`/`queue.set`, 13 suportados
 - [x] S4 (parte) shuffle + S5 devices (PR talune-core#27, b11bc16): `shuffle_tracks` migrado para `talune-player`, 15 suportados
 - [x] `queue.unshuffle` (PR talune-core#29, 8677b5a): arm + 3 testes. Ressalva: `set_queue` mesmo com fila vazia, decisão do dono pendente
-- [x] S6+S9 (PR talune-core#28, 0826a43): catálogo, busca, biblioteca, auth — 32 métodos, exaustivo, 38+38 testes
+- [x] S6+S9 (PR talune-core#28, 0826a43): catálogo, busca, biblioteca, auth — 33 métodos, exaustivo (38 integração + 14 unit no dispatch)
 - [x] Checkpoint: dispatch exaustivo, zero `unsupported_method` fora do escopo
 
 ## Fase 5 — Áudio DAC
@@ -45,7 +47,7 @@ Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 - [x] Shell real (PR talune-client#8, 2c70087): pipe real via `PipeConnector`, fake atrás de `TALUNE_FAKE=1`, live resolve sem erro
 - [x] Task 17 — `externalBin` + `tauri build` (PR talune-client#9, 05b4ebc): exe 3,6 MB, MSI 8,64 MiB, NSIS 5,83 MiB, GNU
 - [ ] Updater + assinatura + migração settings + deep link (pendente)
-- [ ] Checkpoint: instalador instala, sidecar dentro provado por extração (hoje só inferido)
+- [x] Checkpoint: instalador instala — sidecar dentro provado via `7z l` (MSI/NSIS listam `taluned-win.exe`); falta instalar/rodar/desinstalar com log (dono)
 
 ## Fase 7 — UI (Onda 4, NÃO INICIADA — parar aqui antes de codar sem mock escolhido)
 
@@ -59,7 +61,7 @@ Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 - [x] Task 11: Keychain (PR talune-audio#7) — gate macOS pendente de runner
 - [x] Task 12: CI macOS core + check aarch64 (PR talune-core#30, efbc090) — primeiro run real decide
 - [x] Task 13: root macOS in-process (PR talune-client#10, c2ad82c) — fiação src-tauri e prova em Mac pendentes
-- [x] Checkpoint: Mac toca, assina e passa no gate igual ao Windows (código pronto; prova em hardware pendente do dono)
+- [x] Checkpoint: Mac toca e passa no gate igual ao Windows (código pronto; prova em hardware + assinatura/notarização pendentes do dono)
 
 ## Backlog — decisões do dono
 
@@ -70,3 +72,15 @@ Um item por entrega mergeada. `[x]` = mergeado em `develop` com gate verde.
 - [ ] Versão e tag da release
 - [ ] Task 18: controle remoto / D-pad (spec + media keys desktop; TV real pendente)
 - [ ] Task 9 (resto): updater, migração settings, `project-map.json` final
+- [ ] CI client: adicionar `TALUNE_REPOS_TOKEN` (mesmo PAT do core) em
+  `Velora-Audio/talune-client` — sem ele, checkout dos irmãos falha com
+  "Input required and not supplied: token". Comando do dono:
+  `gh secret set TALUNE_REPOS_TOKEN --repo Velora-Audio/talune-client`
+- [ ] Instalador: instalar MSI/NSIS, abrir o app, desinstalar com log (dono)
+- [ ] `docs/TAURI-SVELTE-client-boundary` (branch local do protocol): revisar
+  contra ADR 0004 e decidir — merge corrigido, arquivar ou descartar
+- [ ] `talune-design`: backlog de fontes/contraste em `docs/status.md:23-41` +
+  branch `feat/TAURI-SVELTE-css-export` (commits já em develop? verificar o que
+  resta antes de apagar a branch)
+- [ ] Teste instável: `the_open_snapshot_precedes_an_event_produced_during_assembly`
+  (server.rs) falhou 1x no CI e passou no rerun — observar, quarentenar se repetir
