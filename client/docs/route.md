@@ -22,6 +22,7 @@ de rota.
 | Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 8 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
+| Empacotamento | `src-tauri/tauri.conf.json`, `scripts/build-sidecar.mjs` | `externalBin` com `taluned-win`, MSI/NSIS gerados em GNU |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
 | Testes | `src/**/*.test.ts` | contrato de rota, lock de token e tripwire |
 
@@ -36,13 +37,15 @@ Não afirmar que existe:
   ao `taluned-win`, mas as sete telas continuam placeholders;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
-- empacotamento, assinatura, updater e deep link.
+- assinatura, updater e deep link. Empacotamento sem assinatura roda em GNU;
+  MSVC segue em S1 sem decisão do dono.
 
 ## 4. Próximos passos
 
 1. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
    settings, nessa ordem, usando os wrappers de `src/lib/ipc/commands.ts`.
-2. Resolver o bloqueio de toolchain MSVC (S1) antes do primeiro empacotamento.
+2. Decisão do dono sobre MSVC (S1): `tauri build` em GNU gera MSI/NSIS sem
+   ferramenta pré-instalada. Sem trocar toolchain até decisão.
 3. Copiar o pack `modern-css` quando existir na raiz e atualizar o `skills-lock.json`.
 4. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
    quando as fontes existirem.

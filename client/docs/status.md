@@ -151,6 +151,35 @@ apontando para o binário real (receita da Task 2: o `rustc` do PATH resolve
 para shim e um `cargo test` sem `RUSTC` explícito compilou `urlpattern` com o
 toolchain 1.87.0 contra rmeta de outro compilador, erro E0514).
 
+## Task 4 — externalBin do sidecar e `tauri build` (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-externalbin-build`, sem push, sem merge, sem tag.
+
+- `src-tauri/tauri.conf.json`: `bundle.externalBin` com `binaries/taluned-win`
+  e `build.beforeBundleCommand` com `npm run build:sidecar`.
+- `scripts/build-sidecar.mjs` (com `build:sidecar` no `package.json`): compila
+  `engine/` em release, resolve o triple por `TAURI_ENV_TARGET_TRIPLE`,
+  `rustc -vV` ou fallback GNU, e copia o exe para
+  `src-tauri/binaries/taluned-win-<triple>.exe`. `binaries/` é artefato local,
+  nunca commitado; o hook regenera a cada `tauri build`.
+- `npm run build` ok (134 módulos). `npx tauri build` ok em
+  `stable-x86_64-pc-windows-gnu` com `CARGO_TARGET_DIR=C:\tleng`: o
+  `beforeBundleCommand` rodou dentro do build e recopiou o sidecar
+  (sha256 `01e9dd53…7171`, 19294898 bytes, bate com `C:\tleng\release`).
+- WiX 3.14.1 e NSIS 3.13 baixados pelo bundler; nenhuma ferramenta instalada à
+  mão.
+- Saída em `C:\tleng\release`: `talune-client.exe` (3619328 bytes),
+  `bundle/msi/Talune_0.1.0_x64_en-US.msi` (8.64 MiB),
+  `bundle/nsis/Talune_0.1.0_x64-setup.exe` (5.83 MiB).
+- `npm run check` 0 erros, `npm run test` 14 passed.
+- Efeito colateral revertido: o build atualizou `engine/Cargo.lock` (+151
+  linhas, lock commitado defasado); revertido para manter o escopo, regenera a
+  cada build.
+
+Não verificado: conteúdo interno dos instaladores (sidecar dentro do MSI/NSIS
+só inferido pelo sucesso do bundler, que falha com binário ausente); execução
+do app instalado; fiação do shell ao caminho instalado do sidecar.
+
 ## Condições de ambiente do gate
 
 1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos
@@ -174,8 +203,9 @@ toolchain 1.87.0 contra rmeta de outro compilador, erro E0514).
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta
-  máquina. O gate Windows roda em GNU com as três condições acima. Empacotar
-  (`tauri build`) e gerar instalador não foram executados.
+  máquina. O gate Windows roda em GNU com as três condições acima. `tauri build`
+  foi executado em GNU (Task 4: MSI + NSIS gerados, WiX/NSIS baixados pelo
+  bundler). A troca para MSVC segue pendente de decisão do dono.
 - **Hash em aparelho.** A navegação por hash não foi medida em WebView de
   Android, iOS ou TV. O S8 continua sendo o spike de foco e tecla voltar.
 - **MSRV e auditoria.** `npm audit` reporta 2 vulnerabilidades low em
@@ -190,4 +220,5 @@ toolchain 1.87.0 contra rmeta de outro compilador, erro E0514).
 4. Trocar os ícones placeholder pelos assets do `talune-design`.
 5. Revisar a CSP quando a UI passar a carregar capa por `blob:` ou
    `tauri::ipc::Response`.
-6. Rodar `tauri build` e o empacotamento quando o S1 fechar.
+6. Empacotamento com assinatura, updater e deep link; fiação do shell ao
+   caminho instalado do sidecar.
