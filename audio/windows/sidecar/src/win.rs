@@ -41,6 +41,8 @@ pub struct WasapiOutput {
     event: Option<Handle>,
     format: PcmFormat,
     blockalign: usize,
+    input_stride: usize,
+    map: ContainerMap,
     buffer_frames: usize,
     mode: OutputMode,
     full_buffers: bool,
@@ -48,14 +50,71 @@ pub struct WasapiOutput {
     device_name: String,
     fallback: Option<Fallback>,
     staged: Vec<u8>,
+    xlat: Vec<u8>,
     submitted: u64,
     started: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ContainerMap {
+    Direct,
+    Expand24in32,
+    Pack32to24,
+}
+
+fn stride(layout: PcmFormat) -> usize {
+    usize::from(layout.channels) * usize::from(layout.bits) / 8
+}
+
+fn container_map(source: PcmFormat, device: PcmFormat) -> Option<ContainerMap> {
+    if source == device {
+        return Some(ContainerMap::Direct);
+    }
+    if source.sample_rate != device.sample_rate
+        || source.channels != device.channels
+        || source.valid_bits != device.valid_bits
+    {
+        return None;
+    }
+    match (source.bits, device.bits) {
+        (24, 32) => Some(ContainerMap::Expand24in32),
+        (32, 24) => Some(ContainerMap::Pack32to24),
+        _ => None,
+    }
+}
+
+fn expand_24_in_32(input: &[u8], channels: usize, output: &mut Vec<u8>) {
+    if channels == 0 {
+        return;
+    }
+    output.reserve(input.len() / 3 * 4);
+    for frame in input.chunks_exact(3 * channels) {
+        let (samples, _) = frame.as_chunks::<3>();
+        for sample in samples {
+            output.extend_from_slice(sample);
+            output.push(0);
+        }
+    }
+}
+
+fn pack_32_to_24(input: &[u8], channels: usize, output: &mut Vec<u8>) {
+    if channels == 0 {
+        return;
+    }
+    output.reserve(input.len() / 4 * 3);
+    for frame in input.chunks_exact(4 * channels) {
+        let (samples, _) = frame.as_chunks::<4>();
+        for sample in samples {
+            output.extend_from_slice(&sample[..3]);
+        }
+    }
 }
 
 impl WasapiOutput {
     fn from_client(
         client: AudioClient,
-        format: &WaveFormat,
+        negotiated: &WaveFormat,
+        source: PcmFormat,
         mode: OutputMode,
         with_event: bool,
         device: &Device,
@@ -77,17 +136,32 @@ impl WasapiOutput {
             .get_buffer_size()
             .map_err(|error| output_error("buffer size", error))?
             as usize;
+        let device_layout = PcmFormat {
+            sample_rate: negotiated.get_samplespersec(),
+            channels: negotiated.get_nchannels(),
+            bits: negotiated.get_bitspersample(),
+            valid_bits: negotiated.get_validbitspersample(),
+        };
+        let map = container_map(source, device_layout).ok_or_else(|| {
+            OutputError::FormatUnsupported(
+                "container exclusivo diferente do decodificado".to_string(),
+            )
+        })?;
+        let input_stride = stride(source);
+        let blockalign = negotiated.get_blockalign() as usize;
+        if input_stride == 0 || blockalign == 0 || blockalign != stride(device_layout) {
+            return Err(OutputError::FormatUnsupported(
+                "container exclusivo diferente do decodificado".to_string(),
+            ));
+        }
         Ok(Self {
             client,
             render,
             event,
-            format: PcmFormat {
-                sample_rate: format.get_samplespersec(),
-                channels: format.get_nchannels(),
-                bits: format.get_bitspersample(),
-                valid_bits: format.get_validbitspersample(),
-            },
-            blockalign: format.get_blockalign() as usize,
+            format: source,
+            blockalign,
+            input_stride,
+            map,
             buffer_frames,
             mode,
             full_buffers: mode == OutputMode::Exclusive && with_event,
@@ -97,6 +171,7 @@ impl WasapiOutput {
                 .unwrap_or_else(|_| "(sem nome)".to_string()),
             fallback,
             staged: Vec::new(),
+            xlat: Vec::new(),
             submitted: 0,
             started: false,
         })
@@ -143,6 +218,27 @@ impl WasapiOutput {
         result?;
         self.staged.clear();
         self.start()
+    }
+
+    fn write_device(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
+        if self.full_buffers {
+            self.write_full_buffers(pcm)
+        } else {
+            self.write_available(pcm)
+        }
+    }
+
+    fn translate_into(&mut self, input: &[u8]) {
+        self.xlat.clear();
+        match self.map {
+            ContainerMap::Direct => self.xlat.extend_from_slice(input),
+            ContainerMap::Expand24in32 => {
+                expand_24_in_32(input, usize::from(self.format.channels), &mut self.xlat)
+            }
+            ContainerMap::Pack32to24 => {
+                pack_32_to_24(input, usize::from(self.format.channels), &mut self.xlat)
+            }
+        }
     }
 
     fn write_full_buffers(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
@@ -212,11 +308,15 @@ impl Output for WasapiOutput {
     }
 
     fn write(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
-        if self.full_buffers {
-            self.write_full_buffers(pcm)
-        } else {
-            self.write_available(pcm)
+        if self.map == ContainerMap::Direct {
+            return self.write_device(pcm);
         }
+        let frames = pcm.len() / self.input_stride;
+        self.translate_into(&pcm[..frames * self.input_stride]);
+        let staged = std::mem::take(&mut self.xlat);
+        let result = self.write_device(&staged);
+        self.xlat = staged;
+        result
     }
 
     fn flush(&mut self) -> Result<(), OutputError> {
@@ -307,7 +407,7 @@ impl OutputFactory for WasapiFactory {
             OutputMode::Exclusive => {
                 open_exclusive(&device, format, fallback).map_err(exclusive_refusal)?
             }
-            OutputMode::Shared => open_shared(&device, &desired, fallback)?,
+            OutputMode::Shared => open_shared(&device, &desired, format, fallback)?,
         };
         Ok(Box::new(output))
     }
@@ -355,7 +455,7 @@ fn open_exclusive(
             );
             continue;
         }
-        match initialize_exclusive(device, &negotiated, fallback.clone()) {
+        match initialize_exclusive(device, &negotiated, format, fallback.clone()) {
             Ok(output) => return Ok(output),
             Err(error) => last = error,
         }
@@ -366,6 +466,7 @@ fn open_exclusive(
 fn initialize_exclusive(
     device: &Device,
     negotiated: &WaveFormat,
+    source: PcmFormat,
     fallback: Option<Fallback>,
 ) -> Result<WasapiOutput, OutputError> {
     let probe = device
@@ -407,6 +508,7 @@ fn initialize_exclusive(
                     return WasapiOutput::from_client(
                         client,
                         negotiated,
+                        source,
                         OutputMode::Exclusive,
                         with_event,
                         device,
@@ -423,6 +525,7 @@ fn initialize_exclusive(
 fn open_shared(
     device: &Device,
     desired: &WaveFormat,
+    source: PcmFormat,
     fallback: Option<Fallback>,
 ) -> Result<WasapiOutput, OutputError> {
     let mut client = device
@@ -441,7 +544,15 @@ fn open_shared(
             },
         )
         .map_err(|error| output_error("shared", error))?;
-    WasapiOutput::from_client(client, desired, OutputMode::Shared, true, device, fallback)
+    WasapiOutput::from_client(
+        client,
+        desired,
+        source,
+        OutputMode::Shared,
+        true,
+        device,
+        fallback,
+    )
 }
 
 fn resolve_device(
@@ -602,6 +713,95 @@ mod tests {
                 assert_eq!(candidate.valid_bits, wanted.valid_bits);
             }
         }
+    }
+
+    #[test]
+    fn stride_uses_container_bits_not_valid_bits() {
+        assert_eq!(stride(format(192_000, 2, 32, 24)), 8);
+        assert_eq!(stride(format(192_000, 2, 24, 24)), 6);
+        assert_eq!(stride(format(48_000, 2, 16, 16)), 4);
+    }
+
+    #[test]
+    fn identical_layouts_need_no_translation() {
+        let layout = format(192_000, 2, 32, 24);
+        assert_eq!(container_map(layout, layout), Some(ContainerMap::Direct));
+    }
+
+    #[test]
+    fn alternate_24_bit_containers_translate() {
+        let packed = format(192_000, 2, 24, 24);
+        let padded = format(192_000, 2, 32, 24);
+        assert_eq!(
+            container_map(packed, padded),
+            Some(ContainerMap::Expand24in32)
+        );
+        assert_eq!(
+            container_map(padded, packed),
+            Some(ContainerMap::Pack32to24)
+        );
+    }
+
+    #[test]
+    fn translation_rejects_any_other_difference() {
+        let padded = format(192_000, 2, 32, 24);
+        assert_eq!(container_map(padded, format(96_000, 2, 32, 24)), None);
+        assert_eq!(container_map(padded, format(192_000, 1, 32, 24)), None);
+        assert_eq!(container_map(padded, format(192_000, 2, 32, 32)), None);
+        assert_eq!(container_map(padded, format(192_000, 2, 16, 16)), None);
+    }
+
+    #[test]
+    fn packed_24_expands_to_padded_32() {
+        let mut output = Vec::new();
+        expand_24_in_32(&[1, 2, 3, 4, 5, 6], 2, &mut output);
+        assert_eq!(output, vec![1, 2, 3, 0, 4, 5, 6, 0]);
+    }
+
+    #[test]
+    fn padded_32_packs_to_packed_24() {
+        let mut output = Vec::new();
+        pack_32_to_24(&[1, 2, 3, 0, 4, 5, 6, 0], 2, &mut output);
+        assert_eq!(output, vec![1, 2, 3, 4, 5, 6]);
+    }
+
+    #[test]
+    fn expand_then_pack_round_trips() {
+        let input: Vec<u8> = (0..240).collect();
+        let mut expanded = Vec::new();
+        expand_24_in_32(&input, 2, &mut expanded);
+        assert_eq!(expanded.len(), 320);
+        let mut packed = Vec::new();
+        pack_32_to_24(&expanded, 2, &mut packed);
+        assert_eq!(packed, input);
+    }
+
+    #[test]
+    fn partial_trailing_sample_is_dropped() {
+        let mut expanded = Vec::new();
+        expand_24_in_32(&[9; 7], 1, &mut expanded);
+        assert_eq!(expanded.len(), 8);
+        let mut packed = Vec::new();
+        pack_32_to_24(&[7; 9], 1, &mut packed);
+        assert_eq!(packed.len(), 6);
+    }
+
+    #[test]
+    fn exclusive_192k_first_write_stays_in_bounds() {
+        let source = format(192_000, 2, 24, 24);
+        let device = format(192_000, 2, 32, 24);
+        assert_eq!(
+            container_map(source, device),
+            Some(ContainerMap::Expand24in32)
+        );
+        let pcm = vec![0x11; 2048];
+        let frames = pcm.len() / stride(source);
+        assert_eq!(frames, 341);
+        assert!(frames * stride(device) > pcm.len());
+        let mut translated = Vec::new();
+        expand_24_in_32(&pcm[..frames * stride(source)], 2, &mut translated);
+        assert_eq!(translated.len(), frames * stride(device));
+        assert_eq!(translated.len(), 2728);
     }
 
     #[test]

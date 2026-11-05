@@ -14,8 +14,10 @@ fica no `talune-client`.
 - `talune-audio-sidecar` com WASAPI shared/exclusive, seleção de dispositivo,
   bit-perfect, SID do usuário, DACL e criação do named pipe. O exclusivo tenta
   o layout decodificado primeiro e, para 24 bits válidos, o container alterno
-  (24 em 32 e 32 em 24); `probe_exclusive_formats` lista os layouts que o
-  dispositivo aceita em modo exclusivo.
+  (24 em 32 e 32 em 24); quando o container alterno vence, o `write` traduz
+  24/24 para 32/24 e de volta sem tocar nos bits válidos, e `format()` segue
+  reportando o layout decodificado; `probe_exclusive_formats` lista os layouts
+  que o dispositivo aceita em modo exclusivo.
 - `talune-audio-sidecar::session` com negociação de capacidades por família e
   versão, `Hello` do servidor, `session.open`, `session.subscribe`,
   `session.resync`, `session.close`, `session.shutdown` e `ping`; snapshot

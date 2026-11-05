@@ -24,7 +24,7 @@ código vence: corrija o documento antes de continuar.
 | Área | Onde | Estado |
 | --- | --- | --- |
 | Porta de saída (`Output`, `OutputFactory`, `PcmFormat`, `DeviceInfo`, `Fallback`) | `interface/src/lib.rs` | feito; tipos locais, sem contrato |
-| WASAPI shared/exclusive, dispositivo por id, bit-perfect, ordem de candidatos com container alterno de 24 bits, sonda de layouts exclusivos | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
+| WASAPI shared/exclusive, dispositivo por id, bit-perfect, ordem de candidatos com container alterno de 24 bits e tradução 24/24 para 32/24 no `write`, sonda de layouts exclusivos | `windows/sidecar/src/win.rs` | migrado de `talune-windows/engine/src/win.rs` |
 | SID do usuário, DACL e primeira instância do named pipe | `windows/sidecar/src/pipe.rs` | migrado de `talune-windows/engine/src/pipe.rs` |
 | Negociação, snapshot, `seq`, assinatura e encerramento da sessão do pipe | `windows/sidecar/src/session/` | feito; servidor sem domínio |
 | DPAPI, escrita atômica e nomes de conta seguros | `windows/secret/src/store.rs` | migrado de `talune-windows/engine/src/secret.rs` |
