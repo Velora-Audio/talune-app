@@ -122,6 +122,10 @@ Saída: contrato único, fila reproduzível e biblioteca íntegra.
 ### B5 — Plataformas
 
 - Windows: engine consumindo contrato, sidecar no bundle e MSVC.
+- Windows (futuro): em shared, ler o formato do mixer do WASAPI (taxa e
+  profundidade reais do dispositivo) em `talune-audio` e publicá-lo no `output`
+  do wire, para o selo mostrar o que o DAC recebe. Em exclusivo o formato
+  negociado já vale. Antes disso, corrigir `bit_perfect` para comparar formato.
 - macOS: CoreAudio compilando e hog mode validado.
 - iOS: `AVAudioSession` e Now Playing no shell Tauri.
 - Android/TV: Media3 e `MediaSessionService` em foreground.
