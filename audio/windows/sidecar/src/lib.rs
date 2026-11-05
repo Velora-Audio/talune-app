@@ -9,8 +9,8 @@ pub mod win;
 pub use pipe::{create_pipe, current_user_sid, pipe_name_for_sid};
 #[cfg(windows)]
 pub use session::{
-    channel, serve, Peer, ProtocolVersion, ServerOptions, SessionCommand, SessionHandle, Snapshot,
-    SnapshotError, SnapshotSource, SERVER_CAPABILITIES,
+    channel, serve, DomainError, DomainHandler, NullHandler, Peer, ProtocolVersion, ServerOptions,
+    SessionCommand, SessionHandle, Snapshot, SnapshotError, SnapshotSource, SERVER_CAPABILITIES,
 };
 #[cfg(windows)]
 pub use win::{list_devices, WasapiFactory, WasapiOutput};

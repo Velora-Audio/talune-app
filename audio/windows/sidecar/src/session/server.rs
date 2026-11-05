@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncRead, AsyncWrite, BufReader};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
+use super::domain::{DomainHandler, NullHandler};
 use super::frame::{write_message, FrameReader};
 use super::protocol::{
     errors, events, family_of, methods, Hello, Message, Negotiated, Peer, ProtocolError, Request,
@@ -75,15 +76,17 @@ impl Default for ServerOptions {
     }
 }
 
-pub async fn serve<S, P>(
+pub async fn serve<S, P, H>(
     stream: S,
     source: P,
+    handler: H,
     mut commands: UnboundedReceiver<SessionCommand>,
     options: ServerOptions,
 ) -> io::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin,
     P: SnapshotSource,
+    H: DomainHandler,
 {
     let (read_half, mut writer) = tokio::io::split(stream);
     let mut reader = FrameReader::new(BufReader::new(read_half));
@@ -101,6 +104,7 @@ where
     let negotiated = Negotiated::between(&options.capabilities, &client.capabilities);
     let mut connection = Connection {
         source,
+        handler,
         negotiated,
         session: None,
         subscription: Vec::new(),
@@ -144,15 +148,16 @@ enum Flow {
     Close,
 }
 
-struct Connection<P> {
+struct Connection<P, H = NullHandler> {
     source: P,
+    handler: H,
     negotiated: Negotiated,
     session: Option<String>,
     subscription: Vec<String>,
     seq: u64,
 }
 
-impl<P: SnapshotSource> Connection<P> {
+impl<P: SnapshotSource, H: DomainHandler> Connection<P, H> {
     async fn handle_request<W>(
         &mut self,
         writer: &mut W,
@@ -168,14 +173,13 @@ impl<P: SnapshotSource> Connection<P> {
             return Ok(Flow::Continue);
         }
         if !request.method.starts_with("session.") {
-            return self
-                .reject(
-                    writer,
-                    id,
-                    errors::UNSUPPORTED_METHOD,
-                    "método não suportado",
-                )
-                .await;
+            return match self.handler.handle(&request.method, &request.params) {
+                Ok(result) => {
+                    self.respond_ok(writer, id, result).await?;
+                    Ok(Flow::Continue)
+                }
+                Err(error) => self.reject(writer, id, &error.code, &error.message).await,
+            };
         }
         if !self.negotiated.supports("session") {
             return self
@@ -437,6 +441,7 @@ mod tests {
     use super::*;
     use crate::session::protocol::{capabilities, Event, ProtocolVersion};
     use crate::session::state::{Snapshot, SnapshotError};
+    use crate::DomainError;
 
     const WINDOW: usize = 64 * 1024;
 
@@ -508,11 +513,20 @@ mod tests {
         source: P,
         client_capabilities: &[&str],
     ) -> (TestClient, SessionHandle, JoinHandle<io::Result<()>>) {
+        connect_handled(source, NullHandler, client_capabilities).await
+    }
+
+    async fn connect_handled<P: SnapshotSource, H: DomainHandler>(
+        source: P,
+        handler: H,
+        client_capabilities: &[&str],
+    ) -> (TestClient, SessionHandle, JoinHandle<io::Result<()>>) {
         let (client_stream, server_stream) = duplex(WINDOW);
         let (handle, commands) = channel();
         let task = tokio::spawn(serve(
             server_stream,
             source,
+            handler,
             commands,
             ServerOptions::default(),
         ));
@@ -944,5 +958,85 @@ mod tests {
         assert!(!first.is_empty());
         assert!(first.len() <= 128);
         assert!(!first.chars().any(char::is_control));
+    }
+
+    struct RecordingHandler {
+        calls: Arc<Mutex<Vec<String>>>,
+        fail_on: Option<String>,
+    }
+
+    impl DomainHandler for RecordingHandler {
+        fn handle(&mut self, method: &str, params: &Value) -> Result<Value, DomainError> {
+            self.calls
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .push(method.to_owned());
+            if self.fail_on.as_deref() == Some(method) {
+                return Err(DomainError::new("domain_denied", "bloqueado"));
+            }
+            Ok(json!({"echo": method, "seen": params}))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_domain_method_is_dispatched_to_the_handler_and_keeps_the_link() {
+        let handler = RecordingHandler {
+            calls: Arc::new(Mutex::new(Vec::new())),
+            fail_on: None,
+        };
+        let (mut client, _handle, task) =
+            connect_handled(CountingSource::default(), handler, SERVER_CAPABILITIES).await;
+        client
+            .request(1, "catalog.search", json!({"query": "au"}))
+            .await;
+        let answered = response(client.read().await);
+        assert!(answered.error.is_none());
+        assert_eq!(answered.id, 1);
+        let result = answered.result.as_ref().expect("resultado");
+        assert_eq!(result.get("echo"), Some(&json!("catalog.search")));
+        assert_eq!(
+            result.get("seen").and_then(|seen| seen.get("query")),
+            Some(&json!("au"))
+        );
+        client.request(2, methods::PING, json!({})).await;
+        assert!(response(client.read().await).error.is_none());
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn a_domain_handler_error_forwards_code_message_and_keeps_the_link() {
+        let handler = RecordingHandler {
+            calls: Arc::new(Mutex::new(Vec::new())),
+            fail_on: Some("auth.login".to_owned()),
+        };
+        let (mut client, _handle, task) =
+            connect_handled(CountingSource::default(), handler, SERVER_CAPABILITIES).await;
+        client.request(1, "auth.login", json!({"user": "u"})).await;
+        let rejected = response(client.read().await);
+        assert_eq!(
+            rejected.error.as_ref().map(|error| error.code.as_str()),
+            Some("domain_denied")
+        );
+        assert_eq!(
+            rejected.error.as_ref().map(|error| error.message.as_str()),
+            Some("bloqueado")
+        );
+        client.request(2, methods::PING, json!({})).await;
+        assert!(response(client.read().await).error.is_none());
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn session_methods_bypass_the_domain_handler() {
+        let handler = RecordingHandler {
+            calls: Arc::new(Mutex::new(Vec::new())),
+            fail_on: None,
+        };
+        let (mut client, _handle, task) =
+            connect_handled(CountingSource::default(), handler, SERVER_CAPABILITIES).await;
+        let opened = open(&mut client).await;
+        assert!(opened.error.is_none());
+        subscribe(&mut client, 2, &session_of(&opened), &["playback"]).await;
+        task.abort();
     }
 }
