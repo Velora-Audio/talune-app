@@ -12,6 +12,8 @@ const ELEMENT_NOT_FOUND: u32 = 0x8007_0490;
 const EVENT_WAIT_MS: u32 = 50;
 const POLL_WAIT: Duration = Duration::from_millis(5);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
+const EXCLUSIVE_BUFFER_PERIODS: i64 = 4;
+const DRAIN_BLIND_WAITS: u32 = 2;
 
 fn output_error(context: &str, error: WasapiError) -> OutputError {
     let message = format!("{context}: {error}");
@@ -80,6 +82,35 @@ fn container_map(source: PcmFormat, device: PcmFormat) -> Option<ContainerMap> {
         (24, 32) => Some(ContainerMap::Expand24in32),
         (32, 24) => Some(ContainerMap::Pack32to24),
         _ => None,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WritePlan {
+    frames: usize,
+    start: bool,
+}
+
+fn padding_is_measurable(mode: OutputMode, with_event: bool) -> bool {
+    !(mode == OutputMode::Exclusive && with_event)
+}
+
+fn prefilled(mode: OutputMode, queued: u64, buffer_frames: usize) -> bool {
+    mode == OutputMode::Shared || queued >= buffer_frames as u64
+}
+
+fn plan_write(
+    mode: OutputMode,
+    available_frames: usize,
+    pending_frames: usize,
+    submitted: u64,
+    buffer_frames: usize,
+) -> WritePlan {
+    let frames = available_frames.min(pending_frames);
+    let queued = submitted.saturating_add(frames as u64);
+    WritePlan {
+        frames,
+        start: frames > 0 && prefilled(mode, queued, buffer_frames),
     }
 }
 
@@ -265,13 +296,21 @@ impl WasapiOutput {
             .client
             .get_available_space_in_frames()
             .map_err(|error| output_error("space", error))? as usize;
-        let frames = available.min(pcm.len() / self.blockalign);
-        if frames == 0 {
+        let plan = plan_write(
+            self.mode,
+            available,
+            pcm.len() / self.blockalign,
+            self.submitted,
+            self.buffer_frames,
+        );
+        if plan.frames == 0 {
             return Ok(0);
         }
-        self.submit(&pcm[..frames * self.blockalign], frames)?;
-        self.start()?;
-        Ok(frames)
+        self.submit(&pcm[..plan.frames * self.blockalign], plan.frames)?;
+        if plan.start {
+            self.start()?;
+        }
+        Ok(plan.frames)
     }
 
     fn padding(&self) -> u64 {
@@ -279,6 +318,23 @@ impl WasapiOutput {
             .get_current_padding()
             .map(u64::from)
             .unwrap_or(0)
+    }
+
+    fn drain_measured(&mut self) {
+        let deadline = Instant::now() + DRAIN_TIMEOUT;
+        while Instant::now() < deadline && self.padding() > 0 {
+            if self.wait().is_err() {
+                return;
+            }
+        }
+    }
+
+    fn drain_blind(&mut self) {
+        for _ in 0..DRAIN_BLIND_WAITS {
+            if self.wait().is_err() {
+                return;
+            }
+        }
     }
 }
 
@@ -320,11 +376,17 @@ impl Output for WasapiOutput {
     }
 
     fn flush(&mut self) -> Result<(), OutputError> {
-        if !self.full_buffers || self.staged.is_empty() {
+        if self.full_buffers {
+            if self.staged.is_empty() {
+                return Ok(());
+            }
+            self.staged.resize(self.buffer_frames * self.blockalign, 0);
+            return self.submit_staged();
+        }
+        if self.started || self.submitted == 0 {
             return Ok(());
         }
-        self.staged.resize(self.buffer_frames * self.blockalign, 0);
-        self.submit_staged()
+        self.start()
     }
 
     fn played_frames(&self) -> u64 {
@@ -346,14 +408,13 @@ impl Output for WasapiOutput {
     }
 
     fn drain(&mut self) {
-        if self.flush().is_err() {
+        if self.flush().is_err() || !self.started {
             return;
         }
-        let deadline = Instant::now() + DRAIN_TIMEOUT;
-        while self.started && Instant::now() < deadline && self.padding() > 0 {
-            if self.wait().is_err() {
-                break;
-            }
+        if padding_is_measurable(self.mode, self.event.is_some()) {
+            self.drain_measured();
+        } else {
+            self.drain_blind();
         }
     }
 }
@@ -507,6 +568,19 @@ fn open_exclusive(
     Err(last)
 }
 
+fn exclusive_stream_modes(period_hns: i64) -> [(StreamMode, bool); 2] {
+    [
+        (
+            StreamMode::PollingExclusive {
+                buffer_duration_hns: period_hns * EXCLUSIVE_BUFFER_PERIODS,
+                period_hns,
+            },
+            false,
+        ),
+        (StreamMode::EventsExclusive { period_hns }, true),
+    ]
+}
+
 fn initialize_exclusive(
     device: &Device,
     negotiated: &WaveFormat,
@@ -533,17 +607,7 @@ fn initialize_exclusive(
     }
     let mut last = OutputError::FormatUnsupported("exclusivo indisponível".to_string());
     for period in periods {
-        let modes = [
-            (StreamMode::EventsExclusive { period_hns: period }, true),
-            (
-                StreamMode::PollingExclusive {
-                    buffer_duration_hns: period * 4,
-                    period_hns: period,
-                },
-                false,
-            ),
-        ];
-        for (stream_mode, with_event) in modes {
+        for (stream_mode, with_event) in exclusive_stream_modes(period) {
             let mut client = device
                 .get_iaudioclient()
                 .map_err(|error| output_error("client", error))?;
@@ -967,6 +1031,215 @@ mod tests {
     }
 
     #[test]
+    fn exclusive_tries_polling_before_events() {
+        let [(first, first_event), (second, second_event)] = exclusive_stream_modes(200_000);
+        assert_eq!(
+            first,
+            StreamMode::PollingExclusive {
+                buffer_duration_hns: 800_000,
+                period_hns: 200_000,
+            }
+        );
+        assert!(!first_event);
+        assert_eq!(
+            second,
+            StreamMode::EventsExclusive {
+                period_hns: 200_000
+            }
+        );
+        assert!(second_event);
+    }
+
+    #[test]
+    fn the_exclusive_polling_buffer_spans_several_periods() {
+        for period in [43_333i64, 100_000, 200_000] {
+            let [(polling, _), _] = exclusive_stream_modes(period);
+            let StreamMode::PollingExclusive {
+                buffer_duration_hns,
+                period_hns,
+            } = polling
+            else {
+                panic!("esperava polling primeiro: {polling:?}");
+            };
+            assert_eq!(period_hns, period);
+            assert_eq!(buffer_duration_hns, period * EXCLUSIVE_BUFFER_PERIODS);
+            assert!(buffer_duration_hns > period);
+        }
+    }
+
+    #[test]
+    fn exclusive_polling_only_starts_once_the_device_buffer_is_full() {
+        let buffer_frames = 4_096;
+        let mut submitted = 0u64;
+        for _ in 0..7 {
+            let plan = plan_write(
+                OutputMode::Exclusive,
+                buffer_frames - submitted as usize,
+                512,
+                submitted,
+                buffer_frames,
+            );
+            assert_eq!(plan.frames, 512);
+            assert!(!plan.start, "começou com {submitted} de {buffer_frames}");
+            submitted += plan.frames as u64;
+        }
+        let last = plan_write(
+            OutputMode::Exclusive,
+            buffer_frames - submitted as usize,
+            512,
+            submitted,
+            buffer_frames,
+        );
+        assert_eq!(last.frames, 512);
+        assert!(last.start);
+        assert_eq!(submitted + last.frames as u64, buffer_frames as u64);
+    }
+
+    #[test]
+    fn a_short_exclusive_chunk_fills_the_buffer_in_one_submit() {
+        let plan = plan_write(OutputMode::Exclusive, 4_096, 8_192, 0, 4_096);
+        assert_eq!(
+            plan,
+            WritePlan {
+                frames: 4_096,
+                start: true,
+            }
+        );
+    }
+
+    #[test]
+    fn shared_starts_on_the_first_submit_without_a_prefill() {
+        let plan = plan_write(OutputMode::Shared, 480, 512, 0, 4_096);
+        assert_eq!(
+            plan,
+            WritePlan {
+                frames: 480,
+                start: true,
+            }
+        );
+    }
+
+    #[test]
+    fn an_empty_submit_never_starts_the_stream() {
+        for mode in [OutputMode::Exclusive, OutputMode::Shared] {
+            assert_eq!(
+                plan_write(mode, 0, 512, 0, 4_096),
+                WritePlan {
+                    frames: 0,
+                    start: false,
+                }
+            );
+            assert_eq!(
+                plan_write(mode, 512, 0, 0, 4_096),
+                WritePlan {
+                    frames: 0,
+                    start: false,
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn padding_is_unreadable_only_in_exclusive_with_events() {
+        assert!(!padding_is_measurable(OutputMode::Exclusive, true));
+        assert!(padding_is_measurable(OutputMode::Exclusive, false));
+        assert!(padding_is_measurable(OutputMode::Shared, true));
+        assert!(padding_is_measurable(OutputMode::Shared, false));
+    }
+
+    #[test]
+    #[ignore]
+    fn exclusive_prefills_the_buffer_and_drains_without_the_timeout_on_hardware() {
+        for source in [format(192_000, 2, 24, 24), format(48_000, 2, 24, 24)] {
+            let Some(mut output) = hardware_exclusive(source) else {
+                continue;
+            };
+            eprintln!(
+                "{} Hz: evento {} buffer {} frames, mapa {:?}",
+                source.sample_rate,
+                output.event.is_some(),
+                output.buffer_frames,
+                output.map
+            );
+            let stride_bytes = stride(source);
+            let chunk = vec![0u8; 512 * stride_bytes];
+            let mut queued_at_start = None;
+            let mut lowest_padding = u64::MAX;
+            for _ in 0..600 {
+                match output.write(&chunk) {
+                    Ok(_) => {}
+                    Err(error) => {
+                        eprintln!("escrita indisponível nesta máquina: {error}");
+                        return;
+                    }
+                }
+                if output.started {
+                    queued_at_start.get_or_insert(output.submitted);
+                    if padding_is_measurable(output.mode, output.event.is_some()) {
+                        lowest_padding = lowest_padding.min(output.padding());
+                    }
+                }
+                if output.submitted >= u64::from(source.sample_rate) {
+                    break;
+                }
+            }
+            let queued_at_start = queued_at_start.expect("o stream nunca partiu");
+            eprintln!(
+                "{} Hz: Start com {queued_at_start} de {} frames, padding mínimo {lowest_padding}",
+                source.sample_rate, output.buffer_frames
+            );
+            assert!(
+                queued_at_start >= output.buffer_frames as u64,
+                "Start com buffer pela metade: {queued_at_start} de {}",
+                output.buffer_frames
+            );
+            let started = Instant::now();
+            output.drain();
+            let elapsed = started.elapsed();
+            eprintln!(
+                "{} Hz: drain em {}ms",
+                source.sample_rate,
+                elapsed.as_millis()
+            );
+            assert!(
+                elapsed < DRAIN_TIMEOUT,
+                "drain gastou o timeout inteiro: {elapsed:?}"
+            );
+        }
+    }
+
+    fn hardware_exclusive(source: PcmFormat) -> Option<WasapiOutput> {
+        if let Err(error) = initialize_com() {
+            eprintln!("COM indisponível nesta máquina: {error}");
+            return None;
+        }
+        let enumerator = match DeviceEnumerator::new() {
+            Ok(enumerator) => enumerator,
+            Err(error) => {
+                eprintln!("enumerador indisponível nesta máquina: {error}");
+                return None;
+            }
+        };
+        let (device, _) = match resolve_device(&enumerator, None) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                eprintln!("sem dispositivo de saída nesta máquina: {error}");
+                return None;
+            }
+        };
+        match open_exclusive(&device, source, None) {
+            Ok(output) => Some(output),
+            Err(error) => {
+                eprintln!(
+                    "{} Hz exclusivo indisponível nesta máquina: {error}",
+                    source.sample_rate
+                );
+                None
+            }
+        }
+    }
+
+    #[test]
     #[ignore]
     fn probe_lists_exclusive_layouts_on_hardware() {
         let layouts = match probe_exclusive_formats(None) {
@@ -989,6 +1262,10 @@ mod tests {
     #[ignore]
     fn exclusive_second_open_reports_busy_and_drop_releases_the_device() {
         let wanted = format(192_000, 2, 32, 24);
+        if let Err(error) = initialize_com() {
+            eprintln!("COM indisponível nesta máquina: {error}");
+            return;
+        }
         let enumerator = match DeviceEnumerator::new() {
             Ok(enumerator) => enumerator,
             Err(error) => {

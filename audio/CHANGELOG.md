@@ -12,6 +12,21 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 - Exclusivo recusado (`Busy`, `FormatUnsupported`) cai para shared com
   `Fallback` declarado (`DeviceBusy`, `FormatUnsupported`) em vez de erro
   seco; falha dura (`NotFound`, `Disconnected`) continua como erro.
+- Exclusivo tenta polling antes de evento. O driver USB de áudio padrão do
+  Windows engasga em exclusivo com evento (`wasapi` 0.26.0,
+  `src/api.rs:1219-1220`) e o polling não tem esse defeito
+  (`src/api.rs:1228`). Medido a 48 kHz e container 32/24, no mesmo período de
+  200.000 hns: evento entrega buffer de 960 frames (20 ms) e polling entrega
+  4096 frames (85 ms).
+- Exclusivo só chama `Start` com o buffer do dispositivo cheio. Antes, com
+  blocos de 512 frames, o `Start` saía com 512 de 4096 na fila e a margem real
+  era de 10,6 ms, não de 85 ms; a fila nunca se recuperava. Medido depois da
+  mudança: 4096 de 4096 no `Start` e mínimo de 4032 durante a reprodução. O
+  shared segue partindo na primeira entrega.
+- `drain()` não usa `GetCurrentPadding` quando ele não é legível. Em exclusivo
+  com evento o padding devolve sempre o buffer inteiro, então o laço antigo
+  nunca saía e o dreno gastava os 2 s de `DRAIN_TIMEOUT` com o dispositivo
+  relendo o último período. Medido: 2019–2039 ms antes, 86 ms depois.
 
 ### Added
 
