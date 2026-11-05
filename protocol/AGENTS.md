@@ -20,6 +20,10 @@ contém regra de negócio, áudio, UI ou dependência de plataforma.
 9. Nenhum comentário novo em código, salvo protocolo complexo.
 10. `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` e
     `cargo test` precisam estar verdes.
+11. Regra dura de camada (ADR 0005 da raiz,
+    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): o contrato entrega
+    dado derivado já estruturado e tipado, para a UI não inferir campo (R2). Campo
+    ausente no contrato desabilita o controle no cliente; não se simula (R8).
 
 ## Versão
 
