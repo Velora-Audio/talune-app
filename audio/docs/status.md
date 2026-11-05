@@ -28,6 +28,9 @@ fica no `talune-client`.
 - `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
   `cargo test` e `cargo build --release` entrou no gate.
 - CI com jobs Windows, macOS e check cruzado dos alvos aarch64.
+- Porta local `DomainHandler` no servidor de sessão: método fora de
+  `session.*` vai ao handler do composition root; sem handler, `NullHandler`
+  mantém `unsupported_method`.
 
 ## Procedência
 
