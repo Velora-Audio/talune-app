@@ -91,8 +91,8 @@ fn expand_24_in_32(input: &[u8], channels: usize, output: &mut Vec<u8>) {
     for frame in input.chunks_exact(3 * channels) {
         let (samples, _) = frame.as_chunks::<3>();
         for sample in samples {
-            output.extend_from_slice(sample);
             output.push(0);
+            output.extend_from_slice(sample);
         }
     }
 }
@@ -105,7 +105,7 @@ fn pack_32_to_24(input: &[u8], channels: usize, output: &mut Vec<u8>) {
     for frame in input.chunks_exact(4 * channels) {
         let (samples, _) = frame.as_chunks::<4>();
         for sample in samples {
-            output.extend_from_slice(&sample[..3]);
+            output.extend_from_slice(&sample[1..]);
         }
     }
 }
@@ -754,15 +754,27 @@ mod tests {
     #[test]
     fn packed_24_expands_to_padded_32() {
         let mut output = Vec::new();
-        expand_24_in_32(&[1, 2, 3, 4, 5, 6], 2, &mut output);
-        assert_eq!(output, vec![1, 2, 3, 0, 4, 5, 6, 0]);
+        expand_24_in_32(&[0x56, 0x34, 0x12, 0x78, 0x56, 0x34], 2, &mut output);
+        assert_eq!(output, vec![0, 0x56, 0x34, 0x12, 0, 0x78, 0x56, 0x34]);
     }
 
     #[test]
     fn padded_32_packs_to_packed_24() {
         let mut output = Vec::new();
-        pack_32_to_24(&[1, 2, 3, 0, 4, 5, 6, 0], 2, &mut output);
-        assert_eq!(output, vec![1, 2, 3, 4, 5, 6]);
+        pack_32_to_24(&[0, 0x56, 0x34, 0x12, 0, 0x78, 0x56, 0x34], 2, &mut output);
+        assert_eq!(output, vec![0x56, 0x34, 0x12, 0x78, 0x56, 0x34]);
+    }
+
+    #[test]
+    fn slot_32_24_holds_valid_bits_high_and_pad_low() {
+        let packed = [0x56u8, 0x34, 0x12];
+        let mut expanded = Vec::new();
+        expand_24_in_32(&packed, 1, &mut expanded);
+        assert_eq!(expanded, vec![0x00, 0x56, 0x34, 0x12]);
+        assert_eq!(i32::from_le_bytes([0x00, 0x56, 0x34, 0x12]), 0x12345600);
+        let mut repacked = Vec::new();
+        pack_32_to_24(&expanded, 1, &mut repacked);
+        assert_eq!(repacked, vec![0x56, 0x34, 0x12]);
     }
 
     #[test]
