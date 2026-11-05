@@ -21,6 +21,12 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - `engine/taluned-win`: `Player` real com `TidalResolver` e sessão do cofre
   DPAPI via bridge `Secret`/`String` no root. `ClosedResolver` removido; sem
   sessão válida o binário recusa subir.
+- `src-tauri/tauri.conf.json` + `scripts/build-sidecar.mjs`: sidecar
+  empacotado via `externalBin` (`binaries/taluned-win-<triple>.exe`, nunca
+  commitado), `tauri build` gera exe + MSI + NSIS em GNU.
+- `engine/src/mac.rs`: composition root macOS in-process (`MacEngine`,
+  `CoreAudioPort`), sem pipe/daemon/spawn; validação em hardware pendente.
+  `apple/secret` (Keychain) ainda não consumido pelo shell.
 
 ## [0.1.0] - 2026-11-04
 
