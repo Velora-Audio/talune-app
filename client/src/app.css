@@ -54,13 +54,13 @@
 
 @layer layout {
   #main {
-    display: flex;
+    display: block flex;
     flex-direction: column;
     min-block-size: 100%;
   }
 
   .route {
-    display: flex;
+    display: block flex;
     flex-direction: column;
     inline-size: 100%;
     max-inline-size: var(--tl-size-content-max);
