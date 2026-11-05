@@ -1,20 +1,4 @@
 :root {
-  --tl-color-surface-sunken: color-mix(in oklab, var(--tl-color-surface) 55%, var(--tl-color-background));
-  --tl-color-surface-rail: color-mix(in oklab, var(--tl-color-surface) 62%, var(--tl-color-background));
-  --tl-color-surface-panel: color-mix(in oklab, var(--tl-color-surface) 44%, var(--tl-color-background));
-  --tl-color-surface-list: color-mix(in oklab, var(--tl-color-surface) 42%, var(--tl-color-background));
-  --tl-color-line-subtle: color-mix(in oklab, var(--tl-color-text-primary) 14%, transparent);
-  --tl-color-line-faint: color-mix(in oklab, var(--tl-color-text-primary) 9%, transparent);
-  --tl-color-veil: color-mix(in oklab, var(--tl-color-background) 62%, transparent);
-  --tl-color-accent-hover: color-mix(in oklab, var(--tl-color-accent) 90%, var(--tl-color-background));
-  --tl-color-focus-halo: color-mix(in oklab, var(--tl-color-accent) 28%, transparent);
-  --tl-color-focus-shadow: color-mix(in oklab, var(--tl-color-accent) 32%, transparent);
-  --tl-color-art-1: color-mix(in oklab, var(--tl-color-accent) 48%, var(--tl-color-background));
-  --tl-color-art-2: color-mix(in oklab, var(--tl-color-quality-master) 45%, var(--tl-color-background));
-  --tl-color-art-3: color-mix(in oklab, var(--tl-color-accent-pressed) 60%, var(--tl-color-background));
-  --tl-color-art-4: color-mix(in oklab, var(--tl-color-danger) 40%, var(--tl-color-background));
-  --tl-color-art-5: color-mix(in oklab, var(--tl-color-accent) 40%, var(--tl-color-surface-raised));
-  --tl-color-art-6: color-mix(in oklab, var(--tl-color-text-secondary) 35%, var(--tl-color-background));
   --tl-size-focus-offset: var(--tl-space-xxs);
   --tl-size-hairline: 1px;
 }
