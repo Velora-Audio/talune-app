@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use serde_json::Value;
-use talune_api::{Auth, Config, LoginManager, SecretStore as ApiSecretStore, TokenSource, V1Client};
+use talune_api::{
+    Auth, Config, LoginManager, SecretStore as ApiSecretStore, TokenSource, V1Client,
+};
 use talune_audio_interface::{
     DeviceInfo as AudioDevice, FallbackReason, Output as AudioOutput, OutputError as AudioError,
     OutputFactory as AudioFactory, OutputMode as AudioMode, PcmFormat,

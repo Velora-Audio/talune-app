@@ -21,7 +21,7 @@ talune-api = { path = "../../talune-core/crates/talune-api" }
 talune-engine-dispatch = { path = "../../talune-core/crates/talune-engine-dispatch" }
 talune-playback = { path = "../../talune-core/crates/talune-playback" }
 talune-player = { path = "../../talune-core/crates/talune-player" }
-talune-protocol = { path = "../../talune-protocol", version = "0.11.0" }
+talune-protocol = { path = "../../talune-protocol", version = "0.12.0" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
 
 [target.'cfg(windows)'.dependencies]
