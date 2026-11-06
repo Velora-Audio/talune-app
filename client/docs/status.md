@@ -925,6 +925,9 @@ npm run lint:css  ok, 28 .svelte
 8. Pedir ao `talune-design` um token de texto perigoso com contraste AA sobre
    `--tl-color-surface-overlay`; hoje `--tl-color-danger` mede 4.30:1 e o item
    de menu perigoso não pode perder o sinal de perigo.
+9. Menu de ações da barra (foco `tocador-acoes`): hoje é um `BotaoIcone`
+   desabilitado com motivo. Quando chegar, usar o padrão Popover API sobre o
+   `MenuContexto` existente; favoritar sai do stub junto com o contrato novo.
 
 ## Pill única + play da biblioteca (2026-11-06)
 
@@ -969,6 +972,88 @@ npm run lint:css  ok, 28 .svelte
   visual (padding + margem negativa sobre token); `scroll-padding` no
   `main` para o rodapé sticky não cobrir foco; `scrollbar-gutter: stable`
   no `main` e na navegação.
+
+## Task 14 — barra e rail fiéis aos mocks (2026-11-06)
+
+Branch `fix/TAURI-SVELTE-barra-mocks`. Mocks de `labs/UI-MOCKS/variante-d-sintese`
+como referência de estrutura; nada de CSS copiado, só token.
+
+- Player oficial é a barra: `PADRAO` em `lib/ipc/modoTocador.svelte.ts` passa a
+  `compacta`. Valor gravado continua vencendo; a pill só aparece com
+  `completa` no armazenamento.
+- `PlayerBar.svelte`: três zonas do mock, um único play grande no centro. O play
+  da biblioteca perde `destaque` e passa a `icon-button` no slot do coração,
+  mantendo `Tocador.tocarBibliotecaEmbaralhada`.
+- Repetição fiada de ponta a ponta. `repeat.set` já existia no protocolo
+  (fixtures em `talune-protocol/fixtures/requests/repeat.set.json`), no
+  despacho do core (`talune-engine-dispatch/src/lib.rs:147`) e no player
+  (`Command::SetRepeat`). Faltava no shell: `commands::repeat_set` foi escrito
+  e a capability `allow-repeat-set` registrada. No cliente, `repeatSet`,
+  `Tocador.alternarRepeticao`, ciclo `Off → All → One` em
+  `lib/tocador/repeticao.ts` e `aria-pressed` no botão.
+- Selo de qualidade: `quality_label` já chegava; `quality_tier` também existe no
+  `status` do protocolo (`StatusSnapshot`) e o core o preenche (`lossy`,
+  `lossless`, `hi_res`), mas o DTO do shell o descartava. Agora atravessa
+  `QueueStatus` e pinta as variantes do mock com `--tl-color-quality-*`
+  (`SeloQualidade.svelte`).
+- `Sidebar.svelte` sem accordion: `<details>`/`<summary>` saem, o grupo vira
+  heading + lista, como `rail.html`. Teclado (`ArrowUp`/`ArrowDown`/`Home`/
+  `End`), `aria-current` e modo recolhido continuam.
+- Corrigido de passagem: `commands::exclusive_set` havia sido apagado do
+  `mod.rs` enquanto continuava registrado em `lib.rs`/`COMMANDS`/capability — o
+  shell não compilava.
+
+| Função | Estado | Onde |
+| --- | --- | --- |
+| `Tocador.tocarBibliotecaEmbaralhada` | fiada, agora em `icon-button` | `lib/tocador/Tocador.svelte.ts:172`, `components/player/PlayerBar.svelte:45` |
+| `Tocador.alternarRepeticao` + `repeat.set` | fiada | `lib/tocador/Tocador.svelte.ts:204`, `lib/tocador/repeticao.ts:7`, `src-tauri/src/commands/mod.rs:753` |
+| Selo `qualityLabel` + `qualityTier` | fiada | `components/player/SeloQualidade.svelte`, `src-tauri/src/engine.rs:150` |
+| Letra | stub com motivo | `components/player/PlayerBar.svelte:81` |
+| Fila | stub com motivo | `components/player/PlayerBar.svelte:89` |
+| Dispositivo | stub com motivo | `components/player/PlayerBar.svelte:97` |
+| Bit-perfect | não renderizado: o shell descarta `bit_perfect` | `docs/specs/2026-11-06-barra-pendencias.md` §4 |
+| Rail sem accordion | fiada | `components/Sidebar.svelte:104` |
+| Contadores e playlists do rail | stub (sem `library.stats` no shell) | `components/Sidebar.svelte:106` |
+
+```text
+npm run check      ok, 0 errors and 0 warnings
+npm run test       ok, 33 files, 260 tests
+npm run lint:css   ok, CSS de componentes ok (28 .svelte)
+cargo fmt -p talune-client --check   ok
+cargo check --all-targets           ok (5 warnings pré-existentes de código só-Windows)
+cargo test                          ok, 35 tests
+```
+
+`cargo fmt --all --check` segue vermelho em `engine/src/root.rs` por diferença
+pré-existente de rustfmt, fora deste escopo. `npm run tauri dev` não foi
+executado: validação por gate, sem runtime.
+
+Pendências de core/contrato em `docs/specs/2026-11-06-barra-pendencias.md`.
+
+## Zona TIDAL + play na Biblioteca (2026-11-06)
+
+Branch `fix/TAURI-SVELTE-barra-mocks`. Revisão do lote Task 14 por decisão do
+dono: a zona da faixa segue a referência visual do TIDAL.
+
+- Coração volta como `favorito` (`BotaoIcone` comum, sem estado inventado):
+  desabilitado com motivo honesto ("Favoritar chega com o contrato novo").
+- Botão "Mais ações" novo com o glifo `reticencias` (`Ellipsis` do Lucide em
+  `Icone.svelte`), foco `tocador-acoes`, desabilitado ("Menu de ações ainda
+  não existe").
+- Play da biblioteca sai da barra: vira a ação primária da rota Biblioteca
+  ("Embaralhar e tocar", `Tocador.tocarBibliotecaEmbaralhada`, com trava e
+  erro em `role="alert"`); o resto da tela segue placeholder, sem lista
+  inventada. `Tocador` e seus testes não mudam de comportamento, só de
+  chamador (`Library.svelte` em vez de `PlayerBar.svelte`).
+- Zona mantém duas colunas no grid; coração + reticências dividem um grupo
+  interno com `gap` de ações (`--tl-space-xs`). Um único play com `destaque`
+  no centro (só em `Controles.svelte`).
+- Títulos do rail conferidos contra `.rail-heading` do mock (`fs-label`,
+  uppercase, tracking `0.12em`): `.titulo-grupo` já iguala via tokens, sem
+  divergência. "Suas playlists" continua sem contrato e sem dado, então não
+  é desenhada.
+- Mantido do lote: `repeat.set` fiado, selo por tier, rail sem accordion,
+  padrão `compacta`, selo apagado sem dado, stubs e docs de core.
 
 ## Pendências do dono
 
