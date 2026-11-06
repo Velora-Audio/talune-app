@@ -26,6 +26,12 @@ export interface AuthCompleteParams {
   callbackUrl: string;
 }
 
+export interface AuthEmbutidoParams {
+  loginId: string;
+  verificationUri: string;
+  expiresIn: number;
+}
+
 export interface TrackSummary {
   trackId: string;
   title: string;

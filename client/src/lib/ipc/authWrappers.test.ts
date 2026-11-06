@@ -5,7 +5,7 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
-import { authComplete, authCompleteColado, authLogin, authLogout, authStatus } from './commands';
+import { authAutorizarEmbutido, authComplete, authCompleteColado, authLogin, authLogout, authStatus } from './commands';
 
 describe('wrappers de auth', () => {
   beforeEach(() => {
@@ -52,5 +52,19 @@ describe('wrappers de auth', () => {
     await authCompleteColado('login-1');
 
     expect(invoke).toHaveBeenCalledWith('auth_complete_colado', { loginId: 'login-1' });
+  });
+
+  it('autorizar embutido envia login, endereço e prazo como campos do comando', async () => {
+    await authAutorizarEmbutido({
+      loginId: 'login-1',
+      verificationUri: 'https://login.tidal.com/authorize',
+      expiresIn: 300,
+    });
+
+    expect(invoke).toHaveBeenCalledWith('auth_autorizar_embutido', {
+      loginId: 'login-1',
+      verificationUri: 'https://login.tidal.com/authorize',
+      expiresIn: 300,
+    });
   });
 });

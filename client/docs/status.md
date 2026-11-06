@@ -418,6 +418,48 @@ cargo build --release                      ok, 1m 51s
   estados, erro, prazo e R8 inalterados. Sem `{@html}`, sem email, sem cor literal.
 - Loopback e deep link seguem fora de escopo (decisão do dono).
 
+## Auth embutido e espera automática (2026-11-06)
+
+- `auth_autorizar_embutido(login_id, verification_uri, expires_in)` abre uma
+  `WebviewWindow` com label `talune-auth` (“Entrar com TIDAL”, 480x640, com foco)
+  na URI recebida, faz poll de ~900ms da URL da própria janela e completa pelo
+  caminho exato de `auth_complete` (`auth_complete_impl`) assim que a navegação
+  traz `code` no query. A janela é fechada ao concluir.
+- Validação no shell antes de abrir qualquer janela: `login_id` não vazio,
+  `verification_uri` https no domínio `tidal.com` (validador existente) e
+  `expires_in` na faixa 60..=3600. Fora disso, `invalid_request`.
+- Desfechos: `code` encontrado → sessão; janela fechada → `auth_cancelled`;
+  prazo estourado → `engine_timeout` (com a janela fechada); falha ao criar a
+  janela → `window_unavailable`. Nenhum DTO carrega segredo: o `code` só existe
+  dentro do shell, entre a URL e o `auth.complete`.
+- Decisões puras cobertas por teste em `src-tauri/src/commands/mod.rs`:
+  `url_tem_code` (matcher de `code`), `prazo_embutido_valido` (faixa) e
+  `desfecho_autorizacao` (continuar/concluir/cancelado/esgotado).
+- Capability `allow-auth-autorizar-embutido` no mesmo commit. A janela
+  `talune-auth` fica fora da capability `main`, então não alcança comando algum.
+- `Auth.svelte` external: “Autorizar aqui mesmo” é o primário do modo navegador;
+  enquanto a janela está aberta o cartão mostra “Aguardando autorização…” e
+  “Cancelar”. “Colar e completar”, o campo manual e “Copiar endereço” seguem.
+  Cancelar só encerra a espera local, porque não há comando de janela no wire; se
+  a sessão chegar depois, o estado logado é aplicado.
+- Abrir o navegador continua sendo o auto-open que `auth_login` external já faz:
+  não existe método de wire 1:1 para abrir URL a partir do WebView, e a lista
+  fechada de comandos e a capability exata foram mantidas.
+- Device: depois de Gerar, o frontend consulta `authStatus` no `interval` do
+  desafio com piso de 2s (`src/lib/ipc/authPoll.ts`, testado com timers falsos),
+  para em logado, expirado, erro, novo Gerar, troca de fluxo, unmount e logout.
+  “Já autorizei — verificar” continua manual.
+- `TALUNE_FAKE=1`: o desafio external fake usa `login.example`, host fora do
+  domínio permitido, então “Autorizar aqui mesmo” responde `invalid_request`.
+  O comportamento está coberto por
+  `desafio_external_do_fake_e_recusado_pelo_validador`.
+- Loopback, deep link e parse de `code` no WebView seguem fora de escopo: o shell
+  só repassa a URL de retorno ao core.
+- Gate: `npm run check` 0 erros, `npm run test` 114 passed, `npm run build` ok,
+  `npm run lint:css` limpo, `cargo fmt --all --check` ok,
+  `cargo clippy --all-targets -- -D warnings` ok, `cargo test` 30 passed + 1
+  ignored.
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta

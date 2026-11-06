@@ -1,13 +1,22 @@
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::json;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 use super::engine::{self, EngineError};
+
+const JANELA_AUTH: &str = "talune-auth";
+const JANELA_AUTH_TITULO: &str = "Entrar com TIDAL";
+const JANELA_AUTH_LARGURA: f64 = 480.0;
+const JANELA_AUTH_ALTURA: f64 = 640.0;
+const POLL_AUTH: Duration = Duration::from_millis(900);
+const PRAZO_AUTORIZACAO_MIN: u64 = 60;
+const PRAZO_AUTORIZACAO_MAX: u64 = 3600;
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -253,6 +262,66 @@ fn verification_uri_valida(uri: &str) -> bool {
     }
 }
 
+fn url_tem_code(url: &Url) -> bool {
+    url.query_pairs()
+        .any(|(chave, valor)| chave == "code" && !valor.is_empty())
+}
+
+#[derive(Debug, PartialEq)]
+enum DesfechoAutorizacao {
+    Continuar,
+    Concluir(String),
+    Cancelado,
+    Esgotado,
+}
+
+fn desfecho_autorizacao(
+    janela_aberta: bool,
+    url: Option<&Url>,
+    decorrido: Duration,
+    prazo: Duration,
+) -> DesfechoAutorizacao {
+    if !janela_aberta {
+        return DesfechoAutorizacao::Cancelado;
+    }
+    if let Some(atual) = url {
+        if url_tem_code(atual) {
+            return DesfechoAutorizacao::Concluir(atual.to_string());
+        }
+    }
+    if decorrido >= prazo {
+        return DesfechoAutorizacao::Esgotado;
+    }
+    DesfechoAutorizacao::Continuar
+}
+
+fn prazo_embutido_valido(expires_in: u64) -> bool {
+    (PRAZO_AUTORIZACAO_MIN..=PRAZO_AUTORIZACAO_MAX).contains(&expires_in)
+}
+
+fn abrir_janela_auth(app: &AppHandle, uri: &str) -> Result<WebviewWindow, EngineError> {
+    if let Some(anterior) = app.get_webview_window(JANELA_AUTH) {
+        let _ = anterior.destroy();
+    }
+    let destino = Url::parse(uri).map_err(|_| {
+        EngineError::new("invalid_request", "endereço de autorização inválido", false)
+    })?;
+    WebviewWindowBuilder::new(app, JANELA_AUTH, WebviewUrl::External(destino))
+        .title(JANELA_AUTH_TITULO)
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::window::Color(0, 0, 0, 255))
+        .inner_size(JANELA_AUTH_LARGURA, JANELA_AUTH_ALTURA)
+        .focused(true)
+        .build()
+        .map_err(|_| {
+            EngineError::new(
+                "window_unavailable",
+                "não foi possível abrir a janela de autorização",
+                true,
+            )
+        })
+}
+
 fn abrir_verification_uri(app: &AppHandle, uri: &str) {
     if verification_uri_valida(uri) {
         let _ = app.opener().open_url(uri, None::<&str>);
@@ -337,6 +406,77 @@ pub async fn auth_complete_colado(
         )
     })?;
     auth_complete_impl(login_id, callback_url).await
+}
+
+#[tauri::command]
+pub async fn auth_autorizar_embutido(
+    app: AppHandle,
+    login_id: String,
+    verification_uri: String,
+    expires_in: u64,
+) -> Result<AuthStatus, EngineError> {
+    let login_id = login_id.trim().to_owned();
+    if login_id.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "login_id é obrigatório",
+            false,
+        ));
+    }
+    if !verification_uri_valida(&verification_uri) {
+        return Err(EngineError::new(
+            "invalid_request",
+            "endereço de autorização inválido",
+            false,
+        ));
+    }
+    if !prazo_embutido_valido(expires_in) {
+        return Err(EngineError::new(
+            "invalid_request",
+            "prazo de autorização fora da faixa",
+            false,
+        ));
+    }
+    if engine::fake_enabled() {
+        return Ok(engine::auth_of(&json!({"logged_in": true})));
+    }
+
+    abrir_janela_auth(&app, &verification_uri)?;
+    let prazo = Duration::from_secs(expires_in);
+    let inicio = Instant::now();
+
+    loop {
+        let janela = app.get_webview_window(JANELA_AUTH);
+        let url = janela.as_ref().and_then(|atual| atual.url().ok());
+        let desfecho =
+            desfecho_autorizacao(janela.is_some(), url.as_ref(), inicio.elapsed(), prazo);
+        match desfecho {
+            DesfechoAutorizacao::Continuar => tokio::time::sleep(POLL_AUTH).await,
+            DesfechoAutorizacao::Cancelado => {
+                return Err(EngineError::new(
+                    "auth_cancelled",
+                    "janela de autorização fechada",
+                    false,
+                ));
+            }
+            DesfechoAutorizacao::Concluir(callback_url) => {
+                if let Some(atual) = janela {
+                    let _ = atual.destroy();
+                }
+                return auth_complete_impl(login_id, callback_url).await;
+            }
+            DesfechoAutorizacao::Esgotado => {
+                if let Some(atual) = janela {
+                    let _ = atual.destroy();
+                }
+                return Err(EngineError::new(
+                    "engine_timeout",
+                    "o tempo para autorizar acabou",
+                    true,
+                ));
+            }
+        }
+    }
 }
 
 #[tauri::command]
@@ -747,5 +887,97 @@ mod tests {
         ));
         assert!(!verification_uri_valida("ftp://login.tidal.com/authorize"));
         assert!(!verification_uri_valida("não é url"));
+    }
+
+    #[test]
+    fn url_de_retorno_captura_callback_com_code() {
+        let url = Url::parse("https://127.0.0.1:8788/callback?code=abc123&state=fake")
+            .expect("url de teste");
+
+        assert!(url_tem_code(&url));
+    }
+
+    #[test]
+    fn url_de_retorno_ignora_pagina_sem_code() {
+        let autorizacao =
+            Url::parse("https://login.tidal.com/authorize?response_type=code").expect("url");
+        let limpa = Url::parse("https://login.tidal.com/authorize").expect("url");
+        let code_vazio = Url::parse("https://127.0.0.1:8788/callback?code=").expect("url");
+
+        assert!(!url_tem_code(&autorizacao));
+        assert!(!url_tem_code(&limpa));
+        assert!(!url_tem_code(&code_vazio));
+    }
+
+    #[test]
+    fn prazo_embutido_aceita_apenas_a_faixa_sa() {
+        assert!(prazo_embutido_valido(60));
+        assert!(prazo_embutido_valido(300));
+        assert!(prazo_embutido_valido(3600));
+        assert!(!prazo_embutido_valido(0));
+        assert!(!prazo_embutido_valido(59));
+        assert!(!prazo_embutido_valido(3601));
+        assert!(!prazo_embutido_valido(u64::MAX));
+    }
+
+    #[test]
+    fn desfecho_conclui_quando_a_url_traz_code() {
+        let url = Url::parse("https://127.0.0.1:8788/callback?code=abc123").expect("url");
+
+        assert_eq!(
+            desfecho_autorizacao(
+                true,
+                Some(&url),
+                Duration::from_secs(0),
+                Duration::from_secs(60)
+            ),
+            DesfechoAutorizacao::Concluir(String::from(
+                "https://127.0.0.1:8788/callback?code=abc123"
+            ))
+        );
+    }
+
+    #[test]
+    fn desfecho_cancela_quando_a_janela_fecha() {
+        assert_eq!(
+            desfecho_autorizacao(false, None, Duration::from_secs(1), Duration::from_secs(60)),
+            DesfechoAutorizacao::Cancelado
+        );
+    }
+
+    #[test]
+    fn desfecho_esgota_no_prazo_sem_code() {
+        let pagina =
+            Url::parse("https://login.tidal.com/authorize?response_type=code").expect("url");
+
+        assert_eq!(
+            desfecho_autorizacao(
+                true,
+                Some(&pagina),
+                Duration::from_secs(59),
+                Duration::from_secs(60)
+            ),
+            DesfechoAutorizacao::Continuar
+        );
+        assert_eq!(
+            desfecho_autorizacao(
+                true,
+                Some(&pagina),
+                Duration::from_secs(60),
+                Duration::from_secs(60)
+            ),
+            DesfechoAutorizacao::Esgotado
+        );
+        assert_eq!(
+            desfecho_autorizacao(true, None, Duration::from_secs(61), Duration::from_secs(60)),
+            DesfechoAutorizacao::Esgotado
+        );
+    }
+
+    #[test]
+    fn desafio_external_do_fake_e_recusado_pelo_validador() {
+        let desafio = engine::fake_auth_challenge("external");
+
+        assert!(!verification_uri_valida(&desafio.verification_uri));
     }
 }

@@ -5,6 +5,7 @@ import {
   expirou,
   formatarPrazo,
   mensagemDeErro,
+  podeAutorizarEmbutido,
   podeCompletar,
   podeCompletarColado,
   podeIniciar,
@@ -127,6 +128,18 @@ describe('estado da tela de auth', () => {
     expect(temCampo(null)).toBe(false);
     expect(temCampo(undefined)).toBe(false);
   });
+
+  it('autorizar na janela embutida só com external, desafio vivo e sem espera', () => {
+    expect(podeAutorizarEmbutido('external', desafio(), false, false)).toBe(true);
+    expect(podeAutorizarEmbutido('device', desafio(), false, false)).toBe(false);
+    expect(podeAutorizarEmbutido('external', null, false, false)).toBe(false);
+    expect(podeAutorizarEmbutido('external', desafio({ loginId: '  ' }), false, false)).toBe(false);
+    expect(podeAutorizarEmbutido('external', desafio({ verificationUri: '' }), false, false)).toBe(
+      false,
+    );
+    expect(podeAutorizarEmbutido('external', desafio(), true, false)).toBe(false);
+    expect(podeAutorizarEmbutido('external', desafio(), false, true)).toBe(false);
+  });
 });
 
 describe('mensagem de erro', () => {
@@ -141,6 +154,11 @@ describe('mensagem de erro', () => {
     expect(mensagemDeErro({ code: 'unsupported_capability' })).toContain('não está disponível');
     expect(mensagemDeErro({ code: 'engine_timeout' })).toContain('não respondeu');
     expect(mensagemDeErro({ code: 'internal' })).toContain('Tente novamente');
+  });
+
+  it('explica a janela embutida fechada e a janela que não abriu', () => {
+    expect(mensagemDeErro({ code: 'auth_cancelled' })).toContain('fechada');
+    expect(mensagemDeErro({ code: 'window_unavailable' })).toContain('janela');
   });
 
   it('nunca exibe a mensagem crua do shell', () => {

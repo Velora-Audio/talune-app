@@ -1,6 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { authComplete, authCompleteColado, authLogin, authLogout, authStatus } from '../lib/ipc/commands';
+  import {
+    authAutorizarEmbutido,
+    authComplete,
+    authCompleteColado,
+    authLogin,
+    authLogout,
+    authStatus,
+  } from '../lib/ipc/commands';
   import {
     FLUXO_PADRAO,
     estadoExibido,
@@ -8,6 +15,7 @@
     expirou,
     formatarPrazo,
     mensagemDeErro,
+    podeAutorizarEmbutido,
     podeCompletar,
     podeCompletarColado,
     podeIniciar,
@@ -17,6 +25,7 @@
     type EstadoAuth,
     type FluxoAuth,
   } from '../lib/ipc/authFluxo';
+  import { iniciarPollDeStatus, type PollDeStatus } from '../lib/ipc/authPoll';
   import type { AuthChallenge } from '../lib/ipc/types';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
 
@@ -29,9 +38,13 @@
   let mensagem = $state('');
   let ocupada = $state(false);
   let copiado = $state('');
+  let esperandoEmbutido = $state(false);
 
   let relogio: ReturnType<typeof setInterval> | null = null;
   let limpezaCopia: ReturnType<typeof setTimeout> | null = null;
+  let poll: PollDeStatus | null = null;
+  let acompanhado = 0;
+  let embutidaAtual = 0;
 
   let venceu = $derived(expirou(emitidoEm, desafio, agora));
   let exibicao = $derived(estadoExibido(estado, venceu));
@@ -48,17 +61,53 @@
   let completarColadoLiberado = $derived(
     podeCompletarColado(fluxo, desafio, ocupada, venceu),
   );
+  let embutidoLiberado = $derived(podeAutorizarEmbutido(fluxo, desafio, ocupada, venceu));
   let aviso = $derived.by(() => {
     if (exibicao === 'expirado') return 'O código expirou. Gere um novo para continuar.';
     if (mensagem) return mensagem;
     if (exibicao === 'pendente') {
       return fluxo === 'device'
-        ? 'Código gerado. Autorize no navegador ou na TV e volte para verificar.'
-        : 'Autorize no navegador e cole aqui o endereço de retorno.';
+        ? 'Código gerado. Autorize no navegador ou na TV; conferimos a sessão sozinhas.'
+        : 'Autorize na janela do app ou no navegador e, se precisar, cole o endereço de retorno.';
     }
     if (exibicao === 'carregando') return 'Aguarde um instante.';
     return '';
   });
+
+  function pararPoll(): void {
+    acompanhado += 1;
+    if (poll === null) return;
+    poll.parar();
+    poll = null;
+  }
+
+  function acompanharDesafio(atual: AuthChallenge): void {
+    pararPoll();
+    const marca = acompanhado;
+    poll = iniciarPollDeStatus({
+      intervaloSegundos: atual.interval,
+      consultar: authStatus,
+      encerrar: () => marca !== acompanhado || expirou(emitidoEm, desafio, Date.now()),
+      aoStatus: (status) => {
+        sessaoAuth.aplicar(status);
+        if (status.signedIn) {
+          pararPoll();
+          estado = 'logado';
+          desafio = null;
+          callbackUrl = '';
+          return;
+        }
+        if (expirou(emitidoEm, desafio, Date.now())) {
+          pararPoll();
+          estado = 'expirado';
+        }
+      },
+      aoFalhar: (erro) => {
+        pararPoll();
+        mensagem = mensagemDeErro(erro);
+      },
+    });
+  }
 
   onMount(() => {
     let ativo = true;
@@ -78,6 +127,7 @@
 
     return () => {
       ativo = false;
+      pararPoll();
       if (relogio !== null) clearInterval(relogio);
       if (limpezaCopia !== null) clearTimeout(limpezaCopia);
     };
@@ -85,6 +135,7 @@
 
   async function iniciar() {
     if (!iniciarLiberado) return;
+    pararPoll();
     ocupada = true;
     mensagem = '';
     copiado = '';
@@ -97,6 +148,9 @@
       agora = inicio;
       callbackUrl = '';
       estado = 'pendente';
+      if (resposta.flow === 'device') {
+        acompanharDesafio(resposta);
+      }
     } catch (erro) {
       desafio = null;
       estado = 'erro';
@@ -186,8 +240,56 @@
     }
   }
 
+  async function autorizarEmbutido() {
+    if (!embutidoLiberado || desafio === null) return;
+    const sessao = ++embutidaAtual;
+    const alvo = desafio;
+    ocupada = true;
+    mensagem = '';
+    esperandoEmbutido = true;
+    try {
+      const atual = await authAutorizarEmbutido({
+        loginId: alvo.loginId,
+        verificationUri: alvo.verificationUri,
+        expiresIn: alvo.expiresIn,
+      });
+      sessaoAuth.aplicar(atual);
+      if (atual.signedIn) {
+        estado = 'logado';
+        desafio = null;
+        callbackUrl = '';
+        copiado = '';
+        return;
+      }
+      if (sessao !== embutidaAtual) return;
+      mensagem = 'O TIDAL não confirmou a sessão. Confira o endereço e tente de novo.';
+    } catch (erro) {
+      if (sessao !== embutidaAtual) return;
+      if (expirou(emitidoEm, desafio, Date.now())) {
+        estado = 'expirado';
+      } else {
+        mensagem = mensagemDeErro(erro);
+      }
+    } finally {
+      if (sessao === embutidaAtual) {
+        esperandoEmbutido = false;
+        ocupada = false;
+      }
+    }
+  }
+
+  function cancelarEmbutido() {
+    if (!esperandoEmbutido) return;
+    embutidaAtual += 1;
+    esperandoEmbutido = false;
+    ocupada = false;
+    mensagem =
+      'Espera cancelada. Se a janela de autorização continuar aberta, feche-a ou conclua por ela.';
+  }
+
   async function sair() {
     if (ocupada) return;
+    pararPoll();
     ocupada = true;
     mensagem = '';
     try {
@@ -221,6 +323,7 @@
 
   function trocarFluxo(novo: FluxoAuth) {
     if (ocupada || novo === fluxo) return;
+    pararPoll();
     fluxo = novo;
     desafio = null;
     callbackUrl = '';
@@ -328,7 +431,34 @@
 
           <p class="prazo">Expira em <span class="contagem">{restante}</span></p>
 
-          {#if fluxo === 'external'}
+          {#if fluxo === 'device'}
+            <p class="dica">Aguardando autorização. Conferimos a sessão automaticamente.</p>
+            <div class="acoes">
+              <button
+                type="button"
+                class="botao primario"
+                onclick={verificar}
+                disabled={!verificarLiberado}
+              >
+                {ocupada ? 'Verificando…' : 'Já autorizei — verificar'}
+              </button>
+              <button
+                type="button"
+                class="botao fantasma"
+                onclick={iniciar}
+                disabled={!iniciarLiberado}
+              >
+                Gerar novo código
+              </button>
+            </div>
+          {:else if esperandoEmbutido}
+            <p class="dica">
+              Aguardando autorização… Conclua a entrada na janela do TIDAL que abrimos.
+            </p>
+            <div class="acoes">
+              <button type="button" class="botao" onclick={cancelarEmbutido}>Cancelar</button>
+            </div>
+          {:else}
             <label class="campo">
               <span class="rotulo">Endereço de retorno</span>
               <input
@@ -342,22 +472,19 @@
                 disabled={ocupada}
               />
             </label>
-          {/if}
 
-          <div class="acoes">
-            {#if fluxo === 'device'}
+            <div class="acoes">
               <button
                 type="button"
                 class="botao primario"
-                onclick={verificar}
-                disabled={!verificarLiberado}
+                onclick={autorizarEmbutido}
+                disabled={!embutidoLiberado}
               >
-                {ocupada ? 'Verificando…' : 'Já autorizei — verificar'}
+                Autorizar aqui mesmo
               </button>
-            {:else}
               <button
                 type="button"
-                class="botao primario"
+                class="botao"
                 onclick={completarColado}
                 disabled={!completarColadoLiberado}
               >
@@ -371,16 +498,16 @@
               >
                 {ocupada ? 'Completando…' : 'Completar login'}
               </button>
-            {/if}
-            <button
-              type="button"
-              class="botao fantasma"
-              onclick={iniciar}
-              disabled={!iniciarLiberado}
-            >
-              Gerar novo código
-            </button>
-          </div>
+              <button
+                type="button"
+                class="botao fantasma"
+                onclick={iniciar}
+                disabled={!iniciarLiberado}
+              >
+                Gerar novo código
+              </button>
+            </div>
+          {/if}
         {/if}
       {:else}
         {@render seletorFluxo()}
@@ -388,7 +515,7 @@
           {#if fluxo === 'device'}
             Mostramos um código para você autorizar em outro aparelho.
           {:else}
-            Autorize no navegador e cole aqui o endereço de retorno.
+            Autorize aqui mesmo, no navegador ou cole aqui o endereço de retorno.
           {/if}
         </p>
         <div class="acoes">

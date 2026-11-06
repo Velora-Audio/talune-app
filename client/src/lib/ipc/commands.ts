@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AuthChallenge,
   AuthCompleteParams,
+  AuthEmbutidoParams,
   AuthLoginParams,
   AuthStatus,
   CatalogResults,
@@ -36,6 +37,14 @@ export function authComplete(params: AuthCompleteParams): Promise<AuthStatus> {
 
 export function authCompleteColado(loginId: string): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_complete_colado', { loginId });
+}
+
+export function authAutorizarEmbutido(params: AuthEmbutidoParams): Promise<AuthStatus> {
+  return invoke<AuthStatus>('auth_autorizar_embutido', {
+    loginId: params.loginId,
+    verificationUri: params.verificationUri,
+    expiresIn: params.expiresIn,
+  });
 }
 
 export function authLogout(): Promise<AuthStatus> {

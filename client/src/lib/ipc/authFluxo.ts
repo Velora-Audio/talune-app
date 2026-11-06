@@ -2,7 +2,12 @@ import type { AuthChallenge, AuthStatus } from './types';
 
 export type FluxoAuth = 'device' | 'external';
 export type EstadoAuth = 'ocioso' | 'carregando' | 'pendente' | 'logado' | 'erro' | 'expirado';
-export type CodigoErro = 'invalid_request' | 'unsupported_capability' | 'engine_timeout';
+export type CodigoErro =
+  | 'invalid_request'
+  | 'unsupported_capability'
+  | 'engine_timeout'
+  | 'auth_cancelled'
+  | 'window_unavailable';
 
 export const FLUXO_PADRAO: FluxoAuth = 'device';
 
@@ -89,6 +94,24 @@ export function podeCompletarColado(
   ocupada: boolean,
   venceu: boolean,
 ): boolean {
+  return externalVivo(fluxo, desafio, ocupada, venceu);
+}
+
+export function podeAutorizarEmbutido(
+  fluxo: FluxoAuth,
+  desafio: AuthChallenge | null,
+  ocupada: boolean,
+  venceu: boolean,
+): boolean {
+  return externalVivo(fluxo, desafio, ocupada, venceu);
+}
+
+function externalVivo(
+  fluxo: FluxoAuth,
+  desafio: AuthChallenge | null,
+  ocupada: boolean,
+  venceu: boolean,
+): boolean {
   return (
     fluxo === 'external' &&
     desafio !== null &&
@@ -121,6 +144,10 @@ export function mensagemDeErro(erro: unknown): string {
       return 'Este tipo de login não está disponível nesta versão do app.';
     case 'engine_timeout':
       return 'O serviço de login não respondeu a tempo. Tente novamente.';
+    case 'auth_cancelled':
+      return 'A janela de autorização foi fechada. Cole o endereço de retorno ou gere um novo código.';
+    case 'window_unavailable':
+      return 'Não foi possível abrir a janela de autorização. Copie o endereço e use o navegador.';
     default:
       return MENSAGEM_PADRAO;
   }

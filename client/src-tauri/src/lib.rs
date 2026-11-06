@@ -17,6 +17,7 @@ pub fn run() {
             commands::auth_login,
             commands::auth_complete,
             commands::auth_complete_colado,
+            commands::auth_autorizar_embutido,
             commands::auth_logout,
             commands::catalog_search,
             commands::library_list,

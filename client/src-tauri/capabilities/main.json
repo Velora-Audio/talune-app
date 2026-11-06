@@ -11,6 +11,7 @@
     "allow-auth-login",
     "allow-auth-complete",
     "allow-auth-complete-colado",
+    "allow-auth-autorizar-embutido",
     "allow-auth-logout",
     "allow-catalog-search",
     "allow-library-list",
