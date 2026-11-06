@@ -17,30 +17,29 @@ describe('tela de configurações', () => {
     expect(body).toContain('Sessão');
   });
 
-  it('oferece as três variantes do tocador no bloco Exibir', () => {
+  it('oferece as duas variantes do tocador no bloco Exibir', () => {
     const { body } = render(Settings);
 
     expect(body).toContain('Exibir');
     expect(body).toContain('<select');
-    expect((body.match(/<option/g) ?? []).length).toBe(3);
+    expect((body.match(/<option/g) ?? []).length).toBe(2);
     expect(body).toContain('Pill flutuante');
     expect(body).toContain('Barra no rodapé');
-    expect(body).toContain('Pill sobreposta');
   });
 
   it('explica onde cada variante fica', () => {
     const { body } = render(Settings);
 
     expect(body).toContain('A pill acompanha a rolagem sobre o conteúdo');
-    expect(body).toContain('A barra compacta ocupa o rodapé');
+    expect(body).toContain('a barra compacta ocupa o rodapé');
   });
 
   it('marca no select a variante que a store já guarda', () => {
-    modoTocador.definir('sobreposta');
+    modoTocador.definir('compacta');
 
     const { body } = render(Settings);
 
-    expect(body).toMatch(/<option value="sobreposta"[^>]*selected/);
+    expect(body).toMatch(/<option value="compacta"[^>]*selected/);
   });
 
   it('liga o select à store e persiste na troca', () => {

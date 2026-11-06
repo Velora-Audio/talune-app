@@ -64,6 +64,17 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
   camadas, nomenclatura de token e de classe em português, `<style>` scoped do
   Svelte 5, `@scope` só para conteúdo projetado, isenção dos arquivos gerados e
   método de hash da própria entrada no `skills-lock.json`.
+- `engine/src/mac.rs`: `MacEngine::start` tolerante sem sessão (tokens vazios,
+  `eprintln` e segue deslogado, como o `run()` do Windows) e dispatcher com
+  `with_login(LoginManager)`; sem pipe, sem daemon, sem spawn.
+- `src-tauri/src/engine.rs` + `src-tauri/Cargo.toml`: `request()` no macOS via
+  `MacEngine::dispatch` in-process (tradução `ProtocolError` para
+  `EngineError`); Windows segue no pipe e outra plataforma responde
+  `engine_unavailable`. Dependência `taluned-win = { path = "../engine" }` só
+  em `cfg(target_os = "macos")`.
+- `src-tauri/src/commands/mod.rs`: `auth_autorizar_embutido` com fake-first
+  (`TALUNE_FAKE=1` curto-circuita antes do engine) e `MacEngine::start()`
+  pulado no fake, sem tocar Keychain nem rede.
 - `src/App.svelte` e `src/routes/*.svelte`: classes do shell em português
   (`casca`, `cabecalho`, `marca`, `navegacao`, `rodape`, `rota`, `nota-rota`,
   `lista-boas-vindas`) com `<style>` scoped mínimo, só sobre token, sem UI

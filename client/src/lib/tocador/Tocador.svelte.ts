@@ -1,5 +1,5 @@
 import { createContext } from 'svelte';
-import type { QueueStatus, QueueView } from '../ipc/types';
+import type { LibraryResults, QueueStatus, QueueView } from '../ipc/types';
 import {
   acomodarSeek,
   alvoSeekMs,
@@ -14,6 +14,7 @@ import {
   type ArmazemSeek,
 } from './maquinaSeek';
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
+import { embaralharOrdem } from './embaralhar';
 import { interpolarPonteiro } from './ponteiro';
 
 export interface FotoFaixa {
@@ -36,6 +37,8 @@ export interface DependenciasTocador {
   volume: (nivel: number, force: boolean) => Promise<QueueStatus>;
   shuffle: () => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
+  biblioteca: () => Promise<LibraryResults>;
+  definirFila: (trackIds: string[], index: number) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
 }
 
@@ -54,6 +57,7 @@ export class Tocador {
   erro = $state<string | null>(null);
   erroVolume = $state<string | null>(null);
   origem = $state<string | null>(null);
+  ocupadoBiblioteca = $state(false);
   buffering = $state(false);
   relogioMs = $state(0);
 
@@ -158,6 +162,26 @@ export class Tocador {
     }
     this.#volumePendente = limitado;
     this.agendarVolume();
+  }
+
+  async tocarBibliotecaEmbaralhada(): Promise<void> {
+    if (this.ocupadoBiblioteca) return;
+    this.ocupadoBiblioteca = true;
+    this.erro = null;
+    try {
+      const biblioteca = await this.deps.biblioteca();
+      const faixas = biblioteca.tracks.map((faixa) => faixa.trackId).filter((id) => id !== '');
+      if (faixas.length === 0) {
+        this.erro = 'A biblioteca está vazia.';
+        return;
+      }
+      this.aplicar(await this.deps.definirFila(embaralharOrdem(faixas), 0));
+      this.aplicar(await this.deps.play());
+    } catch (erro) {
+      this.erro = mensagem(erro);
+    } finally {
+      this.ocupadoBiblioteca = false;
+    }
   }
 
   async alternarEmbaralhamento(): Promise<void> {

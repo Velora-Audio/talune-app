@@ -7,9 +7,21 @@ include!("../commands.rs");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        .manage(Mutex::new(commands::FakePlayer::default()))
+        .manage(Mutex::new(commands::FakePlayer::default()));
+
+    #[cfg(target_os = "macos")]
+    let builder = builder.setup(|_app| {
+        if !engine::fake_enabled() {
+            if let Err(error) = engine::install_mac_engine() {
+                eprintln!("talune-client: {}: {}", error.code, error.message);
+            }
+        }
+        Ok(())
+    });
+
+    builder
         .invoke_handler(tauri::generate_handler![
             commands::client_info,
             commands::auth_status,

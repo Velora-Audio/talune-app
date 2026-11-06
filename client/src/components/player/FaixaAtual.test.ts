@@ -21,6 +21,15 @@ describe('FaixaAtual', () => {
     expect(body).toContain('title="Maré de Vidro"');
   });
 
+  it('anuncia a troca de faixa sem mover o foco', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', origem: 'Maré de Vidro' },
+    });
+
+    expect(body).toContain('aria-live="polite"');
+    expect(body).toContain('aria-atomic="true"');
+  });
+
   it('sem faixa, mostra o vazio neutro e não inventa title', () => {
     const { body } = render(FaixaAtual, { props: { trackId: '', origem: null } });
 

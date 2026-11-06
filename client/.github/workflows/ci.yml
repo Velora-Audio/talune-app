@@ -55,6 +55,11 @@ jobs:
           repository: Velora-Audio/talune-core
           path: talune-core
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          path: talune-audio
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
       - name: system
         run: |
           sudo apt-get update

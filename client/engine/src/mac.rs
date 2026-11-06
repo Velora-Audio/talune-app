@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use serde_json::Value;
-use talune_api::{secret::default_store, Auth, Config, TokenSource, V1Client};
+use talune_api::{
+    secret::default_store, Auth, Config, LoginManager, StoredTokens, TokenSource, V1Client,
+};
 use talune_audio_apple::CoreAudioFactory;
 use talune_audio_interface::{
     DeviceInfo as AudioDevice, FallbackReason, Output as AudioOutput, OutputError as AudioError,
@@ -39,8 +41,21 @@ impl MacEngine {
         let store = default_store();
         let config = Config::from_env().context("carregar configuração")?;
         let auth = Auth::new(config.clone(), store);
-        let tokens = auth.valid_tokens().await?;
-        let source: Arc<dyn TokenSource> = Arc::new(auth);
+        let tokens = match auth.valid_tokens().await {
+            Ok(tokens) => tokens,
+            Err(_) => {
+                eprintln!("talune-client: sem sessao, iniciando deslogado; faca login no app");
+                StoredTokens {
+                    access_token: String::new(),
+                    refresh_token: None,
+                    expires_at: 0,
+                    token_type: String::from("Bearer"),
+                    scope: None,
+                    client_id: config.client_id.clone(),
+                }
+            }
+        };
+        let source: Arc<dyn TokenSource> = Arc::new(auth.clone());
         let client =
             V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);
         let resolver = Arc::new(TidalResolver::new(client, false));
@@ -54,7 +69,8 @@ impl MacEngine {
             )
             .context("iniciar player")?,
         );
-        let dispatcher = Arc::new(Dispatcher::new(player.clone()));
+        let dispatcher =
+            Arc::new(Dispatcher::new(player.clone()).with_login(LoginManager::new(auth)));
         Ok(Self { player, dispatcher })
     }
 

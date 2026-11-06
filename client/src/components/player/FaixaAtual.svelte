@@ -15,7 +15,7 @@
   <div class="capa" aria-hidden="true">
     <Icone nome="musica" />
   </div>
-  <div class="faixa-texto">
+  <div class="faixa-texto" aria-live="polite" aria-atomic="true">
     <p class="titulo" title={vazio ? undefined : trackId}>{vazio ? 'Nada tocando' : trackId}</p>
     {#if origem}
       <p class="origem" title={origem}>{origem}</p>
@@ -37,7 +37,7 @@
     place-items: center;
     inline-size: var(--tl-size-cover-player);
     block-size: var(--tl-size-cover-player);
-    border-radius: var(--tl-radius-sm);
+    border-radius: var(--tl-radius-md);
     background: var(--tl-color-surface-raised);
     color: var(--tl-color-text-muted);
   }

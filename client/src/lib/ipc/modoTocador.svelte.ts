@@ -1,4 +1,4 @@
-export const VARIANTES_TOCADOR = ['completa', 'compacta', 'sobreposta'] as const;
+export const VARIANTES_TOCADOR = ['completa', 'compacta'] as const;
 
 export type VarianteTocador = (typeof VARIANTES_TOCADOR)[number];
 

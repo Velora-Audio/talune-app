@@ -10,3 +10,14 @@ export function formatarTempoMs(totalMs: number): string {
   const restoMinutos = minutos % 60;
   return `${horas}:${String(restoMinutos).padStart(2, '0')}:${String(restoSegundos).padStart(2, '0')}`;
 }
+
+export function duracaoISO(totalMs: number): string | null {
+  if (!Number.isFinite(totalMs) || totalMs < 0) return null;
+  const totalSegundos = Math.floor(totalMs / 1000);
+  const segundos = totalSegundos % 60;
+  const minutos = Math.floor(totalSegundos / 60) % 60;
+  const horas = Math.floor(totalSegundos / 3600);
+  if (horas > 0) return `PT${horas}H${minutos}M${segundos}S`;
+  if (minutos > 0) return `PT${minutos}M${segundos}S`;
+  return `PT${segundos}S`;
+}

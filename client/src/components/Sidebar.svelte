@@ -130,17 +130,14 @@
 
 <style>
   .trilho {
-    position: sticky;
-    inset-block-start: 0;
     z-index: var(--tl-z-content);
     display: block flex;
     flex-direction: column;
     gap: var(--tl-space-lg);
     inline-size: var(--tl-size-rail);
-    block-size: 100dvb;
+    block-size: 100%;
     padding-block: var(--tl-space-lg) var(--tl-space-md);
     padding-inline: var(--tl-space-md);
-    overflow-block: auto;
     border-inline-end: var(--tl-size-hairline) solid var(--tl-color-border);
     background-color: color-mix(in oklab, var(--tl-color-surface) 62%, var(--tl-color-background));
   }
@@ -188,8 +185,13 @@
 
   .navegacao {
     display: block flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--tl-space-lg);
+    min-block-size: 0;
+    overflow-block: auto;
+    overscroll-behavior-block: contain;
+    scrollbar-gutter: stable;
   }
 
   .grupo {

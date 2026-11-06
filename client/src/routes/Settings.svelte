@@ -10,7 +10,6 @@
   const ROTULOS: Record<VarianteTocador, string> = {
     completa: 'Pill flutuante',
     compacta: 'Barra no rodapé',
-    sobreposta: 'Pill sobreposta',
   };
 
   let logada = $state(false);
@@ -81,8 +80,7 @@
       </select>
     </div>
     <p class="texto">
-      A pill acompanha a rolagem sobre o conteúdo; na sobreposta, a folga abaixo é maior.
-      A barra compacta ocupa o rodapé.
+      A pill acompanha a rolagem sobre o conteúdo; a barra compacta ocupa o rodapé.
     </p>
   </div>
 

@@ -27,15 +27,21 @@ afterEach(() => {
 });
 
 describe('modo do tocador', () => {
-  it('lista as três variantes com completa como padrão', () => {
-    expect(VARIANTES_TOCADOR).toEqual(['completa', 'compacta', 'sobreposta']);
+  it('lista as duas variantes com completa como padrão', () => {
+    expect(VARIANTES_TOCADOR).toEqual(['completa', 'compacta']);
     expect(new ModoTocador().variante).toBe('completa');
   });
 
   it('lê a variante gravada no armazenamento', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'compacta', setItem: () => {} });
+
+    expect(new ModoTocador().variante).toBe('compacta');
+  });
+
+  it('aposenta a variante sobreposta gravada e volta ao padrão', () => {
     vi.stubGlobal('localStorage', { getItem: () => 'sobreposta', setItem: () => {} });
 
-    expect(new ModoTocador().variante).toBe('sobreposta');
+    expect(new ModoTocador().variante).toBe('completa');
   });
 
   it('descarta valor gravado desconhecido e volta ao padrão', () => {
@@ -59,9 +65,9 @@ describe('modo do tocador', () => {
     vi.stubGlobal('localStorage', undefined);
     const modo = new ModoTocador();
 
-    modo.definir('sobreposta');
+    modo.definir('compacta');
 
-    expect(modo.variante).toBe('sobreposta');
+    expect(modo.variante).toBe('compacta');
   });
 
   it('sobrevive a armazenamento que lança', () => {
@@ -82,7 +88,6 @@ describe('modo do tocador', () => {
 
   it('separa as variantes flutuantes da compacta', () => {
     expect(ehFlutuante('completa')).toBe(true);
-    expect(ehFlutuante('sobreposta')).toBe(true);
     expect(ehFlutuante('compacta')).toBe(false);
   });
 

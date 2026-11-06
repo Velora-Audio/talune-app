@@ -43,12 +43,13 @@
   <div class="zona">
     <FaixaAtual trackId={tocador.faixaId} origem={tocador.origem} />
     <BotaoIcone
-      rotulo="Favoritar"
-      nome="favorito"
-      foco="tocador-favorito"
-      desabilitado
-      motivo="Favoritar chega com o contrato novo"
-      aoAcionar={() => {}}
+      rotulo="Tocar biblioteca embaralhada"
+      nome="tocar"
+      foco="tocador-biblioteca"
+      destaque
+      desabilitado={tocador.ocupadoBiblioteca}
+      motivo="Buscando biblioteca…"
+      aoAcionar={() => void tocador.tocarBibliotecaEmbaralhada()}
     />
   </div>
   <div class="centro">
@@ -121,10 +122,11 @@
     padding-block: var(--tl-space-sm);
     padding-inline: var(--tl-space-lg);
     border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
-    background: var(--tl-color-surface);
+    background: color-mix(in oklab, var(--tl-color-surface) 76%, var(--tl-color-background));
+    box-shadow: var(--tl-elevation-1);
   }
 
-  .tocador:is([data-variante='completa'], [data-variante='sobreposta']) {
+  .tocador[data-variante='completa'] {
     position: relative;
     inline-size: 100%;
     max-inline-size: var(--tl-size-content-max);
@@ -136,22 +138,22 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .tocador:is([data-variante='completa'], [data-variante='sobreposta']) {
+    .tocador[data-variante='completa'] {
       transition:
         max-inline-size var(--tl-motion-slow) var(--tl-motion-easing-standard),
         min-block-size var(--tl-motion-slow) var(--tl-motion-easing-standard);
     }
   }
 
-  .tocador:is([data-variante='completa'], [data-variante='sobreposta'])[data-estado='idle'] {
+  .tocador[data-variante='completa'][data-estado='idle'] {
     grid-template-columns: minmax(0, 1fr);
     max-inline-size: calc(var(--tl-size-content-max) / 4);
     min-block-size: var(--tl-size-mini-player);
     padding-block: var(--tl-space-xs);
   }
 
-  .tocador:is([data-variante='completa'], [data-variante='sobreposta'])[data-estado='idle']:not(:has(.erro)) .centro,
-  .tocador:is([data-variante='completa'], [data-variante='sobreposta'])[data-estado='idle'] .lateral {
+  .tocador[data-variante='completa'][data-estado='idle']:not(:has(.erro)) .centro,
+  .tocador[data-variante='completa'][data-estado='idle'] .lateral {
     display: none;
   }
 

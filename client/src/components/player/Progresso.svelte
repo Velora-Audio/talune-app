@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { PASSO_SEEK } from '../../lib/tocador/maquinaSeek';
-  import { formatarTempoMs, TRAVESSAO_TEMPO } from '../../lib/tocador/tempo';
+  import { duracaoISO, formatarTempoMs, TRAVESSAO_TEMPO } from '../../lib/tocador/tempo';
+  import Trilho from './Trilho.svelte';
 
   interface Propriedades {
     exibicaoMs: number;
@@ -19,39 +19,26 @@
   const bloqueado = $derived(desabilitado || desconhecido);
   const decorrido = $derived(desconhecido ? TRAVESSAO_TEMPO : formatarTempoMs(exibicaoMs));
   const total = $derived(desconhecido ? TRAVESSAO_TEMPO : formatarTempoMs(duracaoMs));
-
-  function fracaoDo(evento: Event): number {
-    const alvo = evento.currentTarget;
-    if (!(alvo instanceof HTMLInputElement)) return Number.NaN;
-    return Number(alvo.value);
-  }
+  const isoDecorrido = $derived(desconhecido ? null : duracaoISO(exibicaoMs));
+  const isoTotal = $derived(desconhecido ? null : duracaoISO(duracaoMs));
 </script>
 
 <div class="busca-tempo">
-  <span class="tempo">{decorrido}</span>
-  <input
-    class="trilho-tempo"
-    type="range"
-    data-focus-key="tocador-progresso"
-    min="0"
-    max="1"
-    step={PASSO_SEEK}
-    value={fracao}
-    disabled={bloqueado}
-    aria-disabled={bloqueado ? 'true' : undefined}
-    aria-label="Posição da faixa"
-    aria-valuemin={0}
-    aria-valuemax={desconhecido ? 0 : duracaoMs}
-    aria-valuenow={desconhecido ? 0 : Math.round(exibicaoMs)}
-    aria-valuetext={desconhecido ? 'duração desconhecida' : `${decorrido} de ${total}`}
-    title={desconhecido ? 'Duração desconhecida' : undefined}
-    oninput={(evento) => aoPedir(fracaoDo(evento))}
-    onchange={(evento) => aoConfirmar(fracaoDo(evento))}
-    onkeydown={(evento) => {
-      if (evento.key === 'Escape') aoCancelar();
-    }}
+  <time class="tempo" datetime={isoDecorrido ?? undefined}>{decorrido}</time>
+  <Trilho
+    fracao={fracao}
+    rotulo="Posição da faixa"
+    valorTexto={desconhecido ? 'duração desconhecida' : `${decorrido} de ${total}`}
+    valorAgora={desconhecido ? 0 : Math.round(exibicaoMs)}
+    valorMaximo={desconhecido ? 0 : duracaoMs}
+    foco="tocador-progresso"
+    desabilitado={bloqueado}
+    titulo={desconhecido ? 'Duração desconhecida' : null}
+    aoArrastar={aoPedir}
+    aoSoltar={aoConfirmar}
+    aoCancelar={aoCancelar}
   />
-  <span class="tempo">{total}</span>
+  <time class="tempo" datetime={isoTotal ?? undefined}>{total}</time>
 </div>
 
 <style>
@@ -69,17 +56,5 @@
     font-size: var(--tl-type-caption-size);
     font-variant-numeric: tabular-nums;
     text-align: center;
-  }
-
-  .trilho-tempo {
-    inline-size: 100%;
-    block-size: var(--tl-space-lg);
-    margin: 0;
-    accent-color: var(--tl-color-accent);
-    background: transparent;
-
-    &:disabled {
-      opacity: var(--tl-opacity-disabled);
-    }
   }
 </style>
