@@ -114,6 +114,10 @@ export function queueUnshuffle(): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_unshuffle');
 }
 
+export function repeatSet(mode: string): Promise<QueueStatus> {
+  return invoke<QueueStatus>('repeat_set', { mode });
+}
+
 export function qualitySet(quality: string): Promise<QueueStatus> {
   return invoke<QueueStatus>('quality_set', { quality });
 }

@@ -16,6 +16,7 @@ import {
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
 import { embaralharOrdem } from './embaralhar';
 import { interpolarPonteiro } from './ponteiro';
+import { proximoModoRepeticao } from './repeticao';
 
 export interface FotoFaixa {
   idFaixa: string;
@@ -37,6 +38,7 @@ export interface DependenciasTocador {
   volume: (nivel: number, force: boolean) => Promise<QueueStatus>;
   shuffle: () => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
+  repeat: (mode: string) => Promise<QueueStatus>;
   biblioteca: () => Promise<LibraryResults>;
   definirFila: (trackIds: string[], index: number) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
@@ -54,9 +56,12 @@ export class Tocador {
   volumeTravado = $state(false);
   volumeConhecido = $state(false);
   embaralhado = $state(false);
+  repeat = $state<string | null>(null);
   erro = $state<string | null>(null);
   erroVolume = $state<string | null>(null);
   origem = $state<string | null>(null);
+  qualidadeRotulo = $state<string | null>(null);
+  qualidadeTier = $state<string | null>(null);
   ocupadoBiblioteca = $state(false);
   buffering = $state(false);
   relogioMs = $state(0);
@@ -196,6 +201,15 @@ export class Tocador {
     }
   }
 
+  async alternarRepeticao(): Promise<void> {
+    if (this.faixaId === '') return;
+    try {
+      this.aplicar(await this.deps.repeat(proximoModoRepeticao(this.repeat)));
+    } catch (erro) {
+      this.erro = mensagem(erro);
+    }
+  }
+
   assinarEventos(): () => void {
     let parado = false;
     let parar: (() => void) | null = null;
@@ -241,7 +255,10 @@ export class Tocador {
     this.relogioMs = this.#relatoEm;
     this.erro = status.error;
     this.buffering = status.buffering === true;
+    this.repeat = status.repeat;
     this.origem = status.sourceTitle;
+    this.qualidadeRotulo = status.qualityLabel;
+    this.qualidadeTier = status.qualityTier;
     if (this.#volumePendente === null) {
       if (status.volume !== null) {
         this.volume = status.volume;
