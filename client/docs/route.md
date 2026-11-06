@@ -1,6 +1,6 @@
 # Rota do Talune Client
 
-Atualizado em 2026-11-05. Este repositório inicia um histórico novo.
+Atualizado em 2026-11-06. Este repositório inicia um histórico novo.
 
 Leia este arquivo antes de qualquer tarefa. Se código e documento divergirem, o
 código vence: corrija o documento antes de continuar.
@@ -19,22 +19,23 @@ de rota.
 | Roteamento por hash | `src/lib/router/routes.ts` | sete rotas, tabela tipada |
 | Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
 | Tokens e base CSS | `src/styles/`, `scripts/sync-tokens.mjs` | tokens e fontes sincronizados com lock SHA-256; derivado só com consumidor, reset, utilitário mínimo e `<style>` scoped no shell e nas rotas |
-| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 21 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
+| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 27 comandos: pipe no Windows, `MacEngine::dispatch` in-process no macOS e `engine_unavailable` nas demais; fake atrás de `TALUNE_FAKE=1`; login real e primeira saída de áudio não validados em runtime (validar só em Mac real) |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
-| Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `talune-audio-apple`, ciclo de vida no shell Tauri; sem pipe, sem daemon; só compila em `target_os = "macos"`, validado só em Mac real |
+| Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `talune-audio-apple`, inicia deslogado e liga `LoginManager`; instalado no `setup` do shell (`OnceLock`) e chamado por `engine::request` no macOS; sem pipe, sem daemon |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
 | Empacotamento | `src-tauri/tauri.conf.json`, `scripts/build-sidecar.mjs` | `externalBin` com `taluned-win`, MSI/NSIS gerados em GNU |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
 | Testes | `src/**/*.test.ts` | contrato de rota, tripwire e máquinas da barra |
-| Barra do player | `src/components/player/`, `src/lib/tocador/` | três zonas, range nativo, comandos 1:1; metadado e selo ausentes |
+| Barra do player | `src/components/player/`, `src/lib/tocador/` | duas variantes (pill flutuante e barra no rodapé), três zonas, slider próprio `Trilho` no volume e no progresso, comandos 1:1; metadado e selo ausentes |
 | Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca que só abre a rota, conta sem credencial |
 
 ## 3. Não implementado
 
 Não afirmar que existe:
 
-- o shell consome o pipe: `client_info` é local e os outros sete comandos pedem
-  ao `taluned-win` com timeout e erro tipado; o fake fica atrás de `TALUNE_FAKE=1`;
+- o shell fala com o engine pelo pipe no Windows e por `dispatch` in-process no
+  macOS; `client_info` é local e outra plataforma responde `engine_unavailable`.
+  O fake fica atrás de `TALUNE_FAKE=1`;
 - catálogo, busca e biblioteca nas telas: o shell já pede `search`,
   `library.query`, `auth.status`, `status`, `play`/`resume`, `pause`, `next`,
   `previous`, `seek`, `volume.set`, `stop`, `queue.shuffle`, `queue.unshuffle`,

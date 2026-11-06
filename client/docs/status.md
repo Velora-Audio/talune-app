@@ -449,10 +449,10 @@ cargo build --release                      ok, 1m 51s
   desafio com piso de 2s (`src/lib/ipc/authPoll.ts`, testado com timers falsos),
   para em logado, expirado, erro, novo Gerar, troca de fluxo, unmount e logout.
   “Já autorizei — verificar” continua manual.
-- `TALUNE_FAKE=1`: o desafio external fake usa `login.example`, host fora do
-  domínio permitido, então “Autorizar aqui mesmo” responde `invalid_request`.
-  O comportamento está coberto por
-  `desafio_external_do_fake_e_recusado_pelo_validador`.
+- `TALUNE_FAKE=1`: `auth_autorizar_embutido` curto-circuita para logado antes
+  de validar a URI, então o desafio external fake (`login.example`, host fora do
+  domínio permitido) não é mais recusado por esse caminho. O validador continua
+  coberto por `desafio_external_do_fake_e_recusado_pelo_validador`.
 - Loopback, deep link e parse de `code` no WebView seguem fora de escopo: o shell
   só repassa a URL de retorno ao core.
 - Gate: `npm run check` 0 erros, `npm run test` 114 passed, `npm run build` ok,
@@ -677,6 +677,8 @@ O1-O6 e N1-N5, token novo no `talune-design` e as mudanças de
 npm run check     ok, 0 errors and 0 warnings
 npm run test      ok, 21 files, 170 tests
 npm run build     ok, 242 modules
+```
+
 ## Modo do tocador: compacta, completa e sobreposta (2026-11-06)
 
 - **Store.** `src/lib/ipc/modoTocador.svelte.ts` guarda a variante em classe com
@@ -719,7 +721,6 @@ npm run build     ok, 242 modules
 npm run check     ok, 0 errors and 0 warnings
 npm run test      ok, 24 files, 186 tests
 npm run build     ok, 245 modules
- (docs(client): status do modo do tocador)
 npm run lint:css  ok, 27 .svelte
 ```
 
@@ -792,6 +793,110 @@ npm run build     ok, 3 assets, 442 ms
 npm run lint:css  ok, 27 .svelte
 ```
 
+## Login real no macOS via MacEngine in-process (2026-11-06)
+
+- `engine/src/mac.rs`: `start()` não recusa mais subir sem sessão. Falha em
+  `valid_tokens` gera `StoredTokens` vazio, um `eprintln` e o engine segue
+  deslogado, como o `run()` do Windows; o primeiro login passa a ser possível.
+  O dispatcher nasce com `.with_login(LoginManager::new(auth.clone()))`, então
+  `auth.status`, `auth.login`, `auth.complete` e `auth.logout` existem no
+  wire desde o boot. `LoginManager` vem de `talune-api`, sem tocar no
+  `talune-core`.
+- `src-tauri/src/engine.rs`: no macOS, `request()` chama
+  `MacEngine::dispatch` in-process e traduz `ProtocolError` para `EngineError`
+  (`code`, `message`, `retryable`). Windows segue no pipe; outra plataforma
+  segue respondendo `engine_unavailable`. `TALUNE_FAKE=1` curto-circuita antes
+  de qualquer caminho, como hoje.
+- Desenho: `OnceLock<Arc<MacEngine>>` no módulo `engine`, preenchido no `setup`
+  do `run()`, em vez de `manage` + `State` nos 27 comandos. Os comandos já
+  chamam `engine::request(method, params)`, então DTOs e assinaturas vistas
+  pela UI não mudam; `State` obrigaria a tocar as 27 assinaturas e os testes de
+  comando, sem ganho. `install_mac_engine` usa
+  `tauri::async_runtime::block_on(MacEngine::start())`; falha vira `eprintln` e
+  o primeiro comando devolve `engine_unavailable`, nunca `panic`. Custo
+  aceito: o `setup` bloqueia a thread principal durante Keychain e eventual
+  refresh de token.
+- `MacEngine::start()` é pulado quando `TALUNE_FAKE=1` está ligado, para o dev
+  fake não tocar Keychain nem rede.
+- `src-tauri/Cargo.toml`: `taluned-win = { path = "../engine" }` só em
+  `cfg(target_os = "macos")`. O brief citava `../../engine`, mas `src-tauri` é
+  irmão de `engine` dentro de `talune-client`; aquele caminho resolvia para
+  fora do repositório.
+- `engine/tests/mac.rs`: método ausente não tinha `await` e o import de
+  `Player` sobrava, então o arquivo não compilava; corrigido. O seam
+  `with_factory` continua sem login (segue servindo aos testes de dispatch).
+
+```text
+engine:      cargo test                              ok, 4 passed
+engine:      cargo clippy --all-targets -- -D warnings  ok
+engine:      cargo fmt --all --check                 falha só em
+             engine/src/root.rs:2 (pré-existente, arquivo Windows não tocado)
+src-tauri:   cargo test                              ok, 35 passed
+src-tauri:   cargo fmt --check                       ok
+src-tauri:   cargo clippy --all-targets -- -D warnings  5 diagnósticos
+             pré-existentes em src/engine.rs: HELLO_TIMEOUT, REQUEST_TIMEOUT,
+             SPAWN_RETRY_DELAY, EngineError::timeout + from_wire e o import
+             ProtocolVersion (tudo só usado em cfg(windows))
+```
+
+Validado em Mac arm64, rustc 1.99.1 (gates acima). Login real (desafio TIDAL,
+janela embutida, conclusão) e primeira saída de áudio NÃO foram validados em
+runtime; ficam para a verificação no app com sessão humana.
+
+## Pill única e slider próprio no volume e no progresso (2026-11-06)
+
+Mock canônico: `variante-d-sintese/componentes/player-bar.html` e a barra
+dockada de `variante-d-sintese/desktop.html`. O CSS do mock não foi copiado:
+o porte usa `<style>` scoped e só token `--tl-*`.
+
+- **Uma variante a menos.** `VARIANTES_TOCADOR` ficou `['completa', 'compacta']`;
+  `sobreposta` saiu. Valor antigo gravado em `talune.modo-tocador` cai no
+  padrão por `ehVariante`, sem código de migração.
+  `PlayerFlutuante` tipa `variante?: 'completa'` e perdeu o ramo
+  `[data-variante='sobreposta']`; `PlayerBar` e `App` trocaram o `:is(...)` por
+  `[data-variante='completa']`; `Settings` ficou com dois rótulos e texto curto.
+- **Compacta alinhada ao mock dockado.** A barra de rodapé manteve
+  `border-block-start` e ausência de raio (é a borda da janela) e passou a usar
+  `background: color-mix(in oklab, var(--tl-color-surface) 76%,
+  var(--tl-color-background))` com `box-shadow: var(--tl-elevation-1)`, que é o
+  fundo e a elevação da barra dockada do mock. A pill manteve `--tl-radius-pill`,
+  `88%` e `--tl-elevation-3`.
+- **`Trilho` (`src/components/player/Trilho.svelte`).** Slider único, fração
+  0..1, `role="slider"`, `tabindex`, `aria-valuemin/max/now/valuetext`,
+  `aria-describedby` opcional, `data-focus-key` e `aria-disabled` com
+  `--tl-opacity-disabled`. Trilho fino em `--tl-space-xs`, fill em
+  `--tl-color-accent` sobre `--tl-color-surface-overlay`, polegar de
+  `--tl-space-md` com halo de `color-mix()` sobre accent e revelação só em
+  `:hover`, `:focus-visible` e `[data-arrastando]`. Transição de opacidade só em
+  `prefers-reduced-motion: no-preference`.
+- **API do `Trilho`.** Props de leitura (`fracao`, `rotulo`, `valorTexto`,
+  `valorAgora`, `valorMaximo`, `foco`, `desabilitado`, `descricao`, `titulo`),
+  passos (`passoTecla`, `passoPagina`, `passoRoda`) e callbacks (`aoArrastar`
+  obrigatório, `aoSoltar` e `aoCancelar` opcionais). `aoTecla` e `aoRoda`
+  sobrescrevem o cálculo padrão para o Volume continuar usando
+  `nivelPorTecla`/`nivelPorRoda`; sem eles o `Trilho` usa
+  `fracaoPorTecla`/`fracaoPorRoda` de `src/lib/tocador/trilho.ts`.
+- **Ponteiro e roda.** Clique pula e arrasta com `setPointerCapture`; a fração
+  vem de `fracaoDeClienteX(largura, clientX)` em `trilho.ts`, testado em unit.
+  Roda usa listener não passivo (`passive: false`) com `preventDefault`, no
+  mesmo padrão que o Volume já tinha. Teclado cobre setas, Home, End,
+  PageUp/PageDown; Escape chama `aoCancelar`.
+- **Ligações.** `Volume` mantém `volume-erro` com `role="alert"` e passa
+  `aoTecla`/`aoRoda`; `Progresso` liga `aoPedir` no arrasto, `aoConfirmar` no
+  soltar e `aoCancelar` no Escape, e a conversão fração↔ms continua no
+  `Tocador`. Nenhum `input[type=range]` sobrou na barra.
+- **Fora desta fatia.** Selo de tier continua `rotulo={null}` no `PlayerBar`;
+  `src/lib/tocador/Tocador.svelte.ts`, `src-tauri/**` e o engine não foram
+  tocados. jsdom continua fora: os testes de componente leem a fonte, como os
+  vizinhos.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 28 files, 228 tests
+npm run build     ok, 248 modules
+npm run lint:css  ok, 28 .svelte
+```
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta
@@ -820,3 +925,56 @@ npm run lint:css  ok, 27 .svelte
 8. Pedir ao `talune-design` um token de texto perigoso com contraste AA sobre
    `--tl-color-surface-overlay`; hoje `--tl-color-danger` mede 4.30:1 e o item
    de menu perigoso não pode perder o sinal de perigo.
+
+## Pill única + play da biblioteca (2026-11-06)
+
+- Variante `sobreposta` removida: `VARIANTES_TOCADOR` passa a
+  `['completa','compacta']`; valor gravado antigo cai no padrão `completa`
+  por `ehVariante`, sem migração. `PlayerFlutuante`, `PlayerBar`, `Settings`
+  e testes atualizados; `compacta` (rodapé) mantida e conferida contra o
+  mock dockado.
+- Capa da faixa: `border-radius` `sm` → `md` (0.5rem do mock).
+- Botão de coração (`favoritar`, desabilitado) vira play da biblioteca:
+  `Tocador.tocarBibliotecaEmbaralhada()` busca `library_list`, embaralha
+  (Fisher-Yates em `lib/tocador/embaralhar.ts`), `queue_set(ids, 0)` e
+  `play()`; biblioteca vazia mostra erro, botão trava durante a busca.
+  Foco `tocador-biblioteca`.
+- Selo de qualidade continua apagado (`rotulo={null}`): tier depende de
+  campo tipado do core, ainda ausente.
+- Rodapé full-bleed como o mock (`home-desktop-deslogado`): `.casca`
+  vira 2 linhas (conteúdo + reprodutor), `.reprodutor` em
+  `grid-column: 1/-1` na linha 2 e trilho só na linha 1; pill continua
+  flutuando sem competir com o trilho.
+- Reprodutor trocou `<footer>` por `<section aria-label>`: footer é
+  landmark de contato/copyright, player é região; diverge do mock de
+  propósito (skill semantic-html, landmarks-first).
+- Semântica de player (skills semantic-html + accessibility): tempos do
+  progresso viram `<time datetime="PT…">` (`duracaoISO` em
+  `lib/tocador/tempo.ts`); troca de faixa anuncia via
+  `aria-live="polite"` em `FaixaAtual`; sliders já tinham `role`,
+  valores, teclado e foco; ícones seguem `aria-hidden`; erros seguem
+  `role="alert"`. HTML não tem tag nem role de player — a semântica
+  se monta com região + sliders + botões nomeados + tempos.
+- Shell travado em `100dvb` sem rolagem de página: trilho, `main` e
+  futuras regiões rolam por conta própria (`overscroll-behavior:
+  contain`); barra de navegação em fluxo acima do `main`, sempre
+  visível durante a rolagem.
+- Rail sem rolagem fantasma: `aside.trilho` preenche a célula (`100%`, sem
+  `sticky`, sem `overflow` próprio) e só `nav.navegacao` rola
+  (`flex: 1`, `min-block-size: 0`); cabeçalho em cima e ajustes (`ul.rodape`
+  com `margin-block-start: auto`) embaixo, sempre visíveis.
+- Revisão pelas skills (`talune-css`, `modern-css`, `web-design-guidelines`,
+  `web-perf`; `tauri-development` fora do stack): região vira
+  `.coluna-trilho`; alvo de toque do `Trilho` com 28px sem mudar o
+  visual (padding + margem negativa sobre token); `scroll-padding` no
+  `main` para o rodapé sticky não cobrir foco; `scrollbar-gutter: stable`
+  no `main` e na navegação.
+
+## Pendências do dono
+
+1. Segredo em `argv` no Keychain-CLI (`security add-generic-password -w`):
+   decidir se mantém ou migra para `talune-audio/apple/secret`.
+2. Licença `symphonia` (MPL-2.0) + `rusty_aac` no release macOS: confirmar se
+   entra na exceção auditada ou exige alternativa antes do release.
+3. Decisão `OnceLock`-vs-`manage`: a spec previa `manage` + `State`; o código
+   usa `OnceLock<Arc<MacEngine>>` no `setup`. Registrar a decisão.
