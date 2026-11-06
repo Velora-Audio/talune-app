@@ -18,6 +18,7 @@
     queueStatus,
     queueUnshuffle,
   } from './lib/ipc/commands';
+  import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
@@ -42,16 +43,13 @@
   });
   setTocador(tocador);
 
-  let logada = $state(false);
+  let logada = $derived(sessaoAuth.logada);
+  let nome = $derived(sessaoAuth.nome);
 
   onMount(() => {
     authStatus()
-      .then((estado) => {
-        logada = estado.signedIn;
-      })
-      .catch(() => {
-        logada = false;
-      });
+      .then((estado) => sessaoAuth.aplicar(estado))
+      .catch(() => undefined);
   });
 
   $effect(() => {
@@ -70,7 +68,7 @@
   </button>
   <Sidebar {logada} />
   <div class="conteudo">
-    <BarraNav {logada} rotulo="Navegação" />
+    <BarraNav {logada} {nome} rotulo="Navegação" />
     <main id="main" tabindex="-1">
       <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
     </main>

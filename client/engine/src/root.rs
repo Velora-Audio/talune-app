@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use serde_json::Value;
-use talune_api::{Auth, Config, SecretStore as ApiSecretStore, TokenSource, V1Client};
+use talune_api::{Auth, Config, LoginManager, SecretStore as ApiSecretStore, TokenSource, V1Client};
 use talune_audio_interface::{
     DeviceInfo as AudioDevice, FallbackReason, Output as AudioOutput, OutputError as AudioError,
     OutputFactory as AudioFactory, OutputMode as AudioMode, PcmFormat,
@@ -255,7 +255,7 @@ pub async fn run() -> anyhow::Result<()> {
     let config = Config::from_env().context("carregar configuração")?;
     let auth = Auth::new(config.clone(), bridge);
     let tokens = auth.valid_tokens().await?;
-    let source: Arc<dyn TokenSource> = Arc::new(auth);
+    let source: Arc<dyn TokenSource> = Arc::new(auth.clone());
     let client =
         V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);
     let resolver = Arc::new(TidalResolver::new(client, false));
@@ -269,7 +269,7 @@ pub async fn run() -> anyhow::Result<()> {
         )
         .context("iniciar player")?,
     );
-    let dispatcher = Arc::new(Dispatcher::new(player));
+    let dispatcher = Arc::new(Dispatcher::new(player).with_login(LoginManager::new(auth.clone())));
     let options = server_options(&dispatcher);
     let sid = current_user_sid().context("descobrir SID do usuário")?;
     let name = pipe_name_for_sid(&sid);

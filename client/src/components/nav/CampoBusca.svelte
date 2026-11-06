@@ -49,11 +49,11 @@
   .campo {
     container: campo-busca / inline-size;
     display: block grid;
-    grid-template-columns: 1.125rem minmax(0, 1fr) auto auto;
+    grid-template-columns: calc(var(--tl-space-lg) + var(--tl-space-xxs)) minmax(0, 1fr) auto auto;
     align-items: center;
     gap: var(--tl-space-sm);
     min-inline-size: 0;
-    inline-size: 20rem;
+    inline-size: 20rem; /* token-pendente: largura do campo de busca, pedir token ao talune-design */
     max-inline-size: 100%;
     min-block-size: var(--tl-size-explore-chip);
     block-size: var(--tl-size-explore-chip);
@@ -96,7 +96,7 @@
 
   .atalho {
     padding-inline: var(--tl-space-xs);
-    padding-block: 1px;
+    padding-block: var(--tl-size-hairline);
     border: var(--tl-size-hairline) solid var(--tl-color-border);
     border-radius: var(--tl-radius-sm);
     font-family: var(--tl-font-mono);

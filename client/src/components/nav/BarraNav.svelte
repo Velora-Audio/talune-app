@@ -5,10 +5,11 @@
 
   interface Propriedades {
     logada: boolean;
+    nome?: string | null;
     rotulo: string;
   }
 
-  let { logada, rotulo }: Propriedades = $props();
+  let { logada, nome = null, rotulo }: Propriedades = $props();
 </script>
 
 {#snippet historico()}
@@ -20,7 +21,7 @@
 {/snippet}
 
 {#snippet conta()}
-  <ContaNav {logada} />
+  <ContaNav {logada} {nome} />
 {/snippet}
 
 <nav class="barra" aria-label={rotulo}>

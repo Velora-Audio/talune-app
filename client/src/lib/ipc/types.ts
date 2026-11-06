@@ -7,6 +7,25 @@ export interface AuthStatus {
   displayName: string | null;
 }
 
+export interface AuthChallenge {
+  loginId: string;
+  flow: string;
+  userCode: string;
+  verificationUri: string;
+  verificationUriComplete: string | null;
+  expiresIn: number;
+  interval: number;
+}
+
+export interface AuthLoginParams {
+  flow?: string;
+}
+
+export interface AuthCompleteParams {
+  loginId: string;
+  callbackUrl: string;
+}
+
 export interface TrackSummary {
   trackId: string;
   title: string;

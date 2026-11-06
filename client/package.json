@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "lint:css": "stylelint \"src/styles/*.css\"",
+    "lint:css": "stylelint \"src/styles/*.css\" && node scripts/lint-svelte-css.mjs",
     "sync:tokens": "node scripts/sync-tokens.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "tauri": "tauri"

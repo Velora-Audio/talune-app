@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sourceRoot = resolve(here, '..');
+const sourceRoot = resolve(here, '..', '..');
 
 const fragments = [
   ['device', 'code'],
@@ -12,9 +12,24 @@ const fragments = [
   ['refresh', 'token'],
   ['signed', 'url'],
   ['client', 'secret'],
+  ['code', 'verifier'],
+  ['ema', 'il'],
 ];
 
-const forbidden = [...fragments.map((parts) => parts.join('_')), ['{@', 'html}'].join('')];
+const camelFragments = [
+  ['device', 'Code'],
+  ['access', 'Token'],
+  ['refresh', 'Token'],
+  ['signed', 'Url'],
+  ['client', 'Secret'],
+  ['code', 'Verifier'],
+];
+
+const forbidden = [
+  ...fragments.map((parts) => parts.join('_')),
+  ...camelFragments.map((parts) => parts.join('')),
+  ['{@', 'html}'].join(''),
+];
 
 function walk(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
@@ -37,5 +52,13 @@ describe('webview secret boundary', () => {
     for (const path of sources) {
       expect(readFileSync(path, 'utf8')).not.toContain(needle);
     }
+  });
+
+  it('não abre rede pelo WebView', () => {
+    const commands = readFileSync(join(sourceRoot, 'lib', 'ipc', 'commands.ts'), 'utf8');
+
+    expect(commands).not.toContain('fetch(');
+    expect(commands).not.toContain('XMLHttpRequest');
+    expect(commands).not.toContain('WebSocket');
   });
 });

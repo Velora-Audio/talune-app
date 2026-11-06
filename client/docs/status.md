@@ -362,6 +362,44 @@ cargo build --release                      ok, 1m 51s
 - `displayName` segue `None` até o core entregar campo tipado (P3).
 - Gate: `npm run test` 61 passed, `cargo fmt` ok, `cargo clippy` ok, `cargo test` 20 passed + 1 ignored (protocolo em develop 0.11; P1 0.12 em branch própria).
 
+## Telas auth L3+L4 (2026-11-06)
+
+- Wrappers IPC em `src/lib/ipc`: `AuthChallenge/AuthLoginParams/AuthCompleteParams` + `authLogin/authComplete/authLogout` só invoke tipado; tripwire proíbe `email` no WebView (`user_code`/`verification_uri` permitidos como texto).
+- `Auth.svelte`: só Entrar com TIDAL — device (código + verificar via `authStatus`, core faz polling) e external (URL + colar callback → `authComplete`); estados idle/carregando/pendente/logado/erro/expirado; campo ausente desabilita; sem segredo, sem {@html}, sem Criar conta (core não cadastra).
+- `ContaNav`: deslogada só Entrar; logada avatar com inicial + nome, sem nome desabilita com texto neutro; `aria-label="Conta"` estático; nome vem de `authStatus` via `App.svelte` → `BarraNav`.
+- Gate: `npm run check` 0 erros, `npm run test` 63 passed, `npm run build` ok, `npm run lint:css` limpo.
+
+## Telas auth L3+L4 — porte visual e estados (2026-11-06)
+
+- `Auth.svelte` reescrita sobre um único CTA `Entrar com TIDAL`: seletor de modo
+  (código/navegador), estados ocioso/carregando/pendente/logado/erro/expirado,
+  contagem regressiva derivada de `expiresIn`, cópia com retorno vivo e
+  mensagem amigável para `invalid_request`, `unsupported_capability` e
+  `engine_timeout`.
+- R8 aplicada: `callbackUrl`, `loginId`, `verificationUri` e `userCode` ausentes
+  desabilitam o controle; `Completar login` só habilita com URL não vazia e
+  desafio vivo.
+- Idempotência: toda ação checa `ocupada` e a liberação derivada antes de
+  chamar o shell; duplo clique não abre dois logins.
+- Lógica pura em `src/lib/ipc/authFluxo.ts` (prazo, expiração, habilitação e
+  mensagem de erro) coberta por `authFluxo.test.ts`.
+- `ContaNav` sem ícone genérico: deslogada só `Entrar`; logada, inicial em mono
+  sobre `surface-raised` mais o nome; sem `displayName`, botão neutro
+  desabilitado. `aria-label="Conta"` literal preservado e email nunca lido.
+- `sessaoAuth.svelte.ts` guarda o último `authStatus` tipado e faz a barra
+  reagir na hora ao login e ao logout; `App` injeta o estado em `BarraNav`.
+- Tripwire em `src/lib/ipc/boundary.test.ts` passa a varrer todo `src/`, cobre
+  camelCase (`deviceCode`, `accessToken`, …), `code_verifier` e proíbe rede no
+  WebView.
+- Gate: `npm run check` 0 erros, `npm run test` 100 passed, `npm run build` ok,
+  `npm run lint:css` limpo.
+
+## Lint de CSS em componentes (2026-11-06)
+
+- `lint:css` agora cobre `.svelte`: `scripts/lint-svelte-css.mjs` extrai `<style>`, roda `stylelint-config-modern` + bans talune-css (oklch/px/em/rem fora de clamp).
+- Escape documentado `token-pendente:` por linha, só com motivo + pedido ao design.
+- Pendente ao design: token de largura do campo de busca (`CampoBusca` ainda com `20rem` literal anotado).
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta
@@ -375,7 +413,8 @@ cargo build --release                      ok, 1m 51s
 
 ## Pendências
 
-1. Fase 4: preencher as sete telas em fatias, começando por auth.
+1. Fase 4: preencher as sete telas em fatias. Auth (L3+L4) concluída; seguem
+   home, busca, biblioteca, detalhe, fila e settings.
 2. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`
    correspondente. Hoje `--tl-font-body` cai em `sans-serif`.
 3. Decidir no `talune-design` o token nativo em `oklch()` sem fallback e o tema

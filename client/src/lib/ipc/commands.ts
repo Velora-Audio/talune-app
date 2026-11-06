@@ -1,6 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
+  AuthChallenge,
+  AuthCompleteParams,
+  AuthLoginParams,
   AuthStatus,
   CatalogResults,
   ClientInfo,
@@ -18,6 +21,21 @@ export function clientInfo(): Promise<ClientInfo> {
 
 export function authStatus(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_status');
+}
+
+export function authLogin(params?: AuthLoginParams): Promise<AuthChallenge> {
+  return invoke<AuthChallenge>('auth_login', { flow: params?.flow ?? null });
+}
+
+export function authComplete(params: AuthCompleteParams): Promise<AuthStatus> {
+  return invoke<AuthStatus>('auth_complete', {
+    loginId: params.loginId,
+    callbackUrl: params.callbackUrl,
+  });
+}
+
+export function authLogout(): Promise<AuthStatus> {
+  return invoke<AuthStatus>('auth_logout');
 }
 
 export function catalogSearch(query: string): Promise<CatalogResults> {
