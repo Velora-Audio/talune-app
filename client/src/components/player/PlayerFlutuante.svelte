@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import PlayerBar from './PlayerBar.svelte';
 
   interface Propriedades {
-    variante?: Exclude<VarianteTocador, 'compacta'>;
+    variante?: 'completa';
   }
 
   let { variante = 'completa' }: Propriedades = $props();
@@ -20,9 +19,5 @@
     justify-content: center;
     padding-block: var(--tl-space-md);
     padding-inline: var(--tl-space-lg);
-  }
-
-  .flutuante[data-variante='sobreposta'] {
-    padding-block-end: var(--tl-space-xxl);
   }
 </style>

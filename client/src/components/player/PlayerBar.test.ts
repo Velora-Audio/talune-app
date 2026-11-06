@@ -11,20 +11,21 @@ function regra(seletor: string): string {
   return fim === -1 ? '' : css.slice(inicio, fim + 4);
 }
 
-const pill = ".tocador:is([data-variante='completa'], [data-variante='sobreposta'])";
+const pill = ".tocador[data-variante='completa']";
 
 describe('PlayerBar', () => {
-  it('serve as três variantes por atributo, sem duplicar componente', () => {
+  it('serve as duas variantes por atributo, sem duplicar componente', () => {
     expect(fonte).toContain('data-variante={variante}');
     expect(css).toContain("[data-variante='completa']");
-    expect(css).toContain("[data-variante='sobreposta']");
+    expect(css).not.toContain('sobreposta');
   });
 
-  it('mantém a barra compacta com a faixa de fundo atual', () => {
+  it('mantém a barra compacta com o fundo e o fio do mock dockado', () => {
     const barra = regra('.tocador');
 
-    expect(barra).toContain('background: var(--tl-color-surface)');
+    expect(barra).toContain('background: color-mix(in oklab, var(--tl-color-surface) 76%');
     expect(barra).toContain('border-block-start');
+    expect(barra).toContain('box-shadow: var(--tl-elevation-1)');
     expect(barra).not.toContain('border-radius');
   });
 
@@ -56,7 +57,7 @@ describe('PlayerBar', () => {
     expect(css).toContain(`.lateral`);
   });
 
-  it('alinha a zona da faixa em duas colunas, com o favorito à direita', () => {
+  it('alinha a zona da faixa em duas colunas, com o play da biblioteca à direita', () => {
     const zona = regra('.zona');
 
     expect(zona).toContain('display: block grid');

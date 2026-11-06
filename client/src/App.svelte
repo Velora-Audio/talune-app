@@ -7,6 +7,7 @@
   import Sidebar from './components/Sidebar.svelte';
   import {
     authStatus,
+    libraryList,
     onQueueStatus,
     playerSeek,
     playerVolume,
@@ -15,6 +16,7 @@
     queuePause,
     queuePlay,
     queuePrevious,
+    queueSet,
     queueShuffle,
     queueStatus,
     queueUnshuffle,
@@ -41,6 +43,8 @@
     volume: playerVolume,
     shuffle: () => queueShuffle(),
     unshuffle: queueUnshuffle,
+    biblioteca: libraryList,
+    definirFila: queueSet,
     assinar: onQueueStatus,
   });
   setTocador(tocador);
@@ -70,33 +74,48 @@
   >
     Pular para o conteúdo
   </button>
-  <Sidebar {logada} />
+  <div class="coluna-trilho">
+    <Sidebar {logada} />
+  </div>
   <div class="conteudo">
     <BarraNav {logada} {nome} rotulo="Navegação" />
     <main id="main" tabindex="-1">
       <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
     </main>
-    <footer class="rodape" data-variante={variante} aria-label="Reprodutor">
-      {#if flutuante}
-        <PlayerFlutuante variante={variante === 'sobreposta' ? 'sobreposta' : 'completa'} />
-      {:else}
-        <PlayerBar variante="compacta" />
-      {/if}
-    </footer>
   </div>
+  <section class="reprodutor" data-variante={variante} aria-label="Reprodutor">
+    {#if flutuante}
+      <PlayerFlutuante />
+    {:else}
+      <PlayerBar variante="compacta" />
+    {/if}
+  </section>
 </div>
 
 <style>
   .casca {
     display: block grid;
     grid-template-columns: auto minmax(0, 1fr);
-    min-block-size: 100dvb;
+    grid-template-rows: minmax(0, 1fr) auto;
+    block-size: 100dvb;
+    overflow: hidden;
+  }
+
+  .coluna-trilho {
+    grid-column: 1;
+    grid-row: 1;
+    min-block-size: 0;
+    overflow: hidden;
   }
 
   .conteudo {
     display: block grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-block-size: 0;
     min-inline-size: 0;
+    overflow: hidden;
   }
 
   main {
@@ -104,20 +123,27 @@
     max-inline-size: var(--tl-size-content-max);
     padding-block: var(--tl-space-xl);
     padding-inline: var(--tl-size-page-padding);
+    min-block-size: 0;
+    overflow-block: auto;
+    overscroll-behavior-block: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-block-end: var(--tl-size-player-bar);
   }
 
-  .rodape {
+  .reprodutor {
     position: sticky;
     inset-block-end: 0;
     z-index: var(--tl-z-sticky);
+    grid-column: 1 / -1;
+    grid-row: 2;
     min-inline-size: 0;
   }
 
-  .rodape[data-variante='compacta'] {
+  .reprodutor[data-variante='compacta'] {
     background-color: var(--tl-color-surface);
   }
 
-  .rodape:is([data-variante='completa'], [data-variante='sobreposta']) {
+  .reprodutor[data-variante='completa'] {
     pointer-events: none;
   }
 </style>

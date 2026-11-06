@@ -34,37 +34,43 @@ describe('app', () => {
     expect(body).not.toContain('flutuante');
   });
 
-  it('mostra a pill sobreposta quando o modo pede', () => {
-    modoTocador.definir('sobreposta');
-
-    const { body } = render(App);
-
-    expect(body).toContain('data-variante="sobreposta"');
-    expect(body).toContain('flutuante');
-  });
-
   it('escolhe a variante a partir do modo do tocador', () => {
     expect(fonte).toContain('data-variante={variante}');
     expect(fonte).toContain('modoTocador.variante');
     expect(fonte).not.toContain('style:');
   });
 
-  it('mantém o rodapé sticky nas três variantes', () => {
-    expect(regra('.rodape')).toContain('position: sticky');
-    expect(regra('.rodape')).toContain('inset-block-end: 0');
+  it('mantém o reprodutor sticky nas duas variantes', () => {
+    expect(regra('.reprodutor')).toContain('position: sticky');
+    expect(regra('.reprodutor')).toContain('inset-block-end: 0');
   });
 
-  it('nomeia o rodapé como reprodutor, como o mock', () => {
+  it('reprodutor ocupa a largura inteira abaixo do trilho, como o mock', () => {
+    expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
+    expect(regra('.reprodutor')).toContain('grid-row: 2');
+    expect(regra('.coluna-trilho')).toContain('grid-row: 1');
+    expect(regra('.conteudo')).toContain('grid-row: 1');
+  });
+
+  it('cada região rola por conta própria, sem rolagem de página', () => {
+    expect(regra('.casca')).toContain('block-size: 100dvb');
+    expect(regra('.casca')).toContain('overflow: hidden');
+    expect(regra('.coluna-trilho')).toContain('overflow: hidden');
+    expect(regra('main')).toContain('overflow-block: auto');
+  });
+
+  it('expõe o reprodutor como região com nome, não como rodapé', () => {
     const { body } = render(App);
 
-    expect(body).toMatch(/<footer[^>]*aria-label="Reprodutor"/);
+    expect(body).toMatch(/<section[^>]*aria-label="Reprodutor"/);
+    expect(body).not.toContain('<footer');
   });
 
-  it('só pinta o fundo do rodapé na barra compacta', () => {
-    expect(regra(".rodape[data-variante='compacta']")).toContain(
+  it('só pinta o fundo do reprodutor na barra compacta', () => {
+    expect(regra(".reprodutor[data-variante='compacta']")).toContain(
       'background-color: var(--tl-color-surface)',
     );
-    expect(regra('.rodape')).not.toContain('background');
+    expect(regra('.reprodutor')).not.toContain('background');
     expect((css.match(/var\(--tl-color-surface\)/g) ?? []).length).toBe(1);
   });
 });
