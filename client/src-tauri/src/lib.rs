@@ -9,7 +9,6 @@ include!("../commands.rs");
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_opener::init())
         .manage(Mutex::new(commands::FakePlayer::default()))
         .invoke_handler(tauri::generate_handler![
             commands::client_info,
@@ -18,6 +17,7 @@ pub fn run() {
             commands::auth_complete,
             commands::auth_complete_colado,
             commands::auth_autorizar_embutido,
+            commands::auth_cancelar_embutido,
             commands::auth_logout,
             commands::catalog_search,
             commands::library_list,

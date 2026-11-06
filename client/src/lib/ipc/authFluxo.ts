@@ -145,7 +145,7 @@ export function mensagemDeErro(erro: unknown): string {
     case 'engine_timeout':
       return 'O serviço de login não respondeu a tempo. Tente novamente.';
     case 'auth_cancelled':
-      return 'A janela de autorização foi fechada. Cole o endereço de retorno ou gere um novo código.';
+      return 'A janela de autorização foi fechada. Abra a janela de novo ou use o navegador.';
     case 'window_unavailable':
       return 'Não foi possível abrir a janela de autorização. Copie o endereço e use o navegador.';
     default:

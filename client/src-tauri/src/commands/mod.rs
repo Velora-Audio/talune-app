@@ -3,9 +3,10 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::json;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 use tauri_plugin_clipboard_manager::ClipboardExt;
-use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 use super::engine::{self, EngineError};
@@ -300,9 +301,7 @@ fn prazo_embutido_valido(expires_in: u64) -> bool {
 }
 
 fn abrir_janela_auth(app: &AppHandle, uri: &str) -> Result<WebviewWindow, EngineError> {
-    if let Some(anterior) = app.get_webview_window(JANELA_AUTH) {
-        let _ = anterior.destroy();
-    }
+    fechar_janela_auth(app);
     let destino = Url::parse(uri).map_err(|_| {
         EngineError::new("invalid_request", "endereço de autorização inválido", false)
     })?;
@@ -322,21 +321,18 @@ fn abrir_janela_auth(app: &AppHandle, uri: &str) -> Result<WebviewWindow, Engine
         })
 }
 
-fn abrir_verification_uri(app: &AppHandle, uri: &str) {
-    if verification_uri_valida(uri) {
-        let _ = app.opener().open_url(uri, None::<&str>);
-    }
+fn fechar_janela_auth<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(janela) = app.get_webview_window(JANELA_AUTH) else {
+        return false;
+    };
+    janela.destroy().is_ok()
 }
 
-#[tauri::command]
-pub async fn auth_login(
-    app: AppHandle,
-    flow: Option<String>,
-) -> Result<AuthChallenge, EngineError> {
+async fn auth_login_impl(flow: Option<String>, fake: bool) -> Result<AuthChallenge, EngineError> {
     let flow = flow
         .map(|raw| raw.trim().to_owned())
         .filter(|raw| !raw.is_empty())
-        .unwrap_or_else(|| String::from("device"));
+        .unwrap_or_else(|| String::from("external"));
     if flow != "device" && flow != "external" {
         return Err(EngineError::new(
             "invalid_request",
@@ -344,16 +340,16 @@ pub async fn auth_login(
             false,
         ));
     }
-    let eh_external = flow == "external";
-    if engine::fake_enabled() {
+    if fake {
         return Ok(engine::fake_auth_challenge(&flow));
     }
     let challenge = engine::request("auth.login", json!({"flow": flow})).await?;
-    let result = engine::auth_challenge_of(&challenge)?;
-    if eh_external {
-        abrir_verification_uri(&app, &result.verification_uri);
-    }
-    Ok(result)
+    engine::auth_challenge_of(&challenge)
+}
+
+#[tauri::command]
+pub async fn auth_login(flow: Option<String>) -> Result<AuthChallenge, EngineError> {
+    auth_login_impl(flow, engine::fake_enabled()).await
 }
 
 async fn auth_complete_impl(
@@ -460,15 +456,11 @@ pub async fn auth_autorizar_embutido(
                 ));
             }
             DesfechoAutorizacao::Concluir(callback_url) => {
-                if let Some(atual) = janela {
-                    let _ = atual.destroy();
-                }
+                fechar_janela_auth(&app);
                 return auth_complete_impl(login_id, callback_url).await;
             }
             DesfechoAutorizacao::Esgotado => {
-                if let Some(atual) = janela {
-                    let _ = atual.destroy();
-                }
+                fechar_janela_auth(&app);
                 return Err(EngineError::new(
                     "engine_timeout",
                     "o tempo para autorizar acabou",
@@ -477,6 +469,12 @@ pub async fn auth_autorizar_embutido(
             }
         }
     }
+}
+
+#[tauri::command]
+pub fn auth_cancelar_embutido(app: AppHandle) -> Result<(), EngineError> {
+    fechar_janela_auth(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -979,5 +977,54 @@ mod tests {
         let desafio = engine::fake_auth_challenge("external");
 
         assert!(!verification_uri_valida(&desafio.verification_uri));
+    }
+
+    #[tokio::test]
+    async fn login_sem_fluxo_assume_external() {
+        let desafio = auth_login_impl(None, true)
+            .await
+            .expect("desafio padrao do fake");
+
+        assert_eq!(desafio.flow, "external");
+    }
+
+    #[tokio::test]
+    async fn login_external_devolve_desafio_sem_janela_nem_navegador() {
+        let desafio = auth_login_impl(Some(String::from("external")), true)
+            .await
+            .expect("desafio external do fake");
+
+        assert_eq!(desafio.flow, "external");
+        assert!(!desafio.login_id.is_empty());
+        assert!(!desafio.verification_uri.is_empty());
+    }
+
+    #[test]
+    fn shell_nao_embarca_plugin_de_navegador() {
+        let crate_plugin = concat!("tauri-plugin-", "opener");
+        let abertura = concat!("open", "_url");
+
+        assert!(!include_str!("../../Cargo.toml").contains(crate_plugin));
+        assert!(!include_str!("../lib.rs").contains(concat!("tauri_plugin_", "opener")));
+        assert!(!include_str!("mod.rs").contains(abertura));
+    }
+
+    #[test]
+    fn cancelar_embutido_sem_janela_e_idempotente() {
+        let app = tauri::test::mock_app();
+
+        assert!(!fechar_janela_auth(app.handle()));
+        assert!(!fechar_janela_auth(app.handle()));
+    }
+
+    #[test]
+    fn cancelar_embutido_fecha_a_janela_aberta() {
+        let app = tauri::test::mock_app();
+        WebviewWindowBuilder::new(&app, JANELA_AUTH, WebviewUrl::App("index.html".into()))
+            .build()
+            .expect("janela de teste");
+        assert!(app.get_webview_window(JANELA_AUTH).is_some());
+
+        assert!(fechar_janela_auth(app.handle()));
     }
 }

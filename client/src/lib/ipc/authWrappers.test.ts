@@ -5,7 +5,7 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
-import { authAutorizarEmbutido, authComplete, authCompleteColado, authLogin, authLogout, authStatus } from './commands';
+import { authAutorizarEmbutido, authCancelarEmbutido, authComplete, authCompleteColado, authLogin, authLogout, authStatus } from './commands';
 
 describe('wrappers de auth', () => {
   beforeEach(() => {
@@ -66,5 +66,12 @@ describe('wrappers de auth', () => {
       verificationUri: 'https://login.tidal.com/authorize',
       expiresIn: 300,
     });
+  });
+
+  it('cancelar embutido chama o comando de janela sem payload', async () => {
+    await authCancelarEmbutido();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('auth_cancelar_embutido');
   });
 });

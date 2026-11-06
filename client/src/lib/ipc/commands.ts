@@ -47,6 +47,10 @@ export function authAutorizarEmbutido(params: AuthEmbutidoParams): Promise<AuthS
   });
 }
 
+export function authCancelarEmbutido(): Promise<void> {
+  return invoke<void>('auth_cancelar_embutido');
+}
+
 export function authLogout(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_logout');
 }

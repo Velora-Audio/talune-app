@@ -460,6 +460,39 @@ cargo build --release                      ok, 1m 51s
   `cargo clippy --all-targets -- -D warnings` ok, `cargo test` 30 passed + 1
   ignored.
 
+## Auth embutido por padrão (2026-11-06)
+
+- `auth_login` external não abre mais o navegador. `tauri-plugin-opener` saiu do
+  `Cargo.toml`, do `lib.rs` e do código; o shell não tem caminho para abrir URL.
+- `auth_cancelar_embutido()` fecha a janela `talune-auth` e é idempotente: sem
+  janela, devolve `Ok`. Capability `allow-auth-cancelar-embutido` no mesmo commit.
+- `fechar_janela_auth` é o único fechamento da janela embutida; abrir, concluir,
+  esgotar e cancelar passam por ele. Coberto com `tauri::test::mock_app`: janela
+  aberta fecha, ausência de janela não falha.
+- `Auth.svelte` external: “Entrar com TIDAL” gera o desafio e abre a janela
+  escura em sequência; a espera mostra “Aguardando autorização…” e “Cancelar”, que
+  chama o comando e encerra a espera. O navegador vira a alternativa secundária
+  “Prefere o navegador?”, em `<details>`, com endereço, Copiar, campo de retorno,
+  “Colar e completar” e “Completar login”. “Abrir a janela de novo” reaproveita o
+  mesmo desafio, sem gerar outro login.
+- R8 mantida: sem endereço ou sem desafio vivo, os controles continuam
+  desabilitados; `email`, `{@html}` e cor literal seguem fora.
+- Device intocado: código, `authStatus` no intervalo e “Já autorizei”.
+- Testes novos: `login_external_devolve_desafio_sem_janela_nem_navegador`,
+  `shell_nao_embarca_plugin_de_navegador`, `cancelar_embutido_sem_janela_e_idempotente`,
+  `cancelar_embutido_fecha_a_janela_aberta`, wrapper `authCancelarEmbutido` e
+  tripwire do fallback em `src/routes/auth.test.ts`.
+- Gate: `npm run check` 0 erros, `npm run test` 117 passed, `npm run build` ok,
+  `npm run lint:css` limpo, `cargo fmt --all --check` ok,
+  `cargo clippy --all-targets -- -D warnings` ok, `cargo test` 34 passed + 1
+  ignored.
+
+## Device flow removido da UI (2026-11-07)
+
+- O TIDAL recusa nosso `client_id` no device flow (`invalid_request`, `Client is not a Limited Input Device client`, verificado com e sem `scope`); core cobre o fluxo com 18 testes, mas sem credencial entitulada ele nunca completa.
+- UI agora só oferece external (janela embutida + navegador manual). Shell aceita `device` como dormência (contrato intacto); padrão virou `external`.
+- Para reativar um dia: prover `TIDAL_CLIENT_ID` de cliente Limited Input Device (o core já lê do env, sem código novo) e religar a aba.
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta
