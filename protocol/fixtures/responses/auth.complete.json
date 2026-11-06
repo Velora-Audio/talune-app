@@ -5,6 +5,15 @@
   "result": {
     "logged_in": true,
     "tier": "LOSSLESS",
-    "country": "BR"
+    "country": "BR",
+    "profile": {
+      "username": "ouvinte42",
+      "first_name": "Ouvinte",
+      "last_name": "Silva",
+      "display_name": "Ouvinte Silva",
+      "email": "ouvinte42@example.invalid",
+      "email_verified": true,
+      "artist_id": "artist-0007"
+    }
   }
 }

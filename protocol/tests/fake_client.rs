@@ -855,3 +855,36 @@ fn catalog_track_ids_are_accepted_by_play() {
     let played = daemon.handle(request(2, methods::PLAY, json!({"tracks": ids})));
     assert!(matches!(&played[0], Message::Response(response) if response.error.is_none()));
 }
+
+#[test]
+fn fake_daemon_auth_state_carries_profile_only_when_logged_in() {
+    let mut daemon = FakeDaemon::new();
+    let idle = only(daemon.handle(request(1, methods::AUTH_STATUS, json!({}))));
+    assert!(result_of(&idle).get("profile").is_none());
+
+    daemon.handle(request(2, methods::AUTH_LOGIN, json!({})));
+    let done = daemon.complete_login();
+    let Message::Event(event) = &done[0] else {
+        panic!("event");
+    };
+    let changed: talune_protocol::payloads::AuthChanged =
+        serde_json::from_value(event.params.clone()).unwrap();
+    let profile = changed.auth.expect("auth").profile.expect("profile");
+    assert_eq!(profile.username.as_deref(), Some("ouvinte42"));
+    assert_eq!(profile.display_name.as_deref(), Some("Ouvinte Silva"));
+
+    let status = only(daemon.handle(request(3, methods::AUTH_STATUS, json!({}))));
+    let status = result_of(&status);
+    assert_eq!(status["profile"]["username"], "ouvinte42");
+    assert_eq!(status["profile"]["display_name"], "Ouvinte Silva");
+
+    let out = daemon.handle(request(4, methods::AUTH_LOGOUT, json!({})));
+    let Message::Event(event) = &out[1] else {
+        panic!("event");
+    };
+    let changed: talune_protocol::payloads::AuthChanged =
+        serde_json::from_value(event.params.clone()).unwrap();
+    assert!(changed.auth.expect("auth").profile.is_none());
+    let status = only(daemon.handle(request(5, methods::AUTH_STATUS, json!({}))));
+    assert!(result_of(&status).get("profile").is_none());
+}

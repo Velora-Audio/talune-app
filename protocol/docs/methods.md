@@ -36,9 +36,9 @@
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
 | `library.query` | `kind`, `limit`, `offset`, `sort` | `items` e `total` (v1.8) |
-| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5) |
+| `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5); `profile` opcional (v1.14) |
 | `auth.login` | `flow` opcional, default `device`; `external` desde v1.7 | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
-| `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7) |
+| `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7), com `profile` opcional (v1.14) |
 | `auth.logout` | — | ok (v1.5) |
 | `settings.get`, `settings.set` | chave/valor | settings |
 | `catalog.home` | `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6) |
@@ -229,7 +229,7 @@ engine não implementar a leitura de sessão.
 | `device.recovered` | device reaberto após queda, com `mode` (v1.1) |
 | `output.fallback` | modo exclusivo recusado; saída passa para `shared` (v1.1) |
 | `playback.denied` | `reason` + `detail`; recusa de playback com motivo tipado (v1.2) |
-| `auth.changed` | `state` (`pending`, `logged_in`, `logged_out`, `failed`), `login_id`, `reason` e `auth` opcionais (v1.5) |
+| `auth.changed` | `state` (`pending`, `logged_in`, `logged_out`, `failed`), `login_id`, `reason` e `auth` opcionais (v1.5); `auth.profile` opcional (v1.14) |
 | `error` | falha recuperável |
 
 `auth.changed` com `state: failed` traz `reason`: `expired`, `denied`,
@@ -237,6 +237,17 @@ engine não implementar a leitura de sessão.
 `state` e `reason` são códigos string extensíveis; valor desconhecido é tratado
 como falha ou saída genérica, nunca rejeitado. O evento só é emitido quando o
 estado muda: `auth.logout` sem sessão e sem login pendente não emite nada.
+
+`AuthState.profile` (v1.14, definido em
+[specs/2026-11-06-auth-user-profile.md](specs/2026-11-06-auth-user-profile.md))
+carrega o usuário logado: `UserProfile` tudo opcional (`username?`,
+`first_name?`, `last_name?`, `display_name?`, `email?`, `email_verified?`,
+`artist_id?`). `display_name` é derivado no core (`firstName + lastName`,
+senão `username`, senão ausente); a UI nunca infere nome e desabilita o
+controle sem nome (R2/R8). `email` cruza o wire por decisão do dono, mas a UI
+não lê nem exibe email nesta fatia. Cliente só lê `profile` com
+`hello.protocol.minor >= 14`; servidor v1.13 ou anterior nunca envia e
+cliente antigo ignora o campo.
 
 Eventos são enviados sem `subscribe` na v1. Todos podem carregar `seq`
 opcional (v1.4).

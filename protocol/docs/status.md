@@ -1,9 +1,20 @@
 # Status do Protocolo
 
-Data: 2026-11-04.
+Data: 2026-11-06.
 
 ## Feito
 
+- Protocolo v1.14 (`PROTOCOL_MINOR` = 14, crate 0.12.0), aditivo. `AuthState`
+  ganha `profile?` (`UserProfile` tudo opcional: `username?`,
+  `first_name?`, `last_name?`, `display_name?`, `email?`,
+  `email_verified?`, `artist_id?`); `display_name` é derivado no core e a UI
+  nunca infere nome. Schema ganha `$defs/userProfile` (`string|null` por
+  campo, sem `minLength` restritivo). Fixtures fictícios (`ouvinte42` /
+  `Ouvinte Silva`) em `auth.status`, `auth.complete` e
+  `auth.changed.logged_in`; `FakeDaemon` devolve profile logado e ausente
+  deslogado. Gate: cliente só lê `profile` com `hello.protocol.minor >= 14`.
+  Tag `v1.14.0` só o dono cria. Spec em
+  [specs/2026-11-06-auth-user-profile.md](specs/2026-11-06-auth-user-profile.md).
 - Protocolo v1.13 (`PROTOCOL_MINOR` = 13, crate 0.11.0), aditivo. Entra
   `repeat.set { mode }` (`Off`, `All`, `One`), com eco em `status.repeat` e
   `playback.state.repeat?`. O resultado de `track` vira `TrackDetail` tipado;
@@ -97,10 +108,10 @@ Data: 2026-11-04.
   preservado.
 - Payloads tipados no módulo `payloads`; eventos de device e negação de
   playback.
-- 73 definições no schema; 162 fixtures.
-- Testes: 17 unitários + 101 de contrato + 4 de cobertura; 35 de fake com
-  `--features fake`, 19 de round-trip de params e 5 de schema. Total 146 sem
-  feature e 181 com feature.
+- 74 definições no schema; 162 fixtures.
+- Testes: 17 unitários + 105 de contrato + 4 de cobertura; 36 de fake com
+  `--features fake`, 19 de round-trip de params e 5 de schema. Total 150 sem
+  feature e 186 com feature.
 - CI em Ubuntu e Windows: fmt, clippy, test, test-fake, clippy-fake e schema.
 - Merge de `feat/protocol-v1.4-community` na `main` e push para `origin/main`
   em 2026-10-31; a tag `v1.4.0` não foi criada e não será retroativa (ADR 0003

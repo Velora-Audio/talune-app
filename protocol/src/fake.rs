@@ -5,7 +5,7 @@ use crate::payloads::{
     CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
     LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality, QueueShuffleParams,
     QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult, RepeatSetParams,
-    StatusSnapshot, TrackStarted,
+    StatusSnapshot, TrackStarted, UserProfile,
 };
 use crate::{
     auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
@@ -211,6 +211,7 @@ impl FakeDaemon {
             expires_at: None,
             country: self.logged_in.then(|| "BR".to_owned()),
             pending: self.pending_login.is_some().then_some(true),
+            profile: self.logged_in.then(fixture_profile),
         }
     }
 
@@ -750,6 +751,18 @@ impl FakeDaemon {
             source: self.source.clone(),
         };
         to_value(&snapshot)
+    }
+}
+
+fn fixture_profile() -> UserProfile {
+    UserProfile {
+        username: Some("ouvinte42".to_owned()),
+        first_name: Some("Ouvinte".to_owned()),
+        last_name: Some("Silva".to_owned()),
+        display_name: Some("Ouvinte Silva".to_owned()),
+        email: Some("ouvinte42@example.invalid".to_owned()),
+        email_verified: Some(true),
+        artist_id: Some("artist-0007".to_owned()),
     }
 }
 

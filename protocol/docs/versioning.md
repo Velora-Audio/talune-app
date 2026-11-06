@@ -91,6 +91,14 @@ e `scope` com `hello.protocol.minor >= 13`; abaixo disso mantém o ciclo de
 repeat local desabilitado e o sorteio local, porque o engine antigo responderia
 `unsupported_method` ou ignoraria o `scope` e embaralharia a fila atual.
 
+Cliente v1.13 com servidor v1.14 ignora `auth.profile` por regra (campo
+desconhecido é ignorado) e continua logando normalmente; servidor v1.14
+aceita request v1.13 sem o campo e devolve `profile: None` onde o core ainda
+não resolveu o perfil. Cliente v1.14 com servidor v1.13 só lê `profile` com
+`hello.protocol.minor >= 14`; abaixo disso trata o usuário como sem nome
+(controle desabilitado, sem inferência). Sem capability nova, porque `auth`
+já cobre o login.
+
 ## 5. Depreciação
 
 1. Marcar na spec.

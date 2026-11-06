@@ -6,6 +6,7 @@ use talune_protocol::payloads::{
     LibraryQueryResult, NegotiatedFormat, OutputFallback, PlaybackDenial, PlaybackState, Quality,
     QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
     RepeatSetParams, SearchFilters, SearchParams, StatusSnapshot, TrackDetail, TrackStarted,
+    UserProfile,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
@@ -729,9 +730,9 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_13() {
+fn protocol_version_is_1_14() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 13);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 14);
 }
 
 #[test]
@@ -1763,4 +1764,107 @@ fn queue_shuffle_scope_requires_a_known_kind() {
     let plain: QueueShuffleParams =
         serde_json::from_value(json!({"seed": 42, "pivot": 2})).unwrap();
     assert_eq!(plain.scope, None);
+}
+
+#[test]
+fn auth_status_profile_is_typed_and_optional() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/auth.status.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let auth: AuthState = serde_json::from_value(response.result.unwrap()).unwrap();
+    let profile = auth.profile.expect("profile");
+    assert_eq!(profile.username.as_deref(), Some("ouvinte42"));
+    assert_eq!(profile.display_name.as_deref(), Some("Ouvinte Silva"));
+    assert_eq!(profile.email.as_deref(), Some("ouvinte42@example.invalid"));
+    assert_eq!(profile.email_verified, Some(true));
+
+    let legacy: AuthState = serde_json::from_value(json!({"logged_in": false})).unwrap();
+    assert_eq!(legacy.profile, None);
+    assert_eq!(
+        serde_json::to_value(&legacy).unwrap(),
+        json!({"logged_in": false})
+    );
+}
+
+#[test]
+fn user_profile_roundtrips_absent_partial_and_complete() {
+    let absent = AuthState {
+        logged_in: false,
+        ..AuthState::default()
+    };
+    let encoded = serde_json::to_value(&absent).unwrap();
+    assert!(encoded.get("profile").is_none());
+    assert_eq!(
+        serde_json::from_value::<AuthState>(encoded).unwrap(),
+        absent
+    );
+
+    let partial = AuthState {
+        logged_in: true,
+        profile: Some(UserProfile {
+            username: Some("ouvinte42".to_owned()),
+            ..UserProfile::default()
+        }),
+        ..AuthState::default()
+    };
+    let encoded = serde_json::to_value(&partial).unwrap();
+    assert_eq!(encoded["profile"], json!({"username": "ouvinte42"}));
+    assert_eq!(
+        serde_json::from_value::<AuthState>(encoded).unwrap(),
+        partial
+    );
+
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/auth.complete.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let auth: AuthState = serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    let profile = auth.profile.as_ref().expect("profile");
+    assert_eq!(profile.first_name.as_deref(), Some("Ouvinte"));
+    assert_eq!(profile.last_name.as_deref(), Some("Silva"));
+    assert_eq!(profile.artist_id.as_deref(), Some("artist-0007"));
+    let changed: AuthChanged = serde_json::from_value(json!({
+        "state": "logged_in",
+        "auth": response.result.unwrap(),
+    }))
+    .unwrap();
+    assert_eq!(changed.auth, Some(auth));
+}
+
+#[test]
+fn auth_changed_logged_in_fixture_carries_profile() {
+    let changed: AuthChanged = event(include_str!(
+        "../fixtures/events/auth.changed.logged_in.json"
+    ))
+    .payload()
+    .unwrap();
+    let auth = changed.auth.expect("auth");
+    assert!(auth.logged_in);
+    let profile = auth.profile.expect("profile");
+    assert_eq!(profile.display_name.as_deref(), Some("Ouvinte Silva"));
+}
+
+#[test]
+fn auth_fixtures_carry_no_secrets() {
+    for fixture in [
+        include_str!("../fixtures/responses/auth.status.json"),
+        include_str!("../fixtures/responses/auth.complete.json"),
+        include_str!("../fixtures/events/auth.changed.logged_in.json"),
+    ] {
+        let lowered = fixture.to_lowercase();
+        for forbidden in [
+            "token",
+            "jwt",
+            "signature",
+            "x-amz",
+            "bearer",
+            "device_code",
+            "code_verifier",
+        ] {
+            assert!(!lowered.contains(forbidden), "fixture contém {forbidden}");
+        }
+    }
 }

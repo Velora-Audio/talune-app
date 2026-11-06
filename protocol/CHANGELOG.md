@@ -11,6 +11,25 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ### Added
 
+- Protocolo v1.14 (`PROTOCOL_MINOR` = 14, crate 0.12.0), aditivo. `AuthState`
+  ganha `profile?` (`UserProfile` tudo opcional: `username?`,
+  `first_name?`, `last_name?`, `display_name?`, `email?`,
+  `email_verified?`, `artist_id?`); o fluxo de auth não muda. Schema ganha
+  `$defs/userProfile` (`string|null` por campo, sem `minLength`
+  restritivo) e `authState.properties.profile`. Fixtures fictícios
+  (`ouvinte42` / `Ouvinte Silva`, email `ouvinte42@example.invalid`) em
+  `responses/auth.status.json`, `responses/auth.complete.json` e
+  `events/auth.changed.logged_in.json`; `FakeDaemon` devolve profile
+  completo logado e ausente deslogado. Roundtrip cobre ausente, parcial
+  (só `username`) e completo; legado sem `profile` parseia com
+  `profile: None`. Cliente só lê `profile` com
+  `hello.protocol.minor >= 14`. Docs atualizados em `docs/methods.md`,
+  `docs/versioning.md`, `docs/status.md` e `docs/README.md`. Spec em
+  `docs/specs/2026-11-06-auth-user-profile.md`. Tag `v1.14.0` só o dono
+  cria.
+
+### Added
+
 - Protocolo v1.13 (`PROTOCOL_MINOR` = 13, crate 0.11.0), aditivo. Método
   `repeat.set { mode }` com `mode` em `Off`, `All` ou `One`, resultado vazio e
   eco em `status.repeat` e `playback.state.repeat?`; `mode` desconhecido
