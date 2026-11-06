@@ -57,15 +57,55 @@ describe('PlayerBar', () => {
     expect(css).toContain(`.lateral`);
   });
 
-  it('alinha a zona da faixa em duas colunas, com o play da biblioteca à direita', () => {
+  it('alinha a zona da faixa em duas colunas, com as ações da faixa à direita', () => {
     const zona = regra('.zona');
 
     expect(zona).toContain('display: block grid');
     expect(zona).toContain('grid-template-columns: minmax(0, 1fr) auto');
+    expect(regra('.acoes-faixa')).toContain('gap: var(--tl-space-xs)');
+  });
+
+  it('ordena a zona como o TIDAL: faixa, coração e reticências', () => {
+    const zona = fonte.slice(fonte.indexOf('<div class="zona">'), fonte.indexOf('<div class="centro">'));
+    const ordem = ['<FaixaAtual', 'nome="favorito"', 'nome="reticencias"'];
+    const posicoes = ordem.map((trecho) => zona.indexOf(trecho));
+
+    expect(posicoes.every((posicao) => posicao !== -1)).toBe(true);
+    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+  });
+
+  it('coração volta desabilitado, sem inventar estado', () => {
+    expect(fonte).toContain('nome="favorito"');
+    expect(fonte).toContain('foco="tocador-favorito"');
+    expect(fonte).toContain('Favoritar chega com o contrato novo');
+  });
+
+  it('reticências abrem o lugar do menu de ações, ainda desabilitado', () => {
+    expect(fonte).toContain('nome="reticencias"');
+    expect(fonte).toContain('rotulo="Mais ações"');
+    expect(fonte).toContain('foco="tocador-acoes"');
+    expect(fonte).toContain('Menu de ações ainda não existe');
+  });
+
+  it('play da biblioteca saiu da barra: foi para a rota Biblioteca', () => {
+    expect(fonte).not.toContain('tocador-biblioteca');
+    expect(fonte).not.toContain('tocarBibliotecaEmbaralhada');
   });
 
   it('aperta as ações laterais como no mock', () => {
     expect(regra('.lateral')).toContain('gap: var(--tl-space-xs)');
+  });
+
+  it('guarda o único play grande para o centro e deixa a biblioteca como ícone', () => {
+    const controles = readFileSync(new URL('./Controles.svelte', import.meta.url), 'utf8');
+
+    expect(fonte).not.toContain('destaque');
+    expect(controles.match(/destaque/g) ?? []).toHaveLength(1);
+  });
+
+  it('mostra o selo com rótulo e tier que vieram do core', () => {
+    expect(fonte).toContain('rotulo={tocador.qualidadeRotulo}');
+    expect(fonte).toContain('tier={tocador.qualidadeTier}');
   });
 
   it('não declara tamanho literal no CSS do componente', () => {

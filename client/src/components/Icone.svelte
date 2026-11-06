@@ -7,6 +7,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import CircleUser from '@lucide/svelte/icons/circle-user';
   import EighthNotes from '@lucide/svelte/icons/eighth-notes';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Globe from '@lucide/svelte/icons/globe';
   import Heart from '@lucide/svelte/icons/heart';
   import Library from '@lucide/svelte/icons/library';
@@ -41,6 +42,7 @@
     | 'embaralhar'
     | 'repetir'
     | 'favorito'
+    | 'reticencias'
     | 'letra'
     | 'fila'
     | 'dispositivo'
@@ -80,6 +82,7 @@
     embaralhar: Shuffle,
     repetir: Repeat,
     favorito: Heart,
+    reticencias: Ellipsis,
     letra: Captions,
     fila: ListMusic,
     dispositivo: MonitorSpeaker,

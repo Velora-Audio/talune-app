@@ -4,7 +4,7 @@ export type VarianteTocador = (typeof VARIANTES_TOCADOR)[number];
 
 const CHAVE_ARMAZEM = 'talune.modo-tocador';
 
-const PADRAO: VarianteTocador = 'completa';
+const PADRAO: VarianteTocador = 'compacta';
 
 function ehVariante(valor: string | null): valor is VarianteTocador {
   return VARIANTES_TOCADOR.some((variante) => variante === valor);

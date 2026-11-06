@@ -50,6 +50,11 @@ describe('Botao', () => {
     expect(corpo({ autofocus: true })).toContain('autofocus');
   });
 
+  it('desabilita quando pedido, para ações ocupadas', () => {
+    expect(corpo()).not.toContain('disabled');
+    expect(corpo({ desabilitado: true })).toContain('disabled');
+  });
+
   it('tripwire: área de toque mobile usa o token mobile sob ponteiro grosso', () => {
     const origem = fonte();
     const css = origem.slice(origem.indexOf('<style>'));

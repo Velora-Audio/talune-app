@@ -27,27 +27,27 @@ afterEach(() => {
 });
 
 describe('modo do tocador', () => {
-  it('lista as duas variantes com completa como padrão', () => {
+  it('lista as duas variantes com compacta como padrão', () => {
     expect(VARIANTES_TOCADOR).toEqual(['completa', 'compacta']);
-    expect(new ModoTocador().variante).toBe('completa');
+    expect(new ModoTocador().variante).toBe('compacta');
   });
 
   it('lê a variante gravada no armazenamento', () => {
-    vi.stubGlobal('localStorage', { getItem: () => 'compacta', setItem: () => {} });
+    vi.stubGlobal('localStorage', { getItem: () => 'completa', setItem: () => {} });
 
-    expect(new ModoTocador().variante).toBe('compacta');
+    expect(new ModoTocador().variante).toBe('completa');
   });
 
   it('aposenta a variante sobreposta gravada e volta ao padrão', () => {
     vi.stubGlobal('localStorage', { getItem: () => 'sobreposta', setItem: () => {} });
 
-    expect(new ModoTocador().variante).toBe('completa');
+    expect(new ModoTocador().variante).toBe('compacta');
   });
 
   it('descarta valor gravado desconhecido e volta ao padrão', () => {
     vi.stubGlobal('localStorage', { getItem: () => 'gigante', setItem: () => {} });
 
-    expect(new ModoTocador().variante).toBe('completa');
+    expect(new ModoTocador().variante).toBe('compacta');
   });
 
   it('definir troca a variante e grava a escolha', () => {
@@ -81,7 +81,7 @@ describe('modo do tocador', () => {
     });
     const modo = new ModoTocador();
 
-    expect(modo.variante).toBe('completa');
+    expect(modo.variante).toBe('compacta');
     expect(() => modo.definir('compacta')).not.toThrow();
     expect(modo.variante).toBe('compacta');
   });

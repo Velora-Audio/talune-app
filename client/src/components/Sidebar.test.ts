@@ -31,4 +31,25 @@ describe('Sidebar', () => {
   it('prende os ajustes no fim sem depender de rolagem', () => {
     expect(regra('.rodape')).toContain('margin-block-start: auto');
   });
+
+  it('lista a coleção direto, sem accordion', () => {
+    expect(fonte).not.toContain('<details');
+    expect(fonte).not.toContain('<summary');
+    expect(fonte).toContain('class="titulo-grupo"');
+  });
+
+  it('o título do grupo some na rail recolhida', () => {
+    const recolhida = fonte.slice(fonte.indexOf("[data-recolhida='true']"));
+
+    expect(recolhida).toContain('.titulo-grupo');
+  });
+
+  it('título do grupo em 10px fixos, uppercase, tracking', () => {
+    const titulo = regra('.titulo-grupo');
+
+    expect(titulo).toContain('font-size: var(--tl-type-size-micro)');
+    expect(titulo).toContain('letter-spacing: var(--tl-type-label-tracking)');
+    expect(titulo).toContain('text-transform: var(--tl-type-label-transform)');
+    expect(titulo).toContain('color: var(--tl-color-text-muted)');
+  });
 });
