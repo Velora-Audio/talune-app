@@ -49,21 +49,24 @@ describe('Dialogo', () => {
     expect(body).not.toContain('aria-modal');
   });
 
-  it('nasce com cancelar em secundário e confirmar em perigo', () => {
+  it('nasce com cancelar em secundário e confirmar em primário', () => {
     const { body } = render(Dialogo, { props: obrigatorios });
 
     expect(body).toContain('Cancelar');
     expect(body).toContain('Confirmar');
     expect(body).toContain('data-variante="secundario"');
-    expect(body).toContain('data-variante="perigo"');
-    expect(body).not.toContain('data-variante="primario"');
-  });
-
-  it('tom primário troca o peso do confirmar', () => {
-    const { body } = render(Dialogo, { props: { ...obrigatorios, tomConfirmar: 'primario' } });
-
     expect(body).toContain('data-variante="primario"');
     expect(body).not.toContain('data-variante="perigo"');
+  });
+
+  it('perigo só aparece quando pedido explicitamente', () => {
+    const padrao = render(Dialogo, { props: obrigatorios });
+    expect(padrao.body).not.toContain('data-variante="perigo"');
+
+    const { body } = render(Dialogo, { props: { ...obrigatorios, tomConfirmar: 'perigo' } });
+
+    expect(body).toContain('data-variante="perigo"');
+    expect(body).not.toContain('data-variante="primario"');
   });
 
   it('respeita os rótulos recebidos', () => {

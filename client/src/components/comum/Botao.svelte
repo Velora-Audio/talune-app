@@ -71,6 +71,12 @@
     cursor: not-allowed;
   }
 
+  @media (pointer: coarse) {
+    .botao {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .botao {
       transition:

@@ -619,6 +619,67 @@ npm run build     ok, 242 modules
 npm run lint:css  ok, 27 .svelte
 ```
 
+## Follow-ups dos componentes comuns (2026-11-06)
+
+Branch `feat/client-comum-followups`, a partir de `origin/develop`. Aplica os
+itens P0/P1 da revisão de oito skills sobre `src/components/comum/`.
+
+- **Área de toque por ponteiro (talune-css 1.1/1.2).** `Botao.svelte` e o
+  `.item` de `MenuContexto.svelte` continuam em
+  `--tl-size-control-height-desktop` e passam a
+  `--tl-size-control-height-mobile` em `@media (pointer: coarse)`. O token
+  deixou de ficar ocioso; nenhum literal entrou.
+- **Contraste (talune-css 1.3, web-design 6.5).** O atalho do item saiu de
+  `--tl-color-text-muted` (3.02:1) para `--tl-color-text-secondary` (6.01:1).
+  O item perigoso continua em `--tl-color-danger` (4.30:1 sobre
+  `surface-overlay`): não existe token de texto perigoso que passe AA e o
+  cliente não inventa cor. Pedido ao `talune-design` registrado em Pendências.
+- **Top layer (modern-web 3.1).** O menu virou `popover="auto"` com
+  `showPopover()` e `hidePopover()`; `z-index` saiu do `<style>`. O
+  posicionamento `position: fixed` foi mantido, porque a âncora vem em
+  coordenadas de cliente e `posicionarMenu()` já cobre inversão e deslize; a
+  top layer não muda a conta. O `ontoggle` converte o fechamento nativo
+  (light dismiss e Escape) em `aoFechar`, com guarda contra chamada dupla.
+  Popover API é baseline no WebView2 e no System WebView atuais; no Apple exige
+  WKWebView 17, então o mínimo de macOS/iOS do produto precisa confirmar isso.
+  Não há fallback de `z-index`.
+- **Separador nativo (modern-web 3.2).** `role="separator"` em `<div>` virou
+  `<hr class="separador" />`; o CSS zera `border` e `margin` herdados do
+  elemento.
+- **Teclado (modern-web 3.3, ux 8.2).** `Home` e `End` saltam para as bordas
+  habilitadas (`ultimoHabilitado()` novo) e `Tab` fecha o menu sem
+  `preventDefault`: o foco segue o fluxo e não fica preso em item que sai do
+  DOM.
+- **Sem flash de posição (animation 4.1, web-perf 5.1-5.3).** O menu nasce com
+  `visibility: hidden` até `data-posicionado`, faz uma leitura por
+  reposicionamento com `getBoundingClientRect()` (sem `max-block-size` no
+  caminho) e só então pinta.
+  `ResizeObserver` no próprio menu e `resize`/`scroll` de `visualViewport`
+  reposicionam, todos removidos no teardown. `visualViewport.offsetLeft` e
+  `offsetTop` entram na âncora para o caso de pinch-zoom.
+- **Saída garantida (ux 8.1/8.3/8.4).** `aoFechar` é prop obrigatória, o menu
+  guarda `document.activeElement` na montagem e devolve o foco ao gatilho no
+  teardown, e `focusin` fora do menu fecha. O caminho de `Tab` não devolve foco
+  quando o foco já saiu.
+- **Padrões de tom (ui 7.1/7.2).** `Dialogo.tomConfirmar` nasce em `primario`;
+  `perigo` só entra quando o chamador pede. `Vazio` aceita `glifo` opcional e
+  mantém o padrão por tom (`buscar` no neutro, `aviso` no erro).
+- **Item desabilitado (web-design 6.1, ux).** Continuam `disabled`,
+  `aria-disabled` e `title`; o motivo agora também existe como texto oculto
+  ligado por `aria-describedby` com `.tl-visualmente-oculto`, sem depender de
+  tooltip.
+
+Fora desta fatia: jsdom/testing-library, roving tabindex completo, os itens
+O1-O6 e N1-N5, token novo no `talune-design` e as mudanças de
+`modoTocador`/`PlayerFlutuante`/`Exibir`, que ficam na PR #29.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 21 files, 170 tests
+npm run build     ok, 242 modules
+npm run lint:css  ok, 27 .svelte
+```
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta
@@ -644,3 +705,6 @@ npm run lint:css  ok, 27 .svelte
 6. Empacotamento com assinatura, updater e deep link; fiação do shell ao
    caminho instalado do sidecar.
 7. Pedir ao `talune-design` sintaxe de intervalo no `fonts.css` gerado.
+8. Pedir ao `talune-design` um token de texto perigoso com contraste AA sobre
+   `--tl-color-surface-overlay`; hoje `--tl-color-danger` mede 4.30:1 e o item
+   de menu perigoso não pode perder o sinal de perigo.

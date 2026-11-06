@@ -20,7 +20,7 @@
     consequenciaTexto = null,
     textoConfirmar = 'Confirmar',
     textoCancelar = 'Cancelar',
-    tomConfirmar = 'perigo',
+    tomConfirmar = 'primario',
     aoConfirmar,
     aoCancelar,
   }: Propriedades = $props();

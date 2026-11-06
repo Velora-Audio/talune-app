@@ -95,6 +95,25 @@ describe('Vazio', () => {
     expect(erro).not.toBe(neutro);
   });
 
+  it('aceita glifo explícito e mantém o padrão por tom', () => {
+    const padraoErro = glifo(render(Vazio, { props: { titulo: 'Falhou', tom: 'erro' } }).body);
+    const semTom = glifo(render(Vazio, { props: { titulo: 'Fila vazia' } }).body);
+    const sobreposto = glifo(
+      render(Vazio, { props: { titulo: 'Fila vazia', glifo: 'fila' } }).body,
+    );
+
+    expect(sobreposto).not.toBe('');
+    expect(sobreposto).not.toBe(semTom);
+    expect(sobreposto).not.toBe(padraoErro);
+
+    const erroComGlifo = glifo(
+      render(Vazio, { props: { titulo: 'Falhou', tom: 'erro', glifo: 'buscar' } }).body,
+    );
+
+    expect(erroComGlifo).toBe(semTom);
+    expect(erroComGlifo).not.toBe(padraoErro);
+  });
+
   it('tripwire: o tom escolhe o glifo e o Botao comum', () => {
     const origem = fonte();
 
@@ -109,6 +128,6 @@ describe('Vazio', () => {
     const origem = fonte();
 
     expect(origem).toContain("from '../Icone.svelte'");
-    expect(origem).toContain('<Icone nome={glifo}');
+    expect(origem).toContain('<Icone nome={glifoVisivel}');
   });
 });

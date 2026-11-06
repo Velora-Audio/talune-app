@@ -8,6 +8,7 @@
     acaoRotulo?: string | null;
     aoAcao?: (() => void) | null;
     tom?: 'neutro' | 'erro';
+    glifo?: NomeGlifo | null;
   }
 
   let {
@@ -16,16 +17,17 @@
     acaoRotulo = null,
     aoAcao = null,
     tom = 'neutro',
+    glifo = null,
   }: Propriedades = $props();
 
   let corpoVisivel = $derived((corpo?.trim().length ?? 0) > 0);
   let acaoVisivel = $derived((acaoRotulo?.trim().length ?? 0) > 0 && aoAcao !== null);
-  let glifo: NomeGlifo = $derived(tom === 'erro' ? 'aviso' : 'buscar');
+  let glifoVisivel: NomeGlifo = $derived(glifo ?? (tom === 'erro' ? 'aviso' : 'buscar'));
   let variante: VarianteBotao = $derived(tom === 'erro' ? 'primario' : 'secundario');
 </script>
 
 <div class="vazio" data-tom={tom}>
-  <span class="glifo"><Icone nome={glifo} /></span>
+  <span class="glifo"><Icone nome={glifoVisivel} /></span>
   <p class="titulo">{titulo}</p>
 
   {#if corpoVisivel}

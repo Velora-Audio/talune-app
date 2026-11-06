@@ -9,6 +9,7 @@ import MenuContexto, {
   estaDentroDoMenu,
   posicionarMenu,
   primeiroHabilitado,
+  ultimoHabilitado,
   vizinhoHabilitado,
   type EntradaMenu,
 } from './MenuContexto.svelte';
@@ -17,6 +18,11 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 
 function fonte(): string {
   return readFileSync(join(aqui, 'MenuContexto.svelte'), 'utf8');
+}
+
+function estilo(): string {
+  const origem = fonte();
+  return origem.slice(origem.indexOf('<style>'));
 }
 
 const ENTRADAS: EntradaMenu[] = [
@@ -51,7 +57,7 @@ interface Entrada {
   x?: number;
   y?: number;
   aoAcionar: (id: string) => void;
-  aoFechar?: (() => void) | null;
+  aoFechar: () => void;
 }
 
 const BASE: Entrada = {
@@ -60,6 +66,7 @@ const BASE: Entrada = {
   subtitulo: 'Íris Cobalto · Maré de Vidro',
   itens: ENTRADAS,
   aoAcionar: () => {},
+  aoFechar: () => {},
 };
 
 function corpo(entrada: Entrada = BASE): string {
@@ -101,12 +108,13 @@ describe('MenuContexto — itens', () => {
     expect(body.indexOf('Tocar a seguir')).toBeLessThan(body.indexOf('Adicionar à fila'));
   });
 
-  it('mostra o atalho em texto mono e separadores declarados', () => {
+  it('mostra o atalho em texto mono e o separador como hr', () => {
     const body = corpo();
 
     expect(body).toContain('Ctrl+C');
     expect(body).toMatch(/class="atalho[^"]*"/);
-    expect(body.match(/role="separator"/g) ?? []).toHaveLength(1);
+    expect(body.match(/<hr/g) ?? []).toHaveLength(1);
+    expect(body).not.toContain('role="separator"');
   });
 
   it('marca o item perigoso com data-danger', () => {
@@ -116,13 +124,21 @@ describe('MenuContexto — itens', () => {
     expect(body).toContain('Bloquear faixa');
   });
 
-  it('desabilita pelo atributo nativo e explica no title, sem decorar os demais', () => {
+  it('desabilita pelo atributo nativo, explica no title e na descrição oculta', () => {
     const body = corpo();
 
     expect(body).toContain('disabled');
     expect(body).toContain('aria-disabled="true"');
     expect(body).toContain('title="Fila indisponível"');
     expect(body.match(/title="/g) ?? []).toHaveLength(1);
+
+    expect(body.match(/aria-describedby="/g) ?? []).toHaveLength(1);
+    const descrito = body.match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(descrito).toBeTruthy();
+
+    const motivo = body.match(new RegExp(`<span[^>]*id="${descrito}"[^>]*>`))?.[0] ?? '';
+    expect(motivo).toContain('tl-visualmente-oculto');
+    expect(body).toContain(`id="${descrito}"`);
   });
 
   it('entrega o rótulo como texto, nunca como HTML', () => {
@@ -169,6 +185,19 @@ describe('MenuContexto — navegação', () => {
     expect(primeiroHabilitado([{ tipo: 'separador', id: 'corte' }])).toBeNull();
   });
 
+  it('encontra o último item habilitado para o End', () => {
+    expect(ultimoHabilitado(ENTRADAS)).toBe('bloquear');
+    expect(
+      ultimoHabilitado([
+        { tipo: 'item', id: 'a', rotulo: 'A' },
+        { tipo: 'separador', id: 'corte' },
+        { tipo: 'item', id: 'b', rotulo: 'B', desabilitado: true },
+      ]),
+    ).toBe('a');
+    expect(ultimoHabilitado([])).toBeNull();
+    expect(ultimoHabilitado([{ tipo: 'separador', id: 'corte' }])).toBeNull();
+  });
+
   it('seta para baixo e para cima pulam item desabilitado e separador', () => {
     expect(vizinhoHabilitado(ENTRADAS, 'tocar', 1)).toBe('seguir');
     expect(vizinhoHabilitado(ENTRADAS, 'seguir', 1)).toBe('link');
@@ -190,6 +219,18 @@ describe('MenuContexto — navegação', () => {
     expect(vizinhoHabilitado(travados, 'tocar', 1)).toBeNull();
     expect(vizinhoHabilitado(travados, 'tocar', -1)).toBeNull();
     expect(primeiroHabilitado(travados)).toBeNull();
+    expect(ultimoHabilitado(travados)).toBeNull();
+  });
+
+  it('Home e End saltam para as bordas habilitadas', () => {
+    expect(acaoDaTecla('Home', ENTRADAS, 'link')).toEqual({ tipo: 'focar', id: 'tocar' });
+    expect(acaoDaTecla('End', ENTRADAS, 'seguir')).toEqual({ tipo: 'focar', id: 'bloquear' });
+
+    const travados = ENTRADAS.map((entrada) =>
+      entrada.tipo === 'item' ? { ...entrada, desabilitado: true } : entrada,
+    );
+    expect(acaoDaTecla('Home', travados, null)).toBeNull();
+    expect(acaoDaTecla('End', travados, null)).toBeNull();
   });
 
   it('converte tecla em ação de foco, acionamento ou fechamento', () => {
@@ -198,7 +239,7 @@ describe('MenuContexto — navegação', () => {
     expect(acaoDaTecla('ArrowUp', ENTRADAS, 'tocar')).toEqual({ tipo: 'focar', id: 'bloquear' });
     expect(acaoDaTecla('Enter', ENTRADAS, 'seguir')).toEqual({ tipo: 'acionar', id: 'seguir' });
     expect(acaoDaTecla('Escape', ENTRADAS, 'seguir')).toEqual({ tipo: 'fechar' });
-    expect(acaoDaTecla('Tab', ENTRADAS, 'seguir')).toBeNull();
+    expect(acaoDaTecla('Tab', ENTRADAS, 'seguir')).toEqual({ tipo: 'fechar' });
   });
 
   it('item desabilitado nunca aciona', () => {
@@ -288,8 +329,8 @@ describe('MenuContexto — acionamento e estilo', () => {
     const trecho = origem.slice(origem.indexOf('function acionar('), origem.indexOf('function aoTeclar('));
 
     expect(trecho).toContain('aoAcionar(id)');
-    expect(trecho).toContain('aoFechar?.()');
-    expect(trecho.indexOf('aoFechar?.()')).toBeGreaterThan(trecho.indexOf('aoAcionar(id)'));
+    expect(trecho).toContain('fechar()');
+    expect(trecho.indexOf('fechar()')).toBeGreaterThan(trecho.indexOf('aoAcionar(id)'));
   });
 
   it('tripwire: Escape consome o evento para o dialog de fora não fechar junto', () => {
@@ -308,5 +349,58 @@ describe('MenuContexto — acionamento e estilo', () => {
     expect(origem).toContain('posicionarMenu(');
     expect(origem).toContain('position: fixed');
     expect(origem).toContain('overflow: auto');
+  });
+
+  it('tripwire: o menu vive na top layer por popover, sem z-index', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('popover="auto"');
+    expect(origem).toContain('showPopover()');
+    expect(origem).toContain('ontoggle=');
+    expect(origem).toContain('hidePopover()');
+    expect(estilo()).not.toContain('z-index');
+    expect(estilo()).toContain(':not(:popover-open)');
+  });
+
+  it('tripwire: posiciona antes de pintar e remede com ResizeObserver e visualViewport', () => {
+    const origem = fonte();
+
+    expect(estilo()).toContain('visibility: hidden');
+    expect(origem).toContain('data-posicionado');
+    expect((origem.match(/getBoundingClientRect/g) ?? [])).toHaveLength(1);
+    expect(origem).toContain('new ResizeObserver(');
+    expect(origem).toContain('visualViewport');
+    expect(origem).toContain('offsetLeft');
+    expect(origem).toContain('offsetTop');
+    expect(origem).toContain("removeEventListener('resize'");
+    expect(origem).toContain("removeEventListener('scroll'");
+  });
+
+  it('tripwire: o menu sempre tem saída, devolve o foco e fecha no focusin de fora', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('aoFechar: () => void;');
+    expect(origem).not.toContain('aoFechar?');
+    expect(origem).toContain('focoAnterior');
+    expect(origem).toContain('devolverFoco');
+    expect(origem).toContain('onfocusin=');
+    expect(origem).toContain('target');
+  });
+
+  it('tripwire: atalho usa text-secondary e a área de toque segue o token mobile', () => {
+    const css = estilo();
+    const atalho = css.slice(css.indexOf('.atalho'), css.indexOf('.separador'));
+
+    expect(atalho).toContain('var(--tl-color-text-secondary)');
+    expect(atalho).not.toContain('var(--tl-color-text-muted)');
+    expect(css).toContain('@media (pointer: coarse)');
+    expect(css).toContain('var(--tl-size-control-height-mobile)');
+  });
+
+  it('tripwire: separador é hr nativo, não div com papel artificial', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('<hr class="separador" />');
+    expect(origem).not.toContain('role="separator"');
   });
 });

@@ -48,6 +48,17 @@
     return apenasItens(entradas).find((item) => !item.desabilitado)?.id ?? null;
   }
 
+  export function ultimoHabilitado(entradas: readonly EntradaMenu[]): string | null {
+    const itens = apenasItens(entradas);
+
+    for (let indice = itens.length - 1; indice >= 0; indice -= 1) {
+      const item = itens[indice];
+      if (item && !item.desabilitado) return item.id;
+    }
+
+    return null;
+  }
+
   export function vizinhoHabilitado(
     entradas: readonly EntradaMenu[],
     de: string | null,
@@ -74,10 +85,15 @@
     entradas: readonly EntradaMenu[],
     atual: string | null,
   ): AcaoMenu | null {
-    if (tecla === 'Escape') return { tipo: 'fechar' };
+    if (tecla === 'Escape' || tecla === 'Tab') return { tipo: 'fechar' };
 
     if (tecla === 'ArrowDown' || tecla === 'ArrowUp') {
       const id = vizinhoHabilitado(entradas, atual, tecla === 'ArrowDown' ? 1 : -1);
+      return id === null ? null : { tipo: 'focar', id };
+    }
+
+    if (tecla === 'Home' || tecla === 'End') {
+      const id = tecla === 'Home' ? primeiroHabilitado(entradas) : ultimoHabilitado(entradas);
       return id === null ? null : { tipo: 'focar', id };
     }
 
@@ -129,7 +145,7 @@
     x?: number;
     y?: number;
     aoAcionar: (id: string) => void;
-    aoFechar?: (() => void) | null;
+    aoFechar: () => void;
   }
 
   let {
@@ -140,14 +156,17 @@
     x = 0,
     y = 0,
     aoAcionar,
-    aoFechar = null,
+    aoFechar,
   }: Propriedades = $props();
 
+  const baseId = $props.id();
   const MARGEM_VISAO = 8;
 
   let raiz = $state<HTMLDivElement | null>(null);
   let ativo = $state<string | null>(null);
   let posicao = $state<PosicaoMenu | null>(null);
+  let focoAnterior: HTMLElement | null = null;
+  let fechando = false;
 
   const botoes = new Map<string, HTMLButtonElement>();
 
@@ -165,21 +184,32 @@
     botoes.get(id)?.focus();
   }
 
+  function fechar() {
+    if (fechando) return;
+    fechando = true;
+    aoFechar();
+  }
+
   function acionar(id: string | null) {
     if (id === null) return;
     aoAcionar(id);
-    aoFechar?.();
+    fechar();
   }
 
   function aoTeclar(evento: KeyboardEvent) {
     const acao = acaoDaTecla(evento.key, itens, ativo);
     if (!acao) return;
 
+    if (evento.key === 'Tab') {
+      fechar();
+      return;
+    }
+
     evento.preventDefault();
     evento.stopPropagation();
 
     if (acao.tipo === 'fechar') {
-      aoFechar?.();
+      fechar();
       return;
     }
 
@@ -192,47 +222,114 @@
   }
 
   function aoClicarFora(evento: MouseEvent) {
-    if (!aoFechar) return;
-
     const alvo = evento.target instanceof Element ? evento.target : null;
     if (estaDentroDoMenu(alvo, raiz)) return;
 
-    aoFechar();
+    fechar();
+  }
+
+  function aoFocarFora(evento: FocusEvent) {
+    const alvo = evento.target;
+    if (alvo instanceof Node && raiz?.contains(alvo)) return;
+
+    fechar();
+  }
+
+  function aoAlternar(evento: Event) {
+    if ('newState' in evento && evento.newState === 'closed') fechar();
+  }
+
+  function posicionar(no: HTMLDivElement) {
+    const visao = globalThis.visualViewport;
+    const deslocamento = {
+      x: visao?.offsetLeft ?? 0,
+      y: visao?.offsetTop ?? 0,
+    };
+    const tamanhoVisao = {
+      largura: visao?.width ?? globalThis.innerWidth,
+      altura: visao?.height ?? globalThis.innerHeight,
+    };
+
+    const limiteSalvo = no.style.maxBlockSize;
+    no.style.maxBlockSize = 'none';
+    const caixa = no.getBoundingClientRect();
+    no.style.maxBlockSize = limiteSalvo;
+
+    const proxima = posicionarMenu(
+      { x: x + deslocamento.x, y: y + deslocamento.y },
+      { largura: caixa.width, altura: caixa.height },
+      tamanhoVisao,
+      MARGEM_VISAO,
+    );
+
+    if (
+      posicao === null ||
+      posicao.x !== proxima.x ||
+      posicao.y !== proxima.y ||
+      posicao.alturaMaxima !== proxima.alturaMaxima
+    ) {
+      posicao = proxima;
+    }
+  }
+
+  function devolverFoco() {
+    const alvo = focoAnterior;
+    focoAnterior = null;
+    if (!alvo?.isConnected) return;
+
+    const atual = document.activeElement;
+    if (atual === null || atual === document.body || raiz?.contains(atual)) alvo.focus();
   }
 
   function montar(no: HTMLDivElement) {
     raiz = no;
+    focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     untrack(() => {
-      const caixa = no.getBoundingClientRect();
-      const visao = globalThis.visualViewport;
-      const tamanhoVisao = {
-        largura: visao?.width ?? globalThis.innerWidth,
-        altura: visao?.height ?? globalThis.innerHeight,
-      };
-
-      posicao = posicionarMenu({ x, y }, { largura: caixa.width, altura: caixa.height }, tamanhoVisao, MARGEM_VISAO);
+      if (typeof no.showPopover === 'function' && !no.matches(':popover-open')) no.showPopover();
+      posicionar(no);
       focar(primeiroHabilitado(itens));
     });
 
+    const aoMudarVisao = () => {
+      const atual = raiz;
+      if (atual) posicionar(atual);
+    };
+
+    const observador = new ResizeObserver(aoMudarVisao);
+    observador.observe(no);
+    globalThis.addEventListener('resize', aoMudarVisao);
+    globalThis.visualViewport?.addEventListener('resize', aoMudarVisao);
+    globalThis.visualViewport?.addEventListener('scroll', aoMudarVisao);
+
     return () => {
+      fechando = true;
+      observador.disconnect();
+      globalThis.removeEventListener('resize', aoMudarVisao);
+      globalThis.visualViewport?.removeEventListener('resize', aoMudarVisao);
+      globalThis.visualViewport?.removeEventListener('scroll', aoMudarVisao);
+      devolverFoco();
+      if (no.isConnected && no.matches(':popover-open')) no.hidePopover();
       raiz = null;
       botoes.clear();
     };
   }
 </script>
 
-<svelte:window onclick={aoClicarFora} />
+<svelte:window onclick={aoClicarFora} onfocusin={aoFocarFora} />
 
 <div
   class="menu"
   role="menu"
   aria-label={rotulo}
   tabindex={-1}
+  popover="auto"
   data-menu-contexto
+  data-posicionado={posicao === null ? undefined : 'true'}
   style:inset-inline-start={posicao === null ? undefined : `${posicao.x}px`}
   style:inset-block-start={posicao === null ? undefined : `${posicao.y}px`}
   style:max-block-size={posicao === null ? undefined : `${posicao.alturaMaxima}px`}
+  ontoggle={aoAlternar}
   onkeydown={aoTeclar}
   {@attach montar}
 >
@@ -246,10 +343,13 @@
     </div>
   </div>
 
-  {#each itens as entrada (entrada.id)}
+  {#each itens as entrada, indice (entrada.id)}
     {#if entrada.tipo === 'separador'}
-      <div class="separador" role="separator"></div>
+      <hr class="separador" />
     {:else}
+      {@const motivo = entrada.motivo?.trim() ?? ''}
+      {@const motivoVisivel = entrada.desabilitado === true && motivo.length > 0}
+      {@const motivoId = `${baseId}-motivo-${indice}`}
       <button
         type="button"
         class="item"
@@ -258,7 +358,8 @@
         data-danger={entrada.perigo ? 'true' : undefined}
         disabled={entrada.desabilitado}
         aria-disabled={entrada.desabilitado ? 'true' : undefined}
-        title={entrada.desabilitado ? (entrada.motivo ?? undefined) : undefined}
+        aria-describedby={motivoVisivel ? motivoId : undefined}
+        title={motivoVisivel ? motivo : undefined}
         onclick={() => acionar(entrada.id)}
         onfocus={() => {
           ativo = entrada.id;
@@ -273,6 +374,9 @@
           <span class="atalho">{entrada.atalho}</span>
         {/if}
       </button>
+      {#if motivoVisivel}
+        <span class="tl-visualmente-oculto" id={motivoId}>{motivo}</span>
+      {/if}
     {/if}
   {/each}
 </div>
@@ -280,6 +384,8 @@
 <style>
   .menu {
     position: fixed;
+    inset: auto;
+    margin: 0;
     display: block grid;
     inline-size: var(--tl-size-context-menu);
     max-block-size: 100dvb;
@@ -289,8 +395,16 @@
     border: var(--tl-size-hairline) solid var(--tl-color-border);
     border-radius: var(--tl-radius-md);
     background-color: var(--tl-color-surface-overlay);
+    color: var(--tl-color-text-primary);
     box-shadow: var(--tl-elevation-3);
-    z-index: var(--tl-z-overlay);
+  }
+
+  .menu:not(:popover-open) {
+    display: none;
+  }
+
+  .menu:not([data-posicionado]) {
+    visibility: hidden;
   }
 
   .cabecalho {
@@ -381,13 +495,21 @@
     margin-inline-start: auto;
     font-family: var(--tl-font-mono);
     font-size: var(--tl-type-caption-size);
-    color: var(--tl-color-text-muted);
+    color: var(--tl-color-text-secondary);
   }
 
   .separador {
-    block-size: var(--tl-size-hairline);
+    border: 0;
+    margin: 0;
     margin-block: var(--tl-space-xs);
+    block-size: var(--tl-size-hairline);
     background-color: var(--tl-color-border);
+  }
+
+  @media (pointer: coarse) {
+    .item {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
