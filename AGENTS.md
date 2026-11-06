@@ -249,3 +249,29 @@ Contrato não carrega regra de negócio, áudio ou UI.
 [`GOALS.md`](GOALS.md) é a fila de estabilização e as metas de backend por
 camada. Consulte antes de abrir frente nova. O catálogo de referências do lab
 fica em `labs/refs/refs.json` e serve para leitura, nunca para cópia.
+
+## 13. Tabela de Governança de Skills para Delegação
+
+Quando delegar tarefas para subagentes, use rigorosamente este mapeamento de skills:
+
+| Quando chamar agente para | Skills a pedir |
+|---|---|
+| **Spec ou análise** (qualquer repo) | `spec-driven-development`, `documentation-and-adrs`, `planning-and-task-breakdown` (raiz ou core) |
+| **Contrato e protocolo** (`talune-protocol`) | `api-and-interface-design`, `rust-testing`, `rust-best-practices`, `security-best-practices` |
+| **Implementar no core** | `rust`, `rust-best-practices`, `rust-patterns`, `rust-async-patterns`, `rust-testing`, `test-driven-development`, `clean-architecture`; para refatorar, `rust-refactor-helper` e `rust-code-navigator`; para traits, `rust-trait-explorer` |
+| **Áudio nativo** (`talune-audio`) | `rust`, `rust-engineer`, `rust-async-patterns`, `rust-testing`, `security-best-practices` (cofre e DPAPI) |
+| **Cliente Svelte** | `svelte-core-bestpractices`, `svelte5-best-practices`, `svelte-code-writer`, `talune-css`, `modern-css`, `test-driven-development` |
+| **Shell Tauri em Rust** (`src-tauri`) | `tauri-development`, `rust-best-practices`, `rust-patterns`, `security-best-practices` |
+| **Acessibilidade e UI** | `ui-design`, `ux-design`, `web-design-guidelines`, `modern-web-guidance`; para movimento, `motion` e `animation-performance`; para desempenho, `web-perf` |
+| **Tokens e design** (`talune-design`) | `design-systems`, `modern-css`, `ui-design`, `ux-design` |
+| **Revisão** | `code-review-and-quality` (raiz ou core), `doubt-driven-development` para decisão de alto risco |
+| **Bug ou falha de teste** | `debugging-and-error-recovery` (raiz) |
+| **Migração ou remoção** | `deprecation-and-migration` (raiz) |
+| **Branch, PR e merge** | `git-workflow-and-versioning` (raiz ou core), `ci-cd-best-practices` e `github-actions-efficiency` (protocolo, core, design) |
+
+Ajustes nos prompts:
+- Agente que escreve código: `test-driven-development` sempre.
+- Agente de merge mecânico: `git-workflow-and-versioning`, e nada de skill de linguagem.
+- Não pedir `svelte-runes`: o `AGENTS.md` do cliente deixou de fora de propósito, por conflitar com as outras duas de Svelte.
+- Não pedir `auth-implementation-patterns` no cliente: a tela de auth mostra estado, não implementa auth.
+
