@@ -493,6 +493,132 @@ cargo build --release                      ok, 1m 51s
 - UI agora só oferece external (janela embutida + navegador manual). Shell aceita `device` como dormência (contrato intacto); padrão virou `external`.
 - Para reativar um dia: prover `TIDAL_CLIENT_ID` de cliente Limited Input Device (o core já lê do env, sem código novo) e religar a aba.
 
+## Componentes comuns: diálogo e estado vazio (2026-11-06)
+
+Branch `feat/client-dialogo-vazio`, a partir de `origin/develop`. Primeiros
+dois componentes de `src/components/comum/`.
+
+- `Dialogo.svelte`: `role="dialog"`, `aria-modal="true"`, rótulo e descrição
+  ligados por id gerado com `$props.id()`; nada de id global fixo. Foco
+  inicial no cancelar por `bind:this` mais `.focus()`; Escape cancela por
+  `<svelte:window onkeydown>`; clique fora não fecha, porque ação destrutiva
+  exige gesto explícito no botão.
+- Confirmar nasce em `perigo` e aceita `primario`; cancelar é sempre
+  secundário. Rótulos por prop. Texto entra como texto: sem `{@html}`.
+- Campo opcional ausente, `null` ou só espaço não gera elemento vazio nem
+  `aria-describedby` órfão. A consequência só aparece quando tem título ou
+  texto.
+- `Vazio.svelte`: glifo do `Icone` do repositório, título, corpo opcional e
+  ação opcional. A ação só nasce com rótulo e callback: sem um dos dois o
+  botão é omitido, nunca se simula ação (R5 do ADR 0005).
+- `tom="erro"` marca `data-tom` e pinta glifo e ação em perigo; o neutro usa
+  ação secundária. Hoje o glifo é `buscar` nos dois tons porque o `Icone` não
+  tem glifo de aviso.
+- CSS só com token: `ch` como medida de leitura, `calc()` sobre espaço,
+  `color-mix()` sobre token, zero `px`/`rem`/`em`/hex, sem `@scope` e sem
+  `:global`. Transição só em `prefers-reduced-motion: no-preference`.
+- Teste por `svelte/server` para papel, ids, omissões e tom; contrato de
+  fonte para o que o SSR não executa: ligação dos `onclick`, `Escape`, foco
+  inicial e ausência de clique no fundo.
+
+Fora desta fatia: armadilha de foco (Tab não fica preso), restauração do foco
+ao fechar, `<dialog>` nativo ou portal, glifo de aviso no `Icone` e o botão
+compartilhado entre os dois componentes, hoje duplicado no `<style>` scoped.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 20 files, 140 tests (17 novos)
+npm run build     ok, 240 modules
+npm run lint:css  ok, 26 .svelte
+```
+## Menu de contexto (2026-11-07)
+
+- `src/components/comum/MenuContexto.svelte`: menu de contexto do produto, com
+  `role="menu"`, `role="menuitem"` e `role="separator"`, `aria-label` vindo de
+  `rotulo`, cabeçalho capa + título + subtítulo, atalho em texto mono, item
+  perigoso com `data-danger="true"` e item desabilitado com `disabled` +
+  `title=motivo` (R8).
+- Svelte 5 direto: `$props`, `$state` para o item ativo, `{@attach}` para focar
+  o primeiro item habilitado na montagem e `<svelte:window onclick>` com
+  `closest('[data-menu-contexto]')` para fechar ao clicar fora. Setas cima/baixo
+  movem o foco com wrap e pulando desabilitados; Enter aciona; Escape e clique
+  fora chamam `aoFechar`. Todo rótulo entra como texto, sem `{@html}`.
+- Contrato do item testável fora do DOM, exportado no `<script module>`:
+  `ItemMenu`, `AcaoMenu`, `primeiroHabilitado`, `vizinhoHabilitado`,
+  `acaoDaTecla` e `estaDentroDoMenu`. `icone` e `separador` são campos
+  opcionais do item para cobrir ícone e separador sem SVG inline novo; ícone usa
+  o `Icone` existente.
+- `src/components/comum/MenuContexto.test.ts`: 15 testes de cabeçalho, itens,
+  perigo, desabilitado, escape de texto, navegação com wrap nas bordas, Enter,
+  Escape e clique fora. O ambiente do vitest é `node`: a interação é verificada
+  pelas funções puras do `<script module>` e o markup pelo `svelte/server`.
+- Gate: `npm run check` 0 erros e 0 avisos, `npm run test` 140 passed em 20
+  arquivos, `npm run build` ok, `npm run lint:css` limpo (26 `.svelte`).
+
+## Revisão de diálogo, vazio e menu (2026-11-06)
+
+Aplica os itens Required/Critical da revisão sobre a fatia anterior. Nada aqui é
+opcional: `role`/`aria-modal` manuais, Escape por `<svelte:window>`, índice
+fantasma no menu e glifo fixo no vazio saíram.
+
+- **`Dialogo` sobre `<dialog>` nativo.** `showModal()` no `{@attach}` dá
+  contenção de foco, `inert` do resto e top layer sem código. Saíram
+  `role="dialog"`, `aria-modal="true"`, `<svelte:window onkeydown>` e o
+  `$effect` de foco. Escape chega pelo evento `cancel` do próprio elemento, que
+  chama `aoCancelar` uma vez só. `<dialog>` é baseline nos três WebViews do
+  produto (WebView2, WKWebView, System WebView), então não há fallback.
+- **Foco.** `autofocus` no botão cancelar (ação segura em confirmação
+  destrutiva). `document.activeElement` é guardado na montagem e devolvido no
+  `close`; a devolução é idempotente e só toca elemento ainda conectado.
+- **Nunca perde ação (R2).** A camada do diálogo é o próprio `<dialog>`: rola
+  com `overflow: auto`, centraliza com `place-items: safe center` e o painel tem
+  `max-block-size: 100%`. `overscroll-behavior: contain` na camada e no
+  `::backdrop` impede a rolagem de vazar para a página; nada de `overflow:
+  hidden` em `html`/`body`. Clique fora continua não fechando: sem
+  `closedby="any"` e sem `onclick` na camada.
+- **`Botao.svelte` (R7).** Componente comum com
+  `variante: 'secundario' | 'primario' | 'perigo'` exposta em `data-variante`,
+  `autofocus` opcional e `children` como snippet. `Dialogo` e `Vazio` consomem
+  o mesmo botão e o CSS duplicado saiu dos dois `<style>`.
+- **Menu com entrada autônoma (R3).** `EntradaMenu` é união discriminada:
+  `{ tipo: 'separador', id }` ou `{ tipo: 'item', id, rotulo, ... }`. As funções
+  puras filtram por tipo com `apenasItens`, então separador não conta como item
+  e não sobra índice fantasma. `primeiroHabilitado`, `vizinhoHabilitado` e
+  `acaoDaTecla` trabalham com `id`, não com posição. No DOM, cada botão carrega
+  `data-id` e um `Map` de refs preenchido por `{@attach}`; não existe mais
+  `querySelectorAll` casado com o array.
+- **Acionar fecha (R4).** `acionar(id)` chama `aoAcionar(id)` e, em sequência,
+  `aoFechar?.()`. Vale para clique e para Enter. Escape do menu faz
+  `preventDefault()` e `stopPropagation()` antes de fechar, então o menu dentro
+  de um diálogo não derruba os dois (R5).
+- **Posição (C2).** Props de âncora `x`/`y`, `position: fixed`, medição no
+  `{@attach}` com `getBoundingClientRect()` contra `visualViewport` (com queda
+  para `innerWidth`/`innerHeight`). `posicionarMenu()` é pura e testável: inverte
+  na vertical e na horizontal quando não cabe, desliza para dentro quando nem
+  invertido cabe e devolve `alturaMaxima` para o `max-block-size` inline, com
+  `overflow: auto` no menu. A margem de 8px é matemática de posicionamento em
+  JS, não declaração visual de CSS; não existe token para ela.
+- **Glifo de aviso (R6, R10).** `Icone` ganhou `aviso`
+  (`triangle-exclamation-point` do Lucide). `Vazio` usa `buscar` no neutro e
+  `aviso` no erro, e o tom também escolhe a variante do botão.
+- **Testes (R8, R9).** O que o SSR não executa virou tripwire declarado no nome
+  do teste (`tripwire: ...`): `showModal()`, `autofocus`,
+  `document.activeElement`, `onclose`, `oncancel`, `place-items: safe center`,
+  a ordem `aoAcionar` → `aoFechar` e a ausência de `querySelectorAll`. Saiu a
+  asserção de seletor literal do fundo. `Vazio.test.ts` verifica glifo por tom
+  pelo SVG renderizado, além do tripwire do mapeamento. `Botao.test.ts` cobre
+  variante, `type="button"`, conteúdo projetado, `autofocus` e ligação do
+  clique.
+- Fora desta fatia: jsdom/testing-library, roving tabindex com Home/End,
+  `<dialog>` para o menu, Popover API e os itens O1–O6 e N1–N5 da revisão.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 21 files, 161 tests
+npm run build     ok, 242 modules
+npm run lint:css  ok, 27 .svelte
+```
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta

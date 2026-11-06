@@ -21,6 +21,7 @@
   import Settings from '@lucide/svelte/icons/settings';
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import SkipBack from '@lucide/svelte/icons/skip-back';
+  import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
   import SkipForward from '@lucide/svelte/icons/skip-forward';
   import Volume1 from '@lucide/svelte/icons/volume-1';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -50,6 +51,7 @@
     | 'voltar'
     | 'avancar'
     | 'buscar'
+    | 'aviso'
     | 'conta';
 
   interface Propriedades {
@@ -67,6 +69,7 @@
     voltar: ChevronLeft,
     avancar: ChevronRight,
     buscar: Search,
+    aviso: TriangleExclamationPoint,
     conta: CircleUser,
     recolher: ArrowLeftToLine,
     expandir: ArrowRightToLine,
