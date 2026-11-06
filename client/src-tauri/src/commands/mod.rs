@@ -3,6 +3,9 @@ use std::sync::{Mutex, MutexGuard};
 use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
 
 use super::engine::{self, EngineError};
 
@@ -236,8 +239,31 @@ pub async fn auth_status() -> Result<AuthStatus, EngineError> {
     Ok(engine::auth_of(&state))
 }
 
+fn verification_uri_valida(uri: &str) -> bool {
+    let Ok(parsed) = Url::parse(uri) else {
+        return false;
+    };
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    match parsed.host_str() {
+        Some("tidal.com") => true,
+        Some(host) => host.ends_with(".tidal.com"),
+        None => false,
+    }
+}
+
+fn abrir_verification_uri(app: &AppHandle, uri: &str) {
+    if verification_uri_valida(uri) {
+        let _ = app.opener().open_url(uri, None::<&str>);
+    }
+}
+
 #[tauri::command]
-pub async fn auth_login(flow: Option<String>) -> Result<AuthChallenge, EngineError> {
+pub async fn auth_login(
+    app: AppHandle,
+    flow: Option<String>,
+) -> Result<AuthChallenge, EngineError> {
     let flow = flow
         .map(|raw| raw.trim().to_owned())
         .filter(|raw| !raw.is_empty())
@@ -249,15 +275,19 @@ pub async fn auth_login(flow: Option<String>) -> Result<AuthChallenge, EngineErr
             false,
         ));
     }
+    let eh_external = flow == "external";
     if engine::fake_enabled() {
         return Ok(engine::fake_auth_challenge(&flow));
     }
     let challenge = engine::request("auth.login", json!({"flow": flow})).await?;
-    engine::auth_challenge_of(&challenge)
+    let result = engine::auth_challenge_of(&challenge)?;
+    if eh_external {
+        abrir_verification_uri(&app, &result.verification_uri);
+    }
+    Ok(result)
 }
 
-#[tauri::command]
-pub async fn auth_complete(
+async fn auth_complete_impl(
     login_id: String,
     callback_url: String,
 ) -> Result<AuthStatus, EngineError> {
@@ -277,6 +307,36 @@ pub async fn auth_complete(
     )
     .await?;
     Ok(engine::auth_of(&state))
+}
+
+#[tauri::command]
+pub async fn auth_complete(
+    login_id: String,
+    callback_url: String,
+) -> Result<AuthStatus, EngineError> {
+    auth_complete_impl(login_id, callback_url).await
+}
+
+#[tauri::command]
+pub async fn auth_complete_colado(
+    app: AppHandle,
+    login_id: String,
+) -> Result<AuthStatus, EngineError> {
+    if login_id.trim().is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "login_id é obrigatório",
+            false,
+        ));
+    }
+    let callback_url = app.clipboard().read_text().map_err(|_| {
+        EngineError::new(
+            "clipboard_unavailable",
+            "não foi possível ler a área de transferência",
+            false,
+        )
+    })?;
+    auth_complete_impl(login_id, callback_url).await
 }
 
 #[tauri::command]
@@ -657,5 +717,35 @@ mod tests {
             .await
             .expect_err("sem callback_url");
         assert_eq!(empty_callback.code, "invalid_request");
+    }
+
+    #[tokio::test]
+    async fn complete_colado_rejeita_area_de_transferencia_vazia() {
+        let erro = auth_complete_impl(String::from("login-0001"), String::new())
+            .await
+            .expect_err("clipboard vazio");
+        assert_eq!(erro.code, "invalid_request");
+    }
+
+    #[test]
+    fn verification_uri_aceita_https_no_dominio_tidal() {
+        assert!(verification_uri_valida(
+            "https://login.tidal.com/authorize?x=1"
+        ));
+        assert!(verification_uri_valida("https://auth.tidal.com/callback"));
+        assert!(verification_uri_valida("https://tidal.com/device"));
+    }
+
+    #[test]
+    fn verification_uri_recusa_esquema_e_host_fora() {
+        assert!(!verification_uri_valida("http://login.tidal.com/authorize"));
+        assert!(!verification_uri_valida(
+            "https://login.example.com/authorize"
+        ));
+        assert!(!verification_uri_valida(
+            "https://tidal.com.evil.net/authorize"
+        ));
+        assert!(!verification_uri_valida("ftp://login.tidal.com/authorize"));
+        assert!(!verification_uri_valida("não é url"));
     }
 }

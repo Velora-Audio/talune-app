@@ -34,6 +34,10 @@ export function authComplete(params: AuthCompleteParams): Promise<AuthStatus> {
   });
 }
 
+export function authCompleteColado(loginId: string): Promise<AuthStatus> {
+  return invoke<AuthStatus>('auth_complete_colado', { loginId });
+}
+
 export function authLogout(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_logout');
 }

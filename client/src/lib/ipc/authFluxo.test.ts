@@ -6,6 +6,7 @@ import {
   formatarPrazo,
   mensagemDeErro,
   podeCompletar,
+  podeCompletarColado,
   podeIniciar,
   podeVerificar,
   segundosRestantes,
@@ -81,6 +82,18 @@ describe('estado da tela de auth', () => {
     expect(podeVerificar(desafio(), true, false)).toBe(false);
     expect(podeVerificar(desafio(), false, true)).toBe(false);
     expect(podeVerificar(desafio({ verificationUri: '' }), false, false)).toBe(false);
+  });
+
+  it('completar colado só exige desafio vivo de fluxo external', () => {
+    expect(podeCompletarColado('external', desafio(), false, false)).toBe(true);
+    expect(podeCompletarColado('device', desafio(), false, false)).toBe(false);
+    expect(podeCompletarColado('external', null, false, false)).toBe(false);
+    expect(podeCompletarColado('external', desafio({ loginId: '' }), false, false)).toBe(false);
+    expect(podeCompletarColado('external', desafio({ verificationUri: '' }), false, false)).toBe(
+      false,
+    );
+    expect(podeCompletarColado('external', desafio(), true, false)).toBe(false);
+    expect(podeCompletarColado('external', desafio(), false, true)).toBe(false);
   });
 
   it('campo de retorno ausente desabilita completar', () => {

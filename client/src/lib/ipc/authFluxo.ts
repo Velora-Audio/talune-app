@@ -83,6 +83,22 @@ export function podeCompletar(
   );
 }
 
+export function podeCompletarColado(
+  fluxo: FluxoAuth,
+  desafio: AuthChallenge | null,
+  ocupada: boolean,
+  venceu: boolean,
+): boolean {
+  return (
+    fluxo === 'external' &&
+    desafio !== null &&
+    temCampo(desafio.loginId) &&
+    temCampo(desafio.verificationUri) &&
+    !ocupada &&
+    !venceu
+  );
+}
+
 export function temCampo(valor: string | null | undefined): boolean {
   return typeof valor === 'string' && valor.trim().length > 0;
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { authComplete, authLogin, authLogout, authStatus } from '../lib/ipc/commands';
+  import { authComplete, authCompleteColado, authLogin, authLogout, authStatus } from '../lib/ipc/commands';
   import {
     FLUXO_PADRAO,
     estadoExibido,
@@ -9,6 +9,7 @@
     formatarPrazo,
     mensagemDeErro,
     podeCompletar,
+    podeCompletarColado,
     podeIniciar,
     podeVerificar,
     segundosRestantes,
@@ -43,6 +44,9 @@
   );
   let completarLiberado = $derived(
     podeCompletar(fluxo, desafio, callbackUrl, ocupada, venceu),
+  );
+  let completarColadoLiberado = $derived(
+    podeCompletarColado(fluxo, desafio, ocupada, venceu),
   );
   let aviso = $derived.by(() => {
     if (exibicao === 'expirado') return 'O código expirou. Gere um novo para continuar.';
@@ -138,6 +142,31 @@
         loginId: desafio.loginId,
         callbackUrl: callbackUrl.trim(),
       });
+      sessaoAuth.aplicar(atual);
+      if (atual.signedIn) {
+        estado = 'logado';
+        desafio = null;
+        callbackUrl = '';
+      } else {
+        mensagem = 'O TIDAL não confirmou a sessão. Confira o endereço e tente de novo.';
+      }
+    } catch (erro) {
+      if (expirou(emitidoEm, desafio, Date.now())) {
+        estado = 'expirado';
+      } else {
+        mensagem = mensagemDeErro(erro);
+      }
+    } finally {
+      ocupada = false;
+    }
+  }
+
+  async function completarColado() {
+    if (!completarColadoLiberado || desafio === null) return;
+    ocupada = true;
+    mensagem = '';
+    try {
+      const atual = await authCompleteColado(desafio.loginId);
       sessaoAuth.aplicar(atual);
       if (atual.signedIn) {
         estado = 'logado';
@@ -329,6 +358,14 @@
               <button
                 type="button"
                 class="botao primario"
+                onclick={completarColado}
+                disabled={!completarColadoLiberado}
+              >
+                {ocupada ? 'Colando…' : 'Colar e completar'}
+              </button>
+              <button
+                type="button"
+                class="botao"
                 onclick={completar}
                 disabled={!completarLiberado}
               >

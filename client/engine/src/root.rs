@@ -254,7 +254,22 @@ pub async fn run() -> anyhow::Result<()> {
     });
     let config = Config::from_env().context("carregar configuração")?;
     let auth = Auth::new(config.clone(), bridge);
-    let tokens = auth.valid_tokens().await?;
+    let tokens = match auth.valid_tokens().await {
+        Ok(tokens) => tokens,
+        Err(_) => {
+            eprintln!("taluned-win: sem sessao, iniciando deslogado; faca login no app");
+            // Sem sessao e sem client confidencial: inicia deslogado.
+            // Chamadas autenticadas falham com erro tipado ate o login via pipe.
+            talune_api::StoredTokens {
+                access_token: String::new(),
+                refresh_token: None,
+                expires_at: 0,
+                token_type: String::from("Bearer"),
+                scope: None,
+                client_id: config.client_id.clone(),
+            }
+        }
+    };
     let source: Arc<dyn TokenSource> = Arc::new(auth.clone());
     let client =
         V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);

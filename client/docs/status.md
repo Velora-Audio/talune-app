@@ -400,6 +400,24 @@ cargo build --release                      ok, 1m 51s
 - Escape documentado `token-pendente:` por linha, só com motivo + pedido ao design.
 - Pendente ao design: token de largura do campo de busca (`CampoBusca` ainda com `20rem` literal anotado).
 
+## Auth external — abrir navegador e colar em 1 clique (2026-11-06)
+
+- `auth_login` external passa a abrir a `verification_uri` no navegador do sistema
+  assim que o core devolve o desafio, usando `tauri-plugin-opener` (MIT/Apache).
+- Regra dura no shell: só abre URL com esquema `https` e host terminado em
+  `tidal.com`; `verification_uri` vem do core, nunca de campo digitável.
+  Validação fica em `verification_uri_valida`, coberta por teste que recusa
+  `http`, host fora do domínio e host que só termina em `tidal.com`.
+- `auth_complete_colado(login_id)` lê a área de transferência do lado Rust via
+  `tauri-plugin-clipboard-manager` (MIT/Apache) e reaproveita o caminho exato de
+  `auth_complete` (`auth_complete_impl`): mesma validação de não-vazio, mesmo DTO
+  e sem segredo. Capability `allow-auth-complete-colado` no mesmo commit.
+- `Auth.svelte` (external): após Gerar, navegador abre sozinho; cartão mostra a
+  URI como texto e ganha botões "Colar e completar" (primário) e
+  "Completar login" (manual), mantendo "Copiar endereço", campo de retorno,
+  estados, erro, prazo e R8 inalterados. Sem `{@html}`, sem email, sem cor literal.
+- Loopback e deep link seguem fora de escopo (decisão do dono).
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta

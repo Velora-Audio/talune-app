@@ -5,7 +5,7 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
-import { authComplete, authLogin, authLogout, authStatus } from './commands';
+import { authComplete, authCompleteColado, authLogin, authLogout, authStatus } from './commands';
 
 describe('wrappers de auth', () => {
   beforeEach(() => {
@@ -46,5 +46,11 @@ describe('wrappers de auth', () => {
     await authLogout();
 
     expect(invoke).toHaveBeenCalledWith('auth_logout');
+  });
+
+  it('complete colado envia só o login_id para o shell ler a área de transferência', async () => {
+    await authCompleteColado('login-1');
+
+    expect(invoke).toHaveBeenCalledWith('auth_complete_colado', { loginId: 'login-1' });
   });
 });
