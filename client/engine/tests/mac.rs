@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use talune_engine_dispatch::Dispatcher;
 use talune_player::{
-    AudioFormat, LoadFuture, Output, OutputError, OutputFactory, OutputMode, Player, Resolver,
+    AudioFormat, LoadFuture, Output, OutputError, OutputFactory, OutputMode, Resolver,
 };
 use talune_protocol::payloads::DeviceInfo;
 use taluned_win::MacEngine;
@@ -65,6 +65,7 @@ async fn unknown_methods_keep_the_protocol_error() {
     let engine = engine();
     let error = engine
         .dispatch("settings.get", &Value::Null)
+        .await
         .expect_err("método ausente");
     assert_eq!(error.code, "unsupported_method");
 }

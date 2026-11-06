@@ -1,5 +1,8 @@
 use std::time::Duration;
 
+#[cfg(target_os = "macos")]
+use std::sync::{Arc, OnceLock};
+
 use serde::Serialize;
 use serde_json::{json, Value};
 use talune_protocol::{playback_states, ProtocolVersion};
@@ -74,12 +77,36 @@ pub fn queue_event() -> &'static str {
     EVENT_QUEUE_STATUS
 }
 
+#[cfg(target_os = "macos")]
+static MAC_ENGINE: OnceLock<Arc<taluned_win::MacEngine>> = OnceLock::new();
+
+#[cfg(target_os = "macos")]
+pub fn install_mac_engine() -> Result<(), EngineError> {
+    let engine =
+        tauri::async_runtime::block_on(taluned_win::MacEngine::start()).map_err(|error| {
+            EngineError::unavailable(format!("engine macOS não iniciou: {error:#}"))
+        })?;
+    MAC_ENGINE
+        .set(Arc::new(engine))
+        .map_err(|_| EngineError::unavailable("engine macOS já instalado"))
+}
+
 pub async fn request(method: &str, params: Value) -> Result<Value, EngineError> {
     #[cfg(windows)]
     {
         pipe_request(method, params).await
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let engine = MAC_ENGINE
+            .get()
+            .ok_or_else(|| EngineError::unavailable("engine macOS ainda não iniciou"))?;
+        engine
+            .dispatch(method, &params)
+            .await
+            .map_err(|error| EngineError::new(error.code, error.message, error.retryable))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (method, params);
         Err(EngineError::unavailable(
