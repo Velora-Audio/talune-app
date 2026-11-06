@@ -44,6 +44,7 @@ pub fn run() {
             commands::queue_track,
             commands::queue_shuffle,
             commands::queue_unshuffle,
+            commands::repeat_set,
             commands::quality_set,
             commands::exclusive_set,
             commands::devices_list,

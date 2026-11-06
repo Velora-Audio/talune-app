@@ -27,6 +27,7 @@
     "allow-queue-track",
     "allow-queue-shuffle",
     "allow-queue-unshuffle",
+    "allow-repeat-set",
     "allow-quality-set",
     "allow-exclusive-set",
     "allow-devices-list",

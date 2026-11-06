@@ -147,6 +147,7 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
         volume_forced: status.get("volume_forced").and_then(Value::as_bool),
         repeat: text_field(status, "repeat"),
         quality_label: text_field(status, "quality_label"),
+        quality_tier: text_field(status, "quality_tier"),
         source_title: status
             .get("source")
             .and_then(|source| source.get("title"))
@@ -485,6 +486,7 @@ mod tests {
             "volume_forced": true,
             "repeat": "Off",
             "quality_label": "Lossless",
+            "quality_tier": "hi_res",
             "buffering": false,
             "bit_perfect": true,
             "source": {"kind": "album", "title": "Álbum"},
@@ -495,6 +497,7 @@ mod tests {
         assert_eq!(status.volume_forced, Some(true));
         assert_eq!(status.repeat.as_deref(), Some("Off"));
         assert_eq!(status.quality_label.as_deref(), Some("Lossless"));
+        assert_eq!(status.quality_tier.as_deref(), Some("hi_res"));
         assert_eq!(status.source_title.as_deref(), Some("Álbum"));
         assert_eq!(status.buffering, Some(false));
         let encoded = serde_json::to_value(&status).expect("json");

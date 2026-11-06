@@ -76,6 +76,7 @@ pub struct QueueStatus {
     pub volume_forced: Option<bool>,
     pub repeat: Option<String>,
     pub quality_label: Option<String>,
+    pub quality_tier: Option<String>,
     pub source_title: Option<String>,
     pub error: Option<String>,
     pub buffering: Option<bool>,
@@ -113,6 +114,7 @@ pub struct FakePlayer {
     sem_faixa: bool,
     shuffled: bool,
     quality_label: Option<String>,
+    repeat: Option<String>,
 }
 
 impl Default for FakePlayer {
@@ -126,6 +128,7 @@ impl Default for FakePlayer {
             sem_faixa: false,
             shuffled: false,
             quality_label: None,
+            repeat: None,
         }
     }
 }
@@ -193,8 +196,9 @@ fn fake_status(
         is_playing,
         volume: Some(player.volume),
         volume_forced: Some(player.volume_forced),
-        repeat: None,
+        repeat: player.repeat.clone(),
         quality_label: player.quality_label.clone(),
+        quality_tier: None,
         source_title: None,
         error: None,
         buffering: None,
@@ -742,6 +746,25 @@ pub async fn queue_unshuffle(
         return Ok(status);
     }
     engine::request("queue.unshuffle", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn repeat_set(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    mode: String,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.repeat = Some(mode);
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("repeat.set", json!({"mode": mode})).await?;
     refresh_and_emit(&app).await
 }
 
