@@ -411,6 +411,10 @@ pub async fn auth_autorizar_embutido(
     verification_uri: String,
     expires_in: u64,
 ) -> Result<AuthStatus, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::auth_of(&json!({"logged_in": true})));
+    }
+
     let login_id = login_id.trim().to_owned();
     if login_id.is_empty() {
         return Err(EngineError::new(
@@ -432,9 +436,6 @@ pub async fn auth_autorizar_embutido(
             "prazo de autorização fora da faixa",
             false,
         ));
-    }
-    if engine::fake_enabled() {
-        return Ok(engine::auth_of(&json!({"logged_in": true})));
     }
 
     abrir_janela_auth(&app, &verification_uri)?;
