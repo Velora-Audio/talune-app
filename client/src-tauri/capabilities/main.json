@@ -2,15 +2,33 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "Janela principal",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "allow-client-info",
     "allow-auth-status",
+    "allow-auth-login",
+    "allow-auth-complete",
+    "allow-auth-logout",
     "allow-catalog-search",
     "allow-library-list",
     "allow-queue-status",
     "allow-queue-play",
     "allow-queue-pause",
-    "allow-queue-next"
+    "allow-queue-next",
+    "allow-queue-previous",
+    "allow-queue-stop",
+    "allow-player-seek",
+    "allow-player-volume",
+    "allow-queue-track",
+    "allow-queue-shuffle",
+    "allow-queue-unshuffle",
+    "allow-quality-set",
+    "allow-exclusive-set",
+    "allow-devices-list",
+    "allow-device-select",
+    "allow-queue-get",
+    "allow-queue-set"
   ]
 }

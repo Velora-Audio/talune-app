@@ -19,13 +19,15 @@ de rota.
 | Roteamento por hash | `src/lib/router/routes.ts` | sete rotas, tabela tipada |
 | Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
 | Tokens e base CSS | `src/styles/`, `scripts/sync-tokens.mjs` | tokens e fontes sincronizados com lock SHA-256; derivado só com consumidor, reset, utilitário mínimo e `<style>` scoped no shell e nas rotas |
-| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 8 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
+| Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 21 comandos no pipe real com fake atrás de `TALUNE_FAKE=1` |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
 | Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `talune-audio-apple`, ciclo de vida no shell Tauri; sem pipe, sem daemon; só compila em `target_os = "macos"`, validado só em Mac real |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
 | Empacotamento | `src-tauri/tauri.conf.json`, `scripts/build-sidecar.mjs` | `externalBin` com `taluned-win`, MSI/NSIS gerados em GNU |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
-| Testes | `src/**/*.test.ts` | contrato de rota e tripwire |
+| Testes | `src/**/*.test.ts` | contrato de rota, tripwire e máquinas da barra |
+| Barra do player | `src/components/player/`, `src/lib/tocador/` | três zonas, range nativo, comandos 1:1; metadado e selo ausentes |
+| Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca que só abre a rota, conta sem credencial |
 
 ## 3. Não implementado
 
@@ -34,8 +36,13 @@ Não afirmar que existe:
 - o shell consome o pipe: `client_info` é local e os outros sete comandos pedem
   ao `taluned-win` com timeout e erro tipado; o fake fica atrás de `TALUNE_FAKE=1`;
 - catálogo, busca e biblioteca nas telas: o shell já pede `search`,
-  `library.query`, `auth.status`, `status`, `play`/`resume`, `pause` e `next`
-  ao `taluned-win`, mas as sete telas continuam placeholders;
+  `library.query`, `auth.status`, `status`, `play`/`resume`, `pause`, `next`,
+  `previous`, `seek`, `volume.set`, `stop`, `queue.shuffle`, `queue.unshuffle`,
+  `quality.set`, `exclusive.set`, `devices.list`, `device.select`, `queue.get`
+  e `queue.set` ao `taluned-win`, mas as sete telas continuam placeholders;
+- metadados de faixa e selo de qualidade na barra: o comando `track` existe e
+  devolve só o id; título, artista, capa e selo seguem ausentes até o core
+  entregar campo tipado;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
 - assinatura, updater e deep link. Empacotamento sem assinatura roda em GNU;
@@ -43,18 +50,21 @@ Não afirmar que existe:
 
 ## 4. Próximos passos
 
-1. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
+1. Ponte contínua de eventos (`playback.state`, `track.started`, `track.ended`,
+   `position`) no shell, sem levar JSON cru ao WebView. Hoje a barra só recebe
+   `talune://queue-status` depois de cada comando.
+2. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
    settings, nessa ordem, usando os wrappers de `src/lib/ipc/commands.ts`.
-2. Decisão do dono sobre MSVC (S1): `tauri build` em GNU gera MSI/NSIS sem
+3. Decisão do dono sobre MSVC (S1): `tauri build` em GNU gera MSI/NSIS sem
    ferramenta pré-instalada. Sem trocar toolchain até decisão.
-3. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
+4. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
    quando as fontes existirem.
-4. Decidir no `talune-design` o token nativo em `oklch()` sem fallback e o tema
+5. Decidir no `talune-design` o token nativo em `oklch()` sem fallback e o tema
    claro, se o produto tiver tema claro.
-5. Trocar os ícones placeholder pelos assets do `talune-design`.
-6. Revisar a CSP quando a UI passar a carregar capa por `blob:` ou
+6. Trocar os ícones placeholder pelos assets do `talune-design`.
+7. Revisar a CSP quando a UI passar a carregar capa por `blob:` ou
    `tauri::ipc::Response`.
-7. Empacotamento com assinatura, updater e deep link; fiação do shell ao
+8. Empacotamento com assinatura, updater e deep link; fiação do shell ao
    caminho instalado do sidecar.
 
 ## 5. Comandos

@@ -4,7 +4,10 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use talune_protocol::{playback_states, ProtocolVersion};
 
-use super::commands::{AuthStatus, CatalogResults, LibraryResults, QueueStatus, TrackSummary};
+use super::commands::{
+    AuthChallenge, AuthStatus, CatalogResults, DeviceSummary, LibraryResults, QueueStatus,
+    QueueView, TrackRef, TrackSummary,
+};
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -113,7 +116,76 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
         position_ms,
         duration_ms,
         is_playing: playing,
+        volume: status.get("volume").and_then(Value::as_f64),
+        volume_forced: status.get("volume_forced").and_then(Value::as_bool),
+        repeat: text_field(status, "repeat"),
+        quality_label: text_field(status, "quality_label"),
+        source_title: status
+            .get("source")
+            .and_then(|source| source.get("title"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        error: text_field(status, "error"),
+        buffering: status.get("buffering").and_then(Value::as_bool),
     })
+}
+
+pub fn track_ref(track_id: &str, body: &Value) -> TrackRef {
+    let _ = body;
+    TrackRef {
+        track_id: track_id.to_owned(),
+    }
+}
+
+pub fn queue_view_of(snapshot: &Value) -> QueueView {
+    let track_ids = snapshot
+        .get("tracks")
+        .and_then(Value::as_array)
+        .map(|tracks| {
+            tracks
+                .iter()
+                .filter_map(|track| track.as_i64().map(|id| id.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let index = snapshot.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+    QueueView {
+        track_ids,
+        index,
+        shuffled: snapshot.get("shuffled").and_then(Value::as_bool),
+        source_title: snapshot
+            .get("source")
+            .and_then(|source| source.get("title"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    }
+}
+
+pub fn devices_of(listed: &Value) -> Vec<DeviceSummary> {
+    listed
+        .as_array()
+        .map(|devices| {
+            devices
+                .iter()
+                .filter_map(|device| {
+                    let id = device.get("id").and_then(Value::as_str)?;
+                    let name = device.get("name").and_then(Value::as_str)?;
+                    Some(DeviceSummary {
+                        id: id.to_owned(),
+                        name: name.to_owned(),
+                        is_default: device
+                            .get("is_default")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn text_field(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
 pub fn catalog_of(results: &Value) -> CatalogResults {
@@ -143,6 +215,72 @@ pub fn auth_of(state: &Value) -> AuthStatus {
         signed_in,
         display_name: None,
     }
+}
+
+pub fn fake_auth_challenge(flow: &str) -> AuthChallenge {
+    if flow == "external" {
+        AuthChallenge {
+            login_id: String::from("fake-login-external"),
+            flow: String::from("external"),
+            user_code: String::new(),
+            verification_uri: String::from("https://login.example/authorize?response_type=code&client_id=fake-client&redirect_uri=https%3A%2F%2F127.0.0.1%3A8788%2Fcallback&code_challenge_method=S256&code_challenge=fake-challenge&state=fake-state"),
+            verification_uri_complete: None,
+            expires_in: 300,
+            interval: 0,
+        }
+    } else {
+        AuthChallenge {
+            login_id: String::from("fake-login-device"),
+            flow: String::from("device"),
+            user_code: String::from("ABCD-EFGH"),
+            verification_uri: String::from("https://link.example/device"),
+            verification_uri_complete: Some(String::from("https://link.example/device/ABCD-EFGH")),
+            expires_in: 300,
+            interval: 5,
+        }
+    }
+}
+
+pub fn auth_challenge_of(challenge: &Value) -> Result<AuthChallenge, EngineError> {
+    let login_id = challenge
+        .get("login_id")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| EngineError::protocol("login sem login_id"))?;
+    let flow = challenge
+        .get("flow")
+        .and_then(Value::as_str)
+        .filter(|flow| !flow.is_empty())
+        .ok_or_else(|| EngineError::protocol("login sem flow"))?;
+    let user_code = challenge
+        .get("user_code")
+        .and_then(Value::as_str)
+        .ok_or_else(|| EngineError::protocol("login sem user_code"))?;
+    let verification_uri = challenge
+        .get("verification_uri")
+        .and_then(Value::as_str)
+        .filter(|uri| !uri.is_empty())
+        .ok_or_else(|| EngineError::protocol("login sem verification_uri"))?;
+    let expires_in = challenge
+        .get("expires_in")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| EngineError::protocol("login sem expires_in"))?;
+    let interval = challenge
+        .get("interval")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| EngineError::protocol("login sem interval"))?;
+    Ok(AuthChallenge {
+        login_id: login_id.to_owned(),
+        flow: flow.to_owned(),
+        user_code: user_code.to_owned(),
+        verification_uri: verification_uri.to_owned(),
+        verification_uri_complete: challenge
+            .get("verification_uri_complete")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        expires_in,
+        interval,
+    })
 }
 
 fn search_track(entry: &Value) -> TrackSummary {
@@ -305,6 +443,78 @@ mod tests {
         assert_eq!(status.position_ms, 12000);
         assert_eq!(status.duration_ms, 183000);
         assert!(status.is_playing);
+        assert_eq!(status.volume, None);
+        assert_eq!(status.volume_forced, None);
+    }
+
+    #[test]
+    fn status_keeps_ready_fields_and_drops_bit_perfect() {
+        let status = queue_status_of(&json!({
+            "status": "Paused",
+            "track_id": 7,
+            "position_ms": 10,
+            "duration_ms": 20,
+            "volume": 0.4,
+            "volume_forced": true,
+            "repeat": "Off",
+            "quality_label": "Lossless",
+            "buffering": false,
+            "bit_perfect": true,
+            "source": {"kind": "album", "title": "Álbum"},
+            "error": null
+        }))
+        .expect("status");
+        assert_eq!(status.volume, Some(0.4));
+        assert_eq!(status.volume_forced, Some(true));
+        assert_eq!(status.repeat.as_deref(), Some("Off"));
+        assert_eq!(status.quality_label.as_deref(), Some("Lossless"));
+        assert_eq!(status.source_title.as_deref(), Some("Álbum"));
+        assert_eq!(status.buffering, Some(false));
+        let encoded = serde_json::to_value(&status).expect("json");
+        assert!(encoded.get("bitPerfect").is_none());
+        assert!(encoded.get("bit_perfect").is_none());
+    }
+
+    #[test]
+    fn track_ref_echoes_only_the_requested_id() {
+        let body = json!({
+            "id": 99,
+            "title": "Faixa",
+            "artist": "Artista",
+            "url": "descartada"
+        });
+        let dto = track_ref("99", &body);
+        let encoded = serde_json::to_value(&dto).expect("json");
+        assert_eq!(encoded, json!({"trackId": "99"}));
+    }
+
+    #[test]
+    fn queue_view_stringifies_track_ids_and_keeps_shuffle_flag() {
+        let view = queue_view_of(&json!({
+            "tracks": [11, 12],
+            "index": 1,
+            "shuffled": true,
+            "seed": 4,
+            "source": {"kind": "playlist", "title": "Fila"}
+        }));
+        assert_eq!(view.track_ids, ["11", "12"]);
+        assert_eq!(view.index, 1);
+        assert_eq!(view.shuffled, Some(true));
+        assert_eq!(view.source_title.as_deref(), Some("Fila"));
+        let encoded = serde_json::to_value(&view).expect("json");
+        assert!(encoded.get("seed").is_none());
+    }
+
+    #[test]
+    fn devices_keep_id_name_and_default_only() {
+        let devices = devices_of(&json!([
+            {"id": "a", "name": "Alto-falante", "is_default": true, "token": "nope"}
+        ]));
+        assert_eq!(devices.len(), 1);
+        assert_eq!(devices[0].id, "a");
+        assert!(devices[0].is_default);
+        let encoded = serde_json::to_value(&devices).expect("json");
+        assert!(encoded[0].get("token").is_none());
     }
 
     #[test]
@@ -359,6 +569,134 @@ mod tests {
         assert_eq!(signed_in.display_name, None);
         let signed_out = auth_of(&json!({"logged_in": false}));
         assert!(!signed_out.signed_in);
+    }
+
+    #[test]
+    fn auth_challenge_maps_device_without_secrets() {
+        let challenge = auth_challenge_of(&json!({
+            "login_id": "login-0001",
+            "flow": "device",
+            "user_code": "ABCD-EFGH",
+            "verification_uri": "https://link.example/device",
+            "verification_uri_complete": "https://link.example/device/ABCD-EFGH",
+            "expires_in": 300,
+            "interval": 5,
+            "device_code": "segredo",
+            "token": "segredo"
+        }))
+        .expect("challenge");
+        assert_eq!(challenge.login_id, "login-0001");
+        assert_eq!(challenge.flow, "device");
+        assert_eq!(challenge.user_code, "ABCD-EFGH");
+        assert_eq!(
+            challenge.verification_uri_complete.as_deref(),
+            Some("https://link.example/device/ABCD-EFGH")
+        );
+        assert_eq!(challenge.expires_in, 300);
+        assert_eq!(challenge.interval, 5);
+        let encoded = serde_json::to_value(&challenge).expect("json");
+        assert_eq!(
+            encoded,
+            json!({
+                "loginId": "login-0001",
+                "flow": "device",
+                "userCode": "ABCD-EFGH",
+                "verificationUri": "https://link.example/device",
+                "verificationUriComplete": "https://link.example/device/ABCD-EFGH",
+                "expiresIn": 300,
+                "interval": 5
+            })
+        );
+    }
+
+    #[test]
+    fn auth_challenge_maps_external_with_empty_user_code() {
+        let challenge = auth_challenge_of(&json!({
+            "login_id": "login-0002",
+            "flow": "external",
+            "user_code": "",
+            "verification_uri": "https://login.example/authorize?response_type=code",
+            "verification_uri_complete": null,
+            "expires_in": 300,
+            "interval": 0
+        }))
+        .expect("challenge");
+        assert_eq!(challenge.flow, "external");
+        assert_eq!(challenge.user_code, "");
+        assert_eq!(challenge.verification_uri_complete, None);
+        assert_eq!(challenge.expires_in, 300);
+        assert_eq!(challenge.interval, 0);
+    }
+
+    #[test]
+    fn auth_challenge_without_login_id_is_a_protocol_error() {
+        let error = auth_challenge_of(&json!({
+            "login_id": "",
+            "flow": "device",
+            "user_code": "ABCD-EFGH",
+            "verification_uri": "https://link.example/device",
+            "expires_in": 300,
+            "interval": 5
+        }))
+        .expect_err("sem login_id");
+        assert_eq!(error.code, "engine_protocol");
+    }
+
+    #[test]
+    fn complete_result_maps_logged_in_and_drops_secrets() {
+        let signed_in = auth_of(&json!({
+            "logged_in": true,
+            "tier": "LOSSLESS",
+            "country": "BR",
+            "token": "segredo",
+            "device_code": "segredo",
+            "signed_url": "https://example.invalid/stream?sig=segredo"
+        }));
+        assert!(signed_in.signed_in);
+        assert_eq!(signed_in.display_name, None);
+        let encoded = serde_json::to_value(&signed_in).expect("json");
+        assert_eq!(encoded, json!({"signedIn": true, "displayName": null}));
+    }
+
+    #[test]
+    fn logout_result_is_signed_out_without_secrets() {
+        let signed_out = auth_of(&json!({"logged_in": false}));
+        assert!(!signed_out.signed_in);
+        assert_eq!(signed_out.display_name, None);
+        let encoded = serde_json::to_value(&signed_out).expect("json");
+        assert_eq!(encoded, json!({"signedIn": false, "displayName": null}));
+    }
+
+    #[test]
+    fn fake_auth_challenge_covers_device_and_external() {
+        let device = fake_auth_challenge("device");
+        assert_eq!(device.flow, "device");
+        assert!(!device.user_code.is_empty());
+        assert!(device.verification_uri.starts_with("https://"));
+        assert!(device.interval > 0);
+        let external = fake_auth_challenge("external");
+        assert_eq!(external.flow, "external");
+        assert_eq!(external.user_code, "");
+        assert_eq!(external.expires_in, 300);
+        assert_eq!(external.interval, 0);
+        assert!(external.verification_uri.starts_with("https://"));
+        for dto in [device, external] {
+            let encoded = serde_json::to_value(&dto).expect("json");
+            for key in [
+                "device_code",
+                "deviceCode",
+                "access_token",
+                "accessToken",
+                "refresh_token",
+                "refreshToken",
+                "code_verifier",
+                "codeVerifier",
+                "signed_url",
+                "signedUrl",
+            ] {
+                assert!(encoded.get(key).is_none(), "fake expõe {key}");
+            }
+        }
     }
 
     #[test]

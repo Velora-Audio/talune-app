@@ -27,6 +27,30 @@ export interface QueueStatus {
   positionMs: number;
   durationMs: number;
   isPlaying: boolean;
+  volume: number | null;
+  volumeForced: boolean | null;
+  repeat: string | null;
+  qualityLabel: string | null;
+  sourceTitle: string | null;
+  error: string | null;
+  buffering: boolean | null;
+}
+
+export interface TrackRef {
+  trackId: string;
+}
+
+export interface QueueView {
+  trackIds: string[];
+  index: number;
+  shuffled: boolean | null;
+  sourceTitle: string | null;
+}
+
+export interface DeviceSummary {
+  id: string;
+  name: string;
+  isDefault: boolean;
 }
 
 export interface EngineError {

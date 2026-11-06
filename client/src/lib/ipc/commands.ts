@@ -4,8 +4,11 @@ import type {
   AuthStatus,
   CatalogResults,
   ClientInfo,
+  DeviceSummary,
   LibraryResults,
   QueueStatus,
+  QueueView,
+  TrackRef,
 } from './types';
 import { QUEUE_STATUS_EVENT } from './types';
 
@@ -43,4 +46,59 @@ export function queueNext(): Promise<QueueStatus> {
 
 export function onQueueStatus(handler: (status: QueueStatus) => void): Promise<UnlistenFn> {
   return listen<QueueStatus>(QUEUE_STATUS_EVENT, (event) => handler(event.payload));
+}
+
+export function queuePrevious(): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_previous');
+}
+
+export function queueStop(): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_stop');
+}
+
+export function playerSeek(seconds: number): Promise<QueueStatus> {
+  return invoke<QueueStatus>('player_seek', { seconds });
+}
+
+export function playerVolume(volume: number, force: boolean): Promise<QueueStatus> {
+  return invoke<QueueStatus>('player_volume', { volume, force });
+}
+
+export function queueTrack(trackId: string): Promise<TrackRef> {
+  return invoke<TrackRef>('queue_track', { trackId });
+}
+
+export function queueShuffle(seed?: number, pivot?: number): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_shuffle', {
+    seed: seed ?? null,
+    pivot: pivot ?? null,
+  });
+}
+
+export function queueUnshuffle(): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_unshuffle');
+}
+
+export function qualitySet(quality: string): Promise<QueueStatus> {
+  return invoke<QueueStatus>('quality_set', { quality });
+}
+
+export function exclusiveSet(enabled: boolean): Promise<QueueStatus> {
+  return invoke<QueueStatus>('exclusive_set', { enabled });
+}
+
+export function devicesList(): Promise<DeviceSummary[]> {
+  return invoke<DeviceSummary[]>('devices_list');
+}
+
+export function deviceSelect(deviceId: string): Promise<QueueStatus> {
+  return invoke<QueueStatus>('device_select', { deviceId });
+}
+
+export function queueGet(): Promise<QueueView> {
+  return invoke<QueueView>('queue_get');
+}
+
+export function queueSet(trackIds: string[], index: number): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_set', { trackIds, index });
 }

@@ -144,9 +144,9 @@ Nunca comece pelo cliente quando a mudança é de contrato, núcleo ou áudio.
 1. Ler `docs/route.md`, `docs/status.md` e a spec do domínio.
 2. Escrever ou ajustar a spec quando o comportamento muda.
 3. Implementar em fatia pequena com teste.
-4. Rodar o gate completo.
+4. Rodar o gate completo e, ao fim de qualquer `.svelte`, rodar `npm run lint:css`.
 5. Atualizar status e rota.
-6. Commitar.
+6. Commitar. Todo PR que toca Svelte deve citar a saída do `lint:css` e do `stylelint` de `<style>`.
 
 ## 9. Condições de parada
 

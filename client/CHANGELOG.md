@@ -7,6 +7,26 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Barra de navegação acima do router: `BarraNav`, `BotaoHistorico`
+  (`history.back`/`history.forward`), `CampoBusca` (`role="search"`, `kbd`,
+  escopo estático "Tudo") e `ContaNav` (avatar ou Entrar, sem nome inferido e
+  sem credencial). O envio do campo só abre `#/search`. Não chama catálogo.
+- Barra do player em `src/components/player/`: `PlayerBar`, `FaixaAtual`,
+  `Controles`, `Progresso`, `Volume`, `SeloQualidade` e `BotaoIcone`. Seek e
+  volume usam `<input type="range">`. Controles sem contrato ficam
+  `disabled` com `aria-disabled` e `title`. Sem selo, sem título inventado:
+  vazio mostra "Nada tocando"; com faixa, o `trackId`.
+- Comandos Tauri 1:1 com o wire já no dispatch: `queue_previous`, `queue_stop`,
+  `player_seek`, `player_volume`, `queue_track`, `queue_shuffle`,
+  `queue_unshuffle`, `quality_set`, `exclusive_set`, `devices_list`,
+  `device_select`, `queue_get` e `queue_set`. `queue_track` devolve só o id
+  pedido. `QueueStatus` ganha volume, trava, repeat, rótulo de qualidade,
+  origem, erro e buffering quando o status traz o campo; ausência fica `null`.
+- Classe `Tocador` em `src/lib/tocador/Tocador.svelte.ts`, com contexto, máquinas
+  da fatia 1 e assinatura de `talune://queue-status`.
+- Pin de `talune-protocol` no shell sobe de `0.10.0` para `0.11.0` para
+  compilar contra o checkout irmão. A UI não passa a interpretar metadados.
+
 - `src/lib/tocador/`: máquinas puras da barra (`maquinaSeek`, `geometriaSeek`,
   `maquinaVolume` com `nivelPorRoda`/`nivelPorTecla`, `ponteiro` com relógio
   monotônico, `tempo` com `m:ss`/`h:mm:ss`) mais `index.ts`, com 29 testes

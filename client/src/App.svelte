@@ -1,10 +1,46 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Router from 'svelte-spa-router';
+  import BarraNav from './components/nav/BarraNav.svelte';
+  import PlayerBar from './components/player/PlayerBar.svelte';
   import Sidebar from './components/Sidebar.svelte';
-  import { routes } from './lib/router/routes';
+  import {
+    authStatus,
+    onQueueStatus,
+    playerSeek,
+    playerVolume,
+    queueGet,
+    queueNext,
+    queuePause,
+    queuePlay,
+    queuePrevious,
+    queueShuffle,
+    queueStatus,
+    queueUnshuffle,
+  } from './lib/ipc/commands';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
-  import { authStatus } from './lib/ipc/commands';
+  import { routes } from './lib/router/routes';
+  import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
+
+  const tocador = new Tocador({
+    agoraMs: () => performance.now(),
+    agendar: (atrasoMs, acao) => {
+      const id = setTimeout(acao, atrasoMs);
+      return () => clearTimeout(id);
+    },
+    status: queueStatus,
+    fila: queueGet,
+    play: queuePlay,
+    pause: queuePause,
+    next: queueNext,
+    previous: queuePrevious,
+    seek: playerSeek,
+    volume: playerVolume,
+    shuffle: () => queueShuffle(),
+    unshuffle: queueUnshuffle,
+    assinar: onQueueStatus,
+  });
+  setTocador(tocador);
 
   let logada = $state(false);
 
@@ -34,11 +70,12 @@
   </button>
   <Sidebar {logada} />
   <div class="conteudo">
+    <BarraNav {logada} rotulo="Navegação" />
     <main id="main" tabindex="-1">
       <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
     </main>
     <footer class="rodape">
-      <p>Base mínima do shell Talune.</p>
+      <PlayerBar />
     </footer>
   </div>
 </div>
@@ -47,12 +84,12 @@
   .casca {
     display: block grid;
     grid-template-columns: auto minmax(0, 1fr);
-    min-block-size: 100dvh;
+    min-block-size: 100dvb;
   }
 
   .conteudo {
     display: block grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     min-inline-size: 0;
   }
 
@@ -64,10 +101,10 @@
   }
 
   .rodape {
-    padding-block: var(--tl-space-lg);
-    padding-inline: var(--tl-size-page-padding);
-    border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
-    color: var(--tl-color-text-muted);
-    font-size: var(--tl-type-caption-size);
+    position: sticky;
+    inset-block-end: 0;
+    z-index: var(--tl-z-sticky);
+    min-inline-size: 0;
+    background-color: var(--tl-color-surface);
   }
 </style>

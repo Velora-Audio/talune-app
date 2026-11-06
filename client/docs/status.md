@@ -264,6 +264,75 @@ npm run lint:css  ok
 npm run build     ok
 ```
 
+## Barra de navegação (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-nav`, a partir de `fix/TAURI-SVELTE-sidebar-nav-lint`.
+
+- `BarraNav` fica acima do `Router`, com `aria-label` vindo de `rotulo`.
+- Histórico é `history.back`/`history.forward`. Não há segundo histórico no trilho.
+- Busca não chama comando de catálogo. Submit só faz `push('/search')`.
+- Escopo "Tudo" é texto, não filtro. Conta não inventa iniciais nem leva segredo.
+
+## Fatias 2 e 3 — comandos, estado e componentes da barra (2026-11-05)
+
+Branch `feat/TAURI-SVELTE-barra-componentes`, a partir de `origin/develop`.
+
+- Shell: comandos novos 1:1 com métodos já vivos no dispatch. Cada um entra em
+  `commands.rs`, no `invoke_handler` e em `allow-*` de `capabilities/main.json`.
+  O shell traduz e emite `talune://queue-status` depois do comando. Não combina
+  chamadas e não decide regra.
+- `queue_track` chama `track` e devolve `{ trackId }` do id pedido. O corpo não
+  cruza para o WebView. Teste cobre o descarte de título e de campo `url`.
+- `QueueStatus` repassa `volume`, `volume_forced`, `repeat`, `quality_label`,
+  `source.title`, `error` e `buffering` só quando o JSON traz o campo. Sem
+  campo, `null`. `bit_perfect` não entra no DTO.
+- `Tocador` mora em `Tocador.svelte.ts` (rune não compila em `.ts` puro neste
+  `tsconfig`). Usa as máquinas da fatia 1, `$derived` para exibição e fração,
+  contexto `createContext`, e assina `onQueueStatus`. Sem `$effect` para
+  calcular valor.
+- UI: `PlayerBar` na linha de baixo, ao lado do trilho. O trilho continua com
+  altura total e recolhimento. Seek e volume são `<input type="range">`. Roda
+  do mouse no volume usa listener não passivo. Sem popup. `SeloQualidade` só
+  renderiza com rótulo; a barra passa `null`. Sem faixa: "Nada tocando". Com
+  faixa: `trackId`. Favoritar, repetir, letra, fila e dispositivo nascem
+  desabilitados com `title` honesto.
+- Pin `talune-protocol` do shell: `0.10.0` para `0.11.0`, porque o checkout
+  irmão já é esse crate. A UI não trata isso como metadado tipado.
+
+Divergências da spec, código vence:
+
+- Nome do componente é `PlayerBar`, não `TocadorBarra`.
+- Sem `aberto`/`aoAbrir`/`aoFechar`: a tarefa proíbe popup.
+- Sem prop `bitPerfeito`. Sem selo nesta entrega, mesmo se `quality_label`
+  vier no status.
+- Fila e dispositivo ficam desabilitados: o comando existe, o painel não entrou
+  nesta fatia. A spec 2.2 os marca habilitados.
+- Sem colapso mobile por container query: a condição de largura exige literal
+  `rem`/`px` ou `var()` que o CSS não resolve na query. O container está
+  declarado e o `gap` usa `cqi`. Pedido ao `talune-design`: token de limiar de
+  container, ou exceção sancionada.
+- Ponte contínua de `playback.state`, `track.started`, `track.ended` e
+  `position` não entrou. É a fatia 4 da spec. O pipe atual é uma conexão por
+  comando; reencaminhar o `Value` cru violaria a fronteira.
+- Otimismo visual de tocar/pausar não entrou: a spec não fixa o prazo desse
+  controle. Seek e volume usam as máquinas, que já expiram.
+- `stop` tem comando e não tem botão: a anatomia não inclui parar.
+
+Pedidos ao `talune-design`, sem token inventado: limiar de container da barra,
+série neutra de capa sem arte (hoje `--tl-color-surface-raised`), texto curto
+de selo, anel de foco por alvo.
+
+```text
+npm run check          ok, 0 errors
+npm run test           ok, 54 tests
+npm run lint:css       ok
+npm run build          ok
+cargo fmt --all --check                    ok
+cargo clippy --all-targets -- -D warnings  ok
+cargo test                                 ok, 13 passed, 1 ignored
+cargo build --release                      ok, 1m 51s
+```
+
 ## Condições de ambiente do gate
 
 1. **Toolchain.** O `rustc` e o `cargo` de `.cargo/bin` são links simbólicos
@@ -283,6 +352,15 @@ npm run build     ok
 4. **`crate-type` só `rlib`.** Com `cdylib`, o linker GNU falha com
    `error: export ordinal too large: 90847`. `staticlib`/`cdylib` voltam quando o
    projeto mobile entrar, que depende do MSVC (S1).
+
+## Shell auth L1+L2 (2026-11-06)
+
+- `auth_login` (device + external) com fake atrás de `TALUNE_FAKE=1` e DTO sem segredo.
+- `auth_complete({login_id, callback_url})` pede `auth.complete` e devolve `signedIn` via `auth_of`; vazio rejeitado com `invalid_request`.
+- `auth_logout()` idempotente: pede `auth.logout` e devolve deslogado; sem evento.
+- Capabilities `allow-auth-login`, `allow-auth-complete` e `allow-auth-logout` no mesmo commit; lista fechada em `src-tauri/commands.rs`.
+- `displayName` segue `None` até o core entregar campo tipado (P3).
+- Gate: `npm run test` 61 passed, `cargo fmt` ok, `cargo clippy` ok, `cargo test` 20 passed + 1 ignored (protocolo em develop 0.11; P1 0.12 em branch própria).
 
 ## Bloqueios
 

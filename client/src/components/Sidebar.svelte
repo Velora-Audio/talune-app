@@ -132,6 +132,7 @@
   .trilho {
     position: sticky;
     inset-block-start: 0;
+    z-index: var(--tl-z-content);
     display: block flex;
     flex-direction: column;
     gap: var(--tl-space-lg);

@@ -21,6 +21,18 @@ pub struct AuthStatus {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct AuthChallenge {
+    pub login_id: String,
+    pub flow: String,
+    pub user_code: String,
+    pub verification_uri: String,
+    pub verification_uri_complete: Option<String>,
+    pub expires_in: u64,
+    pub interval: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct TrackSummary {
     pub track_id: String,
     pub title: String,
@@ -47,13 +59,62 @@ pub struct QueueStatus {
     pub position_ms: u64,
     pub duration_ms: u64,
     pub is_playing: bool,
+    pub volume: Option<f64>,
+    pub volume_forced: Option<bool>,
+    pub repeat: Option<String>,
+    pub quality_label: Option<String>,
+    pub source_title: Option<String>,
+    pub error: Option<String>,
+    pub buffering: Option<bool>,
 }
 
-#[derive(Default)]
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackRef {
+    pub track_id: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueView {
+    pub track_ids: Vec<String>,
+    pub index: usize,
+    pub shuffled: Option<bool>,
+    pub source_title: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceSummary {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
+}
+
 pub struct FakePlayer {
     index: usize,
     is_playing: bool,
     position_ms: u64,
+    volume: f64,
+    volume_forced: bool,
+    sem_faixa: bool,
+    shuffled: bool,
+    quality_label: Option<String>,
+}
+
+impl Default for FakePlayer {
+    fn default() -> Self {
+        Self {
+            index: 0,
+            is_playing: false,
+            position_ms: 0,
+            volume: 1.0,
+            volume_forced: false,
+            sem_faixa: false,
+            shuffled: false,
+            quality_label: None,
+        }
+    }
 }
 
 fn fake_catalog() -> Vec<TrackSummary> {
@@ -88,15 +149,55 @@ fn lock_player<'a>(
 }
 
 fn status_for(player: &FakePlayer) -> Result<QueueStatus, EngineError> {
+    if player.sem_faixa {
+        return Ok(fake_status("", 0, 0, false, player));
+    }
     fake_catalog()
         .get(player.index)
-        .map(|track| QueueStatus {
-            track_id: track.track_id.clone(),
-            position_ms: player.position_ms,
-            duration_ms: track.duration_ms,
-            is_playing: player.is_playing,
+        .map(|track| {
+            fake_status(
+                &track.track_id,
+                player.position_ms,
+                track.duration_ms,
+                player.is_playing,
+                player,
+            )
         })
         .ok_or_else(|| EngineError::new("player_empty", "faixa fake fora de alcance", false))
+}
+
+fn fake_status(
+    track_id: &str,
+    position_ms: u64,
+    duration_ms: u64,
+    is_playing: bool,
+    player: &FakePlayer,
+) -> QueueStatus {
+    QueueStatus {
+        track_id: track_id.to_owned(),
+        position_ms,
+        duration_ms,
+        is_playing,
+        volume: Some(player.volume),
+        volume_forced: Some(player.volume_forced),
+        repeat: None,
+        quality_label: player.quality_label.clone(),
+        source_title: None,
+        error: None,
+        buffering: None,
+    }
+}
+
+fn fake_view(player: &FakePlayer) -> QueueView {
+    QueueView {
+        track_ids: fake_catalog()
+            .into_iter()
+            .map(|track| track.track_id)
+            .collect(),
+        index: player.index,
+        shuffled: Some(player.shuffled),
+        source_title: None,
+    }
 }
 
 fn emit_status(app: &AppHandle, status: &QueueStatus) -> Result<(), EngineError> {
@@ -133,6 +234,58 @@ pub async fn auth_status() -> Result<AuthStatus, EngineError> {
     }
     let state = engine::request("auth.status", json!({})).await?;
     Ok(engine::auth_of(&state))
+}
+
+#[tauri::command]
+pub async fn auth_login(flow: Option<String>) -> Result<AuthChallenge, EngineError> {
+    let flow = flow
+        .map(|raw| raw.trim().to_owned())
+        .filter(|raw| !raw.is_empty())
+        .unwrap_or_else(|| String::from("device"));
+    if flow != "device" && flow != "external" {
+        return Err(EngineError::new(
+            "invalid_request",
+            "fluxo de login inválido",
+            false,
+        ));
+    }
+    if engine::fake_enabled() {
+        return Ok(engine::fake_auth_challenge(&flow));
+    }
+    let challenge = engine::request("auth.login", json!({"flow": flow})).await?;
+    engine::auth_challenge_of(&challenge)
+}
+
+#[tauri::command]
+pub async fn auth_complete(
+    login_id: String,
+    callback_url: String,
+) -> Result<AuthStatus, EngineError> {
+    if login_id.trim().is_empty() || callback_url.trim().is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "login_id e callback_url são obrigatórios",
+            false,
+        ));
+    }
+    if engine::fake_enabled() {
+        return Ok(engine::auth_of(&json!({"logged_in": true})));
+    }
+    let state = engine::request(
+        "auth.complete",
+        json!({"login_id": login_id, "callback_url": callback_url}),
+    )
+    .await?;
+    Ok(engine::auth_of(&state))
+}
+
+#[tauri::command]
+pub async fn auth_logout() -> Result<AuthStatus, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::auth_of(&json!({"logged_in": false})));
+    }
+    engine::request("auth.logout", json!({})).await?;
+    Ok(engine::auth_of(&json!({"logged_in": false})))
 }
 
 #[tauri::command]
@@ -240,4 +393,269 @@ pub async fn queue_next(
     }
     engine::request("next", json!({})).await?;
     refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_previous(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            if !player.sem_faixa {
+                let catalog = fake_catalog();
+                player.index = if player.index == 0 {
+                    catalog.len().saturating_sub(1)
+                } else {
+                    player.index - 1
+                };
+                player.position_ms = 0;
+            }
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("previous", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_stop(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.is_playing = false;
+            player.position_ms = 0;
+            player.sem_faixa = true;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("stop", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn player_seek(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    seconds: f64,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            if !player.sem_faixa && seconds.is_finite() {
+                let duration_ms = fake_catalog()
+                    .get(player.index)
+                    .map(|track| track.duration_ms)
+                    .unwrap_or(0);
+                let alvo = (seconds.max(0.0) * 1000.0) as u64;
+                player.position_ms = alvo.min(duration_ms);
+            }
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("seek", json!({"seconds": seconds})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn player_volume(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    volume: f64,
+    force: bool,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            if volume.is_finite() {
+                player.volume = volume;
+                player.volume_forced = force;
+            }
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("volume.set", json!({"volume": volume, "force": force})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_track(track_id: String) -> Result<TrackRef, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::track_ref(&track_id, &json!({})));
+    }
+    let id = parse_track_id(&track_id)?;
+    let body = engine::request("track", json!({"id": id})).await?;
+    Ok(engine::track_ref(&track_id, &body))
+}
+
+#[tauri::command]
+pub async fn queue_shuffle(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    seed: Option<u32>,
+    pivot: Option<i64>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.shuffled = true;
+            let _ = (seed, pivot);
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    let mut params = serde_json::Map::new();
+    if let Some(seed) = seed {
+        params.insert("seed".to_owned(), json!(seed));
+    }
+    if let Some(pivot) = pivot {
+        params.insert("pivot".to_owned(), json!(pivot));
+    }
+    engine::request("queue.shuffle", serde_json::Value::Object(params)).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_unshuffle(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.shuffled = false;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("queue.unshuffle", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn quality_set(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    quality: String,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.quality_label = Some(quality);
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("quality.set", json!({"quality": quality})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn exclusive_set(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    enabled: bool,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let player = lock_player(&state)?;
+        let status = status_for(&player)?;
+        drop(player);
+        let _ = enabled;
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("exclusive.set", json!({"enabled": enabled})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn devices_list() -> Result<Vec<DeviceSummary>, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(vec![DeviceSummary {
+            id: String::from("fake-device"),
+            name: String::from("Saída fake"),
+            is_default: true,
+        }]);
+    }
+    let listed = engine::request("devices.list", json!({})).await?;
+    Ok(engine::devices_of(&listed))
+}
+
+#[tauri::command]
+pub async fn device_select(app: AppHandle, device_id: String) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "seleção de dispositivo indisponível no fake",
+            false,
+        ));
+    }
+    engine::request("device.select", json!({"device": device_id})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_get(state: State<'_, Mutex<FakePlayer>>) -> Result<QueueView, EngineError> {
+    if engine::fake_enabled() {
+        let player = lock_player(&state)?;
+        return Ok(fake_view(&player));
+    }
+    let snapshot = engine::request("queue.get", json!({})).await?;
+    Ok(engine::queue_view_of(&snapshot))
+}
+
+#[tauri::command]
+pub async fn queue_set(
+    app: AppHandle,
+    track_ids: Vec<String>,
+    index: usize,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "montagem de fila indisponível no fake",
+            false,
+        ));
+    }
+    let mut tracks = Vec::with_capacity(track_ids.len());
+    for raw in &track_ids {
+        tracks.push(parse_track_id(raw)?);
+    }
+    engine::request("queue.set", json!({"tracks": tracks, "index": index})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn complete_rejects_empty_login_id_or_callback_url() {
+        let empty_id = auth_complete(
+            String::new(),
+            String::from("https://127.0.0.1:8788/callback"),
+        )
+        .await
+        .expect_err("sem login_id");
+        assert_eq!(empty_id.code, "invalid_request");
+        let empty_callback = auth_complete(String::from("login-0001"), String::from("  "))
+            .await
+            .expect_err("sem callback_url");
+        assert_eq!(empty_callback.code, "invalid_request");
+    }
 }

@@ -12,12 +12,28 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::client_info,
             commands::auth_status,
+            commands::auth_login,
+            commands::auth_complete,
+            commands::auth_logout,
             commands::catalog_search,
             commands::library_list,
             commands::queue_status,
             commands::queue_play,
             commands::queue_pause,
-            commands::queue_next
+            commands::queue_next,
+            commands::queue_previous,
+            commands::queue_stop,
+            commands::player_seek,
+            commands::player_volume,
+            commands::queue_track,
+            commands::queue_shuffle,
+            commands::queue_unshuffle,
+            commands::quality_set,
+            commands::exclusive_set,
+            commands::devices_list,
+            commands::device_select,
+            commands::queue_get,
+            commands::queue_set
         ])
         .run(tauri::generate_context!())
         .expect("failed to run talune client");
