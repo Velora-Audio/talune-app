@@ -723,6 +723,75 @@ npm run build     ok, 245 modules
 npm run lint:css  ok, 27 .svelte
 ```
 
+## Paridade da barra com os mocks (2026-11-06)
+
+Branch `fix/client-player-paridade-mocks`, a partir de `origin/develop` (#32).
+Escopo: `src/components/player`, rodapé do `App.svelte`, rótulos do select de
+`Settings.svelte`, testes co-localizados e este status. Mock de referência:
+`variante-b-deepseek` e `variante-d-sintese` (`player-bar.html` e
+`player-flutuante.html`). Nenhum dado do core foi simulado.
+
+### Tabela de paridade
+
+| Item do mock | Porte antes | Decisão |
+| --- | --- | --- |
+| Três zonas: now, center, right | tinha | mantido |
+| Now em grade, com favoritar à direita | parcial: flex | portado (`minmax(0, 1fr) auto`) |
+| Capa, título e subtítulo (artista · álbum) | parcial: capa e título; subtítulo ausente | omisso, R8: sem campo tipado |
+| Origem com semente e pivô | parcial: só `sourceTitle` | omisso, R8: sem campo tipado |
+| `title` no texto cortado por ellipsis | não tinha | portado |
+| Transporte: embaralhar, anterior, tocar, próxima, repetir | tinha; repetir desabilitado | mantido; `repeat.set` não existe no wire |
+| Estado pressionado do botão de alternância | não tinha | portado: accent sobre `--tl-color-accent-tint` |
+| Retorno de clique do botão | parcial: só hover | portado: `--tl-color-overlay-pressed` |
+| Tamanho de ação do tocador | usava `--tl-size-control-height-desktop` | portado: `--tl-size-player-action` |
+| Raio das ações | pill | portado: `--tl-radius-md`, como o mock; tocar segue pill |
+| Seek com tempos decorrido e total | tinha | mantido |
+| Trilha desenhada do seek | não | mantido o `input[type=range]`; faixa decorativa cortaria alvo de toque |
+| Volume com glifo e trilha | parcial: glifo e range | mantido; o range é o controle, o glifo não é botão |
+| Selo de qualidade | placeholder sem rótulo | bloqueado: `qualityLabel` existe no DTO, mas o store `Tocador` não o expõe e `src/lib/tocador` está fora desta branch |
+| Selo bit-perfect | ausente | omisso, R8: fora do DTO de propósito |
+| Letra | desabilitado | omisso, R8: `lyricsResult` ainda não é tipado |
+| Favoritar | desabilitado | omisso, R8: sem `favorite.set` |
+| Fila e dispositivo | desabilitados | fora do escopo: faltam os painéis |
+| `aria-label` do rodapé | não tinha | portado: `Reprodutor` |
+| Pill translúcida, raio pill e elevação 3 | tinha | mantido |
+| Largura `min(64rem, 92vw)` | `100%` com `--tl-size-content-max` | pendente de token; pedido já registrado |
+| Raio de `1.75rem` | `--tl-radius-pill` | pendente de token; pedido já registrado |
+| Ociosa encolhe, esconde transporte e laterais | tinha, mas encolhia ao pausar | corrigido: ociosa só sem faixa |
+| Ociosa com capa menor | não | pendente de token para capa reduzida; `--tl-size-cover-row` é de linha, não de capa |
+| Container query esconde volume e selo abaixo de 68rem | não | pendente: a condição exige limiar e o CSS não aceita `var()` na query; pedido ao `talune-design` |
+| Arte da capa sem imagem | placeholder neutro | pendente: não há série de arte neutra no design |
+| Progresso na borda inferior da pill | não | mantido fora: o range real precisa de alvo de toque e foco |
+| Dock mobile com navegação | não | fora do escopo: mobile |
+
+### Portado nesta branch
+
+- `BotaoIcone`: `--tl-size-player-action`, `--tl-radius-md`, estado
+  `[aria-pressed='true']` com accent e tint, `:active` com overlay e transição
+  só em `prefers-reduced-motion: no-preference`. O tocar mantém pill e o
+  tamanho de controle mobile.
+- `FaixaAtual`: `title` no título e na origem, só quando há valor; o vazio
+  continua sem `title`.
+- `PlayerBar`: zona da faixa em grade de duas colunas, com o favoritar encostado
+  à direita; laterais em `gap` xs; gap da zona em md, como o mock.
+- `App.svelte`: rodapé nomeado `Reprodutor`.
+- `Settings.svelte`: rótulos `Pill flutuante`, `Barra no rodapé` e
+  `Pill sobreposta`, com o texto do campo explicando a folga da sobreposta.
+
+### Correção de estado
+
+`estadoCaixa` passou a depender só de `faixaId`. Antes o flag `tocando`
+decidia, então pausar reduzia a pill a `calc(--tl-size-content-max / 4)` e
+escondia o `.centro`, inclusive o botão de tocar. Ociosa agora é só ausência de
+faixa; pausar mantém a caixa cheia e o transporte visível.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 27 files, 209 tests
+npm run build     ok, 3 assets, 442 ms
+npm run lint:css  ok, 27 .svelte
+```
+
 ## Bloqueios
 
 - **S1 — MSVC.** Não há Visual Studio Build Tools nem Windows SDK nesta

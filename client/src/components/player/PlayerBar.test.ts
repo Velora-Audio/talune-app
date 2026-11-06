@@ -5,9 +5,10 @@ const fonte = readFileSync(new URL('./PlayerBar.svelte', import.meta.url), 'utf8
 const css = fonte.slice(fonte.indexOf('<style>'));
 
 function regra(seletor: string): string {
-  const inicio = css.indexOf(`${seletor} {`);
-  const fim = css.indexOf('}', inicio);
-  return inicio === -1 ? '' : css.slice(inicio, fim + 1);
+  const inicio = css.indexOf(`\n  ${seletor} {`);
+  if (inicio === -1) return '';
+  const fim = css.indexOf('\n  }', inicio);
+  return fim === -1 ? '' : css.slice(inicio, fim + 4);
 }
 
 const pill = ".tocador:is([data-variante='completa'], [data-variante='sobreposta'])";
@@ -45,9 +46,25 @@ describe('PlayerBar', () => {
     expect(css).toContain('@media (prefers-reduced-motion: no-preference)');
   });
 
+  it('encolhe só sem faixa, nunca com a faixa pausada', () => {
+    expect(fonte).toContain('estadoCaixa(tocador.faixaId)');
+    expect(fonte).not.toContain('estadoCaixa(tocador.tocando');
+  });
+
   it('esconde transporte e laterais ociosos sem esconder o erro', () => {
     expect(css).toContain(`:not(:has(.erro)) .centro`);
     expect(css).toContain(`.lateral`);
+  });
+
+  it('alinha a zona da faixa em duas colunas, com o favorito à direita', () => {
+    const zona = regra('.zona');
+
+    expect(zona).toContain('display: block grid');
+    expect(zona).toContain('grid-template-columns: minmax(0, 1fr) auto');
+  });
+
+  it('aperta as ações laterais como no mock', () => {
+    expect(regra('.lateral')).toContain('gap: var(--tl-space-xs)');
   });
 
   it('não declara tamanho literal no CSS do componente', () => {

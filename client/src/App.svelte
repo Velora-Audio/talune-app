@@ -76,7 +76,7 @@
     <main id="main" tabindex="-1">
       <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
     </main>
-    <footer class="rodape" data-variante={variante}>
+    <footer class="rodape" data-variante={variante} aria-label="Reprodutor">
       {#if flutuante}
         <PlayerFlutuante variante={variante === 'sobreposta' ? 'sobreposta' : 'completa'} />
       {:else}

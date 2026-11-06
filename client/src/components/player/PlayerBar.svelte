@@ -17,7 +17,7 @@
 
   const tocador = getTocador();
   const vazio = $derived(tocador.faixaId === '');
-  const estado = $derived(estadoCaixa(tocador.tocando, tocador.faixaId));
+  const estado = $derived(estadoCaixa(tocador.faixaId));
 </script>
 
 <div
@@ -155,16 +155,20 @@
     display: none;
   }
 
-  .zona,
-  .lateral {
-    display: block flex;
+  .zona {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--tl-space-sm);
+    gap: var(--tl-space-md);
     min-inline-size: 0;
   }
 
   .lateral {
+    display: block flex;
+    align-items: center;
     justify-content: end;
+    gap: var(--tl-space-xs);
+    min-inline-size: 0;
   }
 
   .centro {

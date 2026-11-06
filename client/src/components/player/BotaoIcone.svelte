@@ -43,14 +43,28 @@
     display: block grid;
     place-items: center;
     flex: none;
-    inline-size: var(--tl-size-control-height-desktop);
-    block-size: var(--tl-size-control-height-desktop);
-    border-radius: var(--tl-radius-pill);
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    border-radius: var(--tl-radius-md);
     color: var(--tl-color-text-secondary);
 
     &:hover:not(:disabled) {
       background: var(--tl-color-overlay-hover);
       color: var(--tl-color-text-primary);
+    }
+
+    &:active:not(:disabled) {
+      background: var(--tl-color-overlay-pressed);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--tl-color-accent-tint);
+      color: var(--tl-color-accent);
+    }
+
+    &[aria-pressed='true']:hover:not(:disabled) {
+      background: var(--tl-color-accent-tint);
+      color: var(--tl-color-accent);
     }
 
     &:disabled {
@@ -59,9 +73,18 @@
     }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .botao-icone {
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
+  }
+
   .botao-tocar {
     inline-size: var(--tl-size-control-height-mobile);
     block-size: var(--tl-size-control-height-mobile);
+    border-radius: var(--tl-radius-pill);
     background: var(--tl-color-text-primary);
     color: var(--tl-color-background);
 

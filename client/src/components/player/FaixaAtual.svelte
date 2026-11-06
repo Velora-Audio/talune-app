@@ -16,9 +16,9 @@
     <Icone nome="musica" />
   </div>
   <div class="faixa-texto">
-    <p class="titulo">{vazio ? 'Nada tocando' : trackId}</p>
+    <p class="titulo" title={vazio ? undefined : trackId}>{vazio ? 'Nada tocando' : trackId}</p>
     {#if origem}
-      <p class="origem">{origem}</p>
+      <p class="origem" title={origem}>{origem}</p>
     {/if}
   </div>
 </div>

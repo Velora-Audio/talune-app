@@ -54,6 +54,12 @@ describe('app', () => {
     expect(regra('.rodape')).toContain('inset-block-end: 0');
   });
 
+  it('nomeia o rodapé como reprodutor, como o mock', () => {
+    const { body } = render(App);
+
+    expect(body).toMatch(/<footer[^>]*aria-label="Reprodutor"/);
+  });
+
   it('só pinta o fundo do rodapé na barra compacta', () => {
     expect(regra(".rodape[data-variante='compacta']")).toContain(
       'background-color: var(--tl-color-surface)',

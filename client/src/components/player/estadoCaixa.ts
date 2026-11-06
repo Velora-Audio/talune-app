@@ -1,6 +1,5 @@
 export type EstadoCaixa = 'idle' | 'playing';
 
-export function estadoCaixa(tocando: boolean, faixaId: string): EstadoCaixa {
-  if (tocando && faixaId !== '') return 'playing';
-  return 'idle';
+export function estadoCaixa(faixaId: string): EstadoCaixa {
+  return faixaId === '' ? 'idle' : 'playing';
 }

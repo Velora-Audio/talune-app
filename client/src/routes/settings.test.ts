@@ -23,9 +23,16 @@ describe('tela de configurações', () => {
     expect(body).toContain('Exibir');
     expect(body).toContain('<select');
     expect((body.match(/<option/g) ?? []).length).toBe(3);
-    expect(body).toContain('Flutuante completa');
-    expect(body).toContain('Barra compacta');
-    expect(body).toContain('Flutuante sobreposta');
+    expect(body).toContain('Pill flutuante');
+    expect(body).toContain('Barra no rodapé');
+    expect(body).toContain('Pill sobreposta');
+  });
+
+  it('explica onde cada variante fica', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('A pill acompanha a rolagem sobre o conteúdo');
+    expect(body).toContain('A barra compacta ocupa o rodapé');
   });
 
   it('marca no select a variante que a store já guarda', () => {
