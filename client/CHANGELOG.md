@@ -80,6 +80,38 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
   `lista-boas-vindas`) com `<style>` scoped mínimo, só sobre token, sem UI
   nova. `App.svelte` tem atalho de teclado "Pular para o conteúdo" usando
   `.tl-visualmente-oculto`.
+- `repeat_set` no shell e `allow-repeat-set` na capability: o comando já existia
+  no protocolo, no despacho e no player, faltava a ponta Tauri. `QueueStatus`
+  ganha `qualityTier`, mapeado de `status.quality_tier`.
+- Glifo `reticencias` (`Ellipsis` do Lucide) em `Icone.svelte` para o botão
+  "Mais ações" da barra.
+- Rota Biblioteca ganha a ação primária real "Embaralhar e tocar"
+  (`Tocador.tocarBibliotecaEmbaralhada`, com trava e erro anunciado); o resto
+  da tela segue placeholder.
+- `Botao` comum ganha a propriedade opcional `desabilitado`.
+
+### Changed
+
+- Player oficial passa a ser a barra compacta: `PADRAO` em
+  `lib/ipc/modoTocador.svelte.ts` vira `compacta`; variante gravada continua
+  vencendo.
+- `PlayerBar` segue o mock `player-bar.html`: três zonas, um único play grande
+  no centro; o play da biblioteca vira `icon-button` no slot do coração.
+  Repetição fiada com `aria-pressed` e ciclo `Off → All → One`. `SeloQualidade`
+  ganha as variantes de tier sobre `--tl-color-quality-*`.
+- Zona da faixa segue a referência visual do TIDAL: capa + título/origem +
+  coração (desabilitado, favoritar chega com o contrato novo) + reticências
+  ("Mais ações", desabilitada, menu de ações ainda não existe). O play da
+  biblioteca sai da barra e vira a ação primária da rota Biblioteca.
+- `Sidebar` deixa o accordion: a Coleção vira heading e lista direta, como
+  `rail.html`, mantendo teclado, `aria-current` e modo recolhido. Título de
+  grupo conferido contra `.rail-heading` do mock, sem divergência.
+
+### Fixed
+
+- `commands::exclusive_set` restaurado no `mod.rs`: havia sido removido
+  enquanto seguia registrado em `lib.rs`, `COMMANDS` e capability, quebrando a
+  compilação do shell.
 
 ## [0.1.0] - 2026-11-04
 

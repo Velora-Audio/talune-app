@@ -14,24 +14,24 @@ function regra(seletor: string): string {
 }
 
 afterEach(() => {
-  modoTocador.definir('completa');
+  modoTocador.definir('compacta');
 });
 
 describe('app', () => {
-  it('abre com a pill flutuante completa', () => {
-    const { body } = render(App);
-
-    expect(body).toContain('data-variante="completa"');
-    expect(body).toContain('flutuante');
-  });
-
-  it('mostra a barra compacta, sem pill, quando o modo pede', () => {
-    modoTocador.definir('compacta');
-
+  it('abre com a barra compacta, sem pill', () => {
     const { body } = render(App);
 
     expect(body).toContain('data-variante="compacta"');
     expect(body).not.toContain('flutuante');
+  });
+
+  it('mostra a pill flutuante quando o modo gravado pede', () => {
+    modoTocador.definir('completa');
+
+    const { body } = render(App);
+
+    expect(body).toContain('data-variante="completa"');
+    expect(body).toContain('flutuante');
   });
 
   it('escolhe a variante a partir do modo do tocador', () => {

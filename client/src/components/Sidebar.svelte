@@ -35,7 +35,7 @@
     if (!(raiz instanceof HTMLElement)) {
       return;
     }
-    const alvos = [...raiz.querySelectorAll('a[href], summary')].filter(
+    const alvos = [...raiz.querySelectorAll('a[href]')].filter(
       (alvo): alvo is HTMLElement => alvo instanceof HTMLElement && alvo.offsetParent !== null,
     );
     if (alvos.length === 0) {
@@ -102,22 +102,14 @@
     </ul>
 
     {#if secoes.colecao.length > 0}
-      <details class="colecao" open>
-        <summary
-          class="item"
-          aria-label="Coleção"
-          title={recolhida ? 'Coleção' : undefined}
-        >
-          <Icone nome="biblioteca" />
-          <span class="rotulo">Coleção</span>
-          <span class="chevron"><Icone nome="chevron" /></span>
-        </summary>
-        <ul class="grupo painel" aria-label="Coleção">
+      <div class="secao">
+        <p class="titulo-grupo">Coleção</p>
+        <ul class="grupo" aria-label="Coleção">
           {#each secoes.colecao as item (item.rota)}
             <li>{@render destino(item)}</li>
           {/each}
         </ul>
-      </details>
+      </div>
     {/if}
   </nav>
 
@@ -199,6 +191,22 @@
     gap: var(--tl-space-xxs);
   }
 
+  .secao {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+  }
+
+  .titulo-grupo {
+    padding-block: var(--tl-space-sm) var(--tl-space-xs);
+    padding-inline: var(--tl-space-sm);
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-size-micro);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
   .item {
     display: block flex;
     align-items: center;
@@ -248,31 +256,6 @@
     white-space: nowrap;
   }
 
-  .colecao {
-    summary {
-      list-style: none;
-
-      &::marker,
-      &::-webkit-details-marker {
-        display: none;
-      }
-    }
-
-    .chevron {
-      display: block flex;
-      color: var(--tl-color-text-muted);
-    }
-
-    &[open] .chevron {
-      rotate: 90deg;
-    }
-  }
-
-  .painel {
-    margin-block-start: var(--tl-space-xxs);
-    padding-inline-start: var(--tl-space-md);
-  }
-
   .rodape {
     margin-block-start: auto;
     padding-block-start: var(--tl-space-sm);
@@ -307,16 +290,12 @@
     }
 
     .rotulo,
-    .chevron {
+    .titulo-grupo {
       display: none;
     }
 
     .item {
       justify-content: center;
-    }
-
-    .painel {
-      padding-inline-start: 0;
     }
   }
 
@@ -346,10 +325,6 @@
           scale: 1;
         }
       }
-    }
-
-    .chevron {
-      transition: rotate var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
   }
 </style>

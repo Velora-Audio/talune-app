@@ -42,25 +42,36 @@
 >
   <div class="zona">
     <FaixaAtual trackId={tocador.faixaId} origem={tocador.origem} />
-    <BotaoIcone
-      rotulo="Tocar biblioteca embaralhada"
-      nome="tocar"
-      foco="tocador-biblioteca"
-      destaque
-      desabilitado={tocador.ocupadoBiblioteca}
-      motivo="Buscando biblioteca…"
-      aoAcionar={() => void tocador.tocarBibliotecaEmbaralhada()}
-    />
+    <div class="acoes-faixa">
+      <BotaoIcone
+        rotulo="Favoritar"
+        nome="favorito"
+        foco="tocador-favorito"
+        desabilitado
+        motivo="Favoritar chega com o contrato novo"
+        aoAcionar={() => {}}
+      />
+      <BotaoIcone
+        rotulo="Mais ações"
+        nome="reticencias"
+        foco="tocador-acoes"
+        desabilitado
+        motivo="Menu de ações ainda não existe"
+        aoAcionar={() => {}}
+      />
+    </div>
   </div>
   <div class="centro">
     <Controles
       tocando={tocador.tocando}
       podeTransportar={!vazio}
       embaralhado={tocador.embaralhado}
+      repeticao={tocador.repeat}
       aoAlternar={() => void tocador.alternarReproducao()}
       aoAnterior={() => void tocador.anterior()}
       aoProxima={() => void tocador.proxima()}
       aoEmbaralhar={() => void tocador.alternarEmbaralhamento()}
+      aoRepetir={() => void tocador.alternarRepeticao()}
     />
     <Progresso
       exibicaoMs={tocador.exibicaoMs}
@@ -81,7 +92,7 @@
       nome="letra"
       foco="tocador-letra"
       desabilitado
-      motivo="Letra chega quando o resultado vier tipado"
+      motivo="Sem comando de letra no shell; lyrics do core ainda vem cru"
       aoAcionar={() => {}}
     />
     <BotaoIcone
@@ -89,7 +100,7 @@
       nome="fila"
       foco="tocador-fila"
       desabilitado
-      motivo="Painel de fila ainda não está nesta entrega"
+      motivo="Painel de fila entra com o mock de fila"
       aoAcionar={() => {}}
     />
     <BotaoIcone
@@ -97,7 +108,7 @@
       nome="dispositivo"
       foco="tocador-dispositivo"
       desabilitado
-      motivo="Seletor de dispositivo ainda não está nesta entrega"
+      motivo="Seletor de dispositivo depende da UI; devices.list já está no IPC"
       aoAcionar={() => {}}
     />
     <Volume
@@ -107,7 +118,7 @@
       erro={tocador.erroVolume}
       aoDefinir={(nivel) => void tocador.definirVolume(nivel)}
     />
-    <SeloQualidade rotulo={null} />
+    <SeloQualidade rotulo={tocador.qualidadeRotulo} tier={tocador.qualidadeTier} />
   </div>
 </div>
 
@@ -163,6 +174,12 @@
     align-items: center;
     gap: var(--tl-space-md);
     min-inline-size: 0;
+  }
+
+  .acoes-faixa {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
   }
 
   .lateral {

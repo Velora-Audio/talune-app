@@ -1,24 +1,29 @@
 <script lang="ts">
+  import { rotuloRepeticao } from '../../lib/tocador/repeticao';
   import BotaoIcone from './BotaoIcone.svelte';
 
   interface Propriedades {
     tocando: boolean;
     podeTransportar: boolean;
     embaralhado: boolean;
+    repeticao: string | null;
     aoAlternar: () => void;
     aoAnterior: () => void;
     aoProxima: () => void;
     aoEmbaralhar: () => void;
+    aoRepetir: () => void;
   }
 
   let {
     tocando,
     podeTransportar,
     embaralhado,
+    repeticao,
     aoAlternar,
     aoAnterior,
     aoProxima,
     aoEmbaralhar,
+    aoRepetir,
   }: Propriedades = $props();
 </script>
 
@@ -58,12 +63,13 @@
     aoAcionar={aoProxima}
   />
   <BotaoIcone
-    rotulo="Repetir"
+    rotulo={rotuloRepeticao(repeticao)}
     nome="repetir"
     foco="tocador-repetir"
-    desabilitado
-    motivo="Repetir chega com o contrato novo"
-    aoAcionar={() => {}}
+    pressionado={repeticao !== null && repeticao !== 'Off'}
+    desabilitado={!podeTransportar}
+    motivo="Nada tocando"
+    aoAcionar={aoRepetir}
   />
 </div>
 

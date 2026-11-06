@@ -12,6 +12,7 @@ function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
     volumeForced: false,
     repeat: null,
     qualityLabel: null,
+    qualityTier: null,
     sourceTitle: null,
     error: null,
     buffering: null,
@@ -90,6 +91,10 @@ function bancada(agora = { ms: 1_000 }) {
     unshuffle: () => {
       chamadas.push('unshuffle');
       return Promise.resolve(status());
+    },
+    repeat: (mode) => {
+      chamadas.push(`repeat:${mode}`);
+      return Promise.resolve(status({ repeat: mode }));
     },
     biblioteca: () => Promise.resolve(biblioteca()),
     definirFila: (trackIds, index) => {
@@ -251,5 +256,34 @@ describe('Tocador', () => {
     await tocador.tocarBibliotecaEmbaralhada();
     expect(tocador.erro).toBe('rede');
     expect(tocador.ocupadoBiblioteca).toBe(false);
+  });
+
+  it('repetição cicla desligado, todas, uma e volta', async () => {
+    const { tocador, chamadas } = bancada();
+    await tocador.atualizar();
+    await tocador.alternarRepeticao();
+    expect(chamadas).toEqual(['repeat:All']);
+    expect(tocador.repeat).toBe('All');
+    await tocador.alternarRepeticao();
+    expect(tocador.repeat).toBe('One');
+    await tocador.alternarRepeticao();
+    expect(tocador.repeat).toBe('Off');
+  });
+
+  it('repetição sem faixa não chama o engine', async () => {
+    const { tocador, chamadas, deps } = bancada();
+    deps.status = () => Promise.resolve(status({ trackId: '' }));
+    await tocador.atualizar();
+    await tocador.alternarRepeticao();
+    expect(chamadas).toEqual([]);
+  });
+
+  it('selo de qualidade vem do status, com tier quando o core manda', async () => {
+    const { tocador, deps } = bancada();
+    deps.status = () =>
+      Promise.resolve(status({ qualityLabel: '24-BIT 96KHZ', qualityTier: 'hi_res' }));
+    await tocador.atualizar();
+    expect(tocador.qualidadeRotulo).toBe('24-BIT 96KHZ');
+    expect(tocador.qualidadeTier).toBe('hi_res');
   });
 });

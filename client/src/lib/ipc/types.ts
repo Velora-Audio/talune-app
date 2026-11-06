@@ -56,6 +56,7 @@ export interface QueueStatus {
   volumeForced: boolean | null;
   repeat: string | null;
   qualityLabel: string | null;
+  qualityTier: string | null;
   sourceTitle: string | null;
   error: string | null;
   buffering: boolean | null;

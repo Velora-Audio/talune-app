@@ -20,6 +20,7 @@
     queueShuffle,
     queueStatus,
     queueUnshuffle,
+    repeatSet,
   } from './lib/ipc/commands';
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
@@ -43,6 +44,7 @@
     volume: playerVolume,
     shuffle: () => queueShuffle(),
     unshuffle: queueUnshuffle,
+    repeat: repeatSet,
     biblioteca: libraryList,
     definirFila: queueSet,
     assinar: onQueueStatus,

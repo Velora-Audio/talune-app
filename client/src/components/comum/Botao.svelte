@@ -6,6 +6,7 @@
   interface Propriedades {
     variante?: VarianteBotao;
     autofocus?: boolean;
+    desabilitado?: boolean;
     aoClicar?: ((evento: MouseEvent) => void) | null;
     children: Snippet;
   }
@@ -13,13 +14,14 @@
   let {
     variante = 'secundario',
     autofocus = false,
+    desabilitado = false,
     aoClicar = null,
     children,
   }: Propriedades = $props();
 </script>
 
 <!-- svelte-ignore a11y_autofocus -->
-<button type="button" class="botao" data-variante={variante} {autofocus} onclick={aoClicar}>
+<button type="button" class="botao" data-variante={variante} {autofocus} disabled={desabilitado} onclick={aoClicar}>
   {@render children()}
 </button>
 

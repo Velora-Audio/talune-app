@@ -20,6 +20,7 @@ pub const COMMANDS: &[&str] = &[
     "queue_track",
     "queue_shuffle",
     "queue_unshuffle",
+    "repeat_set",
     "quality_set",
     "exclusive_set",
     "devices_list",

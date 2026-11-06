@@ -7,9 +7,9 @@ código vence: corrija o documento antes de continuar.
 
 ## 1. Fase atual
 
-Fase 3 do programa 0.1 (shell). O scaffold existe, compila e passa no gate. Não
-há conexão com o core, não há dado de domínio e as sete telas são placeholders
-de rota.
+Fase 3 do programa 0.1 (shell). O scaffold existe, compila e passa no gate. O
+shell fala com o core pelo pipe no Windows e por `dispatch` in-process no macOS;
+as sete telas continuam placeholders de rota.
 
 ## 2. Implementado
 
@@ -26,7 +26,8 @@ de rota.
 | Empacotamento | `src-tauri/tauri.conf.json`, `scripts/build-sidecar.mjs` | `externalBin` com `taluned-win`, MSI/NSIS gerados em GNU |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC |
 | Testes | `src/**/*.test.ts` | contrato de rota, tripwire e máquinas da barra |
-| Barra do player | `src/components/player/`, `src/lib/tocador/` | duas variantes (pill flutuante e barra no rodapé), três zonas, slider próprio `Trilho` no volume e no progresso, comandos 1:1; metadado e selo ausentes |
+| Barra do player | `src/components/player/`, `src/lib/tocador/` | barra compacta é o padrão; a pill só aparece com variante gravada. Três zonas do mock `player-bar.html`, um único play grande no centro. Zona da faixa segue o TIDAL: capa + título/origem (`FaixaAtual`) + coração desabilitado (favoritar chega com o contrato novo) + reticências desabilitadas (foco `tocador-acoes`, menu de ações ainda não existe). Repetição fiada em `repeat.set` (comando, capability, wrapper, `Tocador` e `aria-pressed`) e selo com `qualityLabel` + `qualityTier`; letra, fila, dispositivo e bit-perfect seguem desabilitados com motivo |
+| Rail de navegação | `src/components/Sidebar.svelte` | listagem direta como o mock `rail.html`: heading de grupo e itens na mesma lista, sem accordion, com teclado, `aria-current` e modo recolhido; título de grupo conferido contra `.rail-heading` (fs-label, uppercase, tracking), sem divergência. Contadores e playlists do mock dependem de dado que o cliente ainda não pede |
 | Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca que só abre a rota, conta sem credencial |
 
 ## 3. Não implementado
@@ -39,11 +40,22 @@ Não afirmar que existe:
 - catálogo, busca e biblioteca nas telas: o shell já pede `search`,
   `library.query`, `auth.status`, `status`, `play`/`resume`, `pause`, `next`,
   `previous`, `seek`, `volume.set`, `stop`, `queue.shuffle`, `queue.unshuffle`,
-  `quality.set`, `exclusive.set`, `devices.list`, `device.select`, `queue.get`
-  e `queue.set` ao `taluned-win`, mas as sete telas continuam placeholders;
-- metadados de faixa e selo de qualidade na barra: o comando `track` existe e
-  devolve só o id; título, artista, capa e selo seguem ausentes até o core
-  entregar campo tipado;
+  `quality.set`, `exclusive.set`, `repeat.set`, `devices.list`, `device.select`,
+  `queue.get` e `queue.set` ao `taluned-win`, mas as sete telas seguem
+  placeholders — exceto a Biblioteca, cuja única ação real é "Embaralhar e
+  tocar" (`Tocador.tocarBibliotecaEmbaralhada`);
+- metadados de faixa na barra: o comando `track` existe e devolve só o id;
+  título, artista, capa e a linha `artista · álbum` do mock seguem ausentes. O
+  selo de qualidade já aparece com os campos do `status`;
+- letra, painel de fila, seletor de dispositivo e selo bit-perfect: os quatro
+  botões continuam desabilitados com motivo. `lyrics` existe no core e devolve
+  payload cru, sem comando no shell; `queue.get` devolve só ids; `devices.list`
+  e `device.select` já estão no IPC, faltando a UI do seletor; `bit_perfect` do
+  `status` é descartado no DTO do shell;
+- contadores e playlists do rail: `library.stats` existe no despacho do core,
+  mas não há comando no shell nem DTO até esta entrega;
+- esconder volume e selo em barra estreita, como o mock: exige token de
+  breakpoint do design para não escrever `rem` literal no `<style>`;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
 - assinatura, updater e deep link. Empacotamento sem assinatura roda em GNU;
@@ -53,7 +65,8 @@ Não afirmar que existe:
 
 1. Ponte contínua de eventos (`playback.state`, `track.started`, `track.ended`,
    `position`) no shell, sem levar JSON cru ao WebView. Hoje a barra só recebe
-   `talune://queue-status` depois de cada comando.
+   `talune://queue-status` depois de cada comando. É o caminho mais curto para
+   título, artista e capa da barra.
 2. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
    settings, nessa ordem, usando os wrappers de `src/lib/ipc/commands.ts`.
 3. Decisão do dono sobre MSVC (S1): `tauri build` em GNU gera MSI/NSIS sem
