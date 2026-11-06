@@ -1,6 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { authLogout, authStatus } from '../lib/ipc/commands';
+  import {
+    modoTocador,
+    VARIANTES_TOCADOR,
+    type VarianteTocador,
+  } from '../lib/ipc/modoTocador.svelte';
+
+  const ROTULOS: Record<VarianteTocador, string> = {
+    completa: 'Flutuante completa',
+    compacta: 'Barra compacta',
+    sobreposta: 'Flutuante sobreposta',
+  };
 
   let logada = $state(false);
   let ocupada = $state(false);
@@ -29,6 +40,10 @@
       ocupada = false;
     }
   }
+
+  function persistirModo(): void {
+    modoTocador.definir(modoTocador.variante);
+  }
 </script>
 
 <section class="rota" aria-labelledby="settings-title">
@@ -48,6 +63,26 @@
     {#if mensagem}
       <p class="alerta" role="status">{mensagem}</p>
     {/if}
+  </div>
+
+  <div class="bloco">
+    <h2 class="titulo">Exibir</h2>
+    <div class="campo">
+      <label class="rotulo" for="modo-tocador">Modo do tocador</label>
+      <select
+        id="modo-tocador"
+        class="escolha"
+        bind:value={modoTocador.variante}
+        onchange={persistirModo}
+      >
+        {#each VARIANTES_TOCADOR as variante (variante)}
+          <option value={variante}>{ROTULOS[variante]}</option>
+        {/each}
+      </select>
+    </div>
+    <p class="texto">
+      A pill flutuante acompanha a rolagem sobre o conteúdo; a barra compacta ocupa o rodapé.
+    </p>
   </div>
 
   <p class="nota-rota">As demais configurações ainda não foram implementadas.</p>
@@ -82,6 +117,35 @@
 
   .texto {
     color: var(--tl-color-text-secondary);
+  }
+
+  .campo {
+    display: block grid;
+    gap: var(--tl-space-xs);
+  }
+
+  .rotulo {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-size-caption);
+  }
+
+  .escolha {
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-sm);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-primary);
+    font: inherit;
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+
+    @media (pointer: coarse) {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
   }
 
   .botao {

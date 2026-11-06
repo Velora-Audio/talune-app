@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
   import BotaoIcone from './BotaoIcone.svelte';
   import Controles from './Controles.svelte';
@@ -9,10 +10,10 @@
   import Volume from './Volume.svelte';
 
   interface Propriedades {
-    variante?: 'flutuante' | 'barra';
+    variante?: VarianteTocador;
   }
 
-  let { variante = 'barra' }: Propriedades = $props();
+  let { variante = 'compacta' }: Propriedades = $props();
 
   const tocador = getTocador();
   const vazio = $derived(tocador.faixaId === '');
@@ -121,6 +122,37 @@
     padding-inline: var(--tl-space-lg);
     border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
     background: var(--tl-color-surface);
+  }
+
+  .tocador:is([data-variante='completa'], [data-variante='sobreposta']) {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: var(--tl-size-content-max);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    background: color-mix(in oklab, var(--tl-color-surface) 88%, var(--tl-color-background));
+    box-shadow: var(--tl-elevation-3);
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tocador:is([data-variante='completa'], [data-variante='sobreposta']) {
+      transition:
+        max-inline-size var(--tl-motion-slow) var(--tl-motion-easing-standard),
+        min-block-size var(--tl-motion-slow) var(--tl-motion-easing-standard);
+    }
+  }
+
+  .tocador:is([data-variante='completa'], [data-variante='sobreposta'])[data-estado='idle'] {
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: calc(var(--tl-size-content-max) / 4);
+    min-block-size: var(--tl-size-mini-player);
+    padding-block: var(--tl-space-xs);
+  }
+
+  .tocador:is([data-variante='completa'], [data-variante='sobreposta'])[data-estado='idle']:not(:has(.erro)) .centro,
+  .tocador:is([data-variante='completa'], [data-variante='sobreposta'])[data-estado='idle'] .lateral {
+    display: none;
   }
 
   .zona,

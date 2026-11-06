@@ -1,24 +1,16 @@
 <script lang="ts">
-  import { getTocador } from '../../lib/tocador/Tocador.svelte';
-  import { estadoCaixa } from './estadoCaixa';
+  import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import PlayerBar from './PlayerBar.svelte';
 
   interface Propriedades {
-    variante?: 'flutuante' | 'barra';
+    variante?: Exclude<VarianteTocador, 'compacta'>;
   }
 
-  let { variante = 'flutuante' }: Propriedades = $props();
-
-  const tocador = getTocador();
-  const estado = $derived(estadoCaixa(tocador.tocando, tocador.faixaId));
+  let { variante = 'completa' }: Propriedades = $props();
 </script>
 
-{#snippet caixa()}
+<div class="flutuante" data-variante={variante}>
   <PlayerBar {variante} />
-{/snippet}
-
-<div class="flutuante" data-variante={variante} data-estado={estado}>
-  {@render caixa()}
 </div>
 
 <style>
@@ -30,7 +22,7 @@
     padding-inline: var(--tl-space-lg);
   }
 
-  .flutuante[data-estado='idle'] {
-    padding-block: var(--tl-space-sm);
+  .flutuante[data-variante='sobreposta'] {
+    padding-block-end: var(--tl-space-xxl);
   }
 </style>

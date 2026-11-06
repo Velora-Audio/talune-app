@@ -3,6 +3,7 @@
   import Router from 'svelte-spa-router';
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
+  import PlayerFlutuante from './components/player/PlayerFlutuante.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import {
     authStatus,
@@ -19,6 +20,7 @@
     queueUnshuffle,
   } from './lib/ipc/commands';
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
+  import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
@@ -45,6 +47,8 @@
 
   let logada = $derived(sessaoAuth.logada);
   let nome = $derived(sessaoAuth.nome);
+  let variante = $derived(modoTocador.variante);
+  let flutuante = $derived(ehFlutuante(variante));
 
   onMount(() => {
     authStatus()
@@ -72,8 +76,12 @@
     <main id="main" tabindex="-1">
       <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
     </main>
-    <footer class="rodape">
-      <PlayerBar />
+    <footer class="rodape" data-variante={variante}>
+      {#if flutuante}
+        <PlayerFlutuante variante={variante === 'sobreposta' ? 'sobreposta' : 'completa'} />
+      {:else}
+        <PlayerBar variante="compacta" />
+      {/if}
     </footer>
   </div>
 </div>
@@ -103,6 +111,13 @@
     inset-block-end: 0;
     z-index: var(--tl-z-sticky);
     min-inline-size: 0;
+  }
+
+  .rodape[data-variante='compacta'] {
     background-color: var(--tl-color-surface);
+  }
+
+  .rodape:is([data-variante='completa'], [data-variante='sobreposta']) {
+    pointer-events: none;
   }
 </style>

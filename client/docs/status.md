@@ -677,6 +677,49 @@ O1-O6 e N1-N5, token novo no `talune-design` e as mudanças de
 npm run check     ok, 0 errors and 0 warnings
 npm run test      ok, 21 files, 170 tests
 npm run build     ok, 242 modules
+## Modo do tocador: compacta, completa e sobreposta (2026-11-06)
+
+- **Store.** `src/lib/ipc/modoTocador.svelte.ts` guarda a variante em classe com
+  `$state`, no padrão do `sessaoAuth`. `VARIANTES_TOCADOR` é a lista única e o
+  padrão é `completa`. Lê e grava em `localStorage` com fallback em memória: sem
+  armazenamento, ou com armazenamento que lança, a escolha vale até fechar a
+  janela e o app não quebra. Valor gravado desconhecido volta ao padrão.
+- **Três variantes, um componente.** `PlayerBar` troca tudo por
+  `data-variante`; não existe cópia de markup. `compacta` é a barra de sempre
+  (fundo `surface` e fio superior) e serve de base do CSS. `completa` e
+  `sobreposta` são a pill: `inline-size: 100%` com
+  `max-inline-size: var(--tl-size-content-max)`, raio `--tl-radius-pill`, fundo
+  `color-mix(in oklab, var(--tl-color-surface) 88%, var(--tl-color-background))`,
+  elevação 3 e `pointer-events: auto` para a faixa transparente do rodapé
+  deixar o conteúdo clicável em volta. `PlayerFlutuante` é o invólucro que
+  centraliza a pill e, em `sobreposta`, reserva margem inferior maior.
+- **Ociosa encolhe.** `[data-estado='idle']` reduz a pill a
+  `calc(var(--tl-size-content-max) / 4)`, usa `--tl-size-mini-player` como
+  altura e esconde transporte e laterais, sem esconder o alerta de erro
+  (`:not(:has(.erro))`). A transição de `max-inline-size` e `min-block-size`
+  fica dentro de `prefers-reduced-motion: no-preference`; fora dali o estado
+  muda por corte.
+- **Rodapé.** `App.svelte` pinta `background-color: var(--tl-color-surface)` só
+  em `.rodape[data-variante='compacta']`. Nas duas flutuantes o rodapé fica
+  transparente, segue `position: sticky` e recebe `pointer-events: none`; a
+  pill devolve o clique. Sem `style:` inline.
+- **Settings.** O bloco Exibir usa `<select>` nativo com `bind:value` na store e
+  `onchange` que persiste a escolha, com as três opções em português. Sem
+  radio, sem `{@html}` e sem valor literal: só token e `color-mix()`.
+- **Escopo de valor.** O mock pedia `min(64rem, 92vw)` e raio de `1.75rem`. Não
+  existe token para nenhum dos dois: a largura virou `100%` com
+  `max-inline-size: var(--tl-size-content-max)` e o raio, `--tl-radius-pill`.
+  O progresso absoluto na base do mock não entrou: o `Progresso` real é um
+  `input[type=range]` com tempos, não uma faixa decorativa, e posicioná-lo na
+  borda da pill cortaria alvo de toque e foco. Pedido pendente ao
+  `talune-design`: token de largura da pill e de raio entre `lg` e `pill`.
+- Fora desta fatia: jsdom, `src-tauri/**`, engine, token novo no cliente.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 24 files, 186 tests
+npm run build     ok, 245 modules
+ (docs(client): status do modo do tocador)
 npm run lint:css  ok, 27 .svelte
 ```
 
