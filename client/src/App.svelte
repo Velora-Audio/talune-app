@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Router from 'svelte-spa-router';
+  import Router, { push } from 'svelte-spa-router';
+  import BarraTitulo from './components/janela/BarraTitulo.svelte';
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
   import PlayerFlutuante from './components/player/PlayerFlutuante.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import {
     authStatus,
+    avisarPronto,
     libraryList,
+    onLink,
     onQueueStatus,
     playerSeek,
     playerVolume,
@@ -24,6 +27,8 @@
   } from './lib/ipc/commands';
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
+  import { plataforma } from './lib/janela/plataforma.svelte';
+  import { EVENTO_IR_PARA, pedirNavegacao } from './lib/janela/navegacao';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
@@ -55,6 +60,7 @@
   let nome = $derived(sessaoAuth.nome);
   let variante = $derived(modoTocador.variante);
   let flutuante = $derived(ehFlutuante(variante));
+  let custom = $derived(plataforma.emTauri && plataforma.sistema === 'windows');
 
   onMount(() => {
     authStatus()
@@ -62,13 +68,48 @@
       .catch(() => undefined);
   });
 
+  onMount(() => {
+    let parar: (() => void) | null = null;
+    let ativo = true;
+    onLink((rota) => {
+      if (rota.startsWith('/detail/')) pedirNavegacao(rota);
+    })
+      .then((desinscrever) => {
+        if (!ativo) {
+          desinscrever();
+          return undefined;
+        }
+        parar = desinscrever;
+        return avisarPronto();
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+      parar?.();
+    };
+  });
+
   $effect(() => {
     document.addEventListener('focusin', rememberFocus);
     return () => document.removeEventListener('focusin', rememberFocus);
   });
+
+  $effect(() => {
+    const aoIrPara = (evento: Event): void => {
+      const destino = (evento as CustomEvent<string>).detail;
+      if (typeof destino === 'string' && destino !== '') void push(destino);
+    };
+    window.addEventListener(EVENTO_IR_PARA, aoIrPara);
+    return () => window.removeEventListener(EVENTO_IR_PARA, aoIrPara);
+  });
 </script>
 
-<div class="casca">
+<div
+  class="casca"
+  data-janela={custom ? 'custom' : 'nativa'}
+  data-so={plataforma.sistema}
+  data-variante={variante}
+>
   <button
     type="button"
     class="tl-visualmente-oculto"
@@ -76,6 +117,12 @@
   >
     Pular para o conteúdo
   </button>
+  {#if custom}
+    <BarraTitulo />
+  {/if}
+  {#if plataforma.sistema === 'macos'}
+    <div class="arrasto-topo" data-tauri-drag-region aria-hidden="true"></div>
+  {/if}
   <div class="coluna-trilho">
     <Sidebar {logada} />
   </div>
@@ -103,6 +150,29 @@
     overflow: hidden;
   }
 
+  .casca[data-janela='custom'] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .casca[data-so='macos'] {
+    --semaforos-fim: calc(
+      var(--tl-space-lg) + var(--tl-space-sm) - var(--tl-space-xxs) + var(--tl-space-xxxl) +
+        var(--tl-space-md)
+    );
+    --toggle-mac: calc(var(--tl-space-lg) + var(--tl-space-sm));
+    --toggle-esquerda: calc(var(--semaforos-fim) + var(--tl-space-md) + var(--tl-space-xxs));
+    --recuo-nav: calc(
+      var(--toggle-esquerda) + var(--toggle-mac) + var(--tl-space-md) - var(--tl-size-rail-collapsed)
+    );
+  }
+
+  .arrasto-topo {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    block-size: calc(var(--tl-space-xxl) - var(--tl-space-xxs));
+  }
+
   .coluna-trilho {
     grid-column: 1;
     grid-row: 1;
@@ -111,13 +181,14 @@
   }
 
   .conteudo {
-    display: block grid;
     grid-column: 2;
     grid-row: 1;
-    grid-template-rows: auto minmax(0, 1fr);
     min-block-size: 0;
     min-inline-size: 0;
-    overflow: hidden;
+    overflow-block: auto;
+    overscroll-behavior-block: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-block: calc(var(--tl-size-top-bar) + var(--tl-space-xl)) var(--tl-size-player-bar);
   }
 
   main {
@@ -126,10 +197,6 @@
     padding-block: var(--tl-space-xl);
     padding-inline: var(--tl-size-page-padding);
     min-block-size: 0;
-    overflow-block: auto;
-    overscroll-behavior-block: contain;
-    scrollbar-gutter: stable;
-    scroll-padding-block-end: var(--tl-size-player-bar);
   }
 
   .reprodutor {
@@ -147,5 +214,28 @@
 
   .reprodutor[data-variante='completa'] {
     pointer-events: none;
+  }
+
+  .casca[data-variante='completa'] .reprodutor {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .casca[data-variante='completa'] main {
+    padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
+  }
+
+  .casca[data-janela='custom'] .coluna-trilho,
+  .casca[data-janela='custom'] .conteudo {
+    grid-row: 2;
+  }
+
+  .casca[data-janela='custom'] .reprodutor {
+    grid-row: 3;
+  }
+
+  .casca[data-janela='custom'][data-variante='completa'] .reprodutor {
+    grid-row: 2;
   }
 </style>

@@ -1,24 +1,215 @@
 mod commands;
 mod engine;
+mod links;
 
 use std::sync::Mutex;
 
+use tauri::{Emitter, Listener, Manager, WebviewWindow};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_window_state::StateFlags;
+
 include!("../commands.rs");
+
+const JANELA_PRINCIPAL: &str = "main";
+const ARQUIVO_ESTADO_JANELA: &str = "window-state.json";
+const FRACAO_AREA_UTIL: f64 = 0.85;
+const EVENTO_LINK: &str = "talune://link";
+const EVENTO_PRONTO: &str = "talune://pronto";
+
+#[derive(Default)]
+struct EstadoLink {
+    pronto: bool,
+    pendente: Option<String>,
+}
+
+impl EstadoLink {
+    fn receber(&mut self, rota: String) -> Option<String> {
+        if self.pronto {
+            Some(rota)
+        } else {
+            self.pendente = Some(rota);
+            None
+        }
+    }
+
+    fn marcar_pronto(&mut self) -> Option<String> {
+        self.pronto = true;
+        self.pendente.take()
+    }
+}
+
+fn tratar_links(app: &tauri::AppHandle, links: impl IntoIterator<Item = String>) {
+    let Some(rota) = links
+        .into_iter()
+        .find_map(|link| links::rota_do_link(&link))
+    else {
+        return;
+    };
+    reexibir_janela(app);
+    let estado = app.state::<Mutex<EstadoLink>>();
+    let entrega = estado
+        .lock()
+        .unwrap_or_else(|erro| erro.into_inner())
+        .receber(rota);
+    if let Some(rota) = entrega {
+        let _ = app.emit(EVENTO_LINK, rota);
+    }
+}
+
+fn entregar_pendente(app: &tauri::AppHandle) {
+    let estado = app.state::<Mutex<EstadoLink>>();
+    let entrega = estado
+        .lock()
+        .unwrap_or_else(|erro| erro.into_inner())
+        .marcar_pronto();
+    if let Some(rota) = entrega {
+        let _ = app.emit(EVENTO_LINK, rota);
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct Retangulo {
+    x: i32,
+    y: i32,
+    largura: u32,
+    altura: u32,
+}
+
+fn retangulo_inicial(area: Retangulo, fracao: f64) -> Retangulo {
+    let largura = (f64::from(area.largura) * fracao).round() as u32;
+    let altura = (f64::from(area.altura) * fracao).round() as u32;
+    Retangulo {
+        x: area.x + ((area.largura - largura) / 2) as i32,
+        y: area.y + ((area.altura - altura) / 2) as i32,
+        largura,
+        altura,
+    }
+}
+
+fn aplicar_tamanho_inicial(janela: &WebviewWindow) {
+    let Ok(Some(monitor)) = janela.current_monitor() else {
+        return;
+    };
+    let area = monitor.work_area();
+    let alvo = retangulo_inicial(
+        Retangulo {
+            x: area.position.x,
+            y: area.position.y,
+            largura: area.size.width,
+            altura: area.size.height,
+        },
+        FRACAO_AREA_UTIL,
+    );
+    let _ = janela.set_size(tauri::PhysicalSize::new(alvo.largura, alvo.altura));
+    let _ = janela.set_position(tauri::PhysicalPosition::new(alvo.x, alvo.y));
+}
+
+fn sem_estado_salvo(app: &tauri::App) -> bool {
+    app.path()
+        .app_config_dir()
+        .map(|pasta| !pasta.join(ARQUIVO_ESTADO_JANELA).exists())
+        .unwrap_or(true)
+}
+
+#[cfg(target_os = "macos")]
+fn ocultar_janela(janela: &tauri::Window) {
+    if janela.is_fullscreen().unwrap_or(false) {
+        let _ = janela.set_fullscreen(false);
+    }
+    let _ = janela.hide();
+}
+
+fn reexibir_janela(app: &tauri::AppHandle) {
+    if let Some(janela) = app.get_webview_window(JANELA_PRINCIPAL) {
+        let _ = janela.unminimize();
+        let _ = janela.show();
+        let _ = janela.set_focus();
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_clipboard_manager::init())
-        .manage(Mutex::new(commands::FakePlayer::default()));
+    let estado_janela =
+        StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN;
 
-    #[cfg(target_os = "macos")]
-    let builder = builder.setup(|_app| {
-        if !engine::fake_enabled() {
-            if let Err(error) = engine::install_mac_engine() {
-                eprintln!("talune-client: {}: {}", error.code, error.message);
+    let builder = tauri::Builder::default();
+
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        reexibir_janela(app);
+    }));
+
+    let builder = builder
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_filename(ARQUIVO_ESTADO_JANELA)
+                .with_state_flags(estado_janela)
+                .build(),
+        )
+        .manage(Mutex::new(commands::FakePlayer::default()))
+        .manage(Mutex::new(EstadoLink::default()));
+
+    let builder = builder.setup(|app| {
+        let primeira_abertura = sem_estado_salvo(app);
+
+        #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
+        if let Err(error) = app.deep_link().register_all() {
+            eprintln!("talune-client: deep link: {}", error);
+        }
+
+        let manipulador = app.handle().clone();
+        app.deep_link().on_open_url(move |evento| {
+            tratar_links(
+                &manipulador,
+                evento.urls().iter().map(|url| url.to_string()),
+            );
+        });
+
+        let manipulador = app.handle().clone();
+        app.listen(EVENTO_PRONTO, move |_| entregar_pendente(&manipulador));
+
+        if let Some(janela) = app.get_webview_window(JANELA_PRINCIPAL) {
+            #[cfg(windows)]
+            if let Err(error) = janela.set_decorations(false) {
+                eprintln!("talune-client: set_decorations: {}", error);
+            }
+
+            if primeira_abertura {
+                aplicar_tamanho_inicial(&janela);
+            }
+
+            let _ = janela.show();
+        }
+
+        if let Ok(Some(urls)) = app.deep_link().get_current() {
+            tratar_links(app.handle(), urls.iter().map(|url| url.to_string()));
+        }
+
+        #[cfg(target_os = "macos")]
+        {
+            if !engine::fake_enabled() {
+                if let Err(error) = engine::install_mac_engine() {
+                    eprintln!("talune-client: {}: {}", error.code, error.message);
+                }
             }
         }
+
         Ok(())
+    });
+
+    let builder = builder.on_window_event(|janela, evento| {
+        #[cfg(target_os = "macos")]
+        if let tauri::WindowEvent::CloseRequested { api, .. } = evento {
+            if janela.label() == JANELA_PRINCIPAL {
+                api.prevent_close();
+                ocultar_janela(janela);
+            }
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        let _ = (janela, evento);
     });
 
     builder
@@ -53,17 +244,31 @@ pub fn run() {
             commands::queue_get,
             commands::queue_set
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run talune client");
+        .build(tauri::generate_context!())
+        .expect("failed to build talune client")
+        .run(|app, evento| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = evento
+            {
+                reexibir_janela(app);
+            }
+
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, evento);
+        });
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
-    use crate::COMMANDS;
+    use crate::{retangulo_inicial, EstadoLink, Retangulo, COMMANDS};
 
     const CAPABILITY: &str = include_str!("../capabilities/main.json");
+    const WINDOW_CAPABILITY: &str = include_str!("../capabilities/window.json");
 
     fn declared() -> Vec<String> {
         COMMANDS
@@ -92,5 +297,95 @@ mod tests {
             .collect();
 
         assert_eq!(permissions, declared());
+    }
+
+    #[test]
+    fn window_capability_grants_only_core_permissions() {
+        let capability: serde_json::Value =
+            serde_json::from_str(WINDOW_CAPABILITY).expect("window capability is valid json");
+        let permissions = capability["permissions"]
+            .as_array()
+            .expect("permissions is an array");
+
+        assert_eq!(capability["identifier"], "window");
+        assert!(!permissions.is_empty());
+        for permission in permissions {
+            let nome = permission.as_str().expect("permission is a string");
+            assert!(nome.starts_with("core:"), "permissao fora de core: {nome}");
+        }
+    }
+
+    #[test]
+    fn initial_window_takes_85_percent_of_the_work_area_centered() {
+        let alvo = retangulo_inicial(
+            Retangulo {
+                x: 0,
+                y: 25,
+                largura: 2000,
+                altura: 1000,
+            },
+            0.85,
+        );
+
+        assert_eq!(
+            alvo,
+            Retangulo {
+                x: 150,
+                y: 100,
+                largura: 1700,
+                altura: 850,
+            }
+        );
+    }
+
+    #[test]
+    fn initial_window_keeps_the_monitor_offset() {
+        let alvo = retangulo_inicial(
+            Retangulo {
+                x: -1920,
+                y: 0,
+                largura: 1920,
+                altura: 1080,
+            },
+            0.85,
+        );
+
+        assert_eq!(alvo.x, -1920 + 144);
+        assert_eq!(alvo.largura, 1632);
+    }
+
+    #[test]
+    fn link_before_the_frontend_is_ready_waits_for_it() {
+        let mut estado = EstadoLink::default();
+
+        assert_eq!(estado.receber(String::from("/detail/1?tipo=track")), None);
+        assert_eq!(
+            estado.marcar_pronto(),
+            Some(String::from("/detail/1?tipo=track"))
+        );
+        assert_eq!(estado.marcar_pronto(), None);
+    }
+
+    #[test]
+    fn link_after_the_frontend_is_ready_is_delivered_at_once() {
+        let mut estado = EstadoLink::default();
+        estado.marcar_pronto();
+
+        assert_eq!(
+            estado.receber(String::from("/detail/2?tipo=album")),
+            Some(String::from("/detail/2?tipo=album"))
+        );
+    }
+
+    #[test]
+    fn only_the_latest_link_waits() {
+        let mut estado = EstadoLink::default();
+        estado.receber(String::from("/detail/1?tipo=track"));
+        estado.receber(String::from("/detail/2?tipo=album"));
+
+        assert_eq!(
+            estado.marcar_pronto(),
+            Some(String::from("/detail/2?tipo=album"))
+        );
     }
 }

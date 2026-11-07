@@ -113,4 +113,11 @@ describe('PlayerBar', () => {
     expect(css).not.toMatch(/(?<![\w-])\d+(\.\d+)?rem/);
     expect(css).not.toContain('oklch(');
   });
+
+  it('só fala com o motor quando há um: fora do app não assina nem consulta', () => {
+    expect(fonte).toContain("import { plataforma } from '../../lib/janela/plataforma.svelte';");
+    expect(fonte).toContain('const parar = plataforma.emTauri ? tocador.assinarEventos() : null;');
+    expect(fonte).toContain('if (plataforma.emTauri) void tocador.atualizar();');
+    expect(fonte).toContain('parar?.();');
+  });
 });

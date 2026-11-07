@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { authLogout } from '../../lib/ipc/commands';
+  import { sessaoAuth } from '../../lib/ipc/sessaoAuth.svelte';
+  import { barraLateral } from '../../lib/barraLateral.svelte';
+  import type { AcoesMenuApp } from '../../lib/janela/menuApp';
+  import { construirMenu } from '../../lib/janela/menuApp';
+  import { abrirMenuApp, type PontoMenu } from '../../lib/janela/menu';
+  import { pedirNavegacao } from '../../lib/janela/navegacao';
+  import { getTocador } from '../../lib/tocador/Tocador.svelte';
+  import Icone from '../Icone.svelte';
+  import BotoesJanela from './BotoesJanela.svelte';
+
+  const tocador = getTocador();
+
+  let gatilho: HTMLButtonElement | undefined = $state(undefined);
+
+  const acoes: AcoesMenuApp = {
+    entrar: () => pedirNavegacao('/auth'),
+    sair: () => {
+      void authLogout()
+        .then((estado) => sessaoAuth.aplicar(estado))
+        .catch(() => undefined);
+    },
+    irPara: (rota) => pedirNavegacao(rota),
+    alternarReproducao: () => void tocador.alternarReproducao(),
+    proxima: () => void tocador.proxima(),
+    anterior: () => void tocador.anterior(),
+    alternarBarraLateral: () => barraLateral.alternar(),
+  };
+
+  function posicaoDoBotao(): PontoMenu | null {
+    if (!gatilho) return null;
+    const caixa = gatilho.getBoundingClientRect();
+    return { x: caixa.left, y: caixa.bottom };
+  }
+
+  function abrirMenu(): void {
+    const secoes = construirMenu({
+      logada: sessaoAuth.logada,
+      tocando: tocador.tocando,
+      temFaixa: tocador.faixaId !== '',
+      recolhida: barraLateral.recolhida,
+    });
+    void abrirMenuApp({ secoes, acoes }, posicaoDoBotao()).catch(() => undefined);
+  }
+</script>
+
+<div class="barra">
+  <div class="marca">
+    <button
+      type="button"
+      class="menu-botao"
+      data-focus-key="janela-menu"
+      aria-haspopup="menu"
+      aria-label="Menu do aplicativo"
+      title="Menu"
+      bind:this={gatilho}
+      onclick={abrirMenu}
+    >
+      <Icone nome="menu" />
+    </button>
+    <span class="nome">Talune</span>
+  </div>
+  <div class="arrasto" data-tauri-drag-region></div>
+  <BotoesJanela />
+</div>
+
+<style>
+  .barra {
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    align-items: center;
+    block-size: var(--tl-size-player-action);
+    min-inline-size: 0;
+    border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
+    background-color: var(--tl-color-background);
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    user-select: none;
+  }
+
+  .marca {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
+    padding-inline: var(--tl-space-xs);
+    color: var(--tl-color-text-primary);
+  }
+
+  .nome {
+    padding-inline-end: var(--tl-space-sm);
+    font-size: var(--tl-type-size-caption);
+    font-weight: var(--tl-type-weight-regular);
+  }
+  .menu-botao {
+    display: block flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-color-text-secondary);
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  .arrasto {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+</style>

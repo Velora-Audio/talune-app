@@ -36,6 +36,29 @@ describe('barra de navegação', () => {
     expect(conta).not.toContain('Criar conta');
   });
 
+  it('meio entre setas e busca arrasta a janela só no mac', () => {
+    const barra = fonte('BarraNav.svelte');
+
+    expect(barra).toContain("plataforma.sistema === 'macos'");
+    expect(barra).toContain('class="arrasto" data-tauri-drag-region');
+    expect(barra).toContain('flex: 1 1 auto');
+  });
+
+  it('padding da barra também arrasta sem engolir clique', () => {
+    const barra = fonte('BarraNav.svelte');
+    const inicioNav = barra.indexOf('<nav');
+    const fimNav = barra.indexOf('>', inicioNav);
+    const inicioGrupo = barra.indexOf('class="grupo"');
+    const fimGrupo = barra.indexOf('>', inicioGrupo);
+    const inicioLado = barra.indexOf('class="lado"');
+    const fimLado = barra.indexOf('>', inicioLado);
+
+    expect(barra.slice(inicioNav, fimNav)).toContain('data-tauri-drag-region');
+    expect(barra.slice(inicioGrupo, fimGrupo)).toContain('data-tauri-drag-region');
+    expect(barra.slice(inicioLado, fimLado)).toContain('data-tauri-drag-region');
+    expect(barra).not.toMatch(/<(button|input)[^>]*data-tauri-drag-region/);
+  });
+
   it('app coloca a barra acima do router', () => {
     const app = readFileSync(join(aqui, '../../App.svelte'), 'utf8');
     const barra = app.indexOf('<BarraNav');
@@ -44,5 +67,14 @@ describe('barra de navegação', () => {
     expect(barra).toBeGreaterThan(-1);
     expect(router).toBeGreaterThan(barra);
     expect(app).toContain('rotulo="Navegação"');
+  });
+
+  it('a barra gruda no topo da rolagem e não pinta fundo próprio', () => {
+    const css = fonte('BarraNav.svelte');
+    const regra = css.slice(css.indexOf('  .barra {'), css.indexOf('\n  }', css.indexOf('  .barra {')));
+
+    expect(regra).toContain('position: sticky');
+    expect(regra).toContain('inset-block-start: 0');
+    expect(regra).not.toContain('background');
   });
 });

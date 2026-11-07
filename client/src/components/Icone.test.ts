@@ -12,4 +12,16 @@ describe('Icone', () => {
   it('expõe reticências como nome de glifo', () => {
     expect(fonte).toContain("'reticencias'");
   });
+
+  it('guarda um glifo para cada sentido do recolher', () => {
+    expect(fonte).toContain("import ArrowLeftToLine from '@lucide/svelte/icons/arrow-left-to-line'");
+    expect(fonte).toContain("import ArrowRightFromLine from '@lucide/svelte/icons/arrow-right-from-line'");
+    expect(fonte).toContain('recolher: ArrowLeftToLine');
+    expect(fonte).toContain('expandir: ArrowRightFromLine');
+  });
+
+  it('tem um tamanho pequeno de 16px para o toggle do trilho', () => {
+    expect(fonte).toContain("tamanho?: 'padrao' | 'pequeno'");
+    expect(fonte).toMatch(/\[data-tamanho='pequeno'\] \{\s*inline-size: var\(--tl-space-lg\);\s*block-size: var\(--tl-space-lg\)/);
+  });
 });

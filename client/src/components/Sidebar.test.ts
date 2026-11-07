@@ -80,6 +80,100 @@ describe('Sidebar', () => {
     expect(titulo).toContain('text-transform: var(--tl-type-label-transform)');
     expect(titulo).toContain('color: var(--tl-color-text-muted)');
   });
+
+  it('cabeçalho base não ancora em ponta nenhuma', () => {
+    const base = regra('.cabecalho');
+
+    expect(base).not.toContain('justify-content');
+    expect(base).not.toContain('place-items');
+    expect(base).not.toContain('opacity');
+  });
+
+  it('fora do macOS o cabeçalho leva a marca e o toggle', () => {
+    expect(fonte).toContain("plataforma.sistema !== 'macos'");
+    expect(fonte).toContain('class="marca"');
+    expect(fonte).toContain('<Simbolo />');
+  });
+
+  it('o toggle troca de glifo: seta para cada lado, sem giro', () => {
+    const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
+
+    expect(botao).toContain("nome={barraLateral.recolhida ? 'expandir' : 'recolher'}");
+    expect(fonte).not.toContain('rotate');
+  });
+
+  it('o rótulo acessível acompanha o estado', () => {
+    const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
+    const alterna = "barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'";
+
+    expect(botao).toContain(`aria-label={${alterna}}`);
+    expect(botao).toContain(`title={${alterna}}`);
+    expect(botao).toContain('aria-expanded={!barraLateral.recolhida}');
+  });
+
+  it('fora do macOS o toggle fica na direita; recolhido, a marca ocupa o lugar dele', () => {
+    expect(regra(".trilho:not([data-so='macos']) .cabecalho")).toContain(
+      'justify-content: space-between',
+    );
+    const recolhido = css.slice(css.indexOf(".trilho:not([data-so='macos'])[data-recolhida='true'] {"));
+
+    expect(recolhido).toContain('grid-area: 1 / 1');
+    expect(recolhido).toContain('opacity: 0');
+    expect(recolhido).toContain('.cabecalho:is(:hover, :focus-within)');
+  });
+
+  it('no macOS o toggle sai do fluxo do trilho e fica fixo ao lado dos semáforos', () => {
+    const toggle = regra(".trilho[data-so='macos'] .recolher");
+
+    expect(toggle).toContain('position: fixed');
+    expect(toggle).toContain('z-index: var(--tl-z-overlay)');
+    expect(toggle).toContain('inset-inline-start: var(--toggle-esquerda)');
+    expect(toggle).toMatch(/inline-size: var\(--toggle-mac\);\s*block-size: var\(--toggle-mac\)/);
+    expect(regra(".trilho[data-so='macos'] .cabecalho")).not.toContain('padding-inline-start');
+    expect(fonte).not.toMatch(/\[data-so='macos'\]\[data-recolhida[^\]]*\]\.cabecalho/);
+  });
+
+  it('no macOS recolhido o trilho não herda a largura do toggle e o item mantém a altura', () => {
+    const mac = css.slice(css.indexOf(".trilho[data-so='macos'][data-recolhida='true'] {"));
+
+    expect(mac).not.toContain('--rail-recolhida-mac');
+    expect(mac).toContain('inline-size: var(--tl-size-sidebar-row)');
+    expect(mac).not.toContain('min-block-size');
+    expect(css).not.toContain('alvo-recolhido');
+  });
+
+  it('no macOS o glifo do item não muda de lugar ao recolher', () => {
+    const item = regra(".trilho[data-so='macos'] .item");
+
+    expect(item).toContain(
+      '(var(--tl-size-sidebar-row) - var(--tl-space-lg) - var(--tl-space-xs)) / 2',
+    );
+    expect(css.slice(css.indexOf(".trilho[data-so='macos'][data-recolhida='true'] {"))).not.toContain(
+      'padding-inline',
+    );
+  });
+
+
+  it('no macOS o trilho usa o padding do Tidal: 16 nas laterais, semáforos a 22', () => {
+    expect(regra(".trilho[data-so='macos']")).toContain('padding-inline: var(--tl-space-lg)');
+    expect(regra(".trilho[data-so='macos'] .cabecalho")).toContain(
+      'padding-block-end: var(--tl-space-sm)',
+    );
+  });
+
+  it('recolhido não tem borda e o padding é igual dos dois lados (16 + 40 + 16)', () => {
+    const recolhida = regra(".trilho[data-recolhida='true']");
+
+    expect(recolhida).toContain('inline-size: var(--tl-size-rail-collapsed)');
+    expect(recolhida).toContain('border-inline-end: none');
+    expect(regra(".trilho[data-so='macos']")).toContain('padding-inline: var(--tl-space-lg)');
+  });
+
+  it('o glifo do toggle é o pequeno, sem mexer na caixa de clique', () => {
+    const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
+
+    expect(botao).toContain('tamanho="pequeno"');
+  });
 });
 
 describe('Sidebar sem as props novas', () => {

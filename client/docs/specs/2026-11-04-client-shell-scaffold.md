@@ -76,7 +76,9 @@ repositório por vez e não tem o irmão no disco. O lock é a prova de que a c�
 - `src-tauri/commands.rs` é a lista fechada de comandos, aplicada por
   `src-tauri/build.rs` em `AppManifest::commands`.
 - `src-tauri/capabilities/main.json` concede `allow-client-info` e nada mais.
-- `client_info` devolve apenas a versão do pacote.
+- `client_info` devolve a versão do pacote e, desde 2026-11-06, também
+  `plataforma` (`std::env::consts::OS`), sem segredo e sem rede. Ver
+  `2026-11-06-janela-personalizada.md`.
 - CSP: `default-src 'self'`, `script-src 'self'`, `connect-src ipc:
   http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`,
   `form-action 'none'`.

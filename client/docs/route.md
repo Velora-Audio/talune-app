@@ -30,6 +30,9 @@ as sete telas continuam placeholders de rota.
 | Rail de navegação | `src/components/Sidebar.svelte` | listagem direta como o mock `rail.html`: heading de grupo e itens na mesma lista, sem accordion, com teclado, `aria-current` e modo recolhido; título de grupo conferido contra `.rail-heading` (fs-label, uppercase, tracking), sem divergência. Contadores e playlists do mock dependem de dado que o cliente ainda não pede |
 | Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca que só abre a rota, conta sem credencial |
 | Home com abas | `src/routes/Home.svelte`, `src/lib/ipc/commands.ts` | `For you`/`Editorial`/`Uploads` sobre `catalog_home { feed? }`; herói e trilhos por aba, selo só de campo, ver-tudo só com `next_cursor`, `requires_session` vira convite e fake do shell por feed ([spec](specs/2026-11-07-home-abas.md)) |
+| Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
+| Deep link `tidal://` | `src-tauri/src/links.rs`, `src-tauri/src/lib.rs`, `src/App.svelte`, `src/routes/Detail.svelte` | parser puro `rota_do_link` (tipos e id restritos), entrega por `talune://link` com `talune://pronto` para a partida fria, rota `/detail/:id?tipo=`; spec `docs/specs/2026-11-06-deep-link-tidal.md` |
+| Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; ciclo de vida da janela (tamanho de 85%, `window-state`, fechar oculta no macOS) em `src-tauri/src/lib.rs`; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 
 ## 3. Não implementado
 
@@ -57,6 +60,14 @@ Não afirmar que existe:
   mas não há comando no shell nem DTO até esta entrega;
 - esconder volume e selo em barra estreita, como o mock: exige token de
   breakpoint do design para não escrever `rem` literal no `<style>`;
+- About e Quit no menu do aplicativo: fora por decisão; o menu tem Sessão,
+  Ir para, Reprodução e Ver;
+- Snap Layouts do Windows: o botão maximizar é HTML e não responde a
+  `HTMAXBUTTON`, então o hover não abre o layout de encaixe;
+- semáforos do macOS redesenhados: com `Overlay` eles continuam nativos e o
+  `Sidebar` só reserva a folga vertical;
+- validação em runtime da barra de título: sem `npm run tauri dev` nesta
+  entrega, cliques reais em Windows e semáforos em Mac não foram conferidos;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
 - assinatura, updater e deep link. Empacotamento sem assinatura roda em GNU;
@@ -127,3 +138,16 @@ ele. No Windows GNU, `dlltool` do MinGW precisa estar no `PATH`.
 - `tauri` está sem `common-controls-v6`: o executável de teste não recebe o
   manifesto v6 e morre em `TaskDialogIndirect`. Ver `docs/status.md`.
 - O crate é `rlib` só. `cdylib` no GNU falha com `export ordinal too large`.
+- `titleBarStyle` e `hiddenTitle` só têm efeito no macOS. No Windows e no Linux
+  a decoração é desligada em `setup` (`set_decorations(false)` sob
+  `#[cfg(windows)]`), nunca pelo `tauri.conf.json` — `decorations: false` no
+  conf apagaria o frame em todas as plataformas.
+- Permissão de janela e menu não entra na `capabilities/main.json`: ela é
+  travada pelo teste `capability_grants_exactly_the_declared_commands`, que
+  exige exatamente a lista de comandos de aplicação. `core:*` vive em
+  `capabilities/window.json`.
+- `data-tauri-drag-region` sem `core:window:allow-start-dragging` desenha a
+  região e não arrasta. O menu nativo precisa de `core:menu:default`.
+- `client_info` é local e não chama o engine: agora devolve `versao` e
+  `plataforma`. Falha de IPC em `plataforma.carregar()` cai em `outro`, que é
+  tratado como não-macOS.

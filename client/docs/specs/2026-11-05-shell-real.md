@@ -33,7 +33,7 @@ Fora:
 
 | Comando | Método do pipe | Params |
 | --- | --- | --- |
-| `client_info` | nenhum, local | versão do pacote |
+| `client_info` | nenhum, local | versão do pacote e `plataforma` (`std::env::consts::OS`, desde 2026-11-06) |
 | `auth_status` | `auth.status` | `{}` → `logged_in` vira `signedIn`, sem nome |
 | `catalog_search` | `search` | `{query, limit: 20}` → faixas viram `TrackSummary`, `durationMs` 0 |
 | `library_list` | `library.query` | `{kind: "tracks", limit: 50, offset: 0}` |

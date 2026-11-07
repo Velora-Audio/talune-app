@@ -19,18 +19,39 @@
         "height": 800,
         "minWidth": 960,
         "minHeight": 640,
+        "theme": "Dark",
+        "acceptFirstMouse": true,
+        "visible": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 22,
+          "y": 30
+        },
         "useHttpsScheme": false
       }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'",
-      "capabilities": ["main"]
+      "capabilities": [
+        "main",
+        "window"
+      ]
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["tidal"]
+      }
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/taluned-win"],
+    "externalBin": [
+      "binaries/taluned-win"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

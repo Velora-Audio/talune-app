@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { emit, listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AuthChallenge,
   AuthCompleteParams,
@@ -16,7 +16,7 @@ import type {
   QueueView,
   TrackRef,
 } from './types';
-import { QUEUE_STATUS_EVENT } from './types';
+import { LINK_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
 
 export function clientInfo(): Promise<ClientInfo> {
   return invoke<ClientInfo>('client_info');
@@ -92,6 +92,14 @@ export function queueNext(): Promise<QueueStatus> {
 
 export function onQueueStatus(handler: (status: QueueStatus) => void): Promise<UnlistenFn> {
   return listen<QueueStatus>(QUEUE_STATUS_EVENT, (event) => handler(event.payload));
+}
+
+export function onLink(handler: (rota: string) => void): Promise<UnlistenFn> {
+  return listen<string>(LINK_EVENT, (event) => handler(event.payload));
+}
+
+export function avisarPronto(): Promise<void> {
+  return emit(READY_EVENT);
 }
 
 export function queuePrevious(): Promise<QueueStatus> {

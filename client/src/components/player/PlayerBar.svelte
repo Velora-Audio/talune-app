@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
+  import { plataforma } from '../../lib/janela/plataforma.svelte';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
   import BotaoIcone from './BotaoIcone.svelte';
   import Controles from './Controles.svelte';
@@ -26,8 +27,8 @@
   data-estado={estado}
   aria-busy={tocador.buffering}
   {@attach () => {
-    const parar = tocador.assinarEventos();
-    void tocador.atualizar();
+    const parar = plataforma.emTauri ? tocador.assinarEventos() : null;
+    if (plataforma.emTauri) void tocador.atualizar();
     let quadro = 0;
     const bater = () => {
       tocador.baterRelogio();
@@ -36,7 +37,7 @@
     quadro = requestAnimationFrame(bater);
     return () => {
       cancelAnimationFrame(quadro);
-      parar();
+      parar?.();
     };
   }}
 >

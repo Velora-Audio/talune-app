@@ -1332,3 +1332,347 @@ core) e em `App.svelte` (listener de foco).
    entra na exceção auditada ou exige alternativa antes do release.
 3. Decisão `OnceLock`-vs-`manage`: a spec previa `manage` + `State`; o código
    usa `OnceLock<Arc<MacEngine>>` no `setup`. Registrar a decisão.
+
+## Janela personalizada (2026-11-06)
+
+Branch `feat/TAURI-SVELTE-janela-personalizada`, a partir de `develop`. Spec em
+`docs/specs/2026-11-06-janela-personalizada.md`. Validação de gate, sem
+`npm run tauri dev`.
+
+- **Detecção de sistema.** `ClientInfo` ganha `plataforma` com
+  `std::env::consts::OS`, sem segredo e sem engine. `plugin-os` foi recusado:
+  exigiria plugin, permissão nova e uma segunda fonte de verdade para um dado
+  que o shell já tem em tempo de compilação. `plataforma.svelte.ts` normaliza
+  para `macos | windows | linux | outro` e cai em `outro` em qualquer falha.
+- **Montagem.** `main.ts` exporta `plataforma.carregar().then(() => mount(...))`,
+  promise encadeada sem top-level await (alvo `safari13`/`chrome105`).
+- **`set_decorations` confirmado.** `WebviewWindow::set_decorations(bool)` existe
+  em `tauri 2.12.5` (`src/webview/webview_window.rs:2110`). O `setup` virou
+  único e incondicional, com `#[cfg(windows)]` desligando a decoração em
+  `app.get_webview_window("main")` (`use tauri::Manager` no bloco), `#[cfg(macos)]`
+  mantendo `install_mac_engine` e `let _ = app;` para o Linux não acusar
+  `unused_variables` com `-D warnings`. `decorations` continua padrão no
+  `tauri.conf.json`: `decorations: false` no conf apagaria o frame em todas as
+  plataformas.
+- **macOS nativo.** `titleBarStyle: "Overlay"` e `hiddenTitle: true` na janela
+  `main`. A chave só tem efeito no macOS; em Windows e Linux é ignorada.
+  `data-janela={macos ? 'nativa' : 'custom'}` na casca e `BarraTitulo` só fora
+  do macOS.
+- **Barra de título.** `BarraTitulo` em grade `auto minmax(0, 1fr) auto`
+  (`grid-column: 1 / -1`, `grid-row: 1`): hamburger Lucide `menu` + "Talune",
+  `div.arrasto` vazia com `data-tauri-drag-region` e `BotoesJanela`. Menu nativo
+  ancorado no `getBoundingClientRect()` do botão, com `LogicalPosition`, e o
+  menu anterior fechado antes de abrir o próximo para não vazar handle Rust.
+  `BotoesJanela` lê o maximizado no `onMount` e em `onResized`, com
+  `aria-label` alternando entre Maximizar e Restaurar.
+- **Menu.** `menuApp.ts` puro com quatro seções (Sessão, Ir para, Reprodução,
+  Ver), sem About/Quit; `menu.ts` é a ponte para `Menu`/`Submenu`/`MenuItem`/
+  `CheckMenuItem`. Transporte desabilitado sem faixa, rótulo alterna com
+  `tocando`, e o item da barra lateral troca rótulo e `marcado` com o estado.
+  Ações ligadas em `getTocador()` (contexto), `sessaoAuth` (com `auth_logout`
+  aplicado, sem estado local otimista), `barraLateral` e `pedirNavegacao`.
+- **Navegação.** `EVENTO_IR_PARA = 'talune:ir-para'` com `CustomEvent`; `App`
+  escuta em `$effect` e chama `push(rota)` do `svelte-spa-router`.
+- **Barra lateral.** `barraLateral.svelte.ts` vira a única fonte do recolhido.
+  Fora do macOS: marca à esquerda, toggle à direita (`space-between`); no
+  recolhido, marca em cima e toggle embaixo, sempre visíveis (sem o
+  `display: none` que sumia com o logo, sem crossfade que lia como sumiço).
+  No macOS o toggle fica AO LADO dos semáforos nos dois estados
+  (`padding-inline-start` + `margin-block-start` negativa, sem `absolute`);
+  para caber sem sobrepor o clique nativo, o trilho recolhido alarga no mac
+  (`rail-collapsed` + folga dos semáforos). Posição idêntica expandido e
+  recolhido: só o glifo gira.
+- **Um glifo, girado.** O toggle renderiza sempre `recolher`
+  (`ArrowLeftToLine`) e vira `>|` por `rotate: 180deg` quando recolhido, em vez
+  de trocar por `expandir`. O `expandir` saiu do `Icone` (tipo, import e mapa):
+  o giro cobre o segundo ícone. `aria-label`/`title` continuam alternando entre
+  Recolher e Expandir, então o leitor de tela recebe a mudança enquanto o olho
+  vê o giro. A `transition: rotate` mora dentro do
+  `prefers-reduced-motion: no-preference` que já existia; com movimento reduzido
+  a virada é por corte. Sem `padding-block-start` extra no recolhido: o
+  toggle não desce.
+- **Capabilities.** `capabilities/window.json` nasce separada com apenas
+  `core:window:default`, `allow-close`, `allow-minimize`,
+  `allow-toggle-maximize`, `allow-start-dragging`, `core:menu:default` e
+  `core:event:default`. `main.json` não foi tocada: o teste
+  `capability_grants_exactly_the_declared_commands` continua exigindo exatamente
+  a lista de comandos. `window_capability_grants_only_core_permissions` novo
+  recusa permissão fora de `core:` nesse arquivo.
+- **Testes.** `menuApp.test.ts` (5 casos: seções sem About/Quit, habilitado por
+  estado de sessão, rotas existentes em `routes`, transporte sem faixa e rótulo,
+  barra lateral marcada e rótulo), `plataforma.test.ts` (3 casos: estado inicial,
+  os três SO, fallback) e dois casos em `App.test.ts` (titlebar ausente no macOS
+  e presente no resto; exatamente uma `data-tauri-drag-region`, sem filho
+  interativo). No Rust, `client_info_reports_the_host_platform`.
+- **Refinos pós-revisão:** padding da barra também arrasta (região no `nav` e
+  nos grupos, botões e campo intactos pela doc do Tauri); toggle do rail
+  cravado na coluna do meio (sem deslocamento lateral por estado) e rail
+  recolhido sem `border-inline-end`.
+
+```text
+npm run check                              ok, 0 errors and 0 warnings
+npm run test                               ok, 38 files, 300 tests
+npm run lint:css                           ok, CSS de componentes ok (31 .svelte)
+npx stylelint "src/styles/*.css"           ok, sem saída
+npm run build                              ok, 285 modules
+cargo fmt --all --check                    ok, sem saída
+cargo clippy --all-targets -- -D warnings  falha pré-existente: 5 diagnósticos
+                                           em src/engine.rs (ProtocolVersion,
+                                           HELLO_TIMEOUT, REQUEST_TIMEOUT,
+                                           SPAWN_RETRY_DELAY, timeout/from_wire),
+                                           todos só-Windows. Reproduzido igual
+                                           com `git stash -u`, árvore sem este
+                                           diff.
+cargo test                                 ok, 37 passed
+```
+
+Pendente de runtime: cliques reais nos controles de janela em Windows,
+semáforos do macOS com `Overlay`, About/Quit no menu e Snap Layouts (o botão
+maximizar é HTML e não responde a `HTMAXBUTTON`).
+
+Duas pendências de decisão ficam registradas: Linux e `outro` desenham
+`BarraTitulo` mas seguem com a decoração nativa, porque o
+`set_decorations(false)` está sob `#[cfg(windows)]` como pedido nesta fatia; e
+Snap Layouts do Windows exige `WM_NCHITTEST`, já que o botão maximizar é HTML.
+
+### Correções da revisão visual (2026-11-06)
+
+Os prints do dono (macOS, janela com semáforos, pill Música) mostraram três
+coisas. O que cada uma era de fato:
+
+- **Toggle à direita do cabeçalho no macOS.** O print mostrava o `|←` colado na
+  borda direita do rail. A regra atual já está correta (`.cabecalho` sem
+  `justify-content`, `.trilho[data-so='macos'] .cabecalho` com
+  `padding-inline-start`); o que rodava era bundle antigo. `dist/assets/*.css`
+  (build de `vite build` anterior) ainda trazia
+  `.cabecalho{justify-content:end}`. Nada de CSS mudou: entrou teste de
+  regressão em `Sidebar.test.ts` (cabeçalho sem `justify-content: end`, macOS
+  com `padding-inline-start` e sem `justify-content`).
+- **Titlebar do Windows com texto.** `BarraTitulo` desenhava hamburger +
+  "Talune". Agora desenha hamburger + `Simbolo` (o `path` do rail, recuperado
+  de `develop:src/components/Sidebar.svelte`), sem texto, e o `Sidebar` voltou a
+  ter o cabeçalho completo fora do macOS: marca linkando `#/` à esquerda e
+  toggle à direita, com a troca por `:hover`/`:focus-within` na rail recolhida.
+  A marca virou componente (`src/components/Simbolo.svelte`) para não duplicar
+  o `path` em dois arquivos.
+- **Titlebar no navegador.** `clientInfo()` falhava em `localhost:1420`,
+  `sistema` caía em `outro` e a casca desenhava a barra de título com botões
+  mortos. `plataforma` agora expõe `emTauri`, verdadeiro só no caminho em que
+  `client_info` respondeu; `App.svelte` só desenha `BarraTitulo` e
+  `data-janela="custom"` com `emTauri && sistema !== 'macos'`.
+- **Toggle ao lado da luz verde, não embaixo.** Recuo lateral enxugado e
+  `margin-block-start` negativa no cabeçalho (sem `absolute`: mantém o fluxo)
+  para centralizar o toggle na faixa dos semáforos; recolhido mantém a folga
+  no topo. Valor aproximado — a geometria exata varia por versão do macOS.
+
+Gates desta rodada:
+
+```
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 38 files, 292 tests
+npm run lint:css  ok, CSS de componentes ok (31 .svelte)
+```
+
+Continua pendente de runtime real: posição do toggle e semáforos numa janela
+Tauri no macOS, e a titlebar com marca + controles no Windows.
+
+## Janela personalizada: toggle, rail e barra de título (2026-11-06)
+
+- **Toggle sem giro.** `expandir` (`ArrowRightToLine`) voltou ao `Icone`. O
+  toggle mostra `recolher` expandido e `expandir` recolhido, nos dois sistemas.
+  O `rotate: 180deg` e a transição saíram. Substitui a decisão "Um glifo,
+  girado" acima.
+- **Rail recolhido no macOS.** Toggle e cada item têm 42px
+  (`--alvo-recolhido`), centralizados. A largura do trilho vem de
+  `--semaforos + --alvo-recolhido + 2 * padding + hairline`; sem a hairline o
+  toggle saía com 41px.
+- **Rail recolhido fora do macOS.** Volta o comportamento da `develop`: marca e
+  toggle na mesma célula, a marca visível e o toggle no `:hover`/`:focus-within`.
+- **Barra de título.** Faixa de 32px, hambúrguer de 32px e o texto "Talune" no
+  lugar do `Simbolo`. `BotoesJanela` tem 46×32 e glifos SVG de 10px com traço de
+  1px (minimizar, maximizar/restaurar, fechar). Fechar mantém `--tl-color-danger`.
+- **Navegador.** `custom` não depende mais de `emTauri`: a barra aparece em
+  qualquer sistema que não seja macOS. `BotoesJanela` só entra com `emTauri`. O
+  hambúrguer continua na barra, mas o menu nativo não abre fora do Tauri.
+- **Verificação.** Chrome headless com `client_info` simulado em macOS, Windows e
+  navegador. Medidas: itens 42×42 e toggle 42×42 no macOS recolhido, barra 32px,
+  botões 46×32, hambúrguer 32×32. `npm test` 300 ok, `lint:css` ok,
+  `svelte-check` 0 erros.
+
+Continua pendente de runtime real: semáforos e toggle numa janela Tauri no macOS,
+e a barra no Windows com o frame removido.
+
+### Ajuste (2026-11-06, depois)
+
+- `expandir` virou `ArrowRightFromLine` (`|→`), espelho de `recolher` (`|←`).
+- macOS recolhido: itens com `justify-self: end`, na mesma coluna do toggle (x=80,
+  42×42). Antes ficavam centralizados e desalinhados do toggle.
+- Barra de título só com `emTauri && sistema === 'windows'`. Navegador e Linux
+  seguem nativos, o que também evita barra duplicada no Linux. Substitui a
+  decisão "Navegador" acima.
+- Fonte `'Segoe UI Variable Text', 'Segoe UI', system-ui` a 12px; botões de
+  janela com glifos `'Segoe Fluent Icons'`/`'Segoe MDL2 Assets'` (E921, E922,
+  E923, E8BB). Sem Segoe no macOS, esses glifos não foram vistos renderizados.
+- Altura: 32px CSS (= 32 DIP do Windows 11 em qualquer escala). Botões nativos
+  não existem no Tauri 2 (issue #4973); ler `SM_CYCAPTION` exigiria dependência
+  `windows` nova, não adicionada.
+- macOS: o toggle tem 42×42 nos dois estados (antes 32 expandido e 42 recolhido, o
+  que movia o glifo cerca de 5px). Medido: SVG do toggle em (91,11) 20×20 expandido
+  e recolhido, e o ícone dos itens recolhidos em x=91, na mesma coluna.
+- macOS: semáforos posicionados por `trafficLightPosition` `{ x: 12, y: 39 }`, em
+  vez do padrão do sistema. `x` = `padding-inline` do trilho (`--tl-space-md`); `y`
+  centra os semáforos na primeira linha (16 + 21). Medido no tao 0.37: container =
+  14 + y, botão a `y − 9` do topo, grupo de 60pt (passo de 23pt). Cabeçalho sem
+  margem negativa; `--semaforos` = 60 + `--tl-space-md`; expandido o toggle vai à
+  direita (`justify-content: end`), recolhido (trilho de 139px) fica ao lado dos
+  semáforos, na coluna dos itens. Não consegui capturar a janela Tauri (sem
+  permissão de gravação de tela); conferido só com um bloco simulando os semáforos
+  no navegador.
+
+### Ajuste: posições do Tidal no macOS (2026-11-06, depois)
+
+- Removida a altura declarada dos itens (`--alvo-recolhido`, 42px). Recolhido, o item
+  é um quadrado de `--tl-size-sidebar-row` (40), igual à altura expandida, sem crescer.
+- Posições medidas nos prints do Tidal (2x): semáforo a 22pt e centro a ≈29pt; itens a
+  16pt da borda; topo do primeiro item a ≈64pt; toggle de ≈24pt na linha dos semáforos,
+  a 96pt da borda quando recolhido. Os docs do `UI-Official-Tidal-Ref` não trazem essas
+  medidas (`layout-grid.md` as lista como lacuna).
+- Implementação: `trafficLightPosition` `{ x: 22, y: 30 }`; rail macOS com
+  `padding-inline: --tl-space-lg`; cabeçalho com `padding-block-end: --tl-space-sm`;
+  toggle `--toggle-mac` (24); `--semaforos` = 80. Medido no navegador: toggle em
+  (96,16) 24×24 recolhido e (199,16) expandido; itens em (16,64) 40×40 recolhido e
+  40 de altura expandido; trilho recolhido de 137px.
+- Substitui a decisão de 42px e de `y: 39`/`x: 12` acima. Sem captura da janela
+  Tauri real (sem permissão de gravação de tela).
+
+### Ajuste: toggle fixo e glifo parado no macOS (2026-11-06, depois)
+
+- O toggle do macOS saiu do fluxo do trilho (`position: fixed`, 96pt à esquerda e 16pt do
+  topo) e é igual expandido e recolhido. O trilho recolhido deixou de herdar a largura dele:
+  137px → 91px (`--rail-recolhida-mac`, fim dos semáforos + `--tl-space-sm` + hairline).
+- Glifo dos itens: o `padding-inline` do item no macOS é `(sidebar-row − ícone) / 2` (10)
+  nos dois estados; antes o recolhido tinha padding zero e o glifo andava 2px. Medido: SVG
+  em (26,74) expandido e recolhido; itens em y=64 com 40 de altura nos dois.
+- `BarraNav` recebe `data-recuo` (macOS + recolhido) e `padding-inline-start: --recuo-nav`
+  (41), para a pílula começar em 132, depois do toggle. `App` passa a pôr `data-so` na casca
+  e a definir as variáveis do macOS.
+- Substitui o toggle de 137px do ajuste anterior. Sem captura da janela Tauri real.
+
+### Ajuste: rail recolhido sem borda e simétrico (2026-11-06, depois)
+
+- Recolhido, o trilho volta a ter `border-inline-end: none` (como no Tidal), em todos os
+  sistemas. A borda continua só expandido.
+- macOS recolhido: trilho de `--tl-size-rail-collapsed` (72) = 16 + 40 + 16, simétrico.
+  `--rail-recolhida-mac` (91, com 16 de um lado e 35 do outro) foi removido. Toggle em
+  (96,16): dentro do trilho expandido (240) e fora do recolhido (72). `--recuo-nav` passou
+  de 41 para 60, e a pílula segue em 132.
+- Windows e web recolhidos: 12 de padding nos dois lados (item de 48 em trilho de 72).
+- Os semáforos terminam em 82 e passam 10pt da borda do trilho recolhido.
+- Sem captura da janela Tauri real.
+
+### Ajuste: glifos do toggle trocados e menores (2026-11-06, depois)
+
+- `recolher` agora é `ArrowRightFromLine` (`|→`, expandido) e `expandir` é `ArrowLeftToLine`
+  (`|←`, recolhido): troca literal pedida por Gus, entre as três opções oferecidas.
+- `Icone` ganhou `tamanho: 'padrao' | 'pequeno'`. O toggle do trilho usa `pequeno`
+  (16px, `--tl-space-lg`) em todos os sistemas. A caixa de clique segue 24 no macOS e 32
+  fora dele. Medido no macOS: botão (96,16) 24×24, glifo (100,20) 16×16 nos dois estados.
+- Troca de glifos desfeita a pedido de Gus: `recolher` volta a `ArrowLeftToLine` (`|←`,
+  expandido) e `expandir` a `ArrowRightFromLine` (`|→`, recolhido), como no Tidal. O tamanho
+  `pequeno` (16px) do toggle fica.
+
+### Ajuste: barra de navegação sobre o conteúdo (2026-11-06, depois)
+
+- Antes a `BarraNav` ficava em outra linha da grade e o `main` rolava sozinho; sobrava uma
+  faixa preta acima do conteúdo. Agora `.conteudo` rola (`overflow-block: auto`,
+  `scrollbar-gutter: stable`, `scroll-padding-block`), a `BarraNav` é `position: sticky`
+  (`inset-block-start: 0`, `z-index: --tl-z-sticky`, sem fundo) e o `main` perdeu a rolagem.
+  Nada no código usava a rolagem do `main` (`scrollTo`/`scrollTop`).
+- Medido no navegador com 1200px de conteúdo e `scrollTop` 300: barra em y=0, `main` em
+  y=−222, fundo da barra transparente. Os grupos de botões mantêm o fundo e deixam o
+  texto aparecer um pouco por baixo, como a pílula do Tidal.
+
+### Ajuste: sem efeito elástico no documento (2026-11-06, depois)
+
+- `html { overscroll-behavior: none }` em `base.css`. No macOS o WKWebView esticava o
+  documento ao rolar uma página sem conteúdo suficiente e arrastava junto o toggle
+  `position: fixed`. A rolagem do conteúdo continua em `.conteudo`. Não conferido na janela
+  Tauri real.
+
+### Ajuste: tema escuro declarado na janela (2026-11-06, depois)
+
+- `"theme": "Dark"` na janela `main` do `tauri.conf.json`. O CSS já declarava
+  `color-scheme: dark` (`tokens.css`); agora a janela também, o que fixa o tom escuro dos
+  semáforos no macOS e dos menus nativos no Windows, mesmo com o sistema em tema claro.
+  Documentação: `theme` é `Light` ou `Dark`, só implementado no Windows e no macOS 10.14+
+  (https://v2.tauri.app/reference/config/#windowconfig). Não conferido com a janela aberta.
+
+### Ajuste: toggle clicável, arrasto, janela (2026-11-06, depois)
+
+- **Toggle sem clique:** a `BarraNav` sticky (`z-index: --tl-z-sticky`) cobria o toggle fixo,
+  que tinha o mesmo `z-index`, no rail recolhido. O toggle passou a `--tl-z-overlay`. Conferido
+  com `elementFromPoint` no navegador: o toggle recebe o clique nos dois estados.
+- **Arrasto:** `.arrasto-topo` (fixa, 30px, só macOS) cobre o topo do rail onde ficam os
+  semáforos; fica abaixo do toggle e da `BarraNav`. `acceptFirstMouse: true` na janela.
+- **Tamanho inicial:** 85% de `Monitor::work_area`, centralizado, só sem estado salvo
+  (`window-state.json` ausente). Dois testes Rust para `retangulo_inicial`.
+- **Persistência:** `tauri-plugin-window-state` 2.5.0 (dependência nova, desktop), sem
+  `VISIBLE` nem `DECORATIONS`. Sem permissão extra na capability: só uso pelo Rust.
+- **Fechar oculta (macOS):** `on_window_event` + `RunEvent::Reopen`. A janela agora nasce
+  com `visible: false` e o `setup` chama `show()`.
+- **Semáforos entre versões do macOS:** o Tidal chama `setWindowButtonPosition({x,y})` do
+  Electron, que posiciona o botão direto. O tao deriva o `y` do tamanho padrão da barra do
+  sistema (neste macOS, botão a `y − 9` do topo), então `y: 30` vale para esta versão. Não há
+  como igualar o Electron com a API do Tauri; a calibração fica em `tauri.conf.json`.
+- **Verificação:** `cargo test` 39 ok (inclui os 2 novos), `npm test` 309, `lint:css`, `check`.
+  `cargo clippy -D warnings` falha por avisos de código morto em `engine.rs` no macOS, que já
+  existiam. O alvo Windows não compila aqui (`llvm-rc` ausente), então o ramo `#[cfg(windows)]`
+  não foi compilado.
+
+### Deep link `tidal://` (2026-11-06, depois)
+
+- Spec em `docs/specs/2026-11-06-deep-link-tidal.md`. `links::rota_do_link` aceita
+  `tidal://<tipo>/<id>` (e `tidal:///`), tipos `track|album|artist|playlist|mix|video`, id
+  `[A-Za-z0-9-]{1,64}`, e devolve `/detail/<id>?tipo=<tipo>`. Cinco testes.
+- `EstadoLink` guarda o último link até o frontend emitir `talune://pronto` (partida fria);
+  depois entrega na hora por `talune://link`. Três testes. `tauri-plugin-deep-link` 2.x
+  registrado com `schemes: ["tidal"]` em `plugins.deep-link.desktop`; `single-instance` ganhou a
+  feature `deep-link`. `register_all` roda no Linux e no Windows em debug.
+- Frontend: `onLink` e `avisarPronto` em `commands.ts`; `App` assina antes de avisar e só navega
+  para rotas que começam com `/detail/`. `Detail` mostra o tipo vindo da query
+  (`router.querystring`).
+- Verificação: `cargo test` 47, `npm test` 316, `lint:css`, `svelte-check`. No navegador, com o IPC
+  simulado: ordem `listen link` → `emit pronto`, link vira `#/detail/123?tipo=track` e rota inválida
+  é ignorada. O app Tauri aceitou a configuração do plugin e ficou de pé após a recompilação.
+- Não testado: um link real. No macOS o esquema só é registrado no app empacotado; em
+  `tauri dev` o `tidal://` continua abrindo o app oficial do Tidal. No Windows e no Linux o
+  caminho de argumentos da segunda instância não foi exercitado.
+- Efeito colateral aceito: o Talune disputa `tidal://` com o app oficial.
+
+### Ajuste: pill flutuante sem buraco sob o trilho (2026-11-06, depois)
+
+- Com a pill flutuante, o `.reprodutor` ocupava a linha 2 da grade com altura de layout, e só o
+  trilho ficava fora dela: sobrava uma faixa escura sob o trilho e o conteúdo era cortado acima
+  dela. Agora `.casca` anuncia `data-variante` e, na variante `completa`, o `.reprodutor` vai
+  para `grid-column: 2`, `grid-row: 1` e `align-self: end` (linha 2 com a barra de título do
+  Windows), sobrepondo o conteúdo. A segunda linha da grade colapsa a zero e o trilho passa a
+  ocupar a altura toda.
+- O `main` ganha `padding-block-end: calc(--tl-size-player-bar + --tl-space-xl)` na variante
+  `completa`, para a última linha de conteúdo poder rolar acima da pill. Só tokens, sem literal.
+- A variante `compacta` não mudou: linha 2, `grid-column: 1 / -1`, fundo `--tl-color-surface`,
+  sob o trilho. Medido: trilho com 560 de altura (janela de 560) na pill e 451 na compacta,
+  com a barra de 109 de altura e 900 de largura.
+- Cinco testes novos em `App.test.ts`. Não conferido na janela real do Tauri.
+
+### Ajuste: pill no navegador sem erro de IPC (2026-11-07)
+
+- Causa: fora do Tauri não existe `window.__TAURI_INTERNALS__`, então todo `invoke` falha com
+  `TypeError` ("reading 'invoke'"). O `PlayerBar` chamava `tocador.atualizar()` ao montar, o
+  `Tocador` guardava a mensagem crua em `erro` e o pill mostrava o texto e abria os controles
+  (`:not(:has(.erro))` só os esconde sem erro): 360×169 em vez de 360×64.
+- Correção: `PlayerBar` só chama `assinarEventos()` e `atualizar()` com `plataforma.emTauri`.
+  Medido no navegador: pill de 360×64, sem `.erro`, estado `idle`; barra compacta de 1000×88.
+  Com `emTauri` e o motor falhando, o erro real ainda aparece (360×169, "motor indisponível").
+- Não mudou: `Home`, `Settings` e outras telas ainda mostram a mensagem crua do `TypeError` no
+  navegador, pois chamam o IPC por conta própria. Uma guarda central em `commands.ts` resolveria
+  tudo, mas obrigaria a ajustar os testes que simulam `invoke`.

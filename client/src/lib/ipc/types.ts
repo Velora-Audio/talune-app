@@ -1,5 +1,6 @@
 export interface ClientInfo {
   version: string;
+  plataforma: string;
 }
 
 export interface AuthStatus {
@@ -130,3 +131,5 @@ export interface EngineError {
 }
 
 export const QUEUE_STATUS_EVENT = 'talune://queue-status';
+export const LINK_EVENT = 'talune://link';
+export const READY_EVENT = 'talune://pronto';

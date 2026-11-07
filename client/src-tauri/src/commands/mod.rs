@@ -23,6 +23,7 @@ const PRAZO_AUTORIZACAO_MAX: u64 = 3600;
 #[serde(rename_all = "camelCase")]
 pub struct ClientInfo {
     pub version: &'static str,
+    pub plataforma: &'static str,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -280,6 +281,7 @@ fn parse_track_id(raw: &str) -> Result<i64, EngineError> {
 pub fn client_info() -> ClientInfo {
     ClientInfo {
         version: env!("CARGO_PKG_VERSION"),
+        plataforma: std::env::consts::OS,
     }
 }
 
@@ -922,6 +924,14 @@ pub async fn queue_set(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn client_info_reports_the_host_platform() {
+        let info = client_info();
+
+        assert_eq!(info.plataforma, std::env::consts::OS);
+        assert!(!info.version.is_empty());
+    }
 
     #[tokio::test]
     async fn complete_rejects_empty_login_id_or_callback_url() {

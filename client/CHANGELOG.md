@@ -5,6 +5,23 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Changed
+
+- Fora do app (navegador em `localhost:1420`), o `PlayerBar` deixa de assinar eventos e consultar o motor: o pill não mostra mais o `TypeError` de `invoke` e fica no estado ocioso compacto. Dentro do app, uma falha real do motor continua aparecendo.
+
+- Pill flutuante do reprodutor: deixa de ter linha própria na grade e passa a flutuar sobre o conteúdo (`grid-column: 2`, `align-self: end`). O trilho e a área de conteúdo vão até o rodapé, sem o buraco escuro sob o trilho, e o `main` reserva espaço no fim para a pill não cobrir a última linha. A barra compacta segue no rodapé inteiro.
+
+- O toggle do macOS voltou a receber cliques: a `BarraNav` sticky, com o mesmo `z-index`, ficava por cima dele no rail recolhido. Ele agora usa `--tl-z-overlay`.
+
+- Rail: o toggle volta a trocar de glifo (`recolher`/`expandir`) em vez de girar.
+  No macOS, semáforos em `{ x: 22, y: 30 }` e itens a 16pt, medidos no Tidal; o toggle fica fixo ao lado dos semáforos, fora do fluxo do rail, e o glifo do item não se move ao recolher. O rail recolhido perde a borda e tem o mesmo padding nos dois lados. Fora do macOS recolhido, a marca
+  ocupa o lugar do toggle e ele reaparece no hover ou foco, como na `develop`.
+- Barra de título só no Windows (não no navegador nem no Linux), em 32px, com
+  fonte Segoe UI Variable e botões de 46×32 com glifos Segoe Fluent Icons.
+- Glifos do toggle: `recolher` usa `ArrowLeftToLine` e `expandir` usa `ArrowRightFromLine`. O desenho do toggle ficou menor (16px), com a caixa de clique igual.
+
+- A `BarraNav` e o `main` rolam na mesma região (`.conteudo`): a barra fica grudada no topo, sem fundo preto, e o conteúdo passa por trás dos botões, como no Tidal.
+
 ### Added
 
 - Home com abas `For you`, `Editorial` e `Uploads` sobre `catalog_home`.
@@ -14,6 +31,35 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
   selo só do campo `quality`, ver-tudo só com `next_cursor` e transforma
   `requires_session` em convite. Spec em
   [docs/specs/2026-11-07-home-abas.md](docs/specs/2026-11-07-home-abas.md).
+- Deep link `tidal://`: o Talune registra o esquema (`tauri-plugin-deep-link`), traz a janela para a frente e abre `/detail/<id>?tipo=<tipo>` para `track`, `album`, `artist`, `playlist`, `mix` e `video`. Query e segmentos extras são descartados e links inválidos são ignorados. Spec em `docs/specs/2026-11-06-deep-link-tidal.md`.
+
+- Janela: abre com 85% da área útil e centralizada na primeira vez, lembra posição, tamanho,
+  maximizado e tela cheia (`tauri-plugin-window-state`), fecha ocultando no macOS (Dock reabre)
+  e declara `theme: Dark`. Faixa de arrasto de 30px no topo e `acceptFirstMouse` no macOS.
+
+- Janela personalizada fora do macOS: `src/components/janela/BarraTitulo.svelte`
+  (hamburger de 32px, texto "Talune", região `data-tauri-drag-region` e controles) e `BotoesJanela.svelte`
+  (minimizar, maximizar/restaurar e fechar, com estado de maximizado por
+  `onResized`).
+- `src/components/Simbolo.svelte`: marca ondulada do produto em SVG, uma única
+  fonte do `path` para a barra de título e o cabeçalho do rail.
+- `src/lib/janela/`: `plataforma.svelte.ts` (sistema vindo de `client_info`),
+  `controles.ts`, `menuApp.ts` (modelo puro do menu, quatro seções, sem
+  About/Quit), `menu.ts` (ponte para `@tauri-apps/api/menu` com
+  `LogicalPosition` e fechamento do handle anterior) e `navegacao.ts`
+  (`talune:ir-para`).
+- `src/lib/barraLateral.svelte.ts`: estado compartilhado do recolhido, usado
+  pelo `Sidebar` e pelo menu.
+- `src-tauri/capabilities/window.json`: capability separada com apenas
+  `core:window:*` de janela, `core:menu:default` e `core:event:default`.
+- `ClientInfo.plataforma` (`std::env::consts::OS`) no shell e em `src/lib/ipc/types.ts`;
+  `plugin-os` recusado para não duplicar a fonte de verdade.
+- Glifos `menu`, `minimizar`, `maximizar`, `restaurar` e `fechar` no `Icone`.
+- Meio entre setas e busca arrasta a janela no mac (`div.arrasto` vazia com
+  `data-tauri-drag-region`, sem filho interativo). Padding da barra (`nav`,
+  grupos e lateral) também arrasta: a região vale só no elemento marcado,
+  então botões e campo continuam clicáveis (doc oficial do Tauri).
+
 - Barra de navegação acima do router: `BarraNav`, `BotaoHistorico`
   (`history.back`/`history.forward`), `CampoBusca` (`role="search"`, `kbd`,
   escopo estático "Tudo") e `ContaNav` (avatar ou Entrar, sem nome inferido e
@@ -98,6 +144,23 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - `Botao` comum ganha a propriedade opcional `desabilitado`.
 
 ### Changed
+
+- Janela `main` com `titleBarStyle: "Overlay"` e `hiddenTitle: true` (efeito
+  só no macOS) e capabilities `["main", "window"]`. `decorations` segue padrão:
+  no Windows a decoração é desligada no `setup` do shell
+  (`set_decorations(false)` sob `#[cfg(windows)]`).
+- `main.ts` monta o `App` depois de `plataforma.carregar()`, por promise
+  encadeada e sem top-level await.
+- `plataforma` ganha `emTauri`, verdadeiro só quando `client_info` responde. No
+  navegador (`localhost:1420`, sem Tauri) o IPC falha, `emTauri` fica falso e a
+  casca não desenha `BarraTitulo` nem herda `data-janela="custom"`: cai no
+  mesmo grid do macOS, sem botões de janela mortos.
+- `App.svelte` passa a três linhas quando `data-janela="custom"` e escuta
+  `talune:ir-para` para navegar por `push`.
+- `Sidebar` recupera o cabeçalho fora do macOS (marca `Simbolo` linkando `#/` e
+  toggle à direita, com troca por `:hover`/`:focus-within` na rail recolhida) e
+  usa `barraLateral` em vez de estado local. No macOS o cabeçalho segue só com o
+  toggle, ancorado à esquerda pelo `padding-inline-start`, atrás dos semáforos.
 
 - Player oficial passa a ser a barra compacta: `PADRAO` em
   `lib/ipc/modoTocador.svelte.ts` vira `compacta`; variante gravada continua
