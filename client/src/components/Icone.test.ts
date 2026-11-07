@@ -21,7 +21,11 @@ describe('Icone', () => {
   });
 
   it('tem um tamanho pequeno de 16px para o toggle do trilho', () => {
-    expect(fonte).toContain("tamanho?: 'padrao' | 'pequeno'");
+    expect(fonte).toContain("tamanho?: 'padrao' | 'medio' | 'pequeno'");
     expect(fonte).toMatch(/\[data-tamanho='pequeno'\] \{\s*inline-size: var\(--tl-space-lg\);\s*block-size: var\(--tl-space-lg\)/);
+  });
+
+  it('tem um tamanho medio de 18px para o hamburger da barra', () => {
+    expect(fonte).toMatch(/\[data-tamanho='medio'\] \{\s*inline-size: calc\(var\(--tl-space-lg\) \+ var\(--tl-space-xxs\)\);\s*block-size: calc\(var\(--tl-space-lg\) \+ var\(--tl-space-xxs\)\)/);
   });
 });

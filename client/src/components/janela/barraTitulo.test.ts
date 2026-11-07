@@ -9,9 +9,11 @@ describe('BarraTitulo', () => {
     expect(fonte).not.toContain('Simbolo');
   });
 
-  it('hambúrguer de 32px e barra com a mesma altura', () => {
+  it('hambúrguer de 28px como no TidalFast, na barra de 32px', () => {
+    expect(fonte).toContain('inline-size: calc(var(--tl-space-xl) + var(--tl-space-xs))');
+    expect(fonte).toContain('block-size: calc(var(--tl-space-xl) + var(--tl-space-xs))');
+    expect(fonte).toContain('tamanho="medio"');
     expect(fonte).toContain('block-size: var(--tl-size-player-action)');
-    expect(fonte).toContain('inline-size: var(--tl-size-player-action)');
   });
 
   it('usa a fonte do sistema do Windows, com fallback', () => {

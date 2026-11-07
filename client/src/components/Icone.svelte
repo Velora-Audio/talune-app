@@ -68,7 +68,7 @@
 
   interface Propriedades {
     nome: NomeGlifo;
-    tamanho?: 'padrao' | 'pequeno';
+    tamanho?: 'padrao' | 'medio' | 'pequeno';
   }
 
   const glifos: Record<NomeGlifo, Component> = {
@@ -123,6 +123,11 @@
     flex: none;
     inline-size: calc(var(--tl-space-lg) + var(--tl-space-xs));
     block-size: calc(var(--tl-space-lg) + var(--tl-space-xs));
+
+    &[data-tamanho='medio'] {
+      inline-size: calc(var(--tl-space-lg) + var(--tl-space-xxs));
+      block-size: calc(var(--tl-space-lg) + var(--tl-space-xxs));
+    }
 
     &[data-tamanho='pequeno'] {
       inline-size: var(--tl-space-lg);

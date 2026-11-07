@@ -57,7 +57,7 @@
       bind:this={gatilho}
       onclick={abrirMenu}
     >
-      <Icone nome="menu" />
+      <Icone nome="menu" tamanho="medio" />
     </button>
     <span class="nome">Talune</span>
   </div>
@@ -96,8 +96,8 @@
     display: block flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(--tl-size-player-action);
-    block-size: var(--tl-size-player-action);
+    inline-size: calc(var(--tl-space-xl) + var(--tl-space-xs));
+    block-size: calc(var(--tl-space-xl) + var(--tl-space-xs));
     border-radius: var(--tl-radius-md);
     color: var(--tl-color-text-secondary);
 

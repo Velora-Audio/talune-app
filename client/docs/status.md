@@ -1738,3 +1738,36 @@ npm run test      ok, 50 files, 484 tests
 npm run build     ok, 296 modules, dist/ em 1.14 s
 npm run lint:css  ok, sem aviso, 38 .svelte
 ```
+## Teto da main igual ao TIDAL/TidalFast (2026-11-07)
+
+- `--tl-size-content-max: 93.75rem` (1500px, era 1440) e
+  `--tl-size-queue-panel: 21.875rem` (350px, era 360), sincronizados do
+  `talune-design` (decisão de produto: paridade com `--pageWidth` do
+  TIDAL e `QUEUE_WRAPPER_WIDTH` do TidalFast). Spec em
+  `docs/specs/2026-11-07-main-content-max.md`.
+- Estrutura inalterada: `main` em largura total com a rolagem na borda,
+  teto centralizado no `.rota`/zonas do player. Fila segue rota
+  placeholder; o empurra-para-o-lado (`main −= 350`) entra na fatia da
+  fila. Janela, Settings e fontes fora do escopo (ver spec).
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 50 files, 484 tests
+npm run build     ok, dist/ gerado
+```
+## Hambúrguer no tamanho do TidalFast (2026-11-07)
+
+- `BarraTitulo.svelte`: `.menu-botao` de `var(--tl-size-player-action)`
+  (32px) para `calc(var(--tl-space-xl) + var(--tl-space-xs))` (28px),
+  igual ao `MENU_BUTTON` do Fast; glifo `menu` com o novo
+  `tamanho="medio"` do `Icone` (18px de caixa, linhas de 12px como as
+  3 linhas de 12px do Fast, contra 13.3px antes). Barra mantida em 32px.
+- TDD: teste vermelho antes (botão 28 + `medio` 18), verde depois;
+  `check`/ `lint:css`/`test`/`build` verdes.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 50 files, 487 tests
+npm run build     ok, dist/ gerado
+npm run lint:css  ok, sem aviso, 38 .svelte
+```

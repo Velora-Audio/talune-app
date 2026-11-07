@@ -204,3 +204,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 - Nenhum segredo cruza para o WebView: a capability da janela concede apenas
   `allow-client-info` e a CSP não abre `connect-src` para a rede.
+- Hambúrguer da barra do Windows no tamanho do TidalFast: botão de `32px` para `28px` (`calc(var(--tl-space-xl) + var(--tl-space-xs))`) e glifo de `20px` para `18px` (novo `tamanho="medio"` no `Icone`, linhas de 12px como as do Fast). A barra segue com `32px` de altura.
+
+- Teto da coluna de conteúdo igual ao TIDAL/TidalFast: `--tl-size-content-max` passa de `90rem` para `93.75rem` (1500px) e `--tl-size-queue-panel` de `22.5rem` para `21.875rem` (350px), via `npm run sync:tokens`. Nenhum literal novo no cliente; a subtração da fila chega com a fatia da fila (spec `docs/specs/2026-11-07-main-content-max.md`).
+
