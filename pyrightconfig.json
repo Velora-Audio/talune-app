@@ -1,0 +1,12 @@
+{
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "**/build",
+    "**/target",
+    "**/.git",
+    "**/vendor",
+    "labs"
+  ],
+  "typeCheckingMode": "standard"
+}
