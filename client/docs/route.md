@@ -133,8 +133,9 @@ ele. No Windows GNU, `dlltool` do MinGW precisa estar no `PATH`.
 - O roteador usa hash: link interno é `#/rota`. Deep link do sistema deve ser
   traduzido para `push('/rota')` no handler do plugin.
 - A toolchain disponível é GNU. MSVC é bloqueio de ambiente (S1).
-- `windres` do MinGW quebra com espaço no caminho. Use `CARGO_TARGET_DIR` em
-  caminho sem espaço neste workspace.
+- `windres` do MinGW quebra com espaço no caminho. O script `npm run tauri`
+  já fixa `CARGO_TARGET_DIR=C:/tleng/tauri-dev` via `cross-env` — `npm run tauri dev`
+  funciona direto, sem variável manual.
 - `tauri` está sem `common-controls-v6`: o executável de teste não recebe o
   manifesto v6 e morre em `TaskDialogIndirect`. Ver `docs/status.md`.
 - O crate é `rlib` só. `cdylib` no GNU falha com `export ordinal too large`.

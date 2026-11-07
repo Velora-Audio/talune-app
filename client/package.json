@@ -16,7 +16,7 @@
     "lint:css": "stylelint \"src/styles/*.css\" && node scripts/lint-svelte-css.mjs",
     "sync:tokens": "node scripts/sync-tokens.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
-    "tauri": "tauri"
+    "tauri": "cross-env CARGO_TARGET_DIR=C:/tleng/tauri-dev tauri"
   },
   "dependencies": {
     "@lucide/svelte": "1.69.0",
@@ -28,6 +28,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@tauri-apps/cli": "2.12.4",
     "@types/node": "26.6.6",
+    "cross-env": "^10.1.0",
     "stylelint-config-modern": "^2.0.1",
     "svelte-check": "4.7.8",
     "typescript": "6.0.3",
