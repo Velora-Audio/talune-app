@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Talune — Suite de Ícones Multiplataforma</title>
+<style>
+  @font-face {
+    font-family: "Geist";
+    src: url("file:///c:/Users/gusmunix/Downloads/Geist,Geist_Mono,Geist_Pixel/Geist/Geist-VariableFont_wght.ttf") format("truetype");
+    font-weight: 100 900;
+  }
+  @font-face {
+    font-family: "Geist Mono";
+    src: url("file:///c:/Users/gusmunix/Downloads/Geist,Geist_Mono,Geist_Pixel/Geist_Mono/GeistMono-VariableFont_wght.ttf") format("truetype");
+    font-weight: 100 900;
+  }
+  :root {
+    --bg: #000000;
+    --surface: #121215;
+    --surface-2: #18181B;
+    --border: rgba(255,255,255,0.08);
+    --text: #FFFFFF;
+    --text-sec: #AFAFB6;
+    --text-muted: #787887;
+    --accent: #33FFEE;
+    --accent-tint: rgba(51,255,238,0.10);
+    --font-sans: "Geist", system-ui, sans-serif;
+    --font-mono: "Geist Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    padding: 12px 14px;
+    overflow: hidden;
+    user-select: none;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent-tint);
+    color: var(--accent);
+    border: 1px solid rgba(51,255,238,0.3);
+  }
+  h1 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button {
+    background: transparent;
+    border: none;
+    color: var(--text-sec);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .seg button.active {
+    background: var(--accent-tint);
+    color: var(--accent);
+    border: 1px solid rgba(51,255,238,0.4);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 186px;
+    position: relative;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .card-top strong {
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    text-transform: none;
+    letter-spacing: -0.01em;
+  }
+  .preview-box {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 6px 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.03), transparent 75%), #070709;
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 8px;
+    padding: 8px;
+  }
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-sec);
+  }
+  .dl-btn {
+    background: var(--surface-2);
+    color: var(--accent);
+    border: 1px solid rgba(51,255,238,0.3);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    cursor: pointer;
+  }
+  .dl-btn:hover {
+    background: var(--accent-tint);
+  }
+
+  /* 1. iOS Superellipse */
+  .ios-squircle {
+    width: 76px;
+    height: 76px;
+    border-radius: 17.5px;
+    background: radial-gradient(circle at 50% 45%, rgba(51,255,238,0.16), #000 72%);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  .ios-squircle svg { width: 47px; height: auto; }
+
+  /* 2. Android Adaptive */
+  .android-adaptive {
+    width: 76px;
+    height: 76px;
+    background: radial-gradient(circle at 50% 50%, rgba(51,255,238,0.18), #000 72%);
+    display: grid;
+    place-items: center;
+    position: relative;
+    transition: border-radius 0.2s ease;
+    border-radius: 50%;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(51,255,238,0.25);
+  }
+  .android-adaptive.shape-squircle { border-radius: 22px; }
+  .android-adaptive.shape-teardrop { border-radius: 50% 50% 14px 50%; }
+  .android-adaptive svg { width: 38px; height: auto; }
+  .safe-ring {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1px dashed rgba(51,255,238,0.35);
+    pointer-events: none;
+  }
+
+  /* 3. macOS Sequoia Dock Icon */
+  .macos-canvas {
+    width: 84px;
+    height: 84px;
+    display: grid;
+    place-items: center;
+  }
+  .macos-squircle {
+    width: 68px;
+    height: 68px;
+    border-radius: 15.5px;
+    background: linear-gradient(180deg, #16161B 0%, #050507 40%, #000000 100%);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.25), inset 0 0 0 1px rgba(51,255,238,0.22);
+    display: grid;
+    place-items: center;
+  }
+  .macos-squircle svg { width: 39px; height: auto; }
+
+  /* 4. Windows 11 Taskbar & Tile */
+  .win-tile {
+    width: 68px;
+    height: 68px;
+    border-radius: 14px;
+    background: radial-gradient(circle at 50% 45%, rgba(51,255,238,0.18), #040507 75%);
+    border: 1.5px solid rgba(51,255,238,0.35);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.6);
+  }
+  .win-tile svg { width: 40px; height: auto; }
+  .win-taskbar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    background: rgba(255,255,255,0.06);
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .win-taskbar-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: #000;
+    border: 1px solid rgba(51,255,238,0.4);
+    display: grid;
+    place-items: center;
+  }
+  .win-taskbar-icon svg { width: 15px; height: auto; }
+  .win-pill { width: 10px; height: 2.5px; border-radius: 2px; background: var(--accent); }
+
+  /* 5. Web / PWA & Android TV */
+  .pwa-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    background: #000;
+    border: 1px solid rgba(51,255,238,0.3);
+    display: grid;
+    place-items: center;
+  }
+  .pwa-icon svg { width: 38px; height: auto; }
+  .tv-banner {
+    width: 92px;
+    height: 52px;
+    border-radius: 7px;
+    background: radial-gradient(circle at 50% 35%, rgba(51,255,238,0.16), #000 75%);
+    border: 1px solid rgba(51,255,238,0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .tv-banner svg { width: 22px; height: auto; }
+  .tv-banner span {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    color: #FFF;
+  }
+
+  /* 6. Favicon Browser Tabs */
+  .tabs-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+  .browser-tab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .browser-tab.dark {
+    background: #18181B;
+    color: #FFF;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .browser-tab.light {
+    background: #F4F4F5;
+    color: #09090B;
+    border: 1px solid rgba(0,0,0,0.12);
+  }
+  .fav-box {
+    width: 18px;
+    height: 18px;
+    border-radius: 4.5px;
+    background: #000;
+    border: 1px solid rgba(51,255,238,0.45);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .fav-box svg { width: 12px; height: auto; }
+  .mini-link {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title-group">
+    <span class="pill">Brandkit · Icons</span>
+    <h1>Suíte Multiplataforma: iOS · Android · macOS · Windows · Web/PWA · Favicon</h1>
+  </div>
+  <div class="toolbar">
+    <div class="seg">
+      <button class="active" id="g-b2" onclick="setGlyph('b2')">B2 · S-Wave</button>
+      <button id="g-2" onclick="setGlyph('2')">2 · Geist</button>
+    </div>
+    <div class="seg">
+      <button class="active" id="c-cyan" onclick="setColor('#33FFEE')">#33FFEE</button>
+      <button id="c-white" onclick="setColor('#FFFFFF')">#FFFFFF (TIDAL)</button>
+    </div>
+  </div>
+</div>
+
+<div class="grid">
+  <!-- 1. iOS / iPadOS -->
+  <div class="card">
+    <div class="card-top">
+      <strong>iOS &amp; iPadOS 18</strong>
+      <span>1024×1024 · Full-Bleed</span>
+    </div>
+    <div class="preview-box">
+      <div class="ios-squircle">
+        <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span><code>ios-app-icon-1024.svg</code></span>
+      <button class="dl-btn" onclick="exportPNG('ios', 1024)">PNG 1024</button>
+    </div>
+  </div>
+
+  <!-- 2. Android Adaptive -->
+  <div class="card">
+    <div class="card-top">
+      <strong>Android Adaptive</strong>
+      <button class="mini-link" onclick="cycleAndroidShape()" id="shape-lbl">Máscara: Círculo</button>
+    </div>
+    <div class="preview-box">
+      <div class="android-adaptive" id="android-mask">
+        <div class="safe-ring" title="Zona segura 66x66dp"></div>
+        <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span><code>android-playstore-512.svg</code></span>
+      <button class="dl-btn" onclick="exportPNG('android', 512)">PNG 512</button>
+    </div>
+  </div>
+
+  <!-- 3. macOS Sequoia -->
+  <div class="card">
+    <div class="card-top">
+      <strong>macOS (.icns / Dock)</strong>
+      <span>1024×1024 (Grid 824)</span>
+    </div>
+    <div class="preview-box">
+      <div class="macos-canvas">
+        <div class="macos-squircle">
+          <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span><code>macos-app-icon-1024.svg</code></span>
+      <button class="dl-btn" onclick="exportPNG('macos', 1024)">PNG 1024</button>
+    </div>
+  </div>
+
+  <!-- 4. Windows 11 -->
+  <div class="card">
+    <div class="card-top">
+      <strong>Windows 11 (.ico)</strong>
+      <span>256×256 + Taskbar 24px</span>
+    </div>
+    <div class="preview-box">
+      <div class="win-tile">
+        <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+      </div>
+      <div class="win-taskbar" title="Simulação na barra de tarefas do Windows 11">
+        <div class="win-taskbar-icon">
+          <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+        </div>
+        <div class="win-pill"></div>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span><code>windows-app-icon-256.svg</code></span>
+      <button class="dl-btn" onclick="exportPNG('windows', 256)">PNG 256</button>
+    </div>
+  </div>
+
+  <!-- 5. Web / PWA + Android TV -->
+  <div class="card">
+    <div class="card-top">
+      <strong>Web PWA &amp; TV 16:9</strong>
+      <span>512px + 320×180 TV</span>
+    </div>
+    <div class="preview-box">
+      <div class="pwa-icon" title="PWA 512x512">
+        <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+      </div>
+      <div class="tv-banner" title="Android TV Banner 320x180 (Estilo TIDAL)">
+        <svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg>
+        <span>talune</span>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span><code>web-pwa-512.svg</code></span>
+      <button class="dl-btn" onclick="exportPNG('pwa', 512)">PNG 512</button>
+    </div>
+  </div>
+
+  <!-- 6. Favicon (Dark & Light Tabs) -->
+  <div class="card">
+    <div class="card-top">
+      <strong>Favicon SVG &amp; 16px</strong>
+      <span>Dark / Light Tabs</span>
+    </div>
+    <div class="preview-box">
+      <div class="tabs-stack">
+        <div class="browser-tab dark">
+          <div class="fav-box"><svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg></div>
+          <span>Talune — Biblioteca</span>
+        </div>
+        <div class="browser-tab light">
+          <div class="fav-box"><svg viewBox="0 0 40 28"><path class="un-path" fill="#33FFEE" d=""/></svg></div>
+          <span>Talune — 24/96 FLAC</span>
+        </div>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span><code>favicon.svg</code> · <code>16x16</code></span>
+      <button class="dl-btn" onclick="exportPNG('favicon', 32)">PNG 32</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const GLYPHS = {
+    b2: "M8.82,28c-2.753,0 -4.911,-0.892 -6.475,-2.675c-1.564,-1.783 -2.345,-4.272 -2.345,-7.465l0,-17.26l7.5,0l0,15.48c0,2.067 0.323,3.578 0.97,4.535c0.647,0.957 1.65,1.435 3.01,1.435c1.54,0 2.73,-0.525 3.57,-1.575c0.84,-1.05 1.26,-2.628 1.26,-4.735l0,-5.6c0,-3.193 0.781,-5.682 2.345,-7.465c1.564,-1.783 3.722,-2.675 6.475,-2.675c2.753,0 4.911,0.892 6.475,2.675c1.564,1.783 2.345,4.272 2.345,7.465l0,17.26l-7.5,0l0,-15.48c0,-2.067 -0.323,-3.578 -0.97,-4.535c-0.647,-0.957 -1.65,-1.435 -3.01,-1.435c-1.54,0 -2.73,0.525 -3.57,1.575c-0.84,1.05 -1.26,2.628 -1.26,4.735l0,5.6c0,3.193 -0.781,5.682 -2.345,7.465c-1.564,1.783 -3.722,2.675 -6.475,2.675Z",
+    "2": "M8.82,28c-2.753,0 -4.911,-0.892 -6.475,-2.675c-1.564,-1.783 -2.345,-4.272 -2.345,-7.465l0,-17.26l7.5,0l0,15.48c0,2.067 0.323,3.578 0.97,4.535c0.647,0.957 1.65,1.435 3.01,1.435c1.54,0 2.73,-0.525 3.57,-1.575c0.84,-1.05 1.26,-2.628 1.26,-4.735l0,-15.14l6.76,0l0.167,4.385c0.234,-0.584 0.509,-1.107 0.828,-1.57c0.823,-1.197 1.847,-2.065 3.07,-2.605c1.223,-0.54 2.568,-0.81 4.035,-0.81c1.933,0 3.578,0.42 4.935,1.26c1.357,0.84 2.395,2.018 3.115,3.535c0.72,1.517 1.08,3.308 1.08,5.375l0,17.23l-7.5,0l0,-14.74c0,-1.433 -0.122,-2.648 -0.366,-3.645c-0.243,-0.997 -0.667,-1.757 -1.27,-2.28c-0.603,-0.523 -1.431,-0.785 -2.484,-0.785c-1.553,0 -2.753,0.577 -3.6,1.73c-0.847,1.153 -1.27,2.813 -1.27,4.98l0,14.74l-6.82,0l-0.118,-4.337c-0.486,1.17 -1.146,2.134 -1.981,2.893c-1.5,1.363 -3.523,2.045 -6.071,2.044Z"
+  };
+
+  let currentGlyph = 'b2';
+  let currentColor = '#33FFEE';
+  const shapes = [
+    { cls: '', name: 'Máscara: Círculo' },
+    { cls: 'shape-squircle', name: 'Máscara: Squircle' },
+    { cls: 'shape-teardrop', name: 'Máscara: Gota' }
+  ];
+  let shapeIdx = 0;
+
+  function setGlyph(g) {
+    currentGlyph = g;
+    document.getElementById('g-b2').classList.toggle('active', g === 'b2');
+    document.getElementById('g-2').classList.toggle('active', g === '2');
+    document.querySelectorAll('.un-path').forEach(el => el.setAttribute('d', GLYPHS[g]));
+  }
+
+  function setColor(c) {
+    currentColor = c;
+    document.getElementById('c-cyan').classList.toggle('active', c === '#33FFEE');
+    document.getElementById('c-white').classList.toggle('active', c === '#FFFFFF');
+    document.querySelectorAll('.un-path').forEach(el => el.setAttribute('fill', c));
+  }
+
+  function cycleAndroidShape() {
+    shapeIdx = (shapeIdx + 1) % shapes.length;
+    const mask = document.getElementById('android-mask');
+    mask.className = 'android-adaptive ' + shapes[shapeIdx].cls;
+    document.getElementById('shape-lbl').textContent = shapes[shapeIdx].name;
+  }
+
+  function exportPNG(platform, size) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const pad = platform === 'macos' ? size * 0.0976 : (platform === 'windows' ? size * 0.031 : 0);
+    const box = size - pad * 2;
+    const rx = platform === 'ios' || platform === 'android' ? 0 : (platform === 'macos' ? box * 0.224 : box * 0.218);
+
+    // Draw background
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.roundRect(pad, pad, box, box, rx);
+    ctx.fill();
+
+    // Draw UN glyph
+    const scale = (box * 0.61) / 40;
+    const gx = pad + (box - 40 * scale) / 2;
+    const gy = pad + (box - 28 * scale) / 2;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = currentColor;
+    const p = new Path2D(GLYPHS[currentGlyph]);
+    ctx.fill(p);
+    ctx.restore();
+
+    const a = document.createElement('a');
+    a.download = `talune-${platform}-${currentGlyph}-${size}x${size}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  }
+
+  setGlyph('b2');
+</script>
+</body>
+</html>

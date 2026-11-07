@@ -1,0 +1,89 @@
+/* Talune Design - tipografia CSS v3 - gerado por generators/gen_css.py */
+
+:root {
+  --tl-font-body: "Geist", sans-serif;
+  --tl-font-display: "Geist", sans-serif;
+  --tl-font-fallback: "Geist", sans-serif;
+  --tl-font-mono-fallback: "Geist Mono", monospace;
+  --tl-font-mono: "Geist Mono", monospace;
+
+  --tl-type-size-body: 1rem;
+  --tl-type-size-caption: 0.75rem;
+  --tl-type-size-display: 3rem;
+  --tl-type-size-heading: 1.5rem;
+  --tl-type-size-micro: 0.625rem;
+  --tl-type-size-title: 2rem;
+  --tl-type-weight-bold: 700;
+  --tl-type-weight-demi: 600;
+  --tl-type-weight-medium: 500;
+  --tl-type-weight-regular: 400;
+  --tl-type-weight-semibold: 600;
+  --tl-type-line-height-body: 1.4;
+  --tl-type-line-height-display: 1.1;
+  --tl-type-tracking-label: 0.12em;
+
+  --tl-type-badge-transform: uppercase;
+  --tl-type-badge-line-height: 1.4;
+  --tl-type-badge-size: 0.625rem;
+  --tl-type-badge-tracking: 0.08em;
+  --tl-type-badge-weight: 700;
+  --tl-type-body-line-height: 1.5;
+  --tl-type-body-size: 1rem;
+  --tl-type-body-tracking: 0em;
+  --tl-type-body-weight: 400;
+  --tl-type-body-small-line-height: 1.4286;
+  --tl-type-body-small-size: 0.875rem;
+  --tl-type-body-small-tracking: 0em;
+  --tl-type-body-small-weight: 400;
+  --tl-type-caption-line-height: 1.3333;
+  --tl-type-caption-size: 0.75rem;
+  --tl-type-caption-tracking: 0em;
+  --tl-type-caption-weight: 400;
+  --tl-type-display-line-height: 1.0833;
+  --tl-type-display-line-height-mobile: 1.125;
+  --tl-type-display-size: clamp(2rem, calc(0.5849rem + 3.7736vw), 3rem);
+  --tl-type-display-tracking: -0.02em;
+  --tl-type-display-weight: 700;
+  --tl-type-eyebrow-transform: uppercase;
+  --tl-type-eyebrow-line-height: 1.6;
+  --tl-type-eyebrow-size: 0.625rem;
+  --tl-type-eyebrow-tracking: 0.12em;
+  --tl-type-eyebrow-weight: 500;
+  --tl-type-heading-line-height: 1.3333;
+  --tl-type-heading-line-height-mobile: 1.4;
+  --tl-type-heading-size: clamp(1.25rem, calc(0.8962rem + 0.9434vw), 1.5rem);
+  --tl-type-heading-tracking: -0.01em;
+  --tl-type-heading-weight: 600;
+  --tl-type-label-transform: uppercase;
+  --tl-type-label-line-height: 1.3333;
+  --tl-type-label-line-height-mobile: 1.4545;
+  --tl-type-label-size: clamp(0.6875rem, calc(0.5991rem + 0.2358vw), 0.75rem);
+  --tl-type-label-tracking: 0.12em;
+  --tl-type-label-weight: 500;
+  --tl-type-numeric-font: var(--tl-font-mono);
+  --tl-type-numeric-line-height: 1.4286;
+  --tl-type-numeric-size: 0.875rem;
+  --tl-type-numeric-variant: tabular-nums;
+  --tl-type-numeric-tracking: 0em;
+  --tl-type-numeric-weight: 500;
+  --tl-type-subheading-line-height: 1.4;
+  --tl-type-subheading-line-height-mobile: 1.3333;
+  --tl-type-subheading-size: clamp(1.125rem, calc(0.9481rem + 0.4717vw), 1.25rem);
+  --tl-type-subheading-tracking: -0.01em;
+  --tl-type-subheading-weight: 500;
+  --tl-type-title-line-height: 1.25;
+  --tl-type-title-line-height-mobile: 1.3333;
+  --tl-type-title-size: clamp(1.5rem, calc(0.7925rem + 1.8868vw), 2rem);
+  --tl-type-title-tracking: -0.02em;
+  --tl-type-title-weight: 700;
+}
+
+@media (max-width: 599px) {
+  :root {
+    --tl-type-display-line-height: var(--tl-type-display-line-height-mobile);
+    --tl-type-heading-line-height: var(--tl-type-heading-line-height-mobile);
+    --tl-type-label-line-height: var(--tl-type-label-line-height-mobile);
+    --tl-type-subheading-line-height: var(--tl-type-subheading-line-height-mobile);
+    --tl-type-title-line-height: var(--tl-type-title-line-height-mobile);
+  }
+}

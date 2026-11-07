@@ -1,0 +1,78 @@
+@layer comum, alternativas;
+
+@layer comum {
+  :root {
+    --tl-velo-fundo: color-mix(in oklab, var(--tl-color-surface) 55%, var(--tl-color-background));
+    --tl-velo-linha: color-mix(in oklab, var(--tl-color-text-primary) 14%, transparent);
+    --tl-velo-realto: color-mix(in oklab, var(--tl-color-text-primary) 9%, transparent);
+    --tl-velo-nevoa: color-mix(in oklab, var(--tl-color-background) 62%, transparent);
+    --tl-velo-capa-a: color-mix(in oklab, var(--tl-color-accent) 48%, var(--tl-color-background));
+    --tl-velo-capa-b: color-mix(in oklab, var(--tl-color-quality-master) 45%, var(--tl-color-background));
+    --tl-velo-capa-c: color-mix(in oklab, var(--tl-color-accent-pressed) 60%, var(--tl-color-background));
+    --tl-velo-capa-d: color-mix(in oklab, var(--tl-color-danger) 40%, var(--tl-color-background));
+    --tl-velo-capa-e: color-mix(in oklab, var(--tl-color-accent) 40%, var(--tl-color-surface-raised));
+    --tl-velo-capa-f: color-mix(in oklab, var(--tl-color-text-secondary) 35%, var(--tl-color-background));
+    --tl-velo-faixa-banner: color-mix(in oklab, var(--tl-color-accent-pressed) 45%, var(--tl-color-background));
+    --tl-velo-rosto: color-mix(in oklab, var(--tl-color-quality-master) 55%, var(--tl-color-background));
+    --tl-velo-editorial: color-mix(in oklab, var(--tl-color-accent-pressed) 40%, var(--tl-color-background));
+    --tl-velo-foco-fora: 2px;
+    --tl-foco-halo: color-mix(in oklab, var(--tl-color-accent) 28%, transparent);
+    --tl-foco-sombra: color-mix(in oklab, var(--tl-color-accent) 32%, transparent);
+    --tl-hover-fim: color-mix(in oklab, var(--tl-color-accent) 90%, var(--tl-color-background));
+    --tl-rail-fundo: color-mix(in oklab, var(--tl-color-surface) 62%, var(--tl-color-background));
+    --tl-painel-fundo: color-mix(in oklab, var(--tl-color-surface) 44%, var(--tl-color-background));
+    --tl-fila-fundo: color-mix(in oklab, var(--tl-color-surface) 42%, var(--tl-color-background));
+  }
+}
+
+@layer alternativas {
+  :root {
+    --alt-b-fs-display: clamp(var(--tl-type-size-title), 1.6rem + 3.1cqi, calc(var(--tl-type-size-display) * 1.25));
+    --alt-b-fs-title: clamp(var(--tl-type-size-heading), 1.25rem + 1.6cqi, var(--tl-type-size-title));
+    --alt-b-fs-heading: clamp(var(--tl-type-size-subheading), 1.02rem + 0.7cqi, var(--tl-type-size-heading));
+    --alt-b-fs-body: clamp(var(--tl-type-size-body-small), 0.89rem + 0.16cqi, var(--tl-type-size-body));
+    --alt-b-fs-small: clamp(var(--tl-type-size-caption), 0.78rem + 0.1cqi, var(--tl-type-size-body-small));
+    --alt-b-fs-caption: var(--tl-type-size-caption);
+    --alt-b-fs-label: clamp(var(--tl-type-size-micro), 0.6rem + 0.06cqi, var(--tl-type-size-caption));
+    --alt-b-pad-x: clamp(var(--tl-space-lg), 0.55rem + 1.1cqi, var(--tl-space-xxl));
+    --alt-b-pad-y: clamp(var(--tl-space-md), 0.45rem + 0.8cqi, var(--tl-space-xl));
+    --alt-b-m-display: clamp(1.75rem, 1.4rem + 2.4cqi, 2.25rem);
+    --alt-b-m-title: clamp(1.375rem, 1.15rem + 1.3cqi, 1.75rem);
+    --alt-b-m-body: clamp(1rem, 0.94rem + 0.25cqi, 1.0625rem);
+    --alt-b-m-small: clamp(0.8125rem, 0.79rem + 0.1cqi, 0.875rem);
+    --alt-b-t-display: 4.6cqi;
+    --alt-b-t-title: 3.6cqi;
+    --alt-b-t-body: 1.45cqi;
+    --alt-b-t-caption: 1.3cqi;
+    --alt-b-foco-tv: 0.3cqi;
+    --alt-c-capa-1: oklch(from var(--tl-color-accent) l c calc(h + 40deg));
+    --alt-c-capa-2: oklch(from var(--tl-color-accent) l c calc(h + 80deg));
+    --alt-c-capa-3: oklch(from var(--tl-color-accent) l c calc(h + 120deg));
+    --alt-c-capa-4: oklch(from var(--tl-color-accent) l c calc(h + 160deg));
+    --alt-c-capa-5: oklch(from var(--tl-color-accent) l c calc(h + 200deg));
+    --alt-c-capa-6: oklch(from var(--tl-color-accent) l c calc(h + 240deg));
+    --alt-c-capa-7: oklch(from var(--tl-color-accent) l c calc(h + 280deg));
+    --alt-c-capa-8: oklch(from var(--tl-color-accent) l c h);
+  }
+
+  .alt-b-art-mare {
+    background:
+      radial-gradient(70% 55% at 74% 18%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 10%) 0%, transparent 66%),
+      linear-gradient(158deg, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 58%), color-mix(in oklab, var(--tl-color-surface-raised), var(--tl-color-accent) 18%));
+  }
+  .alt-b-art-cobalto {
+    background:
+      radial-gradient(60% 48% at 28% 24%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-surface-overlay) 34%) 0%, transparent 70%),
+      linear-gradient(200deg, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 74%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-accent) 22%));
+  }
+  .alt-b-art-selva {
+    background:
+      radial-gradient(75% 62% at 20% 80%, color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 42%) 0%, transparent 66%),
+      linear-gradient(24deg, color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 72%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-quality-hi-res) 18%));
+  }
+  .alt-b-art-quadrante {
+    background:
+      radial-gradient(80% 70% at 72% 32%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 48%) 0%, transparent 68%),
+      linear-gradient(200deg, color-mix(in oklab, var(--tl-color-danger), var(--tl-color-background) 66%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-accent) 26%));
+  }
+}

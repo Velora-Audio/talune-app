@@ -1,0 +1,2242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!-- MERGED: base variante-b-deepseek + comum.css. Refs originais intactas. -->
+<title>Talune — TV</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="comum.css">
+<style>
+@layer reset, base, layout, components, boards, utilities;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  p,
+  figure,
+  ul,
+  ol,
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  img,
+  svg {
+    display: block flow;
+    max-inline-size: 100%;
+  }
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+@layer base {
+  :root {
+    --t-label: 1.2cqi;
+    --t-caption: 1.3cqi;
+    --t-body: 1.45cqi;
+    --t-lead: 1.65cqi;
+    --t-heading: 1.9cqi;
+    --t-section: 2.15cqi;
+    --t-title: 3.6cqi;
+    --t-display: 4.6cqi;
+
+    background: var(--tl-color-background);
+    color: var(--tl-color-text-primary);
+    font-family: var(--tl-font-body);
+    font-size: 1.45cqi;
+    line-height: 1.45;
+    font-synthesis: none;
+  }
+
+  body {
+    min-block-size: 100dvh;
+    background: var(--tl-color-background);
+    color: var(--tl-color-text-primary);
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .tv-page h1 {
+    font-size: clamp(2rem, 1.6rem + 1.8cqi, 3.25rem);
+    font-weight: var(--tl-type-weight-bold);
+  }
+
+  ::selection {
+    background: var(--tl-color-accent);
+    color: var(--tl-color-background);
+  }
+
+  :focus-visible {
+    outline: 0.28cqi solid var(--tl-color-focus);
+    outline-offset: 0.2cqi;
+  }
+
+  .icon {
+    inline-size: 1.5cqi;
+    block-size: 1.5cqi;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sprite {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+  }
+}
+
+@layer layout {
+  .tv-page {
+    max-inline-size: 110rem;
+    margin-inline: auto;
+    padding-block: var(--tl-space-xxl) var(--tl-space-4xl);
+    padding-inline: clamp(var(--tl-space-lg), 0.5rem + 2cqi, var(--tl-space-4xl));
+    display: block grid;
+    gap: var(--tl-space-4xl);
+  }
+
+  .page-intro {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    max-inline-size: 74rem;
+  }
+
+  .page-intro .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--tl-color-accent);
+  }
+
+  .page-intro p {
+    max-inline-size: 72ch;
+    font-size: 0.9375rem;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-board {
+    display: block grid;
+    gap: var(--tl-space-lg);
+    container: board / inline-size;
+  }
+
+  .tv-board-head {
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--tl-space-lg);
+  }
+
+  .tv-board-index {
+    font-family: var(--tl-font-mono);
+    font-size: 0.75rem;
+    color: var(--tl-color-accent);
+    letter-spacing: 0.08em;
+    padding-block-start: 0.3em;
+  }
+
+  .tv-board-title {
+    font-size: clamp(1.5rem, 1.1rem + 1.3cqi, 2.25rem);
+    font-weight: var(--tl-type-weight-bold);
+  }
+
+  .tv-board-lede {
+    margin-block-start: var(--tl-space-xs);
+    max-inline-size: 70ch;
+    font-size: 0.875rem;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-board-tags {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-xs);
+    justify-content: end;
+    max-inline-size: 26rem;
+  }
+
+  .tv-tag {
+    padding-inline: var(--tl-space-sm);
+    padding-block: 0.1875rem;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    font-family: var(--tl-font-mono);
+    font-size: 0.6875rem;
+    color: var(--tl-color-text-muted);
+    white-space: nowrap;
+  }
+
+  .tv-frame {
+    border: 1px solid var(--tl-color-border);
+    border-radius: 0.55rem;
+    background: var(--tl-color-background);
+    box-shadow: var(--tl-elevation-3);
+    overflow: hidden;
+  }
+
+  .tv-stage {
+    position: relative;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    padding: 3cqi 4.5cqi;
+    container: stage / size;
+    background: var(--tl-color-background);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .tv-stage :is(button, a, [tabindex="0"]) {
+    position: relative;
+  }
+
+  .tv-stage :is(button, a, [tabindex="0"]):focus,
+  .tv-stage [data-demo-focus="true"] {
+    outline: 0.3cqi solid var(--tl-color-focus);
+    outline-offset: 0.18cqi;
+    box-shadow: 0 0 0 0.62cqi color-mix(in oklab, var(--tl-color-background) 88%, transparent);
+    z-index: 4;
+  }
+
+  .tv-stage :is(button, a):focus-visible {
+    outline-offset: 0.18cqi;
+  }
+
+  .show-order [data-focus]::after {
+    content: attr(data-focus);
+    position: absolute;
+    inset-block-start: -0.72cqi;
+    inset-inline-start: -0.72cqi;
+    display: block grid;
+    place-items: center;
+    inline-size: 1.7cqi;
+    block-size: 1.7cqi;
+    border-radius: var(--tl-radius-pill);
+    border: 1px solid var(--tl-color-focus);
+    background: var(--tl-color-background);
+    color: var(--tl-color-focus);
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+    line-height: 1;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .tv-board-foot {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--tl-space-lg);
+    padding-block-start: var(--tl-space-sm);
+    border-block-start: 1px solid var(--tl-color-border);
+    font-size: 0.8125rem;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-board-foot p {
+    max-inline-size: 80ch;
+  }
+
+  .tv-board-foot strong {
+    color: var(--tl-color-text-secondary);
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  .tv-board-foot .mono {
+    font-family: var(--tl-font-mono);
+    white-space: nowrap;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-state-toggle {
+    display: inline flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
+    min-block-size: 2.25rem;
+    padding-inline: var(--tl-space-md);
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-surface);
+    font-size: 0.75rem;
+    color: var(--tl-color-text-secondary);
+
+    &:hover {
+      border-color: var(--tl-color-focus);
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  @container board (width < 60rem) {
+    .tv-board-head {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .tv-board-tags {
+      grid-column: 2;
+      justify-content: start;
+    }
+  }
+}
+
+@layer components {
+  @scope (.tv-nav) {
+:scope {
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3cqi;
+    block-size: 4.4cqi;
+  }
+
+  .tv-brand {
+    display: inline flex;
+    align-items: center;
+    gap: 0.8cqi;
+    font-size: 1.55cqi;
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: 0.24em;
+    text-transform: lowercase;
+  }
+
+  .tv-brand-mark {
+    display: block grid;
+    place-items: center;
+    inline-size: 2.65cqi;
+    block-size: 2.65cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    color: var(--tl-color-accent);
+  }
+
+  .tv-brand-mark .icon {
+    inline-size: 1.5cqi;
+    block-size: 1.5cqi;
+  }
+
+  .tv-nav-items {
+    display: block flex;
+    align-items: center;
+    gap: 0.5cqi;
+    justify-self: start;
+  }
+
+  .tv-nav-item {
+    display: inline flex;
+    align-items: center;
+    min-block-size: 3.8cqi;
+    padding-inline: 1.5cqi;
+    border-radius: var(--tl-radius-md);
+    font-size: 1.55cqi;
+    font-weight: var(--tl-type-weight-medium);
+    color: var(--tl-color-text-secondary);
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+      background: var(--tl-color-overlay-hover);
+    }
+
+    &[aria-current="page"] {
+      color: var(--tl-color-text-primary);
+      box-shadow: inset 0 -0.24cqi 0 var(--tl-color-accent);
+    }
+  }
+
+  .tv-nav-meta {
+    display: block flex;
+    align-items: center;
+    gap: 1.2cqi;
+    justify-self: end;
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-avatar {
+    display: block grid;
+    place-items: center;
+    inline-size: 3cqi;
+    block-size: 3cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-surface-raised);
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  }
+
+  @scope (.tv-home) {
+:scope {
+    display: block grid;
+    grid-template-rows: auto 11.5cqi auto auto auto;
+    align-content: start;
+    gap: 1.4cqi;
+  }
+
+  }
+
+  @scope (.tv-hero) {
+:scope {
+    display: block grid;
+    grid-template-columns: 9.6cqi minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2cqi;
+    padding: 1.1cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background:
+      linear-gradient(100deg, color-mix(in oklab, var(--tl-color-accent) 8%, transparent), transparent 58%),
+      var(--tl-color-surface);
+    overflow: hidden;
+  }
+
+  .tv-hero-art {
+    inline-size: 9.4cqi;
+    block-size: 9.4cqi;
+    border-radius: var(--tl-radius-md);
+  }
+
+  .tv-hero-copy {
+    display: block grid;
+    align-content: center;
+    gap: 0.45cqi;
+    min-inline-size: 0;
+  }
+
+  .tv-kicker {
+    font-size: 1.2cqi;
+    font-weight: var(--tl-type-weight-medium);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--tl-color-accent);
+  }
+
+  .tv-hero-title {
+    font-size: 3.5cqi;
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: -0.03em;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-hero-meta {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8cqi;
+    font-size: 1.3cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-hero-meta .dot {
+    inline-size: 0.32cqi;
+    block-size: 0.32cqi;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-text-muted);
+  }
+
+  .tv-hero-actions {
+    display: block flex;
+    align-items: center;
+    gap: 1cqi;
+    justify-self: end;
+  }
+
+  }
+
+  @scope (.tv-button) {
+:scope {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7cqi;
+    min-block-size: 3.6cqi;
+    padding-inline: 1.8cqi;
+    border: 1px solid transparent;
+    border-radius: var(--tl-radius-md);
+    font-size: 1.35cqi;
+    font-weight: var(--tl-type-weight-semibold);
+    white-space: nowrap;
+  }
+
+  :scope.tv-button--primary {
+    background: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+  }
+
+  :scope.tv-button--secondary {
+    background: var(--tl-color-surface-raised);
+    border-color: var(--tl-color-border);
+    color: var(--tl-color-text-primary);
+  }
+
+  :scope.tv-button--ghost {
+    color: var(--tl-color-text-secondary);
+    border-color: var(--tl-color-border);
+  }
+
+  .tv-button .icon {
+    inline-size: 1.5cqi;
+    block-size: 1.5cqi;
+  }
+
+  }
+
+  @scope (.tv-rail-section) {
+:scope {
+    display: block grid;
+    grid-template-rows: auto auto;
+    gap: 0.8cqi;
+  }
+
+  .tv-rail-head {
+    display: block flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2cqi;
+  }
+
+  .tv-rail-title {
+    font-size: 2.15cqi;
+    font-weight: var(--tl-type-weight-semibold);
+    letter-spacing: -0.01em;
+  }
+
+  .tv-rail-all {
+    display: inline flex;
+    align-items: center;
+    gap: 0.5cqi;
+    min-block-size: 3cqi;
+    padding-inline: 0.8cqi;
+    font-size: 1.2cqi;
+    color: var(--tl-color-text-secondary);
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  .tv-rail-all .icon {
+    inline-size: 1.1cqi;
+    block-size: 1.1cqi;
+  }
+
+  }
+
+  @scope (.tv-rail) {
+:scope {
+    display: block flex;
+    gap: 1.2cqi;
+    overflow: visible;
+    padding: 0.45cqi;
+    margin: -0.45cqi;
+  }
+
+  }
+
+  @scope (.tv-card) {
+:scope {
+    display: block grid;
+    grid-template-rows: 8.2cqi auto;
+    gap: 0.45cqi;
+    inline-size: 11.2cqi;
+    flex: none;
+    text-align: start;
+    border-radius: var(--tl-radius-md);
+    transform-origin: center;
+  }
+
+  :scope:focus,
+  :scope[data-demo-focus="true"] {
+    transform: scale(1.055);
+  }
+
+  .tv-card-art {
+    inline-size: 100%;
+    block-size: 8.2cqi;
+    border-radius: var(--tl-radius-md);
+  }
+
+  .tv-card-title {
+    font-size: 1.28cqi;
+    font-weight: var(--tl-type-weight-medium);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-card-sub {
+    font-size: 1.15cqi;
+    line-height: 1.25;
+    color: var(--tl-color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  }
+
+  @scope (.tv-hint) {
+:scope {
+    display: block flex;
+    align-items: center;
+    justify-content: end;
+    gap: 0.8cqi;
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-hint kbd {
+    padding-inline: 0.6cqi;
+    padding-block: 0.1cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-sm);
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+  }
+
+  }
+
+  @scope (.cover) {
+:scope {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--tl-radius-art);
+    background: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-primary);
+    flex: none;
+  }
+
+  .cover-sheen {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    background:
+      linear-gradient(145deg, color-mix(in oklab, var(--tl-color-text-primary) 12%, transparent), transparent 44%),
+      linear-gradient(0deg, color-mix(in oklab, var(--tl-color-background) 34%, transparent), transparent 52%);
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .cover-lines {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    stroke: currentColor;
+    fill: none;
+    opacity: 0.55;
+    z-index: 1;
+  }
+
+  :scope.art-mare {
+    background:
+      radial-gradient(70% 55% at 74% 18%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 10%) 0%, transparent 66%),
+      linear-gradient(158deg, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 58%), color-mix(in oklab, var(--tl-color-surface-raised), var(--tl-color-accent) 18%));
+    color: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 28%);
+  }
+
+  :scope.art-cobalto {
+    background:
+      radial-gradient(60% 48% at 28% 24%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-surface-overlay) 34%) 0%, transparent 70%),
+      linear-gradient(200deg, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 74%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-accent) 22%));
+    color: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-secondary) 35%);
+  }
+
+  :scope.art-selva {
+    background:
+      radial-gradient(75% 62% at 20% 80%, color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 42%) 0%, transparent 66%),
+      linear-gradient(24deg, color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 72%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-quality-hi-res) 18%));
+    color: color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-text-primary) 20%);
+  }
+
+  :scope.art-quadrante {
+    background:
+      radial-gradient(80% 70% at 72% 32%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 48%) 0%, transparent 68%),
+      linear-gradient(200deg, color-mix(in oklab, var(--tl-color-danger), var(--tl-color-background) 66%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-accent) 26%));
+    color: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 35%);
+  }
+
+  }
+
+  @scope (.quality-badge) {
+:scope {
+    --tier: var(--tl-color-quality-lossless);
+    font-size: 1.15cqi;
+    display: inline flex;
+    align-items: center;
+    gap: 0.35cqi;
+    padding-inline: 0.65cqi;
+    padding-block: 0.16cqi;
+    border: 1px solid color-mix(in oklab, var(--tier) 50%, transparent);
+    border-radius: var(--tl-radius-pill);
+    background: color-mix(in oklab, var(--tier) 10%, transparent);
+    color: var(--tier);
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: 0.08em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  :scope.quality-badge--hires {
+    --tier: var(--tl-color-quality-hi-res);
+  }
+
+  :scope.quality-badge--bitperfect {
+    --tier: var(--tl-color-accent);
+  }
+
+  :scope.quality-badge--secure {
+    --tier: var(--tl-color-accent);
+  }
+
+  .quality-dot {
+    inline-size: 0.3cqi;
+    block-size: 0.3cqi;
+    border-radius: var(--tl-radius-pill);
+    background: currentColor;
+  }
+
+  }
+
+  @scope (.tv-player) {
+:scope {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    display: block grid;
+    grid-template-columns: 37.5cqi minmax(0, 1fr) 27.5cqi;
+    align-items: center;
+    gap: 2.2cqi;
+    min-block-size: 0;
+    padding: 3cqi 4.5cqi;
+    background:
+      radial-gradient(55cqi 38cqi at 18% 38%, color-mix(in oklab, var(--tl-color-accent) 16%, transparent), transparent 70%),
+      linear-gradient(90deg, color-mix(in oklab, var(--tl-color-surface) 42%, var(--tl-color-background)), var(--tl-color-background) 58%);
+    overflow: hidden;
+  }
+
+  .tv-player-main {
+    display: block grid;
+    align-content: center;
+    gap: 1.15cqi;
+    min-inline-size: 0;
+  }
+
+  .tv-player-cover {
+    inline-size: 32.5cqi;
+    block-size: 32.5cqi;
+    border-radius: var(--tl-radius-lg);
+    box-shadow: var(--tl-elevation-3);
+  }
+
+  .tv-player-top {
+    display: block flex;
+    align-items: center;
+    gap: 1cqi;
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-player-top .tv-kicker {
+    color: var(--tl-color-text-muted);
+    letter-spacing: 0.12em;
+  }
+
+  .tv-player-origin {
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-player-title {
+    font-size: 4.5cqi;
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+  }
+
+  .tv-player-artist {
+    font-size: 2.1cqi;
+    font-weight: var(--tl-type-weight-medium);
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-player-badges {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7cqi;
+    padding-block: 0.2cqi;
+  }
+
+  .tv-player-scope {
+    display: inline flex;
+    align-items: center;
+    gap: 0.55cqi;
+    padding-inline: 0.8cqi;
+    padding-block: 0.2cqi;
+    border: 1px solid var(--tl-color-quality-lossless-stroke);
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-accent-tint);
+    font-size: 1.15cqi;
+    color: var(--tl-color-accent);
+  }
+
+  .tv-player-scope .icon {
+    inline-size: 1cqi;
+    block-size: 1cqi;
+  }
+
+  .tv-progress {
+    display: block grid;
+    gap: 0.35cqi;
+    padding-block: 0.4cqi;
+  }
+
+  .tv-progress-track {
+    block-size: 0.38cqi;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-surface-overlay);
+    overflow: hidden;
+  }
+
+  .tv-progress-fill {
+    display: block flow;
+    inline-size: 38%;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--tl-color-accent);
+  }
+
+  .tv-progress-times {
+    display: block flex;
+    justify-content: space-between;
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tv-transport {
+    display: block flex;
+    align-items: center;
+    gap: 1.3cqi;
+    padding-block: 0.35cqi;
+  }
+
+  .tv-transport-button {
+    display: block grid;
+    place-items: center;
+    inline-size: 4.1cqi;
+    block-size: 4.1cqi;
+    border-radius: var(--tl-radius-pill);
+    color: var(--tl-color-text-secondary);
+
+    &[aria-pressed="true"] {
+      color: var(--tl-color-accent);
+    }
+  }
+
+  .tv-transport-button .icon {
+    inline-size: 2cqi;
+    block-size: 2cqi;
+  }
+
+  .tv-play {
+    display: block grid;
+    place-items: center;
+    inline-size: 7cqi;
+    block-size: 7cqi;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    box-shadow: var(--tl-elevation-2);
+  }
+
+  .tv-play .icon {
+    inline-size: 2.6cqi;
+    block-size: 2.6cqi;
+  }
+
+  }
+
+  @scope (.tv-queue) {
+:scope {
+    display: block grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    align-self: center;
+    block-size: 46cqi;
+    min-block-size: 0;
+    padding: 1.1cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background: color-mix(in oklab, var(--tl-color-surface) 76%, transparent);
+    box-shadow: var(--tl-elevation-2);
+  }
+
+  .tv-queue-head {
+    display: block flex;
+    align-items: baseline;
+    gap: 1cqi;
+    padding-block-end: 0.8cqi;
+    border-block-end: 1px solid var(--tl-color-border);
+  }
+
+  .tv-queue-title {
+    font-size: 2cqi;
+    font-weight: var(--tl-type-weight-semibold);
+  }
+
+  .tv-queue-count {
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-queue-origin {
+    display: block grid;
+    gap: 0.2cqi;
+    padding-block: 0.8cqi;
+  }
+
+  .tv-queue-origin-kicker {
+    font-size: 1.15cqi;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-queue-origin-title {
+    font-size: 1.2cqi;
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  .tv-queue-origin-meta {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: 0.5cqi;
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-queue-seed {
+    display: inline flex;
+    align-items: center;
+    gap: 0.3cqi;
+    padding-inline: 0.55cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    font-family: var(--tl-font-mono);
+    color: var(--tl-color-accent);
+  }
+
+  .tv-queue-list {
+    display: block grid;
+    align-content: start;
+    min-block-size: 0;
+  }
+
+  .tv-queue-row {
+    display: block grid;
+    text-align: start;
+    grid-template-columns: 2.9cqi minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.8cqi;
+    min-block-size: 5.1cqi;
+    padding-inline: 0.55cqi;
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-color-text-secondary);
+
+    &[aria-current="true"] {
+      background: var(--tl-color-accent-tint);
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  .tv-queue-cover {
+    inline-size: 2.9cqi;
+    block-size: 2.9cqi;
+  }
+
+  .tv-queue-text {
+    display: block grid;
+    gap: 0.1cqi;
+    min-inline-size: 0;
+  }
+
+  .tv-queue-title-row {
+    font-size: 1.2cqi;
+    font-weight: var(--tl-type-weight-medium);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-queue-sub {
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-queue-time {
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-queue-foot {
+    display: block flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8cqi;
+    padding-block-start: 0.8cqi;
+    border-block-start: 1px solid var(--tl-color-border);
+    font-size: 1.1cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-queue-foot .tv-button {
+    min-block-size: 3cqi;
+    padding-inline: 1cqi;
+    font-size: 1.15cqi;
+  }
+
+  }
+
+  @scope (.tv-pair) {
+:scope {
+    display: block grid;
+    grid-template-columns: 50cqi minmax(0, 1fr);
+    align-items: center;
+    gap: 4cqi;
+    min-block-size: 0;
+    background: var(--tl-color-background);
+  }
+
+  .tv-pair-copy {
+    display: block grid;
+    align-content: center;
+    gap: 1.2cqi;
+    min-inline-size: 0;
+  }
+
+  .tv-pair-title {
+    font-size: 4.3cqi;
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .tv-pair-lede {
+    max-inline-size: 44ch;
+    font-size: 1.4cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-code {
+    display: inline flex;
+    align-items: center;
+    gap: 1.2cqi;
+    padding: 1.2cqi 1.6cqi;
+    border: 1px solid var(--tl-color-quality-lossless-stroke);
+    border-radius: var(--tl-radius-lg);
+    background: var(--tl-color-accent-tint);
+    font-family: var(--tl-font-mono);
+    font-size: 7.4cqi;
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: 0.12em;
+    line-height: 1;
+    color: var(--tl-color-accent);
+    justify-self: start;
+    box-shadow: 0 0 0 0.3cqi color-mix(in oklab, var(--tl-color-accent) 12%, transparent);
+  }
+
+  .tv-code-group {
+    display: inline flex;
+    gap: 0.85cqi;
+  }
+
+  .tv-code-space {
+    color: var(--tl-color-text-muted);
+    font-size: 4cqi;
+  }
+
+  .tv-pair-timer {
+    display: block flex;
+    align-items: center;
+    gap: 1cqi;
+    font-size: 1.2cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-pair-timer strong {
+    font-family: var(--tl-font-mono);
+    font-weight: var(--tl-type-weight-medium);
+    color: var(--tl-color-text-primary);
+  }
+
+  .tv-pair-bar {
+    inline-size: 26cqi;
+    block-size: 0.42cqi;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-surface-overlay);
+    overflow: hidden;
+  }
+
+  .tv-pair-bar-fill {
+    display: block flow;
+    inline-size: 71%;
+    block-size: 100%;
+    background: var(--tl-color-accent);
+    border-radius: inherit;
+  }
+
+  .tv-steps {
+    display: block grid;
+    gap: 0.7cqi;
+    padding-block-start: 0.8cqi;
+    border-block-start: 1px solid var(--tl-color-border);
+  }
+
+  .tv-step {
+    display: block grid;
+    grid-template-columns: 2.2cqi minmax(0, 1fr);
+    align-items: center;
+    gap: 0.9cqi;
+    font-size: 1.2cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-step-num {
+    display: block grid;
+    place-items: center;
+    inline-size: 2.2cqi;
+    block-size: 2.2cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    font-family: var(--tl-font-mono);
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-primary);
+  }
+
+  .tv-step strong {
+    color: var(--tl-color-text-primary);
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  .tv-qr-card {
+    display: block grid;
+    justify-items: center;
+    gap: 1cqi;
+    padding: 1.6cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background: var(--tl-color-surface);
+    box-shadow: var(--tl-elevation-2);
+  }
+
+  .tv-qr-head {
+    display: block flex;
+    align-items: center;
+    gap: 0.7cqi;
+    font-size: 1.2cqi;
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  .tv-qr-head .icon {
+    inline-size: 1.3cqi;
+    block-size: 1.3cqi;
+    color: var(--tl-color-accent);
+  }
+
+  .tv-qr {
+    inline-size: 20.5cqi;
+    block-size: 20.5cqi;
+    padding: 1cqi;
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    shape-rendering: crispEdges;
+  }
+
+  .tv-qr-foot {
+    max-inline-size: 24ch;
+    font-size: 1.15cqi;
+    text-align: center;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-qr-closed {
+    display: none;
+    justify-items: center;
+    gap: 0.6cqi;
+    padding-block: 4cqi;
+    text-align: center;
+  }
+
+  .tv-qr-closed-title {
+    font-size: 2.2cqi;
+    font-weight: var(--tl-type-weight-semibold);
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-qr-closed-body {
+    font-size: 1.1cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  :scope[data-expired="true"] .tv-qr-head,
+  :scope[data-expired="true"] .tv-qr,
+  :scope[data-expired="true"] .tv-qr-foot,
+  :scope[data-expired="true"] .quality-badge--secure {
+    display: none;
+  }
+
+  :scope[data-expired="true"] .tv-qr-closed {
+    display: block grid;
+  }
+
+  :scope[data-expired="true"] .tv-pair-help [data-demo-focus="true"] {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .tv-pair-help {
+    display: block flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2cqi;
+    padding-block-start: 0.5cqi;
+    font-size: 1.15cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-pair-help .tv-button {
+    min-block-size: 3.1cqi;
+    font-size: 1.15cqi;
+  }
+
+  :scope[data-expired="true"] .tv-pair-live {
+    display: none;
+  }
+
+  :scope[data-expired="false"] .tv-pair-expired {
+    display: none;
+  }
+
+  :scope[data-expired="true"] .tv-qr-card {
+    opacity: 0.28;
+  }
+
+  .tv-expired-box {
+    display: block grid;
+    gap: 1.1cqi;
+    padding: 1.5cqi;
+    border: 1px solid color-mix(in oklab, var(--tl-color-danger) 50%, transparent);
+    border-radius: var(--tl-radius-lg);
+    background: color-mix(in oklab, var(--tl-color-danger) 8%, transparent);
+    justify-self: start;
+    max-inline-size: 42cqi;
+  }
+
+  .tv-expired-kicker {
+    display: block flex;
+    align-items: center;
+    gap: 0.6cqi;
+    font-size: 1.15cqi;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--tl-color-danger);
+  }
+
+  .tv-expired-kicker .icon {
+    inline-size: 1.2cqi;
+    block-size: 1.2cqi;
+  }
+
+  .tv-expired-title {
+    font-size: 3cqi;
+    font-weight: var(--tl-type-weight-bold);
+    line-height: 1.05;
+  }
+
+  .tv-expired-body {
+    font-size: 1.2cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  }
+
+  @scope (.tv-search) {
+:scope {
+    display: block grid;
+    grid-template-rows: auto auto 12cqi 1fr auto auto;
+    gap: 1.1cqi;
+  }
+
+  .tv-search-head {
+    display: block flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 2cqi;
+  }
+
+  .tv-search-title {
+    font-size: 4.5cqi;
+    font-weight: var(--tl-type-weight-bold);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .tv-search-lede {
+    max-inline-size: 40ch;
+    font-size: 1.25cqi;
+    text-align: end;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-search-tiles {
+    display: block grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.4cqi;
+  }
+
+  .tv-search-tile {
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.4cqi;
+    padding: 1.2cqi 1.5cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background: var(--tl-color-surface);
+    text-align: start;
+  }
+
+  .tv-search-tile--voice {
+    background:
+      linear-gradient(100deg, color-mix(in oklab, var(--tl-color-accent) 12%, transparent), transparent 70%),
+      var(--tl-color-surface);
+  }
+
+  .tv-search-tile-icon {
+    display: block grid;
+    place-items: center;
+    inline-size: 5.2cqi;
+    block-size: 5.2cqi;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-surface-raised);
+    color: var(--tl-color-accent);
+  }
+
+  .tv-search-tile-icon .icon {
+    inline-size: 2.4cqi;
+    block-size: 2.4cqi;
+  }
+
+  .tv-search-tile-text {
+    display: block grid;
+    gap: 0.2cqi;
+    min-inline-size: 0;
+  }
+
+  .tv-search-tile-title {
+    font-size: 1.9cqi;
+    font-weight: var(--tl-type-weight-semibold);
+  }
+
+  .tv-search-tile-sub {
+    font-size: 1.2cqi;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .tv-search-tile-qr {
+    inline-size: 6.6cqi;
+    block-size: 6.6cqi;
+    padding: 0.3cqi;
+    border-radius: var(--tl-radius-sm);
+    background: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    shape-rendering: crispEdges;
+  }
+
+  .tv-genres {
+    display: block grid;
+    grid-template-rows: auto 1fr;
+    gap: 0.7cqi;
+    min-block-size: 0;
+  }
+
+  .tv-genres-head {
+    display: block flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .tv-genres-title {
+    font-size: 1.9cqi;
+    font-weight: var(--tl-type-weight-semibold);
+  }
+
+  .tv-genres-rail {
+    display: block flex;
+    gap: 1.1cqi;
+    align-items: stretch;
+  }
+
+  .tv-genre {
+    position: relative;
+    display: block grid;
+    align-content: end;
+    inline-size: 10.6cqi;
+    block-size: 8.4cqi;
+    padding: 0.9cqi;
+    border-radius: var(--tl-radius-md);
+    overflow: hidden;
+    text-align: start;
+    font-size: 1.4cqi;
+    font-weight: var(--tl-type-weight-semibold);
+    color: var(--tl-color-text-primary);
+    isolation: isolate;
+  }
+
+  .tv-genre::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    z-index: -1;
+    background:
+      linear-gradient(0deg, color-mix(in oklab, var(--tl-color-background) 62%, transparent), transparent 74%),
+      var(--genre, var(--tl-color-surface-raised));
+  }
+
+  .tv-genre--a {
+    --genre: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 62%);
+  }
+
+  .tv-genre--b {
+    --genre: color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 68%);
+  }
+
+  .tv-genre--c {
+    --genre: color-mix(in oklab, var(--tl-color-danger), var(--tl-color-background) 64%);
+  }
+
+  .tv-genre--d {
+    --genre: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-surface-overlay) 58%);
+  }
+
+  .tv-genre--e {
+    --genre: color-mix(in oklab, var(--tl-color-text-secondary), var(--tl-color-background) 70%);
+  }
+
+  .tv-alphabet {
+    display: block grid;
+    gap: 0.6cqi;
+  }
+
+  .tv-alphabet-head {
+    display: block flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1cqi;
+    font-size: 1.2cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-alphabet-head strong {
+    color: var(--tl-color-text-secondary);
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  .tv-letters {
+    display: block grid;
+    grid-template-columns: repeat(26, 1fr);
+    gap: 0.35cqi;
+  }
+
+  .tv-letter {
+    display: block grid;
+    place-items: center;
+    min-block-size: 3.4cqi;
+    border: 1px solid var(--tl-color-border);
+    border-radius: var(--tl-radius-sm);
+    background: var(--tl-color-surface);
+    font-family: var(--tl-font-mono);
+    font-size: 1.3cqi;
+    color: var(--tl-color-text-secondary);
+
+    &:hover {
+      background: var(--tl-color-surface-overlay);
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  .tv-suggest {
+    display: block flex;
+    align-items: center;
+    gap: 0.8cqi;
+    padding-inline: 0.2cqi;
+    font-size: 1.18cqi;
+    color: var(--tl-color-text-muted);
+  }
+
+  .tv-suggest strong {
+    color: var(--tl-color-text-primary);
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  }
+  @scope (.tv-rail-all) {
+    :scope {
+      display: inline flex;
+      align-items: center;
+      gap: 0.5cqi;
+      min-block-size: 3cqi;
+      padding-inline: 0.8cqi;
+      font-size: 1.2cqi;
+      color: var(--tl-color-text-secondary);
+      white-space: nowrap;
+
+      &:hover {
+        color: var(--tl-color-text-primary);
+      }
+    }
+
+    .icon {
+      inline-size: 1.1cqi;
+      block-size: 1.1cqi;
+    }
+  }
+}
+
+@layer boards {
+  .board-note {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--tl-space-lg);
+    padding-block-start: var(--tl-space-lg);
+    border-block-start: 1px solid var(--tl-color-border);
+  }
+
+  .board-note p {
+    max-inline-size: 82ch;
+    font-size: 0.875rem;
+    color: var(--tl-color-text-secondary);
+  }
+
+  .board-note strong {
+    color: var(--tl-color-text-primary);
+    font-weight: var(--tl-type-weight-medium);
+  }
+
+  .board-note .mono {
+    font-family: var(--tl-font-mono);
+    font-size: 0.75rem;
+    color: var(--tl-color-text-muted);
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .focus-key {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-lg);
+    font-family: var(--tl-font-mono);
+    font-size: 0.6875rem;
+    color: var(--tl-color-text-muted);
+  }
+
+  .focus-key span {
+    display: inline flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
+  }
+
+  .focus-key i {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border: 1px solid var(--tl-color-focus);
+    border-radius: var(--tl-radius-pill);
+    display: inline flow-root;
+  }
+}
+
+@layer utilities {
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .mono {
+    font-family: var(--tl-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5.5h3v13H8zM13 5.5h3v13h-3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5.5v13M18 6.4v11.2L9.4 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5.5v13M6 6.4v11.2L14.6 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3.2c4.8 0 5.8 10 10.6 10H20M4 17h3.2c1.9 0 3.2-1.6 4.4-3.4M20 7h-2.2c-1.9 0-3.2 1.6-4.4 3.4M17 4l3 3-3 3M17 14l3 3-3 3"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 4l3 3-3 3M20 7H8a4 4 0 0 0-4 4v1M7 20l-3-3 3-3M4 17h12a4 4 0 0 0 4-4v-1"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 5v14l8-2V7z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.4 15.4 20 20"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h11M4 11h11M4 16h7M18 7v10"/><path d="m15.5 14 5 3-5 3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4 21 20H3zM12 10v5M12 18h.01"/></symbol>
+    <symbol id="i-seed" viewBox="0 0 24 24"><path d="M20 4c-8 0-13 3.5-13 9a6 6 0 0 0 6 6c4.5 0 7-4 7-9z"/><path d="M4 20c1.5-5 5-8 9-9"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4M12 17h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 6.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </defs>
+</svg>
+
+<main class="tv-page">
+  <header class="page-intro">
+    <p class="eyebrow">Variante B · TV</p>
+    <h1>Dez pés, só o D-pad</h1>
+    <p>Quatro telas de 1920 × 1080. O foco é o estado principal: um anel de 3% da largura, escala de 1,055 e número de ordem visível. A barra de navegação está a 4,5% das bordas; nada essencial vive fora da zona segura. Nenhum texto abaixo de 20 px equivalentes a três metros.</p>
+    <div class="focus-key" aria-label="Legenda de foco">
+      <span><i aria-hidden="true"></i> anel de foco</span>
+      <span>setas movem</span>
+      <span>OK abre</span>
+      <span>Voltar retorna</span>
+    </div>
+  </header>
+
+  <section class="tv-board" aria-labelledby="tv-home-title">
+    <header class="tv-board-head">
+      <span class="tv-board-index">01</span>
+      <div>
+        <h2 class="tv-board-title" id="tv-home-title">Home com foco numerado</h2>
+        <p class="tv-board-lede">Trilhos horizontais, um herói com o que estava tocando e ordem de foco de leitura. O número mostra a sequência; o anel mostra onde o controle está agora.</p>
+      </div>
+      <ul class="tv-board-tags" aria-label="Recursos desta tela">
+        <li class="tv-tag">1920 × 1080</li>
+        <li class="tv-tag">foco 1.055</li>
+        <li class="tv-tag">zona segura 4,5%</li>
+      </ul>
+    </header>
+
+    <div class="tv-frame">
+      <div class="tv-stage tv-home show-order" data-stage="home">
+        <nav class="tv-nav" aria-label="Navegação principal">
+          <span class="tv-brand">
+            <span class="tv-brand-mark" aria-hidden="true"><svg class="icon"><path d="M4 13c2.5-5 5-5 7.5 0s5 5 8.5 0" stroke-width="1.4"/></svg></span>
+            talune
+          </span>
+          <div class="tv-nav-items">
+            <button class="tv-nav-item" type="button" data-focus="1" tabindex="0" data-rail="nav" aria-current="page">Música</button>
+            <button class="tv-nav-item" type="button" data-focus="2" tabindex="0" data-rail="nav">Biblioteca</button>
+            <button class="tv-nav-item" type="button" data-focus="3" tabindex="0" data-rail="nav">Busca</button>
+            <button class="tv-nav-item" type="button" data-focus="4" tabindex="0" data-rail="nav">Fila</button>
+          </div>
+          <div class="tv-nav-meta">
+            <span>21:04</span>
+            <span class="tv-avatar" aria-hidden="true">MC</span>
+          </div>
+        </nav>
+
+        <section class="tv-hero" aria-labelledby="tv-hero-title">
+          <div class="cover tv-hero-art art-mare">
+            <svg class="cover-lines" viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="80" cy="34" r="18" stroke-width="1"/>
+              <path d="M0 78c15-6 28-6 42 0s27 6 42 0 24-5 36 1" stroke-width="1.2"/>
+              <path d="M0 88c15-6 28-6 42 0s27 6 42 0 24-5 36 1" stroke-width=".7" opacity=".7"/>
+            </svg>
+            <span class="cover-sheen" aria-hidden="true"></span>
+          </div>
+          <div class="tv-hero-copy">
+            <p class="tv-kicker">Continue de onde parou</p>
+            <h3 class="tv-hero-title" id="tv-hero-title">Maré de Vidro</h3>
+            <p class="tv-hero-meta"><span>Íris Cobalto</span><span class="dot" aria-hidden="true"></span><span class="mono">faixa 1 de 10</span><span class="dot" aria-hidden="true"></span><span>0:42 de 4:12</span><span class="quality-badge quality-badge--hires"><span class="quality-dot" aria-hidden="true"></span>24/96</span></p>
+          </div>
+          <div class="tv-hero-actions">
+            <button class="tv-button tv-button--primary" type="button" data-focus="5" tabindex="0">Continuar</button>
+            <button class="tv-button tv-button--secondary" type="button" data-focus="6" tabindex="0">Ver álbum</button>
+          </div>
+        </section>
+
+        <section class="tv-rail-section" aria-labelledby="tv-continue-title">
+          <div class="tv-rail-head">
+            <h3 class="tv-rail-title" id="tv-continue-title">Continuar ouvindo</h3>
+            <button class="tv-rail-all" type="button" data-focus="14" tabindex="0">Ver tudo <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+          </div>
+          <div class="tv-rail" data-rail="continue">
+            <button class="tv-card" type="button" data-focus="7" tabindex="0" data-autofocus data-demo-focus="true">
+              <span class="cover tv-card-art art-mare"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Maré de Vidro</span>
+              <span class="tv-card-sub" title="Íris Cobalto · 4:12 restantes">Íris Cobalto · 4:12 restantes</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="8" tabindex="0">
+              <span class="cover tv-card-art art-selva"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Sal e Prata</span>
+              <span class="tv-card-sub">Íris Cobalto · EP</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="9" tabindex="0">
+              <span class="cover tv-card-art art-cobalto"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Cidade Submersa</span>
+              <span class="tv-card-sub">Téo Vento · 24/48</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="10" tabindex="0">
+              <span class="cover tv-card-art art-quadrante"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Quadrante</span>
+              <span class="tv-card-sub">Nara Sul · 24/192</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="11" tabindex="0">
+              <span class="cover tv-card-art art-cobalto"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Noite Clara</span>
+              <span class="tv-card-sub" title="Íris Cobalto · single">Íris Cobalto · single</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="12" tabindex="0">
+              <span class="cover tv-card-art art-quadrante"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Maré Baixa</span>
+              <span class="tv-card-sub" title="Clara Noroeste · 16/44">Clara Noroeste · 16/44</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="13" tabindex="0">
+              <span class="cover tv-card-art art-selva"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Poeira Fina</span>
+              <span class="tv-card-sub" title="Clara Noroeste · 16/44">Clara Noroeste · 16/44</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="tv-rail-section" aria-labelledby="tv-library-title">
+          <div class="tv-rail-head">
+            <h3 class="tv-rail-title" id="tv-library-title">Da sua biblioteca</h3>
+            <button class="tv-rail-all" type="button" data-focus="22" tabindex="0">Ver tudo <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+          </div>
+          <div class="tv-rail" data-rail="library">
+            <button class="tv-card" type="button" data-focus="15" tabindex="0">
+              <span class="cover tv-card-art art-selva"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Ao Vivo no Farol</span>
+              <span class="tv-card-sub" title="Selva Norte Ensemble">Selva Norte Ensemble</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="16" tabindex="0">
+              <span class="cover tv-card-art art-mare"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Poeira Fina</span>
+              <span class="tv-card-sub" title="Clara Noroeste · 16/44">Clara Noroeste · 16/44</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="17" tabindex="0">
+              <span class="cover tv-card-art art-quadrante"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Sessão da noite</span>
+              <span class="tv-card-sub">Playlist · 48 faixas</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="18" tabindex="0">
+              <span class="cover tv-card-art art-cobalto"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Para ler no trem</span>
+              <span class="tv-card-sub">Playlist · 32 faixas</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="19" tabindex="0">
+              <span class="cover tv-card-art art-mare"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Norte</span>
+              <span class="tv-card-sub">Nara Sul · 24/192</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="20" tabindex="0">
+              <span class="cover tv-card-art art-selva"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Vento Sul</span>
+              <span class="tv-card-sub">Íris Cobalto · 24/48</span>
+            </button>
+            <button class="tv-card" type="button" data-focus="21" tabindex="0">
+              <span class="cover tv-card-art art-quadrante"><span class="cover-sheen"></span></span>
+              <span class="tv-card-title">Porto Interior</span>
+              <span class="tv-card-sub">Téo Vento · 24/48</span>
+            </button>
+          </div>
+        </section>
+
+        <p class="tv-hint"><kbd>←</kbd><kbd>→</kbd> trilho <kbd>↑</kbd><kbd>↓</kbd> seção <kbd>OK</kbd> abrir <kbd>Voltar</kbd> sair</p>
+      </div>
+    </div>
+
+    <footer class="tv-board-foot">
+      <p><strong>Ordem de foco:</strong> navegação 1–4, herói 5–6, primeiro trilho 7–13 e “ver tudo” 14, segundo trilho 15–21 e “ver tudo” 22. O foco nunca sai da tela; ao fim de um trilho, a seta desce para o próximo. O cartão focado cresce 5,5% e ganha anel de 0,3 cqi.</p>
+      <span class="mono">foco 7 / 22</span>
+    </footer>
+  </section>
+
+  <section class="tv-board" aria-labelledby="tv-player-title">
+    <header class="tv-board-head">
+      <span class="tv-board-index">02</span>
+      <div>
+        <h2 class="tv-board-title" id="tv-player-title">Player em tela cheia e fila</h2>
+        <p class="tv-board-lede">Capa grande, tipografia de sala, transporte com alvo de 7% da largura e a fila como painel lateral. A semente e o pivô ficam visíveis o tempo todo, não num submenu.</p>
+      </div>
+      <ul class="tv-board-tags" aria-label="Recursos desta tela">
+        <li class="tv-tag">capa 32,5 cqi</li>
+        <li class="tv-tag">play 7 cqi</li>
+        <li class="tv-tag">fila 27,5 cqi</li>
+      </ul>
+    </header>
+
+    <div class="tv-frame">
+      <div class="tv-stage" data-stage="player">
+        <div class="tv-player">
+          <div class="tv-player-main">
+            <div class="tv-player-top">
+              <span class="tv-kicker">Tocando de</span>
+              <span class="tv-player-origin">Disco · Maré de Vidro</span>
+            </div>
+            <div class="cover tv-player-cover art-mare">
+              <svg class="cover-lines" viewBox="0 0 240 240" aria-hidden="true">
+                <circle cx="166" cy="70" r="34" stroke-width="1"/>
+                <circle cx="166" cy="70" r="50" stroke-width=".6" opacity=".7"/>
+                <path d="M0 158c30-12 56-12 84 0s54 12 84 0 48-10 72 2" stroke-width="1.2"/>
+                <path d="M0 172c30-12 56-12 84 0s54 12 84 0 48-10 72 2" stroke-width=".8" opacity=".7"/>
+                <path d="M0 186c30-12 56-12 84 0s54 12 84 0 48-10 72 2" stroke-width=".65" opacity=".5"/>
+              </svg>
+              <span class="cover-sheen" aria-hidden="true"></span>
+              <span class="visually-hidden">Capa de Maré de Vidro, de Íris Cobalto</span>
+            </div>
+          </div>
+
+          <div class="tv-player-main">
+            <h3 class="tv-player-title">Fio de Luz</h3>
+            <p class="tv-player-artist">Íris Cobalto</p>
+            <div class="tv-player-badges">
+              <span class="quality-badge quality-badge--hires"><span class="quality-dot" aria-hidden="true"></span>24-BIT 96KHZ FLAC</span>
+              <span class="quality-badge quality-badge--bitperfect">Bit-perfect</span>
+              <span class="tv-player-scope"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg> Disco · semente 4C9E · pivô 01</span>
+            </div>
+            <div class="tv-progress">
+              <div class="tv-progress-track" role="slider" aria-label="Posição da faixa" aria-valuemin="0" aria-valuemax="252" aria-valuenow="96" tabindex="0">
+                <span class="tv-progress-fill"></span>
+              </div>
+              <div class="tv-progress-times"><span>1:36</span><span>4:12</span></div>
+            </div>
+            <div class="tv-transport">
+              <button class="tv-transport-button" type="button" aria-label="Embaralhar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+              <button class="tv-transport-button" type="button" aria-label="Faixa anterior"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button class="tv-play" type="button" aria-label="Pausar" data-demo-focus="true"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+              <button class="tv-transport-button" type="button" aria-label="Próxima faixa"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button class="tv-transport-button" type="button" aria-label="Repetir: desligado" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button>
+            </div>
+            <p class="tv-hint" style="justify-content:start"><kbd>OK</kbd> pausar <kbd>←</kbd><kbd>→</kbd> faixa <kbd>↑</kbd> fila</p>
+          </div>
+
+          <aside class="tv-queue" aria-labelledby="tv-queue-title">
+            <div class="tv-queue-head">
+              <h3 class="tv-queue-title" id="tv-queue-title">Fila</h3>
+              <span class="tv-queue-count">12 faixas · 52 min</span>
+            </div>
+            <div class="tv-queue-origin">
+              <span class="tv-queue-origin-kicker">Tocando de</span>
+              <span class="tv-queue-origin-title">Disco · Maré de Vidro</span>
+              <span class="tv-queue-origin-meta"><span class="tv-queue-seed"><svg class="icon" style="inline-size:.8cqi;block-size:.8cqi" aria-hidden="true"><use href="#i-seed"/></svg>4C9E</span> pivô 01 · ordem original guardada</span>
+            </div>
+            <div class="tv-queue-list">
+              <div class="tv-queue-row" aria-current="true">
+                <span class="cover tv-queue-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="tv-queue-text"><span class="tv-queue-title-row">Fio de Luz</span><span class="tv-queue-sub">Íris Cobalto · agora</span></span>
+                <span class="tv-queue-time">4:12</span>
+              </div>
+              <button class="tv-queue-row" type="button" data-rail="queue">
+                <span class="cover tv-queue-cover art-cobalto" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="tv-queue-text"><span class="tv-queue-title-row">Neblina</span><span class="tv-queue-sub">Íris Cobalto</span></span>
+                <span class="tv-queue-time">4:26</span>
+              </button>
+              <button class="tv-queue-row" type="button" data-rail="queue">
+                <span class="cover tv-queue-cover art-quadrante" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="tv-queue-text"><span class="tv-queue-title-row">Areia Fina</span><span class="tv-queue-sub">Íris Cobalto</span></span>
+                <span class="tv-queue-time">2:49</span>
+              </button>
+              <button class="tv-queue-row" type="button" data-rail="queue">
+                <span class="cover tv-queue-cover art-selva" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="tv-queue-text"><span class="tv-queue-title-row">Último Verão</span><span class="tv-queue-sub">Íris Cobalto</span></span>
+                <span class="tv-queue-time">3:57</span>
+              </button>
+              <button class="tv-queue-row" type="button" data-rail="queue">
+                <span class="cover tv-queue-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="tv-queue-text"><span class="tv-queue-title-row">Maré de Vidro</span><span class="tv-queue-sub">Íris Cobalto</span></span>
+                <span class="tv-queue-time">5:03</span>
+              </button>
+              <button class="tv-queue-row" type="button" data-rail="queue">
+                <span class="cover tv-queue-cover art-selva" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="tv-queue-text"><span class="tv-queue-title-row">Sal e Prata</span><span class="tv-queue-sub">Íris Cobalto</span></span>
+                <span class="tv-queue-time">3:31</span>
+              </button>
+            </div>
+            <div class="tv-queue-foot"><span>ordem original guardada</span><button class="tv-button tv-button--ghost" type="button">Ver fila completa</button></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <footer class="tv-board-foot">
+      <p><strong>Regra de foco:</strong> o transporte é o primeiro grupo; a fila entra por cima quando a seta sobe. O play é o maior alvo da tela (7 cqi, 134 px em 1080p) e o único branco sólido. A fila mostra a origem e a semente, para o usuário não perder de onde veio o shuffle.</p>
+      <span class="mono">play · 7 cqi</span>
+    </footer>
+  </section>
+
+  <section class="tv-board" aria-labelledby="tv-pair-title">
+    <header class="tv-board-head">
+      <span class="tv-board-index">03</span>
+      <div>
+        <h2 class="tv-board-title" id="tv-pair-title">Pareamento por código curto</h2>
+        <p class="tv-board-lede">A TV não tem teclado confortável. O código de seis caracteres, o QR e a contagem regressiva fazem a entrada da conta sem digitar senha na sala. O estado expirado troca o código por uma ação.</p>
+      </div>
+      <ul class="tv-board-tags" aria-label="Recursos desta tela">
+        <li class="tv-tag">código 6</li>
+        <li class="tv-tag">QR 20,5 cqi</li>
+        <li class="tv-tag">expira 5 min</li>
+      </ul>
+    </header>
+
+    <div class="tv-frame">
+      <div class="tv-stage tv-pair" data-stage="pair" data-expired="false" id="pair-stage">
+        <div class="tv-pair-copy">
+          <div class="tv-pair-live">
+            <p class="tv-kicker">Parear esta TV</p>
+            <h3 class="tv-pair-title">Entre sem digitar senha.</h3>
+            <p class="tv-pair-lede">Abra o Talune no celular, toque em Perfil e escolha “Parear TV”. Depois digite o código abaixo ou escaneie o QR.</p>
+            <p class="tv-code" aria-label="Código de pareamento: 7 K 2 Q 9 F">
+              <span class="tv-code-group"><span>7</span><span>K</span><span>2</span></span>
+              <span class="tv-code-space" aria-hidden="true">·</span>
+              <span class="tv-code-group"><span>Q</span><span>9</span><span>F</span></span>
+            </p>
+            <p class="tv-pair-timer">Expira em <strong>04:32</strong> <span class="tv-pair-bar" aria-hidden="true"><span class="tv-pair-bar-fill"></span></span></p>
+            <div class="tv-steps">
+              <p class="tv-step"><span class="tv-step-num">1</span><span>Abra o Talune no celular ou tablet.</span></p>
+              <p class="tv-step"><span class="tv-step-num">2</span><span>Toque em <strong>Perfil › Parear TV</strong>.</span></p>
+              <p class="tv-step"><span class="tv-step-num">3</span><span>Digite o código ou escaneie o QR ao lado.</span></p>
+            </div>
+          </div>
+
+          <div class="tv-pair-expired">
+            <div class="tv-expired-box">
+              <p class="tv-expired-kicker"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg> Código expirado</p>
+              <h3 class="tv-expired-title">O tempo acabou.</h3>
+              <p class="tv-expired-body">Por segurança, este código e o QR anterior não podem ser reutilizados. Gere um novo ou entre por outro aparelho já pareado.</p>
+              <button class="tv-button tv-button--primary" type="button" data-demo-focus="true" style="justify-self:start">Gerar novo código</button>
+            </div>
+          </div>
+
+          <div class="tv-pair-help">
+            <span>O código não dá acesso à conta; só autoriza esta TV.</span>
+            <button class="tv-button tv-button--ghost" type="button" data-demo-focus="true"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg> Ajuda</button>
+          </div>
+        </div>
+
+        <aside class="tv-qr-card" aria-label="Pareamento por QR">
+          <p class="tv-qr-head"><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg> Escaneie com a câmera</p>
+          <svg class="tv-qr" viewBox="0 0 29 29" role="img" aria-label="QR de pareamento">
+            <rect width="29" height="29" fill="currentColor" opacity=".08"/>
+            <path fill="currentColor" d="M0 0h7v1h-7zM10 0h3v1h-3zM16 0h4v1h-4zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h2v1h-2zM13 1h1v1h-1zM16 1h1v1h-1zM19 1h2v1h-2zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM10 2h3v1h-3zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM14 3h7v1h-7zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM10 4h4v1h-4zM17 4h1v1h-1zM19 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM15 5h5v1h-5zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h2v1h-2zM18 7h1v1h-1zM6 8h1v1h-1zM9 8h2v1h-2zM13 8h3v1h-3zM18 8h3v1h-3zM4 9h1v1h-1zM9 9h1v1h-1zM11 9h2v1h-2zM16 9h1v1h-1zM18 9h1v1h-1zM21 9h1v1h-1zM24 9h1v1h-1zM0 10h3v1h-3zM6 10h3v1h-3zM11 10h1v1h-1zM13 10h1v1h-1zM16 10h1v1h-1zM19 10h1v1h-1zM21 10h2v1h-2zM25 10h2v1h-2zM0 11h1v1h-1zM2 11h3v1h-3zM7 11h3v1h-3zM11 11h1v1h-1zM14 11h2v1h-2zM17 11h2v1h-2zM24 11h4v1h-4zM3 12h4v1h-4zM8 12h2v1h-2zM11 12h3v1h-3zM18 12h1v1h-1zM24 12h1v1h-1zM26 12h3v1h-3zM0 13h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM11 13h2v1h-2zM17 13h1v1h-1zM21 13h1v1h-1zM23 13h2v1h-2zM27 13h2v1h-2zM1 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM9 14h1v1h-1zM11 14h2v1h-2zM14 14h2v1h-1zM17 14h1v1h-1zM21 14h3v1h-3zM27 14h2v1h-2zM5 15h1v1h-1zM8 15h1v1h-1zM11 15h3v1h-3zM15 15h1v1h-1zM18 15h1v1h-1zM20 15h1v1h-1zM24 15h4v1h-4zM1 16h1v1h-1zM4 16h4v1h-4zM13 16h3v1h-3zM20 16h3v1h-3zM25 16h1v1h-1zM27 16h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM22 17h4v1h-4zM28 17h1v1h-1zM1 18h1v1h-1zM5 18h2v1h-2zM8 18h1v1h-1zM10 18h3v1h-3zM14 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h1v1h-1zM27 18h2v1h-2zM1 19h2v1h-2zM5 19h1v1h-1zM7 19h6v1h-6zM17 19h1v1h-1zM19 19h3v1h-3zM26 19h1v1h-1zM1 20h2v1h-2zM5 20h2v1h-2zM10 20h4v1h-4zM16 20h2v1h-2zM19 20h1v1h-1zM22 20h1v1h-1zM24 20h1v1h-1zM27 20h2v1h-2zM9 21h1v1h-1zM12 21h2v1h-2zM0 22h7v1h-7zM10 22h2v1h-2zM16 22h5v1h-5zM22 22h2v1h-2zM26 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h3v1h-3zM17 23h3v1h-3zM23 23h1v1h-1zM27 23h2v1h-2zM0 24h1v1h-1zM2 24h3v1h-1zM6 24h1v1h-1zM9 24h3v1h-1zM13 24h2v1h-1zM16 24h1v1h-1zM18 24h2v1h-2zM21 24h1v1h-1zM23 24h1v1h-1zM25 24h4v1h-4zM0 25h1v1h-1zM2 25h3v1h-1zM6 25h1v1h-1zM10 25h1v1h-1zM13 25h3v1h-1zM18 25h1v1h-1zM24 25h4v1h-4zM0 26h1v1h-1zM2 26h3v1h-1zM6 26h1v1h-1zM10 26h1v1h-1zM13 26h1v1h-1zM16 26h1v1h-1zM19 26h3v1h-3zM24 26h1v1h-1zM26 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM13 27h1v1h-1zM16 27h3v1h-3zM20 27h1v1h-1zM23 27h1v1h-1zM28 27h1v1h-1zM0 28h7v1h-7zM11 28h1v1h-1zM15 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM25 28h2v1h-2zM28 28h1v1h-1z"/>
+          </svg>
+          <div class="tv-qr-closed" aria-hidden="true">
+            <p class="tv-qr-closed-title">QR encerrado</p>
+            <p class="tv-qr-closed-body">Gere um novo código para tentar de novo.</p>
+          </div>
+          <p class="tv-qr-foot">Abra a câmera do celular e aponte para o código.</p>
+          <span class="quality-badge quality-badge--secure"><span class="quality-dot" aria-hidden="true"></span>conexão segura</span>
+        </aside>
+      </div>
+    </div>
+
+    <footer class="tv-board-foot">
+      <p><strong>Estado expirado:</strong> o código e o QR somem, o foco vai para “Gerar novo código” e a contagem para em 00:00. O QR não carrega token nem URL assinada; o código só autoriza este aparelho. Use o botão ao lado para ver o estado.</p>
+      <button class="tv-state-toggle" type="button" id="pair-toggle" aria-pressed="false">Ver código expirado</button>
+    </footer>
+  </section>
+
+  <section class="tv-board" aria-labelledby="tv-search-title">
+    <header class="tv-board-head">
+      <span class="tv-board-index">04</span>
+      <div>
+        <h2 class="tv-board-title" id="tv-search-title">Busca sem teclado em tela cheia</h2>
+        <p class="tv-board-lede">Voz primeiro, celular como teclado confortável, gêneros como atalho e um alfabeto horizontal só como último recurso. O D-pad percorre letras sem abrir um teclado que cobre metade da tela.</p>
+      </div>
+      <ul class="tv-board-tags" aria-label="Recursos desta tela">
+        <li class="tv-tag">voz</li>
+        <li class="tv-tag">QR no celular</li>
+        <li class="tv-tag">A–Z horizontal</li>
+      </ul>
+    </header>
+
+    <div class="tv-frame">
+      <div class="tv-stage tv-search" data-stage="search">
+        <nav class="tv-nav" aria-label="Navegação principal">
+          <span class="tv-brand">
+            <span class="tv-brand-mark" aria-hidden="true"><svg class="icon"><path d="M4 13c2.5-5 5-5 7.5 0s5 5 8.5 0" stroke-width="1.4"/></svg></span>
+            talune
+          </span>
+          <div class="tv-nav-items">
+            <button class="tv-nav-item" type="button">Música</button>
+            <button class="tv-nav-item" type="button">Biblioteca</button>
+            <button class="tv-nav-item" type="button" aria-current="page">Busca</button>
+            <button class="tv-nav-item" type="button">Fila</button>
+          </div>
+          <div class="tv-nav-meta"><span>21:04</span><span class="tv-avatar" aria-hidden="true">MC</span></div>
+        </nav>
+
+        <div class="tv-search-head">
+          <h3 class="tv-search-title">O que você quer ouvir?</h3>
+          <p class="tv-search-lede">Sem teclado de 26 teclas ocupando a tela. Escolha uma das três entradas.</p>
+        </div>
+
+        <div class="tv-search-tiles">
+          <button class="tv-search-tile tv-search-tile--voice" type="button" data-demo-focus="true">
+            <span class="tv-search-tile-icon" aria-hidden="true"><svg class="icon"><use href="#i-mic"/></svg></span>
+            <span class="tv-search-tile-text"><span class="tv-search-tile-title">Falar no controle</span><span class="tv-search-tile-sub">Segure o botão de voz e diga “Íris Cobalto” ou “Maré de Vidro”.</span></span>
+            <svg class="icon" aria-hidden="true" style="inline-size:1.4cqi;block-size:1.4cqi"><use href="#i-chevron-right"/></svg>
+          </button>
+
+          <button class="tv-search-tile" type="button">
+            <span class="tv-search-tile-text"><span class="tv-search-tile-title">Buscar no celular</span><span class="tv-search-tile-sub">Escaneie o QR, digite no teclado do celular e o resultado abre aqui.</span></span>
+            <svg class="tv-search-tile-qr" viewBox="0 0 29 29" aria-hidden="true">
+              <rect width="29" height="29" fill="currentColor" opacity=".08"/>
+              <path fill="currentColor" d="M0 0h7v7H0zM22 0h7v7h-7zM0 22h7v7H0zM9 9h1v1H9zM11 9h3v1h-3zM16 9h1v1h-1zM18 9h3v1h-3zM24 9h1v1h-1zM10 11h2v1h-2zM14 11h2v1h-2zM18 11h1v1h-1zM20 11h2v1h-2zM25 11h3v1h-3zM9 13h3v1H9zM14 13h1v1h-1zM17 13h2v1h-2zM21 13h1v1h-1zM24 13h2v1h-2zM10 15h1v1h-1zM12 15h2v1h-2zM16 15h2v1h-2zM20 15h2v1h-2zM25 15h2v1h-2zM9 17h2v1H9zM13 17h2v1h-2zM18 17h2v1h-2zM22 17h1v1h-1zM25 17h1v1h-1zM10 19h3v1h-3zM15 19h1v1h-1zM18 19h3v1h-3zM23 19h2v1h-2zM9 21h1v1H9zM12 21h2v1h-2zM16 21h1v1h-1zM19 21h2v1h-2zM24 21h2v1h-2zM9 23h2v1H9zM13 23h1v1h-1zM16 23h3v1h-3zM21 23h1v1h-1zM24 23h1v1h-1zM10 25h1v1h-1zM13 25h2v1h-2zM18 25h2v1h-2zM22 25h3v1h-3z"/>
+            </svg>
+          </button>
+        </div>
+
+        <section class="tv-genres" aria-labelledby="tv-genres-title">
+          <div class="tv-genres-head"><h3 class="tv-genres-title" id="tv-genres-title">Ou comece por um gênero</h3><button class="tv-rail-all" type="button">Todos <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button></div>
+          <div class="tv-genres-rail">
+            <button class="tv-genre tv-genre--a" type="button">Dream pop</button>
+            <button class="tv-genre tv-genre--b" type="button">Jazz</button>
+            <button class="tv-genre tv-genre--c" type="button">MPB</button>
+            <button class="tv-genre tv-genre--d" type="button">Ambient</button>
+            <button class="tv-genre tv-genre--e" type="button">Clássico</button>
+            <button class="tv-genre tv-genre--d" type="button">Rock</button>
+            <button class="tv-genre tv-genre--b" type="button">Soul</button>
+          </div>
+        </section>
+
+        <section class="tv-alphabet" aria-labelledby="tv-alphabet-title">
+          <div class="tv-alphabet-head"><span id="tv-alphabet-title"><strong>Ou soletre com o D-pad</strong> · duas letras já sugerem</span><span>M · 3 sugestões</span></div>
+          <div class="tv-letters" data-rail="alphabet">
+            <button class="tv-letter" type="button">A</button><button class="tv-letter" type="button">B</button><button class="tv-letter" type="button">C</button><button class="tv-letter" type="button">D</button><button class="tv-letter" type="button">E</button><button class="tv-letter" type="button">F</button><button class="tv-letter" type="button">G</button><button class="tv-letter" type="button">H</button><button class="tv-letter" type="button">I</button><button class="tv-letter" type="button">J</button><button class="tv-letter" type="button">K</button><button class="tv-letter" type="button">L</button><button class="tv-letter" type="button" data-demo-focus="true">M</button><button class="tv-letter" type="button">N</button><button class="tv-letter" type="button">O</button><button class="tv-letter" type="button">P</button><button class="tv-letter" type="button">Q</button><button class="tv-letter" type="button">R</button><button class="tv-letter" type="button">S</button><button class="tv-letter" type="button">T</button><button class="tv-letter" type="button">U</button><button class="tv-letter" type="button">V</button><button class="tv-letter" type="button">W</button><button class="tv-letter" type="button">X</button><button class="tv-letter" type="button">Y</button><button class="tv-letter" type="button">Z</button>
+          </div>
+        </section>
+
+        <p class="tv-suggest"><svg class="icon" style="inline-size:1.2cqi;block-size:1.2cqi" aria-hidden="true"><use href="#i-search"/></svg> Sugestões para <strong>M</strong> · Maré de Vidro, Maré Baixa, MPB</p>
+      </div>
+    </div>
+
+    <footer class="tv-board-foot">
+      <p><strong>Por que não um teclado na tela:</strong> 26 teclas em grade com D-pad custam dezenas de cliques e cobrem o resultado. A voz resolve o caso comum; o celular resolve o caso difícil; o alfabeto horizontal resolve o caso sem microfone, sem sair da tela. O sistema já traz busca por voz no controle de Android TV.</p>
+      <span class="mono">A–Z · 26 alvos</span>
+    </footer>
+  </section>
+
+  <footer class="board-note">
+    <p><strong>Variante B · TV.</strong> Quatro telas de 1920 × 1080 com foco explícito, zona segura de 4,5% nas laterais e 3% no topo e na base. Todos os dados são fictícios; o QR é um desenho, não um código real. Nenhuma imagem externa.</p>
+    <span class="mono">Talune · 10 pés<br>1920 × 1080</span>
+  </footer>
+</main>
+
+<script>
+const stages = [...document.querySelectorAll(".tv-stage")];
+
+function focusables(stage) {
+  return [...stage.querySelectorAll('button, a[href], [tabindex="0"]')].filter((el) => el.offsetParent !== null);
+}
+
+stages.forEach((stage) => {
+  stage.addEventListener("keydown", (event) => {
+    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+    if (!keys.includes(event.key)) return;
+    const items = focusables(stage);
+    if (!items.length) return;
+    const current = document.activeElement;
+    if (!items.includes(current)) {
+      event.preventDefault();
+      items[0].focus();
+      return;
+    }
+    const rect = current.getBoundingClientRect();
+    const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    let best = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+      if (item === current) continue;
+      const r = item.getBoundingClientRect();
+      const c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const dx = c.x - center.x;
+      const dy = c.y - center.y;
+      let primary;
+      let secondary;
+      if (event.key === "ArrowRight") {
+        if (dx <= 8) continue;
+        primary = dx;
+        secondary = Math.abs(dy);
+      } else if (event.key === "ArrowLeft") {
+        if (dx >= -8) continue;
+        primary = -dx;
+        secondary = Math.abs(dy);
+      } else if (event.key === "ArrowDown") {
+        if (dy <= 8) continue;
+        primary = dy;
+        secondary = Math.abs(dx);
+      } else {
+        if (dy >= -8) continue;
+        primary = -dy;
+        secondary = Math.abs(dx);
+      }
+      const score = primary + secondary * 2.4;
+      if (score < bestScore) {
+        bestScore = score;
+        best = item;
+      }
+    }
+    if (best) {
+      event.preventDefault();
+      best.focus();
+    }
+  });
+});
+
+const home = document.querySelector('[data-stage="home"]');
+if (home) {
+  const first = home.querySelector("[data-autofocus]");
+  if (first) first.focus({ preventScroll: true });
+}
+
+const pairStage = document.getElementById("pair-stage");
+const pairToggle = document.getElementById("pair-toggle");
+const pairTimer = pairStage ? pairStage.querySelector(".tv-pair-timer strong") : null;
+const pairBar = pairStage ? pairStage.querySelector(".tv-pair-bar-fill") : null;
+let pairRemaining = 300;
+let pairTimerId;
+
+function renderPairTimer() {
+  if (!pairTimer) return;
+  const minutes = String(Math.floor(pairRemaining / 60)).padStart(2, "0");
+  const seconds = String(pairRemaining % 60).padStart(2, "0");
+  pairTimer.textContent = minutes + ":" + seconds;
+  if (pairBar) pairBar.style.inlineSize = Math.max(0, (pairRemaining / 300) * 100) + "%";
+}
+
+function stopPairTimer() {
+  clearInterval(pairTimerId);
+  pairTimerId = undefined;
+}
+
+function expirePair(shouldFocus) {
+  stopPairTimer();
+  pairRemaining = 0;
+  renderPairTimer();
+  pairStage.dataset.expired = "true";
+  if (pairToggle) {
+    pairToggle.setAttribute("aria-pressed", "true");
+    pairToggle.textContent = "Voltar ao código válido";
+  }
+  if (shouldFocus) {
+    const action = pairStage.querySelector(".tv-pair-expired [data-demo-focus]");
+    if (action) action.focus({ preventScroll: true });
+  }
+}
+
+function startPairTimer() {
+  stopPairTimer();
+  pairRemaining = 300;
+  pairStage.dataset.expired = "false";
+  if (pairToggle) {
+    pairToggle.setAttribute("aria-pressed", "false");
+    pairToggle.textContent = "Ver código expirado";
+  }
+  renderPairTimer();
+  if (document.activeElement && document.activeElement.closest(".tv-pair-expired")) {
+    const help = pairStage.querySelector(".tv-pair-help button");
+    if (help) help.focus({ preventScroll: true });
+  }
+  pairTimerId = setInterval(() => {
+    pairRemaining -= 1;
+    renderPairTimer();
+    if (pairRemaining <= 0) expirePair(false);
+  }, 1000);
+}
+
+if (pairToggle && pairStage) {
+  pairToggle.addEventListener("click", () => {
+    if (pairStage.dataset.expired === "true") {
+      startPairTimer();
+    } else {
+      expirePair(true);
+    }
+  });
+  startPairTimer();
+}
+</script>
+</body>
+</html>

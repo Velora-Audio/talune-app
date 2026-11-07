@@ -1,0 +1,2770 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!-- MERGED: base variante-b-deepseek + comum.css. Refs originais intactas. -->
+<title>Talune — mobile</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="comum.css">
+<style>
+@layer reset, base, layout, components, boards, utilities;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  figure,
+  blockquote,
+  dl,
+  dd,
+  ul,
+  ol {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  img,
+  svg {
+    display: block flow;
+    max-inline-size: 100%;
+  }
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+@layer base {
+  :root {
+    --m-display: clamp(1.75rem, 1.4rem + 2.4cqi, 2.25rem);
+    --m-title: clamp(1.375rem, 1.15rem + 1.3cqi, 1.75rem);
+    --m-heading: clamp(1.125rem, 1rem + 0.8cqi, 1.375rem);
+    --m-body: clamp(1rem, 0.94rem + 0.25cqi, 1.0625rem);
+    --m-small: clamp(0.8125rem, 0.79rem + 0.1cqi, 0.875rem);
+    --m-caption: 0.75rem;
+    --m-label: clamp(0.625rem, 0.6rem + 0.06cqi, 0.6875rem);
+
+    background: var(--tl-color-background);
+    color: var(--tl-color-text-primary);
+    font-family: var(--tl-font-body);
+    font-size: var(--m-body);
+    line-height: 1.5;
+    font-synthesis: none;
+    scrollbar-color: var(--tl-color-surface-overlay) transparent;
+  }
+
+  body {
+    min-block-size: 100dvh;
+    background: var(--tl-color-background);
+    color: var(--tl-color-text-primary);
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  h2 {
+    font-size: var(--m-title);
+    font-weight: var(--tl-type-weight-bold);
+  }
+
+  h3 {
+    font-size: var(--m-heading);
+    font-weight: var(--tl-type-weight-semibold);
+  }
+
+  ::selection {
+    background: var(--tl-color-accent);
+    color: var(--tl-color-background);
+  }
+
+  :focus-visible {
+    outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+    outline-offset: 2px;
+  }
+
+  .icon {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sprite {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+  }
+}
+
+@layer layout {
+  .mobile-board {
+    max-inline-size: 96rem;
+    margin-inline: auto;
+    padding-block: var(--tl-space-xxl) var(--tl-space-4xl);
+    padding-inline: clamp(var(--tl-space-lg), 0.5rem + 2cqi, var(--tl-space-4xl));
+    display: block grid;
+    gap: var(--tl-space-xxl);
+  }
+
+  .phone-grid {
+    display: block grid;
+    grid-template-columns: repeat(auto-fit, 24.375rem);
+    gap: var(--tl-space-xxl) var(--tl-space-xl);
+    justify-content: center;
+  }
+
+  .phone-figure {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    align-content: start;
+    justify-items: center;
+  }
+
+  .phone-caption {
+    inline-size: 24.375rem;
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--tl-space-sm);
+  }
+
+  .phone-caption-index {
+    font-family: var(--tl-font-mono);
+    font-size: var(--m-caption);
+    color: var(--tl-color-accent);
+    letter-spacing: 0.08em;
+  }
+
+  .phone-caption h2 {
+    font-size: var(--m-heading);
+    font-weight: var(--tl-type-weight-semibold);
+    line-height: 1.2;
+  }
+
+  .phone-caption p {
+    grid-column: 2;
+    font-size: var(--m-caption);
+    color: var(--tl-color-text-secondary);
+    max-inline-size: 46ch;
+  }
+
+  .phone {
+    position: relative;
+    inline-size: 24.375rem;
+    block-size: 52.75rem;
+    padding: 0.375rem;
+    border: 1px solid var(--tl-color-border);
+    border-radius: 2rem;
+    background: color-mix(in oklab, var(--tl-color-surface), var(--tl-color-background) 42%);
+    box-shadow: var(--tl-elevation-3);
+    container: phone / inline-size;
+    overflow: hidden;
+  }
+
+  .phone-screen {
+    --m-display: clamp(1.75rem, 1.4rem + 2.4cqi, 2.25rem);
+    --m-title: clamp(1.375rem, 1.15rem + 1.3cqi, 1.75rem);
+    --m-heading: clamp(1.125rem, 1rem + 0.8cqi, 1.375rem);
+    --m-body: clamp(1rem, 0.94rem + 0.25cqi, 1.0625rem);
+    --m-small: clamp(0.8125rem, 0.79rem + 0.1cqi, 0.875rem);
+    --m-caption: 0.75rem;
+    --m-label: clamp(0.625rem, 0.6rem + 0.06cqi, 0.6875rem);
+    font-size: var(--m-body);
+    position: relative;
+    display: block grid;
+    grid-template-rows: 2.75rem 3.5rem minmax(0, 1fr) auto auto;
+    block-size: 100%;
+    border-radius: 1.6875rem;
+    background: var(--tl-color-background);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .phone-screen--full {
+    grid-template-rows: 2.75rem minmax(0, 1fr);
+  }
+
+  .phone-screen--search {
+    grid-template-rows: 2.75rem minmax(0, 1fr) auto auto;
+  }
+
+  .phone-screen--sheet {
+    grid-template-rows: 2.75rem minmax(0, 1fr);
+  }
+
+  .phone-main {
+    min-block-size: 0;
+    overflow: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+
+  .phone-main::-webkit-scrollbar {
+    display: none;
+  }
+
+  @container grid (width <= 84rem) {
+    .phone-grid {
+      grid-template-columns: repeat(2, 24.375rem);
+    }
+  }
+
+  @container grid (width <= 54rem) {
+    .phone-grid {
+      grid-template-columns: 24.375rem;
+    }
+  }
+}
+
+@layer components {
+  @scope (.button) {
+    :scope {
+      display: inline flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 3rem;
+      padding-inline: var(--tl-space-lg);
+      border: 1px solid transparent;
+      border-radius: var(--tl-radius-md);
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-semibold);
+      line-height: 1.2;
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        border-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        transform var(--tl-motion-fast) var(--tl-motion-easing-standard);
+
+      &:active {
+        transform: scale(0.98);
+      }
+    }
+
+    :scope.button--primary {
+      background: var(--tl-color-text-primary);
+      color: var(--tl-color-background);
+    }
+
+    :scope.button--secondary {
+      background: var(--tl-color-surface-raised);
+      border-color: var(--tl-color-border);
+      color: var(--tl-color-text-primary);
+    }
+
+    :scope.button--ghost {
+      color: var(--tl-color-text-secondary);
+    }
+
+    :scope.button--danger {
+      background: var(--tl-color-danger);
+      color: var(--tl-color-background);
+    }
+
+    :scope.button--full {
+      inline-size: 100%;
+    }
+
+    :scope.button--small {
+      min-block-size: 2.75rem;
+      padding-inline: var(--tl-space-md);
+      font-size: var(--m-caption);
+    }
+
+    .button-icon {
+      display: block grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      border-radius: var(--tl-radius-md);
+      color: var(--tl-color-text-secondary);
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+      }
+    }
+
+    .button .icon {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+  }
+
+  @scope (.quality-badge) {
+    :scope {
+      --tier: var(--tl-color-quality-lossless);
+      display: inline flex;
+      align-items: center;
+      gap: 0.3125rem;
+      padding-inline: var(--tl-space-sm);
+      padding-block: 0.1875rem;
+      border: 1px solid color-mix(in oklab, var(--tier) 50%, transparent);
+      border-radius: var(--tl-radius-pill);
+      background: color-mix(in oklab, var(--tier) 10%, transparent);
+      color: var(--tier);
+      font-size: var(--m-label);
+      font-weight: var(--tl-type-weight-bold);
+      letter-spacing: 0.08em;
+      line-height: 1.4;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    :scope.quality-badge--hires {
+      --tier: var(--tl-color-quality-hi-res);
+    }
+
+    :scope.quality-badge--bitperfect {
+      --tier: var(--tl-color-accent);
+      letter-spacing: 0.1em;
+    }
+
+    .quality-dot {
+      inline-size: 0.3125rem;
+      block-size: 0.3125rem;
+      border-radius: var(--tl-radius-pill);
+      background: currentColor;
+    }
+  }
+
+  @scope (.status-bar) {
+    :scope {
+      display: block flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-inline: 1.5rem;
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-primary);
+      background: var(--tl-color-background);
+      z-index: var(--tl-z-sticky);
+    }
+
+    .status-icons {
+      display: block flex;
+      align-items: center;
+      gap: 0.375rem;
+      color: var(--tl-color-text-primary);
+    }
+
+    .status-icons .icon {
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+      stroke-width: 1.5;
+    }
+  }
+
+  @scope (.app-header) {
+    :scope {
+      display: block grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      padding-inline: var(--tl-space-md) var(--tl-space-sm);
+      border-block-end: 1px solid var(--tl-color-border);
+      background: color-mix(in oklab, var(--tl-color-background) 92%, transparent);
+      z-index: var(--tl-z-sticky);
+    }
+
+    .app-title {
+      font-size: var(--m-heading);
+      font-weight: var(--tl-type-weight-semibold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-actions {
+      display: block flex;
+      align-items: center;
+      gap: var(--tl-space-xxs);
+    }
+
+    .header-button {
+      display: block grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      border-radius: var(--tl-radius-pill);
+      color: var(--tl-color-text-secondary);
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+        color: var(--tl-color-text-primary);
+      }
+    }
+
+    .header-button .icon {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+  }
+
+  @scope (.tab-bar) {
+    :scope {
+      display: block grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      min-block-size: var(--tl-size-tab-bar);
+      padding-block-end: 0.25rem;
+      background: color-mix(in oklab, var(--tl-color-background) 94%, transparent);
+      border-block-start: 1px solid var(--tl-color-border);
+      z-index: var(--tl-z-sticky);
+    }
+
+    .tab {
+      position: relative;
+      display: block grid;
+      justify-items: center;
+      align-content: center;
+      gap: 0.1875rem;
+      min-block-size: 3.25rem;
+      color: var(--tl-color-text-secondary);
+
+      &[aria-current="page"] {
+        color: var(--tl-color-text-primary);
+      }
+
+      &[aria-current="page"]::before {
+        content: "";
+        position: absolute;
+        inset-block-start: 0;
+        inline-size: 1rem;
+        block-size: 2px;
+        border-radius: var(--tl-radius-pill);
+        background: var(--tl-color-accent);
+      }
+    }
+
+    .tab .icon {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+    }
+
+    .tab-label {
+      font-size: 0.625rem;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+    }
+  }
+
+  @scope (.mini-player) {
+    :scope {
+      position: relative;
+      display: block grid;
+      grid-template-columns: 3rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: var(--tl-size-mini-player);
+      padding-inline: var(--tl-space-md) var(--tl-space-xs);
+      background: var(--tl-color-surface-raised);
+      border-block-start: 1px solid var(--tl-color-border);
+      overflow: hidden;
+    }
+
+    .mini-cover {
+      inline-size: 3rem;
+      block-size: 3rem;
+    }
+
+    .mini-text {
+      display: block grid;
+      min-inline-size: 0;
+      gap: 1px;
+    }
+
+    .mini-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-actions {
+      display: block flex;
+      align-items: center;
+    }
+
+    .mini-progress {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      block-size: 2px;
+      background: var(--tl-color-surface-overlay);
+    }
+
+    .mini-progress-fill {
+      display: block flow;
+      inline-size: 37%;
+      block-size: 100%;
+      background: var(--tl-color-accent);
+    }
+  }
+
+  @scope (.scope-switch) {
+    :scope {
+      display: block grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-surface);
+    }
+
+    button {
+      min-block-size: 2.375rem;
+      border-radius: var(--tl-radius-pill);
+      font-size: var(--m-caption);
+      font-weight: var(--tl-type-weight-medium);
+      color: var(--tl-color-text-secondary);
+
+      &[aria-selected="true"] {
+        background: var(--tl-color-text-primary);
+        color: var(--tl-color-background);
+        font-weight: var(--tl-type-weight-semibold);
+      }
+    }
+  }
+
+  @scope (.mobile-search) {
+    :scope {
+      display: block grid;
+      grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 3rem;
+      padding-inline: var(--tl-space-md) var(--tl-space-xs);
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-md);
+      background: var(--tl-color-surface-raised);
+      color: var(--tl-color-text-muted);
+    }
+
+    input {
+      min-inline-size: 0;
+      border: 0;
+      background: transparent;
+      outline: none;
+      font-size: var(--m-body);
+
+      &::placeholder {
+        color: var(--tl-color-text-muted);
+      }
+    }
+
+    .mobile-search-filter {
+      position: relative;
+      display: block grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      border-radius: var(--tl-radius-md);
+      color: var(--tl-color-text-primary);
+    }
+
+    .filter-badge {
+      position: absolute;
+      inset-block-start: 0.375rem;
+      inset-inline-end: 0.375rem;
+      display: block grid;
+      place-items: center;
+      inline-size: 1rem;
+      block-size: 1rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-accent);
+      color: var(--tl-color-background);
+      font-family: var(--tl-font-mono);
+      font-size: 0.5625rem;
+      font-weight: var(--tl-type-weight-bold);
+    }
+  }
+
+  @scope (.chip-row) {
+    :scope {
+      display: block flex;
+      gap: var(--tl-space-xs);
+      overflow: auto;
+      scrollbar-width: none;
+      padding-block: 1px;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    .chip {
+      display: inline flex;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      min-block-size: 2.75rem;
+      padding-inline: var(--tl-space-md);
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-pill);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+      white-space: nowrap;
+      flex: none;
+
+      &[aria-pressed="true"] {
+        border-color: var(--tl-color-quality-lossless-stroke);
+        background: var(--tl-color-accent-tint);
+        color: var(--tl-color-accent);
+      }
+    }
+
+    .chip .icon {
+      inline-size: 0.75rem;
+      block-size: 0.75rem;
+    }
+
+    .chip--ghost {
+      border-color: transparent;
+      color: var(--tl-color-text-muted);
+    }
+  }
+
+  @scope (.mobile-section) {
+    :scope {
+      display: block grid;
+      gap: var(--tl-space-sm);
+      padding-inline: var(--tl-space-md);
+      padding-block: var(--tl-space-md);
+    }
+
+    .mobile-section-head {
+      display: block flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--tl-space-sm);
+    }
+
+    .mobile-section-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-semibold);
+    }
+
+    .mobile-section-action {
+      display: inline flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+    }
+  }
+
+  @scope (.shuffle-block) {
+    :scope {
+      display: block grid;
+      gap: var(--tl-space-xs);
+      padding-inline: var(--tl-space-md);
+      padding-block: var(--tl-space-sm);
+    }
+
+    .shuffle-main {
+      display: block grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 3.5rem;
+      padding-inline: var(--tl-space-md);
+      border-radius: var(--tl-radius-md);
+      background: var(--tl-color-text-primary);
+      color: var(--tl-color-background);
+      text-align: start;
+
+      &:active {
+        background: var(--tl-color-accent-bright);
+      }
+    }
+
+    .shuffle-main-text {
+      display: block grid;
+      gap: 1px;
+      min-inline-size: 0;
+    }
+
+    .shuffle-main-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-semibold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shuffle-main-sub {
+      font-size: var(--m-caption);
+      color: color-mix(in oklab, var(--tl-color-background) 62%, var(--tl-color-text-primary));
+    }
+
+    .shuffle-main .icon {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+
+    .shuffle-main-chevron {
+      display: block grid;
+      place-items: center;
+      inline-size: 2.5rem;
+      block-size: 2.5rem;
+      border-inline-start: 1px solid color-mix(in oklab, var(--tl-color-background) 18%, transparent);
+    }
+
+    .shuffle-hint {
+      display: block flex;
+      align-items: flex-start;
+      gap: var(--tl-space-xs);
+      padding-inline: var(--tl-space-xxs);
+      font-size: var(--m-caption);
+      line-height: 1.4;
+      color: var(--tl-color-text-muted);
+    }
+
+    .shuffle-hint .icon {
+      inline-size: 0.8125rem;
+      block-size: 0.8125rem;
+      margin-block-start: 0.1em;
+      color: var(--tl-color-accent);
+    }
+  }
+
+  @scope (.mobile-track) {
+    :scope {
+      display: block grid;
+      grid-template-columns: 3rem minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 4rem;
+      padding-inline: var(--tl-space-md);
+      color: var(--tl-color-text-secondary);
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+      }
+
+      &[aria-current="true"] {
+        background: var(--tl-color-accent-tint);
+      }
+
+      &[aria-current="true"] .mobile-track-title {
+        color: var(--tl-color-accent);
+      }
+    }
+
+    .mobile-track-cover {
+      inline-size: 3rem;
+      block-size: 3rem;
+    }
+
+    .mobile-track-text {
+      display: block grid;
+      min-inline-size: 0;
+      gap: 1px;
+    }
+
+    .mobile-track-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+      color: var(--tl-color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mobile-track-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mobile-track-time {
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+
+    .mobile-track-more {
+      display: block grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      border-radius: var(--tl-radius-pill);
+      color: var(--tl-color-text-secondary);
+    }
+  }
+
+  @scope (.filter-sheet) {
+    :scope {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      display: block grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      block-size: 94%;
+      max-block-size: 94%;
+      min-block-size: 0;
+      border-radius: var(--tl-radius-xl) var(--tl-radius-xl) 0 0;
+      background: var(--tl-color-surface-raised);
+      box-shadow: var(--tl-elevation-3);
+      z-index: var(--tl-z-sheet);
+      overflow: hidden;
+    }
+
+    .sheet-grip {
+      justify-self: center;
+      inline-size: 2.5rem;
+      block-size: 0.25rem;
+      margin-block: var(--tl-space-sm) var(--tl-space-xs);
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-text-muted);
+      opacity: 0.6;
+    }
+
+    .filter-sheet-head {
+      display: block grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      padding-inline: var(--tl-space-md);
+      padding-block: var(--tl-space-xs) var(--tl-space-sm);
+      border-block-end: 1px solid var(--tl-color-border);
+    }
+
+    .filter-sheet-title {
+      font-size: var(--m-heading);
+      font-weight: var(--tl-type-weight-semibold);
+    }
+
+    .filter-sheet-scroll {
+      overflow: auto;
+      padding-inline: var(--tl-space-md);
+      padding-block: var(--tl-space-sm) var(--tl-space-lg);
+      display: block grid;
+      gap: var(--tl-space-lg);
+      scrollbar-width: none;
+    }
+
+    .filter-sheet-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-sheet-foot {
+      display: block grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      padding-inline: var(--tl-space-md);
+      padding-block: var(--tl-space-sm) var(--tl-space-lg);
+      border-block-start: 1px solid var(--tl-color-border);
+      background: var(--tl-color-surface-raised);
+    }
+
+    .filter-sheet-count {
+      display: block grid;
+      gap: 1px;
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .filter-sheet-count strong {
+      color: var(--tl-color-text-primary);
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-body);
+      font-weight: var(--tl-type-weight-medium);
+    }
+  }
+
+  @scope (.filter-group) {
+    :scope {
+      display: block grid;
+      gap: var(--tl-space-sm);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .filter-legend {
+      padding: 0;
+      font-size: var(--m-label);
+      font-weight: var(--tl-type-weight-medium);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--tl-color-text-secondary);
+    }
+
+    .filter-options {
+      display: block flex;
+      flex-wrap: wrap;
+      gap: var(--tl-space-xs);
+    }
+
+    .filter-option {
+      position: relative;
+      display: inline flex;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      min-block-size: 2.75rem;
+      padding-inline: var(--tl-space-md);
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-pill);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+
+      &:has(input:checked) {
+        border-color: var(--tl-color-quality-lossless-stroke);
+        background: var(--tl-color-accent-tint);
+        color: var(--tl-color-accent);
+      }
+
+      &:has(input:focus-visible) {
+        outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .filter-option input {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .filter-count {
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-label);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .filter-option:has(input:checked) .filter-count {
+      color: color-mix(in oklab, var(--tl-color-accent) 70%, var(--tl-color-text-muted));
+    }
+
+    .filter-years {
+      display: block grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--tl-space-xs);
+    }
+
+    .filter-year {
+      min-block-size: 2.75rem;
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-md);
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+
+      &[aria-pressed="true"] {
+        border-color: var(--tl-color-accent);
+        color: var(--tl-color-accent);
+      }
+    }
+  }
+
+  @scope (.search-screen) {
+    :scope {
+      display: block grid;
+      align-content: start;
+      gap: var(--tl-space-md);
+      padding-block-end: var(--tl-space-lg);
+      min-block-size: 0;
+      overflow: auto;
+      scrollbar-width: none;
+    }
+
+    :scope::-webkit-scrollbar {
+      display: none;
+    }
+
+    .search-header {
+      display: block grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      padding-inline: var(--tl-space-xs);
+      min-block-size: 3.5rem;
+      border-block-end: 1px solid var(--tl-color-border);
+      background: var(--tl-color-background);
+    }
+
+    .search-header-field {
+      display: block grid;
+      grid-template-columns: 1.125rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      min-block-size: 2.75rem;
+      padding-inline: var(--tl-space-sm) var(--tl-space-xs);
+      border: 1px solid var(--tl-color-focus);
+      border-radius: var(--tl-radius-md);
+      background: var(--tl-color-surface-raised);
+    }
+
+    .search-header-field input {
+      min-inline-size: 0;
+      border: 0;
+      background: transparent;
+      outline: none;
+      font-size: var(--m-small);
+    }
+
+    .search-scope {
+      padding-inline: var(--tl-space-md);
+    }
+
+    .search-suggest {
+      padding-inline: var(--tl-space-md);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+
+    .search-suggest button {
+      color: var(--tl-color-text-primary);
+      text-decoration: underline;
+      text-underline-offset: 0.18em;
+    }
+
+    .search-filters {
+      padding-inline: var(--tl-space-md);
+    }
+
+    .result-card {
+      display: block grid;
+      grid-template-columns: 3rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 4rem;
+      padding-inline: var(--tl-space-md);
+      color: var(--tl-color-text-secondary);
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+      }
+    }
+
+    .result-cover {
+      inline-size: 3rem;
+      block-size: 3rem;
+    }
+
+    .result-text {
+      display: block grid;
+      gap: 1px;
+      min-inline-size: 0;
+    }
+
+    .result-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+      color: var(--tl-color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-kind {
+      font-size: var(--m-label);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--tl-color-text-muted);
+    }
+
+    .scope-bridge {
+      display: block grid;
+      gap: var(--tl-space-sm);
+      margin-inline: var(--tl-space-md);
+      padding: var(--tl-space-md);
+      border: 1px dashed var(--tl-color-quality-lossless-stroke);
+      border-radius: var(--tl-radius-lg);
+      background: var(--tl-color-accent-tint);
+    }
+
+    .scope-bridge-title {
+      display: block flex;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+      color: var(--tl-color-text-primary);
+    }
+
+    .scope-bridge-title .icon {
+      inline-size: 1rem;
+      block-size: 1rem;
+      color: var(--tl-color-accent);
+    }
+
+    .scope-bridge p {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .recent-item {
+      display: block grid;
+      inline-size: 100%;
+      grid-template-columns: 1.25rem minmax(0, 1fr) 2.75rem;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 3.5rem;
+      padding-inline: var(--tl-space-md);
+      font-size: var(--m-small);
+      color: var(--tl-color-text-secondary);
+      text-align: start;
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+      }
+    }
+
+    .recent-item .icon {
+      inline-size: 1rem;
+      block-size: 1rem;
+      color: var(--tl-color-text-muted);
+    }
+  }
+
+  @scope (.player-screen) {
+    :scope {
+      display: block grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-block-size: 0;
+      padding-inline: var(--tl-space-md);
+      padding-block-end: var(--tl-space-lg);
+      background:
+        linear-gradient(180deg, color-mix(in oklab, var(--tl-color-accent) 10%, transparent), transparent 42%),
+        var(--tl-color-background);
+      overflow: auto;
+      scrollbar-width: none;
+    }
+
+    .player-screen::-webkit-scrollbar {
+      display: none;
+    }
+
+    .player-top {
+      display: block grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      padding-block: var(--tl-space-xs);
+    }
+
+    .player-origin {
+      display: block grid;
+      justify-items: center;
+      gap: 1px;
+      min-inline-size: 0;
+    }
+
+    .player-origin-kicker {
+      font-size: var(--m-label);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--tl-color-text-muted);
+    }
+
+    .player-origin-title {
+      max-inline-size: 100%;
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-art-wrap {
+      display: block grid;
+      place-items: center;
+      padding-block: var(--tl-space-lg);
+      min-block-size: 0;
+    }
+
+    .player-art {
+      inline-size: min(18rem, 69cqi);
+      box-shadow: var(--tl-elevation-3);
+    }
+
+    .player-info {
+      display: block grid;
+      gap: var(--tl-space-xs);
+      padding-block-end: var(--tl-space-sm);
+    }
+
+    .player-title {
+      font-size: var(--m-display);
+      font-weight: var(--tl-type-weight-bold);
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+    }
+
+    .player-artist {
+      font-size: var(--m-body);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .player-badges {
+      display: block flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      margin-block-start: var(--tl-space-xxs);
+    }
+
+    .player-scope {
+      display: inline flex;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      min-block-size: 2.5rem;
+      padding-inline: var(--tl-space-sm);
+      border: 1px solid var(--tl-color-quality-lossless-stroke);
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-accent-tint);
+      font-size: var(--m-caption);
+      color: var(--tl-color-accent);
+
+      &:active {
+        background: color-mix(in oklab, var(--tl-color-accent) 18%, transparent);
+      }
+    }
+
+    .player-scope .icon {
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+    }
+
+    .player-scope strong {
+      font-weight: var(--tl-type-weight-semibold);
+    }
+
+    .player-progress {
+      display: block grid;
+      gap: var(--tl-space-xs);
+      padding-block: var(--tl-space-sm);
+    }
+
+    .progress-line {
+      position: relative;
+      display: block flex;
+      align-items: center;
+      block-size: 1.5rem;
+    }
+
+    .progress-track {
+      inline-size: 100%;
+      block-size: 0.25rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-surface-overlay);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      display: block flow;
+      inline-size: 38%;
+      block-size: 100%;
+      border-radius: inherit;
+      background: var(--tl-color-accent);
+    }
+
+    .progress-thumb {
+      position: absolute;
+      inset-inline-start: 38%;
+      inline-size: 1rem;
+      block-size: 1rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-text-primary);
+      transform: translateX(-50%);
+    }
+
+    .progress-times {
+      display: block flex;
+      justify-content: space-between;
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .player-transport {
+      display: block grid;
+      grid-template-columns: 1fr auto auto auto 1fr;
+      align-items: center;
+      justify-items: center;
+      gap: var(--tl-space-xs);
+      padding-block: var(--tl-space-sm);
+    }
+
+    .transport-button {
+      position: relative;
+      display: block grid;
+      place-items: center;
+      inline-size: 3rem;
+      block-size: 3rem;
+      border-radius: var(--tl-radius-pill);
+      color: var(--tl-color-text-secondary);
+
+      &[aria-pressed="true"] {
+        color: var(--tl-color-accent);
+      }
+
+      &[aria-pressed="true"]::after {
+        content: "";
+        position: absolute;
+        inset-block-end: 0.125rem;
+        inline-size: 0.25rem;
+        block-size: 0.25rem;
+        border-radius: var(--tl-radius-pill);
+        background: currentColor;
+      }
+    }
+
+    .transport-button .icon {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+    }
+
+    .transport-play {
+      display: block grid;
+      place-items: center;
+      inline-size: 4rem;
+      block-size: 4rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-text-primary);
+      color: var(--tl-color-background);
+      box-shadow: var(--tl-elevation-2);
+    }
+
+    .transport-play .icon {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+    }
+
+    .player-secondary {
+      display: block grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--tl-space-xs);
+      padding-block: var(--tl-space-sm);
+      border-block-start: 1px solid var(--tl-color-border);
+    }
+
+    .secondary-action {
+      display: block grid;
+      justify-items: center;
+      gap: 0.1875rem;
+      min-block-size: 3.5rem;
+      padding-block: var(--tl-space-xs);
+      border-radius: var(--tl-radius-md);
+      font-size: var(--m-label);
+      color: var(--tl-color-text-secondary);
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+      }
+
+      &[aria-pressed="true"] {
+        color: var(--tl-color-accent);
+      }
+    }
+
+    .secondary-action .icon {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+
+    .player-lyric {
+      display: block grid;
+      gap: var(--tl-space-xs);
+      padding-block: var(--tl-space-md);
+      text-align: center;
+    }
+
+    .player-lyric p {
+      font-size: var(--m-small);
+      line-height: 1.5;
+      color: var(--tl-color-lyrics-inactive);
+    }
+
+    .player-lyric .lyric-active {
+      font-size: var(--m-body);
+      font-weight: var(--tl-type-weight-demi);
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  @scope (.action-sheet) {
+    :scope {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      display: block grid;
+      gap: var(--tl-space-md);
+      padding: var(--tl-space-md) var(--tl-space-md) var(--tl-space-lg);
+      max-block-size: 78%;
+      overflow: auto;
+      border-radius: var(--tl-radius-xl) var(--tl-radius-xl) 0 0;
+      background: var(--tl-color-surface-raised);
+      box-shadow: var(--tl-elevation-3);
+      z-index: var(--tl-z-sheet);
+    }
+
+    .sheet-kicker {
+      font-size: var(--m-label);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--tl-color-accent);
+    }
+
+    .sheet-title {
+      font-size: var(--m-heading);
+      font-weight: var(--tl-type-weight-semibold);
+    }
+
+    .sheet-lede {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .shuffle-choices {
+      display: block grid;
+      gap: var(--tl-space-sm);
+    }
+
+    .shuffle-choice {
+      display: block grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) 1.5rem;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      inline-size: 100%;
+      min-block-size: 4.5rem;
+      padding: var(--tl-space-sm);
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-md);
+      background: var(--tl-color-background);
+      text-align: start;
+
+      &[aria-checked="true"] {
+        border-color: var(--tl-color-quality-lossless-stroke);
+        background: var(--tl-color-accent-tint);
+      }
+    }
+
+    .shuffle-choice-icon {
+      display: block grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-surface-raised);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .shuffle-choice[aria-checked="true"] .shuffle-choice-icon {
+      background: var(--tl-color-accent-tint);
+      color: var(--tl-color-accent);
+    }
+
+    .shuffle-choice-text {
+      display: block grid;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .shuffle-choice-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+      color: var(--tl-color-text-primary);
+    }
+
+    .shuffle-choice-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+
+    .shuffle-choice-check {
+      color: var(--tl-color-accent);
+      opacity: 0;
+    }
+
+    .shuffle-choice[aria-checked="true"] .shuffle-choice-check {
+      opacity: 1;
+    }
+
+    .switch-row {
+      display: block grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-md);
+      min-block-size: 3.5rem;
+      padding-block: var(--tl-space-xs);
+      border-block: 1px solid var(--tl-color-border);
+    }
+
+    .switch-copy {
+      display: block grid;
+      gap: 1px;
+    }
+
+    .switch-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+    }
+
+    .switch-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+
+    .switch {
+      position: relative;
+      display: inline flow-root;
+      inline-size: 3.25rem;
+      block-size: 1.875rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-surface-overlay);
+      border: 1px solid var(--tl-color-border);
+    }
+
+    .switch input {
+      position: absolute;
+      inset-block: 0;
+      inset-inline: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .switch-track {
+      position: absolute;
+      inset-block-start: 0.1875rem;
+      inset-inline-start: 0.1875rem;
+      inline-size: 1.375rem;
+      block-size: 1.375rem;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-text-secondary);
+      transition: translate var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
+
+    .switch input:checked + .switch-track {
+      translate: 1.375rem 0;
+      background: var(--tl-color-accent);
+    }
+
+    .switch input:checked ~ .switch-rail {
+      background: var(--tl-color-accent-tint);
+    }
+
+    .seed-actions {
+      display: block grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+    }
+
+    .seed-label {
+      display: inline flex;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+
+    .seed-value {
+      padding-inline: var(--tl-space-sm);
+      padding-block: 1px;
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-pill);
+      font-family: var(--tl-font-mono);
+      color: var(--tl-color-accent);
+    }
+
+    .sheet-actions {
+      display: block grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--tl-space-sm);
+    }
+  }
+
+  @scope (.queue-screen) {
+    :scope {
+      display: block grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      min-block-size: 0;
+      background: var(--tl-color-background);
+    }
+
+    .queue-head {
+      display: block grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      min-block-size: 3.5rem;
+      padding-inline: var(--tl-space-xs);
+      border-block-end: 1px solid var(--tl-color-border);
+    }
+
+    .queue-head-text {
+      display: block grid;
+      gap: 1px;
+    }
+
+    .queue-title {
+      font-size: var(--m-heading);
+      font-weight: var(--tl-type-weight-semibold);
+    }
+
+    .queue-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+
+    .queue-origin {
+      display: block grid;
+      gap: var(--tl-space-xs);
+      padding: var(--tl-space-md);
+      border-block-end: 1px solid var(--tl-color-border);
+      background: var(--tl-color-surface);
+    }
+
+    .queue-origin-kicker {
+      font-size: var(--m-label);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--tl-color-text-secondary);
+    }
+
+    .queue-origin-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+    }
+
+    .queue-origin-meta {
+      display: block flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .queue-seed {
+      display: inline flex;
+      align-items: center;
+      gap: var(--tl-space-xs);
+      padding-inline: var(--tl-space-sm);
+      padding-block: 1px;
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-pill);
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-label);
+      color: var(--tl-color-accent);
+    }
+
+    .queue-list {
+      overflow: auto;
+      padding-block: var(--tl-space-sm);
+      scrollbar-width: none;
+    }
+
+    .queue-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    .queue-row {
+      display: block grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 4rem;
+      padding-inline: var(--tl-space-md);
+      color: var(--tl-color-text-secondary);
+
+      &[aria-current="true"] {
+        background: var(--tl-color-accent-tint);
+      }
+    }
+
+    .queue-cover {
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+    }
+
+    .queue-row-text {
+      display: block grid;
+      gap: 1px;
+      min-inline-size: 0;
+    }
+
+    .queue-row-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+      color: var(--tl-color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-row-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-row-time {
+      font-family: var(--tl-font-mono);
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-muted);
+    }
+  }
+
+  @scope (.context-sheet) {
+    :scope {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      display: block grid;
+      gap: var(--tl-space-xs);
+      max-block-size: 70%;
+      overflow: auto;
+      padding: var(--tl-space-sm) var(--tl-space-md) var(--tl-space-lg);
+      border-radius: var(--tl-radius-xl) var(--tl-radius-xl) 0 0;
+      background: var(--tl-color-surface-raised);
+      box-shadow: var(--tl-elevation-3);
+      z-index: var(--tl-z-dialog);
+    }
+
+    .context-head {
+      display: block grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      padding-block: var(--tl-space-sm);
+      border-block-end: 1px solid var(--tl-color-border);
+      margin-block-end: var(--tl-space-xs);
+    }
+
+    .context-cover {
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+    }
+
+    .context-title {
+      font-size: var(--m-small);
+      font-weight: var(--tl-type-weight-medium);
+    }
+
+    .context-sub {
+      font-size: var(--m-caption);
+      color: var(--tl-color-text-secondary);
+    }
+
+    .context-item {
+      display: block flex;
+      align-items: center;
+      gap: var(--tl-space-sm);
+      min-block-size: 3.25rem;
+      padding-inline: var(--tl-space-sm);
+      border-radius: var(--tl-radius-md);
+      font-size: var(--m-small);
+      color: var(--tl-color-text-secondary);
+      text-align: start;
+
+      &:active {
+        background: var(--tl-color-overlay-pressed);
+      }
+
+      &[data-danger="true"] {
+        color: var(--tl-color-danger);
+      }
+    }
+
+    .context-item .icon {
+      inline-size: 1.125rem;
+      block-size: 1.125rem;
+    }
+  }
+
+  @scope (.sheet-scrim) {
+    :scope {
+      position: absolute;
+      inset-block: 0;
+      inset-inline: 0;
+      background: var(--tl-color-scrim);
+      z-index: var(--tl-z-overlay);
+    }
+  }
+
+  @scope (.cover) {
+    :scope {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: var(--tl-radius-art);
+      overflow: hidden;
+      background: var(--tl-color-surface-raised);
+      color: var(--tl-color-text-primary);
+      flex: none;
+    }
+
+    .cover-sheen {
+      position: absolute;
+      inset-block: 0;
+      inset-inline: 0;
+      background:
+        linear-gradient(145deg, color-mix(in oklab, var(--tl-color-text-primary) 12%, transparent), transparent 42%),
+        linear-gradient(0deg, color-mix(in oklab, var(--tl-color-background) 36%, transparent), transparent 52%);
+      pointer-events: none;
+    }
+
+    :scope.cover--round {
+      border-radius: var(--tl-radius-pill);
+    }
+  }
+
+  @scope (.art-mare) {
+    :scope {
+      background:
+        radial-gradient(70% 55% at 74% 18%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 10%) 0%, transparent 66%),
+        linear-gradient(158deg, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 58%), color-mix(in oklab, var(--tl-color-surface-raised), var(--tl-color-accent) 18%));
+      color: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 28%);
+    }
+  }
+
+  @scope (.art-cobalto) {
+    :scope {
+      background:
+        radial-gradient(60% 48% at 28% 24%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-surface-overlay) 34%) 0%, transparent 70%),
+        linear-gradient(200deg, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 74%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-accent) 22%));
+      color: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-secondary) 35%);
+    }
+  }
+
+  @scope (.art-selva) {
+    :scope {
+      background:
+        radial-gradient(75% 62% at 20% 80%, color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 42%) 0%, transparent 66%),
+        linear-gradient(24deg, color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-background) 72%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-quality-hi-res) 18%));
+      color: color-mix(in oklab, var(--tl-color-quality-hi-res), var(--tl-color-text-primary) 20%);
+    }
+  }
+
+  @scope (.art-quadrante) {
+    :scope {
+      background:
+        radial-gradient(80% 70% at 72% 32%, color-mix(in oklab, var(--tl-color-accent), var(--tl-color-background) 48%) 0%, transparent 68%),
+        linear-gradient(200deg, color-mix(in oklab, var(--tl-color-danger), var(--tl-color-background) 66%), color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-accent) 26%));
+      color: color-mix(in oklab, var(--tl-color-accent), var(--tl-color-text-primary) 35%);
+    }
+  }
+
+  @scope (.equalizer) {
+    :scope {
+      display: inline flex;
+      align-items: end;
+      gap: 2px;
+      block-size: 0.75rem;
+    }
+
+    .equalizer-bar {
+      inline-size: 2px;
+      border-radius: var(--tl-radius-pill);
+      background: var(--tl-color-accent);
+    }
+
+    .equalizer-bar:nth-child(1) {
+      block-size: 0.375rem;
+    }
+
+    .equalizer-bar:nth-child(2) {
+      block-size: 0.75rem;
+    }
+
+    .equalizer-bar:nth-child(3) {
+      block-size: 0.5rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .equalizer-bar {
+        animation: mobile-equalize 900ms var(--tl-motion-easing-standard) infinite alternate;
+        animation-delay: calc(var(--bar, 0) * 110ms);
+      }
+
+      .equalizer-bar:nth-child(1) {
+        --bar: 0;
+      }
+
+      .equalizer-bar:nth-child(2) {
+        --bar: 1;
+      }
+
+      .equalizer-bar:nth-child(3) {
+        --bar: 2;
+      }
+
+      @keyframes mobile-equalize {
+        from {
+          block-size: 0.25rem;
+        }
+        to {
+          block-size: 0.75rem;
+        }
+      }
+    }
+  }
+}
+
+@layer boards {
+  .board-intro {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    max-inline-size: 70rem;
+  }
+
+  .board-intro .eyebrow {
+    font-size: var(--m-label);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--tl-color-accent);
+  }
+
+  .board-intro h1 {
+    font-size: clamp(2rem, 1.4rem + 2cqi, 3rem);
+    font-weight: var(--tl-type-weight-bold);
+  }
+
+  .board-intro p {
+    max-inline-size: 70ch;
+    font-size: var(--m-small);
+    color: var(--tl-color-text-secondary);
+  }
+
+  .board-legend {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-sm);
+    padding-block-start: var(--tl-space-sm);
+  }
+
+  .legend-item {
+    display: inline flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
+    font-family: var(--tl-font-mono);
+    font-size: var(--m-label);
+    color: var(--tl-color-text-muted);
+  }
+
+  .legend-dot {
+    inline-size: 0.375rem;
+    block-size: 0.375rem;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-color-accent);
+  }
+
+  .phone-note {
+    inline-size: 24.375rem;
+    font-size: var(--m-caption);
+    color: var(--tl-color-text-muted);
+    text-align: start;
+  }
+}
+
+@layer utilities {
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .mono {
+    font-family: var(--tl-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5.5h3v13H8zM13 5.5h3v13h-3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5.5v13M18 6.4v11.2L9.4 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5.5v13M6 6.4v11.2L14.6 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3.2c4.8 0 5.8 10 10.6 10H20M4 17h3.2c1.9 0 3.2-1.6 4.4-3.4M20 7h-2.2c-1.9 0-3.2 1.6-4.4 3.4M17 4l3 3-3 3M17 14l3 3-3 3"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 4l3 3-3 3M20 7H8a4 4 0 0 0-4 4v1M7 20l-3-3 3-3M4 17h12a4 4 0 0 0 4-4v-1"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.4 15.4 20 20"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 5v14l8-2V7z"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m15.2 8.8-2 4.4-4.4 2 2-4.4z"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h11M4 11h11M4 16h7M18 7v10"/><path d="m15.5 14 5 3-5 3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 10h3l4-4v12l-4-4H4zM15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-device" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5 5h9M5 9h14M5 13h11M5 17h7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-8-4.7-8-10a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 10c0 5.3-8 10-8 10z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M4 19h16"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 6.5"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16l-6 6.5V20l-4-2v-5.5z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 4v16M5 17l3 3 3-3M16 20V4M13 7l3-3 3 3"/></symbol>
+    <symbol id="i-seed" viewBox="0 0 24 24"><path d="M20 4c-8 0-13 3.5-13 9a6 6 0 0 0 6 6c4.5 0 7-4 7-9z"/><path d="M4 20c1.5-5 5-8 9-9"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-artist" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 18v-3M9 18v-6M14 18v-9M19 18V6"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0M6.5 12.5a10 10 0 0 1 11 0M10 16a5 5 0 0 1 4 0M12 19h.01"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="8" rx="2"/><path d="M21 11v2"/><path d="M6 11h7v2H6z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 8.5A15 15 0 0 1 12 6c3.4 0 6.5 1 9 2.5M6 12a10 10 0 0 1 12 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4 21 20H3zM12 10v5M12 18h.01"/></symbol>
+  </defs>
+</svg>
+
+<main class="mobile-board">
+  <header class="board-intro">
+    <p class="eyebrow">Variante B · mobile</p>
+    <h1>Talune no bolso</h1>
+    <p>Seis telas de 390 × 844. A barra de abas e o mini player nunca somem; a busca e os filtros viram uma coisa só; os três embaralhamentos cabem numa folha de ação. Alvos de 44 a 48, sem gesto obrigatório.</p>
+    <div class="board-legend" aria-label="Legenda">
+      <span class="legend-item"><span class="legend-dot" aria-hidden="true"></span>toque mínimo 44</span>
+      <span class="legend-item">390 × 844</span>
+      <span class="legend-item">Geist · tokens v3</span>
+    </div>
+  </header>
+
+  <div class="phone-grid">
+    <figure class="phone-figure">
+      <div class="phone-caption">
+        <span class="phone-caption-index">01</span>
+        <h2>Biblioteca com o filtro à mão</h2>
+        <p>O escopo fica no topo, os filtros ativos viram chips e o embaralhar diz quantas faixas vai pegar.</p>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="status-bar">
+            <span class="mono">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <svg class="icon"><use href="#i-wifi"/></svg>
+              <svg class="icon"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <header class="app-header">
+            <h3 class="app-title">Biblioteca</h3>
+            <span></span>
+            <div class="app-actions">
+              <button class="header-button" type="button" aria-label="Buscar na biblioteca"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+              <button class="header-button" type="button" aria-label="Mais opções"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+            </div>
+          </header>
+
+          <div class="phone-main">
+            <div style="display:grid;gap:var(--tl-space-sm);padding:var(--tl-space-md)">
+              <div class="scope-switch" role="tablist" aria-label="Escopo">
+                <button type="button" role="tab" aria-selected="true">Biblioteca</button>
+                <button type="button" role="tab" aria-selected="false">Acervo</button>
+              </div>
+
+              <div class="mobile-search" role="search">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <input type="search" placeholder="Filtrar na biblioteca" aria-label="Filtrar na biblioteca">
+                <button class="mobile-search-filter" type="button" aria-label="Abrir filtros, 4 ativos">
+                  <svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg>
+                  <span class="filter-badge" aria-hidden="true">4</span>
+                </button>
+              </div>
+
+              <div class="chip-row" aria-label="Visões salvas">
+                <button class="chip" type="button" aria-pressed="false">Tudo</button>
+                <button class="chip" type="button" aria-pressed="false">Hi-Res offline</button>
+                <button class="chip" type="button" aria-pressed="false">Jazz recente</button>
+                <button class="chip chip--ghost" type="button">+ Salvar visão</button>
+              </div>
+            </div>
+
+            <div class="shuffle-block">
+              <button class="shuffle-main" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>
+                <span class="shuffle-main-text">
+                  <span class="shuffle-main-title">Embaralhar 312 faixas</span>
+                  <span class="shuffle-main-sub">312 do recorte · nova semente a cada toque</span>
+                </span>
+                <span class="shuffle-main-chevron" aria-hidden="true"><svg class="icon"><use href="#i-chevron-down"/></svg></span>
+              </button>
+              <p class="shuffle-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg> Respeita os filtros ativos. Cada toque gera uma semente nova e mantém a faixa atual como pivô.</p>
+            </div>
+
+            <div class="active-filters" style="padding-inline:var(--tl-space-md);padding-block:var(--tl-space-xs)">
+              <div class="chip-row" aria-label="Filtros ativos">
+                <button class="chip" type="button" aria-pressed="true">Hi-Res <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <button class="chip" type="button" aria-pressed="true">Não baixado <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <button class="chip" type="button" aria-pressed="true">30 dias <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <button class="chip" type="button" aria-pressed="true">Íris Cobalto <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+              </div>
+            </div>
+
+            <section class="mobile-section" aria-labelledby="mobile-tracks-title">
+              <div class="mobile-section-head">
+                <h4 class="mobile-section-title" id="mobile-tracks-title">312 faixas neste recorte</h4>
+                <button class="mobile-section-action" type="button">Ordenar <svg class="icon" style="inline-size:.875rem;block-size:.875rem" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              </div>
+
+              <ul aria-label="Faixas da biblioteca">
+                <li class="mobile-track" aria-current="true">
+                  <span class="cover mobile-track-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="mobile-track-text"><span class="mobile-track-title">Fio de Luz</span><span class="mobile-track-sub">Íris Cobalto · Maré de Vidro · 24/96</span></span>
+                  <span class="mobile-track-time">4:12</span>
+                  <button class="mobile-track-more" type="button" aria-label="Opções de Fio de Luz"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                </li>
+                <li class="mobile-track">
+                  <span class="cover mobile-track-cover art-cobalto" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="mobile-track-text"><span class="mobile-track-title">Neblina</span><span class="mobile-track-sub">Íris Cobalto · Maré de Vidro · 24/96</span></span>
+                  <span class="mobile-track-time">4:26</span>
+                  <button class="mobile-track-more" type="button" aria-label="Opções de Neblina"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                </li>
+                <li class="mobile-track">
+                  <span class="cover mobile-track-cover art-selva" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="mobile-track-text"><span class="mobile-track-title">Porto Interior</span><span class="mobile-track-sub">Téo Vento · Cidade Submersa · 24/48</span></span>
+                  <span class="mobile-track-time">3:58</span>
+                  <button class="mobile-track-more" type="button" aria-label="Opções de Porto Interior"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                </li>
+                <li class="mobile-track">
+                  <span class="cover mobile-track-cover art-quadrante" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="mobile-track-text"><span class="mobile-track-title">Azul de Passagem</span><span class="mobile-track-sub">Nara Sul · Quadrante · 24/192</span></span>
+                  <span class="mobile-track-time">6:12</span>
+                  <button class="mobile-track-more" type="button" aria-label="Opções de Azul de Passagem"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                </li>
+                <li class="mobile-track">
+                  <span class="cover mobile-track-cover art-selva" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="mobile-track-text"><span class="mobile-track-title">Poeira Fina</span><span class="mobile-track-sub">Clara Noroeste · Poeira Fina · 16/44</span></span>
+                  <span class="mobile-track-time">3:21</span>
+                  <button class="mobile-track-more" type="button" aria-label="Opções de Poeira Fina"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          <div class="mini-player">
+            <span class="cover mini-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+            <span class="mini-text"><span class="mini-title">Fio de Luz</span><span class="mini-sub" title="Íris Cobalto · Maré de Vidro">Íris Cobalto · Maré de Vidro</span></span>
+            <span class="mini-actions">
+              <button class="header-button" type="button" aria-label="Pausar"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+              <button class="header-button" type="button" aria-label="Próxima faixa"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+            </span>
+            <span class="mini-progress" aria-hidden="true"><span class="mini-progress-fill"></span></span>
+          </div>
+
+          <nav class="tab-bar" aria-label="Navegação principal">
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span class="tab-label">Início</span></a>
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="tab-label">Busca</span></a>
+            <a class="tab" href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg><span class="tab-label">Biblioteca</span></a>
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="tab-label">Favoritos</span></a>
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-artist"/></svg><span class="tab-label">Perfil</span></a>
+          </nav>
+        </div>
+      </div>
+      <p class="phone-note">O filtro de 4 ativos aparece no botão e nos chips. A contagem do CTA muda com o filtro: 2.480 sem filtro, 312 com este recorte.</p>
+    </figure>
+
+    <figure class="phone-figure">
+      <div class="phone-caption">
+        <span class="phone-caption-index">02</span>
+        <h2>Filtros em folha, alvo de 44</h2>
+        <p>O painel vira folha inferior. Nada de oito selects escondidos: cada grupo é um conjunto de chips altos, e o rodapé confirma quantas faixas vão sobrar.</p>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen phone-screen--sheet">
+          <div class="status-bar">
+            <span class="mono">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <svg class="icon"><use href="#i-wifi"/></svg>
+              <svg class="icon"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <div style="position:relative;min-block-size:0;background:var(--tl-color-background)">
+            <div aria-hidden="true" style="padding:var(--tl-space-md);display:grid;gap:var(--tl-space-sm);opacity:.55">
+              <div class="scope-switch"><button type="button">Biblioteca</button><button type="button" aria-selected="true">Acervo</button></div>
+              <div class="mobile-search"><svg class="icon"><use href="#i-search"/></svg><input type="search" value="Filtrar na biblioteca" aria-label="Filtro de exemplo" tabindex="-1"><span></span></div>
+              <div style="block-size:4rem;border-radius:.5rem;background:var(--tl-color-surface-raised)"></div>
+              <div style="block-size:4rem;border-radius:.5rem;background:var(--tl-color-surface-raised)"></div>
+              <div style="block-size:4rem;border-radius:.5rem;background:var(--tl-color-surface-raised)"></div>
+              <div style="block-size:4rem;border-radius:.5rem;background:var(--tl-color-surface-raised)"></div>
+            </div>
+            <div class="sheet-scrim"></div>
+
+            <section class="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title">
+              <div class="sheet-grip" aria-hidden="true"></div>
+              <header class="filter-sheet-head">
+                <h3 class="filter-sheet-title" id="filter-title">Filtros</h3>
+                <button class="header-button" type="button" style="inline-size:auto;padding-inline:var(--tl-space-sm);font-size:var(--m-caption);color:var(--tl-color-text-secondary)">Limpar</button>
+                <button class="header-button" type="button" aria-label="Fechar filtros"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+              </header>
+
+              <div class="filter-sheet-scroll">
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Coleção</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="mcol"> Tudo <span class="filter-count">2.480</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mcol"> Favoritos <span class="filter-count">1.204</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mcol"> Baixados <span class="filter-count">318</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mcol" checked> Não baixados <span class="filter-count">2.162</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Qualidade</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="mq" checked> Hi-Res <span class="filter-count">312</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mq"> Lossless <span class="filter-count">1.940</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mq"> MAX <span class="filter-count">48</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Formato</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="mf" checked> FLAC 24/96</label>
+                    <label class="filter-option"><input type="checkbox" name="mf"> FLAC 16/44</label>
+                    <label class="filter-option"><input type="checkbox" name="mf"> ALAC</label>
+                    <label class="filter-option"><input type="checkbox" name="mf"> WAV</label>
+                    <label class="filter-option"><input type="checkbox" name="mf"> DSD</label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Adicionado</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="ma"> 7 dias</label>
+                    <label class="filter-option"><input type="checkbox" name="ma" checked> 30 dias</label>
+                    <label class="filter-option"><input type="checkbox" name="ma"> Este ano</label>
+                    <label class="filter-option"><input type="checkbox" name="ma"> Intervalo</label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Ano</legend>
+                  <div class="filter-years">
+                    <button class="filter-year" type="button" aria-pressed="false">2026</button>
+                    <button class="filter-year" type="button" aria-pressed="true">2025</button>
+                    <button class="filter-year" type="button" aria-pressed="false">2024</button>
+                    <button class="filter-year" type="button" aria-pressed="false">90s</button>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Gênero</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="mg"> Dream pop <span class="filter-count">214</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mg"> Ambient <span class="filter-count">180</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mg"> Jazz <span class="filter-count">96</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mg"> MPB <span class="filter-count">320</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mg"> Eletrônica <span class="filter-count">148</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Artista</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="mar" checked> Íris Cobalto <span class="filter-count">42</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mar"> Téo Vento <span class="filter-count">31</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mar"> Clara Noroeste <span class="filter-count">28</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Gravadora</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="ml"> Selva Norte <span class="filter-count">184</span></label>
+                    <label class="filter-option"><input type="checkbox" name="ml"> Costa Oeste <span class="filter-count">72</span></label>
+                    <label class="filter-option"><input type="checkbox" name="ml"> Vidro Records <span class="filter-count">56</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="filter-group">
+                  <legend class="filter-legend">Origem</legend>
+                  <div class="filter-options">
+                    <label class="filter-option"><input type="checkbox" name="mo"> Oficial <span class="filter-count">188</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mo"> Público <span class="filter-count">9</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mo"> Compras <span class="filter-count">12</span></label>
+                    <label class="filter-option"><input type="checkbox" name="mo"> Atualizável <span class="filter-count">3</span></label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <footer class="filter-sheet-foot">
+                <span class="filter-sheet-count"><strong>312 faixas</strong> com 4 filtros</span>
+                <button class="button button--primary" type="button">Ver resultados</button>
+              </footer>
+            </section>
+          </div>
+        </div>
+      </div>
+      <p class="phone-note">A folha cobre 94% da tela; o rodapé fica fixo para o polegar. “Salvar visão” virou “+ Salvar visão” na tela anterior, porque aqui o espaço é do resultado.</p>
+    </figure>
+
+    <figure class="phone-figure">
+      <div class="phone-caption">
+        <span class="phone-caption-index">03</span>
+        <h2>Busca com escopo visível</h2>
+        <p>Primeiro o que é seu, depois a ponte para o acervo. Os filtros ficam acima do resultado, ao alcance do polegar.</p>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen phone-screen--search">
+          <div class="status-bar">
+            <span class="mono">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <svg class="icon"><use href="#i-wifi"/></svg>
+              <svg class="icon"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <div class="search-screen">
+            <div class="search-header">
+              <button class="header-button" type="button" aria-label="Voltar"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+              <div class="search-header-field" role="search">
+                <svg class="icon" style="inline-size:1.125rem;block-size:1.125rem" aria-hidden="true"><use href="#i-search"/></svg>
+                <input type="search" value="iris cobalto" aria-label="Buscar">
+                <button class="header-button" type="button" aria-label="Buscar por voz" style="inline-size:2.25rem;block-size:2.25rem"><svg class="icon" style="inline-size:1rem;block-size:1rem" aria-hidden="true"><use href="#i-mic"/></svg></button>
+              </div>
+              <button class="header-button" type="button" aria-label="Abrir filtros"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg></button>
+            </div>
+
+            <div class="search-scope">
+              <div class="scope-switch" role="tablist" aria-label="Escopo">
+                <button type="button" role="tab" aria-selected="true">Biblioteca</button>
+                <button type="button" role="tab" aria-selected="false">Acervo</button>
+              </div>
+            </div>
+
+            <p class="search-suggest">Você quis dizer <button type="button">Íris Cobalto</button> · 12 resultados na biblioteca</p>
+
+            <div class="search-filters">
+              <div class="chip-row" aria-label="Filtros de busca">
+                <button class="chip" type="button" aria-pressed="true">Tipo: faixas</button>
+                <button class="chip" type="button" aria-pressed="true">Hi-Res</button>
+                <button class="chip" type="button" aria-pressed="false">Baixado</button>
+                <button class="chip" type="button" aria-pressed="false">2026</button>
+              </div>
+            </div>
+
+            <section class="mobile-section" aria-labelledby="msearch-title">
+              <div class="mobile-section-head">
+                <h4 class="mobile-section-title" id="msearch-title">Na sua biblioteca</h4>
+                <span class="mobile-section-action">12</span>
+              </div>
+              <div class="result-card">
+                <span class="cover result-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="result-text"><span class="result-title">Fio de Luz</span><span class="result-sub">Íris Cobalto · Maré de Vidro · 24/96</span></span>
+                <span class="result-kind">Faixa</span>
+              </div>
+              <div class="result-card">
+                <span class="cover result-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="result-text"><span class="result-title">Maré de Vidro</span><span class="result-sub">2026 · 10 faixas · baixado</span></span>
+                <span class="result-kind">Álbum</span>
+              </div>
+              <div class="result-card">
+                <span class="cover result-cover art-cobalto" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span class="result-text"><span class="result-title">Neblina</span><span class="result-sub">Íris Cobalto · 24/96 · não baixado</span></span>
+                <span class="result-kind">Faixa</span>
+              </div>
+            </section>
+
+            <div class="scope-bridge">
+              <p class="scope-bridge-title"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> 214 resultados no acervo</p>
+              <p>A mesma busca tem 214 resultados no acervo. Desses, 12 estão em Hi-Res e 3 são de selos que você segue.</p>
+              <button class="button button--primary button--full" type="button">Buscar no acervo</button>
+            </div>
+
+            <section class="mobile-section" aria-labelledby="recent-title">
+              <div class="mobile-section-head"><h4 class="mobile-section-title" id="recent-title">Buscas recentes</h4><button class="mobile-section-action" type="button">Limpar</button></div>
+              <button class="recent-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>concerto em sol maior</span><span class="visually-hidden">Toque para buscar</span></button>
+              <button class="recent-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>nara sul quadrante</span><span class="visually-hidden">Toque para buscar</span></button>
+              <button class="recent-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>selva norte</span><span class="visually-hidden">Toque para buscar</span></button>
+            </section>
+          </div>
+
+          <div class="mini-player">
+            <span class="cover mini-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+            <span class="mini-text"><span class="mini-title">Fio de Luz</span><span class="mini-sub" title="Íris Cobalto · Maré de Vidro">Íris Cobalto · Maré de Vidro</span></span>
+            <span class="mini-actions">
+              <button class="header-button" type="button" aria-label="Pausar"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+              <button class="header-button" type="button" aria-label="Próxima faixa"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+            </span>
+            <span class="mini-progress" aria-hidden="true"><span class="mini-progress-fill"></span></span>
+          </div>
+
+          <nav class="tab-bar" aria-label="Navegação principal">
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span class="tab-label">Início</span></a>
+            <a class="tab" href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="tab-label">Busca</span></a>
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg><span class="tab-label">Biblioteca</span></a>
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="tab-label">Favoritos</span></a>
+            <a class="tab" href="#"><svg class="icon" aria-hidden="true"><use href="#i-artist"/></svg><span class="tab-label">Perfil</span></a>
+          </nav>
+        </div>
+      </div>
+      <p class="phone-note">O escopo fica logo abaixo do campo; a ponte para o acervo só aparece no resultado zero. O botão de filtro é um alvo de 44 mesmo dentro de um campo de 48.</p>
+    </figure>
+
+    <figure class="phone-figure">
+      <div class="phone-caption">
+        <span class="phone-caption-index">04</span>
+        <h2>Player expandido com o escopo à vista</h2>
+        <p>A folha do player mostra de onde vem a fila e qual semente está tocando. O shuffle abre a escolha de escopo sem sair da tela.</p>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen phone-screen--full">
+          <div class="status-bar">
+            <span class="mono">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <svg class="icon"><use href="#i-wifi"/></svg>
+              <svg class="icon"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <div class="player-screen">
+            <div class="player-top">
+              <button class="header-button" type="button" aria-label="Fechar player"><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <span class="player-origin">
+                <span class="player-origin-kicker">Tocando de</span>
+                <span class="player-origin-title">Disco · Maré de Vidro</span>
+              </span>
+              <button class="header-button" type="button" aria-label="Mais opções"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+            </div>
+
+            <div style="display:grid;align-content:start;min-block-size:0">
+              <div class="player-art-wrap">
+                <div class="cover player-art art-mare">
+                  <svg class="cover-sheen" viewBox="0 0 24 24" aria-hidden="true"></svg>
+                  <svg viewBox="0 0 240 240" aria-hidden="true" style="position:absolute;inset:0;inline-size:100%;block-size:100%;stroke:currentColor;fill:none;opacity:.5">
+                    <circle cx="166" cy="70" r="34" stroke-width="1"/>
+                    <circle cx="166" cy="70" r="50" stroke-width=".6" opacity=".7"/>
+                    <path d="M0 158c30-12 56-12 84 0s54 12 84 0 48-10 72 2" stroke-width="1.2"/>
+                    <path d="M0 172c30-12 56-12 84 0s54 12 84 0 48-10 72 2" stroke-width=".8" opacity=".7"/>
+                    <path d="M0 186c30-12 56-12 84 0s54 12 84 0 48-10 72 2" stroke-width=".65" opacity=".5"/>
+                  </svg>
+                  <span class="visually-hidden">Capa de Maré de Vidro</span>
+                </div>
+              </div>
+
+              <div class="player-info">
+                <h3 class="player-title">Fio de Luz</h3>
+                <p class="player-artist">Íris Cobalto</p>
+                <div class="player-badges">
+                  <span class="quality-badge quality-badge--hires"><span class="quality-dot" aria-hidden="true"></span>24-BIT 96KHZ FLAC</span>
+                  <span class="quality-badge quality-badge--bitperfect">Bit-perfect</span>
+                </div>
+                <button class="player-scope" type="button" aria-label="Trocar escopo do embaralhamento">
+                  <svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>
+                  <span>Embaralhando <strong>Disco</strong> · semente 4C9E</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="player-progress">
+                <div class="progress-line" role="slider" aria-label="Posição da faixa" aria-valuemin="0" aria-valuemax="252" aria-valuenow="96" tabindex="0">
+                  <span class="progress-track"><span class="progress-fill"></span></span>
+                  <span class="progress-thumb" aria-hidden="true"></span>
+                </div>
+                <div class="progress-times"><span>1:36</span><span>4:12</span></div>
+              </div>
+
+              <div class="player-transport">
+                <button class="transport-button" type="button" aria-label="Embaralhar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+                <button class="transport-button" type="button" aria-label="Faixa anterior"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+                <button class="transport-play" type="button" aria-label="Pausar"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+                <button class="transport-button" type="button" aria-label="Próxima faixa"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+                <button class="transport-button" type="button" aria-label="Repetir" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button>
+              </div>
+
+              <div class="player-secondary">
+                <button class="secondary-action" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg> Favorita</button>
+                <button class="secondary-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-lyrics"/></svg> Letra</button>
+                <button class="secondary-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-queue"/></svg> Fila</button>
+                <button class="secondary-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-device"/></svg> DAC USB</button>
+              </div>
+
+              <div class="player-lyric" aria-label="Trecho da letra">
+                <p>e a maré de vidro sobe devagar</p>
+                <p class="lyric-active">tudo o que era meu cabe no teu olhar</p>
+                <p>fio de luz na beira do cais</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="phone-note">A semente aparece no player, não num menu de desenvolvedor. “Trocar escopo” abre a folha 05; o transporte tem 48 de alvo e o play, 64.</p>
+    </figure>
+
+    <figure class="phone-figure">
+      <div class="phone-caption">
+        <span class="phone-caption-index">05</span>
+        <h2>Os três embaralhamentos numa folha</h2>
+        <p>Um toque no shuffle abre “o quê?”. Cada opção nomeia o que entra, quanto dura e se respeita filtro. A semente fica no rodapé.</p>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen phone-screen--sheet">
+          <div class="status-bar">
+            <span class="mono">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <svg class="icon"><use href="#i-wifi"/></svg>
+              <svg class="icon"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <div style="position:relative;min-block-size:0;background:var(--tl-color-background)">
+            <div aria-hidden="true" style="padding:var(--tl-space-md);display:grid;justify-items:center;gap:var(--tl-space-sm);opacity:.5">
+              <div style="block-size:2.5rem"></div>
+              <div class="cover art-mare" style="inline-size:14rem;block-size:14rem"><span class="cover-sheen"></span></div>
+              <div style="inline-size:10rem;block-size:1.25rem;border-radius:.25rem;background:var(--tl-color-surface-raised)"></div>
+              <div style="inline-size:7rem;block-size:.75rem;border-radius:.25rem;background:var(--tl-color-surface-raised)"></div>
+            </div>
+            <div class="sheet-scrim"></div>
+
+            <section class="action-sheet" role="dialog" aria-modal="true" aria-labelledby="shuffle-title">
+              <div class="sheet-grip" aria-hidden="true" style="justify-self:center"></div>
+              <p class="sheet-kicker">Fila atual · 12 faixas</p>
+              <h3 class="sheet-title" id="shuffle-title">Embaralhar o quê?</h3>
+              <p class="sheet-lede">A escolha muda a origem da fila, não o que você está ouvindo agora.</p>
+
+              <div class="shuffle-choices" role="radiogroup" aria-label="Escopo do embaralhamento">
+<button class="shuffle-choice" type="button" role="radio" aria-checked="false">
+                <span class="shuffle-choice-icon" aria-hidden="true"><svg class="icon"><use href="#i-artist"/></svg></span>
+                <span class="shuffle-choice-text"><span class="shuffle-choice-title">Top faixas do artista</span><span class="shuffle-choice-sub">40 faixas mais tocadas de Íris Cobalto · 2 h 18</span></span>
+                <svg class="icon shuffle-choice-check" aria-hidden="true"><use href="#i-check"/></svg>
+              </button>
+
+              <button class="shuffle-choice" type="button" role="radio" aria-checked="true">
+                <span class="shuffle-choice-icon" aria-hidden="true"><svg class="icon"><use href="#i-album"/></svg></span>
+                <span class="shuffle-choice-text"><span class="shuffle-choice-title">Faixas do disco</span><span class="shuffle-choice-sub">10 faixas de Maré de Vidro · mantém a atual</span></span>
+                <svg class="icon shuffle-choice-check" aria-hidden="true"><use href="#i-check"/></svg>
+              </button>
+
+              <button class="shuffle-choice" type="button" role="radio" aria-checked="false">
+                <span class="shuffle-choice-icon" aria-hidden="true"><svg class="icon"><use href="#i-library"/></svg></span>
+                <span class="shuffle-choice-text"><span class="shuffle-choice-title">Faixas da biblioteca</span><span class="shuffle-choice-sub">312 faixas do recorte Hi-Res · não baixado</span></span>
+                <svg class="icon shuffle-choice-check" aria-hidden="true"><use href="#i-check"/></svg>
+              </button>
+</div>
+
+              <div class="switch-row">
+                <span class="switch-copy"><span class="switch-title">Manter a faixa atual</span><span class="switch-sub">Ela vira o pivô e continua tocando.</span></span>
+                <label class="switch">
+                  <input type="checkbox" checked aria-label="Manter a faixa atual">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="seed-actions">
+                <span class="seed-label"><svg class="icon" style="inline-size:1rem;block-size:1rem" aria-hidden="true"><use href="#i-seed"/></svg> Semente <span class="seed-value">4C9E</span></span>
+                <button class="button button--ghost button--small" type="button"><svg class="icon" aria-hidden="true"><use href="#i-seed"/></svg> Novo sorteio</button>
+              </div>
+
+              <div class="sheet-actions">
+                <button class="button button--secondary" type="button">Cancelar</button>
+                <button class="button button--primary" type="button">Aplicar</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <p class="phone-note">A folha cabe em 60% da altura. No toque, o ícone do shuffle e a etiqueta “mantém a atual” evitam o efeito surpresa de perder a faixa.</p>
+    </figure>
+
+    <figure class="phone-figure">
+      <div class="phone-caption">
+        <span class="phone-caption-index">06</span>
+        <h2>Fila e menu de contexto</h2>
+        <p>A fila mostra a origem e a semente. O menu de contexto sobe do polegar, com a destruição separada no fim.</p>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen phone-screen--full">
+          <div class="status-bar">
+            <span class="mono">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <svg class="icon"><use href="#i-wifi"/></svg>
+              <svg class="icon"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <div style="position:relative;min-block-size:0;display:grid;background:var(--tl-color-background)">
+            <section class="queue-screen" aria-labelledby="queue-mobile-title">
+              <header class="queue-head">
+                <button class="header-button" type="button" aria-label="Fechar fila"><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+                <div class="queue-head-text"><h3 class="queue-title" id="queue-mobile-title">Fila</h3><span class="queue-sub">12 faixas · 52 min</span></div>
+                <button class="header-button" type="button" aria-label="Salvar fila"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              </header>
+
+              <div class="queue-origin">
+                <span class="queue-origin-kicker">Tocando de</span>
+                <span class="queue-origin-title">Disco · Maré de Vidro</span>
+                <span class="queue-origin-meta"><span class="queue-seed"><svg class="icon" style="inline-size:.75rem;block-size:.75rem" aria-hidden="true"><use href="#i-seed"/></svg>semente 4C9E</span> pivô 01</span>
+              </div>
+
+              <div class="queue-list">
+                <article class="queue-row" aria-current="true">
+                  <span class="cover queue-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="queue-row-text"><span class="queue-row-title">Fio de Luz</span><span class="queue-row-sub">Íris Cobalto · tocando</span></span>
+                  <span class="queue-row-time">4:12</span>
+                </article>
+                <article class="queue-row">
+                  <span class="cover queue-cover art-cobalto" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="queue-row-text"><span class="queue-row-title">Neblina</span><span class="queue-row-sub">Íris Cobalto</span></span>
+                  <span class="queue-row-time">4:26</span>
+                </article>
+                <article class="queue-row">
+                  <span class="cover queue-cover art-quadrante" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="queue-row-text"><span class="queue-row-title">Areia Fina</span><span class="queue-row-sub">Íris Cobalto</span></span>
+                  <span class="queue-row-time">2:49</span>
+                </article>
+                <article class="queue-row">
+                  <span class="cover queue-cover art-selva" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="queue-row-text"><span class="queue-row-title">Último Verão</span><span class="queue-row-sub">Íris Cobalto</span></span>
+                  <span class="queue-row-time">3:57</span>
+                </article>
+                <article class="queue-row">
+                  <span class="cover queue-cover art-mare" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="queue-row-text"><span class="queue-row-title">Maré de Vidro</span><span class="queue-row-sub">Íris Cobalto</span></span>
+                  <span class="queue-row-time">5:03</span>
+                </article>
+                <article class="queue-row">
+                  <span class="cover queue-cover art-selva" aria-hidden="true"><span class="cover-sheen"></span></span>
+                  <span class="queue-row-text"><span class="queue-row-title">Sal e Prata</span><span class="queue-row-sub">Íris Cobalto</span></span>
+                  <span class="queue-row-time">3:31</span>
+                </article>
+              </div>
+            </section>
+
+            <div class="sheet-scrim" style="opacity:.55"></div>
+
+            <section class="context-sheet" role="dialog" aria-modal="true" aria-labelledby="context-title">
+              <div class="sheet-grip" aria-hidden="true" style="justify-self:center"></div>
+              <header class="context-head">
+                <span class="cover context-cover art-cobalto" aria-hidden="true"><span class="cover-sheen"></span></span>
+                <span><span class="context-title" id="context-title">Neblina</span><span class="context-sub">Íris Cobalto · Maré de Vidro</span></span>
+                <button class="header-button" type="button" aria-label="Fechar menu"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+              </header>
+              <button class="context-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> Tocar agora</button>
+              <button class="context-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg> Tocar a seguir</button>
+              <button class="context-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-queue"/></svg> Mover para o topo</button>
+              <button class="context-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Adicionar à playlist</button>
+              <button class="context-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-album"/></svg> Ir ao álbum</button>
+              <button class="context-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Baixar em 24/96</button>
+              <button class="context-item" type="button" data-danger="true"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg> Remover da fila</button>
+            </section>
+          </div>
+        </div>
+      </div>
+      <p class="phone-note">O menu tem 52 por linha e fecha por gesto ou botão. “Remover” é a última ação, em vermelho, e não interrompe a faixa atual se ela não for a própria.</p>
+    </figure>
+  </div>
+
+  <footer class="phone-note" style="inline-size:100%;max-inline-size:70rem;border-block-start:1px solid var(--tl-color-border);padding-block-start:var(--tl-space-lg)">
+    <strong style="color:var(--tl-color-text-primary)">O que a TV e o desktop não pedem:</strong> aqui o polegar manda. A folha de filtros e a folha de escopo são a mesma gramática; a tab bar nunca cobre o mini player; e nenhum gesto é a única forma de fazer algo. As seis telas usam os mesmos tokens e o mesmo vocabulário de componentes do desktop.
+  </footer>
+</main>
+
+<script>
+document.querySelectorAll('[role="radio"]').forEach((option) => {
+  option.addEventListener("click", () => {
+    option.parentElement.querySelectorAll('[role="radio"]').forEach((item) => item.setAttribute("aria-checked", "false"));
+    option.setAttribute("aria-checked", "true");
+  });
+});
+
+document.querySelectorAll('.chip[aria-pressed]').forEach((chip) => {
+  chip.addEventListener("click", () => {
+    chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true");
+  });
+});
+</script>
+</body>
+</html>
