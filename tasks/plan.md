@@ -71,3 +71,28 @@ Fechar a `develop` como candidata a `main`. O buraco central é backend sem exec
 - Encerramento: `SessionCommand::Shutdown` ou observar pipe fechar?
 - `DegradeReason` com `#[non_exhaustive]` antes de 1.0?
 - Versão e tag da release: decisão do dono.
+
+## Fase Login Client (aditivo, spec tasks/spec-tidal-login.md aprovada)
+
+Premissa do dono: login funciona no core/protocol; portátil fica no core/protocol/design, client só recebe.
+
+Decisões:
+- Shell expõe intenção 1:1 do wire (`auth.login`, `auth.complete`, `auth.logout`; `auth.status` já existe como `auth_status`).
+- DTO sem segredo: `login_id`, `flow`, `user_code`, `verification_uri`, `expires_in`, `interval`; nunca `device_code`, token, URL assinada.
+- Tela só mostra estado; sem `auth-implementation-patterns` no client; sem `svelte-runes`.
+- `displayName` segue `None` até core entregar campo tipado; campo ausente desabilita controle (R5).
+
+Tarefas (detalhe em tasks/todo.md, Fase 8):
+- L1: shell `auth_login` + capability + fake + teste.
+- L2: shell `auth_complete` + `auth_logout` + DTO sem segredo.
+- L3: wrappers `commands.ts`/`types.ts` + `boundary.test.ts`.
+- L4: `Auth.svelte` com estados pendente/logado/erro/expirado + fiação `ContaNav`.
+
+Riscos:
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| `displayName` nulo confunde | Baixo | texto neutro + controle desabilitado sem campo |
+| `expires_in` estoura sem polling | Médio | prazo visual + reemissão via novo `auth.login` |
+| capability faltando bloqueia comando | Médio | `build.rs` + `allow-*` no mesmo commit, teste fake |
+
+Paralelização: L1→L2 sequenciais (mesmo `mod.rs`); L3 após L1/L2 (contrato DTO); L4 após L3. Docs/status no mesmo commit de cada fatia.

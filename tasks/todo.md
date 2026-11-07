@@ -84,3 +84,56 @@ desmarca o feito.
   resta antes de apagar a branch)
 - [ ] Teste instável: `the_open_snapshot_precedes_an_event_produced_during_assembly`
   (server.rs) falhou 1x no CI e passou no rerun — observar, quarentenar se repetir
+
+## Fase 8 — Login client (spec tasks/spec-tidal-login.md aprovada; core/protocol prontos)
+
+Regra: portátil no core/protocol/design; client só recebe. Sem `auth-implementation-patterns` no client.
+
+- [x] L1: shell `auth_login` (device + external) + `allow-auth-login` + fake + teste
+  - Acceptance: `auth_login({flow})` pede `auth.login` ao engine, devolve `login_id/user_code/verification_uri/expires_in/interval` sem segredo; sem capability não chama
+  - Verify: `npm run test`, `cargo test` em `src-tauri`, `npm run lint:css`
+  - Files: `src-tauri/commands.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`, `src-tauri/src/commands/mod.rs`, `src-tauri/src/engine.rs`
+- [ ] L2: shell `auth_complete` + `auth_logout` + DTO sem segredo
+  - Acceptance: `auth_complete({login_id, callback_url})` pede `auth.complete` e vira logado; `auth_logout()` idempotente; nenhum DTO tem token/device_code/URL assinada
+  - Verify: `npm run test`, `cargo test` em `src-tauri`
+  - Files: mesmos de L1 + `src-tauri/src/lib.rs`
+- [ ] L3: wrappers IPC + tipos + tripwire
+  - Acceptance: `commands.ts` expõe `authLogin/authComplete/authLogout/authStatus` tipados sem fork de tipo; `boundary.test.ts` continua varrendo segredos e `{@html}`
+  - Verify: `npm run check`, `npm run test`
+  - Files: `src/lib/ipc/commands.ts`, `src/lib/ipc/types.ts`, `src/lib/ipc/boundary.test.ts`
+- [ ] L4: tela `Auth.svelte` + fiação `ContaNav`
+  - Acceptance: exibe `user_code`/`verification_uri` como texto, estados carregando/erro/expirado com prazo, campo ausente desabilita controle; `logada` segue `authStatus()`
+  - Verify: `npm run check`, `npm run test`, `npm run build`, `npm run lint:css`
+  - Files: `src/routes/Auth.svelte`, `src/App.svelte`, `src/components/nav/ContaNav.svelte`
+
+## Checkpoint: Login client
+- [ ] `auth.login → auth.complete → auth.status` logado via shell real + fake
+- [ ] `auth.logout` idempotente, sem evento espúrio
+- [ ] `npm run check/test/build` + `lint:css` + Cargo `fmt/clippy/test` verdes
+- [ ] `docs/status.md` e rota atualizados no client
+
+## Fase 9 — Profile do usuário (spec tasks/spec-auth-profile.md aprovada; fluxo auth intocado, só adição MINOR 1.14)
+
+Regra: portátil no core/protocol; client só recebe. Sem copiar `labs/refs`. Fixtures fictícios.
+
+- [x] P1: contrato-profile (`talune-protocol`, MINOR 1.13→1.14)
+  - Acceptance: `UserProfile` tudo-opcional + `AuthState.profile?`; `PROTOCOL_MINOR=14`; schema com `$defs/userProfile`; fixtures `auth.status/complete/changed.logged_in` com "Ouvinte Silva"; nenhum teste existente quebra; tag só pelo dono
+  - Verify: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+  - Files: `src/lib.rs`, `schema/v1/message.schema.json`, `fixtures/responses/auth.status.json`, `fixtures/responses/auth.complete.json`, `fixtures/events/auth.changed.logged_in.json`, `docs/specs/<data>-auth-user-profile.md`, `docs/methods.md`, `docs/versioning.md`, `docs/status.md`, `docs/README.md`, `CHANGELOG.md`, `Cargo.toml`
+- [ ] P2: nucleo-profile (`talune-core`)
+  - Acceptance: `GET users/me` com mock (completo/parcial/vazio); `LoginManager` guarda/limpa profile com sessão/logout; refresh mantém; `state_of()` propaga `profile`; `display_name` = nome ou username
+  - Verify: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+  - Files: `crates/talune-api/src/user.rs` (novo) ou `v2.rs`, `crates/talune-api/src/auth/manager.rs`, `crates/talune-engine-dispatch/src/auth.rs`
+- [ ] P3: shell-profile (`talune-client` src-tauri)
+  - Acceptance: `AuthStatus.profile` real do engine (hoje `None`); DTO sem token/device_code/URL; cliente com minor < 14 trata ausente sem quebrar
+  - Verify: `npm run test`, `cargo test` em `src-tauri`
+  - Files: `src-tauri/src/commands/mod.rs`, `src-tauri/src/engine.rs`
+- [ ] P4: tela-profile (`talune-client` src)
+  - Acceptance: logada some Entrar e mostra avatar com inicial + nome; deslogada inverso; sem nome desabilita em vez de inferir; email nunca renderizado; `boundary.test.ts` estendido
+  - Verify: `npm run check`, `npm run test`, `npm run build`, `npm run lint:css`
+  - Files: `src/components/nav/ContaNav.svelte`, `src/lib/ipc/types.ts`, `src/lib/ipc/commands.ts`, `src/lib/ipc/boundary.test.ts`
+
+## Checkpoint: Profile
+- [ ] `auth.status` logado traz profile; logout limpa; cliente antigo ignora campo novo
+- [ ] ContaNav exibe nome/inicial; Entrar some logada
+- [ ] Gate verde nos três repos + `lint:css`; `docs/status.md` atualizados
