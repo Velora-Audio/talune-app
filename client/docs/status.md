@@ -1055,6 +1055,53 @@ dono: a zona da faixa segue a referência visual do TIDAL.
 - Mantido do lote: `repeat.set` fiado, selo por tier, rail sem accordion,
   padrão `compacta`, selo apagado sem dado, stubs e docs de core.
 
+## Lista, fila e filtros comuns (2026-11-06)
+
+Branch `feat/client-linha-fila-filtros`, a partir de `origin/develop`. Três
+componentes novos em `src/components/comum/`, sem tocar em `src-tauri/`,
+`engine/` nem nos componentes comuns que já existiam.
+
+- `LinhaFaixa.svelte`: `numero`, `titulo`, `artista`, `duracaoMs`, `tocando`,
+  `aoTocar`, `aoAbrirMenu` e `id`. A linha é um botão que toca com o `id`; as
+  reticências são um botão próprio, criado só quando `aoAbrirMenu` existe (R5).
+  `formatarNumero` preenche a posição com dois dígitos e `formatarDuracao`
+  formata `m:ss`; os dois devolvem `null` para ausente, zero, negativo ou NaN,
+  então o campo sai do DOM em vez de virar placeholder. `aria-current` e
+  `data-tocando` só aparecem quando `tocando` é verdadeiro. O número entra
+  `aria-hidden`, então o nome acessível do botão é título, artista e duração.
+- `FilaPainel.svelte`: cabeçalho com `titulo`; a contagem (`rotuloTotal`: `1
+  faixa`, `N faixas`) só nasce com `total` numérico; `origem` só com texto. A
+  lista numera pela posição (`item.numero ?? índice + 1`) e passa `tocando` para
+  a faixa igual a `faixaAtualId`. `itens: []` renderiza o `Vazio` comum, sem
+  lista vazia e sem contagem inventada.
+- `Filtros.svelte`: chips com `aria-pressed` e clique por `id`; o menu de ordem
+  é um `<select>` nativo, criado só com `ordenacoes` não vazia **e** `aoOrdenar`
+  (R5). `ordemAtual` que não existe na lista não seleciona nada.
+- Testes: 25 novos em três arquivos co-localizados, por `svelte/server` para
+  markup e omissões, e por funções puras exportadas no `<script module>`
+  (`formatarNumero`, `formatarDuracao`, `rotuloTotal`) para o que o SSR não
+  executa. Tripwire de fonte cobre as ligações `aoTocar`, `aoAbrirMenu`,
+  `aoAlternar` e `aoOrdenar`, o `aria-pressed` e a ausência de `{@html}`.
+- CSS só com token: `--tl-size-track-row`, `--tl-size-list-row-mobile`,
+  `--tl-size-queue-header`, `--tl-size-control-height-*`,
+  `--tl-size-player-action`, `--tl-size-hairline`; `color-mix(in oklab, …)`
+  sobre token no chip ativo e no fundo do painel, `calc()` sobre espaço no
+  recuo do anel de foco. Sem `px`/`rem`/`em`/hex, sem `@scope`, sem `:global`,
+  com `display` de dois valores e transição só em
+  `prefers-reduced-motion: no-preference`.
+
+Fora desta fatia: capa na linha, equalizador da faixa atual, menu de contexto
+real da fila (as reticências só existem quando o chamador passa o callback),
+contagem de origens e sementes, contagem de filtros ativos e ligação dos três
+componentes nas rotas.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 39 files, 297 tests (25 novos)
+npm run build     ok, 254 modules
+npm run lint:css  ok, 31 .svelte
+```
+
 ## Pendências do dono
 
 1. Segredo em `argv` no Keychain-CLI (`security add-generic-password -w`):
