@@ -86,8 +86,9 @@ tela.
 O design do Talune é fonte própria. O kit vence em cor, tipografia e
 medida. Divergências registradas:
 
-- Fila flutuante: candidato 334/r12; contrato `size.queuePanel` 360. Token
-  mantido até decisão de produto.
+- Fila flutuante: candidato 334/r12; contrato `size.queuePanel` 350,
+  paridade com o TIDAL (`--playQueueWidth`) e o TidalFast
+  (`QUEUE_WRAPPER_WIDTH`), decidido em 2026-11-07.
 - Player bar: shuffle e repeat 32, anterior/play/próximo 40, seek clamp
   120–704. Adotado em `player-bar.md` via `size.playerAction`.
 - EQ: gráfico ±12 dB, paramétrico ±24 dB, 26+6 presets. Contrato mantém

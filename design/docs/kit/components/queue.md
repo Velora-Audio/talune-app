@@ -6,7 +6,7 @@ Cabeçalho com título e ações (limpar, salvar), lista de linhas de 48 no
 desktop e 64 no mobile. Cada item tem capa 40/48, título, artista, duração e
 ações.
 
-Desktop: painel de 360. Flutuante candidato: 334 de largura, 8 da
+Desktop: painel de 350. Flutuante candidato: 334 de largura, 8 da
 borda direita, raio 12, entre top bar e player bar, com título, salvar,
 fechar e abas Fila e Recentes. Mobile: sheet.
 
@@ -14,7 +14,7 @@ fechar e abas Fila e Recentes. Mobile: sheet.
 
 | Medida | Desktop | Mobile |
 | --- | --- | --- |
-| largura | 360 (`size.queuePanel`; candidato 334 no flutuante) | tela |
+| largura | 350 (`size.queuePanel`; candidato 334 no flutuante) | tela |
 | linha | 48 | 64 |
 | cabeçalho | 56 | 56 |
 | capa | 40 | 48 |

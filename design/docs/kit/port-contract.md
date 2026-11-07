@@ -85,7 +85,7 @@ são `WIP` sem backend. Diferença: nenhuma estrutural.
 Componentes: [queue](components/queue.md), [track row](components/track-row.md).
 Cabeçalho 56 com contador, embaralhar e limpar; abas Fila e Recentes;
 reordenação por alça; faixa atual sticky; flutuante candidato 334/r12
-contra `size.queuePanel` 360 do contrato (ver [decisions](decisions.md)).
+contra `size.queuePanel` 350 do contrato (ver [decisions](decisions.md)).
 Estados: vazia com "As faixas na fila aparecem aqui.", embaralhada, erro de
 faixa. Atalhos: abrir/fechar pela player bar (`Q`), Escape fecha.
 Diferença: gesto de deslize fecha no mobile.
