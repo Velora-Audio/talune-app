@@ -4,6 +4,12 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Home com abas `For you`, `Editorial` e `Uploads` sobre
+  `catalog_home { feed? }` (wire 1.15). O wrapper repassa `feed` 1:1, o fake do
+  shell responde por feed e o core decide o feed desconhecido. Herói e trilhos
+  vêm da aba ativa; selo só do campo `quality`, ver-tudo só com `next_cursor` e
+  `requires_session` vira convite. `Uploads` segue visível e falha honesto sem
+  fonte. Spec em [specs/2026-11-07-home-abas.md](specs/2026-11-07-home-abas.md).
 - Repositório criado com `git init -b develop`, versão `0.1.0`.
 - Frontend Vite 8.3.5 com Svelte 5.57.3, TypeScript 6.0.3 e `svelte-check`
   4.7.8.

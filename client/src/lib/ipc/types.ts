@@ -78,7 +78,10 @@ export interface CatalogHomePage {
   images: CatalogImageTemplate | null;
 }
 
+export type FeedHome = 'for_you' | 'editorial' | 'uploads';
+
 export interface CatalogHomeParams {
+  feed?: FeedHome | null;
   limit?: number;
   country?: string | null;
   locale?: string | null;

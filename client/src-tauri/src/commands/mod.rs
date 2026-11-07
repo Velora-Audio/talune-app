@@ -568,13 +568,14 @@ pub async fn library_list() -> Result<LibraryResults, EngineError> {
 
 #[tauri::command]
 pub async fn catalog_home(
+    feed: Option<String>,
     limit: Option<u32>,
     country: Option<String>,
     locale: Option<String>,
 ) -> Result<CatalogHomePage, EngineError> {
-    let params = engine::catalog_home_params(limit, country, locale)?;
+    let params = engine::catalog_home_params(feed.clone(), limit, country, locale)?;
     if engine::fake_enabled() {
-        return Ok(engine::fake_catalog_home());
+        return engine::fake_catalog_home(feed.as_deref());
     }
     let page = engine::request("catalog.home", params).await?;
     engine::catalog_home_of(&page)

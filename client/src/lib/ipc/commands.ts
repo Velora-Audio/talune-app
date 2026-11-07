@@ -67,6 +67,7 @@ export function libraryList(): Promise<LibraryResults> {
 
 export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage> {
   return invoke<CatalogHomePage>('catalog_home', {
+    feed: params?.feed ?? null,
     limit: params?.limit ?? null,
     country: params?.country ?? null,
     locale: params?.locale ?? null,

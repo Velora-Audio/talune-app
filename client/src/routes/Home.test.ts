@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
 import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
-import Home, { derivarRegiao, estadoHome } from './Home.svelte';
+import Home, { ABAS_HOME, derivarRegiao, estadoHome, trocarAba } from './Home.svelte';
 
 const fonte = readFileSync(new URL('./Home.svelte', import.meta.url), 'utf8');
 
@@ -66,6 +66,7 @@ function corpo(): string {
 
 function limpar(): void {
   estadoHome.carregando = false;
+  estadoHome.aba = 'for_you';
   estadoHome.pagina = null;
   estadoHome.erro = null;
   sessaoAuth.encerrar();
@@ -199,6 +200,64 @@ describe('trilho com paginação', () => {
     });
 
     expect(corpo().match(/Ver tudo/g)).toHaveLength(1);
+  });
+});
+
+describe('abas da home', () => {
+  it('mostra For you, Editorial e Uploads com a aba ativa marcada', () => {
+    const body = corpo();
+
+    expect(ABAS_HOME.map((aba) => aba.rotulo)).toEqual(['For you', 'Editorial', 'Uploads']);
+    expect(body.match(/role="tab"/g)).toHaveLength(3);
+    expect(body).toContain('>For you</button>');
+    expect(body).toContain('>Editorial</button>');
+    expect(body).toContain('>Uploads</button>');
+    expect(body).toContain('aria-selected="true"');
+  });
+
+  it('pinta o feed da aba escolhida sem misturar as seções das outras', () => {
+    trocarAba('editorial');
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'staff_picks', title: 'Escolhas da equipe' })],
+    });
+
+    const body = corpo();
+
+    expect(estadoHome.aba).toBe('editorial');
+    expect(body).toContain('Escolhas da equipe');
+    expect(body).not.toContain('Álbuns em destaque');
+    expect(body).toContain('aria-controls="home-painel"');
+  });
+
+  it('mantém Uploads visível nesta fatia mesmo quando o feed falha', () => {
+    trocarAba('uploads');
+    estadoHome.erro = 'feed uploads indisponível';
+
+    const body = corpo();
+
+    expect(body).toContain('>Uploads</button>');
+    expect(body).toContain('feed uploads indisponível');
+    expect(body).toContain('Tentar de novo');
+  });
+});
+
+describe('selo do cartão', () => {
+  it('mostra o selo só quando o item traz o campo de qualidade', () => {
+    estadoHome.pagina = pagina({
+      sections: [
+        secao({
+          items: [
+            item({ id: 'com-selo', quality: 'LOSSLESS' }),
+            item({ id: 'sem-selo', quality: null }),
+          ],
+        }),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).toMatch(/class="selo[\s"]/);
+    expect(body.match(/class="selo[\s"]/g)).toHaveLength(1);
   });
 });
 

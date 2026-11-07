@@ -7,6 +7,13 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Home com abas `For you`, `Editorial` e `Uploads` sobre `catalog_home`.
+  `catalogHome({ feed? })` repassa o feed 1:1 e o DTO continua sem segredo. O
+  fake do shell responde por feed; `uploads` e feed desconhecido devolvem
+  `invalid_request`. `Home.svelte` pinta herói e trilhos da aba ativa, mostra
+  selo só do campo `quality`, ver-tudo só com `next_cursor` e transforma
+  `requires_session` em convite. Spec em
+  [docs/specs/2026-11-07-home-abas.md](docs/specs/2026-11-07-home-abas.md).
 - Barra de navegação acima do router: `BarraNav`, `BotaoHistorico`
   (`history.back`/`history.forward`), `CampoBusca` (`role="search"`, `kbd`,
   escopo estático "Tudo") e `ContaNav` (avatar ou Entrar, sem nome inferido e

@@ -1,10 +1,11 @@
 <script module lang="ts">
   import { catalogHome } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
-  import type { CatalogHomePage } from '../lib/ipc/types';
+  import type { CatalogHomePage, FeedHome } from '../lib/ipc/types';
 
   export interface EstadoHome {
     carregando: boolean;
+    aba: FeedHome;
     pagina: CatalogHomePage | null;
     erro: string | null;
   }
@@ -14,13 +15,28 @@
     locale: string | null;
   }
 
+  export interface AbaHome {
+    id: FeedHome;
+    rotulo: string;
+  }
+
   const LIMITE_HOME = 20;
+
+  export const ABAS_HOME: readonly AbaHome[] = [
+    { id: 'for_you', rotulo: 'For you' },
+    { id: 'editorial', rotulo: 'Editorial' },
+    { id: 'uploads', rotulo: 'Uploads' },
+  ];
 
   export const estadoHome = $state<EstadoHome>({
     carregando: true,
+    aba: 'for_you',
     pagina: null,
     erro: null,
   });
+
+  let cacheAudiencia: string | null = null;
+  let cache: Partial<Record<FeedHome, CatalogHomePage>> = {};
 
   export function derivarRegiao(idioma: string): Regiao {
     const locale = idioma.trim();
@@ -50,16 +66,45 @@
     return 'O core não respondeu ao pedido da home.';
   }
 
-  async function carregarHome(audiencia: string): Promise<void> {
+  export function trocarAba(feed: FeedHome): void {
+    if (estadoHome.aba !== feed) {
+      estadoHome.aba = feed;
+    }
+  }
+
+  export function recarregarAba(): void {
+    delete cache[estadoHome.aba];
+    void carregarHome(estadoHome.aba);
+  }
+
+  export async function carregarHome(feed: FeedHome = estadoHome.aba): Promise<void> {
+    const audiencia = audienciaDaSessao();
     const { country, locale } = derivarRegiao(idiomaDoNavegador());
+
+    if (cacheAudiencia !== audiencia) {
+      cache = {};
+      cacheAudiencia = audiencia;
+    }
+
+    const pronto = cache[feed];
+    if (pronto) {
+      if (feed === estadoHome.aba) {
+        estadoHome.pagina = pronto;
+        estadoHome.erro = null;
+        estadoHome.carregando = false;
+      }
+      return;
+    }
+
     estadoHome.carregando = true;
     estadoHome.erro = null;
+    estadoHome.pagina = null;
 
     let pagina: CatalogHomePage;
     try {
-      pagina = await catalogHome({ limit: LIMITE_HOME, country, locale });
+      pagina = await catalogHome({ feed, limit: LIMITE_HOME, country, locale });
     } catch (erro) {
-      if (audiencia !== audienciaDaSessao()) {
+      if (feed !== estadoHome.aba || audiencia !== audienciaDaSessao()) {
         return;
       }
       estadoHome.pagina = null;
@@ -68,9 +113,10 @@
       return;
     }
 
-    if (audiencia !== audienciaDaSessao()) {
+    if (feed !== estadoHome.aba || audiencia !== audienciaDaSessao()) {
       return;
     }
+    cache[feed] = pagina;
     estadoHome.pagina = pagina;
     estadoHome.carregando = false;
   }
@@ -87,6 +133,7 @@
   const pagina = $derived(estadoHome.pagina);
   const secoes = $derived(pagina?.sections ?? []);
   const imagens = $derived(pagina?.images ?? null);
+  const abaAtiva = $derived(estadoHome.aba);
 
   const trilhos = $derived(
     secoes.filter((secao) => secao.items.length > 0 && (logada || !secao.requiresSession)),
@@ -118,7 +165,7 @@
   }
 
   $effect(() => {
-    void carregarHome(audienciaDaSessao());
+    void carregarHome(estadoHome.aba);
   });
 </script>
 
@@ -140,88 +187,104 @@
 
     <p class="chamada">
       {#if logada}
-        O que a sua sessão traz, seção por seção.
+        O que a sua sessão traz, feed por feed.
       {:else}
         Ouça em alta fidelidade. Entre para salvar, baixar e continuar de onde parou.
       {/if}
     </p>
   </header>
 
-  {#if estadoHome.carregando}
-    <div class="esqueleto">
-      <p class="tl-visualmente-oculto" role="status">Carregando a home</p>
+  <div class="abas" role="tablist" aria-label="Feeds da home">
+    {#each ABAS_HOME as aba (aba.id)}
+      <button
+        class={['aba', { ativa: aba.id === abaAtiva }]}
+        type="button"
+        role="tab"
+        id={`home-aba-${aba.id}`}
+        aria-selected={aba.id === abaAtiva}
+        aria-controls="home-painel"
+        onclick={() => trocarAba(aba.id)}
+      >{aba.rotulo}</button>
+    {/each}
+  </div>
 
-      {#each [0, 1] as bloco (bloco)}
-        <div class="esqueleto-trilho" aria-hidden="true">
-          <span class="esqueleto-titulo"></span>
+  <div id="home-painel" class="painel" role="tabpanel" aria-labelledby={`home-aba-${abaAtiva}`}>
+    {#if estadoHome.carregando}
+      <div class="esqueleto">
+        <p class="tl-visualmente-oculto" role="status">Carregando a home</p>
 
-          <div class="esqueleto-fileira">
-            {#each [0, 1, 2, 3] as lugar (lugar)}
-              <span class="esqueleto-cartao"></span>
-            {/each}
+        {#each [0, 1] as bloco (bloco)}
+          <div class="esqueleto-trilho" aria-hidden="true">
+            <span class="esqueleto-titulo"></span>
+
+            <div class="esqueleto-fileira">
+              {#each [0, 1, 2, 3] as lugar (lugar)}
+                <span class="esqueleto-cartao"></span>
+              {/each}
+            </div>
           </div>
-        </div>
-      {/each}
-    </div>
-  {:else if estadoHome.erro}
-    <div role="alert">
+        {/each}
+      </div>
+    {:else if estadoHome.erro}
+      <div role="alert">
+        <Vazio
+          tom="erro"
+          titulo="A home não carregou"
+          corpo={estadoHome.erro}
+          acaoRotulo="Tentar de novo"
+          aoAcao={() => recarregarAba()}
+        />
+      </div>
+    {:else if secoes.length === 0}
       <Vazio
-        tom="erro"
-        titulo="A home não carregou"
-        corpo={estadoHome.erro}
+        titulo="Nada para mostrar ainda"
+        corpo="O core respondeu a home sem seções."
         acaoRotulo="Tentar de novo"
-        aoAcao={() => void carregarHome(audienciaDaSessao())}
+        aoAcao={() => recarregarAba()}
       />
-    </div>
-  {:else if secoes.length === 0}
-    <Vazio
-      titulo="Nada para mostrar ainda"
-      corpo="O core respondeu a home sem seções."
-      acaoRotulo="Tentar de novo"
-      aoAcao={() => void carregarHome(audienciaDaSessao())}
-    />
-  {:else}
-    <div class="secoes">
-      {#if destaque}
-        <HeroContinuar
-          titulo={destaque.title}
-          subtitulo={destaque.subtitle}
-          imagemId={destaque.imageId}
-          images={imagens}
-          aoContinuar={() => abrirItem(destaque.id)}
-          aoVerDetalhe={() => abrirItem(destaque.id)}
-        />
-      {/if}
+    {:else}
+      <div class="secoes">
+        {#if destaque}
+          <HeroContinuar
+            titulo={destaque.title}
+            subtitulo={destaque.subtitle}
+            imagemId={destaque.imageId}
+            images={imagens}
+            aoContinuar={() => abrirItem(destaque.id)}
+            aoVerDetalhe={() => abrirItem(destaque.id)}
+          />
+        {/if}
 
-      {#each trilhos as secao (secao.id)}
-        <Trilho
-          titulo={secao.title}
-          subtitulo={secao.subtitle}
-          itens={itensDe(secao)}
-          verTudo={secao.nextCursor ? abrirSecao : null}
-          aoAbrirItem={abrirItem}
-          cartao={cartao}
-        />
-      {/each}
+        {#each trilhos as secao (secao.id)}
+          <Trilho
+            titulo={secao.title}
+            subtitulo={secao.subtitle}
+            itens={itensDe(secao)}
+            verTudo={secao.nextCursor ? abrirSecao : null}
+            aoAbrirItem={abrirItem}
+            cartao={cartao}
+          />
+        {/each}
 
-      {#if convite}
-        <article class="convite" aria-labelledby="home-convite">
-          <p class="convite-chamada">{convite.title}</p>
+        {#if convite}
+          <article class="convite" aria-labelledby="home-convite">
+            <p class="convite-chamada">{convite.title}</p>
 
-          <div class="convite-corpo">
-            <h2 id="home-convite" class="convite-titulo">Sua conta abre esta seção</h2>
+            <div class="convite-corpo">
+              <h2 id="home-convite" class="convite-titulo">Sua conta abre esta seção</h2>
 
-            <p class="convite-texto">
-              Esta seção só chega com sessão. Entre com a sua conta TIDAL para ver o que o core
-              preparou para você.
-            </p>
+              <p class="convite-texto">
+                Esta seção só chega com sessão. Entre com a sua conta TIDAL para ver o que o core
+                preparou para você.
+              </p>
 
-            <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
-          </div>
-        </article>
-      {/if}
-    </div>
-  {/if}
+              <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+            </div>
+          </article>
+        {/if}
+      </div>
+    {/if}
+  </div>
 </section>
 
 <style>
@@ -245,6 +308,43 @@
     font-size: var(--tl-type-body-small-size);
     line-height: var(--tl-type-body-small-line-height);
     text-wrap: pretty;
+  }
+
+  .abas {
+    display: block flex;
+    gap: var(--tl-space-xs);
+    min-inline-size: 0;
+    border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
+  }
+
+  .aba {
+    display: inline flex;
+    align-items: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-md);
+    border-radius: var(--tl-radius-sm);
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-medium);
+    line-height: var(--tl-type-body-small-line-height);
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      color: var(--tl-color-text-primary);
+    }
+
+    &.ativa {
+      color: var(--tl-color-text-primary);
+      box-shadow: inset 0 calc(var(--tl-size-hairline) * -1) 0 var(--tl-color-accent);
+    }
+  }
+
+  .painel {
+    display: block grid;
+    min-inline-size: 0;
   }
 
   .secoes {
@@ -350,7 +450,17 @@
     }
   }
 
+  @media (pointer: coarse) {
+    .aba {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .aba {
+      transition: color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
+
     .convite-acao {
       transition: background-color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }

@@ -29,6 +29,7 @@ as sete telas continuam placeholders de rota.
 | Barra do player | `src/components/player/`, `src/lib/tocador/` | barra compacta é o padrão; a pill só aparece com variante gravada. Três zonas do mock `player-bar.html`, um único play grande no centro. Zona da faixa segue o TIDAL: capa + título/origem (`FaixaAtual`) + coração desabilitado (favoritar chega com o contrato novo) + reticências desabilitadas (foco `tocador-acoes`, menu de ações ainda não existe). Repetição fiada em `repeat.set` (comando, capability, wrapper, `Tocador` e `aria-pressed`) e selo com `qualityLabel` + `qualityTier`; letra, fila, dispositivo e bit-perfect seguem desabilitados com motivo |
 | Rail de navegação | `src/components/Sidebar.svelte` | listagem direta como o mock `rail.html`: heading de grupo e itens na mesma lista, sem accordion, com teclado, `aria-current` e modo recolhido; título de grupo conferido contra `.rail-heading` (fs-label, uppercase, tracking), sem divergência. Contadores e playlists do mock dependem de dado que o cliente ainda não pede |
 | Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca que só abre a rota, conta sem credencial |
+| Home com abas | `src/routes/Home.svelte`, `src/lib/ipc/commands.ts` | `For you`/`Editorial`/`Uploads` sobre `catalog_home { feed? }`; herói e trilhos por aba, selo só de campo, ver-tudo só com `next_cursor`, `requires_session` vira convite e fake do shell por feed ([spec](specs/2026-11-07-home-abas.md)) |
 
 ## 3. Não implementado
 

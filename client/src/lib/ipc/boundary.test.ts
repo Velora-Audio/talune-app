@@ -95,6 +95,18 @@ describe('wrapper de catalog.home', () => {
 
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledWith('catalog_home', {
+      feed: null,
+      limit: null,
+      country: null,
+      locale: null,
+    });
+  });
+
+  it('repassa o feed escolhido como campo do comando', async () => {
+    await catalogHome({ feed: 'editorial' });
+
+    expect(invoke).toHaveBeenCalledWith('catalog_home', {
+      feed: 'editorial',
       limit: null,
       country: null,
       locale: null,
@@ -102,9 +114,10 @@ describe('wrapper de catalog.home', () => {
   });
 
   it('repassa limite e região do navegador como campos do comando', async () => {
-    await catalogHome({ limit: 20, country: 'BR', locale: 'pt-BR' });
+    await catalogHome({ feed: 'for_you', limit: 20, country: 'BR', locale: 'pt-BR' });
 
     expect(invoke).toHaveBeenCalledWith('catalog_home', {
+      feed: 'for_you',
       limit: 20,
       country: 'BR',
       locale: 'pt-BR',
