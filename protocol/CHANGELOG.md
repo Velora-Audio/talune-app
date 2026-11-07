@@ -11,6 +11,19 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ### Added
 
+- Protocolo v1.15 (`PROTOCOL_MINOR` = 15, crate 0.13.0), aditivo. `catalog.home`
+  ganha `feed?` (`for_you` quando ausente, `editorial`, `uploads`), código
+  extensível: valor desconhecido é preservado no parse e o core responde
+  `invalid_request`, sem normalizar para o padrão. O servidor anuncia sempre
+  `catalog.feeds`. Entram `section_layouts::COMPACT` (`compact`) e
+  `section_kinds::RECENTLY_PLAYED` (`recently_played`). Campo novo no schema em
+  `$defs/catalogHomeParams.properties.feed`, sem enum fechado. Fixture
+  `responses/catalog.home.editorial.json` fictício com seção `recently_played`
+  em `compact`; `requests/catalog.home.json` passa a mandar `feed: "for_you"`.
+  Nenhum método, enum fechado ou `PlaySource` novo. Docs em
+  `docs/methods.md`, `docs/route.md`, `docs/status.md` e `docs/versioning.md`.
+  Tag `v1.15.0` só o dono cria.
+
 - Protocolo v1.14 (`PROTOCOL_MINOR` = 14, crate 0.12.0), aditivo. `AuthState`
   ganha `profile?` (`UserProfile` tudo opcional: `username?`,
   `first_name?`, `last_name?`, `display_name?`, `email?`,

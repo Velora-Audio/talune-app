@@ -4,6 +4,13 @@ Data: 2026-11-06.
 
 ## Feito
 
+- Protocolo v1.15 (`PROTOCOL_MINOR` = 15, crate 0.13.0), aditivo.
+  `catalog.home` ganha `feed?` (`for_you` padrão, `editorial`, `uploads`),
+  preservado sem normalização quando desconhecido — o core responde
+  `invalid_request`. O servidor anuncia sempre `catalog.feeds`. Entram
+  `section_layouts::COMPACT` e `section_kinds::RECENTLY_PLAYED`. Fixture
+  fictício `responses/catalog.home.editorial.json`. Sem método, enum fechado
+  ou `PlaySource` novo. Tag `v1.15.0` só o dono cria.
 - Protocolo v1.14 (`PROTOCOL_MINOR` = 14, crate 0.12.0), aditivo. `AuthState`
   ganha `profile?` (`UserProfile` tudo opcional: `username?`,
   `first_name?`, `last_name?`, `display_name?`, `email?`,

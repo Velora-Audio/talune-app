@@ -3758,6 +3758,14 @@
     "catalogHomeParams": {
       "type": "object",
       "properties": {
+        "feed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Feed da home. `for_you` (padrão quando ausente), `editorial` ou `uploads`. Código extensível: valor desconhecido é preservado no parse e o core responde `invalid_request`, sem normalizar para o padrão."
+        },
         "limit": {
           "type": "integer",
           "minimum": 1,

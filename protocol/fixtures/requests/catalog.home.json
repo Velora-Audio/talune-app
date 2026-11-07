@@ -3,6 +3,7 @@
   "id": 1,
   "method": "catalog.home",
   "params": {
+    "feed": "for_you",
     "limit": 20,
     "locale": "pt-BR"
   }

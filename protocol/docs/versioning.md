@@ -55,6 +55,7 @@ O cliente usa a lista para decidir o que mostrar. Método ausente devolve
 | `auth.external` | v1.7 | `auth.login` com `flow: "external"` e `auth.complete` |
 | `catalog.browse` | v1.6 | os cinco métodos `catalog.*` existem |
 | `catalog.guest` | v1.6 | `catalog.*`, `search`, `suggest` e `track` respondem sem sessão |
+| `catalog.feeds` | v1.15 | `catalog.home` roteia por `feed` (`for_you`, `editorial`, `uploads`) |
 
 Cliente v1.7 com servidor v1.6 não vê `auth.external` e cai no device. Servidor
 v1.6 responde `unsupported_method` em `auth.complete`. Cliente v1.6 com servidor
@@ -98,6 +99,13 @@ não resolveu o perfil. Cliente v1.14 com servidor v1.13 só lê `profile` com
 `hello.protocol.minor >= 14`; abaixo disso trata o usuário como sem nome
 (controle desabilitado, sem inferência). Sem capability nova, porque `auth`
 já cobre o login.
+
+Cliente v1.14 com servidor v1.15 ignora `feed` e recebe o feed padrão
+(`for_you`). Cliente v1.15 com servidor v1.14 não vê `catalog.feeds` e só usa
+`feed` quando `hello.protocol.minor >= 15`; abaixo disso manda `catalog.home`
+sem o campo. Servidor v1.15 aceita request v1.14 sem `feed` e responde
+`for_you`. `feed` desconhecido nunca cai no padrão: responde
+`invalid_request`.
 
 ## 5. Depreciação
 

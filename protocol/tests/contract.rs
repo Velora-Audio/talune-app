@@ -9,11 +9,11 @@ use talune_protocol::payloads::{
     UserProfile,
 };
 use talune_protocol::{
-    audiences, auth_flows, auth_states, capabilities, catalog_limits, error_codes, events,
-    hello_capabilities, item_types, library_kinds, library_limits, library_sorts, methods,
+    audiences, auth_flows, auth_states, capabilities, catalog_feeds, catalog_limits, error_codes,
+    events, hello_capabilities, item_types, library_kinds, library_limits, library_sorts, methods,
     ok_response, output_modes, playback_states, queue_scope_kinds, queue_source_kinds,
-    search_limits, search_scopes, search_sorts, search_types, section_kinds, Event, Hello, Message,
-    Peer, ProtocolError, ProtocolVersion, Request, Response,
+    search_limits, search_scopes, search_sorts, search_types, section_kinds, section_layouts,
+    Event, Hello, Message, Peer, ProtocolError, ProtocolVersion, Request, Response,
 };
 
 const FIXTURES: &[&str] = &[
@@ -129,6 +129,7 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/compat/v1_4/auth.status.json"),
     include_str!("../fixtures/compat/v1_5/hello-server.json"),
     include_str!("../fixtures/compat/v1_6/hello-server.json"),
+    include_str!("../fixtures/responses/catalog.home.editorial.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -245,7 +246,8 @@ fn hello_capabilities_are_stable() {
             "auth.device",
             "auth.external",
             "catalog.browse",
-            "catalog.guest"
+            "catalog.guest",
+            "catalog.feeds"
         ])
     );
 }
@@ -730,9 +732,9 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_14() {
+fn protocol_version_is_1_15() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 14);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 15);
 }
 
 #[test]
@@ -1164,6 +1166,7 @@ fn catalog_request_fixtures_are_typed() {
     .unwrap();
     assert_eq!(home.limit, Some(20));
     assert_eq!(home.locale.as_deref(), Some("pt-BR"));
+    assert_eq!(home.feed.as_deref(), Some(catalog_feeds::FOR_YOU));
     assert_eq!(home.seed, None);
     for (fixture, method) in [
         (
@@ -1196,8 +1199,40 @@ fn catalog_request_fixtures_are_typed() {
 fn catalog_home_params_may_be_empty() {
     let params: CatalogHomeParams = serde_json::from_value(json!({})).unwrap();
     assert_eq!(params, CatalogHomeParams::default());
+    assert_eq!(params.feed, None);
     let encoded = serde_json::to_value(&params).unwrap();
     assert_eq!(encoded, json!({}));
+}
+
+#[test]
+fn catalog_feeds_are_closed_and_never_normalized() {
+    assert_eq!(catalog_feeds::ALL, &["for_you", "editorial", "uploads"]);
+    assert!(catalog_feeds::is_known(catalog_feeds::FOR_YOU));
+    assert!(catalog_feeds::is_known(catalog_feeds::EDITORIAL));
+    assert!(catalog_feeds::is_known(catalog_feeds::UPLOADS));
+    assert!(!catalog_feeds::is_known("future"));
+
+    let params: CatalogHomeParams = serde_json::from_value(json!({ "feed": "future" })).unwrap();
+    assert_eq!(params.feed.as_deref(), Some("future"));
+    let encoded = serde_json::to_value(&params).unwrap();
+    assert_eq!(encoded, json!({ "feed": "future" }));
+}
+
+#[test]
+fn editorial_home_fixture_uses_compact_and_recently_played() {
+    let page: CatalogPage = serde_json::from_value(catalog_result(include_str!(
+        "../fixtures/responses/catalog.home.editorial.json"
+    )))
+    .unwrap();
+    let recent = page
+        .section("staff_picks.recently_played")
+        .expect("recente");
+    assert_eq!(recent.kind, section_kinds::RECENTLY_PLAYED);
+    assert_eq!(recent.layout.as_deref(), Some(section_layouts::COMPACT));
+    assert_eq!(recent.items.len(), 2);
+    let picks = page.section("staff_picks.albums").expect("editorial");
+    assert_eq!(picks.layout.as_deref(), Some(section_layouts::GRID));
+    assert_eq!(picks.next_cursor.as_deref(), Some("cur-staff-1"));
 }
 
 #[test]

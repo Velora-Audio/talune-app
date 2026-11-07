@@ -41,7 +41,7 @@
 | `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7), com `profile` opcional (v1.14) |
 | `auth.logout` | — | ok (v1.5) |
 | `settings.get`, `settings.set` | chave/valor | settings |
-| `catalog.home` | `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6) |
+| `catalog.home` | `feed`, `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6); `feed?` desde v1.15 (`for_you` padrão, `editorial`, `uploads`) |
 | `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
 | `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
 
@@ -184,6 +184,14 @@ por `play`. Imagem é `image_id` opaco mais o `ImageTemplate` da página; nunca 
 pronta, token ou URL assinada. Seção que exige sessão chega com
 `requires_session` e `items` vazio; método ou cursor pessoal sem sessão devolve
 `unauthorized`. `catalog.more` continua uma seção por `next_cursor` opaco.
+
+Na v1.15 `catalog.home` ganha `feed?` e o servidor anuncia sempre
+`catalog.feeds`. `feed` ausente significa `for_you`; `editorial` e `uploads` são
+os outros valores conhecidos. O valor é código extensível: nome desconhecido
+não é normalizado no parse e o core responde `invalid_request`, sem cair de
+volta no feed padrão. `limit` continua sendo limite por SEÇÃO. Entram também
+`section_layouts::COMPACT` (`compact`) e `section_kinds::RECENTLY_PLAYED`
+(`recently_played`), usados pelo normalizador do core.
 
 `settings.get` e `settings.set` têm request válido no schema, mas o engine
 ainda responde `unsupported_method`; os fixtures de response provam o erro

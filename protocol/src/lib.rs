@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 14;
+pub const PROTOCOL_MINOR: u16 = 15;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -245,6 +245,7 @@ pub mod capabilities {
     pub const AUTH_EXTERNAL: &str = "auth.external";
     pub const CATALOG_BROWSE: &str = "catalog.browse";
     pub const CATALOG_GUEST: &str = "catalog.guest";
+    pub const CATALOG_FEEDS: &str = "catalog.feeds";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -257,6 +258,7 @@ pub mod capabilities {
         AUTH_EXTERNAL,
         CATALOG_BROWSE,
         CATALOG_GUEST,
+        CATALOG_FEEDS,
     ];
 }
 
@@ -468,6 +470,18 @@ pub mod catalog_limits {
     pub const MAX_CURSOR_LEN: usize = 2048;
 }
 
+pub mod catalog_feeds {
+    pub const FOR_YOU: &str = "for_you";
+    pub const EDITORIAL: &str = "editorial";
+    pub const UPLOADS: &str = "uploads";
+
+    pub const ALL: &[&str] = &[FOR_YOU, EDITORIAL, UPLOADS];
+
+    pub fn is_known(value: &str) -> bool {
+        ALL.contains(&value)
+    }
+}
+
 pub mod library_limits {
     pub const MIN: u32 = 1;
     pub const MAX: u32 = 100;
@@ -604,6 +618,7 @@ pub mod section_kinds {
     pub const TOP_HITS: &str = "top_hits";
     pub const ARTISTS: &str = "artists";
     pub const PLAYLISTS: &str = "playlists";
+    pub const RECENTLY_PLAYED: &str = "recently_played";
     pub const GENERIC: &str = "generic";
 }
 
@@ -611,6 +626,7 @@ pub mod section_layouts {
     pub const GRID: &str = "grid";
     pub const LIST: &str = "list";
     pub const SHORTCUT: &str = "shortcut";
+    pub const COMPACT: &str = "compact";
 }
 
 pub mod audiences {
@@ -1177,6 +1193,8 @@ pub mod payloads {
 
     #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub struct CatalogHomeParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub feed: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub limit: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
