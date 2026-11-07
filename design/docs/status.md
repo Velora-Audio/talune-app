@@ -16,7 +16,9 @@ Data: 2026-11-04.
 - Galeria HTML gerada do token canônico.
 - Validação de cor, contraste e overrides em Python.
 - Geradores de artefatos XAML, Swift e Kotlin em `generators/`; a exportação
-  CSS do cliente ainda não está na linha principal.
+  CSS do cliente ainda não está na linha principal (o `generated/tokens.css`
+  foi ajustado à mão em 2026-11-07 só nos dois valores, mapeamento px/16,
+  até o `gen_css.py` voltar à linha principal).
 - Cores de qualidade definidas nos tokens: MAX e Hi-Res `#FFD432`, Lossless e
   HiFi `#33FFEE`, Low `#E4E4E7`.
 
@@ -32,7 +34,7 @@ Data: 2026-11-04.
 - Truncamento de sidebar e player bar: ellipsis + tooltip + largura mínima,
   sem quebra nem abreviação. Planejado em
   `docs/specs/2026-11-01-truncation.md`; sem código.
-- Decidir fila flutuante: candidato 334/r12 ou contrato `size.queuePanel` 360.
+- Decidir fila flutuante: candidato 334/r12 contra contrato `size.queuePanel` 350 (decidido em 2026-11-07, paridade TIDAL/TidalFast).
 - Migrar o cliente de `sizeBody` e `lineHeightBody` para `type.styles`.
 - Embarcar Geist e Geist Mono em `assets/fonts` com o OFL.txt.
 - Validar medidas de iOS no cliente antes de tratá-las como contrato.

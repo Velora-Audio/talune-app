@@ -63,3 +63,9 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 ### Added
 
 - Tokens, paleta, tipografia, movimento e specs de UI/UX.
+- Medidas da página iguais às do TIDAL/TidalFast (decisão de produto em
+  2026-11-07): `size.contentMax` passa de 1440 para 1500 (o kit já pedia
+  coluna de 1500 em `docs/kit/layout-desktop.md`) e `size.queuePanel`
+  passa de 360 para 350 (`--playQueueWidth` do TIDAL e
+  `QUEUE_WRAPPER_WIDTH` do TidalFast). Kit, divergências, galeria e
+  artefatos regenerados.

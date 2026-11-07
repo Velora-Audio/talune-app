@@ -130,7 +130,7 @@ Takeover de duas colunas.
 ## 9. Fila
 
 - Painel flutuante candidato de 334 com raio 12; contrato vigente usa
-  `size.queuePanel` 360 com cabeçalho de 56 e linhas de 48. Divergência
+  `size.queuePanel` 350 com cabeçalho de 56 e linhas de 48. Divergência
   registrada em [decisions](decisions.md).
 - Página de fila com abas Fila e Recentes; salvar como playlist, limpar,
   inserir, mover e remover.
