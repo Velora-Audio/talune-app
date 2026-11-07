@@ -1,3 +1,39 @@
+<script module lang="ts">
+  import type { NomeIcone } from '../lib/navegacao';
+
+  export interface ItemColecao {
+    id: string;
+    rotulo: string;
+    rota: string;
+    contagem?: number | null;
+    requiresSession?: boolean;
+    icone?: NomeIcone;
+  }
+
+  export interface ItemPlaylist {
+    id: string;
+    rotulo: string;
+    rota: string;
+    meta?: string | null;
+    requiresSession?: boolean;
+  }
+
+  export function itemVisivel(item: { requiresSession?: boolean }, logada: boolean): boolean {
+    return logada || item.requiresSession !== true;
+  }
+
+  export function precisaEntrar(
+    itens: readonly { requiresSession?: boolean }[],
+    logada: boolean,
+  ): boolean {
+    return !logada && itens.some((item) => item.requiresSession === true);
+  }
+
+  export function contagemVisivel(contagem: number | null | undefined): contagem is number {
+    return typeof contagem === 'number' && Number.isFinite(contagem);
+  }
+</script>
+
 <script lang="ts">
   import { router } from 'svelte-spa-router';
   import Icone from './Icone.svelte';
@@ -5,11 +41,17 @@
 
   interface Propriedades {
     logada: boolean;
+    itensColecao?: ItemColecao[];
+    playlists?: ItemPlaylist[];
   }
 
-  let { logada }: Propriedades = $props();
+  let { logada, itensColecao = [], playlists = [] }: Propriedades = $props();
 
   const secoes = $derived(secoesVisiveis(logada));
+  const colecaoVisivel = $derived(itensColecao.filter((item) => itemVisivel(item, logada)));
+  const conviteColecao = $derived(precisaEntrar(itensColecao, logada));
+  const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
+  const convitePlaylists = $derived(precisaEntrar(playlists, logada));
   let navegacao: HTMLElement | undefined = $state(undefined);
   let recolhida = $state(false);
 
@@ -73,6 +115,43 @@
   </a>
 {/snippet}
 
+{#snippet itemColecao(item: ItemColecao)}
+  <a
+    class="item"
+    href={'#' + item.rota}
+    aria-current={rotaAtual(item.rota)}
+    aria-label={item.rotulo}
+    title={recolhida ? item.rotulo : undefined}
+  >
+    <Icone nome={item.icone ?? 'biblioteca'} />
+    <span class="rotulo">{item.rotulo}</span>
+    {#if contagemVisivel(item.contagem)}
+      <span class="contagem">{item.contagem}</span>
+    {/if}
+  </a>
+{/snippet}
+
+{#snippet linhaPlaylist(item: ItemPlaylist)}
+  <a class="playlist" href={'#' + item.rota} aria-label={item.rotulo}>
+    <span class="playlist-arte" aria-hidden="true"><Icone nome="fila" /></span>
+    <span class="playlist-texto">
+      <span class="playlist-titulo">{item.rotulo}</span>
+      {#if (item.meta?.trim().length ?? 0) > 0}
+        <span class="playlist-meta">{item.meta}</span>
+      {/if}
+    </span>
+  </a>
+{/snippet}
+
+{#snippet convite(rotulo: string)}
+  <li>
+    <a class="item" href="#/auth" aria-label={rotulo} title={recolhida ? rotulo : undefined}>
+      <Icone nome="entrar" />
+      <span class="rotulo">Entrar</span>
+    </a>
+  </li>
+{/snippet}
+
 <aside class="trilho" data-recolhida={recolhida}>
   <div class="cabecalho">
     <a class="marca" href="#/" aria-label="Talune, início">
@@ -101,12 +180,32 @@
       {/each}
     </ul>
 
-    {#if secoes.colecao.length > 0}
+    {#if secoes.colecao.length > 0 || itensColecao.length > 0}
       <div class="secao">
         <p class="titulo-grupo">Coleção</p>
         <ul class="grupo" aria-label="Coleção">
           {#each secoes.colecao as item (item.rota)}
             <li>{@render destino(item)}</li>
+          {/each}
+          {#if conviteColecao}
+            {@render convite('Entrar para ver a coleção')}
+          {/if}
+          {#each colecaoVisivel as item (item.id)}
+            <li>{@render itemColecao(item)}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
+    {#if playlists.length > 0}
+      <div class="secao">
+        <p class="titulo-grupo">Suas playlists</p>
+        <ul class="grupo" aria-label="Suas playlists">
+          {#if convitePlaylists}
+            {@render convite('Entrar para ver suas playlists')}
+          {/if}
+          {#each playlistsVisiveis as item (item.id)}
+            <li>{@render linhaPlaylist(item)}</li>
           {/each}
         </ul>
       </div>
@@ -256,6 +355,71 @@
     white-space: nowrap;
   }
 
+  .contagem {
+    margin-inline-start: auto;
+    color: var(--tl-color-text-muted);
+    font-family: var(--tl-font-mono);
+    font-size: var(--tl-type-size-micro);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .item[aria-current='page'] .contagem {
+    color: var(--tl-color-accent);
+  }
+
+  .playlist {
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--tl-space-md);
+    min-block-size: var(--tl-size-track-row);
+    padding-inline: var(--tl-space-sm);
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-color-text-secondary);
+    transition:
+      background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+      color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .playlist-arte {
+    display: block grid;
+    place-items: center;
+    inline-size: var(--tl-size-control-height-desktop);
+    block-size: var(--tl-size-control-height-desktop);
+    border-radius: var(--tl-radius-art);
+    background-color: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-secondary);
+  }
+
+  .playlist-texto {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .playlist-titulo {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+  }
+
+  .playlist-meta {
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-size-micro);
+    line-height: var(--tl-type-label-line-height);
+  }
+
   .rodape {
     margin-block-start: auto;
     padding-block-start: var(--tl-space-sm);
@@ -290,7 +454,9 @@
     }
 
     .rotulo,
-    .titulo-grupo {
+    .titulo-grupo,
+    .contagem,
+    .playlist-texto {
       display: none;
     }
 

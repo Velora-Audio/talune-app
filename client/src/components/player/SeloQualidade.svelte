@@ -1,10 +1,10 @@
 <script lang="ts">
   interface Propriedades {
     rotulo: string | null;
-    tier: string | null;
+    tier?: string | null;
   }
 
-  let { rotulo, tier }: Propriedades = $props();
+  let { rotulo, tier = null }: Propriedades = $props();
 
   const TIERS = ['lossy', 'lossless', 'hi_res'] as const;
 
@@ -12,16 +12,25 @@
 </script>
 
 {#if rotulo}
-  <span class="selo-qualidade" data-tier={camada ?? undefined}>{rotulo}</span>
+  <span class="selo-qualidade" data-tier={camada ?? undefined}>
+    <span class="ponto" aria-hidden="true"></span>
+    {rotulo}
+  </span>
 {/if}
 
 <style>
   .selo-qualidade {
+    --selo-cor: var(--tl-color-text-secondary);
+
+    display: inline flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
     padding-block: var(--tl-space-xxs);
     padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border: var(--tl-size-hairline) solid color-mix(in oklab, var(--selo-cor) 50%, transparent);
     border-radius: var(--tl-radius-pill);
-    color: var(--tl-color-text-secondary);
+    background-color: color-mix(in oklab, var(--selo-cor) 10%, transparent);
+    color: var(--selo-cor);
     font-size: var(--tl-type-badge-size);
     font-weight: var(--tl-type-badge-weight);
     letter-spacing: var(--tl-type-badge-tracking);
@@ -31,20 +40,21 @@
   }
 
   .selo-qualidade[data-tier='lossy'] {
-    border-color: var(--tl-color-quality-low-stroke);
-    background-color: var(--tl-color-quality-low-tint);
-    color: var(--tl-color-quality-low);
+    --selo-cor: var(--tl-color-quality-low);
   }
 
   .selo-qualidade[data-tier='lossless'] {
-    border-color: var(--tl-color-quality-lossless-stroke);
-    background-color: var(--tl-color-quality-lossless-tint);
-    color: var(--tl-color-quality-lossless);
+    --selo-cor: var(--tl-color-quality-lossless);
   }
 
   .selo-qualidade[data-tier='hi_res'] {
-    border-color: var(--tl-color-quality-hi-res-stroke);
-    background-color: var(--tl-color-quality-hi-res-tint);
-    color: var(--tl-color-quality-hi-res);
+    --selo-cor: var(--tl-color-quality-hi-res);
+  }
+
+  .ponto {
+    inline-size: calc(var(--tl-space-xs) + var(--tl-space-xxs));
+    block-size: calc(var(--tl-space-xs) + var(--tl-space-xxs));
+    border-radius: var(--tl-radius-pill);
+    background-color: currentColor;
   }
 </style>

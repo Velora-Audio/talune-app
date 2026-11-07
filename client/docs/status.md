@@ -1101,7 +1101,60 @@ npm run test      ok, 39 files, 297 tests (25 novos)
 npm run build     ok, 254 modules
 npm run lint:css  ok, 31 .svelte
 ```
+## Selo, folha de embaralhar e rail com dados opcionais (2026-11-06)
 
+Branch `feat/client-selo-embaralhar-rail`. Composições que já existiam em
+`SeloQualidade` e `FolhaEmbaralhar` foram fechadas contra as regras de camada
+(ADR 0005) e ganharam teste próprio. Mocks de
+`labs/TAURI-SVELTE-LABS/UI-MOCKS/variante-d-sintese` serviram de referência de
+estrutura; nenhum CSS foi copiado, só token.
+
+- `SeloQualidade.svelte`: `rotulo: string | null` é a única fonte do texto, e
+  `tier` é opcional. Rótulo nulo ou vazio não monta `<span>` nenhum, então o
+  selo não ocupa espaço na barra (R8: campo ausente não vira selo). `tier` fora
+  de `lossy`, `lossless` e `hi_res` cai na camada neutra, sem `data-tier`, em vez
+  de inventar cor para valor que o core não mandou. A pílula é token puro:
+  `--tl-color-quality-*` por `data-tier`, tint e borda por `color-mix(in oklab)`,
+  sem hex, `rgb()` ou `oklch()` autoral.
+- `FolhaEmbaralhar.svelte`: `aberta`, `escopos`, `escopoAtual`, `semente`,
+  `aoEscolher` e `aoFechar`. Fechada, não monta diálogo. Aberta, usa o `Dialogo`
+  comum com `tomConfirmar="primario"` (embaralhar não destrói nada) e recebe o
+  conteúdo pelo snippet `children` — a extensão do `Dialogo` é aditiva e sem
+  mudança de comportamento para os outros chamadores. `semente` só aparece
+  quando presente e não vazia, como texto (sem `{@html}`); ausente, a linha não
+  existe. Escape e Cancelar chegam pelo `cancel` nativo do `<dialog>`, que o
+  `Dialogo` já trata e devolve foco.
+- O grupo de escopos é `role="radiogroup"` com `role="radio"` e `aria-checked`,
+  fiel ao mock. Faltava o teclado: foi acrescentado `indicePorTecla` (puro, no
+  `<script module>`) mais `moverSelecao`, no mesmo padrão de `moverFoco` do
+  rail — setas para os dois lados com volta no fim, `Home`/`End` nos extremos,
+  tecla que não move seleção não é consumida. `tabindex` é roving: só o escopo
+  marcado entra na ordem de tabulação.
+- `Sidebar.svelte`: coleção e playlists só nascem de props novas e opcionais
+  (`itensColecao`, `playlists`); sem elas o rail é o de sempre. Contagem só é
+  desenhada com número finito, inclusive zero; `null`, ausente ou `NaN` não
+  deixam contador órfão. Item com `requiresSession` some deslogado e a seção
+  troca por um convite `Entrar` em `#/auth`, em vez de listar dado que não
+  existe. As regras ficam em `itemVisivel`, `precisaEntrar` e `contagemVisivel`,
+  testadas diretamente.
+
+O dado continua sem vir do shell: `library.stats` existe no despacho do core e
+não há comando nem DTO no cliente. As props são o contrato de entrada; enquanto
+ninguém as passar, o rail segue só com a Biblioteca, como em `docs/route.md` §3.
+
+```text
+npm run check      ok, 0 errors and 0 warnings
+npm run test       ok, 40 files, 333 tests
+npm run build      ok, dist/ 42.29 kB CSS + 124.19 kB JS
+npm run lint:css   ok, CSS de componentes ok (32 .svelte)
+```
+
+`npx @sveltejs/mcp svelte-autofixer` nos três componentes: `issues: []` e
+`suggestions: []` em `SeloQualidade` e `FolhaEmbaralhar`; em `Sidebar` sobraram
+três sugestões pré-existentes (dois `$effect` que só registram listener e o
+`bind:this` do container de navegação), fora do escopo desta branch.
+
+ (feat(client): add shuffle sheet and rail data)
 ## Pendências do dono
 
 1. Segredo em `argv` no Keychain-CLI (`security add-generic-password -w`):

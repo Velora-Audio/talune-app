@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Botao from './Botao.svelte';
 
   interface Propriedades {
@@ -11,6 +12,7 @@
     tomConfirmar?: 'perigo' | 'primario';
     aoConfirmar: () => void;
     aoCancelar: () => void;
+    children?: Snippet;
   }
 
   let {
@@ -23,6 +25,7 @@
     tomConfirmar = 'primario',
     aoConfirmar,
     aoCancelar,
+    children,
   }: Propriedades = $props();
 
   const id = $props.id();
@@ -82,6 +85,10 @@
           <p class="consequencia-texto">{consequenciaTexto}</p>
         {/if}
       </div>
+    {/if}
+
+    {#if children}
+      {@render children()}
     {/if}
 
     <div class="acoes">
