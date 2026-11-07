@@ -1,7 +1,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
+
+import { catalogHome } from './commands';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sourceRoot = resolve(here, '..', '..');
@@ -60,5 +67,59 @@ describe('webview secret boundary', () => {
     expect(commands).not.toContain('fetch(');
     expect(commands).not.toContain('XMLHttpRequest');
     expect(commands).not.toContain('WebSocket');
+  });
+
+  it('DTO de catalog.home não carrega segredo nem URL assinada', () => {
+    const types = readFileSync(join(sourceRoot, 'lib', 'ipc', 'types.ts'), 'utf8');
+    const inicio = types.indexOf('export interface CatalogHomePage');
+    const fim = types.indexOf('export interface CatalogHomeParams');
+    const dto = types.slice(inicio, fim);
+
+    expect(inicio).toBeGreaterThanOrEqual(0);
+    expect(dto).toContain('images: CatalogImageTemplate | null');
+
+    for (const needle of forbidden.slice(0, -1)) {
+      expect(dto).not.toContain(needle);
+    }
+  });
+});
+
+describe('wrapper de catalog.home', () => {
+  beforeEach(() => {
+    invoke.mockReset();
+    invoke.mockResolvedValue({ sections: [], audience: 'guest', country: 'BR', locale: 'pt-BR', images: null });
+  });
+
+  it('sem parâmetros envia só nulos e deixa o core decidir', async () => {
+    await catalogHome();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('catalog_home', {
+      limit: null,
+      country: null,
+      locale: null,
+    });
+  });
+
+  it('repassa limite e região do navegador como campos do comando', async () => {
+    await catalogHome({ limit: 20, country: 'BR', locale: 'pt-BR' });
+
+    expect(invoke).toHaveBeenCalledWith('catalog_home', {
+      limit: 20,
+      country: 'BR',
+      locale: 'pt-BR',
+    });
+  });
+
+  it('devolve a página tipada do core sem remontar campo', async () => {
+    const pagina = await catalogHome({ limit: 20 });
+
+    expect(pagina).toEqual({
+      sections: [],
+      audience: 'guest',
+      country: 'BR',
+      locale: 'pt-BR',
+      images: null,
+    });
   });
 });

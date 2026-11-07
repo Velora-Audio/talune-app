@@ -6,6 +6,8 @@ import type {
   AuthEmbutidoParams,
   AuthLoginParams,
   AuthStatus,
+  CatalogHomePage,
+  CatalogHomeParams,
   CatalogResults,
   ClientInfo,
   DeviceSummary,
@@ -61,6 +63,14 @@ export function catalogSearch(query: string): Promise<CatalogResults> {
 
 export function libraryList(): Promise<LibraryResults> {
   return invoke<LibraryResults>('library_list');
+}
+
+export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage> {
+  return invoke<CatalogHomePage>('catalog_home', {
+    limit: params?.limit ?? null,
+    country: params?.country ?? null,
+    locale: params?.locale ?? null,
+  });
 }
 
 export function queueStatus(): Promise<QueueStatus> {

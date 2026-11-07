@@ -43,6 +43,47 @@ export interface CatalogResults {
   tracks: TrackSummary[];
 }
 
+export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track';
+
+export interface CatalogImageTemplate {
+  url: string;
+  sizes: number[];
+}
+
+export interface CatalogHomeItem {
+  type: CatalogItemType;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageId: string | null;
+  quality: string | null;
+}
+
+export interface CatalogHomeSection {
+  id: string;
+  kind: string;
+  title: string;
+  subtitle: string | null;
+  layout: string | null;
+  items: CatalogHomeItem[];
+  nextCursor: string | null;
+  requiresSession: boolean;
+}
+
+export interface CatalogHomePage {
+  sections: CatalogHomeSection[];
+  audience: string | null;
+  country: string | null;
+  locale: string | null;
+  images: CatalogImageTemplate | null;
+}
+
+export interface CatalogHomeParams {
+  limit?: number;
+  country?: string | null;
+  locale?: string | null;
+}
+
 export interface LibraryResults {
   tracks: TrackSummary[];
 }

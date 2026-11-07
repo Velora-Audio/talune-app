@@ -67,6 +67,48 @@ pub struct LibraryResults {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct CatalogHomeItem {
+    #[serde(rename = "type")]
+    pub item_type: String,
+    pub id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub image_id: Option<String>,
+    pub quality: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogHomeSection {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub layout: Option<String>,
+    pub items: Vec<CatalogHomeItem>,
+    pub next_cursor: Option<String>,
+    pub requires_session: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogImageTemplate {
+    pub url: String,
+    pub sizes: Vec<u32>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogHomePage {
+    pub sections: Vec<CatalogHomeSection>,
+    pub audience: Option<String>,
+    pub country: Option<String>,
+    pub locale: Option<String>,
+    pub images: Option<CatalogImageTemplate>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct QueueStatus {
     pub track_id: String,
     pub position_ms: u64,
@@ -522,6 +564,20 @@ pub async fn library_list() -> Result<LibraryResults, EngineError> {
     )
     .await?;
     Ok(engine::library_of(&results))
+}
+
+#[tauri::command]
+pub async fn catalog_home(
+    limit: Option<u32>,
+    country: Option<String>,
+    locale: Option<String>,
+) -> Result<CatalogHomePage, EngineError> {
+    let params = engine::catalog_home_params(limit, country, locale)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_home());
+    }
+    let page = engine::request("catalog.home", params).await?;
+    engine::catalog_home_of(&page)
 }
 
 #[tauri::command]

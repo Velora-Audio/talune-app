@@ -15,6 +15,7 @@
     "allow-auth-cancelar-embutido",
     "allow-auth-logout",
     "allow-catalog-search",
+    "allow-catalog-home",
     "allow-library-list",
     "allow-queue-status",
     "allow-queue-play",

@@ -122,7 +122,7 @@
 
   main {
     inline-size: 100%;
-    max-inline-size: var(--tl-size-content-max);
+    max-inline-size: none;
     padding-block: var(--tl-space-xl);
     padding-inline: var(--tl-size-page-padding);
     min-block-size: 0;

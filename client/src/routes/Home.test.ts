@@ -1,0 +1,265 @@
+import { readFileSync } from 'node:fs';
+import { render } from 'svelte/server';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
+import Home, { derivarRegiao, estadoHome } from './Home.svelte';
+
+const fonte = readFileSync(new URL('./Home.svelte', import.meta.url), 'utf8');
+
+const TEMPLATE: CatalogImageTemplate = {
+  url: 'https://images.example/{id}/{size}x{size}.jpg',
+  sizes: [80, 160, 320, 640],
+};
+
+function item(extra: Partial<CatalogHomeItem> = {}): CatalogHomeItem {
+  return {
+    type: 'album',
+    id: 'album-1',
+    title: 'Álbum Um',
+    subtitle: 'Artista Alfa',
+    imageId: 'alb/1',
+    quality: 'LOSSLESS',
+    ...extra,
+  };
+}
+
+function secao(extra: Partial<CatalogHomeSection> = {}): CatalogHomeSection {
+  return {
+    id: 'featured_albums',
+    kind: 'featured_albums',
+    title: 'Álbuns em destaque',
+    subtitle: null,
+    layout: 'grid',
+    items: [item()],
+    nextCursor: null,
+    requiresSession: false,
+    ...extra,
+  };
+}
+
+function travada(extra: Partial<CatalogHomeSection> = {}): CatalogHomeSection {
+  return secao({
+    id: 'made_for_you',
+    kind: 'generic',
+    title: 'Feito para você',
+    items: [],
+    requiresSession: true,
+    ...extra,
+  });
+}
+
+function pagina(extra: Partial<CatalogHomePage> = {}): CatalogHomePage {
+  return {
+    sections: [secao()],
+    audience: 'guest',
+    country: 'BR',
+    locale: 'pt-BR',
+    images: null,
+    ...extra,
+  };
+}
+
+function corpo(): string {
+  return render(Home).body;
+}
+
+function limpar(): void {
+  estadoHome.carregando = false;
+  estadoHome.pagina = null;
+  estadoHome.erro = null;
+  sessaoAuth.encerrar();
+}
+
+beforeEach(limpar);
+afterEach(limpar);
+
+describe('home deslogada', () => {
+  it('mostra os trilhos públicos vindos do core', () => {
+    estadoHome.pagina = pagina({
+      sections: [
+        secao({ id: 'popular_artists', title: 'Artistas populares', items: [item({ type: 'artist', id: 'art-1', title: 'Artista Alfa', subtitle: null })] }),
+        secao(),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('Artistas populares');
+    expect(body).toContain('Álbuns em destaque');
+    expect(body.match(/class="trilho /g)).toHaveLength(2);
+    expect(body).toContain('data-tipo="artist"');
+  });
+
+  it('transforma a seção travada em convite, nunca em conteúdo', () => {
+    estadoHome.pagina = pagina({ sections: [secao(), travada()] });
+
+    const body = corpo();
+
+    expect(body).toContain('Feito para você');
+    expect(body).toContain('Entrar com TIDAL');
+    expect(body).toContain('href="#/auth"');
+    expect(body.match(/class="trilho /g)).toHaveLength(1);
+  });
+
+  it('não desenha item de seção travada para quem está deslogado', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao(), travada({ items: [item({ id: 'p-privada', title: 'Minha Playlist' })] })],
+    });
+
+    expect(corpo()).not.toContain('Minha Playlist');
+  });
+
+  it('não oferece herói de continuar sem sessão', () => {
+    estadoHome.pagina = pagina({ sections: [secao(), travada()] });
+
+    expect(corpo()).not.toContain('Continuar ouvindo');
+  });
+});
+
+describe('home logada', () => {
+  beforeEach(() => sessaoAuth.aplicar({ signedIn: true, displayName: 'Ana Souza' }));
+
+  it('abre com o herói da primeira seção, sem barra quando o core não manda tempos', () => {
+    estadoHome.pagina = pagina({
+      audience: 'user',
+      sections: [
+        travada({
+          items: [item({ type: 'playlist', id: 'p-1', title: 'Minha Playlist', subtitle: 'Você', quality: null })],
+        }),
+        secao(),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('Continuar ouvindo');
+    expect(body).toContain('Minha Playlist');
+    expect(body).not.toContain('progressbar');
+  });
+
+  it('não oferece o convite de entrada quando a página é da sessão', () => {
+    estadoHome.pagina = pagina({
+      audience: 'user',
+      sections: [travada({ items: [item({ id: 'p-1', title: 'Minha Playlist' })] }), secao()],
+    });
+
+    expect(corpo()).not.toContain('Entrar com TIDAL');
+  });
+
+  it('descarta seção travada vazia e não inventa herói com página de visitante', () => {
+    estadoHome.pagina = pagina({ audience: 'guest', sections: [secao(), travada()] });
+
+    const body = corpo();
+
+    expect(body).not.toContain('Feito para você');
+    expect(body).not.toContain('Continuar ouvindo');
+    expect(body).toContain('Álbuns em destaque');
+  });
+});
+
+describe('home carregando, vazia e com falha', () => {
+  it('mostra esqueleto neutro, sem dado, enquanto o core responde', () => {
+    estadoHome.carregando = true;
+
+    const body = corpo();
+
+    expect(body).toContain('role="status"');
+    expect(body).toContain('Carregando a home');
+    expect(body).not.toContain('class="trilho ');
+    expect(body).not.toContain('class="heroi ');
+  });
+
+  it('anuncia a falha com vazio de erro e oferece tentar de novo', () => {
+    estadoHome.erro = 'engine_unavailable: taluned-win não está rodando';
+
+    const body = corpo();
+
+    expect(body).toContain('role="alert"');
+    expect(body).toContain('data-tom="erro"');
+    expect(body).toContain('taluned-win não está rodando');
+    expect(body).toContain('Tentar de novo');
+  });
+
+  it('não desenha seção quando a página volta vazia', () => {
+    estadoHome.pagina = pagina({ sections: [] });
+
+    const body = corpo();
+
+    expect(body).toContain('data-tom="neutro"');
+    expect(body).toContain('Nada para mostrar ainda');
+    expect(body).not.toContain('class="trilho ');
+  });
+});
+
+describe('trilho com paginação', () => {
+  it('só oferece ver tudo quando o core manda next_cursor', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'popular_artists', title: 'Artistas populares', nextCursor: 'cur-1' }), secao()],
+    });
+
+    expect(corpo().match(/Ver tudo/g)).toHaveLength(1);
+  });
+});
+
+describe('região do navegador', () => {
+  it('traduz o idioma do navegador em país e locale', () => {
+    expect(derivarRegiao('pt-BR')).toEqual({ country: 'BR', locale: 'pt-BR' });
+    expect(derivarRegiao('zh-Hant-TW')).toEqual({ country: 'TW', locale: 'zh-Hant-TW' });
+  });
+
+  it('não inventa país quando o idioma não traz região', () => {
+    expect(derivarRegiao('en')).toEqual({ country: null, locale: 'en' });
+    expect(derivarRegiao('   ')).toEqual({ country: null, locale: null });
+  });
+});
+
+describe('largura de leitura e capas', () => {
+  it('centraliza o próprio conteúdo no limite de leitura', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(css).toMatch(/\.rota \{[^}]*max-inline-size: var\(--tl-size-content-max\);/);
+    expect(css).toMatch(/\.rota \{[^}]*margin-inline: auto;/);
+  });
+
+  it('passa o template de capa para o herói e para os cartões', () => {
+    sessaoAuth.aplicar({ signedIn: true, displayName: 'Ana Souza' });
+    estadoHome.pagina = pagina({
+      audience: 'user',
+      images: TEMPLATE,
+      sections: [
+        travada({
+          items: [item({ id: 'p-1', title: 'Minha Playlist', imageId: 'pl/1' })],
+        }),
+        secao(),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('src="https://images.example/pl/1/640x640.jpg"');
+    expect(body).toContain('src="https://images.example/alb/1/320x320.jpg"');
+  });
+});
+
+describe('tripwires da tela', () => {
+  it('consome o comando tipado e não monta HTML cru', () => {
+    expect(fonte).toContain("from '../lib/ipc/commands'");
+    expect(fonte).toContain('catalogHome');
+    expect(fonte).toContain('navigator.language');
+    expect(fonte).not.toContain('{@html}');
+    expect(fonte).not.toContain('invoke(');
+  });
+
+  it('monta a tela sobre os componentes comuns de catálogo', () => {
+    expect(fonte).toContain("from '../components/comum/HeroContinuar.svelte'");
+    expect(fonte).toContain("from '../components/comum/Trilho.svelte'");
+    expect(fonte).toContain("from '../components/comum/Vazio.svelte'");
+    expect(fonte).toContain('data-focus-key="route-home"');
+  });
+
+  it('não guarda dado fictício de vitrine', () => {
+    expect(fonte).not.toContain('vitrine');
+    expect(fonte).not.toContain('fictíci');
+  });
+});

@@ -32,6 +32,7 @@ pub fn run() {
             commands::auth_cancelar_embutido,
             commands::auth_logout,
             commands::catalog_search,
+            commands::catalog_home,
             commands::library_list,
             commands::queue_status,
             commands::queue_play,

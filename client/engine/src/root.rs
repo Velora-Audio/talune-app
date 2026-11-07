@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use serde_json::Value;
 use talune_api::{
-    Auth, Config, LoginManager, SecretStore as ApiSecretStore, TokenSource, V1Client,
+    Auth, Catalog, Config, LoginManager, SecretStore as ApiSecretStore, TokenSource, V1Client,
 };
 use talune_audio_interface::{
     DeviceInfo as AudioDevice, FallbackReason, Output as AudioOutput, OutputError as AudioError,
@@ -286,7 +286,11 @@ pub async fn run() -> anyhow::Result<()> {
         )
         .context("iniciar player")?,
     );
-    let dispatcher = Arc::new(Dispatcher::new(player).with_login(LoginManager::new(auth.clone())));
+    let dispatcher = Arc::new(
+        Dispatcher::new(player)
+            .with_login(LoginManager::new(auth.clone()))
+            .with_catalog(Catalog::new(auth)),
+    );
     let options = server_options(&dispatcher);
     let sid = current_user_sid().context("descobrir SID do usuário")?;
     let name = pipe_name_for_sid(&sid);

@@ -8,6 +8,7 @@ pub const COMMANDS: &[&str] = &[
     "auth_cancelar_embutido",
     "auth_logout",
     "catalog_search",
+    "catalog_home",
     "library_list",
     "queue_status",
     "queue_play",

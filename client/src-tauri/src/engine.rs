@@ -5,16 +5,19 @@ use std::sync::{Arc, OnceLock};
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use talune_protocol::{playback_states, ProtocolVersion};
+use talune_protocol::{payloads, playback_states, ProtocolVersion};
 
 use super::commands::{
-    AuthChallenge, AuthStatus, CatalogResults, DeviceSummary, LibraryResults, QueueStatus,
-    QueueView, TrackRef, TrackSummary,
+    AuthChallenge, AuthStatus, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
+    CatalogImageTemplate, CatalogResults, DeviceSummary, LibraryResults, QueueStatus, QueueView,
+    TrackRef, TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const SPAWN_RETRY_DELAY: Duration = Duration::from_millis(800);
+const CATALOG_HOME_LIMIT_MIN: u32 = 1;
+const CATALOG_HOME_LIMIT_MAX: u32 = 100;
 
 const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
@@ -232,6 +235,220 @@ pub fn library_of(results: &Value) -> LibraryResults {
         .map(|entries| entries.iter().map(catalog_track).collect())
         .unwrap_or_default();
     LibraryResults { tracks }
+}
+
+pub fn catalog_home_params(
+    limit: Option<u32>,
+    country: Option<String>,
+    locale: Option<String>,
+) -> Result<Value, EngineError> {
+    let mut params = serde_json::Map::new();
+
+    if let Some(limit) = limit {
+        if !(CATALOG_HOME_LIMIT_MIN..=CATALOG_HOME_LIMIT_MAX).contains(&limit) {
+            return Err(EngineError::new(
+                "catalog_limit",
+                format!("limite fora da faixa {CATALOG_HOME_LIMIT_MIN}..{CATALOG_HOME_LIMIT_MAX}"),
+                false,
+            ));
+        }
+        params.insert(String::from("limit"), json!(limit));
+    }
+
+    if let Some(country) = texto_presente(country) {
+        params.insert(String::from("country"), Value::String(country));
+    }
+
+    if let Some(locale) = texto_presente(locale) {
+        params.insert(String::from("locale"), Value::String(locale));
+    }
+
+    Ok(Value::Object(params))
+}
+
+pub fn catalog_home_of(page: &Value) -> Result<CatalogHomePage, EngineError> {
+    let page: payloads::CatalogPage = serde_json::from_value(page.clone())
+        .map_err(|_| EngineError::protocol("catalog.home fora do contrato"))?;
+
+    Ok(CatalogHomePage {
+        sections: page
+            .sections
+            .into_iter()
+            .map(catalog_home_section)
+            .collect(),
+        audience: page.audience,
+        country: page.country,
+        locale: page.locale,
+        images: page.images.map(catalog_home_images),
+    })
+}
+
+fn texto_presente(valor: Option<String>) -> Option<String> {
+    valor
+        .map(|texto| texto.trim().to_owned())
+        .filter(|texto| !texto.is_empty())
+}
+
+fn catalog_home_section(section: payloads::CatalogSection) -> CatalogHomeSection {
+    let requires_session = section.needs_session();
+
+    CatalogHomeSection {
+        id: section.id,
+        kind: section.kind,
+        title: section.title,
+        subtitle: section.subtitle,
+        layout: section.layout,
+        items: section.items.into_iter().map(catalog_home_item).collect(),
+        next_cursor: section.next_cursor,
+        requires_session,
+    }
+}
+
+fn catalog_home_item(item: payloads::CatalogItem) -> CatalogHomeItem {
+    CatalogHomeItem {
+        item_type: item.item_type,
+        id: item.id,
+        title: item.title,
+        subtitle: item.subtitle,
+        image_id: item.image_id,
+        quality: item.quality.map(|quality| quality.as_str().to_owned()),
+    }
+}
+
+fn catalog_home_images(images: payloads::ImageTemplate) -> CatalogImageTemplate {
+    CatalogImageTemplate {
+        url: images.url,
+        sizes: images.sizes,
+    }
+}
+
+pub fn fake_catalog_home() -> CatalogHomePage {
+    let mut artistas = fake_home_section(
+        "fake_popular_artists",
+        "popular_artists",
+        "Artistas populares",
+        vec![
+            fake_home_item(
+                "artist",
+                "fake-art-01",
+                "Fake Artista Um",
+                None,
+                "art/fake-01",
+                None,
+            ),
+            fake_home_item(
+                "artist",
+                "fake-art-02",
+                "Fake Artista Dois",
+                None,
+                "art/fake-02",
+                None,
+            ),
+            fake_home_item(
+                "artist",
+                "fake-art-03",
+                "Fake Artista Três",
+                None,
+                "art/fake-03",
+                None,
+            ),
+        ],
+    );
+    artistas.next_cursor = Some(String::from("fake-cur-popular-1"));
+
+    let mut travada = fake_home_section(
+        "fake_made_for_you",
+        "generic",
+        "Feito para você",
+        Vec::new(),
+    );
+    travada.requires_session = true;
+
+    CatalogHomePage {
+        sections: vec![
+            artistas,
+            fake_home_section(
+                "fake_featured_albums",
+                "featured_albums",
+                "Álbuns em destaque",
+                vec![
+                    fake_home_item(
+                        "album",
+                        "fake-album-01",
+                        "Fake Álbum Um",
+                        Some("Fake Artista Um"),
+                        "alb/fake-01",
+                        Some("LOSSLESS"),
+                    ),
+                    fake_home_item(
+                        "album",
+                        "fake-album-02",
+                        "Fake Álbum Dois",
+                        Some("Fake Artista Dois"),
+                        "alb/fake-02",
+                        None,
+                    ),
+                ],
+            ),
+            fake_home_section(
+                "fake_featured_playlists",
+                "featured_playlists",
+                "Playlists em destaque",
+                vec![fake_home_item(
+                    "playlist",
+                    "fake-playlist-01",
+                    "Fake Playlist Pública",
+                    Some("Editorial"),
+                    "pl/fake-01",
+                    None,
+                )],
+            ),
+            travada,
+        ],
+        audience: Some(String::from("guest")),
+        country: None,
+        locale: None,
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![80, 160, 320, 640, 1280],
+        }),
+    }
+}
+
+fn fake_home_section(
+    id: &str,
+    kind: &str,
+    title: &str,
+    items: Vec<CatalogHomeItem>,
+) -> CatalogHomeSection {
+    CatalogHomeSection {
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        title: title.to_owned(),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items,
+        next_cursor: None,
+        requires_session: false,
+    }
+}
+
+fn fake_home_item(
+    item_type: &str,
+    id: &str,
+    title: &str,
+    subtitle: Option<&str>,
+    image_id: &str,
+    quality: Option<&str>,
+) -> CatalogHomeItem {
+    CatalogHomeItem {
+        item_type: item_type.to_owned(),
+        id: id.to_owned(),
+        title: title.to_owned(),
+        subtitle: subtitle.map(str::to_owned),
+        image_id: Some(image_id.to_owned()),
+        quality: quality.map(str::to_owned),
+    }
 }
 
 pub fn auth_of(state: &Value) -> AuthStatus {
@@ -738,6 +955,174 @@ mod tests {
         }));
         assert_eq!(error.code, "unsupported_method");
         assert!(error.retryable);
+    }
+
+    fn fixture_result(fixture: &str) -> Value {
+        serde_json::from_str::<Value>(fixture).expect("fixture válida")["result"].clone()
+    }
+
+    #[test]
+    fn catalog_home_maps_the_guest_fixture() {
+        let page = catalog_home_of(&fixture_result(include_str!(
+            "../../../talune-protocol/fixtures/responses/catalog.home.json"
+        )))
+        .expect("catalog.home");
+
+        assert_eq!(page.sections.len(), 4);
+
+        let artistas = &page.sections[0];
+        assert_eq!(artistas.id, "popular_artists");
+        assert_eq!(artistas.kind, "popular_artists");
+        assert_eq!(artistas.title, "Artistas populares");
+        assert_eq!(artistas.layout.as_deref(), Some("grid"));
+        assert_eq!(artistas.next_cursor.as_deref(), Some("cur-popular-1"));
+        assert!(!artistas.requires_session);
+        assert_eq!(artistas.items[0].item_type, "artist");
+        assert_eq!(artistas.items[0].image_id.as_deref(), Some("art/1001"));
+
+        let albuns = &page.sections[1];
+        assert_eq!(albuns.items[0].title, "Álbum Um");
+        assert_eq!(albuns.items[0].subtitle.as_deref(), Some("Artista Alfa"));
+        assert_eq!(albuns.items[0].quality.as_deref(), Some("LOSSLESS"));
+
+        let travada = page.sections.last().expect("seção travada");
+        assert!(travada.requires_session);
+        assert!(travada.items.is_empty());
+        assert!(travada.next_cursor.is_none());
+
+        assert_eq!(page.audience.as_deref(), Some("guest"));
+        assert_eq!(page.country.as_deref(), Some("BR"));
+        assert_eq!(page.locale.as_deref(), Some("pt-BR"));
+
+        let images = page.images.expect("template de capa");
+        assert!(images.url.contains("{id}"));
+        assert_eq!(images.sizes.first().copied(), Some(80));
+    }
+
+    #[test]
+    fn catalog_home_maps_the_user_fixture() {
+        let page = catalog_home_of(&fixture_result(include_str!(
+            "../../../talune-protocol/fixtures/responses/catalog.home.user.json"
+        )))
+        .expect("catalog.home");
+
+        assert_eq!(page.audience.as_deref(), Some("user"));
+
+        let feita_para_voce = page
+            .sections
+            .iter()
+            .find(|section| section.id == "made_for_you")
+            .expect("seção da sessão");
+        assert_eq!(feita_para_voce.items[0].title, "Minha Playlist");
+        assert!(!feita_para_voce.requires_session);
+    }
+
+    #[test]
+    fn catalog_home_dto_carries_no_secret() {
+        let page = catalog_home_of(&fixture_result(include_str!(
+            "../../../talune-protocol/fixtures/responses/catalog.home.json"
+        )))
+        .expect("catalog.home");
+        let encoded = serde_json::to_string(&page).expect("serializa");
+
+        for proibido in [
+            "signed",
+            "token",
+            "secret",
+            "email",
+            "device_code",
+            "verifier",
+        ] {
+            assert!(!encoded.contains(proibido), "DTO expõe {proibido}");
+        }
+    }
+
+    #[test]
+    fn catalog_home_without_sections_is_a_protocol_error() {
+        let error = catalog_home_of(&json!({"audience": "guest"})).expect_err("erro");
+
+        assert_eq!(error.code, "engine_protocol");
+        assert!(!error.retryable);
+    }
+
+    #[test]
+    fn catalog_home_item_without_title_is_a_protocol_error() {
+        let page = json!({
+            "sections": [{
+                "id": "featured_albums",
+                "kind": "featured_albums",
+                "title": "Álbuns em destaque",
+                "items": [{"type": "album", "id": "2001"}]
+            }]
+        });
+
+        assert_eq!(
+            catalog_home_of(&page).expect_err("erro").code,
+            "engine_protocol"
+        );
+    }
+
+    #[test]
+    fn catalog_home_params_send_only_what_was_asked() {
+        assert_eq!(
+            catalog_home_params(None, None, None).expect("params"),
+            json!({})
+        );
+        assert_eq!(
+            catalog_home_params(
+                Some(20),
+                Some(String::from(" BR ")),
+                Some(String::from("pt-BR"))
+            )
+            .expect("params"),
+            json!({"limit": 20, "country": "BR", "locale": "pt-BR"})
+        );
+        assert_eq!(
+            catalog_home_params(None, Some(String::from("   ")), Some(String::new()))
+                .expect("params"),
+            json!({})
+        );
+    }
+
+    #[test]
+    fn catalog_home_params_reject_limits_outside_one_to_a_hundred() {
+        for limit in [0, 101] {
+            let error = catalog_home_params(Some(limit), None, None).expect_err("limite");
+            assert_eq!(error.code, "catalog_limit");
+            assert!(!error.retryable);
+        }
+
+        assert!(catalog_home_params(Some(1), None, None).is_ok());
+        assert!(catalog_home_params(Some(100), None, None).is_ok());
+    }
+
+    #[test]
+    fn fake_catalog_home_mirrors_the_guest_fixture_shape() {
+        let page = fake_catalog_home();
+
+        assert_eq!(page.audience.as_deref(), Some("guest"));
+        assert_eq!(page.sections.len(), 4);
+        assert_eq!(page.sections[0].kind, "popular_artists");
+        assert_eq!(
+            page.sections[0].next_cursor.as_deref(),
+            Some("fake-cur-popular-1")
+        );
+        assert_eq!(page.sections[1].kind, "featured_albums");
+        assert_eq!(page.sections[2].kind, "featured_playlists");
+
+        let travada = page.sections.last().expect("seção travada");
+        assert!(travada.requires_session);
+        assert!(travada.items.is_empty());
+
+        for secao in &page.sections {
+            for item in &secao.items {
+                assert!(
+                    item.id.starts_with("fake-"),
+                    "id fictício marcado: {}",
+                    item.id
+                );
+            }
+        }
     }
 
     #[cfg(windows)]

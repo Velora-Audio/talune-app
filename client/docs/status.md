@@ -1155,6 +1155,169 @@ três sugestões pré-existentes (dois `$effect` que só registram listener e o
 `bind:this` do container de navegação), fora do escopo desta branch.
 
  (feat(client): add shuffle sheet and rail data)
+## Cartão, trilho e herói de continuar (2026-11-06)
+
+Branch `feat/client-cartao-trilho-hero`. Três componentes comuns de catálogo,
+portados de `card-album.html`, `trilho-cartoes.html` e `hero-continuar.html` sem
+copiar o markup de demonstração.
+
+- `Cartao.svelte`: capa quadrada, arredondada só em `artist`; título e subtítulo
+  só aparecem quando existem (R8); selo de qualidade só com valor; play no hover
+  e no foco só quando `aoTocar` chega. Capa sem arte fica na moldura neutra, com
+  `imagemId` em `data-imagem-id` e sem inventar URL. Nada de `{@html}`.
+- `Trilho.svelte`: cabeçalho com título e subtítulo opcional, ver-tudo só com
+  callback, fileira com snap inline e `Cartao` por item. Lista vazia não desenha
+  seção. Snippet `cartao` projetável, com o cartão padrão como fallback.
+- `HeroContinuar.svelte`: chamada, título, subtítulo e meta opcionais; barra de
+  progresso só quando os dois tempos são válidos e a duração é maior que zero,
+  com `aria-valuetext` em `m:ss`; ação primária e secundária pelo `Botao` comum.
+- Play oculto não intercepta o clique do cartão (`pointer-events` só volta no
+  hover, no foco e em `hover: none`). Título do cartão usa `2lh` como limite de
+  duas linhas, sem calcular com token de tipo.
+- Testes co-localizados: 11 de `Cartao`, 8 de `Trilho` e 11 de `HeroContinuar`,
+  cobrindo omissão de campo, callback ausente, escape de texto e CSS por token.
+- Gate: `npm run check`, `npm run test` (302 testes), `npm run build` e
+  `npm run lint:css` (31 `.svelte`) verdes; `svelte-autofixer` sem achado nos
+  três arquivos.
+
+## Home de vitrine: herói, trilhos e convite (2026-11-06)
+
+Branch `feat/client-cartao-trilho-hero`. Escopo: `src/routes/Home.svelte`,
+`src/routes/Home.test.ts` e este status. Nenhum componente comum, nenhum
+`src-tauri`, nenhum outro repo.
+
+- `Home.svelte` monta a vitrine sobre `HeroContinuar`, `Trilho` e `Cartao`, sem
+  recrear nada deles e sem chamar `commands`/`invoke`.
+- Logada (`sessaoAuth.logada`): `HeroContinuar` com título, subtítulo e meta
+  fictícios e **sem** `posicaoMs`/`duracaoMs` — logo, sem barra de progresso —
+  mais dois trilhos de quatro cartões: artistas populares e álbuns em destaque.
+- Deslogada: o herói vira um convite (`article.convite`) e não simula conteúdo
+  de sessão; resta um trilho mais o bloco `Entrar com TIDAL` em `href="#/auth"`.
+  O caminho de `requires_session` é convite, nunca dado inventado como real.
+- Dados são locais, fictícios e marcados na tela: `p.vitrine` com
+  `data-vitrine="true"` e `role="note"`. Nenhum id de catálogo real, nenhum
+  campo do protocolo, nenhuma chamada ao engine.
+- Abrir herói e cartões leva a `#/detail/<id>`, rota placeholder que declara não
+  ter carregado entidade; o play do cartão não é desenhado, porque não há
+  reprodução real na vitrine.
+- `Home.test.ts` co-localizado, 9 testes: herói logado sem barra, dois trilhos
+  com oito cartões, ausência de convite logada, convite e um trilho deslogada,
+  bloco TIDAL, marca de vitrine e tripwires de componente e de ausência de HTML
+  cru.
+- Gate: `npm run check` 0 erros e 0 avisos, `npm run test` 311 testes em 40
+  arquivos, `npm run build` ok, `npm run lint:css` limpo (31 `.svelte`);
+  `svelte-autofixer` sem achado em `Home.svelte`.
+
+## Home sobre o core (2026-11-06)
+
+Branch `feat/client-cartao-trilho-hero`. A vitrine fictícia sai; a Home passa a
+consumir `catalog.home` pelo shell.
+
+- Shell: `commands::catalog_home(limit?, country?, locale?)` é intenção 1:1 com
+  o método do wire. `catalog_home_params` monta `{}` e só acrescenta `limit`,
+  `country` e `locale` quando chegam preenchidos; `limit` fora de `1..=100`
+  devolve `catalog_limit` não retentável em vez de recortar o valor. Região vem
+  do navegador, sem geolocalização por IP.
+- DTO `CatalogHomePage` espelha `CatalogPage` sem fork: seções com `id`, `kind`,
+  `title`, `subtitle`, `layout`, `items`, `next_cursor` e `requires_session`;
+  itens com `type`, `id`, `title`, `subtitle`, `image_id` e `quality`; além de
+  `audience`, `country`, `locale` e o template público de capa em `images`.
+  Nenhum campo de token, `device_code` ou URL assinada.
+- Mapeamento: o wire é desserializado em `talune_protocol::payloads::CatalogPage`
+  e projetado no DTO. Página sem `sections` ou item sem `title` vira
+  `engine_protocol`, não default silencioso.
+- Fake: `TALUNE_FAKE=1` devolve a forma guest do fixture do protocolo (três
+  seções públicas mais a seção travada), com ids `fake-*` marcando o dado
+  fictício.
+- Fronteira: `catalog_home` entrou em `src-tauri/commands.rs`, na capability
+  `allow-catalog-home` e no `generate_handler`; o teste de capability em
+  `src-tauri/src/lib.rs` cobre a tríade.
+- IPC: `catalogHome({ limit?, country?, locale? })` tipado sobre
+  `CatalogHomePage`; o tripwire de `src/lib/ipc/boundary.test.ts` ganhou o DTO e
+  o payload do wrapper, e segue proibindo URL assinada.
+- Tela: `Home.svelte` monta só com `HeroContinuar`, `Trilho`, `Cartao` e `Vazio`.
+  Logada usa a primeira seção com itens como herói, e só quando a página diz
+  `audience: user` — página de visitante não vira "Continuar ouvindo"
+  inventado. Sem posição nem duração no contrato, o herói não desenha barra de
+  progresso (R8). Deslogada mostra os trilhos públicos e transforma a seção
+  `requires_session` em convite para `#/auth`; item de seção travada nunca é
+  desenhado para visitante. Seção travada vazia desaparece para quem tem sessão.
+- Estados: esqueleto neutro com `role="status"` e blocos `aria-hidden` (a guia
+  de progresso desaconselha `aria-busy` em `div` sem rótulo); falha em `Vazio`
+  tom erro dentro de `role="alert"` com "Tentar de novo"; página sem seções em
+  `Vazio` neutro.
+- Região: `derivarRegiao(navigator.language)` traduz `pt-BR` em
+  `country: "BR"` e `locale: "pt-BR"`; idioma sem subtag não inventa país.
+- "Ver tudo" só aparece quando a seção traz `next_cursor` e leva à rota de
+  busca. `catalog.more` segue fora desta fatia, então o botão nunca pagina de
+  fato.
+- Testes: 8 novos de shell em `src-tauri/src/engine.rs` (mapeamento das duas
+  fixtures, DTO sem segredo, erro de protocolo, params, fake), 3 do wrapper de
+  `catalog.home` em `boundary.test.ts` e 16 em `src/routes/Home.test.ts`
+  (deslogada, travada, logada, carregando, falha, vazia, `next_cursor`,
+  região e tripwires).
+
+```text
+npm run check        ok, 0 errors and 0 warnings
+npm run test         ok, 40 files, 322 tests
+npm run build        ok
+npm run lint:css     ok, CSS de componentes ok (31 .svelte)
+cargo fmt --all --check              ok
+cargo clippy --all-targets -- -D warnings   ok
+cargo test                           ok, 43 passed, 1 ignored
+```
+
+`svelte-autofixer` em `Home.svelte`: 0 problemas, 1 sugestão (função com estado
+chamada dentro de `$effect`); a chamada é a busca no core, que `$derived` não
+cobre. `docs/route.md` ainda descreve a Home como placeholder e pede atualização
+fora desta fatia.
+
+## Capas do catálogo e rolagem na borda (2026-11-06)
+
+Branch `feat/client-cartao-trilho-hero`. Escopo: `src/lib/ipc/capas.ts`,
+`Cartao.svelte`, `HeroContinuar.svelte`, `Home.svelte`, `App.svelte`, testes
+co-localizados e este status. Nenhum `src-tauri`, nenhum outro repo.
+
+- `src/lib/ipc/capas.ts`: `urlDaCapa(template, imagemId, tamanho)` troca `{id}`
+  e `{size}` no template público de capa, escolhe o menor `sizes[]` que cobre o
+  pedido e cai no maior quando o pedido passa da lista. Devolve `null` sem
+  template, sem id, com id vazio ou com `://`, com template sem `{id}` e com
+  `{size}` sobre lista vazia. Espelha `ImageTemplate::url_for` do protocolo, sem
+  fork de tipo e sem `{@html}`.
+- `Cartao.svelte`: ganha `images?: CatalogImageTemplate | null` e pede 320 px;
+  com URL válida desenha `<img src alt="" loading="lazy">` dentro da `.capa`,
+  que segue `aria-hidden` e quadrada por `aspect-ratio`, com `object-fit: cover`.
+  Sem URL, o ícone neutro continua no lugar.
+- `HeroContinuar.svelte`: ganha `imagemId?` e `images?` e pede 640 px; com capa
+  o herói vira duas colunas (arte e corpo) por `:has(> .capa)`, e sem capa segue
+  em coluna única. A imagem do herói fica acima da dobra e por isso não leva
+  `loading="lazy"`; só a do cartão, fora da dobra inicial, é adiada. O corpo
+  agrupa chamada, título, subtítulo, meta, progresso e ações, sem mudar a
+  omissão por campo.
+- `Home.svelte`: passa `images={pagina?.images ?? null}` ao herói e aos cartões.
+  O template chega aos cartões pelo snippet `cartao` que o `Trilho` já expõe,
+  porque `Trilho.svelte` está fora do escopo desta fatia; levar o template para
+  dentro do `Trilho` remove a duplicação na próxima fatia.
+- Rolagem: `main` no `App.svelte` fica com `max-inline-size: none` e sem
+  `margin-inline: auto`, mantendo `padding`, `scrollbar-gutter: stable` e
+  `scroll-padding-block-end`. A barra volta para o canto direito do conteúdo. O
+  limite de leitura (`--tl-size-content-max`) desce para `.rota` da `Home`, que
+  centraliza o próprio conteúdo com `margin-inline: auto`.
+- Testes: 13 de `urlDaCapa`, 6 novos de `Cartao`, 2 de `HeroContinuar`, 2 de
+  `Home` (limite de leitura e template no herói e nos cartões) e 2 de `App`
+  (largura do `main` e calha da barra).
+
+```text
+npm run check        ok, 0 errors and 0 warnings
+npm run test         ok, 41 files, 339 tests
+npm run build        ok
+npm run lint:css     ok, CSS de componentes ok (31 .svelte)
+```
+
+`svelte-autofixer` sem problema nos quatro `.svelte`; restam as sugestões já
+conhecidas de função chamada dentro de `$effect` em `Home.svelte` (busca no
+core) e em `App.svelte` (listener de foco).
+
 ## Pendências do dono
 
 1. Segredo em `argv` no Keychain-CLI (`security add-generic-password -w`):

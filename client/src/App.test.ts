@@ -73,4 +73,20 @@ describe('app', () => {
     expect(regra('.reprodutor')).not.toContain('background');
     expect((css.match(/var\(--tl-color-surface\)/g) ?? []).length).toBe(1);
   });
+
+  it('deixa o main em largura total, com a barra de rolagem na borda', () => {
+    const principal = regra('main');
+
+    expect(principal).toContain('max-inline-size: none');
+    expect(principal).not.toContain('margin-inline: auto');
+    expect(principal).not.toContain('var(--tl-size-content-max)');
+  });
+
+  it('preserva o respiro da página e a calha da barra', () => {
+    const principal = regra('main');
+
+    expect(principal).toContain('padding-block: var(--tl-space-xl)');
+    expect(principal).toContain('padding-inline: var(--tl-size-page-padding)');
+    expect(principal).toContain('scrollbar-gutter: stable');
+  });
 });

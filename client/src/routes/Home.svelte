@@ -1,27 +1,358 @@
+<script module lang="ts">
+  import { catalogHome } from '../lib/ipc/commands';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import type { CatalogHomePage } from '../lib/ipc/types';
+
+  export interface EstadoHome {
+    carregando: boolean;
+    pagina: CatalogHomePage | null;
+    erro: string | null;
+  }
+
+  export interface Regiao {
+    country: string | null;
+    locale: string | null;
+  }
+
+  const LIMITE_HOME = 20;
+
+  export const estadoHome = $state<EstadoHome>({
+    carregando: true,
+    pagina: null,
+    erro: null,
+  });
+
+  export function derivarRegiao(idioma: string): Regiao {
+    const locale = idioma.trim();
+    if (locale.length === 0) {
+      return { country: null, locale: null };
+    }
+    const partes = locale.split('-');
+    const regiao = partes.slice(1).find((parte) => /^([A-Za-z]{2}|\d{3})$/.test(parte));
+    return { country: regiao ? regiao.toUpperCase() : null, locale };
+  }
+
+  function idiomaDoNavegador(): string {
+    return typeof navigator === 'undefined' ? '' : navigator.language;
+  }
+
+  function audienciaDaSessao(): string {
+    return sessaoAuth.logada ? 'user' : 'guest';
+  }
+
+  function descreverFalha(erro: unknown): string {
+    if (typeof erro === 'object' && erro !== null) {
+      const mensagem = (erro as { message?: unknown }).message;
+      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
+        return mensagem;
+      }
+    }
+    return 'O core não respondeu ao pedido da home.';
+  }
+
+  async function carregarHome(audiencia: string): Promise<void> {
+    const { country, locale } = derivarRegiao(idiomaDoNavegador());
+    estadoHome.carregando = true;
+    estadoHome.erro = null;
+
+    let pagina: CatalogHomePage;
+    try {
+      pagina = await catalogHome({ limit: LIMITE_HOME, country, locale });
+    } catch (erro) {
+      if (audiencia !== audienciaDaSessao()) {
+        return;
+      }
+      estadoHome.pagina = null;
+      estadoHome.erro = descreverFalha(erro);
+      estadoHome.carregando = false;
+      return;
+    }
+
+    if (audiencia !== audienciaDaSessao()) {
+      return;
+    }
+    estadoHome.pagina = pagina;
+    estadoHome.carregando = false;
+  }
+</script>
+
+<script lang="ts">
+  import HeroContinuar from '../components/comum/HeroContinuar.svelte';
+  import Cartao from '../components/comum/Cartao.svelte';
+  import Trilho, { type ItemTrilho } from '../components/comum/Trilho.svelte';
+  import Vazio from '../components/comum/Vazio.svelte';
+  import type { CatalogHomeSection } from '../lib/ipc/types';
+
+  const logada = $derived(sessaoAuth.logada);
+  const pagina = $derived(estadoHome.pagina);
+  const secoes = $derived(pagina?.sections ?? []);
+  const imagens = $derived(pagina?.images ?? null);
+
+  const trilhos = $derived(
+    secoes.filter((secao) => secao.items.length > 0 && (logada || !secao.requiresSession)),
+  );
+
+  const convite = $derived(logada ? null : (secoes.find((secao) => secao.requiresSession) ?? null));
+
+  const destaque = $derived(
+    logada && pagina?.audience === 'user' ? (trilhos[0]?.items[0] ?? null) : null,
+  );
+
+  function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
+    return secao.items.map((item) => ({
+      id: item.id,
+      titulo: item.title,
+      subtitulo: item.subtitle,
+      imagemId: item.imageId,
+      tipo: item.type,
+      qualidade: item.quality,
+    }));
+  }
+
+  function abrirItem(itemId: string): void {
+    location.hash = `#/detail/${itemId}`;
+  }
+
+  function abrirSecao(): void {
+    location.hash = '#/search';
+  }
+
+  $effect(() => {
+    void carregarHome(audienciaDaSessao());
+  });
+</script>
+
+{#snippet cartao(item: ItemTrilho)}
+  <Cartao
+    titulo={item.titulo}
+    subtitulo={item.subtitulo}
+    imagemId={item.imagemId}
+    images={imagens}
+    tipo={item.tipo}
+    qualidade={item.qualidade}
+    aoAbrir={() => abrirItem(item.id)}
+  />
+{/snippet}
+
 <section class="rota" aria-labelledby="home-title">
-  <h1 id="home-title" data-focus-key="route-home" tabindex="-1">Talune funciona</h1>
-  <p class="nota-rota">Base mínima do shell: abre em desktop e mobile, navega por hash e veste os tokens do Talune.</p>
-  <ul class="lista-boas-vindas">
-    <li>Shell com cabeçalho, navegação, conteúdo e rodapé.</li>
-    <li>Rotas por hash sem recarregar a página.</li>
-    <li>Tokens de cor, tipo, espaço e raio aplicados.</li>
-    <li>Base de CSS com tokens e camadas.</li>
-  </ul>
+  <header class="cabecalho">
+    <h1 id="home-title" data-focus-key="route-home" tabindex="-1">Música</h1>
+
+    <p class="chamada">
+      {#if logada}
+        O que a sua sessão traz, seção por seção.
+      {:else}
+        Ouça em alta fidelidade. Entre para salvar, baixar e continuar de onde parou.
+      {/if}
+    </p>
+  </header>
+
+  {#if estadoHome.carregando}
+    <div class="esqueleto">
+      <p class="tl-visualmente-oculto" role="status">Carregando a home</p>
+
+      {#each [0, 1] as bloco (bloco)}
+        <div class="esqueleto-trilho" aria-hidden="true">
+          <span class="esqueleto-titulo"></span>
+
+          <div class="esqueleto-fileira">
+            {#each [0, 1, 2, 3] as lugar (lugar)}
+              <span class="esqueleto-cartao"></span>
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else if estadoHome.erro}
+    <div role="alert">
+      <Vazio
+        tom="erro"
+        titulo="A home não carregou"
+        corpo={estadoHome.erro}
+        acaoRotulo="Tentar de novo"
+        aoAcao={() => void carregarHome(audienciaDaSessao())}
+      />
+    </div>
+  {:else if secoes.length === 0}
+    <Vazio
+      titulo="Nada para mostrar ainda"
+      corpo="O core respondeu a home sem seções."
+      acaoRotulo="Tentar de novo"
+      aoAcao={() => void carregarHome(audienciaDaSessao())}
+    />
+  {:else}
+    <div class="secoes">
+      {#if destaque}
+        <HeroContinuar
+          titulo={destaque.title}
+          subtitulo={destaque.subtitle}
+          imagemId={destaque.imageId}
+          images={imagens}
+          aoContinuar={() => abrirItem(destaque.id)}
+          aoVerDetalhe={() => abrirItem(destaque.id)}
+        />
+      {/if}
+
+      {#each trilhos as secao (secao.id)}
+        <Trilho
+          titulo={secao.title}
+          subtitulo={secao.subtitle}
+          itens={itensDe(secao)}
+          verTudo={secao.nextCursor ? abrirSecao : null}
+          aoAbrirItem={abrirItem}
+          cartao={cartao}
+        />
+      {/each}
+
+      {#if convite}
+        <article class="convite" aria-labelledby="home-convite">
+          <p class="convite-chamada">{convite.title}</p>
+
+          <div class="convite-corpo">
+            <h2 id="home-convite" class="convite-titulo">Sua conta abre esta seção</h2>
+
+            <p class="convite-texto">
+              Esta seção só chega com sessão. Entre com a sua conta TIDAL para ver o que o core
+              preparou para você.
+            </p>
+
+            <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+          </div>
+        </article>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
   .rota {
     display: block grid;
-    gap: var(--tl-space-lg);
+    gap: var(--tl-space-xl);
+    min-inline-size: 0;
+    max-inline-size: var(--tl-size-content-max);
+    margin-inline: auto;
   }
 
-  .nota-rota {
-    color: var(--tl-color-text-secondary);
-  }
-
-  .lista-boas-vindas {
+  .cabecalho {
     display: block grid;
     gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .chamada {
+    max-inline-size: 60ch;
     color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .secoes {
+    display: block grid;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+  }
+
+  .esqueleto {
+    display: block grid;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+  }
+
+  .esqueleto-trilho {
+    display: block grid;
+    gap: var(--tl-space-md);
+    min-inline-size: 0;
+  }
+
+  .esqueleto-titulo {
+    inline-size: calc(var(--tl-space-xxxl) * 3);
+    block-size: var(--tl-space-lg);
+    border-radius: var(--tl-radius-sm);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .esqueleto-fileira {
+    display: block flex;
+    gap: var(--tl-space-lg);
+    overflow: hidden;
+  }
+
+  .esqueleto-cartao {
+    flex: 0 0 calc(var(--tl-space-xxxl) * 4);
+    aspect-ratio: 1;
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .convite {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
+
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
+
+    @media (pointer: coarse) {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .convite-acao {
+      transition: background-color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
   }
 </style>
