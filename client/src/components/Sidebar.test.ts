@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BarraLateral, barraLateral } from '../lib/barraLateral.svelte';
 import Sidebar, {
   contagemVisivel,
   itemVisivel,
@@ -173,6 +174,121 @@ describe('Sidebar', () => {
     const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
 
     expect(botao).toContain('tamanho="pequeno"');
+  });
+
+  it('nenhuma regra solta esconde o rótulo fora do estado recolhido', () => {
+    expect(css).not.toMatch(/\n {2}\.rotulo,/);
+    expect(regra('.rotulo')).not.toContain('display: none');
+    expect(regra('.titulo-grupo')).not.toContain('display: none');
+    expect(regra('.contagem')).not.toContain('display: none');
+    expect(regra('.playlist-texto')).not.toContain('display: none');
+  });
+
+  it('só o estado recolhido esconde rótulo, contagem e título de grupo', () => {
+    const recolhida = css.slice(css.indexOf(".trilho[data-recolhida='true'] {"));
+
+    expect(recolhida).toContain('.rotulo');
+    expect(recolhida).toContain('.titulo-grupo');
+    expect(recolhida).toContain('.contagem');
+    expect(recolhida).toContain('.playlist-texto');
+  });
+
+  it('o trilho não pinta fundo próprio: funde com a página', () => {
+    expect(regra('.trilho')).not.toContain('background');
+    expect(regra('.trilho')).toContain('border-inline-end');
+  });
+});
+
+describe('rail aberto por padrão', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    barraLateral.recolhida = false;
+  });
+
+  it('renderiza o rail aberto com os rótulos visíveis, sem preferência gravada', () => {
+    barraLateral.recolhida = false;
+
+    const { body } = render(Sidebar, { props: { logada: false } });
+
+    expect(body).toContain('data-recolhida="false"');
+    expect(classe(body, 'rotulo')).toBeGreaterThan(0);
+    expect(body).toContain('>Música<');
+    expect(body).toContain('>Explorar<');
+  });
+
+  it('só o gesto no toggle recolhe o rail', () => {
+    barraLateral.recolhida = false;
+
+    const { body } = render(Sidebar, { props: { logada: false } });
+
+    expect(body).toContain('aria-expanded="true"');
+    expect(body).not.toContain('data-recolhida="true"');
+  });
+});
+
+describe('estado do rail', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('abre por padrão quando não há preferência gravada', () => {
+    expect(new BarraLateral().recolhida).toBe(false);
+  });
+
+  it('alterna e grava a escolha no armazenamento', () => {
+    const dados = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (chave: string) => dados.get(chave) ?? null,
+      setItem: (chave: string, valor: string) => {
+        dados.set(chave, valor);
+      },
+    });
+    const barra = new BarraLateral();
+
+    barra.alternar();
+
+    expect(barra.recolhida).toBe(true);
+    expect(dados.get('talune.barra-lateral-recolhida')).toBe('true');
+
+    barra.alternar();
+
+    expect(barra.recolhida).toBe(false);
+    expect(dados.get('talune.barra-lateral-recolhida')).toBe('false');
+  });
+
+  it('restaura a preferência recolhida gravada', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'true', setItem: () => {} });
+
+    expect(new BarraLateral().recolhida).toBe(true);
+  });
+
+  it('descarta valor gravado desconhecido e abre o rail', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'talvez', setItem: () => {} });
+
+    expect(new BarraLateral().recolhida).toBe(false);
+  });
+
+  it('sem armazenamento, alterna em memória', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const barra = new BarraLateral();
+
+    barra.alternar();
+
+    expect(barra.recolhida).toBe(true);
+  });
+
+  it('armazenamento que recusa a escrita não trava o gesto', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota');
+      },
+    });
+    const barra = new BarraLateral();
+
+    barra.alternar();
+
+    expect(barra.recolhida).toBe(true);
   });
 });
 

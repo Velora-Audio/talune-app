@@ -226,7 +226,6 @@
     padding-block: var(--tl-space-lg) var(--tl-space-md);
     padding-inline: var(--tl-space-md);
     border-inline-end: var(--tl-size-hairline) solid var(--tl-color-border);
-    background-color: color-mix(in oklab, var(--tl-color-surface) 62%, var(--tl-color-background));
   }
 
   .cabecalho {
@@ -448,7 +447,9 @@
     border-inline-end: none;
 
     .rotulo,
-    .titulo-grupo {
+    .titulo-grupo,
+    .contagem,
+    .playlist-texto {
       display: none;
     }
 
@@ -482,13 +483,6 @@
       }
     }
   }
-
-    .rotulo,
-    .titulo-grupo,
-    .contagem,
-    .playlist-texto {
-      display: none;
-    }
 
   .trilho[data-so='macos'][data-recolhida='true'] {
     .item {

@@ -8,8 +8,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   `catalog_home { feed? }` (wire 1.15). O wrapper repassa `feed` 1:1, o fake do
   shell responde por feed e o core decide o feed desconhecido. Herói e trilhos
   vêm da aba ativa; selo só do campo `quality`, ver-tudo só com `next_cursor` e
-  `requires_session` vira convite. `Uploads` segue visível e falha honesto sem
-  fonte. Spec em [specs/2026-11-07-home-abas.md](specs/2026-11-07-home-abas.md).
+  `requires_session` vira convite. `Uploads` segue visível e cai em vazio
+  neutro, sem pedir o feed ao core, enquanto o catálogo não publicar a aba.
+  Spec em [specs/2026-11-07-home-abas.md](specs/2026-11-07-home-abas.md).
 - Repositório criado com `git init -b develop`, versão `0.1.0`.
 - Frontend Vite 8.3.5 com Svelte 5.57.3, TypeScript 6.0.3 e `svelte-check`
   4.7.8.
@@ -1676,3 +1677,64 @@ e a barra no Windows com o frame removido.
 - Não mudou: `Home`, `Settings` e outras telas ainda mostram a mensagem crua do `TypeError` no
   navegador, pois chamam o IPC por conta própria. Uma guarda central em `commands.ts` resolveria
   tudo, mas obrigaria a ajustar os testes que simulam `invoke`.
+
+### Rail com rótulos, Uploads neutro e trilho transparente (2026-11-07)
+
+- **Causa dos rótulos ausentes:** não era o estado. `barraLateral.recolhida` nascia `false`
+  e só mudava no toggle; quem escondia o texto era uma regra órfã em `Sidebar.svelte`
+  (`.rotulo, .titulo-grupo, .contagem, .playlist-texto { display: none }`) solta no topo do
+  `<style>`, fora de qualquer seletor de estado, o que escondia os rótulos também no rail
+  aberto. A regra foi absorvida pelo bloco `[data-recolhida='true']`, que passa a ser o único
+  lugar que esconde rótulo, contagem, título de grupo e texto da playlist. Rail aberto agora
+  mostra os rótulos, como o print do dono pedia.
+- **Preferência persistida:** `BarraLateral` guarda a escolha em `localStorage` na chave
+  `talune.barra-lateral-recolhida`, no mesmo formato do `modoTocador`. Sem valor gravado o
+  rail abre; valor desconhecido é descartado; `localStorage` ausente ou com escrita recusada
+  mantém o gesto em memória. Recolhido só depois do toggle, nunca no boot.
+- **Uploads:** a aba não pede `catalog_home` ao core enquanto não existir fonte. Em vez do
+  erro `invalid_request`, mostra o `Vazio` neutro ("Ainda não há uploads" / "Uploads chegam
+  aqui quando o catálogo publicar a aba"), sem conteúdo simulado, sem alerta e sem "Tentar de
+  novo". `feedSemFonte()` marca o feed, então ligar a fonte depois é remover `uploads` da
+  lista.
+- **Fundo do trilho:** `.trilho` perdeu o `background-color` de `color-mix` sobre
+  `--tl-color-surface` e funde com a página; a borda `border-inline-end` continua separando o
+  rail do conteúdo e o rodapé mantém o separador. Só token, sem literal novo.
+- **Testes:** 41 em `Sidebar.test.ts` (rótulo visível no estado aberto, regra órfã ausente,
+  estado recolhido esconde os quatro, trilho sem fundo, abertura padrão, alternância,
+  persistência, restauração, valor inválido, armazenamento indisponível e escrita recusada) e
+  24 em `Home.test.ts` (vazio neutro em Uploads, sem `role="alert"`, sem vazio genérico, erro
+  da aba anterior limpo).
+
+### Barra de rolagem global e fileira do trilho (2026-11-07)
+
+- **Padrão único em `base.css`:** `html` declara `scrollbar-width: thin` e
+  `scrollbar-color: var(--tl-color-surface-overlay) transparent`. As duas
+  propriedades são herdadas, então todo contêiner rolável do produto herda a
+  barra fina sobre token sem regra por componente.
+- **Fallback WebKit:** `@supports not (scrollbar-color: auto)` define
+  `::-webkit-scrollbar` (espessura `var(--tl-space-sm)`), track transparente e
+  thumb com `--tl-color-surface-overlay` e `--tl-radius-pill`. O hover usa
+  `color-mix(in oklab, …)` sobre o mesmo token. Não há transição em
+  `scrollbar-color`: o WebKit pisca a barra a cada mudança de cor.
+- **Contraste:** `prefers-contrast: more` sobe o thumb para
+  `--tl-color-text-secondary`, tanto no caminho padrão quanto no fallback.
+- **Thumb sempre visível:** nenhum `opacity: 0`, nenhum `scrollbar-width: none`;
+  o mock mostra o thumb no hover por opacidade e o produto não copia isso.
+- **Trilho:** a `.fileira` perdeu a cópia de `scrollbar-color` e
+  `scrollbar-width` e agora herda o padrão global, mantendo só rolagem, snap e
+  `overscroll-behavior-inline`. O `padding-block-end` continua reservando o
+  espaço da barra. `scrollbar-gutter: stable` onde já existia (`App.svelte` e
+  `Sidebar.svelte`) foi mantido.
+- **Testes:** `base.test.ts` passou de 1 para 5 (barra fina sobre token no
+  `html`, fallback só sob `@supports not`, ausência de literal autoral no
+  fallback e thumb visível com hover em `color-mix`) e o teste de rolagem do
+  `Trilho.test.ts` passou a exigir que a fileira não forke a barra global.
+- **Pendente para o design:** token de espessura de barra de rolagem. Hoje o
+  fallback usa `--tl-space-sm` (8px) por falta de token próprio.
+
+```text
+npm run check     ok, 0 errors and 0 warnings
+npm run test      ok, 50 files, 484 tests
+npm run build     ok, 296 modules, dist/ em 1.14 s
+npm run lint:css  ok, sem aviso, 38 .svelte
+```

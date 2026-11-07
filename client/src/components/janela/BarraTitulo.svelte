@@ -74,7 +74,6 @@
     align-items: center;
     block-size: var(--tl-size-player-action);
     min-inline-size: 0;
-    border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
     background-color: var(--tl-color-background);
     font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
     user-select: none;

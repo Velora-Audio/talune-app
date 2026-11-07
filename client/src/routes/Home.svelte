@@ -28,6 +28,12 @@
     { id: 'uploads', rotulo: 'Uploads' },
   ];
 
+  export const FEEDS_SEM_FONTE: readonly FeedHome[] = ['uploads'];
+
+  export function feedSemFonte(feed: FeedHome): boolean {
+    return FEEDS_SEM_FONTE.includes(feed);
+  }
+
   export const estadoHome = $state<EstadoHome>({
     carregando: true,
     aba: 'for_you',
@@ -78,6 +84,15 @@
   }
 
   export async function carregarHome(feed: FeedHome = estadoHome.aba): Promise<void> {
+    if (feedSemFonte(feed)) {
+      if (feed === estadoHome.aba) {
+        estadoHome.pagina = null;
+        estadoHome.erro = null;
+        estadoHome.carregando = false;
+      }
+      return;
+    }
+
     const audiencia = audienciaDaSessao();
     const { country, locale } = derivarRegiao(idiomaDoNavegador());
 
@@ -225,6 +240,11 @@
           </div>
         {/each}
       </div>
+    {:else if feedSemFonte(abaAtiva)}
+      <Vazio
+        titulo="Ainda não há uploads"
+        corpo="Uploads chegam aqui quando o catálogo publicar a aba."
+      />
     {:else if estadoHome.erro}
       <div role="alert">
         <Vazio

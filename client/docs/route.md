@@ -135,7 +135,9 @@ ele. No Windows GNU, `dlltool` do MinGW precisa estar no `PATH`.
 - A toolchain disponível é GNU. MSVC é bloqueio de ambiente (S1).
 - `windres` do MinGW quebra com espaço no caminho. O script `npm run tauri`
   já fixa `CARGO_TARGET_DIR=C:/tleng/tauri-dev` via `cross-env` — `npm run tauri dev`
-  funciona direto, sem variável manual.
+  funciona direto, sem variável manual. Atalho completo (sidecar + app):
+  `dev-talune.ps1` no Desktop (fora do repo) — compila o sidecar se preciso,
+  sobe o pipe e abre o app.
 - `tauri` está sem `common-controls-v6`: o executável de teste não recebe o
   manifesto v6 e morre em `TaskDialogIndirect`. Ver `docs/status.md`.
 - O crate é `rlib` só. `cdylib` no GNU falha com `export ordinal too large`.

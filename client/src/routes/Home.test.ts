@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
 import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
-import Home, { ABAS_HOME, derivarRegiao, estadoHome, trocarAba } from './Home.svelte';
+import Home, { ABAS_HOME, carregarHome, derivarRegiao, estadoHome, trocarAba } from './Home.svelte';
 
 const fonte = readFileSync(new URL('./Home.svelte', import.meta.url), 'utf8');
 
@@ -229,15 +229,41 @@ describe('abas da home', () => {
     expect(body).toContain('aria-controls="home-painel"');
   });
 
-  it('mantém Uploads visível nesta fatia mesmo quando o feed falha', () => {
+  it('cai em vazio neutro em Uploads, sem pedir o feed e sem erro', async () => {
     trocarAba('uploads');
-    estadoHome.erro = 'feed uploads indisponível';
+    await carregarHome('uploads');
 
     const body = corpo();
 
     expect(body).toContain('>Uploads</button>');
-    expect(body).toContain('feed uploads indisponível');
-    expect(body).toContain('Tentar de novo');
+    expect(estadoHome.erro).toBeNull();
+    expect(estadoHome.carregando).toBe(false);
+    expect(body).toContain('data-tom="neutro"');
+    expect(body).toContain('Uploads chegam aqui quando o catálogo publicar a aba');
+    expect(body).not.toContain('role="alert"');
+    expect(body).not.toContain('data-tom="erro"');
+    expect(body).not.toContain('Tentar de novo');
+  });
+
+  it('não simula conteúdo nem reaproveita o vazio genérico da home', async () => {
+    trocarAba('uploads');
+    await carregarHome('uploads');
+
+    const body = corpo();
+
+    expect(body).not.toContain('Nada para mostrar ainda');
+    expect(body).not.toContain('class="trilho ');
+    expect(body).not.toContain('class="heroi ');
+  });
+
+  it('limpa o erro da aba anterior ao entrar em Uploads', async () => {
+    estadoHome.erro = 'feed anterior indisponível';
+    trocarAba('uploads');
+
+    await carregarHome('uploads');
+
+    expect(estadoHome.erro).toBeNull();
+    expect(corpo()).not.toContain('feed anterior indisponível');
   });
 });
 

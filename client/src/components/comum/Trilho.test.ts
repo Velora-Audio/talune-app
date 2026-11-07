@@ -57,11 +57,12 @@ describe('Trilho', () => {
     expect(corpo({ aoTocarItem: () => {} }).match(/Reproduzir /g)).toHaveLength(2);
   });
 
-  it('rola na horizontal com barra fina sobre token', () => {
+  it('rola na horizontal sem forkar a barra global', () => {
     const css = fonte().slice(fonte().indexOf('<style>'));
 
     expect(css).toContain('overflow-inline: auto');
-    expect(css).toContain('scrollbar-color: var(--tl-color-surface-overlay) transparent');
+    expect(css).not.toContain('scrollbar-width: none');
+    expect(css).not.toMatch(/scrollbar-color:\s*(?:#|oklch\(|rgba?\()/);
   });
 
   it('não desenha nada quando a lista está vazia', () => {

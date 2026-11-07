@@ -9,6 +9,8 @@ html {
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scrollbar-color: var(--tl-color-surface-overlay) transparent;
+  scrollbar-width: thin;
 }
 
 body {
@@ -143,4 +145,36 @@ canvas {
 ::selection {
   background: var(--tl-color-accent-tint);
   color: var(--tl-color-text-primary);
+}
+
+@media (prefers-contrast: more) {
+  html {
+    scrollbar-color: var(--tl-color-text-secondary) transparent;
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    inline-size: var(--tl-space-sm);
+    block-size: var(--tl-space-sm);
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--tl-color-surface-overlay);
+    border-radius: var(--tl-radius-pill);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--tl-color-surface-overlay), var(--tl-color-text-primary) 20%);
+  }
+
+  @media (prefers-contrast: more) {
+    ::-webkit-scrollbar-thumb {
+      background: var(--tl-color-text-secondary);
+    }
+  }
 }

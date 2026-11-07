@@ -142,8 +142,6 @@
     overflow-inline: auto;
     padding-block-end: var(--tl-space-sm);
     scroll-snap-type: inline mandatory;
-    scrollbar-color: var(--tl-color-surface-overlay) transparent;
-    scrollbar-width: thin;
     overscroll-behavior-inline: contain;
   }
 
