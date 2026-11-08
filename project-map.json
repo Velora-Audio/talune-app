@@ -9097,6 +9097,53 @@
         "talune-core"
       ],
       "note": "Assinatura, notarização, instalação e atualização."
+    },
+    {
+      "capability": "player_gaps_wire_1_16",
+      "owner": "talune-protocol/src/lib.rs",
+      "symbols": [
+        "methods::MUTE_SET",
+        "MuteSetParams",
+        "PlayParams::index",
+        "StatusSnapshot::muted",
+        "StatusSnapshot::quality_requested",
+        "StatusSnapshot::volume_locked",
+        "StatusSnapshot::volume_lock_reason",
+        "PlaybackState::volume",
+        "PlaybackState::muted"
+      ],
+      "not_in": [
+        "ui"
+      ],
+      "note": "Contrato aditivo da wire 1.16: mute, volume lock, play index e qualidade pedida."
+    },
+    {
+      "capability": "dev_trace",
+      "owner": "talune-client/src-tauri/src/trace.rs",
+      "symbols": [
+        "TALUNE_TRACE",
+        "pipe_event",
+        "ui_event",
+        "registrarComando"
+      ],
+      "not_in": [
+        "talune-core",
+        "talune-audio"
+      ],
+      "note": "Rastro opt-in em JSON Lines no shell Tauri e src/lib/ipc/rastro.ts."
+    },
+    {
+      "capability": "event_bridge",
+      "owner": "talune-client/src-tauri/src/engine.rs",
+      "symbols": [
+        "forward_event",
+        "merge_event",
+        "apply_event"
+      ],
+      "not_in": [
+        "ui"
+      ],
+      "note": "Ponte de eventos do named pipe para a janela Tauri com mescla de snapshot."
     }
   ],
   "audits": [
