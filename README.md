@@ -64,18 +64,24 @@ cd talune-core
 
 ## Estado
 
-Fase ativa: 3 — shell do cliente 0.1. Os cinco alvos são Windows 11, macOS 13+,
-Android, iOS 16.4+ e Android TV.
+Fase ativa: 4 — fatias de UI e estabilização do cliente 0.1 sobre a wire 1.17. Os
+cinco alvos são Windows 11, macOS 13+, Android, iOS 16.4+ e Android TV.
 
-- `talune-core`: funcional; auth, catálogo, biblioteca, fila, decode, CLI e
-  transporte do engine. O despacho portátil entra em `talune-engine-dispatch`.
-- `talune-protocol`: contrato 0.10.0/wire 1.12 com schema, fixtures e validação
-  no CI.
-- `talune-audio`: ativo; sidecar WASAPI, servidor do pipe, DPAPI, armazenamento
-  de segredo e CoreAudio extraídos. Falta remontar o daemon e validar CoreAudio
-  em macOS.
-- `talune-client`: ativo; scaffold Svelte 5 com Vite, shell Tauri 2 e tokens.
-  As telas estão vazias e o composition root do engine é o próximo passo.
+- `talune-core`: funcional (`0.1.1`); auth PKCE/device/external com `SecretStore`,
+  catálogo (home por feeds, álbum, artista, playlist), biblioteca SQLite,
+  streaming DASH (`StreamSource` com ring PCM de 3 s, `PcmDecoder` em thread
+  própria, `PartWriter` e `FileSource`), decode FLAC/AAC-LC/HE-AAC (`rusty_aac`),
+  transporte (`talune-engine-pipe`) e despacho portátil (`talune-engine-dispatch`).
+- `talune-protocol`: contrato `0.15.0` / wire `1.17` (41 métodos e 12 eventos)
+  com schema JSON, fixtures, `FakeDaemon` e validação no CI.
+- `talune-audio`: ativo (`0.1.0`); sidecar WASAPI, servidor de sessão do pipe,
+  DPAPI, armazenamento de segredo e CoreAudio extraídos.
+- `talune-client`: ativo (`0.1.0`); Svelte 5 com Vite, shell Tauri 2, composition
+  roots (`taluned-win` no Windows e `MacEngine` in-process no macOS), ponte de
+  eventos ao vivo, barra do player com folha de qualidade por faixa, volume
+  responsivo (horizontal inline ou modal vertical com WAAPI), links para álbum e
+  artista, e telas de Home, Detalhe (álbum, artista, playlist), Busca, Auth,
+  Biblioteca e Configurações.
 - `talune-windows`: congelado; o engine WASAPI serve de referência e o app
   WinUI 3 fica arquivado.
 - `talune-apple`: congelado; CoreAudio extraído e apps SwiftUI arquivados.
@@ -102,6 +108,8 @@ Como testar playback: [talune-core/README.md](talune-core/README.md#como-testar-
   linhas de versão da wire e do artefato.
 - [docs/adr/0004-domain-dispatch-and-composition-root.md](docs/adr/0004-domain-dispatch-and-composition-root.md):
   despacho portátil no core e composition root no cliente.
+- [docs/adr/0005-hard-layer-rule-client-vs-rust.md](docs/adr/0005-hard-layer-rule-client-vs-rust.md):
+  regra dura de camada (R1 a R8) entre cliente Svelte e Rust.
 - [labs/AGENTS.md](labs/AGENTS.md): acervo de bibliotecas, licenças e refs.
 - [project-map.json](project-map.json): mapa de funções e camadas.
 - [GOALS.md](GOALS.md): metas de estabilização do backend.

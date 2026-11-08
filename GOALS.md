@@ -188,45 +188,57 @@ Saída: mesma conta, biblioteca e fila em todas as plataformas.
 - Nenhum asset, fonte, layout ou credencial de terceiro.
 - Toda conclusão de referência vira spec nossa, escrita do zero.
 
-## 8. Progresso em 2026-11-03
+## 8. Progresso em 2026-11-08
 
 Concluído:
 
-- engine Windows em `talune-windows/engine` com `taluned-win`;
-- CoreAudio em `talune-apple/native`;
+- protocolo evoluído até a wire `1.16` (crate `0.14.0`, 41 métodos, 12 eventos);
+- `talune-engine-pipe` e `talune-engine-dispatch` implementados e testados no
+  `talune-core`;
+- composition roots ativos no `talune-client`: `taluned-win` (Windows, named pipe
+  + WASAPI + DPAPI) e `MacEngine` (macOS, in-process + CoreAudio);
 - `win.rs`, `player.rs`, `mac.rs` e `taluned` fora do Git do core;
 - BOM e mojibake corrigidos no decode;
 - menções a apps de terceiros removidas das specs públicas;
 - `PREVIEW` recusado e qualidade devolvida usada na chave de cache;
 - cache consultado antes de `playbackinfo`; faixa em cache não chama API;
-- faixa criptografada recusada antes do download quando legado está off;
-- MIME DASH exato e escape XML no parser;
-- rename de cache e token sem `remove_file` prévio;
-- callback OAuth com timeout, loopback por endereço, `[::1]`, `localhost` em
-  `127.0.0.1` e `state` antes do 200;
-- `QueueState` sem nome de device;
-- 28 testes verdes no core;
-- `taluned-win.exe` release compilado;
-- `talune.exe` release compilado;
-- ADR 0001 aceito: Svelte 5 + Tauri 2;
-- `AGENTS.md`, `GOALS.md` e `project-map.json` alinhados ao programa 0.1;
-- poda de skills na raiz concluída;
-- censo do app Windows registrado em `labs/TAURI-SVELTE-LABS/INVENTARIO-WINDOWS.md`.
+- faixa criptografada recusada antes do download (`OLD_AES` removido);
+- MIME DASH exato, `$Time$`, `BaseURL`, `$RepresentationID$`, `$Bandwidth$` e
+  `SegmentList` no parser DASH;
+- streaming DASH em produção (`StreamSource` + `SegmentFetcher` + `PcmDecoder` em
+  thread dedicada + ring PCM de 3 s + `PartWriter` `.part` → `.m4a` + `FileSource`);
+- HE-AAC v1/v2 com SBR/PS via `rusty_aac` e pacotes AAC corrompidos ignorados sem
+  abortar a faixa;
+- trim gapless por `edts/elst`, `iTunSMPB` e duração por fragmentos `moof/trun`
+  em fMP4 no cache;
+- rename de cache e token sem `remove_file` prévio e limpeza de `.part` órfãos;
+- callback OAuth com timeout, loopback por endereço e `state` validado antes do
+  200; login externo PKCE e login embutido no shell Tauri;
+- `QueueState` sem nome de device e shuffle determinístico com `StdRng`;
+- comandos de transporte do `Player` síncronos (sem corrida de snapshot no
+  play/pause/seek/repeat/mute/volume/quality);
+- fatias de UI no `talune-client`: Home com abas (`For you`, `Editorial`,
+  `Uploads`), Detalhe (`álbum`, `artista`, `playlist` com seleção por `?faixa=`),
+  Busca (`Artistas`, `Álbuns`, `Playlists`, `Faixas`), Auth, Biblioteca (embaralhar)
+  e Configurações;
+- barra do player com folha modal de qualidade por faixa (`FolhaQualidade`),
+  volume horizontal inline com espaço ou modal vertical com animação WAAPI, e
+  links diretos de título da faixa e artista;
+- ADR 0001 a 0005 aceitos e aplicados.
 
 Continua aberto:
 
 - `desktop_session` atrás de feature desligada;
-- cache antigo pode conter preview gravado antes da checagem; limpar uma vez
-  após atualizar;
-- cache decifrado plaintext;
-- DASH multi-Representation/`$Time$`/`BaseURL`;
-- packet AAC corrompido não abortar a faixa;
-- `.part` antigo;
-- PRNG fixo do shuffle;
-- handshake/JSON do engine via `talune-protocol`;
-- streaming/ring buffer, gapless AAC e decisão HE-AAC;
-- implementação de `talune-engine-dispatch` e composition root no `talune-client`;
-- spikes S1 a S10.
+- cache decifrado plaintext (documentar risco ou cifrar) e expurgo único de
+  previews legados;
+- streaming progressivo de BTS por HTTP Range (hoje BTS usa fallback `Buffered`);
+- `queue.shuffle` com `scope` (`tracks`/`favorites`/`albums`/`artists`/`playlists`)
+  no despacho do core;
+- painel de fila, seletor de dispositivos e letra na barra do player;
+- tela completa de Biblioteca (listagem paginada por aba com filtros) e Explorar;
+- `bit_perfect` comparando formato negociado em WASAPI shared/exclusive e
+  validação em hardware macOS;
+- spikes de empacotamento e mobile/TV (S1, S3, S5, S8, S9, S10).
 
 ## 9. Definição de pronto
 

@@ -9115,7 +9115,7 @@
       "not_in": [
         "ui"
       ],
-      "note": "Contrato aditivo da wire 1.16: mute, volume lock, play index e qualidade pedida."
+      "note": "Contrato aditivo da wire 1.17: mute, volume lock, play index e qualidade pedida."
     },
     {
       "capability": "dev_trace",
@@ -9144,6 +9144,63 @@
         "ui"
       ],
       "note": "Ponte de eventos do named pipe para a janela Tauri com mescla de snapshot."
+    },
+    {
+      "capability": "player_quality_sheet",
+      "owner": "talune-client/src/components/player/FolhaQualidade.svelte",
+      "symbols": [
+        "opcoesVisiveis",
+        "subtituloQualidade",
+        "indicePorTecla",
+        "track_qualities"
+      ],
+      "not_in": [
+        "talune-audio"
+      ],
+      "note": "Folha modal de resolução na barra do player filtrada por TrackDetail.qualities do core."
+    },
+    {
+      "capability": "volume_responsive_waapi",
+      "owner": "talune-client/src/components/player/Volume.svelte",
+      "symbols": [
+        "cabeVolumeHorizontal",
+        "animarPainel",
+        "fracaoDeClienteY"
+      ],
+      "not_in": [
+        "talune-core",
+        "talune-audio"
+      ],
+      "note": "Trilho horizontal inline quando há espaço e modal vertical com WAAPI quando estreito."
+    },
+    {
+      "capability": "catalog_search_ui",
+      "owner": "talune-client/src/routes/Search.svelte",
+      "symbols": [
+        "catalogSearch",
+        "catalogPlaylist",
+        "catalog_of",
+        "search_detail_item"
+      ],
+      "not_in": [
+        "talune-audio"
+      ],
+      "note": "Busca de artistas, álbuns, playlists e faixas no shell e na rota /search."
+    },
+    {
+      "capability": "fmp4_fragment_duration",
+      "owner": "talune-core/crates/talune-playback/src/stream/mp4.rs",
+      "symbols": [
+        "trim_from_path",
+        "read_fragments_duration",
+        "moof_duration",
+        "trun_duration"
+      ],
+      "not_in": [
+        "talune-client",
+        "talune-audio"
+      ],
+      "note": "Cálculo de duração total em frames a partir dos boxes moof/traf/trun em fMP4 no cache."
     }
   ],
   "audits": [
@@ -9251,57 +9308,8 @@
     {
       "severity": "high",
       "area": "auth",
-      "path": "talune-core/crates/talune-api/src/config.rs",
-      "issue": "client_secret obrigatório no core para fluxo PKCE público.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "high",
-      "area": "auth",
-      "path": "talune-core/crates/talune-api/src/store.rs",
-      "issue": "Token plaintext; falta DPAPI/Keychain/Keystore e permissão restrita.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "high",
-      "area": "auth",
-      "path": "talune-core/crates/talune-api/src/auth.rs",
-      "issue": "Browser, listener loopback e leitura de disco dentro do core; alvo é adapter de plataforma.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "high",
-      "area": "auth",
       "path": "talune-core/crates/talune-api/src/desktop_session.rs",
       "issue": "Sessão do app oficial ainda no core; isolar atrás de feature desligada.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "high",
-      "area": "aac",
-      "path": "talune-core/crates/talune-playback/src/lib.rs",
-      "issue": "HE-AAC/LOW não é recusado; SBR implícito pode sair em taxa errada.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "high",
-      "area": "aac",
-      "path": "talune-core/crates/talune-player/src/player.rs",
-      "issue": "Gapless AAC sem trim de priming/padding.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "medium",
-      "area": "dash",
-      "path": "talune-core/crates/talune-playback/src/dash.rs",
-      "issue": "Parser soma Representations e só suporta $Number$ simples.",
-      "owner": "talune-core"
-    },
-    {
-      "severity": "medium",
-      "area": "contract",
-      "path": "talune-core/crates/talune-engine-dispatch",
-      "issue": "Crate planejado; o despacho de referência em talune-windows/engine/src/main.rs usa JSON literal e não serve de molde.",
       "owner": "talune-core"
     },
     {
