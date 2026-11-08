@@ -108,7 +108,7 @@
     &:disabled {
       color: var(--tl-color-disabled-text);
       opacity: var(--tl-opacity-disabled);
-      cursor: not-allowed;
+      cursor: default;
       pointer-events: none;
     }
   }

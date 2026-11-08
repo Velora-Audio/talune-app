@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use serde_json::Value;
 use talune_api::{
-    secret::default_store, Auth, Config, LoginManager, StoredTokens, TokenSource, V1Client,
+    secret::default_store, Auth, Catalog, Config, LoginManager, StoredTokens, TokenSource, V1Client,
 };
 use talune_audio_apple::CoreAudioFactory;
 use talune_audio_interface::{
@@ -58,7 +58,7 @@ impl MacEngine {
         let source: Arc<dyn TokenSource> = Arc::new(auth.clone());
         let client =
             V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);
-        let resolver = Arc::new(TidalResolver::new(client, false));
+        let resolver = Arc::new(TidalResolver::new(client.clone(), false));
         let player = Arc::new(
             Player::new(
                 Box::new(CoreAudioPort {
@@ -69,8 +69,12 @@ impl MacEngine {
             )
             .context("iniciar player")?,
         );
-        let dispatcher =
-            Arc::new(Dispatcher::new(player.clone()).with_login(LoginManager::new(auth)));
+        let dispatcher = Arc::new(
+            Dispatcher::new(player.clone())
+                .with_login(LoginManager::new(auth.clone()))
+                .with_catalog(Catalog::new(auth))
+                .with_api(client, ""),
+        );
         Ok(Self { player, dispatcher })
     }
 

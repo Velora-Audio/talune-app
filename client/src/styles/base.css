@@ -16,7 +16,6 @@ html {
 body {
   margin: 0;
   min-block-size: 100dvb;
-  background: var(--tl-color-background);
   color: var(--tl-color-text-primary);
   font-family: var(--tl-font-body);
   font-size: var(--tl-type-body-size);
@@ -24,6 +23,27 @@ body {
   line-height: var(--tl-type-body-line-height);
   letter-spacing: var(--tl-type-body-tracking);
   text-wrap: pretty;
+  background: var(--tl-color-background);
+}
+
+.barra {
+  background-color: var(--tl-color-background);
+}
+
+.reprodutor[data-variante='compacta'] {
+  background-color: var(--tl-color-surface);
+}
+
+html[data-material] body {
+  background: transparent;
+}
+
+html:not([data-material]) .barra {
+  background-color: var(--tl-color-background);
+}
+
+html[data-material] .barra {
+  background-color: transparent;
 }
 
 h1,

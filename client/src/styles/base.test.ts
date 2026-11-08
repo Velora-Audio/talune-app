@@ -15,6 +15,24 @@ describe('base', () => {
   });
 });
 
+describe('material nativo', () => {
+  it('base nasce sólida e só abre com material confirmado pelo shell', () => {
+    expect(bloco('body {')).toContain('background: var(--tl-color-background)');
+    expect(css).toContain('html[data-material] body');
+    expect(bloco("html[data-material] body {")).toContain('background: transparent');
+  });
+
+  it('o documento e a barra de título abzem para o material; o player fica sólido', () => {
+    expect(css).not.toContain('html[data-material] .reprodutor');
+    expect(css).toContain('html[data-material] .barra');
+    expect(bloco('html[data-material] body {')).toContain('background: transparent');
+    expect(bloco('html[data-material] .barra {')).toContain('background-color: transparent');
+    expect(bloco(".reprodutor[data-variante='compacta'] {")).toContain(
+      'background-color: var(--tl-color-surface)',
+    );
+  });
+});
+
 describe('barra de rolagem', () => {
   const legado = css.slice(css.indexOf('@supports not (scrollbar-color: auto)'));
 

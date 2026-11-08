@@ -111,6 +111,53 @@ fn sem_estado_salvo(app: &tauri::App) -> bool {
         .unwrap_or(true)
 }
 
+#[cfg(test)]
+fn major_da_versao(saida: &str) -> Option<u32> {
+    saida.split('.').next()?.trim().parse().ok()
+}
+
+fn aplicar_efeito_nativo(janela: &WebviewWindow) -> Option<&'static str> {
+    efeito_nativo(janela)
+}
+
+#[cfg(windows)]
+fn efeito_nativo(janela: &WebviewWindow) -> Option<&'static str> {
+    match janela.set_effects(
+        tauri::window::EffectsBuilder::new()
+            .effect(tauri::window::Effect::MicaDark)
+            .build(),
+    ) {
+        Ok(()) => Some("mica"),
+        Err(error) => {
+            eprintln!("talune-client: set_effects: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn efeito_nativo(janela: &WebviewWindow) -> Option<&'static str> {
+    use objc2_app_kit::{NSColor, NSWindow};
+    match janela.ns_window() {
+        Ok(ptr) => {
+            let ns_window = unsafe { &*(ptr as *mut NSWindow) };
+            let bg_color = NSColor::windowBackgroundColor();
+            ns_window.setBackgroundColor(Some(&bg_color));
+            Some("macos-tint")
+        }
+        Err(error) => {
+            eprintln!("talune-client: ns_window: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn efeito_nativo(janela: &WebviewWindow) -> Option<&'static str> {
+    let _ = janela;
+    None
+}
+
 #[cfg(target_os = "macos")]
 fn ocultar_janela(janela: &tauri::Window) {
     if janela.is_fullscreen().unwrap_or(false) {
@@ -149,7 +196,8 @@ pub fn run() {
                 .build(),
         )
         .manage(Mutex::new(commands::FakePlayer::default()))
-        .manage(Mutex::new(EstadoLink::default()));
+        .manage(Mutex::new(EstadoLink::default()))
+        .manage(commands::MaterialAplicado(Mutex::new(None)));
 
     let builder = builder.setup(|app| {
         let primeira_abertura = sem_estado_salvo(app);
@@ -174,6 +222,11 @@ pub fn run() {
             #[cfg(windows)]
             if let Err(error) = janela.set_decorations(false) {
                 eprintln!("talune-client: set_decorations: {}", error);
+            }
+
+            if let Some(material) = aplicar_efeito_nativo(&janela) {
+                let estado = app.state::<commands::MaterialAplicado>();
+                *estado.0.lock().unwrap_or_else(|erro| erro.into_inner()) = Some(material);
             }
 
             if primeira_abertura {
@@ -242,7 +295,9 @@ pub fn run() {
             commands::devices_list,
             commands::device_select,
             commands::queue_get,
-            commands::queue_set
+            commands::queue_set,
+            commands::catalog_album,
+            commands::catalog_artist
         ])
         .build(tauri::generate_context!())
         .expect("failed to build talune client")
@@ -265,7 +320,7 @@ pub fn run() {
 mod tests {
     use std::collections::BTreeSet;
 
-    use crate::{retangulo_inicial, EstadoLink, Retangulo, COMMANDS};
+    use crate::{major_da_versao, retangulo_inicial, EstadoLink, Retangulo, COMMANDS};
 
     const CAPABILITY: &str = include_str!("../capabilities/main.json");
     const WINDOW_CAPABILITY: &str = include_str!("../capabilities/window.json");
@@ -387,5 +442,13 @@ mod tests {
             estado.marcar_pronto(),
             Some(String::from("/detail/2?tipo=album"))
         );
+    }
+
+    #[test]
+    fn extrai_major_da_saida_do_sw_vers() {
+        assert_eq!(major_da_versao("26.1\n"), Some(26));
+        assert_eq!(major_da_versao("15.6.1"), Some(15));
+        assert_eq!(major_da_versao(""), None);
+        assert_eq!(major_da_versao("tahoe"), None);
     }
 }

@@ -45,9 +45,25 @@ describe('Cartao', () => {
     expect(corpo({ subtitulo: '   ' })).not.toMatch(/class="subtitulo/);
   });
 
-  it('omite o selo de qualidade quando ausente', () => {
+  it('oferece botão de artista quando há artistaId ou callback de artista', () => {
+    const comArtista = corpo({ artistaId: 'art-1' });
+    expect(comArtista).toContain('subtitulo-link');
+    expect(comArtista).toContain('Íris Cobalto · 2026');
+  });
+
+  it('mostra o selo de explícito quando o item é explícito', () => {
+    const comExplicito = corpo({ explicito: true });
+    expect(comExplicito).toContain('selo-explicito');
+    expect(comExplicito).toContain('aria-label="Conteúdo explícito"');
+  });
+
+  it('só exibe selo para MAX; o resto é lossless implícito', () => {
     expect(corpo()).not.toMatch(/class="selo/);
-    expect(corpo({ qualidade: '24/96 FLAC' })).toContain('24/96 FLAC');
+    expect(corpo({ qualidade: 'LOSSLESS' })).not.toMatch(/class="selo/);
+    expect(corpo({ qualidade: 'FLAC' })).not.toMatch(/class="selo/);
+    expect(corpo({ qualidade: 'LOW' })).not.toMatch(/class="selo/);
+    expect(corpo({ qualidade: 'HIRES_LOSSLESS' })).toContain('MAX');
+    expect(corpo({ qualidade: '24/96 FLAC' })).toContain('MAX');
   });
 
   it('só oferece play quando existe callback de tocar', () => {
@@ -133,6 +149,18 @@ describe('Cartao', () => {
 
     expect(css).toMatch(/\.tocar \{[^}]*pointer-events: none;/);
     expect(css).toMatch(/\.cartao:(hover|focus-within) \.tocar \{[^}]*pointer-events: auto;/);
+  });
+
+  it('título é botão próprio: só ele sublinha no próprio hover', () => {
+    const body = corpo();
+    const css = fonte().slice(fonte().indexOf('<style>'));
+    const botao = css.slice(css.indexOf('.titulo-botao {'));
+
+    expect(body).toContain('titulo-botao');
+    expect(botao).toContain('&:hover .titulo');
+    expect(botao).toContain('text-decoration: underline');
+    expect(fonte()).not.toContain('.cartao:hover .titulo');
+    expect(fonte()).not.toContain('.cartao:focus-within .titulo');
   });
 
   it('escapa o texto do título em vez de interpretar markup', () => {

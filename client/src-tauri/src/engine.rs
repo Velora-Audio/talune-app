@@ -8,9 +8,9 @@ use serde_json::{json, Value};
 use talune_protocol::{payloads, playback_states, ProtocolVersion};
 
 use super::commands::{
-    AuthChallenge, AuthStatus, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
-    CatalogImageTemplate, CatalogResults, DeviceSummary, LibraryResults, QueueStatus, QueueView,
-    TrackRef, TrackSummary,
+    AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
+    CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
+    DeviceSummary, LibraryResults, QueueStatus, QueueView, TrackRef, TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -288,6 +288,668 @@ pub fn catalog_home_of(page: &Value) -> Result<CatalogHomePage, EngineError> {
     })
 }
 
+pub fn catalog_detail_params(id: String) -> Result<Value, EngineError> {
+    let id = id.trim();
+    if id.is_empty() {
+        return Err(EngineError::new(
+            "catalog_invalid_id",
+            "id é obrigatório",
+            false,
+        ));
+    }
+    Ok(json!({ "id": id }))
+}
+
+pub fn catalog_artist_params(id: String, limit: Option<u32>) -> Result<Value, EngineError> {
+    let id = id.trim();
+    if id.is_empty() {
+        return Err(EngineError::new(
+            "catalog_invalid_id",
+            "id é obrigatório",
+            false,
+        ));
+    }
+    let mut params = serde_json::Map::new();
+    params.insert(String::from("id"), Value::String(id.to_owned()));
+    if let Some(limit) = limit {
+        if !(CATALOG_HOME_LIMIT_MIN..=CATALOG_HOME_LIMIT_MAX).contains(&limit) {
+            return Err(EngineError::new(
+                "catalog_limit",
+                format!("limite fora da faixa {CATALOG_HOME_LIMIT_MIN}..{CATALOG_HOME_LIMIT_MAX}"),
+                false,
+            ));
+        }
+        params.insert(String::from("limit"), json!(limit));
+    }
+    Ok(Value::Object(params))
+}
+
+pub fn catalog_detail_of(page: &Value) -> Result<CatalogDetailPage, EngineError> {
+    let page: payloads::CatalogPage = serde_json::from_value(page.clone())
+        .map_err(|_| EngineError::protocol("catalog detail fora do contrato"))?;
+
+    Ok(CatalogDetailPage {
+        item: page.item.map(catalog_detail_item),
+        sections: page
+            .sections
+            .into_iter()
+            .map(catalog_detail_section)
+            .collect(),
+        audience: page.audience,
+        country: page.country,
+        locale: page.locale,
+        images: page.images.map(catalog_home_images),
+    })
+}
+
+fn catalog_detail_section(section: payloads::CatalogSection) -> CatalogDetailSection {
+    let requires_session = section.needs_session();
+
+    CatalogDetailSection {
+        id: section.id,
+        kind: section.kind,
+        title: section.title,
+        subtitle: section.subtitle,
+        layout: section.layout,
+        items: section.items.into_iter().map(catalog_detail_item).collect(),
+        next_cursor: section.next_cursor,
+        requires_session,
+    }
+}
+
+fn catalog_detail_item(item: payloads::CatalogItem) -> CatalogDetailItem {
+    CatalogDetailItem {
+        item_type: item.item_type,
+        id: item.id,
+        title: item.title,
+        subtitle: item.subtitle,
+        image_id: item.image_id,
+        quality: item.quality.map(|quality| quality.as_str().to_owned()),
+        duration_ms: item.duration_ms,
+        track_number: item.track_number,
+        volume_number: item.volume_number,
+        release_date: item.release_date,
+        item_count: item.item_count,
+        explicit: item.explicit,
+        available: item.available,
+        artist_id: item.artist_id,
+        album_id: item.album_id,
+    }
+}
+
+pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
+    if id.starts_with("art") || id.contains("art-") {
+        return Err(EngineError::new("not_found", "álbum não encontrado", false));
+    }
+    let fake_id = if id.is_empty() { "fake-alb-01" } else { id };
+    let item = CatalogDetailItem {
+        item_type: String::from("album"),
+        id: fake_id.to_owned(),
+        title: String::from("Maré de Vidro"),
+        subtitle: Some(String::from("Íris Cobalto")),
+        image_id: Some(String::from("alb/fake-01")),
+        quality: Some(String::from("HI_RES_LOSSLESS")),
+        duration_ms: Some(1243000),
+        track_number: None,
+        volume_number: None,
+        release_date: Some(String::from("2026-03-15")),
+        item_count: Some(5),
+        explicit: Some(false),
+        available: Some(true),
+        artist_id: Some(String::from("fake-art-01")),
+        album_id: None,
+    };
+
+    let faixas = vec![
+        CatalogDetailItem {
+            item_type: String::from("track"),
+            id: String::from("fake-trk-01"),
+            title: String::from("Fio de Luz"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            duration_ms: Some(252000),
+            track_number: Some(1),
+            volume_number: Some(1),
+            release_date: None,
+            item_count: None,
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(fake_id.to_owned()),
+        },
+        CatalogDetailItem {
+            item_type: String::from("track"),
+            id: String::from("fake-trk-02"),
+            title: String::from("Maré de Vidro"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            duration_ms: Some(303000),
+            track_number: Some(2),
+            volume_number: Some(1),
+            release_date: None,
+            item_count: None,
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(fake_id.to_owned()),
+        },
+        CatalogDetailItem {
+            item_type: String::from("track"),
+            id: String::from("fake-trk-03"),
+            title: String::from("Cobalto"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            duration_ms: Some(228000),
+            track_number: Some(3),
+            volume_number: Some(1),
+            release_date: None,
+            item_count: None,
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(fake_id.to_owned()),
+        },
+        CatalogDetailItem {
+            item_type: String::from("track"),
+            id: String::from("fake-trk-04"),
+            title: String::from("Neblina"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            duration_ms: Some(266000),
+            track_number: Some(4),
+            volume_number: Some(1),
+            release_date: None,
+            item_count: None,
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(fake_id.to_owned()),
+        },
+        CatalogDetailItem {
+            item_type: String::from("track"),
+            id: String::from("fake-trk-05"),
+            title: String::from("Horizonte"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("HI_RES")),
+            duration_ms: Some(194000),
+            track_number: Some(5),
+            volume_number: Some(1),
+            release_date: None,
+            item_count: None,
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(fake_id.to_owned()),
+        },
+    ];
+
+    let section_tracks = CatalogDetailSection {
+        id: String::from("tracks"),
+        kind: String::from("tracks"),
+        title: String::from("Faixas"),
+        subtitle: None,
+        layout: Some(String::from("list")),
+        items: faixas,
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let more_albums = CatalogDetailSection {
+        id: String::from("more_albums"),
+        kind: String::from("albums"),
+        title: String::from("Mais álbuns de Íris Cobalto"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-alb-02"),
+                title: String::from("Cidade Submersa"),
+                subtitle: Some(String::from("2025 · Álbum")),
+                image_id: Some(String::from("alb/fake-02")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2025-06-20")),
+                item_count: Some(8),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(String::from("fake-art-01")),
+                album_id: None,
+            },
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-alb-03"),
+                title: String::from("Poeira Fina"),
+                subtitle: Some(String::from("2024 · Álbum")),
+                image_id: Some(String::from("alb/fake-03")),
+                quality: Some(String::from("HI_RES")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2024-11-10")),
+                item_count: Some(10),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(String::from("fake-art-01")),
+                album_id: None,
+            },
+        ],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let similar_artists = CatalogDetailSection {
+        id: String::from("similar_artists"),
+        kind: String::from("artists"),
+        title: String::from("Artistas semelhantes"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![
+            CatalogDetailItem {
+                item_type: String::from("artist"),
+                id: String::from("fake-art-02"),
+                title: String::from("Téo Vento"),
+                subtitle: Some(String::from("Artista")),
+                image_id: Some(String::from("art/fake-02")),
+                quality: None,
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: None,
+                item_count: Some(54000),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: None,
+                album_id: None,
+            },
+            CatalogDetailItem {
+                item_type: String::from("artist"),
+                id: String::from("fake-art-03"),
+                title: String::from("Clara Noroeste"),
+                subtitle: Some(String::from("Artista")),
+                image_id: Some(String::from("art/fake-03")),
+                quality: None,
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: None,
+                item_count: Some(89000),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: None,
+                album_id: None,
+            },
+        ],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    Ok(CatalogDetailPage {
+        item: Some(item),
+        sections: vec![section_tracks, more_albums, similar_artists],
+        audience: Some(String::from("guest")),
+        country: None,
+        locale: None,
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![80, 160, 320, 640, 1280],
+        }),
+    })
+}
+
+pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
+    let fake_id = if id.is_empty() { "fake-art-01" } else { id };
+    let item = CatalogDetailItem {
+        item_type: String::from("artist"),
+        id: fake_id.to_owned(),
+        title: String::from("Íris Cobalto"),
+        subtitle: None,
+        image_id: Some(String::from("art/fake-01")),
+        quality: None,
+        duration_ms: None,
+        track_number: None,
+        volume_number: None,
+        release_date: None,
+        item_count: None,
+        explicit: None,
+        available: Some(true),
+        artist_id: None,
+        album_id: None,
+    };
+
+    let top_tracks = CatalogDetailSection {
+        id: String::from("top_tracks"),
+        kind: String::from("top_tracks"),
+        title: String::from("Músicas mais populares"),
+        subtitle: None,
+        layout: Some(String::from("list")),
+        items: vec![
+            CatalogDetailItem {
+                item_type: String::from("track"),
+                id: String::from("fake-trk-01"),
+                title: String::from("Fio de Luz"),
+                subtitle: Some(String::from("Íris Cobalto")),
+                image_id: Some(String::from("alb/fake-01")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: Some(252000),
+                track_number: Some(1),
+                volume_number: Some(1),
+                release_date: None,
+                item_count: None,
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: Some(String::from("fake-alb-01")),
+            },
+            CatalogDetailItem {
+                item_type: String::from("track"),
+                id: String::from("fake-trk-02"),
+                title: String::from("Maré de Vidro"),
+                subtitle: Some(String::from("Íris Cobalto")),
+                image_id: Some(String::from("alb/fake-01")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: Some(303000),
+                track_number: Some(2),
+                volume_number: Some(1),
+                release_date: None,
+                item_count: None,
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: Some(String::from("fake-alb-01")),
+            },
+            CatalogDetailItem {
+                item_type: String::from("track"),
+                id: String::from("fake-trk-03"),
+                title: String::from("Cobalto"),
+                subtitle: Some(String::from("Íris Cobalto")),
+                image_id: Some(String::from("alb/fake-01")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: Some(228000),
+                track_number: Some(3),
+                volume_number: Some(1),
+                release_date: None,
+                item_count: None,
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: Some(String::from("fake-alb-01")),
+            },
+            CatalogDetailItem {
+                item_type: String::from("track"),
+                id: String::from("fake-trk-04"),
+                title: String::from("Neblina"),
+                subtitle: Some(String::from("Íris Cobalto")),
+                image_id: Some(String::from("alb/fake-02")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: Some(266000),
+                track_number: Some(4),
+                volume_number: Some(1),
+                release_date: None,
+                item_count: None,
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: Some(String::from("fake-alb-02")),
+            },
+            CatalogDetailItem {
+                item_type: String::from("track"),
+                id: String::from("fake-trk-05"),
+                title: String::from("Horizonte"),
+                subtitle: Some(String::from("Íris Cobalto")),
+                image_id: Some(String::from("alb/fake-03")),
+                quality: Some(String::from("HI_RES")),
+                duration_ms: Some(194000),
+                track_number: Some(5),
+                volume_number: Some(1),
+                release_date: None,
+                item_count: None,
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: Some(String::from("fake-alb-03")),
+            },
+        ],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let albums = CatalogDetailSection {
+        id: String::from("albums"),
+        kind: String::from("albums"),
+        title: String::from("Álbuns"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-alb-01"),
+                title: String::from("Maré de Vidro"),
+                subtitle: Some(String::from("2026 · Álbum")),
+                image_id: Some(String::from("alb/fake-01")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2026-03-15")),
+                item_count: Some(5),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: None,
+            },
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-alb-02"),
+                title: String::from("Cidade Submersa"),
+                subtitle: Some(String::from("2025 · Álbum")),
+                image_id: Some(String::from("alb/fake-02")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2025-06-20")),
+                item_count: Some(8),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: None,
+            },
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-alb-03"),
+                title: String::from("Poeira Fina"),
+                subtitle: Some(String::from("2024 · Álbum")),
+                image_id: Some(String::from("alb/fake-03")),
+                quality: Some(String::from("HI_RES")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2024-11-10")),
+                item_count: Some(10),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: None,
+            },
+        ],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let singles = CatalogDetailSection {
+        id: String::from("singles"),
+        kind: String::from("singles"),
+        title: String::from("EPs e Singles"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-ep-01"),
+                title: String::from("Vento Solar"),
+                subtitle: Some(String::from("2026 · Single")),
+                image_id: Some(String::from("alb/fake-01")),
+                quality: Some(String::from("LOSSLESS")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2026-01-10")),
+                item_count: Some(2),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: None,
+            },
+            CatalogDetailItem {
+                item_type: String::from("album"),
+                id: String::from("fake-ep-02"),
+                title: String::from("Quadrante"),
+                subtitle: Some(String::from("2025 · EP")),
+                image_id: Some(String::from("alb/fake-02")),
+                quality: Some(String::from("HI_RES")),
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: Some(String::from("2025-08-04")),
+                item_count: Some(4),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: Some(fake_id.to_owned()),
+                album_id: None,
+            },
+        ],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let compilations = CatalogDetailSection {
+        id: String::from("compilations"),
+        kind: String::from("compilations"),
+        title: String::from("Compilações"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![CatalogDetailItem {
+            item_type: String::from("album"),
+            id: String::from("fake-comp-01"),
+            title: String::from("Essenciais: Íris Cobalto"),
+            subtitle: Some(String::from("2025 · Coletânea")),
+            image_id: Some(String::from("alb/fake-03")),
+            quality: Some(String::from("LOSSLESS")),
+            duration_ms: None,
+            track_number: None,
+            volume_number: None,
+            release_date: Some(String::from("2025-12-01")),
+            item_count: Some(15),
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(fake_id.to_owned()),
+            album_id: None,
+        }],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let playlists = CatalogDetailSection {
+        id: String::from("playlists"),
+        kind: String::from("playlists"),
+        title: String::from("Playlists"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![CatalogDetailItem {
+            item_type: String::from("playlist"),
+            id: String::from("fake-pl-01"),
+            title: String::from("Íris Cobalto: Rádio"),
+            subtitle: Some(String::from("TIDAL")),
+            image_id: Some(String::from("pl/fake-01")),
+            quality: None,
+            duration_ms: None,
+            track_number: None,
+            volume_number: None,
+            release_date: None,
+            item_count: Some(50),
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(fake_id.to_owned()),
+            album_id: None,
+        }],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    let similar_artists = CatalogDetailSection {
+        id: String::from("similar_artists"),
+        kind: String::from("artists"),
+        title: String::from("Artistas semelhantes"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![
+            CatalogDetailItem {
+                item_type: String::from("artist"),
+                id: String::from("fake-art-02"),
+                title: String::from("Téo Vento"),
+                subtitle: Some(String::from("Artista")),
+                image_id: Some(String::from("art/fake-02")),
+                quality: None,
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: None,
+                item_count: Some(54000),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: None,
+                album_id: None,
+            },
+            CatalogDetailItem {
+                item_type: String::from("artist"),
+                id: String::from("fake-art-03"),
+                title: String::from("Clara Noroeste"),
+                subtitle: Some(String::from("Artista")),
+                image_id: Some(String::from("art/fake-03")),
+                quality: None,
+                duration_ms: None,
+                track_number: None,
+                volume_number: None,
+                release_date: None,
+                item_count: Some(89000),
+                explicit: Some(false),
+                available: Some(true),
+                artist_id: None,
+                album_id: None,
+            },
+        ],
+        next_cursor: None,
+        requires_session: false,
+    };
+
+    Ok(CatalogDetailPage {
+        item: Some(item),
+        sections: vec![
+            top_tracks,
+            albums,
+            singles,
+            compilations,
+            playlists,
+            similar_artists,
+        ],
+        audience: Some(String::from("guest")),
+        country: None,
+        locale: None,
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![80, 160, 320, 640, 1280],
+        }),
+    })
+}
+
 fn texto_presente(valor: Option<String>) -> Option<String> {
     valor
         .map(|texto| texto.trim().to_owned())
@@ -317,6 +979,8 @@ fn catalog_home_item(item: payloads::CatalogItem) -> CatalogHomeItem {
         subtitle: item.subtitle,
         image_id: item.image_id,
         quality: item.quality.map(|quality| quality.as_str().to_owned()),
+        artist_id: item.artist_id,
+        explicit: item.explicit,
     }
 }
 
@@ -512,6 +1176,11 @@ fn fake_home_item(
     image_id: &str,
     quality: Option<&str>,
 ) -> CatalogHomeItem {
+    let artist_id = if item_type == "album" {
+        Some(String::from("fake-art-01"))
+    } else {
+        None
+    };
     CatalogHomeItem {
         item_type: item_type.to_owned(),
         id: id.to_owned(),
@@ -519,6 +1188,8 @@ fn fake_home_item(
         subtitle: subtitle.map(str::to_owned),
         image_id: Some(image_id.to_owned()),
         quality: quality.map(str::to_owned),
+        artist_id,
+        explicit: Some(id.contains("01")),
     }
 }
 

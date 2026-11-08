@@ -20,31 +20,69 @@ describe('PlayerBar', () => {
     expect(css).not.toContain('sobreposta');
   });
 
-  it('mantém a barra compacta com o fundo e o fio do mock dockado', () => {
+  it('mantém a barra compacta transparente, só com o fio do mock dockado', () => {
     const barra = regra('.tocador');
 
-    expect(barra).toContain('background: color-mix(in oklab, var(--tl-color-surface) 76%');
+    expect(barra).not.toContain('background');
     expect(barra).toContain('border-block-start');
-    expect(barra).toContain('box-shadow: var(--tl-elevation-1)');
+    expect(barra).not.toContain('box-shadow');
     expect(barra).not.toContain('border-radius');
   });
 
-  it('faz da pill uma superfície translúcida, arredondada e elevada', () => {
+  it('mantém a pill na altura da barra, sem estourar o teto de 88', () => {
     const superficie = regra(pill);
 
-    expect(superficie).toContain('color-mix(in oklab, var(--tl-color-surface)');
-    expect(superficie).toContain('border-radius: var(--tl-radius-pill)');
-    expect(superficie).toContain('box-shadow: var(--tl-elevation-3)');
+    expect(superficie).toContain('min-block-size: var(--tl-size-player-bar)');
+    expect(superficie).toContain('padding-block: var(--tl-space-xs)');
+    expect(superficie).toContain('padding-inline: var(--tl-space-page)');
+    expect(superficie).toContain(
+      'border-radius: calc(var(--tl-radius-xl) + var(--tl-radius-lg))',
+    );
     expect(superficie).toContain('max-inline-size: var(--tl-size-content-max)');
     expect(superficie).toContain('inline-size: 100%');
+    expect(superficie).toContain('border');
+    expect(superficie).toContain('box-shadow: var(--tl-elevation-3)');
+    expect(superficie).not.toContain('transparent');
+    expect(superficie).not.toContain('radius-pill');
+    expect(superficie).not.toContain('var(--tl-space-xl)');
   });
 
-  it('encolhe a pill ociosa e só anima com movimento permitido', () => {
+  it('erro na pill tira a linha de progresso da conta de altura (pai→filho)', () => {
+    expect(css).toMatch(/\.tocador\[data-variante='completa'\]:has\(\.erro\)/);
+    expect(css).toContain('--progresso-exibivel: none');
+
+    const progresso = readFileSync(new URL('./Progresso.svelte', import.meta.url), 'utf8');
+    expect(progresso).toContain('display: var(--progresso-exibivel, block grid)');
+  });
+
+  it('fica sem material de fundo nos demais alvos: macOS ainda não testado', () => {
+    expect(css).not.toContain(".tocador[data-efeito='");
+  });
+
+  it('nenhum efeito de transparência: blur, tinte e canais alfa fora', () => {
+    expect(css).not.toContain('backdrop-filter');
+    expect(css).not.toContain('transparent');
+  });
+
+  it('passa o alvo do efeito por atributo para a próxima camada', () => {
+    expect(fonte).toContain("data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}");
+    expect(fonte).toContain("import { efeitos } from '../../lib/janela/efeitos.svelte';");
+  });
+
+  it('com efeitos desligados o tocador cai no outo, mesmo na plataforma com material', () => {
+    expect(fonte).toContain("data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}");
+    expect(fonte).not.toContain("data-efeito={plataforma.sistema}");
+  });
+
+  it('encolhe a pill ociosa para a largura de mini-player e só anima com movimento permitido', () => {
     const ociosa = regra(`${pill}[data-estado='idle']`);
 
-    expect(ociosa).toContain('calc(var(--tl-size-content-max)');
+    expect(ociosa).toContain(
+      'max-inline-size: calc(var(--tl-size-mobile-min-width) - var(--tl-space-sm))',
+    );
     expect(ociosa).toContain('min-block-size: var(--tl-size-mini-player)');
     expect(css).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(css).toContain('var(--tl-motion-base)');
   });
 
   it('encolhe só sem faixa, nunca com a faixa pausada', () => {
@@ -106,6 +144,11 @@ describe('PlayerBar', () => {
   it('mostra o selo com rótulo e tier que vieram do core', () => {
     expect(fonte).toContain('rotulo={tocador.qualidadeRotulo}');
     expect(fonte).toContain('tier={tocador.qualidadeTier}');
+  });
+
+  it('com efeitos desligados o tocador cai no outo, mesmo na plataforma com material', () => {
+    expect(fonte).toContain("data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}");
+    expect(fonte).not.toContain("data-efeito={plataforma.sistema}");
   });
 
   it('não declara tamanho literal no CSS do componente', () => {

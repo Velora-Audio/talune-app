@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { catalogHome } from '../lib/ipc/commands';
+  import { catalogAlbum, catalogArtist, catalogHome, queueSet, queueTrack } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import type { CatalogHomePage, FeedHome } from '../lib/ipc/types';
 
@@ -140,8 +140,9 @@
 <script lang="ts">
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
-  import Trilho, { type ItemTrilho } from '../components/comum/Trilho.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import Trilho, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
 
   const logada = $derived(sessaoAuth.logada);
@@ -160,6 +161,8 @@
     logada && pagina?.audience === 'user' ? (trilhos[0]?.items[0] ?? null) : null,
   );
 
+  const tocador = getTocador();
+
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
     return secao.items.map((item) => ({
       id: item.id,
@@ -168,15 +171,47 @@
       imagemId: item.imageId,
       tipo: item.type,
       qualidade: item.quality,
+      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      explicito: item.explicit,
     }));
   }
 
-  function abrirItem(itemId: string): void {
-    location.hash = `#/detail/${itemId}`;
+  function abrirItem(itemId: string, itemTipo?: string, albumId?: string | null): void {
+    if (itemTipo === 'track' && albumId) {
+      location.hash = destinoFaixaNoAlbum(albumId, itemId);
+      return;
+    }
+    const query = itemTipo ? `?tipo=${itemTipo}` : '';
+    location.hash = `#/detail/${itemId}${query}`;
   }
 
   function abrirSecao(): void {
     location.hash = '#/search';
+  }
+
+  async function tocarCartao(item: ItemTrilho): Promise<void> {
+    try {
+      if (item.tipo === 'track') {
+        await queueTrack(item.id);
+        await tocador.atualizar();
+        return;
+      }
+      const pagina =
+        item.tipo === 'artist' ? await catalogArtist(item.id) : await catalogAlbum(item.id);
+      const secaoFaixas = pagina.sections.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks');
+      const ids = (secaoFaixas?.items ?? [])
+        .filter((f) => f.type === 'track')
+        .map((f) => f.id)
+        .filter((id) => id.length > 0);
+      if (ids.length === 0) {
+        abrirItem(item.id, item.tipo, item.albumId ?? null);
+        return;
+      }
+      await queueSet(ids, 0);
+      await tocador.atualizar();
+    } catch {
+      abrirItem(item.id, item.tipo, item.albumId ?? null);
+    }
   }
 
   $effect(() => {
@@ -192,7 +227,11 @@
     images={imagens}
     tipo={item.tipo}
     qualidade={item.qualidade}
-    aoAbrir={() => abrirItem(item.id)}
+    artistaId={item.artistaId}
+    explicito={item.explicito}
+    aoAbrir={() => abrirItem(item.id, item.tipo, item.albumId ?? null)}
+    aoAbrirArtista={item.artistaId ? () => abrirItem(item.artistaId!, 'artist') : null}
+    aoTocar={() => void tocarCartao(item)}
   />
 {/snippet}
 
@@ -270,8 +309,8 @@
             subtitulo={destaque.subtitle}
             imagemId={destaque.imageId}
             images={imagens}
-            aoContinuar={() => abrirItem(destaque.id)}
-            aoVerDetalhe={() => abrirItem(destaque.id)}
+            aoContinuar={() => abrirItem(destaque.id, destaque.type)}
+            aoVerDetalhe={() => abrirItem(destaque.id, destaque.type)}
           />
         {/if}
 
@@ -282,6 +321,7 @@
             itens={itensDe(secao)}
             verTudo={secao.nextCursor ? abrirSecao : null}
             aoAbrirItem={abrirItem}
+            aoTocarItem={(item) => void tocarCartao(item)}
             cartao={cartao}
           />
         {/each}

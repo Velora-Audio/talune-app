@@ -1770,4 +1770,43 @@ npm run check     ok, 0 errors and 0 warnings
 npm run test      ok, 50 files, 487 tests
 npm run build     ok, dist/ gerado
 npm run lint:css  ok, sem aviso, 38 .svelte
+
+## Materiais nativos, pill resolvida e governança de CSS (2026-11-07)
+
+- **Materiais nativos consolidados:** o shell confirma o material
+  (`set_effects`: `MicaDark` no Windows, `LiquidGlassRegular` no macOS 26+)
+  em `MaterialAplicado` e entrega para a UI vía campo `material` do
+  `client_info` existente; a UI publica em `html[data-material]` no boot.
+  Abrem para o material só o fundo do documento e a barra de título;
+  **player (barra e pill) segue sólido** — o degrau de acrílico ficou
+  suspenso, com diagnóstico de engine em
+  `docs/audits/2026-11-07-auditoria-blur-do-player.md` (raio grande degrada;
+  a tinte gosta de 55%; sondas no lab).
+- **Preferência do usuário:** toggle `Efeitos de transparência` nas
+  Configurações (padrão ON no Windows/Apple, ON persiste em localStorage).
+  Desligado, todos os alvos voltam ao sólido da Develop; o navegador fica
+  no fallback preto.
+- **Pill do player redesenhada** (revisão deepseek + mock atualizado em
+  `labs/TAURI-SVELTE-LABS/UI-MOCKS/variante-merged/`): tocando = altura da
+  barra (88px), raio 28px via `calc`, respiro uniforme na capa quadrada;
+  ociosa = 64px por 352px; erro esconde a linha de progresso via
+  custom property (`--progresso-exibível`), filho consumindo pelo padrão
+  pai→filho do `talune-css`.
+- **Ícones no desenho swave:** `tauri icon` regenerou ico/
+  icns/PNG/mosaicos (Windows, macOS, Android, iOS); glifo da sidebar trocado;
+  a marca navega para a Home
+  e ganha glow no hover.
+- **Governança de CSS:** posse de fundos documentada (um fundo, um pintor,
+  `docs/audits/2026-11-07-mapa-posse-fundos-css.md`), contrato de CSS no
+  gate de teste (`scripts/css-contrato.mjs` + `css-contrato.test.ts`;
+  bans hex/rgb/hsl/`!important`/durações; bug do `\brem\b` corrigido) e
+  relatório da auditoria em
+  `docs/audits/2026-11-07-governanca-css-elementos.md`. A única exceção
+  sancionada (`40rem` de Settings) usa `token-pendente:` inline.
+
+```text
+npm run check    ok, 0 errors and 0 warnings
+npm run test     ok, 53 files, 514 tests
+npm run lint:css ok, sem aviso, 38 .svelte
+cargo (Gate Rust em src-tauri) ok, 58 passed, 1 ignored
 ```

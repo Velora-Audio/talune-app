@@ -92,8 +92,29 @@ describe('Sidebar', () => {
 
   it('fora do macOS o cabeçalho leva a marca e o toggle', () => {
     expect(fonte).toContain("plataforma.sistema !== 'macos'");
+    expect(fonte).not.toContain("plataforma.sistema !== 'macos' || barraLateral.recolhida");
     expect(fonte).toContain('class="marca"');
     expect(fonte).toContain('<Simbolo />');
+  });
+
+  it('fora do macOS recolhido a marca usa o mesmo padding dos itens', () => {
+    const inicio = css.indexOf(".trilho:not([data-so='macos'])[data-recolhida='true'] {");
+    const fim = css.indexOf(".trilho[data-so='macos'][data-recolhida='true'] {", inicio);
+    const recolhido = css.slice(inicio, fim);
+
+    expect(recolhido).toContain('padding-inline: var(--tl-space-sm)');
+    expect(recolhido).not.toContain('padding-inline: 0');
+    expect(recolhido).toContain('align-self: center');
+    expect(regra('.cabecalho')).not.toContain('align-self');
+  });
+
+  it('a marca leva para a sessão Música e marca que está lá quando é a rota atual', () => {
+    const inicio = fonte.indexOf('class="marca"');
+    const bloco = fonte.slice(inicio, fonte.indexOf('</a>', inicio));
+
+    expect(bloco).toContain('href="#/"');
+    expect(bloco).toContain("aria-current={rotaAtual('/')}");
+    expect(bloco).toContain('title={barraLateral.recolhida ? \'Música\'');
   });
 
   it('o toggle troca de glifo: seta para cada lado, sem giro', () => {

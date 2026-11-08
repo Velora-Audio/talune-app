@@ -75,6 +75,15 @@ describe('LinhaFaixa', () => {
     expect(body).toContain('4:12');
   });
 
+  it('mostra o selo de explícito quando a faixa é explícita', () => {
+    const { body } = render(LinhaFaixa, {
+      props: { id: 'faixa-1', titulo: 'Fio de Luz', explicito: true, aoTocar: () => {} },
+    });
+
+    expect(body).toContain('selo-explicito');
+    expect(body).toContain('aria-label="Conteúdo explícito"');
+  });
+
   it('omite artista e duração ausentes, sem elemento sobrando', () => {
     const { body } = render(LinhaFaixa, {
       props: { id: 'faixa-1', titulo: 'Fio de Luz', aoTocar: () => {} },

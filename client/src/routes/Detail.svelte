@@ -1,29 +1,553 @@
+<script module lang="ts">
+  import { catalogAlbum, catalogArtist, queueSet, queueTrack } from '../lib/ipc/commands';
+  import { formatarDuracaoTotal } from '../components/comum/CabecalhoAlbum.svelte';
+  import type {
+    CatalogDetailPage,
+    CatalogDetailSection,
+    CatalogDetailItem,
+    CatalogItemType,
+  } from '../lib/ipc/types';
+
+  export interface EstadoDetalhe {
+    carregando: boolean;
+    id: string | null;
+    tipo: string | null;
+    pagina: CatalogDetailPage | null;
+    erro: string | null;
+  }
+
+  export function descreverErroDetalhe(erro: unknown): string {
+    if (typeof erro === 'object' && erro !== null) {
+      const mensagem = (erro as { message?: unknown }).message;
+      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
+        return mensagem;
+      }
+    }
+    return 'Não foi possível carregar as informações do catálogo.';
+  }
+
+  export function coletarFaixas(secoes: CatalogDetailSection[]): CatalogDetailItem[] {
+    const secaoFaixas = secoes.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks');
+    if (secaoFaixas) {
+      return secaoFaixas.items.filter((item) => item.type === 'track');
+    }
+    return [];
+  }
+</script>
+
 <script lang="ts">
   import { router } from 'svelte-spa-router';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import CabecalhoAlbum from '../components/comum/CabecalhoAlbum.svelte';
+  import CabecalhoArtista from '../components/comum/CabecalhoArtista.svelte';
+  import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
+  import GradePaginada, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/GradePaginada.svelte';
+  import Vazio from '../components/comum/Vazio.svelte';
 
   let { params }: { params?: { id?: string } } = $props();
 
+  const tocador = getTocador();
+
+  let estado = $state<EstadoDetalhe>({
+    carregando: true,
+    id: null,
+    tipo: null,
+    pagina: null,
+    erro: null,
+  });
+
+  let expandirPopulares = $state(false);
+
+  const rotaId = $derived(params?.id?.trim() ?? '');
   const tipo = $derived(new URLSearchParams(router.querystring ?? '').get('tipo'));
+  const faixaId = $derived(new URLSearchParams(router.querystring ?? '').get('faixa'));
+  const rotaTipo = $derived(tipo);
+
+  const itemPrincipal = $derived(estado.pagina?.item ?? null);
+  const secoes = $derived(estado.pagina?.sections ?? []);
+  const imagens = $derived(estado.pagina?.images ?? null);
+
+  const ehArtista = $derived(
+    itemPrincipal?.type === 'artist' ||
+    rotaTipo === 'artist' ||
+    secoes.some((s) => s.kind === 'top_tracks'),
+  );
+
+  const ehPlaylist = $derived(
+    itemPrincipal?.type === 'playlist' ||
+    rotaTipo === 'playlist' ||
+    rotaTipo === 'radio' ||
+    rotaTipo === 'discovery',
+  );
+
+  const secaoFaixas = $derived(
+    secoes.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks') ?? null,
+  );
+
+  const faixas = $derived(secaoFaixas?.items ?? []);
+  const faixasExibidas = $derived(
+    ehArtista && !expandirPopulares && !faixaId ? faixas.slice(0, 5) : faixas,
+  );
+
+  const secoesExtras = $derived(
+    secoes.filter((s) => s.id !== secaoFaixas?.id && s.items.length > 0),
+  );
+
+  async function carregar(): Promise<void> {
+    if (!rotaId) {
+      estado.carregando = false;
+      estado.pagina = null;
+      estado.erro = 'Identificador não fornecido.';
+      return;
+    }
+
+    estado.carregando = true;
+    estado.erro = null;
+    estado.id = rotaId;
+    estado.tipo = rotaTipo;
+
+    try {
+      let resultado: CatalogDetailPage;
+      const ehTipoArtista = rotaTipo === 'artist' || rotaId.startsWith('art') || rotaId.includes('art-');
+      const ehTipoAlbum = rotaTipo === 'album' || rotaId.startsWith('alb') || rotaId.includes('alb-');
+
+      if (ehTipoArtista) {
+        resultado = await catalogArtist(rotaId);
+      } else if (ehTipoAlbum) {
+        resultado = await catalogAlbum(rotaId);
+      } else {
+        try {
+          resultado = await catalogAlbum(rotaId);
+        } catch {
+          resultado = await catalogArtist(rotaId);
+        }
+      }
+
+      if (estado.id === rotaId) {
+        estado.pagina = resultado;
+        estado.carregando = false;
+      }
+    } catch (erro) {
+      if (estado.id === rotaId) {
+        estado.pagina = null;
+        estado.erro = descreverErroDetalhe(erro);
+        estado.carregando = false;
+      }
+    }
+  }
+
+  async function tocarCartao(item: ItemTrilho): Promise<void> {
+    try {
+      if (item.tipo === 'track') {
+        await queueTrack(item.id);
+        await tocador.atualizar();
+        return;
+      }
+      const pagina =
+        item.tipo === 'artist' ? await catalogArtist(item.id) : await catalogAlbum(item.id);
+      const secaoFaixas = pagina.sections.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks');
+      const ids = (secaoFaixas?.items ?? [])
+        .filter((f) => f.type === 'track')
+        .map((f) => f.id)
+        .filter((id) => id.length > 0);
+      if (ids.length === 0) {
+        abrirItem(item.id, item.tipo, item.albumId ?? null);
+        return;
+      }
+      await queueSet(ids, 0);
+      await tocador.atualizar();
+    } catch {
+      abrirItem(item.id, item.tipo, item.albumId ?? null);
+    }
+  }
+
+  async function reproduzirFaixas(lista: CatalogDetailItem[], indiceInicial = 0): Promise<void> {
+    const ids = lista.map((f) => f.id).filter((id) => id.length > 0);
+    if (ids.length === 0) return;
+
+    try {
+      await queueSet(ids, Math.max(0, indiceInicial));
+      await tocador.atualizar();
+    } catch {
+      void tocador.atualizar();
+    }
+  }
+
+  async function embaralharFaixas(lista: CatalogDetailItem[]): Promise<void> {
+    const ids = [...lista.map((f) => f.id).filter((id) => id.length > 0)];
+    if (ids.length === 0) return;
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const temp = ids[i]!;
+      ids[i] = ids[j]!;
+      ids[j] = temp;
+    }
+    try {
+      await queueSet(ids, 0);
+      await tocador.atualizar();
+    } catch {
+      void tocador.atualizar();
+    }
+  }
+
+  function itensDe(secao: CatalogDetailSection): ItemTrilho[] {
+    return secao.items.map((item) => ({
+      id: item.id,
+      titulo: item.title,
+      subtitulo: item.subtitle,
+      imagemId: item.imageId,
+      tipo: item.type as CatalogItemType,
+      qualidade: item.quality,
+      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      albumId: item.albumId,
+      explicito: item.explicit,
+    }));
+  }
+
+  function abrirItem(itemId: string, itemTipo?: string, albumId?: string | null): void {
+    if (itemTipo === 'track' && albumId) {
+      location.hash = destinoFaixaNoAlbum(albumId, itemId);
+      return;
+    }
+    const query = itemTipo ? `?tipo=${itemTipo}` : '';
+    location.hash = `#/detail/${itemId}${query}`;
+  }
+
+  async function compartilhar(): Promise<void> {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(location.href).catch(() => {});
+    }
+  }
+
+  $effect(() => {
+    if (rotaId) {
+      void carregar();
+    }
+  });
 </script>
 
 <section class="rota" aria-labelledby="detail-title">
-  <h1 id="detail-title" data-focus-key="route-detail" tabindex="-1">Detalhe</h1>
-  <p class="nota-rota">Rota do shell. Nenhuma entidade foi carregada.</p>
-  {#if params?.id}
-    <p class="nota-rota">Identificador recebido: {params.id}</p>
-  {/if}
-  {#if tipo}
-    <p class="nota-rota">Tipo recebido: {tipo}</p>
+  <span id="detail-title" class="tl-visualmente-oculto">
+    Detalhe {#if tipo}Tipo recebido: {tipo}{/if}
+  </span>
+  {#if estado.carregando}
+    <div class="esqueleto">
+      <p class="tl-visualmente-oculto" role="status">Carregando detalhes</p>
+      <div class="esqueleto-cabecalho" aria-hidden="true">
+        <span class="esqueleto-capa"></span>
+        <div class="esqueleto-linhas">
+          <span class="esqueleto-texto-curto"></span>
+          <span class="esqueleto-titulo"></span>
+          <span class="esqueleto-texto-medio"></span>
+        </div>
+      </div>
+      <div class="esqueleto-faixas" aria-hidden="true">
+        {#each [0, 1, 2, 3] as n (n)}
+          <span class="esqueleto-linha"></span>
+        {/each}
+      </div>
+    </div>
+  {:else if estado.erro}
+    <div role="alert">
+      <Vazio
+        tom="erro"
+        titulo="Não foi possível carregar a página"
+        corpo={estado.erro}
+        acaoRotulo="Tentar de novo"
+        aoAcao={() => void carregar()}
+      />
+    </div>
+  {:else if !itemPrincipal && secoes.length === 0}
+    <Vazio
+      titulo="Item não encontrado"
+      corpo="O conteúdo solicitado não foi encontrado no catálogo."
+      acaoRotulo="Voltar para a Home"
+      aoAcao={() => {
+        location.hash = '#/';
+      }}
+    />
+  {:else}
+    <div class="conteudo">
+      {#if ehArtista}
+        <CabecalhoArtista
+          nome={itemPrincipal?.title ?? 'Artista'}
+          imagemId={itemPrincipal?.imageId}
+          images={imagens}
+          seguidores={itemPrincipal?.itemCount}
+          aoReproduzir={() => reproduzirFaixas(faixas)}
+          aoEmbaralhar={() => embaralharFaixas(faixas)}
+          aoCompartilhar={compartilhar}
+        />
+      {:else}
+        <CabecalhoAlbum
+          titulo={itemPrincipal?.title ?? (ehPlaylist ? 'Playlist' : 'Álbum')}
+          artista={itemPrincipal?.subtitle ?? 'Vários Artistas'}
+          artistaId={itemPrincipal?.artistId}
+          imagemId={itemPrincipal?.imageId}
+          images={imagens}
+          releaseDate={itemPrincipal?.releaseDate}
+          itemCount={itemPrincipal?.itemCount ?? faixas.length}
+          durationMs={itemPrincipal?.durationMs}
+          quality={itemPrincipal?.quality}
+          aoReproduzir={() => reproduzirFaixas(faixas)}
+          aoEmbaralhar={() => embaralharFaixas(faixas)}
+        />
+      {/if}
+
+      {#if secaoFaixas && faixas.length > 0}
+        <section class="secao-faixas" aria-label={secaoFaixas.title}>
+          <div class="faixas-topo">
+            <h2 class="subtitulo-secao">{ehArtista ? 'Músicas mais populares' : secaoFaixas.title}</h2>
+            {#if ehArtista && faixas.length > 5}
+              <button
+                type="button"
+                class="botao-ver-todas"
+                onclick={() => {
+                  expandirPopulares = !expandirPopulares;
+                }}
+              >
+                {expandirPopulares ? 'Ver menos' : 'Ver todos'}
+              </button>
+            {/if}
+          </div>
+
+          <div class="grade-cabecalho" aria-hidden="true">
+            <span class="col-num">#</span>
+            <span class="col-titulo">Título</span>
+            <span class="col-duracao">Duração</span>
+          </div>
+
+          <div class="lista-faixas">
+            {#each faixasExibidas as faixa, indice (faixa.id)}
+              <LinhaFaixa
+                id={faixa.id}
+                titulo={faixa.title}
+                numero={faixa.trackNumber ?? indice + 1}
+                artista={ehArtista || ehPlaylist ? faixa.subtitle : null}
+                album={ehArtista ? faixa.subtitle : null}
+                imagemId={ehArtista || ehPlaylist ? faixa.imageId : null}
+                images={imagens}
+                duracaoMs={faixa.durationMs}
+                qualidade={faixa.quality}
+                mostrarQualidade={ehPlaylist}
+                explicito={faixa.explicit}
+                tocando={tocador.faixaId === faixa.id && tocador.tocando}
+                destacada={faixa.id === faixaId}
+                aoTocar={() => reproduzirFaixas(faixas, indice)}
+              />
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if !ehArtista && itemPrincipal}
+        <div class="rodape-album">
+          {#if itemPrincipal.releaseDate}
+            <p class="data-lancamento">Lançado em {itemPrincipal.releaseDate}</p>
+          {/if}
+          {#if itemPrincipal.itemCount || faixas.length}
+            <p class="resumo-faixas">
+              {itemPrincipal.itemCount ?? faixas.length} faixas
+              {#if itemPrincipal.durationMs}
+                · {formatarDuracaoTotal(itemPrincipal.durationMs)}
+              {/if}
+            </p>
+          {/if}
+          <p class="copyright">© {itemPrincipal.releaseDate?.slice(0, 4) ?? new Date().getFullYear()} {itemPrincipal.subtitle ?? 'Talune'}</p>
+        </div>
+      {/if}
+
+      {#if secoesExtras.length > 0}
+        <div class="secoes-adicionais">
+          {#each secoesExtras as secao (secao.id)}
+            <GradePaginada
+              titulo={secao.title}
+              subtitulo={secao.subtitle}
+              itens={itensDe(secao)}
+              images={imagens}
+              aoAbrirItem={(id, itemTipo, albumId) => abrirItem(id, itemTipo, albumId)}
+              aoTocarItem={(item) => void tocarCartao(item)}
+            />
+          {/each}
+        </div>
+      {/if}
+    </div>
   {/if}
 </section>
 
 <style>
   .rota {
     display: block grid;
-    gap: var(--tl-space-lg);
+    gap: var(--tl-space-xl);
+    min-inline-size: 0;
+    max-inline-size: var(--tl-size-content-max);
+    margin-inline: auto;
   }
 
-  .nota-rota {
+  .conteudo {
+    display: block grid;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+  }
+
+  .secao-faixas {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .faixas-topo {
+    display: block flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-md);
+  }
+
+  .subtitulo-secao {
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-size-subheading);
+    font-weight: var(--tl-type-weight-bold);
+  }
+
+  .botao-ver-todas {
+    padding-block: var(--tl-space-xxs);
+    padding-inline: var(--tl-space-sm);
+    border: var(--tl-size-hairline) solid transparent;
+    border-radius: var(--tl-radius-sm);
     color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    font-weight: var(--tl-type-weight-semibold);
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .grade-cabecalho {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-sm);
+    padding-inline: var(--tl-space-sm);
+    padding-block: var(--tl-space-xs);
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-badge-size);
+    font-weight: var(--tl-type-badge-weight);
+    letter-spacing: var(--tl-type-badge-tracking);
+    line-height: var(--tl-type-badge-line-height);
+    text-transform: var(--tl-type-badge-transform);
+  }
+
+  .col-num {
+    display: block grid;
+    place-items: center;
+    inline-size: calc(var(--tl-space-lg) + var(--tl-space-xs));
+    flex: none;
+  }
+
+  .col-titulo {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .col-duracao {
+    flex: none;
+    min-inline-size: calc(var(--tl-space-xl) + var(--tl-space-sm));
+    text-align: end;
+  }
+
+  .rodape-album {
+    display: block grid;
+    gap: var(--tl-space-xs);
+    padding-block-start: var(--tl-space-xl);
+    border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .copyright {
+    color: var(--tl-color-text-muted);
+  }
+
+  .lista-faixas {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .secoes-adicionais {
+    display: block grid;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+  }
+
+  .esqueleto {
+    display: block grid;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+  }
+
+  .esqueleto-cabecalho {
+    display: block grid;
+    grid-template-columns: auto 1fr;
+    align-items: end;
+    gap: var(--tl-space-xl);
+  }
+
+  .esqueleto-capa {
+    inline-size: clamp(calc(var(--tl-space-xxxl) * 4), 20vi, var(--tl-size-rail));
+    aspect-ratio: 1;
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .esqueleto-linhas {
+    display: block grid;
+    gap: var(--tl-space-sm);
+  }
+
+  .esqueleto-texto-curto {
+    inline-size: calc(var(--tl-space-xxxl) * 2 + var(--tl-space-md));
+    block-size: var(--tl-space-md);
+    border-radius: var(--tl-radius-sm);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .esqueleto-titulo {
+    inline-size: min(100%, calc(var(--tl-space-xxxl) * 8));
+    block-size: var(--tl-space-xl);
+    border-radius: var(--tl-radius-sm);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .esqueleto-texto-medio {
+    inline-size: min(100%, calc(var(--tl-space-xxxl) * 5 + var(--tl-space-lg)));
+    block-size: var(--tl-space-md);
+    border-radius: var(--tl-radius-sm);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .esqueleto-faixas {
+    display: block grid;
+    gap: var(--tl-space-xs);
+  }
+
+  .esqueleto-linha {
+    inline-size: 100%;
+    block-size: var(--tl-size-track-row);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  @media (inline-size < 40rem) { /* token-pendente: breakpoint móvel */
+    .esqueleto-cabecalho {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
   }
 </style>

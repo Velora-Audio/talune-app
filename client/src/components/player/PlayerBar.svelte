@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
+  import { efeitos } from '../../lib/janela/efeitos.svelte';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
   import BotaoIcone from './BotaoIcone.svelte';
   import Controles from './Controles.svelte';
@@ -25,6 +26,7 @@
   class="tocador"
   data-variante={variante}
   data-estado={estado}
+  data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}
   aria-busy={tocador.buffering}
   {@attach () => {
     const parar = plataforma.emTauri ? tocador.assinarEventos() : null;
@@ -134,17 +136,18 @@
     padding-block: var(--tl-space-sm);
     padding-inline: var(--tl-space-lg);
     border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
-    background: color-mix(in oklab, var(--tl-color-surface) 76%, var(--tl-color-background));
-    box-shadow: var(--tl-elevation-1);
   }
 
   .tocador[data-variante='completa'] {
+    background: color-mix(in oklab, var(--tl-color-surface) 88%, var(--tl-color-background));
     position: relative;
     inline-size: 100%;
     max-inline-size: var(--tl-size-content-max);
+    min-block-size: var(--tl-size-player-bar);
     border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-pill);
-    background: color-mix(in oklab, var(--tl-color-surface) 88%, var(--tl-color-background));
+    border-radius: calc(var(--tl-radius-xl) + var(--tl-radius-lg));
+    padding-block: var(--tl-space-xs);
+    padding-inline: var(--tl-space-page);
     box-shadow: var(--tl-elevation-3);
     pointer-events: auto;
   }
@@ -152,16 +155,15 @@
   @media (prefers-reduced-motion: no-preference) {
     .tocador[data-variante='completa'] {
       transition:
-        max-inline-size var(--tl-motion-slow) var(--tl-motion-easing-standard),
-        min-block-size var(--tl-motion-slow) var(--tl-motion-easing-standard);
+        max-inline-size var(--tl-motion-base) var(--tl-motion-easing-standard),
+        min-block-size var(--tl-motion-base) var(--tl-motion-easing-standard);
     }
   }
 
   .tocador[data-variante='completa'][data-estado='idle'] {
     grid-template-columns: minmax(0, 1fr);
-    max-inline-size: calc(var(--tl-size-content-max) / 4);
+    max-inline-size: calc(var(--tl-size-mobile-min-width) - var(--tl-space-sm));
     min-block-size: var(--tl-size-mini-player);
-    padding-block: var(--tl-space-xs);
   }
 
   .tocador[data-variante='completa'][data-estado='idle']:not(:has(.erro)) .centro,
@@ -202,5 +204,11 @@
     font-size: var(--tl-type-caption-size);
     text-align: center;
     text-wrap: pretty;
+  }
+
+  /* erro estoura o piso de altura da pill: a linha de progresso sai da conta
+     via custom property, direção pai→filho do talune-css */
+  .tocador[data-variante='completa']:has(.erro) {
+    --progresso-exibivel: none;
   }
 </style>

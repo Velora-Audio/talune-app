@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { authLogout, authStatus } from '../lib/ipc/commands';
+  import { efeitos } from '../lib/janela/efeitos.svelte';
+  import { plataforma } from '../lib/janela/plataforma.svelte';
   import {
     modoTocador,
     VARIANTES_TOCADOR,
@@ -43,6 +45,15 @@
   function persistirModo(): void {
     modoTocador.definir(modoTocador.variante);
   }
+
+  type SelecaoEfeitos = 'ligado' | 'desligado';
+
+  let selecaoEfeitos: SelecaoEfeitos = $state(efeitos.ligado ? 'ligado' : 'desligado');
+
+  function persistirEfeitos(): void {
+    efeitos.definir(selecaoEfeitos === 'ligado');
+    plataforma.aplicarMaterial();
+  }
 </script>
 
 <section class="rota" aria-labelledby="settings-title">
@@ -84,6 +95,26 @@
     </p>
   </div>
 
+  <div class="bloco">
+    <h2 class="titulo">Efeitos de transparência</h2>
+    <div class="campo">
+      <label class="rotulo" for="efeitos-transparencia">Material da janela e do player</label>
+      <select
+        id="efeitos-transparencia"
+        class="escolha"
+        bind:value={selecaoEfeitos}
+        onchange={persistirEfeitos}
+      >
+        <option value="ligado">Ligado</option>
+        <option value="desligado">Desligado</option>
+      </select>
+    </div>
+    <p class="texto">
+      Ligado aplica o material da plataforma: Mica no Windows e LiquidGlass no Apple. Desligado deixa
+      o fundo sólido, como no navegador.
+    </p>
+  </div>
+
   <p class="nota-rota">As demais configurações ainda não foram implementadas.</p>
 </section>
 
@@ -91,7 +122,7 @@
   .rota {
     display: block grid;
     gap: var(--tl-space-lg);
-    max-inline-size: 40rem;
+    max-inline-size: 40rem; /* token-pendente: largura vira token do design na fatia de settings */
   }
 
   .nota-rota {

@@ -24,7 +24,10 @@ const PRAZO_AUTORIZACAO_MAX: u64 = 3600;
 pub struct ClientInfo {
     pub version: &'static str,
     pub plataforma: &'static str,
+    pub material: Option<&'static str>,
 }
+
+pub struct MaterialAplicado(pub Mutex<Option<&'static str>>);
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -76,6 +79,8 @@ pub struct CatalogHomeItem {
     pub subtitle: Option<String>,
     pub image_id: Option<String>,
     pub quality: Option<String>,
+    pub artist_id: Option<String>,
+    pub explicit: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -102,6 +107,51 @@ pub struct CatalogImageTemplate {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogHomePage {
     pub sections: Vec<CatalogHomeSection>,
+    pub audience: Option<String>,
+    pub country: Option<String>,
+    pub locale: Option<String>,
+    pub images: Option<CatalogImageTemplate>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogDetailItem {
+    #[serde(rename = "type")]
+    pub item_type: String,
+    pub id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub image_id: Option<String>,
+    pub quality: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub track_number: Option<u32>,
+    pub volume_number: Option<u32>,
+    pub release_date: Option<String>,
+    pub item_count: Option<u32>,
+    pub explicit: Option<bool>,
+    pub available: Option<bool>,
+    pub artist_id: Option<String>,
+    pub album_id: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogDetailSection {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub layout: Option<String>,
+    pub items: Vec<CatalogDetailItem>,
+    pub next_cursor: Option<String>,
+    pub requires_session: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogDetailPage {
+    pub item: Option<CatalogDetailItem>,
+    pub sections: Vec<CatalogDetailSection>,
     pub audience: Option<String>,
     pub country: Option<String>,
     pub locale: Option<String>,
@@ -277,12 +327,18 @@ fn parse_track_id(raw: &str) -> Result<i64, EngineError> {
         .map_err(|_| EngineError::new("invalid_request", "track_id inválido", false))
 }
 
-#[tauri::command]
-pub fn client_info() -> ClientInfo {
+fn montar_info(plataforma: &'static str, material: Option<&'static str>) -> ClientInfo {
     ClientInfo {
         version: env!("CARGO_PKG_VERSION"),
-        plataforma: std::env::consts::OS,
+        plataforma,
+        material,
     }
+}
+
+#[tauri::command]
+pub fn client_info(material: State<MaterialAplicado>) -> ClientInfo {
+    let aplicado = material.0.lock().unwrap_or_else(|erro| erro.into_inner());
+    montar_info(std::env::consts::OS, *aplicado)
 }
 
 #[tauri::command]
@@ -581,6 +637,31 @@ pub async fn catalog_home(
     }
     let page = engine::request("catalog.home", params).await?;
     engine::catalog_home_of(&page)
+}
+
+#[tauri::command]
+pub async fn catalog_album(id: String) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::catalog_detail_params(id)?;
+    if engine::fake_enabled() {
+        return engine::fake_catalog_album(params.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+    }
+    let page = engine::request("catalog.album", params).await?;
+    engine::catalog_detail_of(&page)
+}
+
+#[tauri::command]
+pub async fn catalog_artist(
+    id: String,
+    limit: Option<u32>,
+) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::catalog_artist_params(id, limit)?;
+    if engine::fake_enabled() {
+        return engine::fake_catalog_artist(
+            params.get("id").and_then(|v| v.as_str()).unwrap_or(""),
+        );
+    }
+    let page = engine::request("catalog.artist", params).await?;
+    engine::catalog_detail_of(&page)
 }
 
 #[tauri::command]
@@ -926,11 +1007,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn client_info_reports_the_host_platform() {
-        let info = client_info();
+    fn montar_info_carrega_plataforma_e_material() {
+        let info = montar_info("windows", Some("mica"));
 
-        assert_eq!(info.plataforma, std::env::consts::OS);
+        assert_eq!(info.plataforma, "windows");
+        assert_eq!(info.material, Some("mica"));
         assert!(!info.version.is_empty());
+
+        let sem_material = montar_info(std::env::consts::OS, None);
+
+        assert_eq!(sem_material.plataforma, std::env::consts::OS);
+        assert_eq!(sem_material.material, None);
     }
 
     #[tokio::test]

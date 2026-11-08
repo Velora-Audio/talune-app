@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 const fonte = readFileSync(new URL('./BarraTitulo.svelte', import.meta.url), 'utf8');
 
 describe('BarraTitulo', () => {
-  it('mostra o nome escrito, sem a marca desenhada', () => {
-    expect(fonte).toContain('<span class="nome">Talune</span>');
+  it('mostra o nome escrito como link para o início, sem a marca desenhada', () => {
+    expect(fonte).toContain('class="nome"');
+    expect(fonte).toContain('Talune');
     expect(fonte).not.toContain('Simbolo');
   });
 
@@ -37,4 +38,11 @@ describe('BarraTitulo', () => {
     expect(arrasto).toContain('data-tauri-drag-region');
     expect(fonte).not.toMatch(/<(button)[^>]*data-tauri-drag-region/);
   });
+  it('acompanha o mica no Windows e volta ao sólido sem material', () => {
+    const base = readFileSync(new URL('../../styles/base.css', import.meta.url), 'utf8');
+
+    expect(base).toContain('html:not([data-material]) .barra');
+    expect(base).toContain('background-color: var(--tl-color-background)');
+  });
+
 });

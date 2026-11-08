@@ -43,7 +43,7 @@
 
 <style>
   .busca-tempo {
-    display: block grid;
+    display: var(--progresso-exibivel, block grid);
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--tl-space-sm);

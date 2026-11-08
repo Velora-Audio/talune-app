@@ -1,5 +1,37 @@
 /* Talune Design - tipografia CSS v3 - gerado por generators/gen_css.py */
 
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist/Geist-VariableFont_wght.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist/Geist-Italic-VariableFont_wght.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono/GeistMono-VariableFont_wght.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono/GeistMono-Italic-VariableFont_wght.ttf") format("truetype");
+}
+
 :root {
   --tl-font-body: "Geist", sans-serif;
   --tl-font-display: "Geist", sans-serif;

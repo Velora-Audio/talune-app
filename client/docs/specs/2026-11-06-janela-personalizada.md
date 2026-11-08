@@ -86,7 +86,7 @@ sem top-level await (alvo `safari13`/`chrome105`).
   `BarraTitulo` ocupa `grid-row: 1` / `grid-column: 1 / -1`; trilho e conteúdo
   na linha 2; o reprodutor na linha 3.
 - `BarraTitulo`: faixa de 32px (`--tl-size-player-action`), grade
-  `auto minmax(0, 1fr) auto` com hamburger de 32px + o texto "Talune";
+  `auto minmax(0, 1fr) auto` com botão de 46×32 como os de janela e o glifo médio desenhado + o texto "Talune";
   `div.arrasto` vazia com `data-tauri-drag-region` e `BotoesJanela`. A fonte é
   `'Segoe UI Variable Text', 'Segoe UI', system-ui` a 12px; os botões usam os
   glifos de `'Segoe Fluent Icons'` (fallback `'Segoe MDL2 Assets'`). 32px em

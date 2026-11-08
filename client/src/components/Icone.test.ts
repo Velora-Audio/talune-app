@@ -28,4 +28,9 @@ describe('Icone', () => {
   it('tem um tamanho medio de 18px para o hamburger da barra', () => {
     expect(fonte).toMatch(/\[data-tamanho='medio'\] \{\s*inline-size: calc\(var\(--tl-space-lg\) \+ var\(--tl-space-xxs\)\);\s*block-size: calc\(var\(--tl-space-lg\) \+ var\(--tl-space-xxs\)\)/);
   });
+
+  it('registra o glifo de explícito', () => {
+    expect(fonte).toContain("import SquareLetterE from '@lucide/svelte/icons/square-letter-e'");
+    expect(fonte).toContain('explicito: SquareLetterE');
+  });
 });

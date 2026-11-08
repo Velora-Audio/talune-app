@@ -28,4 +28,6 @@ pub const COMMANDS: &[&str] = &[
     "device_select",
     "queue_get",
     "queue_set",
+    "catalog_album",
+    "catalog_artist",
 ];

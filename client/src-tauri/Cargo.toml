@@ -30,6 +30,7 @@ tauri-plugin-window-state = "2"
 talune-engine-pipe = { path = "../../talune-core/crates/talune-engine-pipe" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", features = ["NSColor", "NSWindow"] }
 taluned-win = { path = "../engine" }
 
 [dev-dependencies]

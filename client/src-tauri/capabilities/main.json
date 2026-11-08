@@ -34,6 +34,8 @@
     "allow-devices-list",
     "allow-device-select",
     "allow-queue-get",
-    "allow-queue-set"
+    "allow-queue-set",
+    "allow-catalog-album",
+    "allow-catalog-artist"
   ]
 }

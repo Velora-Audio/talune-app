@@ -21,7 +21,7 @@ function regra(seletor: string): string {
 }
 
 async function emJanela(sistema: string): Promise<void> {
-  vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: sistema });
+  vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: sistema, material: null });
   await plataforma.carregar();
 }
 
@@ -64,9 +64,10 @@ describe('app', () => {
     expect(regra('.reprodutor')).toContain('inset-block-end: 0');
   });
 
-  it('reprodutor ocupa a largura inteira abaixo do trilho, como o mock', () => {
+  it('reprodutor ocupa a largura inteira sobre o fim do conteúdo, sem sair do rodapé', () => {
     expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
-    expect(regra('.reprodutor')).toContain('grid-row: 2');
+    expect(regra('.reprodutor')).toContain('grid-row: 1');
+    expect(regra('.reprodutor')).toContain('align-self: end');
     expect(regra('.coluna-trilho')).toContain('grid-row: 1');
     expect(regra('.conteudo')).toContain('grid-row: 1');
   });
@@ -87,11 +88,14 @@ describe('app', () => {
   });
 
   it('só pinta o fundo do reprodutor na barra compacta', () => {
-    expect(regra(".reprodutor[data-variante='compacta']")).toContain(
-      'background-color: var(--tl-color-surface)',
-    );
+    const base = readFileSync(new URL('./styles/base.css', import.meta.url), 'utf8');
+    const inicio = base.indexOf(".reprodutor[data-variante='compacta'] {");
+    const fim = base.indexOf('}', inicio);
+    const regraBase = base.slice(inicio, fim + 1);
+
+    expect(regraBase).toContain('background-color: var(--tl-color-surface)');
+    expect(css).not.toContain('.reprodutor[data-variante=\'compacta\']');
     expect(regra('.reprodutor')).not.toContain('background');
-    expect((css.match(/var\(--tl-color-surface\)/g) ?? []).length).toBe(1);
   });
 
   it('deixa o main em largura total, com a barra de rolagem na borda', () => {
@@ -224,17 +228,33 @@ describe('app', () => {
     );
   });
 
+  it('a barra compacta reserva o mesmo espaço, pois agora também sobrepõe', () => {
+    const principal = regra(".casca[data-variante='compacta'] main");
+
+    expect(principal).toContain(
+      'padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl))',
+    );
+  });
+
+  it('trilho reserva embaixo a altura medida do reprodutor, com o token de fallback', () => {
+    expect(fonte).toContain('{@attach observarAlturaReprodutor}');
+    expect(regra(".casca[data-variante='compacta'] .coluna-trilho")).toContain(
+      'padding-block-end: var(--reprodutor-altura, var(--tl-size-player-bar))',
+    );
+  });
+
+  it('na pill o trilho vai até o inferior, sem reserva', () => {
+    expect(css).not.toContain(".casca[data-variante='completa'] .coluna-trilho");
+  });
+
   it('a casca anuncia a variante do reprodutor', () => {
     expect(fonte).toContain('data-variante={variante}');
     expect(render(App).body).toMatch(/class="casca[^"]*"[^>]*data-variante="compacta"/);
   });
 
-  it('a barra compacta segue ocupando o rodapé inteiro, sob o trilho', () => {
+  it('a barra compacta segue ocupando o rodapé inteiro, sobre o fim do conteúdo', () => {
     expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
-    expect(regra('.reprodutor')).toContain('grid-row: 2');
-    expect(regra(".reprodutor[data-variante='compacta']")).toContain(
-      'background-color: var(--tl-color-surface)',
-    );
+    expect(regra('.reprodutor')).toContain('grid-row: 1');
+    expect(regra('.reprodutor')).toContain('align-self: end');
   });
-
 });

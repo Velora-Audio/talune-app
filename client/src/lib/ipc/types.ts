@@ -1,6 +1,7 @@
 export interface ClientInfo {
   version: string;
   plataforma: string;
+  material: string | null;
 }
 
 export interface AuthStatus {
@@ -58,6 +59,8 @@ export interface CatalogHomeItem {
   subtitle: string | null;
   imageId: string | null;
   quality: string | null;
+  artistId?: string | null;
+  explicit?: boolean | null;
 }
 
 export interface CatalogHomeSection {
@@ -73,6 +76,44 @@ export interface CatalogHomeSection {
 
 export interface CatalogHomePage {
   sections: CatalogHomeSection[];
+  audience: string | null;
+  country: string | null;
+  locale: string | null;
+  images: CatalogImageTemplate | null;
+}
+
+export interface CatalogDetailItem {
+  type: CatalogItemType;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageId: string | null;
+  quality: string | null;
+  durationMs: number | null;
+  trackNumber: number | null;
+  volumeNumber: number | null;
+  releaseDate: string | null;
+  itemCount: number | null;
+  explicit: boolean | null;
+  available: boolean | null;
+  artistId: string | null;
+  albumId: string | null;
+}
+
+export interface CatalogDetailSection {
+  id: string;
+  kind: string;
+  title: string;
+  subtitle: string | null;
+  layout: string | null;
+  items: CatalogDetailItem[];
+  nextCursor: string | null;
+  requiresSession: boolean;
+}
+
+export interface CatalogDetailPage {
+  item: CatalogDetailItem | null;
+  sections: CatalogDetailSection[];
   audience: string | null;
   country: string | null;
   locale: string | null;

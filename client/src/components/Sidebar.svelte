@@ -153,7 +153,13 @@
 <aside class="trilho" data-recolhida={barraLateral.recolhida} data-so={plataforma.sistema}>
   <div class="cabecalho">
     {#if plataforma.sistema !== 'macos'}
-      <a class="marca" href="#/" aria-label="Talune, início">
+      <a
+        class="marca"
+        href="#/"
+        aria-label="Talune, início"
+        title={barraLateral.recolhida ? 'Música' : undefined}
+        aria-current={rotaAtual('/')}
+      >
         <Simbolo />
       </a>
     {/if}
@@ -266,12 +272,19 @@
   .marca {
     display: block flex;
     align-items: center;
+    justify-content: center;
     padding-inline: var(--tl-space-sm);
     color: var(--tl-color-text-primary);
-    transition: color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    transition:
+      color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+      filter var(--tl-motion-fast) var(--tl-motion-easing-standard);
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
       color: var(--tl-color-focus);
+      filter:
+        drop-shadow(0 0 var(--tl-space-sm) color-mix(in oklab, var(--tl-color-focus) 36%, transparent))
+        drop-shadow(0 0 var(--tl-space-xl) color-mix(in oklab, var(--tl-color-focus) 14%, transparent));
     }
   }
 
@@ -439,7 +452,6 @@
   .rodape {
     margin-block-start: auto;
     padding-block-start: var(--tl-space-sm);
-    border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
   }
 
   .trilho[data-recolhida='true'] {
@@ -462,11 +474,16 @@
     .cabecalho {
       display: block grid;
       place-items: center;
+      align-self: center;
     }
 
     .marca,
     .recolher {
       grid-area: 1 / 1;
+    }
+
+    .marca {
+      padding-inline: var(--tl-space-sm);
     }
 
     .recolher {

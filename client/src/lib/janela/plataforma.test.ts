@@ -37,13 +37,32 @@ describe('plataforma', () => {
   });
 
   it('só se diz dentro do Tauri quando o IPC responde', async () => {
-    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows' });
+    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows', material: null });
     const alvo = new Plataforma();
 
     await alvo.carregar();
 
     expect(alvo.sistema).toBe('windows');
     expect(alvo.emTauri).toBe(true);
+  });
+
+  it('guarda o material nativo que o shell confirma', async () => {
+    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows', material: 'mica' });
+    const alvo = new Plataforma();
+
+    await alvo.carregar();
+
+    expect(alvo.material).toBe('mica');
+    expect(alvo.emTauri).toBe(true);
+  });
+
+  it('sem material confirmado fica nulo', async () => {
+    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'macos', material: null });
+    const alvo = new Plataforma();
+
+    await alvo.carregar();
+
+    expect(alvo.material).toBeNull();
   });
 
   it('no navegador fica em outro e fora do Tauri', async () => {

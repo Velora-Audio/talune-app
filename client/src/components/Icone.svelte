@@ -3,6 +3,7 @@
   import ArrowRightFromLine from '@lucide/svelte/icons/arrow-right-from-line';
   import Bell from '@lucide/svelte/icons/bell';
   import Captions from '@lucide/svelte/icons/captions';
+  import Check from '@lucide/svelte/icons/check';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import CircleUser from '@lucide/svelte/icons/circle-user';
@@ -20,6 +21,7 @@
   import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
+  import Plus from '@lucide/svelte/icons/plus';
   import Repeat from '@lucide/svelte/icons/repeat';
   import Search from '@lucide/svelte/icons/search';
   import Settings from '@lucide/svelte/icons/settings';
@@ -28,6 +30,7 @@
   import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
   import SkipForward from '@lucide/svelte/icons/skip-forward';
   import Square from '@lucide/svelte/icons/square';
+  import SquareLetterE from '@lucide/svelte/icons/square-letter-e';
   import Volume1 from '@lucide/svelte/icons/volume-1';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import VolumeX from '@lucide/svelte/icons/volume-x';
@@ -64,11 +67,15 @@
     | 'minimizar'
     | 'maximizar'
     | 'restaurar'
-    | 'fechar';
+    | 'fechar'
+    | 'adicionar'
+    | 'confirmado'
+    | 'explicito';
 
   interface Propriedades {
     nome: NomeGlifo;
     tamanho?: 'padrao' | 'medio' | 'pequeno';
+    preenchido?: boolean;
   }
 
   const glifos: Record<NomeGlifo, Component> = {
@@ -106,23 +113,26 @@
     maximizar: Square,
     restaurar: Copy,
     fechar: X,
+    adicionar: Plus,
+    confirmado: Check,
+    explicito: SquareLetterE,
   };
 
-  let { nome, tamanho = 'padrao' }: Propriedades = $props();
+  let { nome, tamanho = 'padrao', preenchido = false }: Propriedades = $props();
 
   const Glifo = $derived(glifos[nome]);
 </script>
 
-<span class="icone" data-tamanho={tamanho} aria-hidden="true">
-  <Glifo size="100%" strokeWidth={1.7} />
+<span class="icone" data-tamanho={tamanho} data-preenchido={preenchido ? '' : undefined} aria-hidden="true">
+  <Glifo size="100%" strokeWidth={1.5} fill={preenchido ? 'currentColor' : 'none'} />
 </span>
 
 <style>
   .icone {
     display: block flex;
     flex: none;
-    inline-size: calc(var(--tl-space-lg) + var(--tl-space-xs));
-    block-size: calc(var(--tl-space-lg) + var(--tl-space-xs));
+    inline-size: var(--tl-space-lg);
+    block-size: var(--tl-space-lg);
 
     &[data-tamanho='medio'] {
       inline-size: calc(var(--tl-space-lg) + var(--tl-space-xxs));

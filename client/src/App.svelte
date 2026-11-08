@@ -28,6 +28,7 @@
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
   import { plataforma } from './lib/janela/plataforma.svelte';
+  import { observarAlturaReprodutor } from './lib/janela/reprodutorAltura';
   import { EVENTO_IR_PARA, pedirNavegacao } from './lib/janela/navegacao';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
   import { routes } from './lib/router/routes';
@@ -132,7 +133,12 @@
       <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
     </main>
   </div>
-  <section class="reprodutor" data-variante={variante} aria-label="Reprodutor">
+  <section
+    class="reprodutor"
+    data-variante={variante}
+    aria-label="Reprodutor"
+    {@attach observarAlturaReprodutor}
+  >
     {#if flutuante}
       <PlayerFlutuante />
     {:else}
@@ -180,6 +186,10 @@
     overflow: hidden;
   }
 
+  .casca[data-variante='compacta'] .coluna-trilho {
+    padding-block-end: var(--reprodutor-altura, var(--tl-size-player-bar));
+  }
+
   .conteudo {
     grid-column: 2;
     grid-row: 1;
@@ -204,12 +214,9 @@
     inset-block-end: 0;
     z-index: var(--tl-z-sticky);
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 1;
+    align-self: end;
     min-inline-size: 0;
-  }
-
-  .reprodutor[data-variante='compacta'] {
-    background-color: var(--tl-color-surface);
   }
 
   .reprodutor[data-variante='completa'] {
@@ -226,13 +233,18 @@
     padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
   }
 
+  .casca[data-variante='compacta'] main {
+    padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
+  }
+
   .casca[data-janela='custom'] .coluna-trilho,
   .casca[data-janela='custom'] .conteudo {
     grid-row: 2;
   }
 
   .casca[data-janela='custom'] .reprodutor {
-    grid-row: 3;
+    grid-row: 2;
+    align-self: end;
   }
 
   .casca[data-janela='custom'][data-variante='completa'] .reprodutor {

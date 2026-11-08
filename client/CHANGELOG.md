@@ -7,6 +7,23 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Changed
 
+- Materiais nativos da janela consolidados: o shell confirma o material (`Effect::MicaDark` no Windows, `LiquidGlassRegular` no macOS 26+) e o entrega via campo `material` em `client_info`; a UI publica em `html[data-material]` no boot, sem `eval` e sem corrida. O fundo do documento e a barra de título abraçam o material; **player (barra e pill) segue sólido** — o degrau de acrílico ficou suspenso com diagnóstico de engine em `docs/audits/2026-11-07-auditoria-blur-do-player.md`.
+
+- Efeitos de transparência viram preferência do usuário (toggle nas Configurações, padrão ON no Windows/Apple): desligado, a app volta ao sólido da Develop em todos os alvos; ligado, cada SO mostra o material nativo. Store própria em `src/lib/janela/efeitos.svelte.ts`.
+
+- Ícones do produto no desenho swave: `tauri icon` regenerou ico/icns/PNG/mosaicos (Windows/macOS/Android/iOS) de `talune-app-icon-swave.svg`, e o glifo da sidebar trocou para o `icon-swave.svg`. A marca da sidebar navega para a Home e ganha glow no hover.
+
+- Pill do player redesenhada (revisão deepseek + mock atualizado): tocando = altura da barra (88px, raio 28px via `calc`), capa quadrada de 52px com respiro quase uniforme; ociosa = mini de 64px por 352px; erro tira o progresso da conta via custom property (`--progresso-exibivel`). Transparência zero (superfície opaca).
+
+- Teto da coluna de conteúdo igual ao TIDAL/TidalFast: `--tl-size-content-max` passa de `90rem` para `93.75rem` (1500px) e `--tl-size-queue-panel` de `22.5rem` para `21.875rem` (350px), via `npm run sync:tokens` (spec `docs/specs/2026-11-07-main-content-max.md`). A subtração da fila chega com a fatia da fila.
+
+- Trilho reserva a altura medida do reprodutor (`ResizeObserver` em `src/lib/janela/reprodutorAltura.ts` escreve `--reprodutor-altura` na casca; fallback no token): o rodapé do trilho não fica sob o player nem quando ele estica. A regra vale só na variante barra (`data-variante='compacta'`); na pill o trilho vai até o inferior.
+
+- Hambúrguer da barra de título do Windows na métrica dos botões de janela (46×32, sem raio), com o glifo médio desenhado no lugar atual (novo `tamanho="medio"` no `Icone`), a marca sem padding à esquerda e a fonte do sistema.
+
+- Contrato de CSS de componente no gate de teste: `scripts/css-contrato.mjs` é a fonte única de proibições (hex/rgb/hsl/oklch autorais, `!important`, durações fora de token, px/em/rem fora de `clamp`) e o `css-contrato.test.ts` varre todo `.svelte` no `npm run test`; stylelint ganha `declaration-no-important`, `block-no-empty` e `shorthand-property-no-redundant-values`. Corrige bug do `rem` antigo, que deixava passar tamanhos colados no dígito (`40rem`).
+
+
 - Fora do app (navegador em `localhost:1420`), o `PlayerBar` deixa de assinar eventos e consultar o motor: o pill não mostra mais o `TypeError` de `invoke` e fica no estado ocioso compacto. Dentro do app, uma falha real do motor continua aparecendo.
 
 - Pill flutuante do reprodutor: deixa de ter linha própria na grade e passa a flutuar sobre o conteúdo (`grid-column: 2`, `align-self: end`). O trilho e a área de conteúdo vão até o rodapé, sem o buraco escuro sob o trilho, e o `main` reserva espaço no fim para a pill não cobrir a última linha. A barra compacta segue no rodapé inteiro.
@@ -23,6 +40,19 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - A `BarraNav` e o `main` rolam na mesma região (`.conteudo`): a barra fica grudada no topo, sem fundo preto, e o conteúdo passa por trás dos botões, como no Tidal.
 
 ### Added
+
+- Páginas de álbum e artista (`#/detail/<id>?tipo=album|artist`, com `&faixa=<id>` para destacar a faixa vinda de cartão): `Detail.svelte` carrega `catalog_album` / `catalog_artist` com esqueleto, erro e vazio; `CabecalhoAlbum` (capa, título, artista clicável, ano, faixas, duração, selo MAX) e `CabecalhoArtista` (herói, seguidores, reproduzir/aleatório); faixas em `LinhaFaixa` (capa, número que vira play no hover, E explícito branco sem fill, duração, `+`/coração com filled de estado, qualidade só em playlists); seções extras em `GradePaginada`.
+- Trilhos com janela sempre cheia e passo 1 em 1 (`Trilho`, `GradePaginada`): 5 colunas no mínimo e 10 no máximo pelo viewport (1443px→5, 1910px+→10), até 50 itens, botões redondos que só desativam no fim e "Ver todos" com grade completa. Clique no artista abre a página dele; clique no título da faixa abre o álbum com ela destacada e rolada para o centro.
+- Selo de qualidade só para MAX (cor `hi_res`): o resto do catálogo é lossless implícito e não ganha selo, como no TIDAL.
+- Play no hover das capas do trilho, à esquerda: faixa via `queue_track`; álbum/artista resolvem as faixas (`catalog_album`/`catalog_artist`) e `queue_set`; sem faixa tocável, abre a página.
+- Cartão com título em botão próprio (só ele sublinha no hover/foco), selo MAX ao lado do nome do disco e `Icone` com `preenchido` (filled = estado executado) e `strokeWidth` 1.5.
+
+`docs/specs/2026-11-07-atmosfera-player.md`): `PlayerBar` aplica `backdrop-filter: blur(var(--tl-size-player-blur))` nas duas variantes (compacta e pill flutuante, mesmo `.tocador`), com o fundo translúcido como fallback e sem literal novo. Inclui `-webkit-backdrop-filter` com o mesmo token, porque o WKWebView do macOS/iOS só entende o prefixo antes do Safari 18 e o pipeline não tem autoprefixer — sem ele, o Mac ficava no sólido. Com `prefers-reduced-transparency: reduce` o blur desliga e volta ao sólido. Token via `npm run sync:tokens`.
+
+- Materiais nativos da janela (só spec, sem código): `docs/specs/2026-11-07-materiais-nativos-janela.md` + ADR `docs/adr/0002-efeitos-nativos-de-janela.md` — `MicaDark` no Windows 11, `LiquidGlassRegular` no macOS 26+ (públicos, sem API privada), `transparent` na janela `main`, fallback sólido e aceite em hardware real. Implementação na mesma branch após aprovação.
+
+- Efeitos nativos ligados no shell (`transparent` na janela `main`, `MicaDark` no Windows e `LiquidGlassRegular` no macOS 26+ via `sw_vers`, com erro em log e fallback sólido). Sem comando, capability ou DTO novo.
+- Correção da revisão DeepSeek (S1+S2, mesma branch): player com alfa real (`transparent` no `color-mix`), raiz e wrapper da compacta sólidos só sem `data-material` (marcado pelo shell via `eval` após `set_effects` confirmado), e `MicaDark` (produto dark-only; validação com o sistema em dark).
 
 - Home com abas `For you`, `Editorial` e `Uploads` sobre `catalog_home`.
   `catalogHome({ feed? })` repassa o feed 1:1 e o DTO continua sem segredo. O

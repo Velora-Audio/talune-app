@@ -59,7 +59,15 @@
     >
       <Icone nome="menu" tamanho="medio" />
     </button>
-    <span class="nome">Talune</span>
+    <a
+      class="nome"
+      href="#/"
+      title="Música"
+      onclick={(e) => {
+        e.preventDefault();
+        pedirNavegacao('/');
+      }}
+    >Talune</a>
   </div>
   <div class="arrasto" data-tauri-drag-region></div>
   <BotoesJanela />
@@ -74,7 +82,6 @@
     align-items: center;
     block-size: var(--tl-size-player-action);
     min-inline-size: 0;
-    background-color: var(--tl-color-background);
     font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
     user-select: none;
   }
@@ -91,6 +98,18 @@
     padding-inline-end: var(--tl-space-sm);
     font-size: var(--tl-type-size-caption);
     font-weight: var(--tl-type-weight-regular);
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
   }
   .menu-botao {
     display: block flex;

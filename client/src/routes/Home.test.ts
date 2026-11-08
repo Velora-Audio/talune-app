@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/tocador/Tocador.svelte', () => ({
+  getTocador: () => ({
+    atualizar: () => Promise.resolve(),
+    faixaId: '',
+    tocando: false,
+  }),
+  setTocador: () => {},
+}));
 import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
 import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
 import Home, { ABAS_HOME, carregarHome, derivarRegiao, estadoHome, trocarAba } from './Home.svelte';
@@ -267,14 +276,25 @@ describe('abas da home', () => {
   });
 });
 
+describe('play no hover da capa', () => {
+  it('trilho e cartão chamam tocarCartao no hover', () => {
+    expect(fonte).toContain('tocarCartao');
+    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item)}');
+    expect(fonte).toContain('aoTocar={() => void tocarCartao(item)}');
+    expect(fonte).toContain('queueTrack(item.id)');
+    expect(fonte).toContain('queueSet(ids, 0)');
+  });
+});
+
 describe('selo do cartão', () => {
-  it('mostra o selo só quando o item traz o campo de qualidade', () => {
+  it('mostra o selo só para MAX; lossless comum não ganha selo', () => {
     estadoHome.pagina = pagina({
       sections: [
         secao({
           items: [
-            item({ id: 'com-selo', quality: 'LOSSLESS' }),
-            item({ id: 'sem-selo', quality: null }),
+            item({ id: 'com-selo', quality: 'HIRES_LOSSLESS' }),
+            item({ id: 'sem-selo', quality: 'LOSSLESS' }),
+            item({ id: 'sem-campo', quality: null }),
           ],
         }),
       ],
@@ -282,6 +302,7 @@ describe('selo do cartão', () => {
 
     const body = corpo();
 
+    expect(body).toContain('MAX');
     expect(body).toMatch(/class="selo[\s"]/);
     expect(body.match(/class="selo[\s"]/g)).toHaveLength(1);
   });

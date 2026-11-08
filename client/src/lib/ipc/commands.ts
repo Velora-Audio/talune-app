@@ -6,6 +6,7 @@ import type {
   AuthEmbutidoParams,
   AuthLoginParams,
   AuthStatus,
+  CatalogDetailPage,
   CatalogHomePage,
   CatalogHomeParams,
   CatalogResults,
@@ -72,6 +73,14 @@ export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage
     country: params?.country ?? null,
     locale: params?.locale ?? null,
   });
+}
+
+export function catalogAlbum(id: string): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('catalog_album', { id });
+}
+
+export function catalogArtist(id: string, limit?: number): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('catalog_artist', { id, limit: limit ?? null });
 }
 
 export function queueStatus(): Promise<QueueStatus> {

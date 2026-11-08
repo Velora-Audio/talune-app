@@ -4,7 +4,7 @@ import { createRawSnippet, type ComponentProps } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Trilho, { type ItemTrilho } from './Trilho.svelte';
+import Trilho, { calcularInicioMaximo, destinoFaixaNoAlbum, fatiarJanela, type ItemTrilho } from './Trilho.svelte';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
@@ -84,10 +84,21 @@ describe('Trilho', () => {
     expect(body).not.toContain('aria-label="Abrir');
   });
 
+  it('anda de 1 em 1 com a janela sempre cheia', () => {
+    expect(calcularInicioMaximo(14, 5)).toBe(9);
+    expect(fatiarJanela(ITENS, 0, 5)).toHaveLength(2);
+    expect(fatiarJanela(ITENS, 99, 5)).toHaveLength(2);
+  });
+
+  it('monta o destino da faixa dentro do álbum', () => {
+    expect(destinoFaixaNoAlbum('alb-1', 'trk-9')).toBe('#/detail/alb-1?tipo=album&faixa=trk-9');
+  });
+
   it('tripwire: leva o id do item para abrir e tocar', () => {
     const origem = fonte();
 
-    expect(origem).toContain('aoAbrirItem(item.id)');
+    expect(origem).toContain('aoAbrirItem(item.id, item.tipo, item.albumId');
+    expect(origem).toContain('fatiarJanela');
     expect(origem).toContain('aoTocarItem');
     expect(origem).toContain('{@render cartao(item)}');
     expect(origem).not.toContain('{@html}');
