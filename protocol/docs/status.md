@@ -1,9 +1,29 @@
 # Status do Protocolo
 
-Data: 2026-11-06.
+Data: 2026-11-08.
 
 ## Feito
 
+- Protocolo v1.18 (`PROTOCOL_MINOR` = 18, crate 0.16.0), aditivo, bump MINOR
+  aprovado pelo dono em 2026-11-08. `image.get` (capability `images`) e
+  `video.get` (capability `videos`) entregam bytes de capa e de capa animada
+  por id opaco; `CatalogItem.video_cover_id?`; `settings.get` e `settings.set`
+  (capability `settings`) valem para `cover.quality` e `cover.animated`;
+  schema, fixtures, `FakeDaemon` e testes (`tests/image_get.rs`,
+  `tests/video_get.rs`). Tag `v1.18.0` só o dono cria. Spec em
+  `docs/specs/2026-11-08-v1-18-image-get.md`.
+- Protocolo v1.17 (`PROTOCOL_MINOR` = 17, crate 0.15.0), aditivo. `queue.shuffle`
+  aceita `pivot: null` explícito (sem âncora); `quality_tiers::HI_RES_192`
+  (`hi_res_192`) para 24 bits e 176,4 kHz ou mais; `CatalogItem.quality_tier?`;
+  `TrackDetail` ganha `artist_id?`, `album_id?`, `artists?` e `qualities?`;
+  `play` ganha `shuffle?`. Tag `v1.17.0` só
+  o dono cria. Spec em `docs/specs/2026-11-08-v1-17-player-links-shuffle-quality.md`.
+- Protocolo v1.16 (`PROTOCOL_MINOR` = 16, crate 0.14.0), aditivo.
+  `mute.set` adicionado; `status` ganha `muted`, `quality_requested`,
+  `volume_locked` e `volume_lock_reason`; `playback.state` ganha `volume` e
+  `muted`; `play` ganha `index`; `hello` ganha `qualities` e `repeat_modes`;
+  reversão de `b62fc15` (`MQA` recusado). Tag `v1.16.0` só o dono cria. Spec em
+  `docs/specs/2026-11-08-v1-16-player-gaps.md`.
 - Protocolo v1.15 (`PROTOCOL_MINOR` = 15, crate 0.13.0), aditivo.
   `catalog.home` ganha `feed?` (`for_you` padrão, `editorial`, `uploads`),
   preservado sem normalização quando desconhecido — o core responde

@@ -4,7 +4,7 @@
 
 | Tipo | Direção | Campos |
 | --- | --- | --- |
-| `hello` | servidor para cliente | `protocol`, `server`, `capabilities` |
+| `hello` | servidor para cliente | `protocol`, `server`, `capabilities`, `qualities?` (v1.16), `repeat_modes?` (v1.16) |
 | `hello` | cliente para servidor | `protocol`, `client` |
 
 ## Comandos
@@ -12,12 +12,12 @@
 | Método | Params | Resultado |
 | --- | --- | --- |
 | `ping` | — | `pong` |
-| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4), `source`, `quality_tier`, `quality_label` e `volume_forced` opcionais (v1.11), `repeat` maiúsculo (`Off`, `All`, `One`, v1.13), `output?`, `converted?` e `fallback?` (v1.13) |
+| `status` | — | snapshot do player; `device_id`, `mode` e `fallback_reason` opcionais (v1.1), `buffering` opcional (v1.3), `seq` opcional (v1.4), `source`, `quality_tier`, `quality_label` e `volume_forced` opcionais (v1.11), `repeat` maiúsculo (`Off`, `All`, `One`, v1.13), `output?`, `converted?` e `fallback?` (v1.13), `muted?`, `quality_requested?`, `volume_locked?`, `volume_lock_reason?` (v1.16) |
 | `search` | `query`, `limit`, `scope`, `types`, `sort`, `reverse`, `filters` (v1.9) | `SearchResults` |
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | `TrackDetail` (v1.13: `id` mais `title?`, `artist?`, `album?`, `image_id?`, `duration_ms?`, `images?`) |
 | `lyrics` | `track_id` | texto e sincronizada |
-| `play` | `tracks`, `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11) | ok |
+| `play` | `tracks`, `index` opcional (v1.16), `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11), `shuffle` opcional (v1.17) | ok |
 | `pause`, `resume`, `stop` | — | ok |
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
@@ -28,6 +28,7 @@
 | `device.select` | `device` | ok |
 | `exclusive.set` | `enabled` | ok |
 | `volume.set` | `volume` de 0 a 1; `force` opcional (v1.11) | ok |
+| `mute.set` | `muted` (bool, v1.16) | snapshot de `status` |
 | `repeat.set` | `mode` (`Off`, `All` ou `One`, v1.13) | ok; `playback.state` com `repeat` |
 | `quality.set` | `quality` (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`; `HI_RES` é alias, v1.12) | ok |
 | `cache.stats` | — | arquivos, bytes e idades |
@@ -44,6 +45,8 @@
 | `catalog.home` | `feed`, `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6); `feed?` desde v1.15 (`for_you` padrão, `editorial`, `uploads`) |
 | `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
 | `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
+| `image.get` | `image_id`, `size?` | `{ mime, data_base64 }` (v1.18; capability `images`) |
+| `video.get` | `video_id` | `{ mime: "video/mp4", data_base64 }` (v1.18; capability `videos`; tamanho do clipe vem de `cover.quality`) |
 
 `volume.set` e `previous` entraram no wire na v1.4. `previous` foi implementado
 no engine Windows, hoje arquivado, na v1.8: volta uma faixa na fila e reinicia a
@@ -107,7 +110,8 @@ restringe. A resposta continua `SearchResults` do core: `tracks`, `albums`,
 `queue.shuffle` e `queue.unshuffle` entraram no wire na v1.10, com o contrato
 em [specs/2026-11-01-queue-shuffle.md](specs/2026-11-01-queue-shuffle.md).
 `queue.shuffle` aceita `seed` u32 e `pivot` i64 opcionais. Sem `seed`, o engine
-gera um u32 e devolve em `result.seed`. Sem `pivot`, usa a faixa atual do
+gera um u32 e devolve em `result.seed`. `pivot: null` explícito (v1.17) pede ordem sem âncora: a primeira faixa varia com a seed.
+Sem `pivot`, usa a faixa atual do
 player; sem faixa atual, a primeira da fila. O pivot fica em primeiro e o
 índice devolvido é 0. A mesma seed, a mesma fila e o mesmo pivot devolvem a
 mesma ordem, porque o engine sempre parte da fila original guardada no daemon.
@@ -166,7 +170,9 @@ na v1.11: o tier (`lossy`, `lossless` ou `hi_res`) é o `resolved_tier` do core
 prioridade; sem tier servido, a derivação pelo formato negociado e pela
 qualidade pedida decide (`LOW` → `lossy`; bits válidos acima de 16 ou taxa
 acima de 48 kHz → `hi_res`; formato não vazio → `lossless`) — e o rótulo
-(`16-BIT 44.1KHZ`) continua derivado só do formato. Uma implementação para o
+(`16-BIT 44.1KHZ`) continua derivado só do formato. Na v1.17 o tier `hi_res_192` separa 24 bits com 176,4 kHz ou mais do `hi_res`; e
+`lossy` ganha rótulo `AAC 320 kbps` (HIGH) ou `AAC 96 kbps` (LOW) em
+`quality_label`. Uma implementação para o
 cliente único nos cinco alvos. Campo ausente significa qualidade servida
 desconhecida e sem formato negociado; cliente v1.10 deriva local como hoje.
 Regra em [specs/2026-11-04-params-and-seq.md](specs/2026-11-04-params-and-seq.md).
@@ -193,10 +199,11 @@ volta no feed padrão. `limit` continua sendo limite por SEÇÃO. Entram também
 `section_layouts::COMPACT` (`compact`) e `section_kinds::RECENTLY_PLAYED`
 (`recently_played`), usados pelo normalizador do core.
 
-`settings.get` e `settings.set` têm request válido no schema, mas o engine
-ainda responde `unsupported_method`; os fixtures de response provam o erro
-tipado, não um resultado inventado. O mesmo vale para `auth.status` enquanto o
-engine não implementar a leitura de sessão.
+`settings.get` e `settings.set` valem na v1.18 só para `cover.quality`
+(`economy`, `standard`, `high`, `maximum`) e `cover.animated` (bool), com
+`{ key, value }` na resposta e `invalid_request` para valor fora do conjunto.
+Qualquer outra chave segue `unsupported_method`; os fixtures `settings.get.json`
+e `settings.set.json` provam o erro tipado, não um resultado inventado.
 
 ## Correlação de resposta
 
@@ -227,7 +234,7 @@ engine não implementar a leitura de sessão.
 
 | Evento | Quando |
 | --- | --- |
-| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8); `source` opcional (v1.11); `repeat` opcional (v1.13, eco de `repeat.set`) |
+| `playback.state` | play, pause, resume, seek, stop, troca de faixa, rebuffer e fim; `buffering` opcional (v1.3); `position_ms` e `duration_ms` opcionais (v1.8); `source` opcional (v1.11); `repeat` opcional (v1.13, eco de `repeat.set`); `volume?` e `muted?` opcionais (v1.16) |
 | `track.started` | nova faixa com formato e device; `device_id` e `mode` opcionais (v1.1); `quality_tier` e `quality_label` opcionais (v1.11); metadados opcionais `title`, `artist`, `album`, `image_id`, `duration_ms` (v1.13, sem `images`); `output?`, `converted?` e `fallback?` (v1.13) |
 | `track.ended` | fim ou troca |
 | `position` | posição periódica |

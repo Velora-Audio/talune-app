@@ -37,6 +37,22 @@ Nenhum código novo. Para `catalog.*`:
 | `cursor` desconhecido, expirado ou corrompido; `limit` fora de 1 a 100; `id` vazio | `invalid_request` |
 | limite do serviço; `details.retry_after_seconds` opcional | `rate_limited` |
 
+## Imagem e capa animada (v1.18)
+
+Nenhum código novo. Para `image.get` e, com `video_id` no lugar de `image_id` e
+sem `size`, para `video.get`; valor de `settings.set` de `cover.quality` ou
+`cover.animated` fora do conjunto também é `invalid_request`:
+
+| Situação | Código |
+| --- | --- |
+| `image_id` fora de UUID de molde e de ticket; `size` fora da escada | `invalid_request` |
+| ticket desconhecido ou expirado; `details.reason = "ticket_expired"` | `not_found` |
+| origem sem a imagem | `not_found` |
+| limite da origem | `rate_limited` |
+| rede, tempo esgotado, 5xx, corpo acima do teto ou tipo inesperado | `internal` |
+
+`message` e `details` nunca carregam a URL de origem nem o token do ticket.
+
 ## Regras
 
 - `message` é curta e sem dado sensível.

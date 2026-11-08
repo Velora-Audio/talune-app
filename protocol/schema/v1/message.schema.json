@@ -83,6 +83,7 @@
         "device.select",
         "exclusive.set",
         "volume.set",
+        "mute.set",
         "repeat.set",
         "quality.set",
         "cache.stats",
@@ -101,7 +102,9 @@
         "catalog.artist",
         "catalog.album",
         "catalog.playlist",
-        "catalog.more"
+        "catalog.more",
+        "image.get",
+        "video.get"
       ],
       "description": "Método declarado nos ramos de request e response do schema. Método fora desta lista não tem ramo e é inválido."
     },
@@ -130,6 +133,18 @@
             "type": "string"
           },
           "uniqueItems": true
+        },
+        "qualities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/qualityOption"
+          }
+        },
+        "repeat_modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": true
@@ -408,6 +423,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/volumeSetParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "mute.set"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/muteSetParams"
               }
             }
           }
@@ -795,6 +826,38 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "image.get"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/imageGetParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "video.get"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/videoGetParams"
+              }
+            }
+          }
         }
       ]
     },
@@ -1004,6 +1067,25 @@
               "result": {
                 "type": "object",
                 "additionalProperties": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "mute.set"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/statusSnapshot"
               }
             }
           }
@@ -1647,6 +1729,44 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "image.get"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/imageGetResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "video.get"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/videoGetResult"
+              }
+            }
+          }
         }
       ],
       "additionalProperties": true
@@ -1913,6 +2033,10 @@
           },
           "minItems": 1
         },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
         "quality": {
           "$ref": "#/$defs/quality"
         },
@@ -1941,6 +2065,9 @@
         },
         "source": {
           "$ref": "#/$defs/queueSource"
+        },
+        "shuffle": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true
@@ -1990,7 +2117,10 @@
           "maximum": 4294967295
         },
         "pivot": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "scope": {
           "$ref": "#/$defs/queueShuffleScope"
@@ -2105,6 +2235,24 @@
         "album": {
           "type": "string"
         },
+        "artist_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "album_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "artists": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trackArtist"
+          }
+        },
         "image_id": {
           "type": [
             "string",
@@ -2127,6 +2275,28 @@
               "type": "null"
             }
           ]
+        },
+        "qualities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quality"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "trackArtist": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
         }
       },
       "additionalProperties": true
@@ -2172,6 +2342,34 @@
         "force": {
           "type": "boolean",
           "default": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "muteSetParams": {
+      "type": "object",
+      "required": [
+        "muted"
+      ],
+      "properties": {
+        "muted": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "qualityOption": {
+      "type": "object",
+      "required": [
+        "id",
+        "tier"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
         }
       },
       "additionalProperties": true
@@ -2490,11 +2688,27 @@
           "enum": [
             "lossy",
             "lossless",
-            "hi_res"
+            "hi_res",
+            "hi_res_192"
           ]
         },
         "quality_label": {
           "type": "string"
+        },
+        "quality_requested": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "volume_locked": {
+          "type": "boolean"
+        },
+        "volume_lock_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "volume_forced": {
           "type": "boolean"
@@ -2974,7 +3188,8 @@
               "enum": [
                 "lossy",
                 "lossless",
-                "hi_res"
+                "hi_res",
+                "hi_res_192"
               ]
             },
             "quality_label": {
@@ -3132,6 +3347,12 @@
         },
         "repeat": {
           "type": "string"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "muted": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true
@@ -3462,6 +3683,15 @@
             "pattern": "://"
           }
         },
+        "video_cover_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$",
+          "description": "UUID de molde da capa animada do álbum; os bytes saem por video.get."
+        },
         "duration_ms": {
           "type": [
             "integer",
@@ -3489,6 +3719,19 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "quality_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "lossy",
+            "lossless",
+            "hi_res",
+            "hi_res_192",
+            null
           ]
         },
         "subtype": {
@@ -3827,6 +4070,87 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "imageGetParams": {
+      "type": "object",
+      "required": [
+        "image_id"
+      ],
+      "properties": {
+        "image_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "UUID de molde ([A-Za-z0-9/]) ou ticket opaco t:<32 hex> emitido pelo core em CatalogItem.image_id."
+        },
+        "size": {
+          "type": "integer",
+          "enum": [
+            80,
+            160,
+            320,
+            480,
+            640,
+            750,
+            1080,
+            1280
+          ],
+          "description": "Lado nominal em pixels; ausente vale 320. Ticket ignora o valor, a URL é fixa."
+        }
+      },
+      "additionalProperties": true
+    },
+    "videoGetParams": {
+      "type": "object",
+      "required": [
+        "video_id"
+      ],
+      "properties": {
+        "video_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$",
+          "description": "UUID de molde emitido pelo core em CatalogItem.video_cover_id. O tamanho do clipe vem da preferência cover.quality, nunca do cliente."
+        }
+      },
+      "additionalProperties": true
+    },
+    "videoGetResult": {
+      "type": "object",
+      "required": [
+        "mime",
+        "data_base64"
+      ],
+      "properties": {
+        "mime": {
+          "type": "string",
+          "const": "video/mp4"
+        },
+        "data_base64": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "imageGetResult": {
+      "type": "object",
+      "required": [
+        "mime",
+        "data_base64"
+      ],
+      "properties": {
+        "mime": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data_base64": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true

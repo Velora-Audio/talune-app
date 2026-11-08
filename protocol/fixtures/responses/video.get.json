@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "video.get",
+  "result": {
+    "mime": "video/mp4",
+    "data_base64": "AAAAGGZ0eXBpc29tAAAAAGlzb21tcDQx"
+  }
+}

@@ -1,6 +1,42 @@
 {
   "type": "hello",
-  "protocol": { "major": 1, "minor": 0 },
-  "server": { "name": "taluned", "version": "0.1.0", "pid": 1234 },
-  "capabilities": ["playback", "library", "catalog", "lyrics", "events"]
+  "protocol": {
+    "major": 1,
+    "minor": 0
+  },
+  "server": {
+    "name": "taluned",
+    "version": "0.1.0",
+    "pid": 1234
+  },
+  "capabilities": [
+    "playback",
+    "library",
+    "catalog",
+    "lyrics",
+    "events"
+  ],
+  "qualities": [
+    {
+      "id": "LOW",
+      "tier": "lossy"
+    },
+    {
+      "id": "HIGH",
+      "tier": "lossy"
+    },
+    {
+      "id": "LOSSLESS",
+      "tier": "lossless"
+    },
+    {
+      "id": "HI_RES_LOSSLESS",
+      "tier": "hi_res"
+    }
+  ],
+  "repeat_modes": [
+    "Off",
+    "All",
+    "One"
+  ]
 }

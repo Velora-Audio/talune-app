@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use talune_protocol::payloads::{
-    DeviceSelectParams, ExclusiveSetParams, PlayParams, QualitySetParams, QueueSetParams,
-    QueueShuffleParams, RepeatSetParams, SearchParams, SeekParams, VolumeSetParams,
+    DeviceSelectParams, ExclusiveSetParams, MuteSetParams, PlayParams, QualitySetParams,
+    QueueSetParams, QueueShuffleParams, RepeatSetParams, SearchParams, SeekParams, VolumeSetParams,
 };
 use talune_protocol::Message;
 
@@ -28,6 +28,7 @@ where
 fn play_params_round_trip() {
     let PlayParams {
         tracks,
+        index,
         quality,
         device,
         autoplay,
@@ -35,8 +36,11 @@ fn play_params_round_trip() {
         start_seconds,
         max_seconds,
         source,
+        shuffle,
     } = round_trip(include_str!("../fixtures/requests/play.json"));
+    assert_eq!(shuffle, None);
     assert_eq!(tracks, [1]);
+    assert_eq!(index, Some(0));
     assert_eq!(quality.as_deref(), Some("LOSSLESS"));
     assert_eq!(device, None);
     assert_eq!(autoplay, Some(false));
@@ -54,6 +58,24 @@ fn play_params_with_source_round_trip() {
     assert_eq!(source.title, "Desire");
     assert_eq!(source.item_type.as_deref(), Some("album"));
     assert_eq!(source.item_id.as_deref(), Some("7"));
+}
+
+#[test]
+fn play_params_shuffle_round_trip() {
+    let play = round_trip::<PlayParams>(include_str!("../fixtures/requests/play.shuffle.json"));
+    assert_eq!(play.shuffle, Some(true));
+    assert_eq!(play.index, None);
+    assert_eq!(play.tracks, vec![1, 2, 3]);
+}
+
+#[test]
+fn play_params_without_shuffle_stay_absent() {
+    let play = round_trip::<PlayParams>(include_str!("../fixtures/requests/play.json"));
+    assert_eq!(play.shuffle, None);
+    assert!(serde_json::to_value(&play)
+        .unwrap()
+        .get("shuffle")
+        .is_none());
 }
 
 #[test]
@@ -80,6 +102,12 @@ fn volume_set_params_round_trip() {
         round_trip::<VolumeSetParams>(include_str!("../fixtures/requests/volume.set.json"));
     assert_eq!(volume.volume, 0.8);
     assert_eq!(volume.force, None);
+}
+
+#[test]
+fn mute_set_params_round_trip() {
+    let mute = round_trip::<MuteSetParams>(include_str!("../fixtures/requests/mute.set.json"));
+    assert!(mute.muted);
 }
 
 #[test]
@@ -126,7 +154,7 @@ fn queue_shuffle_without_scope_still_parses() {
     let plain =
         round_trip::<QueueShuffleParams>(include_str!("../fixtures/requests/queue.shuffle.json"));
     assert_eq!(plain.seed, Some(42));
-    assert_eq!(plain.pivot, Some(2));
+    assert_eq!(plain.pivot, Some(Some(2)));
     assert_eq!(plain.scope, None);
 }
 

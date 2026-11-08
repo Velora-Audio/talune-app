@@ -5,8 +5,19 @@
   "result": {
     "id": 1,
     "title": "Faixa",
-    "artist": "Artista",
+    "artist": "Artista, Convidado",
     "album": "Álbum",
+    "album_id": "100",
+    "artists": [
+      {
+        "id": "10",
+        "name": "Artista"
+      },
+      {
+        "id": "11",
+        "name": "Convidado"
+      }
+    ],
     "image_id": "aa-bb-cc",
     "duration_ms": 215000,
     "images": {

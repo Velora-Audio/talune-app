@@ -17,6 +17,10 @@
     "autoplay": true,
     "repeat": "Off",
     "volume": 0.8,
+    "quality_requested": "LOSSLESS",
+    "muted": false,
+    "volume_locked": false,
+    "volume_lock_reason": null,
     "error": null,
     "finished": [],
     "seq": 1

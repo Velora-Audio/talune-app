@@ -66,10 +66,12 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/responses/device.select.json"),
     include_str!("../fixtures/responses/exclusive.set.json"),
     include_str!("../fixtures/requests/volume.set.json"),
+    include_str!("../fixtures/requests/mute.set.json"),
     include_str!("../fixtures/requests/quality.set.json"),
     include_str!("../fixtures/requests/quality.set.alias.json"),
     include_str!("../fixtures/requests/previous.json"),
     include_str!("../fixtures/responses/volume.set.json"),
+    include_str!("../fixtures/responses/mute.set.json"),
     include_str!("../fixtures/responses/quality.set.json"),
     include_str!("../fixtures/responses/previous.json"),
     include_str!("../fixtures/requests/search.json"),
@@ -130,6 +132,19 @@ const FIXTURES: &[&str] = &[
     include_str!("../fixtures/compat/v1_5/hello-server.json"),
     include_str!("../fixtures/compat/v1_6/hello-server.json"),
     include_str!("../fixtures/responses/catalog.home.editorial.json"),
+    include_str!("../fixtures/requests/image.get.json"),
+    include_str!("../fixtures/requests/image.get.ticket.json"),
+    include_str!("../fixtures/responses/image.get.json"),
+    include_str!("../fixtures/responses/image.get.ticket_expired.json"),
+    include_str!("../fixtures/requests/video.get.json"),
+    include_str!("../fixtures/responses/video.get.json"),
+    include_str!("../fixtures/responses/video.get.not_found.json"),
+    include_str!("../fixtures/requests/settings.get.cover_quality.json"),
+    include_str!("../fixtures/responses/settings.get.cover_quality.json"),
+    include_str!("../fixtures/requests/settings.set.cover_animated.json"),
+    include_str!("../fixtures/responses/settings.set.cover_animated.json"),
+    include_str!("../fixtures/responses/settings.set.cover_quality.invalid.json"),
+    include_str!("../fixtures/responses/catalog.album.video_cover.json"),
 ];
 
 fn event(fixture: &str) -> Event {
@@ -247,7 +262,10 @@ fn hello_capabilities_are_stable() {
             "auth.external",
             "catalog.browse",
             "catalog.guest",
-            "catalog.feeds"
+            "catalog.feeds",
+            "images",
+            "videos",
+            "settings"
         ])
     );
 }
@@ -300,6 +318,10 @@ fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
         source: None,
         quality_tier: None,
         quality_label: None,
+        quality_requested: None,
+        muted: None,
+        volume_locked: None,
+        volume_lock_reason: None,
         volume_forced: None,
         output: None,
         converted: None,
@@ -333,6 +355,8 @@ fn playback_state_serializes_buffering_only_when_set() {
         duration_ms: None,
         repeat: None,
         source: None,
+        volume: None,
+        muted: None,
     })
     .unwrap();
     assert_eq!(absent, json!({"status": "Playing"}));
@@ -344,6 +368,8 @@ fn playback_state_serializes_buffering_only_when_set() {
         duration_ms: None,
         repeat: None,
         source: None,
+        volume: None,
+        muted: None,
     })
     .unwrap();
     assert_eq!(paused, json!({"status": "Paused", "buffering": false}));
@@ -355,6 +381,8 @@ fn playback_state_serializes_buffering_only_when_set() {
         duration_ms: Some(180_000),
         repeat: None,
         source: None,
+        volume: None,
+        muted: None,
     })
     .unwrap();
     assert_eq!(
@@ -732,14 +760,14 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_15() {
+fn protocol_version_is_1_18() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 15);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 18);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 40);
+    assert_eq!(methods::ALL.len(), 43);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -1158,6 +1186,82 @@ fn more_page_continues_one_section_without_subject() {
 }
 
 #[test]
+fn mute_set_request_and_response_are_typed() {
+    assert_eq!(methods::MUTE_SET, "mute.set");
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/mute.set.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::MUTE_SET);
+    let params: talune_protocol::payloads::MuteSetParams =
+        serde_json::from_value(request.params).unwrap();
+    assert!(params.muted);
+
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/mute.set.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::MUTE_SET));
+    let snapshot: StatusSnapshot = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(snapshot.muted, Some(true));
+}
+
+#[test]
+fn play_with_index_is_typed() {
+    let Message::Request(request) =
+        Message::parse(include_str!("../fixtures/requests/play.json")).unwrap()
+    else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::PLAY);
+    let params: talune_protocol::payloads::PlayParams =
+        serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.index, Some(0));
+}
+
+#[test]
+fn hello_announces_qualities_and_repeat_modes() {
+    let Message::Hello(hello) =
+        Message::parse(include_str!("../fixtures/hello-server.json")).unwrap()
+    else {
+        panic!("fixture não é hello");
+    };
+    let qualities = hello.qualities.expect("qualities ausente");
+    assert_eq!(qualities.len(), 4);
+    assert_eq!(qualities[0].id, "LOW");
+    assert_eq!(qualities[0].tier, "lossy");
+    assert_eq!(qualities[2].id, "LOSSLESS");
+    assert_eq!(qualities[2].tier, "lossless");
+
+    let modes = hello.repeat_modes.expect("repeat_modes ausente");
+    assert_eq!(modes, vec!["Off", "All", "One"]);
+}
+
+#[test]
+fn status_snapshot_parses_mute_quality_requested_and_lock() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/status.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let snapshot: StatusSnapshot = serde_json::from_value(response.result.unwrap()).unwrap();
+    assert_eq!(snapshot.muted, Some(false));
+    assert_eq!(snapshot.quality_requested.as_deref(), Some("LOSSLESS"));
+    assert_eq!(snapshot.volume_locked, Some(false));
+    assert_eq!(snapshot.volume_lock_reason, None);
+}
+
+#[test]
+fn playback_state_parses_volume_and_mute() {
+    let state = event(include_str!("../fixtures/events/playback.state.json"));
+    let payload: PlaybackState = state.payload().unwrap();
+    assert_eq!(payload.volume, Some(0.8));
+    assert_eq!(payload.muted, Some(false));
+}
+
+#[test]
 fn catalog_request_fixtures_are_typed() {
     let home: CatalogHomeParams = serde_json::from_value(catalog_request_params(
         include_str!("../fixtures/requests/catalog.home.json"),
@@ -1542,7 +1646,40 @@ fn queue_shuffle_params_are_optional() {
     let params: QueueShuffleParams =
         serde_json::from_value(json!({"seed": 42, "pivot": 2})).unwrap();
     assert_eq!(params.seed, Some(42));
-    assert_eq!(params.pivot, Some(2));
+    assert_eq!(params.pivot, Some(Some(2)));
+}
+
+#[test]
+fn queue_shuffle_explicit_null_pivot_differs_from_absent_pivot() {
+    let absent: QueueShuffleParams = serde_json::from_value(json!({"seed": 1})).unwrap();
+    let explicit: QueueShuffleParams =
+        serde_json::from_value(json!({"seed": 1, "pivot": null})).unwrap();
+    assert_eq!(absent.pivot, None);
+    assert_eq!(explicit.pivot, Some(None));
+    assert_eq!(serde_json::to_value(&absent).unwrap(), json!({"seed": 1}));
+    assert_eq!(
+        serde_json::to_value(&explicit).unwrap(),
+        json!({"seed": 1, "pivot": null})
+    );
+}
+
+#[test]
+fn queue_shuffle_no_pivot_fixture_parses_with_explicit_null() {
+    let Message::Request(request) = Message::parse(include_str!(
+        "../fixtures/requests/queue.shuffle.no-pivot.json"
+    ))
+    .unwrap() else {
+        panic!("fixture não é request");
+    };
+    assert_eq!(request.method, methods::QUEUE_SHUFFLE);
+    let params: QueueShuffleParams = serde_json::from_value(request.params).unwrap();
+    assert_eq!(params.pivot, Some(None));
+}
+
+#[test]
+fn quality_tiers_include_hi_res_192() {
+    assert_eq!(talune_protocol::quality_tiers::HI_RES_192, "hi_res_192");
+    assert!(talune_protocol::quality_tiers::ALL.contains(&"hi_res_192"));
 }
 
 #[test]
@@ -1555,7 +1692,7 @@ fn queue_shuffle_fixture_keeps_pivot_first_and_returns_seed() {
     assert_eq!(request.method, methods::QUEUE_SHUFFLE);
     let params: QueueShuffleParams = serde_json::from_value(request.params).unwrap();
     assert_eq!(params.seed, Some(42));
-    assert_eq!(params.pivot, Some(2));
+    assert_eq!(params.pivot, Some(Some(2)));
 
     let Message::Response(response) =
         Message::parse(include_str!("../fixtures/responses/queue.shuffle.json")).unwrap()
@@ -1695,8 +1832,12 @@ fn track_detail_fixture_is_typed() {
     let detail: TrackDetail = serde_json::from_value(response.result.unwrap()).unwrap();
     assert_eq!(detail.id, 1);
     assert_eq!(detail.title.as_deref(), Some("Faixa"));
-    assert_eq!(detail.artist.as_deref(), Some("Artista"));
+    assert_eq!(detail.artist.as_deref(), Some("Artista, Convidado"));
     assert_eq!(detail.album.as_deref(), Some("Álbum"));
+    assert_eq!(detail.album_id.as_deref(), Some("100"));
+    assert_eq!(detail.artists.len(), 2);
+    assert_eq!(detail.artists[0].id, "10");
+    assert_eq!(detail.artists[1].name, "Convidado");
     assert_eq!(detail.image_id.as_deref(), Some("aa-bb-cc"));
     assert_eq!(detail.duration_ms, Some(215000));
     assert!(detail.images.is_some());
@@ -1713,6 +1854,7 @@ fn track_result_1_12_still_parses_without_a_table_key() {
     assert_eq!(detail.id, 1);
     assert_eq!(detail.title.as_deref(), Some("Track"));
     assert_eq!(detail.artist, None);
+    assert!(detail.artists.is_empty());
     assert_eq!(detail.images, None);
 }
 

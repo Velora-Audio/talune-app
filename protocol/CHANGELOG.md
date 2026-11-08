@@ -11,6 +11,36 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ### Added
 
+- Protocolo v1.18 (`PROTOCOL_MINOR` = 18, crate 0.16.0), aditivo: bytes de imagem e de capa animada do catálogo e preferências de capa.
+  - Capa animada: método `video.get` (`VideoGetParams { video_id }`, `VideoGetResult { mime, data_base64 }`) e capability `videos`. O tamanho do clipe sai da preferência `cover.quality` no core, nunca do cliente. `video_limits`: escada de 80 a 1280, teto de 4 MiB e `is_video_id`. Fixtures `requests/video.get.json`, `responses/video.get.json`, `responses/video.get.not_found.json`; `FakeDaemon` atende `video.get`.
+  - `CatalogItem.video_cover_id` (opcional): UUID de molde da capa animada do álbum. Fixture `responses/catalog.album.video_cover.json`.
+  - Preferências de capa por `settings.get` e `settings.set` (capability `settings`), antes `unsupported_method`: chaves `cover.quality` (`economy`, `standard`, `high`, `maximum`; padrão `standard`) e `cover.animated` (bool; padrão `true`) em `cover_settings`. Chave fora dessas segue `unsupported_method`. Tipos `SettingsGetParams`, `SettingsSetParams` e `SettingsValue`; fixtures `settings.get.cover_quality`, `settings.set.cover_animated` e `settings.set.cover_quality.invalid`; `FakeDaemon` guarda os dois valores em memória.
+  - Schema: `videoGetParams`, `videoGetResult`, `catalogItem.video_cover_id` e ramos de request e response de `video.get`.
+  - Método `image.get` (`ImageGetParams { image_id, size? }`, `ImageGetResult { mime, data_base64 }`) e capability `images`.
+  - `image_id` é UUID de molde ou ticket opaco `t:<32 hex>` emitido pelo core; a URL de origem e o token nunca cruzam o fio.
+  - `image_limits`: escada de `size` (80 a 1280, padrão 320), teto de 3 MiB de bytes, `is_ticket` e `is_template_id`.
+  - Ticket desconhecido ou expirado: `not_found` com `details.reason = "ticket_expired"`.
+  - Fixtures `requests/image.get.json`, `requests/image.get.ticket.json`, `responses/image.get.json`, `responses/image.get.ticket_expired.json`; `FakeDaemon` atende `image.get`.
+  - Schema: `imageGetParams`, `imageGetResult` e ramos de request e response.
+
+- Protocolo v1.17 (`PROTOCOL_MINOR` = 17, crate 0.15.0), aditivo.
+  - Shuffle sem pivô: `queue.shuffle.params.pivot` aceita `null` explícito, distinto de ausente. Ausente mantém o comportamento anterior (a faixa atual ancora quando há reprodução); `null` pede ordem sem âncora, e a primeira faixa varia com a seed. Fixture `requests/queue.shuffle.no-pivot.json`. Tipo Rust: `QueueShuffleParams.pivot: Option<Option<i64>>`.
+  - Tier: `quality_tiers::HI_RES_192` (`hi_res_192`) distingue a faixa de 24 bits e 176,4 kHz ou mais. Entra nos enums de `status.quality_tier` e `track.started.quality_tier`.
+  - Catálogo: `CatalogItem.quality_tier?` (`lossy`, `lossless`, `hi_res`), derivado de `quality` no core.
+  - Detalhe da faixa: `TrackDetail.artist_id?`, `album_id?`, `artists?` (`[{ "id", "name" }]`, tipo `TrackArtist`, na ordem da API) e `qualities?`. Fixture `responses/track.detail.json` com dois artistas e `album_id`.
+  - Tocar embaralhado: `PlayParams.shuffle?: bool`. Com `true`, o core embaralha `tracks` com seed nova, sem pivô, começa na primeira da ordem embaralhada e ignora `index`. Fixture `requests/play.shuffle.json`.
+  - Tag `v1.17.0` só o dono cria. Spec em `docs/specs/2026-11-08-v1-17-player-links-shuffle-quality.md`.
+
+- Protocolo v1.16 (`PROTOCOL_MINOR` = 16, crate 0.14.0), aditivo.
+  - Mute: método `mute.set` (`MuteSetParams { muted: bool }`), resposta `StatusSnapshot`, campos `status.muted?` e `playback.state.muted?`.
+  - Qualidade: `status.quality_requested?` com a preferência do usuário (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`); `hello.qualities?` com `[{ "id": "LOW", "tier": "lossy" }, ...]`.
+  - Parse de qualidade: reversão de `b62fc15`; `MQA` e outros aliases não padronizados são rejeitados no contrato.
+  - Play com índice: `PlayParams.index?` para início direto na faixa N; validação de intervalo (`invalid_request` fora do limite).
+  - Trava de volume: `status.volume_locked?` e `status.volume_lock_reason?` (`exclusive`, `forced`).
+  - Volume no evento: `playback.state.volume?`.
+  - Repeat no handshake: `hello.repeat_modes?` (`["Off", "All", "One"]`).
+  - Tag `v1.16.0` só o dono cria. Spec em `docs/specs/2026-11-08-v1-16-player-gaps.md`.
+
 - Protocolo v1.15 (`PROTOCOL_MINOR` = 15, crate 0.13.0), aditivo. `catalog.home`
   ganha `feed?` (`for_you` quando ausente, `editorial`, `uploads`), código
   extensível: valor desconhecido é preservado no parse e o core responde

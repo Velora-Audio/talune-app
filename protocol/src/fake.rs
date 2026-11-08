@@ -3,14 +3,15 @@ use serde_json::{json, Value};
 use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
-    LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality, QueueShuffleParams,
-    QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult, RepeatSetParams,
-    StatusSnapshot, TrackStarted, UserProfile,
+    ImageGetParams, ImageGetResult, LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality,
+    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
+    RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot,
+    TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
-    auth_flows, auth_states, capabilities, catalog_limits, error_codes, events, library_limits,
-    methods, playback_states, quality_tiers, queue_scope_kinds, repeat_modes, Event, Hello,
-    Message, Peer, ProtocolError, Request, Response,
+    auth_flows, auth_states, capabilities, catalog_limits, cover_settings, error_codes, events,
+    image_limits, library_limits, methods, playback_states, quality_tiers, queue_scope_kinds,
+    repeat_modes, video_limits, Event, Hello, Message, Peer, ProtocolError, Request, Response,
 };
 
 mod catalog;
@@ -30,6 +31,8 @@ pub struct FakeDaemon {
     logged_in: bool,
     pending_login: Option<AuthChallenge>,
     logins_started: u32,
+    cover_quality: String,
+    cover_animated: bool,
 }
 
 impl Default for FakeDaemon {
@@ -63,6 +66,10 @@ impl FakeDaemon {
                 source: None,
                 quality_tier: None,
                 quality_label: None,
+                quality_requested: None,
+                muted: None,
+                volume_locked: None,
+                volume_lock_reason: None,
                 volume_forced: None,
                 output: None,
                 converted: None,
@@ -79,6 +86,8 @@ impl FakeDaemon {
             logged_in: false,
             pending_login: None,
             logins_started: 0,
+            cover_quality: cover_settings::DEFAULT_QUALITY.into(),
+            cover_animated: cover_settings::DEFAULT_ANIMATED,
         }
     }
 
@@ -139,6 +148,7 @@ impl FakeDaemon {
             )],
             methods::DEVICE_SELECT | methods::EXCLUSIVE_SET => vec![ok(&method, id, json!({}))],
             methods::REPEAT_SET => self.repeat_set(&method, id, request.params),
+            methods::MUTE_SET => self.mute_set(id, request.params),
             methods::VOLUME_SET => {
                 let Some(volume) = request.params.get("volume").and_then(Value::as_f64) else {
                     return vec![invalid_params(&method, id)];
@@ -150,7 +160,19 @@ impl FakeDaemon {
                     .unwrap_or(false);
                 self.status.volume = volume.clamp(0.0, 1.0) as f32;
                 self.status.volume_forced = Some(forced);
-                vec![ok(&method, id, json!({}))]
+                let response = ok(&method, id, json!({}));
+                let state = PlaybackState {
+                    status: self.status.status.clone(),
+                    buffering: None,
+                    position_ms: None,
+                    duration_ms: None,
+                    repeat: None,
+                    source: self.source.clone(),
+                    volume: Some(self.status.volume),
+                    muted: self.status.muted,
+                };
+                let event = self.event(events::PLAYBACK_STATE, to_value(&state));
+                vec![response, event]
             }
             methods::QUALITY_SET => self.quality_set(id, request.params),
             methods::CACHE_STATS => vec![ok(
@@ -174,6 +196,10 @@ impl FakeDaemon {
                 self.catalog_detail(&method, id, request.params)
             }
             methods::CATALOG_MORE => self.catalog_more(id, request.params),
+            methods::IMAGE_GET => image_get(id, request.params),
+            methods::VIDEO_GET => video_get(id, request.params),
+            methods::SETTINGS_GET => self.settings_get(id, request.params),
+            methods::SETTINGS_SET => self.settings_set(id, request.params),
             _ => vec![error(
                 &method,
                 id,
@@ -181,6 +207,60 @@ impl FakeDaemon {
                 "método não suportado",
             )],
         }
+    }
+
+    fn cover_setting(&self, key: &str) -> Option<Value> {
+        match key {
+            cover_settings::KEY_QUALITY => Some(json!(self.cover_quality)),
+            cover_settings::KEY_ANIMATED => Some(json!(self.cover_animated)),
+            _ => None,
+        }
+    }
+
+    fn settings_get(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<SettingsGetParams>(params) else {
+            return vec![invalid_params(methods::SETTINGS_GET, id)];
+        };
+        let Some(value) = self.cover_setting(&params.key) else {
+            return vec![unsupported(methods::SETTINGS_GET, id)];
+        };
+        vec![ok(
+            methods::SETTINGS_GET,
+            id,
+            to_value(&SettingsValue {
+                key: params.key,
+                value,
+            }),
+        )]
+    }
+
+    fn settings_set(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<SettingsSetParams>(params) else {
+            return vec![invalid_params(methods::SETTINGS_SET, id)];
+        };
+        match (params.key.as_str(), &params.value) {
+            (cover_settings::KEY_QUALITY, Value::String(quality))
+                if cover_settings::is_quality(quality) =>
+            {
+                self.cover_quality = quality.clone();
+            }
+            (cover_settings::KEY_ANIMATED, Value::Bool(enabled)) => {
+                self.cover_animated = *enabled;
+            }
+            (key, _) if cover_settings::is_key(key) => {
+                return vec![invalid_params(methods::SETTINGS_SET, id)];
+            }
+            _ => return vec![unsupported(methods::SETTINGS_SET, id)],
+        }
+        let value = self.cover_setting(&params.key).unwrap_or(Value::Null);
+        vec![ok(
+            methods::SETTINGS_SET,
+            id,
+            to_value(&SettingsValue {
+                key: params.key,
+                value,
+            }),
+        )]
     }
 
     pub fn complete_login(&mut self) -> Vec<Message> {
@@ -451,16 +531,52 @@ impl FakeDaemon {
                 "fila vazia",
             )];
         }
+        let index = params
+            .get("index")
+            .and_then(Value::as_u64)
+            .map(|value| value as usize)
+            .unwrap_or(0);
+        if index >= tracks.len() {
+            return vec![error(
+                methods::PLAY,
+                id,
+                error_codes::INVALID_REQUEST,
+                "index fora da fila",
+            )];
+        }
         self.queue = tracks;
         self.original = self.queue.clone();
-        self.index = 0;
+        self.index = index;
         self.seed = None;
         self.source = parse_source(&params);
         self.status.status = playback_states::PLAYING.into();
-        self.status.track_id = self.queue.first().copied();
+        self.status.track_id = self.queue.get(index).copied();
+        self.status.index = index;
         self.status.position_ms = 0;
         self.status.source = self.source.clone();
         self.transition(methods::PLAY, id)
+    }
+
+    fn mute_set(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Some(muted) = params.get("muted").and_then(Value::as_bool) else {
+            return vec![invalid_params(methods::MUTE_SET, id)];
+        };
+        self.status.muted = Some(muted);
+        let mut snapshot = self.status.clone();
+        snapshot.seq = Some(self.last_seq);
+        let response = ok(methods::MUTE_SET, id, to_value(&snapshot));
+        let state = PlaybackState {
+            status: self.status.status.clone(),
+            buffering: None,
+            position_ms: None,
+            duration_ms: None,
+            repeat: None,
+            source: self.source.clone(),
+            volume: None,
+            muted: Some(muted),
+        };
+        let event = self.event(events::PLAYBACK_STATE, to_value(&state));
+        vec![response, event]
     }
 
     fn quality_set(&mut self, id: u64, params: Value) -> Vec<Message> {
@@ -588,7 +704,7 @@ impl FakeDaemon {
         method: &str,
         id: u64,
         seed: Option<u32>,
-        pivot: Option<i64>,
+        pivot: Option<Option<i64>>,
     ) -> Vec<Message> {
         let seed = seed.unwrap_or_else(|| {
             let seed = self.next_seed;
@@ -599,24 +715,34 @@ impl FakeDaemon {
             self.original = self.queue.clone();
         }
         let base = self.original.clone();
-        let pivot_index = pivot
-            .and_then(|pivot| base.iter().position(|track| *track == pivot))
-            .unwrap_or(0);
-        let mut head = Vec::new();
-        let mut rest = Vec::new();
-        for (index, track) in base.iter().enumerate() {
-            if index == pivot_index {
-                head.push(*track);
-            } else {
-                rest.push(*track);
+        let tracks = if pivot == Some(None) {
+            let mut all = base.clone();
+            if !all.is_empty() {
+                let offset = seed as usize % all.len();
+                all.rotate_left(offset);
             }
-        }
-        if !rest.is_empty() {
-            let offset = seed as usize % rest.len();
-            rest.rotate_left(offset);
-        }
-        let mut tracks = head;
-        tracks.extend(rest);
+            all
+        } else {
+            let pivot_index = pivot
+                .flatten()
+                .and_then(|pivot| base.iter().position(|track| *track == pivot))
+                .unwrap_or(0);
+            let mut head = Vec::new();
+            let mut rest = Vec::new();
+            for (index, track) in base.iter().enumerate() {
+                if index == pivot_index {
+                    head.push(*track);
+                } else {
+                    rest.push(*track);
+                }
+            }
+            if !rest.is_empty() {
+                let offset = seed as usize % rest.len();
+                rest.rotate_left(offset);
+            }
+            head.extend(rest);
+            head
+        };
         self.queue = tracks;
         self.original = base;
         self.index = 0;
@@ -716,6 +842,8 @@ impl FakeDaemon {
             duration_ms: None,
             repeat: Some(self.status.repeat.clone()),
             source: self.source.clone(),
+            volume: None,
+            muted: self.status.muted,
         };
         let event = self.event(events::PLAYBACK_STATE, to_value(&state));
         vec![response, event]
@@ -730,6 +858,8 @@ impl FakeDaemon {
             duration_ms: None,
             repeat: None,
             source: self.source.clone(),
+            volume: None,
+            muted: self.status.muted,
         };
         let event = self.event(events::PLAYBACK_STATE, to_value(&state));
         vec![response, event]
@@ -779,6 +909,56 @@ fn parse_tracks(params: &Value) -> Option<Vec<i64>> {
         .iter()
         .map(Value::as_i64)
         .collect()
+}
+
+const FIXTURE_PIXEL_PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+const FIXTURE_MP4_HEADER: &str = "AAAAGGZ0eXBpc29tAAAAAGlzb21tcDQx";
+
+fn image_get(id: u64, params: Value) -> Vec<Message> {
+    let Ok(params) = serde_json::from_value::<ImageGetParams>(params) else {
+        return vec![invalid_params(methods::IMAGE_GET, id)];
+    };
+    let known =
+        image_limits::is_ticket(&params.image_id) || image_limits::is_template_id(&params.image_id);
+    if !known || !image_limits::is_size(params.size()) {
+        return vec![invalid_params(methods::IMAGE_GET, id)];
+    }
+    vec![ok(
+        methods::IMAGE_GET,
+        id,
+        to_value(&ImageGetResult {
+            mime: "image/png".into(),
+            data_base64: FIXTURE_PIXEL_PNG.into(),
+        }),
+    )]
+}
+
+fn video_get(id: u64, params: Value) -> Vec<Message> {
+    let Ok(params) = serde_json::from_value::<VideoGetParams>(params) else {
+        return vec![invalid_params(methods::VIDEO_GET, id)];
+    };
+    if !video_limits::is_video_id(&params.video_id) {
+        return vec![invalid_params(methods::VIDEO_GET, id)];
+    }
+    vec![ok(
+        methods::VIDEO_GET,
+        id,
+        to_value(&VideoGetResult {
+            mime: "video/mp4".into(),
+            data_base64: FIXTURE_MP4_HEADER.into(),
+        }),
+    )]
+}
+
+fn unsupported(method: &str, id: u64) -> Message {
+    error(
+        method,
+        id,
+        error_codes::UNSUPPORTED_METHOD,
+        "método não suportado",
+    )
 }
 
 fn ok(method: &str, id: u64, result: Value) -> Message {

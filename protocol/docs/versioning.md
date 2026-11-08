@@ -56,6 +56,9 @@ O cliente usa a lista para decidir o que mostrar. Método ausente devolve
 | `catalog.browse` | v1.6 | os cinco métodos `catalog.*` existem |
 | `catalog.guest` | v1.6 | `catalog.*`, `search`, `suggest` e `track` respondem sem sessão |
 | `catalog.feeds` | v1.15 | `catalog.home` roteia por `feed` (`for_you`, `editorial`, `uploads`) |
+| `images` | v1.18 | `image.get` devolve os bytes de `CatalogItem.image_id` (UUID de molde ou ticket) |
+| `videos` | v1.18 | `video.get` devolve o clipe de `CatalogItem.video_cover_id`, no tamanho de `cover.quality` |
+| `settings` | v1.18 | `settings.get` e `settings.set` aceitam `cover.quality` e `cover.animated` |
 
 Cliente v1.7 com servidor v1.6 não vê `auth.external` e cai no device. Servidor
 v1.6 responde `unsupported_method` em `auth.complete`. Cliente v1.6 com servidor

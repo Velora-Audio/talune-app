@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 15;
+pub const PROTOCOL_MINOR: u16 = 18;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +40,10 @@ pub struct Hello {
     pub client: Option<Peer>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub capabilities: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qualities: Option<Vec<payloads::QualityOption>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat_modes: Option<Vec<String>>,
 }
 
 impl Hello {
@@ -49,6 +53,8 @@ impl Hello {
             server: Some(peer),
             client: None,
             capabilities,
+            qualities: Some(Self::default_qualities()),
+            repeat_modes: Some(Self::default_repeat_modes()),
         }
     }
 
@@ -58,7 +64,38 @@ impl Hello {
             server: None,
             client: Some(peer),
             capabilities: Vec::new(),
+            qualities: None,
+            repeat_modes: None,
         }
+    }
+
+    pub fn default_qualities() -> Vec<payloads::QualityOption> {
+        vec![
+            payloads::QualityOption {
+                id: payloads::Quality::Low.as_str().to_owned(),
+                tier: quality_tiers::LOSSY.to_owned(),
+            },
+            payloads::QualityOption {
+                id: payloads::Quality::High.as_str().to_owned(),
+                tier: quality_tiers::LOSSY.to_owned(),
+            },
+            payloads::QualityOption {
+                id: payloads::Quality::Lossless.as_str().to_owned(),
+                tier: quality_tiers::LOSSLESS.to_owned(),
+            },
+            payloads::QualityOption {
+                id: payloads::Quality::HiResLossless.as_str().to_owned(),
+                tier: quality_tiers::HI_RES.to_owned(),
+            },
+        ]
+    }
+
+    pub fn default_repeat_modes() -> Vec<String> {
+        vec![
+            repeat_modes::OFF.to_owned(),
+            repeat_modes::ALL.to_owned(),
+            repeat_modes::ONE.to_owned(),
+        ]
     }
 
     pub fn accepts(&self, other: &Hello) -> bool {
@@ -246,6 +283,9 @@ pub mod capabilities {
     pub const CATALOG_BROWSE: &str = "catalog.browse";
     pub const CATALOG_GUEST: &str = "catalog.guest";
     pub const CATALOG_FEEDS: &str = "catalog.feeds";
+    pub const IMAGES: &str = "images";
+    pub const VIDEOS: &str = "videos";
+    pub const SETTINGS: &str = "settings";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -259,6 +299,9 @@ pub mod capabilities {
         CATALOG_BROWSE,
         CATALOG_GUEST,
         CATALOG_FEEDS,
+        IMAGES,
+        VIDEOS,
+        SETTINGS,
     ];
 }
 
@@ -284,6 +327,7 @@ pub mod methods {
     pub const DEVICE_SELECT: &str = "device.select";
     pub const EXCLUSIVE_SET: &str = "exclusive.set";
     pub const VOLUME_SET: &str = "volume.set";
+    pub const MUTE_SET: &str = "mute.set";
     pub const REPEAT_SET: &str = "repeat.set";
     pub const QUALITY_SET: &str = "quality.set";
     pub const CACHE_STATS: &str = "cache.stats";
@@ -303,6 +347,8 @@ pub mod methods {
     pub const CATALOG_ALBUM: &str = "catalog.album";
     pub const CATALOG_PLAYLIST: &str = "catalog.playlist";
     pub const CATALOG_MORE: &str = "catalog.more";
+    pub const IMAGE_GET: &str = "image.get";
+    pub const VIDEO_GET: &str = "video.get";
 
     pub const ALL: &[&str] = &[
         PING,
@@ -326,6 +372,7 @@ pub mod methods {
         DEVICE_SELECT,
         EXCLUSIVE_SET,
         VOLUME_SET,
+        MUTE_SET,
         REPEAT_SET,
         QUALITY_SET,
         CACHE_STATS,
@@ -345,6 +392,8 @@ pub mod methods {
         CATALOG_ALBUM,
         CATALOG_PLAYLIST,
         CATALOG_MORE,
+        IMAGE_GET,
+        VIDEO_GET,
     ];
 }
 
@@ -432,8 +481,9 @@ pub mod quality_tiers {
     pub const LOSSY: &str = "lossy";
     pub const LOSSLESS: &str = "lossless";
     pub const HI_RES: &str = "hi_res";
+    pub const HI_RES_192: &str = "hi_res_192";
 
-    pub const ALL: &[&str] = &[LOSSY, LOSSLESS, HI_RES];
+    pub const ALL: &[&str] = &[LOSSY, LOSSLESS, HI_RES, HI_RES_192];
 }
 
 pub mod repeat_modes {
@@ -468,6 +518,71 @@ pub mod catalog_limits {
     pub const DEFAULT: u32 = 20;
     pub const DEFAULT_MORE: u32 = 50;
     pub const MAX_CURSOR_LEN: usize = 2048;
+}
+
+pub mod image_limits {
+    pub const SIZES: &[u32] = &[80, 160, 320, 480, 640, 750, 1080, 1280];
+    pub const DEFAULT_SIZE: u32 = 320;
+    pub const MAX_BYTES: usize = 3 * 1024 * 1024;
+    pub const MAX_ID_LEN: usize = 256;
+    pub const TICKET_PREFIX: &str = "t:";
+    pub const TICKET_HEX_LEN: usize = 32;
+
+    pub fn is_size(value: u32) -> bool {
+        SIZES.contains(&value)
+    }
+
+    pub fn is_ticket(image_id: &str) -> bool {
+        image_id.strip_prefix(TICKET_PREFIX).is_some_and(|rest| {
+            rest.len() == TICKET_HEX_LEN
+                && rest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        })
+    }
+
+    pub fn is_template_id(image_id: &str) -> bool {
+        !image_id.is_empty()
+            && image_id.len() <= MAX_ID_LEN
+            && image_id.split('/').all(|segment| {
+                !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_alphanumeric())
+            })
+    }
+}
+
+pub mod video_limits {
+    pub const SIZES: &[u32] = &[80, 160, 320, 640, 750, 1280];
+    pub const MAX_BYTES: usize = 4 * 1024 * 1024;
+
+    pub fn is_size(value: u32) -> bool {
+        SIZES.contains(&value)
+    }
+
+    pub fn is_video_id(video_id: &str) -> bool {
+        super::image_limits::is_template_id(video_id)
+    }
+}
+
+pub mod cover_settings {
+    pub const KEY_QUALITY: &str = "cover.quality";
+    pub const KEY_ANIMATED: &str = "cover.animated";
+
+    pub const ECONOMY: &str = "economy";
+    pub const STANDARD: &str = "standard";
+    pub const HIGH: &str = "high";
+    pub const MAXIMUM: &str = "maximum";
+
+    pub const QUALITIES: &[&str] = &[ECONOMY, STANDARD, HIGH, MAXIMUM];
+    pub const DEFAULT_QUALITY: &str = STANDARD;
+    pub const DEFAULT_ANIMATED: bool = true;
+
+    pub fn is_key(key: &str) -> bool {
+        key == KEY_QUALITY || key == KEY_ANIMATED
+    }
+
+    pub fn is_quality(value: &str) -> bool {
+        QUALITIES.contains(&value)
+    }
 }
 
 pub mod catalog_feeds {
@@ -636,6 +751,7 @@ pub mod audiences {
 
 pub mod payloads {
     use serde::{Deserialize, Serialize};
+    use serde_json::Value;
 
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub struct AudioFormat {
@@ -643,6 +759,12 @@ pub mod payloads {
         pub channels: u16,
         pub bits: u16,
         pub valid_bits: u16,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct QualityOption {
+        pub id: String,
+        pub tier: String,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -914,6 +1036,8 @@ pub mod payloads {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub quality: Option<Quality>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality_tier: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub subtype: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub release_date: Option<String>,
@@ -931,6 +1055,8 @@ pub mod payloads {
         pub followers: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub description: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub video_cover_id: Option<String>,
     }
 
     impl CatalogItem {
@@ -949,6 +1075,7 @@ pub mod payloads {
                 explicit: None,
                 available: None,
                 quality: None,
+                quality_tier: None,
                 subtype: None,
                 release_date: None,
                 item_count: None,
@@ -958,6 +1085,7 @@ pub mod payloads {
                 album_id: None,
                 followers: None,
                 description: None,
+                video_cover_id: None,
             }
         }
 
@@ -1059,6 +1187,53 @@ pub mod payloads {
     pub struct LibraryQueryResult {
         pub items: Vec<CatalogItem>,
         pub total: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ImageGetParams {
+        pub image_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub size: Option<u32>,
+    }
+
+    impl ImageGetParams {
+        pub fn size(&self) -> u32 {
+            self.size.unwrap_or(crate::image_limits::DEFAULT_SIZE)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ImageGetResult {
+        pub mime: String,
+        pub data_base64: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct VideoGetParams {
+        pub video_id: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct VideoGetResult {
+        pub mime: String,
+        pub data_base64: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SettingsGetParams {
+        pub key: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SettingsSetParams {
+        pub key: String,
+        pub value: Value,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SettingsValue {
+        pub key: String,
+        pub value: Value,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1233,7 +1408,7 @@ pub mod payloads {
         pub item_id: Option<String>,
     }
 
-    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     pub struct PlaybackState {
         pub status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1246,6 +1421,10 @@ pub mod payloads {
         pub repeat: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub source: Option<QueueSource>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub volume: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub muted: Option<bool>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1273,11 +1452,25 @@ pub mod payloads {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub album: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub album_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub artists: Vec<TrackArtist>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub image_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub duration_ms: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub images: Option<ImageTemplate>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub qualities: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct TrackArtist {
+        pub id: String,
+        pub name: String,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1347,12 +1540,23 @@ pub mod payloads {
         }
     }
 
+    fn deserialize_explicit_pivot<'de, D>(deserializer: D) -> Result<Option<Option<i64>>, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Option::<i64>::deserialize(deserializer).map(Some)
+    }
+
     #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub struct QueueShuffleParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub seed: Option<u32>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub pivot: Option<i64>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_explicit_pivot"
+        )]
+        pub pivot: Option<Option<i64>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub scope: Option<QueueShuffleScope>,
     }
@@ -1393,6 +1597,8 @@ pub mod payloads {
     pub struct PlayParams {
         pub tracks: Vec<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub quality: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub device: Option<String>,
@@ -1406,6 +1612,8 @@ pub mod payloads {
         pub max_seconds: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub source: Option<QueueSource>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub shuffle: Option<bool>,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1426,6 +1634,11 @@ pub mod payloads {
         pub volume: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub force: Option<bool>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct MuteSetParams {
+        pub muted: bool,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1536,6 +1749,14 @@ pub mod payloads {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub quality_label: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub quality_requested: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub muted: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub volume_locked: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub volume_lock_reason: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub volume_forced: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub output: Option<NegotiatedFormat>,
@@ -1642,6 +1863,14 @@ mod quality_tests {
             serde_json::to_string(&Quality::HiResLossless).unwrap(),
             "\"HI_RES_LOSSLESS\""
         );
+    }
+
+    #[test]
+    fn rejects_mqa_and_unstandardized_aliases() {
+        assert_eq!(Quality::parse("MQA"), None);
+        assert_eq!(Quality::parse("HIRES"), None);
+        assert_eq!(Quality::parse("HIRES_LOSSLESS"), None);
+        assert_eq!(Quality::parse("MAX"), None);
     }
 }
 

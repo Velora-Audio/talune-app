@@ -888,3 +888,87 @@ fn fake_daemon_auth_state_carries_profile_only_when_logged_in() {
     let status = only(daemon.handle(request(5, methods::AUTH_STATUS, json!({}))));
     assert!(result_of(&status).get("profile").is_none());
 }
+
+#[test]
+fn mute_set_toggles_and_emits_state() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(1, methods::MUTE_SET, json!({"muted": true})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response");
+    };
+    assert_eq!(response.method.as_deref(), Some(methods::MUTE_SET));
+    let snapshot: talune_protocol::payloads::StatusSnapshot =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(snapshot.muted, Some(true));
+
+    let Message::Event(event) = &messages[1] else {
+        panic!("event");
+    };
+    assert_eq!(event.method, events::PLAYBACK_STATE);
+    let state: talune_protocol::payloads::PlaybackState =
+        serde_json::from_value(event.params.clone()).unwrap();
+    assert_eq!(state.muted, Some(true));
+
+    let messages = daemon.handle(request(2, methods::MUTE_SET, json!({"muted": false})));
+    let snapshot: talune_protocol::payloads::StatusSnapshot =
+        serde_json::from_value(result_of(&messages[0])).unwrap();
+    assert_eq!(snapshot.muted, Some(false));
+
+    let invalid = daemon.handle(request(3, methods::MUTE_SET, json!({})));
+    let Message::Response(response) = &invalid[0] else {
+        panic!("response");
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+}
+
+#[test]
+fn play_with_index_starts_at_index_and_bounds_checked() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(
+        1,
+        methods::PLAY,
+        json!({"tracks": [10, 20, 30], "index": 1}),
+    ));
+    assert!(matches!(&messages[0], Message::Response(r) if r.error.is_none()));
+    let status = only(daemon.handle(request(2, methods::STATUS, json!({}))));
+    let snapshot: talune_protocol::payloads::StatusSnapshot =
+        serde_json::from_value(result_of(&status)).unwrap();
+    assert_eq!(snapshot.index, 1);
+    assert_eq!(snapshot.track_id, Some(20));
+
+    let out_of_bounds = daemon.handle(request(
+        3,
+        methods::PLAY,
+        json!({"tracks": [10, 20, 30], "index": 5}),
+    ));
+    let Message::Response(response) = &out_of_bounds[0] else {
+        panic!("response");
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+}
+
+#[test]
+fn hello_server_includes_qualities_and_repeat_modes() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(Message::Hello(Hello::client(Peer {
+        name: "test".into(),
+        version: "0.1.0".into(),
+        pid: None,
+    })));
+    let Message::Hello(reply) = &messages[0] else {
+        panic!("hello");
+    };
+    let qualities = reply.qualities.as_ref().expect("qualities");
+    assert_eq!(qualities.len(), 4);
+    assert_eq!(qualities[0].id, "LOW");
+    assert_eq!(qualities[2].id, "LOSSLESS");
+
+    let modes = reply.repeat_modes.as_ref().expect("repeat_modes");
+    assert_eq!(modes, &["Off", "All", "One"]);
+}

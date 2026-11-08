@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "video.get",
+  "params": {
+    "video_id": "aa/bb/cc"
+  }
+}
