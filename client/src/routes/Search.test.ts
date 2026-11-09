@@ -207,7 +207,17 @@ describe('renderização dos resultados', () => {
     for (const opcao of FILTROS_BUSCA) {
       expect(body).toContain(opcao.rotulo);
     }
+    expect(body).toContain('role="group"');
+    expect(body).toContain('aria-label="Filtros"');
     expect(body).toContain('aria-pressed="true"');
+    expect(body.match(/aria-pressed="false"/g)).toHaveLength(4);
+  });
+
+  it('tripwire: os filtros usam os tipos plurais do contrato', () => {
+    expect(fonte).toContain("return ['artists']");
+    expect(fonte).toContain("return ['albums']");
+    expect(fonte).toContain("return ['playlists']");
+    expect(fonte).toContain("return ['tracks']");
   });
 });
 
@@ -289,12 +299,12 @@ describe('abertura de detalhe', () => {
 });
 
 describe('comando de busca', () => {
-  it('mapeia cada filtro para os tipos do endpoint', () => {
+  it('mapeia cada filtro para os tipos plurais do contrato search_types', () => {
     expect(tiposDoFiltro('tudo')).toBeUndefined();
-    expect(tiposDoFiltro('artists')).toEqual(['artist']);
-    expect(tiposDoFiltro('albums')).toEqual(['album']);
-    expect(tiposDoFiltro('playlists')).toEqual(['playlist']);
-    expect(tiposDoFiltro('tracks')).toEqual(['track']);
+    expect(tiposDoFiltro('artists')).toEqual(['artists']);
+    expect(tiposDoFiltro('albums')).toEqual(['albums']);
+    expect(tiposDoFiltro('playlists')).toEqual(['playlists']);
+    expect(tiposDoFiltro('tracks')).toEqual(['tracks']);
   });
 
   it('descreve a falha do endpoint com mensagem amigável', () => {
@@ -307,7 +317,7 @@ describe('comando de busca', () => {
 
     await buscarCatalogo('rock', 'tracks');
 
-    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', ['track']);
+    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', ['tracks']);
     expect(estadoBusca.carregando).toBe(false);
     expect(estadoBusca.erro).toBeNull();
   });

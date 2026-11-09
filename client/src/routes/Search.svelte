@@ -29,10 +29,10 @@
   let pedidoAtual = 0;
 
   export function tiposDoFiltro(filtro: FiltroBusca): string[] | undefined {
-    if (filtro === 'artists') return ['artist'];
-    if (filtro === 'albums') return ['album'];
-    if (filtro === 'playlists') return ['playlist'];
-    if (filtro === 'tracks') return ['track'];
+    if (filtro === 'artists') return ['artists'];
+    if (filtro === 'albums') return ['albums'];
+    if (filtro === 'playlists') return ['playlists'];
+    if (filtro === 'tracks') return ['tracks'];
     return undefined;
   }
 
