@@ -3,6 +3,7 @@
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
+  import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
 
   export interface EstadoHome {
     carregando: boolean;
@@ -245,11 +246,12 @@
     proxima.focus();
   }
 
-  async function tocarCartao(item: ItemTrilho): Promise<void> {
+  async function tocarCartao(item: ItemTrilho, secaoTitulo = ''): Promise<void> {
     try {
       if (item.tipo === 'track') {
         await queueTrack(item.id);
-        await queuePlay(item.id);
+        const origem = secaoTitulo.trim() === '' ? null : origemDaSecao(secaoTitulo);
+        await queuePlay(item.id, origem);
         await tocador.atualizar();
         return;
       }
@@ -260,7 +262,8 @@
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
+      const origem = origemDaColecao(item.tipo, item.id, item.titulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
@@ -382,7 +385,7 @@
             itens={itensDe(secao)}
             verTudo={secao.nextCursor ? abrirSecao : null}
             aoAbrirItem={abrirItem}
-            aoTocarItem={(item) => void tocarCartao(item)}
+            aoTocarItem={(item) => void tocarCartao(item, secao.title)}
             cartao={cartao}
           />
         {/each}

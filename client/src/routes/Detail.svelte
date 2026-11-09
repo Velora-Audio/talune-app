@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { catalogAlbum, catalogArtist, catalogPlaylist, queuePlay, queueTrack } from '../lib/ipc/commands';
   import { formatarDuracaoTotal } from '../components/comum/CabecalhoAlbum.svelte';
+  import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
   import type {
     CatalogDetailPage,
     CatalogDetailSection,
@@ -68,6 +69,12 @@
   const rotaTipo = $derived(tipo);
 
   const itemPrincipal = $derived(estado.pagina?.item ?? null);
+  const origemDaPagina = $derived.by(() => {
+    const item = itemPrincipal;
+    if (item === null) return null;
+    if (item.type !== 'album' && item.type !== 'artist' && item.type !== 'playlist') return null;
+    return origemDaColecao(item.type, item.id, item.title);
+  });
   const secoes = $derived(estado.pagina?.sections ?? []);
   const imagens = $derived(estado.pagina?.images ?? null);
 
@@ -149,11 +156,12 @@
     }
   }
 
-  async function tocarCartao(item: ItemTrilho): Promise<void> {
+  async function tocarCartao(item: ItemTrilho, secaoTitulo = ''): Promise<void> {
     try {
       if (item.tipo === 'track') {
         await queueTrack(item.id);
-        await queuePlay(item.id);
+        const origem = secaoTitulo.trim() === '' ? null : origemDaSecao(secaoTitulo);
+        await queuePlay(item.id, origem);
         await tocador.atualizar();
         return;
       }
@@ -168,7 +176,8 @@
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
+      const origem = origemDaColecao(item.tipo, item.id, item.titulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
@@ -183,11 +192,15 @@
     await tocador.tocarLista(
       lista.map((f) => f.id),
       indiceInicial,
+      origemDaPagina,
     );
   }
 
   async function embaralharFaixas(lista: CatalogDetailItem[]): Promise<void> {
-    await tocador.tocarEmbaralhado(lista.map((f) => f.id));
+    await tocador.tocarEmbaralhado(
+      lista.map((f) => f.id),
+      origemDaPagina,
+    );
   }
 
   function itensDe(secao: CatalogDetailSection): ItemTrilho[] {
@@ -387,7 +400,7 @@
               itens={itensDe(secao)}
               images={imagens}
               aoAbrirItem={(id, itemTipo, albumId) => abrirItem(id, itemTipo, albumId)}
-              aoTocarItem={(item) => void tocarCartao(item)}
+              aoTocarItem={(item) => void tocarCartao(item, secao.title)}
             />
           {/each}
         </div>

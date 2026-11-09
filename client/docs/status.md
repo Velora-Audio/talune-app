@@ -11,6 +11,19 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   álbum→artista→playlist e mostrava "Não foi possível carregar a página".
   Testes: `catalog_home_track_item_keeps_the_album_id` no shell e
   `itemDoTrilho` no `Home.test.ts`.
+- Origem da fila na barra do player (2026-11-08, wire 1.18). Spec em
+  [specs/2026-11-08-origem-da-fila-na-barra.md](specs/2026-11-08-origem-da-fila-na-barra.md).
+  - Shell: `QueueStatus` e `QueueView` trocam `source_title` pelo `QueueSource`
+    tipado (`kind`, `title`, `itemType`, `itemId`); `queue_play`,
+    `queue_play_list`, `queue_play_shuffled` e `queue_set` aceitam `source` e
+    repassam 1:1 para `play`/`queue.set`.
+  - UI: `linhaDaOrigem` mapeia `kind` para `♪ Músicas`, `♪ Busca`, `◉ <título>`
+    ou `♪ <título>`; sem `source`, kind desconhecido ou título vazio não há
+    linha. A linha fica abaixo do artista, com glifo `aria-hidden`, texto
+    acessível `Tocando de:` e link para a página quando há `item_type` e
+    `item_id`.
+  - Intenção: Home (trilho e cartão), Detalhe (cabeçalho, faixas e seções),
+    Busca (lista e cartões) e Biblioteca (embaralhar) enviam a origem.
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).

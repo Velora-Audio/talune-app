@@ -96,7 +96,7 @@ describe('tela de detalhe (album e artista)', () => {
 
   it('capa do trilho toca no hover sem sair da página', () => {
     expect(fonte).toContain('tocarCartao');
-    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item)}');
+    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item, secao.title)}');
     expect(fonte).toContain('queueTrack(item.id)');
   });
 

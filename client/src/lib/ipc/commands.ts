@@ -18,6 +18,7 @@ import type {
   LibraryResults,
   PlaybackQuality,
   QueueStatus,
+  QueueSource,
   QueueView,
   TrackRef,
 } from './types';
@@ -135,16 +136,36 @@ export function queueStatus(): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_status');
 }
 
-export function queuePlay(trackId?: string): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_play', { trackId: trackId ?? null });
+export function queuePlay(
+  trackId?: string,
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play', {
+    trackId: trackId ?? null,
+    source: source ?? null,
+  });
 }
 
-export function queuePlayList(trackIds: string[], index: number): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_play_list', { trackIds, index });
+export function queuePlayList(
+  trackIds: string[],
+  index: number,
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_list', {
+    trackIds,
+    index,
+    source: source ?? null,
+  });
 }
 
-export function queuePlayShuffled(trackIds: string[]): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_play_shuffled', { trackIds });
+export function queuePlayShuffled(
+  trackIds: string[],
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_shuffled', {
+    trackIds,
+    source: source ?? null,
+  });
 }
 
 export function queuePause(): Promise<QueueStatus> {
@@ -226,6 +247,10 @@ export function queueGet(): Promise<QueueView> {
   return invoke<QueueView>('queue_get');
 }
 
-export function queueSet(trackIds: string[], index: number): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_set', { trackIds, index });
+export function queueSet(
+  trackIds: string[],
+  index: number,
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_set', { trackIds, index, source: source ?? null });
 }

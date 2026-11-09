@@ -1,6 +1,13 @@
 import { createContext } from 'svelte';
 import { urlDaCapa } from '../ipc/capas';
-import type { LibraryResults, PlaybackQuality, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import type {
+  LibraryResults,
+  PlaybackQuality,
+  QueueSource,
+  QueueStatus,
+  QueueView,
+  TrackRef,
+} from '../ipc/types';
 import {
   acomodarSeek,
   alvoSeekMs,
@@ -15,6 +22,7 @@ import {
   type ArmazemSeek,
 } from './maquinaSeek';
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
+import { origemDaBiblioteca } from './origem';
 import { interpolarPonteiro } from './ponteiro';
 import { proximoModoRepeticao } from './repeticao';
 
@@ -47,12 +55,20 @@ export interface DependenciasTocador {
   volume: (nivel: number, force: boolean) => Promise<QueueStatus>;
   mute: (muted: boolean) => Promise<QueueStatus>;
   shuffle: () => Promise<QueueStatus>;
-  playShuffled: (trackIds: string[]) => Promise<QueueStatus>;
+  playShuffled: (trackIds: string[], origem?: QueueSource | null) => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
   repeat: (mode: string) => Promise<QueueStatus>;
   biblioteca: () => Promise<LibraryResults>;
-  definirFila: (trackIds: string[], index: number) => Promise<QueueStatus>;
-  tocarLista: (trackIds: string[], index: number) => Promise<QueueStatus>;
+  definirFila: (
+    trackIds: string[],
+    index: number,
+    origem?: QueueSource | null,
+  ) => Promise<QueueStatus>;
+  tocarLista: (
+    trackIds: string[],
+    index: number,
+    origem?: QueueSource | null,
+  ) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
 }
 
@@ -75,7 +91,7 @@ export class Tocador {
   erro = $state<string | null>(null);
   erroVolume = $state<string | null>(null);
   erroQualidade = $state<string | null>(null);
-  origem = $state<string | null>(null);
+  origem = $state<QueueSource | null>(null);
   qualidadeRotulo = $state<string | null>(null);
   qualidadeTier = $state<string | null>(null);
   ocupadoBiblioteca = $state(false);
@@ -115,7 +131,7 @@ export class Tocador {
     try {
       const fila = await this.deps.fila();
       this.embaralhado = fila.shuffled === true;
-      if (this.origem === null) this.origem = fila.sourceTitle;
+      if (this.origem === null) this.origem = fila.source;
     } catch (erro) {
       this.erro = mensagem(erro);
     }
@@ -220,7 +236,7 @@ export class Tocador {
         this.erro = 'A biblioteca está vazia.';
         return;
       }
-      await this.tocarEmbaralhado(faixas);
+      await this.tocarEmbaralhado(faixas, origemDaBiblioteca());
     } catch (erro) {
       this.erro = mensagem(erro);
     } finally {
@@ -228,11 +244,15 @@ export class Tocador {
     }
   }
 
-  async tocarLista(trackIds: readonly string[], indice: number): Promise<boolean> {
+  async tocarLista(
+    trackIds: readonly string[],
+    indice: number,
+    origem: QueueSource | null = null,
+  ): Promise<boolean> {
     const faixas = faixasValidas(trackIds);
     if (faixas.length === 0) return false;
     try {
-      this.aplicar(await this.deps.tocarLista(faixas, Math.max(0, indice)));
+      this.aplicar(await this.deps.tocarLista(faixas, Math.max(0, indice), origem));
       await this.lerFila();
       return true;
     } catch (erro) {
@@ -241,11 +261,14 @@ export class Tocador {
     }
   }
 
-  async tocarEmbaralhado(trackIds: readonly string[]): Promise<boolean> {
+  async tocarEmbaralhado(
+    trackIds: readonly string[],
+    origem: QueueSource | null = null,
+  ): Promise<boolean> {
     const faixas = faixasValidas(trackIds);
     if (faixas.length === 0) return false;
     try {
-      this.aplicar(await this.deps.playShuffled(faixas));
+      this.aplicar(await this.deps.playShuffled(faixas, origem));
       await this.lerFila();
       return true;
     } catch (erro) {
@@ -324,7 +347,7 @@ export class Tocador {
     this.erro = status.error;
     this.buffering = status.buffering === true;
     this.repeat = status.repeat;
-    this.origem = status.sourceTitle;
+    this.origem = status.source;
     this.qualidadeRotulo = status.qualityLabel;
     this.qualidadeTier = status.qualityTier;
     if (status.muted !== undefined && status.muted !== null) {

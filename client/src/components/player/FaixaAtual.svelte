@@ -1,12 +1,14 @@
 <script lang="ts">
+  import type { QueueSource } from '../../lib/ipc/types';
   import type { FotoFaixa } from '../../lib/tocador/Tocador.svelte';
+  import { destinoDaOrigem, linhaDaOrigem, ROTULO_ORIGEM } from '../../lib/tocador/origem';
   import Icone from '../Icone.svelte';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
 
   interface Propriedades {
     trackId: string;
     foto: FotoFaixa | null;
-    origem: string | null;
+    origem: QueueSource | null;
   }
 
   let { trackId, foto, origem }: Propriedades = $props();
@@ -19,7 +21,9 @@
     return atual.titulo ?? 'Título indisponível';
   });
   const tituloReal = $derived(atual?.titulo ?? null);
-  const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? origem);
+  const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? null);
+  const linhaOrigem = $derived(linhaDaOrigem(origem));
+  const destinoOrigem = $derived(destinoDaOrigem(origem));
   const destinoFaixa = $derived(
     !vazio && atual?.albumId ? `#/detail/${encodeURIComponent(atual.albumId)}?tipo=album&faixa=${encodeURIComponent(trackId)}` : null,
   );
@@ -65,6 +69,19 @@
       </p>
     {:else if !vazio && linhaSecundaria}
       <p class="origem" title={linhaSecundaria}>{linhaSecundaria}</p>
+    {/if}
+    {#if !vazio && linhaOrigem}
+      {#if destinoOrigem}
+        <a class={['fila-origem', 'fila-origem-link']} href={destinoOrigem} title={linhaOrigem.texto}>
+          <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
+          <span class="tl-visualmente-oculto">{ROTULO_ORIGEM}:</span>{' '}{linhaOrigem.texto}
+        </a>
+      {:else}
+        <p class="fila-origem" title={linhaOrigem.texto}>
+          <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
+          <span class="tl-visualmente-oculto">{ROTULO_ORIGEM}:</span>{' '}{linhaOrigem.texto}
+        </p>
+      {/if}
     {/if}
   </div>
 </div>
@@ -137,5 +154,35 @@
     font-size: var(--tl-type-caption-size);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .fila-origem {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+    overflow: hidden;
+    max-inline-size: 100%;
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fila-origem-link {
+    border-radius: var(--tl-radius-sm);
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .fila-origem-icone {
+    flex: none;
   }
 </style>

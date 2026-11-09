@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LibraryResults, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import type { LibraryResults, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
 
 function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
@@ -17,7 +17,7 @@ function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
     repeat: null,
     qualityLabel: null,
     qualityTier: null,
-    sourceTitle: null,
+    source: null,
     error: null,
     buffering: null,
     ...parcial,
@@ -29,7 +29,7 @@ function fila(parcial: Partial<QueueView> = {}): QueueView {
     trackIds: ['11'],
     index: 0,
     shuffled: false,
-    sourceTitle: null,
+    source: null,
     ...parcial,
   };
 }
@@ -70,6 +70,7 @@ function bancada(agora = { ms: 1_000 }) {
   const listas: Array<{ faixas: string[]; indice: number }> = [];
   const pedidosFaixa: string[] = [];
   const qualidades: string[] = [];
+  const origens: Array<QueueSource | null> = [];
   const timers: Array<{ em: number; acao: () => void }> = [];
   let ouvinte: ((status: QueueStatus) => void) | null = null;
   const deps: DependenciasTocador = {
@@ -124,9 +125,10 @@ function bancada(agora = { ms: 1_000 }) {
       chamadas.push('shuffle');
       return Promise.resolve(status());
     },
-    playShuffled: (trackIds) => {
+    playShuffled: (trackIds, origem = null) => {
       chamadas.push('play-shuffled');
       filas.push({ faixas: trackIds, indice: 0 });
+      origens.push(origem);
       return Promise.resolve(status({ isPlaying: true }));
     },
     unshuffle: () => {
@@ -138,12 +140,14 @@ function bancada(agora = { ms: 1_000 }) {
       return Promise.resolve(status({ repeat: mode }));
     },
     biblioteca: () => Promise.resolve(biblioteca()),
-    definirFila: (trackIds, index) => {
+    definirFila: (trackIds, index, origem = null) => {
       filas.push({ faixas: [...trackIds], indice: index });
+      origens.push(origem);
       return Promise.resolve(status({ trackId: trackIds[index] ?? '' }));
     },
-    tocarLista: (trackIds, index) => {
+    tocarLista: (trackIds, index, origem = null) => {
       listas.push({ faixas: [...trackIds], indice: index });
+      origens.push(origem);
       return Promise.resolve(status({ trackId: trackIds[index] ?? '', isPlaying: true }));
     },
     assinar: (handler) => {
@@ -163,6 +167,7 @@ function bancada(agora = { ms: 1_000 }) {
     listas,
     pedidosFaixa,
     qualidades,
+    origens,
     timers,
     deps,
     emitir: (proximo: QueueStatus) => ouvinte?.(proximo),
@@ -373,6 +378,49 @@ describe('Tocador', () => {
     expect(tocador.embaralhado).toBe(true);
     expect(tocador.ocupadoBiblioteca).toBe(false);
     expect(tocador.erro).toBeNull();
+  });
+
+  it('tocar biblioteca manda a origem library e o core devolve a linha', async () => {
+    const { tocador, deps, origens } = bancada();
+    deps.playShuffled = (trackIds, origem = null) => {
+      origens.push(origem);
+      return Promise.resolve(status({ trackId: trackIds[0] ?? '', isPlaying: true, source: origem }));
+    };
+    await tocador.tocarBibliotecaEmbaralhada();
+    expect(origens).toEqual([{ kind: 'library', title: 'Músicas' }]);
+    expect(tocador.origem).toEqual({ kind: 'library', title: 'Músicas' });
+  });
+
+  it('origem tipada vem do status e some quando o core não manda', async () => {
+    const { tocador, deps } = bancada();
+    deps.status = () =>
+      Promise.resolve(
+        status({
+          source: {
+            kind: 'album',
+            title: 'Maré de Vidro',
+            itemType: 'album',
+            itemId: 'alb-7',
+          },
+        }),
+      );
+    await tocador.atualizar();
+    expect(tocador.origem).toEqual({
+      kind: 'album',
+      title: 'Maré de Vidro',
+      itemType: 'album',
+      itemId: 'alb-7',
+    });
+    deps.status = () => Promise.resolve(status({ source: null }));
+    await tocador.atualizar();
+    expect(tocador.origem).toBeNull();
+  });
+
+  it('tocar lista repassa a origem da coleção para o play', async () => {
+    const { tocador, origens } = bancada();
+    const origem = { kind: 'artist', title: 'Íris Cobalto', itemType: 'artist', itemId: 'art-3' };
+    await tocador.tocarLista(['1', '2'], 1, origem);
+    expect(origens).toEqual([origem]);
   });
 
   it('tocar embaralhado faz uma chamada play com shuffle e não monta fila nem pivô', async () => {
