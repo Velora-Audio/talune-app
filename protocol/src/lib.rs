@@ -289,6 +289,7 @@ pub mod capabilities {
     pub const CACHE_COVERS: &str = "cache_covers";
     pub const LIBRARY_WRITE: &str = "library.write";
     pub const COLLECTION_EXTRAS: &str = "collection.extras";
+    pub const SCROBBLE: &str = "scrobble";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -308,6 +309,7 @@ pub mod capabilities {
         CACHE_COVERS,
         LIBRARY_WRITE,
         COLLECTION_EXTRAS,
+        SCROBBLE,
     ];
 }
 
@@ -362,6 +364,12 @@ pub mod methods {
     pub const COLLECTION_SAVE_LATER_ADD: &str = "collection.saveLaterAdd";
     pub const COLLECTION_SAVE_LATER_REMOVE: &str = "collection.saveLaterRemove";
     pub const COLLECTION_PURCHASES: &str = "collection.purchases";
+    pub const CATALOG_EXPLORE: &str = "catalog.explore";
+    pub const CATALOG_VIDEO: &str = "catalog.video";
+    pub const SCROBBLE_STATUS: &str = "scrobble.status";
+    pub const SCROBBLE_LOGIN: &str = "scrobble.login";
+    pub const SCROBBLE_COMPLETE: &str = "scrobble.complete";
+    pub const SCROBBLE_LOGOUT: &str = "scrobble.logout";
     pub const IMAGE_GET: &str = "image.get";
     pub const VIDEO_GET: &str = "video.get";
 
@@ -416,6 +424,12 @@ pub mod methods {
         COLLECTION_SAVE_LATER_ADD,
         COLLECTION_SAVE_LATER_REMOVE,
         COLLECTION_PURCHASES,
+        CATALOG_EXPLORE,
+        CATALOG_VIDEO,
+        SCROBBLE_STATUS,
+        SCROBBLE_LOGIN,
+        SCROBBLE_COMPLETE,
+        SCROBBLE_LOGOUT,
         IMAGE_GET,
         VIDEO_GET,
     ];
@@ -806,6 +820,7 @@ pub mod section_kinds {
     pub const RECENTLY_PLAYED: &str = "recently_played";
     pub const LATEST_RELEASE: &str = "latest_release";
     pub const VIDEOS: &str = "videos";
+    pub const SIMILAR_VIDEOS: &str = "similar_videos";
     pub const GENERIC: &str = "generic";
 }
 
@@ -1608,6 +1623,37 @@ pub mod payloads {
         pub locale: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub seed: Option<String>,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogExploreParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub country: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub locale: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub seed: Option<String>,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ScrobbleStatus {
+        pub connected: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub username: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ScrobbleChallenge {
+        pub login_id: String,
+        pub verification_uri: String,
+        pub expires_in: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct ScrobbleCompleteParams {
+        pub login_id: String,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

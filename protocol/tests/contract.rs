@@ -268,7 +268,8 @@ fn hello_capabilities_are_stable() {
             "settings",
             "cache_covers",
             "library.write",
-            "collection.extras"
+            "collection.extras",
+            "scrobble"
         ])
     );
 }
@@ -770,7 +771,7 @@ fn protocol_version_is_1_18() {
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 52);
+    assert_eq!(methods::ALL.len(), 58);
     assert_eq!(events::ALL.len(), 13);
 }
 

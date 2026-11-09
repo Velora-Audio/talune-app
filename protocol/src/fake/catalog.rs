@@ -243,6 +243,52 @@ pub(super) fn home(logged_in: bool, seed: Option<&str>) -> CatalogPage {
     }
 }
 
+pub(super) fn explore(logged_in: bool, seed: Option<&str>) -> CatalogPage {
+    let sections = vec![
+        grid(CatalogSection::new(
+            "explore.new",
+            section_kinds::NEW_RELEASES,
+            "Novidades",
+            vec![album_two()],
+        )),
+        list(CatalogSection::new(
+            "explore.top",
+            section_kinds::TOP_HITS,
+            "Mais tocadas",
+            vec![track_one(), track_two()],
+        )),
+        list(CatalogSection::new(
+            "explore.videos",
+            section_kinds::VIDEOS,
+            "Vídeos",
+            vec![video_one()],
+        )),
+    ];
+    CatalogPage {
+        seed: Some(seed.unwrap_or(DEFAULT_SEED).to_owned()),
+        ..page(sections, None, audience(logged_in), 300)
+    }
+}
+
+pub(super) fn video_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
+    let subject = (id == "4001").then(video_one)?;
+    Some(page(
+        vec![list(CatalogSection::new(
+            section_kinds::SIMILAR_VIDEOS,
+            section_kinds::SIMILAR_VIDEOS,
+            "Vídeos relacionados",
+            vec![CatalogItem {
+                image_id: Some("vid/4002".into()),
+                subtitle: Some("Artista Beta".into()),
+                ..CatalogItem::new(item_types::VIDEO, "4002", "Clipe Dois")
+            }],
+        ))],
+        Some(subject),
+        audience(logged_in),
+        600,
+    ))
+}
+
 pub(super) fn more(logged_in: bool, cursor: &str) -> Option<CatalogPage> {
     (cursor == POPULAR_CURSOR).then(|| {
         page(

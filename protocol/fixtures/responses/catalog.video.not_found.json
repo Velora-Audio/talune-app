@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.video",
+  "error": {
+    "code": "not_found",
+    "message": "entidade inexistente",
+    "retryable": false
+  }
+}

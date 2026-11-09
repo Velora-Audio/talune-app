@@ -3,15 +3,16 @@ use serde_json::{json, Value};
 use crate::payloads::{
     AlbumCredits, AlbumReview, AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams,
     AuthLoginParams, AuthState, CacheClearResult, CachePruneResult, CacheScopeParams,
-    CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogHomeParams,
-    CatalogMoreParams, CollectionPurchasesResult, CreditContributor, CreditRole, DeviceInfo,
-    FinishedTrack, ImageGetParams, ImageGetResult, LibraryQueryParams, LibraryQueryResult,
-    LibraryRecentsParams, LibraryRecentsRemoveParams, LibraryRecentsRemoveResult,
-    LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult, PlaybackState, Quality,
-    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
-    RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams, SaveLaterPage,
-    SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot, TrackCredits,
-    TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
+    CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogExploreParams,
+    CatalogHomeParams, CatalogMoreParams, CollectionPurchasesResult, CreditContributor, CreditRole,
+    DeviceInfo, FinishedTrack, ImageGetParams, ImageGetResult, LibraryQueryParams,
+    LibraryQueryResult, LibraryRecentsParams, LibraryRecentsRemoveParams,
+    LibraryRecentsRemoveResult, LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult,
+    PlaybackState, Quality, QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource,
+    QueueUnshuffleResult, RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams,
+    SaveLaterPage, ScrobbleChallenge, ScrobbleCompleteParams, ScrobbleStatus, SettingsGetParams,
+    SettingsSetParams, SettingsValue, StatusSnapshot, TrackCredits, TrackStarted, UserProfile,
+    VideoGetParams, VideoGetResult,
 };
 use crate::{
     auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
@@ -41,6 +42,10 @@ pub struct FakeDaemon {
     cover_cache_budget_mb: u32,
     saved: Vec<String>,
     hidden_recents: Vec<String>,
+    scrobble_connected: bool,
+    scrobble_username: Option<String>,
+    pending_scrobble: Option<ScrobbleChallenge>,
+    scrobble_logins: u32,
 }
 
 impl Default for FakeDaemon {
@@ -98,6 +103,10 @@ impl FakeDaemon {
             cover_cache_budget_mb: cover_settings::DEFAULT_CACHE_BUDGET_MB,
             saved: Vec::new(),
             hidden_recents: Vec::new(),
+            scrobble_connected: false,
+            scrobble_username: None,
+            pending_scrobble: None,
+            scrobble_logins: 0,
         }
     }
 
@@ -203,6 +212,12 @@ impl FakeDaemon {
             }
             methods::CATALOG_MORE => self.catalog_more(id, request.params),
             methods::CATALOG_ALBUM_CREDITS => self.catalog_album_credits(id, request.params),
+            methods::CATALOG_EXPLORE => self.catalog_explore(id, request.params),
+            methods::CATALOG_VIDEO => self.catalog_video(id, request.params),
+            methods::SCROBBLE_STATUS => vec![ok(&method, id, to_value(&self.scrobble_status()))],
+            methods::SCROBBLE_LOGIN => self.scrobble_login(id),
+            methods::SCROBBLE_COMPLETE => self.scrobble_complete(id, request.params),
+            methods::SCROBBLE_LOGOUT => self.scrobble_logout(id),
             methods::COLLECTION_SAVE_LATER => self.collection_save_later(id, request.params),
             methods::COLLECTION_SAVE_LATER_ADD => {
                 self.library_save(&method, id, request.params, true)
@@ -707,6 +722,95 @@ impl FakeDaemon {
             unreadable: 1,
         };
         vec![ok(methods::COLLECTION_PURCHASES, id, to_value(&result))]
+    }
+
+    fn catalog_explore(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            CatalogExploreParams::default()
+        } else {
+            match serde_json::from_value::<CatalogExploreParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::CATALOG_EXPLORE, id)],
+            }
+        };
+        if !valid_limit(params.limit) {
+            return vec![invalid_params(methods::CATALOG_EXPLORE, id)];
+        }
+        let page = catalog::explore(self.logged_in, params.seed.as_deref());
+        vec![ok(methods::CATALOG_EXPLORE, id, to_value(&page))]
+    }
+
+    fn catalog_video(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogDetailParams>(params) else {
+            return vec![invalid_params(methods::CATALOG_VIDEO, id)];
+        };
+        if params.id.is_empty() || !valid_limit(params.limit) {
+            return vec![invalid_params(methods::CATALOG_VIDEO, id)];
+        }
+        match catalog::video_page(self.logged_in, &params.id) {
+            Some(page) => vec![ok(methods::CATALOG_VIDEO, id, to_value(&page))],
+            None => vec![error(
+                methods::CATALOG_VIDEO,
+                id,
+                error_codes::NOT_FOUND,
+                "entidade inexistente",
+            )],
+        }
+    }
+
+    fn scrobble_status(&self) -> ScrobbleStatus {
+        ScrobbleStatus {
+            connected: self.scrobble_connected,
+            username: self.scrobble_username.clone(),
+        }
+    }
+
+    fn scrobble_login(&mut self, id: u64) -> Vec<Message> {
+        if let Some(challenge) = &self.pending_scrobble {
+            return vec![ok(methods::SCROBBLE_LOGIN, id, to_value(challenge))];
+        }
+        self.scrobble_logins += 1;
+        let challenge = ScrobbleChallenge {
+            login_id: format!("scrobble-{:04}", self.scrobble_logins),
+            verification_uri: "https://lastfm.example/authorize".into(),
+            expires_in: 300,
+        };
+        let response = ok(methods::SCROBBLE_LOGIN, id, to_value(&challenge));
+        self.pending_scrobble = Some(challenge);
+        vec![response]
+    }
+
+    fn scrobble_complete(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<ScrobbleCompleteParams>(params) else {
+            return vec![invalid_params(methods::SCROBBLE_COMPLETE, id)];
+        };
+        let matches = self
+            .pending_scrobble
+            .as_ref()
+            .is_some_and(|challenge| challenge.login_id == params.login_id);
+        if !matches {
+            return vec![error(
+                methods::SCROBBLE_COMPLETE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "login pendente não encontrado",
+            )];
+        }
+        self.pending_scrobble = None;
+        self.scrobble_connected = true;
+        self.scrobble_username = Some("ouvinte42".into());
+        vec![ok(
+            methods::SCROBBLE_COMPLETE,
+            id,
+            to_value(&self.scrobble_status()),
+        )]
+    }
+
+    fn scrobble_logout(&mut self, id: u64) -> Vec<Message> {
+        self.scrobble_connected = false;
+        self.scrobble_username = None;
+        self.pending_scrobble = None;
+        vec![ok(methods::SCROBBLE_LOGOUT, id, json!({}))]
     }
 
     fn catalog_album_credits(&self, id: u64, params: Value) -> Vec<Message> {
