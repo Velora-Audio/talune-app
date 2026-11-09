@@ -183,6 +183,9 @@ Decisões registradas do dono:
   TIDAL; o feed `uploads` tem fonte real (`home/feed/uploads` v2).
 - Vídeo: playback não vai para o core (sem HLS/H.264; URL assinada proibida).
 - Last.fm: ir com opt-in, chave do usuário, fila local.
+- R8 vale para campo de contrato simulado. Preferência local de aparência
+  (transparência/Mica, modo do tocador) é do cliente e fica visível; a
+  reorganização de Configurações removeu as duas por engano (`fix/settings-aparencia`).
 
 ## Fase 9 — Profile do usuário (spec tasks/spec-auth-profile.md aprovada; fluxo auth intocado, só adição MINOR 1.14)
 
