@@ -6,7 +6,7 @@
     texto?: string | null;
     icone?: NomeGlifo | null;
     id?: string;
-    rotulo?: string;
+    rotulo: string;
     papel?: 'tab' | null;
     selecionado?: boolean;
     controle?: string | null;
@@ -19,7 +19,7 @@
     texto = null,
     icone = null,
     id = undefined,
-    rotulo = undefined,
+    rotulo,
     papel = null,
     selecionado = false,
     controle = null,
