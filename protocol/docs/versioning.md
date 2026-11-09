@@ -57,8 +57,12 @@ O cliente usa a lista para decidir o que mostrar. Método ausente devolve
 | `catalog.guest` | v1.6 | `catalog.*`, `search`, `suggest` e `track` respondem sem sessão |
 | `catalog.feeds` | v1.15 | `catalog.home` roteia por `feed` (`for_you`, `editorial`, `uploads`) |
 | `images` | v1.18 | `image.get` devolve os bytes de `CatalogItem.image_id` (UUID de molde ou ticket) |
-| `videos` | v1.18 | `video.get` devolve o clipe de `CatalogItem.video_cover_id`, no tamanho de `cover.quality` |
-| `settings` | v1.18 | `settings.get` e `settings.set` aceitam `cover.quality` e `cover.animated` |
+| `videos` | v1.18 | `video.get` devolve o clipe de `CatalogItem.video_cover_id`, sempre no maior tamanho da escada desde v1.19 |
+| `settings` | v1.18 | `settings.get` e `settings.set` aceitam `cover.quality` (depreciada desde v1.19), `cover.animated` e `cover.cache_budget_mb` |
+| `cache_covers` | v1.19 | `cache.stats`, `cache.prune` e `cache.clear` aceitam `scope: "covers"` |
+| `library.write` | v1.19 | `library.save` e `library.remove` |
+| `collection.extras` | v1.19 | `collection.saveLater*` e `collection.purchases` |
+| `scrobble` | v1.19 | `scrobble.status`, `scrobble.login`, `scrobble.complete` e `scrobble.logout` |
 
 Cliente v1.7 com servidor v1.6 não vê `auth.external` e cai no device. Servidor
 v1.6 responde `unsupported_method` em `auth.complete`. Cliente v1.6 com servidor
@@ -109,6 +113,15 @@ Cliente v1.14 com servidor v1.15 ignora `feed` e recebe o feed padrão
 sem o campo. Servidor v1.15 aceita request v1.14 sem `feed` e responde
 `for_you`. `feed` desconhecido nunca cai no padrão: responde
 `invalid_request`.
+
+Cliente v1.18 com servidor v1.19 ignora os campos e métodos novos e continua
+recebendo `cover.quality` como `"maximum"`; o efeito é o mesmo do valor
+depreciado. Servidor v1.19 aceita request v1.18 sem `scope`, sem
+`cover.cache_budget_mb` e sem os campos novos dos detalhes. Cliente v1.19 com
+servidor v1.18 não vê `cache_covers`, `library.write`, `collection.extras` nem
+`scrobble` e só usa os métodos novos com `hello.protocol.minor >= 19`; abaixo
+disso mantém o comportamento anterior, sem simular grupo de cache, menu de
+recentes ou scrobble. O `CatalogPage.feeds` ausente significa só o feed atual.
 
 ## 5. Depreciação
 

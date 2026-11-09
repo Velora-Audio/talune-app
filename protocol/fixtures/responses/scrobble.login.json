@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "scrobble.login",
+  "result": {
+    "login_id": "scrobble-0001",
+    "verification_uri": "https://lastfm.example/authorize",
+    "expires_in": 300
+  }
+}

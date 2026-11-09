@@ -15,7 +15,7 @@ fn request_fixtures_are_typed() {
     assert_eq!(request.method, methods::IMAGE_GET);
     let params: ImageGetParams = serde_json::from_value(request.params).unwrap();
     assert_eq!(params.image_id, "aa/bb/cc");
-    assert_eq!(params.size(), 320);
+    assert_eq!(params.size(), image_limits::MAX_SIZE);
 
     let Message::Request(request) = Message::parse(REQUEST_TICKET).unwrap() else {
         panic!("request esperado");
@@ -23,7 +23,7 @@ fn request_fixtures_are_typed() {
     let params: ImageGetParams = serde_json::from_value(request.params).unwrap();
     assert!(image_limits::is_ticket(&params.image_id));
     assert_eq!(params.size, None);
-    assert_eq!(params.size(), image_limits::DEFAULT_SIZE);
+    assert_eq!(params.size(), image_limits::MAX_SIZE);
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use crate::payloads::{CatalogItem, CatalogPage, CatalogSection, ImageTemplate, Quality};
-use crate::{audiences, item_types, section_kinds, section_layouts};
+use crate::{audiences, catalog_feeds, item_types, section_kinds, section_layouts};
 
 pub(super) const POPULAR_CURSOR: &str = "cur-popular-1";
 pub(super) const PRIVATE_PLAYLIST: &str = "p-private";
@@ -27,7 +27,7 @@ fn artist_by_id(id: &str) -> Option<CatalogItem> {
         .map(|(id, title)| artist(id, title))
 }
 
-fn album_one() -> CatalogItem {
+pub(super) fn album_one() -> CatalogItem {
     CatalogItem {
         subtitle: Some("Artista Alfa".into()),
         image_id: Some("alb/2001".into()),
@@ -78,7 +78,7 @@ fn numbered(mut item: CatalogItem, number: u32) -> CatalogItem {
     item
 }
 
-fn track_one() -> CatalogItem {
+pub(super) fn track_one() -> CatalogItem {
     CatalogItem {
         explicit: Some(false),
         ..track("3001", "Faixa Um")
@@ -93,6 +93,16 @@ fn track_three() -> CatalogItem {
     CatalogItem {
         available: Some(false),
         ..track("3003", "Faixa Três")
+    }
+}
+
+pub(super) fn video_one() -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Artista Alfa".into()),
+        image_id: Some("vid/4001".into()),
+        duration_ms: Some(210_000),
+        artist_id: Some("1001".into()),
+        ..CatalogItem::new(item_types::VIDEO, "4001", "Clipe Um")
     }
 }
 
@@ -217,8 +227,66 @@ pub(super) fn home(logged_in: bool, seed: Option<&str>) -> CatalogPage {
     ];
     CatalogPage {
         seed: Some(seed.unwrap_or(DEFAULT_SEED).to_owned()),
+        feeds: if logged_in {
+            vec![
+                catalog_feeds::FOR_YOU.into(),
+                catalog_feeds::EDITORIAL.into(),
+                catalog_feeds::UPLOADS.into(),
+            ]
+        } else {
+            vec![
+                catalog_feeds::FOR_YOU.into(),
+                catalog_feeds::EDITORIAL.into(),
+            ]
+        },
         ..page(sections, None, audience(logged_in), 300)
     }
+}
+
+pub(super) fn explore(logged_in: bool, seed: Option<&str>) -> CatalogPage {
+    let sections = vec![
+        grid(CatalogSection::new(
+            "explore.new",
+            section_kinds::NEW_RELEASES,
+            "Novidades",
+            vec![album_two()],
+        )),
+        list(CatalogSection::new(
+            "explore.top",
+            section_kinds::TOP_HITS,
+            "Mais tocadas",
+            vec![track_one(), track_two()],
+        )),
+        list(CatalogSection::new(
+            "explore.videos",
+            section_kinds::VIDEOS,
+            "Vídeos",
+            vec![video_one()],
+        )),
+    ];
+    CatalogPage {
+        seed: Some(seed.unwrap_or(DEFAULT_SEED).to_owned()),
+        ..page(sections, None, audience(logged_in), 300)
+    }
+}
+
+pub(super) fn video_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
+    let subject = (id == "4001").then(video_one)?;
+    Some(page(
+        vec![list(CatalogSection::new(
+            section_kinds::SIMILAR_VIDEOS,
+            section_kinds::SIMILAR_VIDEOS,
+            "Vídeos relacionados",
+            vec![CatalogItem {
+                image_id: Some("vid/4002".into()),
+                subtitle: Some("Artista Beta".into()),
+                ..CatalogItem::new(item_types::VIDEO, "4002", "Clipe Dois")
+            }],
+        ))],
+        Some(subject),
+        audience(logged_in),
+        600,
+    ))
 }
 
 pub(super) fn more(logged_in: bool, cursor: &str) -> Option<CatalogPage> {
@@ -238,8 +306,9 @@ pub(super) fn more(logged_in: bool, cursor: &str) -> Option<CatalogPage> {
     })
 }
 
-pub(super) fn artist_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
+pub(super) fn artist_page(logged_in: bool, id: &str, saved: bool) -> Option<CatalogPage> {
     let mut subject = artist_by_id(id)?;
+    subject.saved = logged_in.then_some(saved);
     let sections = if id == "1001" {
         subject.followers = Some(12345);
         subject.description = Some("Artista fictício para testes do contrato.".into());
@@ -255,6 +324,27 @@ pub(super) fn artist_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
                 section_kinds::ALBUMS,
                 "Álbuns",
                 vec![album_one(), album_two()],
+            )),
+            grid(CatalogSection::new(
+                section_kinds::LATEST_RELEASE,
+                section_kinds::LATEST_RELEASE,
+                "Lançamento recente",
+                vec![album_two()],
+            )),
+            grid(CatalogSection::new(
+                section_kinds::SIMILAR_ARTISTS,
+                section_kinds::SIMILAR_ARTISTS,
+                "Artistas relacionados",
+                vec![
+                    artist("1002", "Artista Beta"),
+                    artist("1003", "Artista Gama"),
+                ],
+            )),
+            list(CatalogSection::new(
+                section_kinds::VIDEOS,
+                section_kinds::VIDEOS,
+                "Vídeos",
+                vec![video_one()],
             )),
         ]
     } else {
@@ -290,6 +380,11 @@ pub(super) fn library(kind: &str, sort: &str) -> Option<Vec<CatalogItem>> {
             vec![track_one(), track_two(), track_three()]
         }
         crate::library_kinds::PLAYLISTS => vec![public_playlist(), private_playlist()],
+        crate::library_kinds::MIXES => vec![CatalogItem {
+            subtype: Some("mix".into()),
+            ..private_playlist()
+        }],
+        crate::library_kinds::VIDEOS => vec![video_one()],
         _ => return None,
     };
     match sort {

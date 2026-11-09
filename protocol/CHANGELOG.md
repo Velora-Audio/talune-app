@@ -11,6 +11,46 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ### Added
 
+- Protocolo v1.19 (`PROTOCOL_MINOR` = 19, crate 0.17.0), aditivo: capas
+  máximas, cache de capas, enriquecimento de artista, créditos, recentes,
+  coleção extra, feeds guest, Explorar, vídeo e Last.fm.
+  - Capas: `cover.quality` depreciada. `settings.get` devolve sempre
+    `"maximum"`; `settings.set` aceita `economy`, `standard`, `high` e
+    `maximum`, aplica `maximum` e devolve `"maximum"`. `image.get` e
+    `video.get` usam sempre 1280. `cover_settings::DEFAULT_QUALITY` passa a
+    `maximum`.
+  - Cache de capas: `scope?` em `cache.stats`, `cache.prune` e `cache.clear`
+    (`audio` padrão, `covers`), chave `cover.cache_budget_mb`
+    (`256`, `1024`, `10240`, `30720`; padrão `1024`), capability
+    `cache_covers`. Tipos `CacheScopeParams`, `CacheStatsResult`,
+    `CachePruneResult` e `CacheClearResult`.
+  - Artista: `CatalogItem.saved?`, `section_kinds::LATEST_RELEASE` e
+    `section_kinds::VIDEOS`; `catalog.artist` emite `latest_release`,
+    `similar_artists` e `videos`. Métodos `library.save { kind, id }` e
+    `library.remove { kind, id }` com `{ kind, id, saved }`, capability
+    `library.write`, módulo `library_save_kinds` e `item_types::VIDEO`.
+  - Álbum: método `catalog.albumCredits { id }` com `AlbumCredits`
+    (`review?`, `roles`, `tracks`), `CreditRole`, `CreditContributor`,
+    `TrackCredits` e `AlbumReview`.
+  - Recentes: `library.recents` com `RecentsEntry` (`kind`, `title`,
+    `subtitle?`, `item_type?`, `item_id?`, `owner?`, `image_id?`,
+    `play_count`, `last_played_at`), `library.recentsRemove { kind, item_id }`
+    → `{ removed }` e evento `library.recentsChanged {}`. O agregado exclui
+    `search`, `library`, `section`, `unknown`, `mix`, `radio` e `video`.
+  - Coleção extra: `library_kinds` ganha `mixes` e `videos`;
+    `LibraryQueryParams.downloaded?`; `collection.saveLater`,
+    `collection.saveLaterAdd`, `collection.saveLaterRemove` e
+    `collection.purchases`, capability `collection.extras`.
+  - Feeds guest: `CatalogPage.feeds?`; `section_layouts::SHORTCUT` já existia;
+    `CatalogItem.subtype = "upload"`.
+  - Explorar e vídeo: `catalog.explore`, `catalog.video` e
+    `section_kinds::SIMILAR_VIDEOS`. Playback de vídeo e capas da Apple ficam
+    fora.
+  - Last.fm: `scrobble.status`, `scrobble.login`, `scrobble.complete` e
+    `scrobble.logout`, capability `scrobble`; a chave e a sessão nunca cruzam,
+    só `connected` e `username?`.
+  - Schema, fixtures, `FakeDaemon` e testes novos. Tag `v1.19.0` só o dono
+    cria. Spec em `docs/specs/2026-11-09-v1-19.md`.
 - Protocolo v1.18 (`PROTOCOL_MINOR` = 18, crate 0.16.0), aditivo: bytes de imagem e de capa animada do catálogo e preferências de capa.
   - Capa animada: método `video.get` (`VideoGetParams { video_id }`, `VideoGetResult { mime, data_base64 }`) e capability `videos`. O tamanho do clipe sai da preferência `cover.quality` no core, nunca do cliente. `video_limits`: escada de 80 a 1280, teto de 4 MiB e `is_video_id`. Fixtures `requests/video.get.json`, `responses/video.get.json`, `responses/video.get.not_found.json`; `FakeDaemon` atende `video.get`.
   - `CatalogItem.video_cover_id` (opcional): UUID de molde da capa animada do álbum. Fixture `responses/catalog.album.video_cover.json`.

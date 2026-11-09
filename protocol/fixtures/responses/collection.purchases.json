@@ -1,0 +1,28 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "collection.purchases",
+  "result": {
+    "albums": [
+      {
+        "type": "album",
+        "id": "2001",
+        "title": "Álbum Um",
+        "subtitle": "Artista Alfa",
+        "image_id": "alb/2001",
+        "release_date": "2024-03-01"
+      }
+    ],
+    "tracks": [
+      {
+        "type": "track",
+        "id": "3001",
+        "title": "Faixa Um",
+        "subtitle": "Artista Alfa",
+        "image_id": "alb/2001",
+        "duration_ms": 180000
+      }
+    ],
+    "unreadable": 1
+  }
+}
