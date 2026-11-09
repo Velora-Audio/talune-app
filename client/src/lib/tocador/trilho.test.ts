@@ -59,12 +59,13 @@ describe('trilho', () => {
   });
 
   it('fracaoPorRoda sobe ao rolar para cima e desce ao rolar para baixo', () => {
-    expect(fracaoPorRoda(0.5, -1)).toBeCloseTo(0.5 + PASSO_TRILHO_RODA, 6);
-    expect(fracaoPorRoda(0.5, 1)).toBeCloseTo(0.5 - PASSO_TRILHO_RODA, 6);
+    expect(fracaoPorRoda(0.5, -100)).toBeCloseTo(0.5 + PASSO_TRILHO_RODA, 6);
+    expect(fracaoPorRoda(0.5, 100)).toBeCloseTo(0.5 - PASSO_TRILHO_RODA, 6);
     expect(fracaoPorRoda(0.5, 0)).toBe(0.5);
-    expect(fracaoPorRoda(1, -1)).toBe(1);
-    expect(fracaoPorRoda(0, 1)).toBe(0);
-    expect(fracaoPorRoda(0.5, -120, 0.2)).toBeCloseTo(0.7, 6);
+    expect(fracaoPorRoda(1, -100)).toBe(1);
+    expect(fracaoPorRoda(0, 100)).toBe(0);
+    expect(fracaoPorRoda(0.5, -100, 0.2)).toBeCloseTo(0.7, 6);
+    expect(fracaoPorRoda(0.5, -4)).toBeCloseTo(0.5 + PASSO_TRILHO_RODA * 0.04, 6);
   });
 
   it('fracaoPorTecla cobre setas, página e bordas', () => {

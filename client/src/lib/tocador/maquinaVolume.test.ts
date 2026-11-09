@@ -48,6 +48,7 @@ describe('maquinaVolume', () => {
     expect(nivelPorRoda(0.5, -100, true)).toBe(0.5);
     expect(nivelPorTecla(0.5, 'ArrowUp', true)).toBe(0.5);
     expect(nivelPorRoda(0.5, -100, false)).toBeCloseTo(0.55, 6);
+    expect(nivelPorRoda(0.5, -4, false)).toBeCloseTo(0.502, 6);
     expect(nivelPorTecla(0.5, 'ArrowUp', false)).toBeCloseTo(0.55, 6);
   });
 

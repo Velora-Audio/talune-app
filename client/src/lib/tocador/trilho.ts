@@ -1,3 +1,5 @@
+import { PIXELS_POR_PASSO_RODA } from './roda';
+
 export const PASSO_TRILHO_TECLA = 0.05;
 export const PASSO_TRILHO_PAGINA = 0.1;
 export const PASSO_TRILHO_RODA = 0.01;
@@ -43,7 +45,7 @@ export function fracaoPorPasso(fracao: number, delta: number): number {
 
 export function fracaoPorRoda(fracao: number, deltaY: number, passo = PASSO_TRILHO_RODA): number {
   if (!Number.isFinite(deltaY) || deltaY === 0 || !(passo > 0)) return limitarFracao(fracao);
-  return fracaoPorPasso(fracao, deltaY < 0 ? passo : -passo);
+  return fracaoPorPasso(fracao, (-deltaY / PIXELS_POR_PASSO_RODA) * passo);
 }
 
 export function fracaoPorTecla(

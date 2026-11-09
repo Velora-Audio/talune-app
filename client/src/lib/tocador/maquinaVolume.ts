@@ -1,3 +1,5 @@
+import { PIXELS_POR_PASSO_RODA } from './roda';
+
 export const INTERVALO_ENVIO_VOLUME_MS = 75;
 export const PASSO_VOLUME_TECLADO = 0.05;
 export const PASSO_VOLUME_RODA = 0.05;
@@ -55,8 +57,7 @@ export function dicaVolume(nivel: number, travado: boolean): string {
 
 export function nivelPorRoda(nivel: number, deltaY: number, travado: boolean): number {
   if (travado || !Number.isFinite(deltaY) || deltaY === 0) return nivel;
-  const passo = deltaY < 0 ? PASSO_VOLUME_RODA : -PASSO_VOLUME_RODA;
-  return limitarVolume01(nivel + passo);
+  return limitarVolume01(nivel - (deltaY / PIXELS_POR_PASSO_RODA) * PASSO_VOLUME_RODA);
 }
 
 export function nivelPorTecla(nivel: number, tecla: TeclaVolume, travado: boolean): number {
