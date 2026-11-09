@@ -46,44 +46,6 @@
     return itens.slice(comeco, comeco + tamanho);
   }
 
-  export function rolagemMaxima(larguraVisivel: number, larguraTotal: number): number {
-    const visivel = Math.max(0, larguraVisivel);
-    const total = Math.max(0, larguraTotal);
-    return Math.max(0, total - visivel);
-  }
-
-  export function limitarRolagem(
-    valor: number,
-    larguraVisivel: number,
-    larguraTotal: number,
-  ): number {
-    const maximo = rolagemMaxima(larguraVisivel, larguraTotal);
-    return Math.min(maximo, Math.max(0, valor));
-  }
-
-  export function destinoDaPagina(
-    rolagemAtual: number,
-    larguraVisivel: number,
-    larguraTotal: number,
-    direcao: -1 | 1,
-  ): number {
-    return limitarRolagem(
-      rolagemAtual + Math.max(0, larguraVisivel) * direcao,
-      larguraVisivel,
-      larguraTotal,
-    );
-  }
-
-  export function podeRolar(
-    rolagemAtual: number,
-    larguraVisivel: number,
-    larguraTotal: number,
-    direcao: -1 | 1,
-  ): boolean {
-    return direcao < 0
-      ? rolagemAtual > 0
-      : rolagemAtual < rolagemMaxima(larguraVisivel, larguraTotal);
-  }
 </script>
 
 <script lang="ts">
@@ -138,8 +100,8 @@
 
   const subtituloVisivel = $derived((subtitulo?.trim().length ?? 0) > 0);
   const itensExibidos = $derived(itens.slice(0, maximoItens));
-  const podeVoltar = $derived(podeRolar(rolagem, larguraVisivel, larguraTotal, -1));
-  const podeAvancar = $derived(podeRolar(rolagem, larguraVisivel, larguraTotal, 1));
+  const podeVoltar = $derived(rolagem > 0);
+  const podeAvancar = $derived(rolagem < Math.max(0, larguraTotal - larguraVisivel));
 
   $effect(() => {
     void itensExibidos.length;
@@ -170,10 +132,20 @@
     return () => observador.disconnect();
   }
 
+  function movimentoReduzido(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
   function rolar(direcao: -1 | 1): void {
     const no = janelaEl;
     if (!no) return;
-    no.scrollLeft = destinoDaPagina(no.scrollLeft, no.clientWidth, no.scrollWidth, direcao);
+    const maximo = Math.max(0, no.scrollWidth - no.clientWidth);
+    const left = Math.min(maximo, Math.max(0, no.scrollLeft + no.clientWidth * direcao));
+    no.scrollTo({ left, behavior: movimentoReduzido() ? 'auto' : 'smooth' });
   }
 
   function voltar(): void {
@@ -361,10 +333,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .fileira {
-      scroll-behavior: smooth;
-    }
-
     .ver-tudo {
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
