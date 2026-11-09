@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { catalogAlbum, catalogArtist, queueSet, queueTrack } from '../lib/ipc/commands';
+  import { catalogAlbum, catalogArtist, catalogPlaylist, queuePlay, queueTrack } from '../lib/ipc/commands';
   import { formatarDuracaoTotal } from '../components/comum/CabecalhoAlbum.svelte';
   import type {
     CatalogDetailPage,
@@ -37,7 +37,9 @@
 
 <script lang="ts">
   import { router } from 'svelte-spa-router';
+  import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import CabecalhoColunas from '../components/comum/CabecalhoColunas.svelte';
   import CabecalhoAlbum from '../components/comum/CabecalhoAlbum.svelte';
   import CabecalhoArtista from '../components/comum/CabecalhoArtista.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
@@ -57,6 +59,8 @@
   });
 
   let expandirPopulares = $state(false);
+  let pedidoAtual = 0;
+  let selecionada: string | null = $state(null);
 
   const rotaId = $derived(params?.id?.trim() ?? '');
   const tipo = $derived(new URLSearchParams(router.querystring ?? '').get('tipo'));
@@ -80,6 +84,8 @@
     rotaTipo === 'discovery',
   );
 
+  const ehAlbum = $derived(!ehArtista && !ehPlaylist);
+
   const secaoFaixas = $derived(
     secoes.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks') ?? null,
   );
@@ -93,7 +99,7 @@
     secoes.filter((s) => s.id !== secaoFaixas?.id && s.items.length > 0),
   );
 
-  async function carregar(): Promise<void> {
+  async function carregar(recarga = false): Promise<void> {
     if (!rotaId) {
       estado.carregando = false;
       estado.pagina = null;
@@ -101,34 +107,41 @@
       return;
     }
 
-    estado.carregando = true;
-    estado.erro = null;
-    estado.id = rotaId;
-    estado.tipo = rotaTipo;
+    const pedido = ++pedidoAtual;
+    if (!recarga) {
+      estado.carregando = true;
+      estado.erro = null;
+      estado.id = rotaId;
+      estado.tipo = rotaTipo;
+      selecionada = null;
+    }
 
     try {
       let resultado: CatalogDetailPage;
-      const ehTipoArtista = rotaTipo === 'artist' || rotaId.startsWith('art') || rotaId.includes('art-');
-      const ehTipoAlbum = rotaTipo === 'album' || rotaId.startsWith('alb') || rotaId.includes('alb-');
-
-      if (ehTipoArtista) {
+      if (rotaTipo === 'artist') {
         resultado = await catalogArtist(rotaId);
-      } else if (ehTipoAlbum) {
+      } else if (rotaTipo === 'album') {
         resultado = await catalogAlbum(rotaId);
+      } else if (rotaTipo === 'playlist') {
+        resultado = await catalogPlaylist(rotaId);
       } else {
         try {
           resultado = await catalogAlbum(rotaId);
         } catch {
-          resultado = await catalogArtist(rotaId);
+          try {
+            resultado = await catalogArtist(rotaId);
+          } catch {
+            resultado = await catalogPlaylist(rotaId);
+          }
         }
       }
 
-      if (estado.id === rotaId) {
+      if (pedido === pedidoAtual) {
         estado.pagina = resultado;
         estado.carregando = false;
       }
     } catch (erro) {
-      if (estado.id === rotaId) {
+      if (pedido === pedidoAtual && !recarga) {
         estado.pagina = null;
         estado.erro = descreverErroDetalhe(erro);
         estado.carregando = false;
@@ -140,54 +153,41 @@
     try {
       if (item.tipo === 'track') {
         await queueTrack(item.id);
+        await queuePlay(item.id);
         await tocador.atualizar();
         return;
       }
       const pagina =
-        item.tipo === 'artist' ? await catalogArtist(item.id) : await catalogAlbum(item.id);
+        item.tipo === 'artist'
+          ? await catalogArtist(item.id)
+          : item.tipo === 'playlist'
+            ? await catalogPlaylist(item.id)
+            : await catalogAlbum(item.id);
       const secaoFaixas = pagina.sections.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks');
       const ids = (secaoFaixas?.items ?? [])
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (ids.length === 0) {
-        abrirItem(item.id, item.tipo, item.albumId ?? null);
-        return;
-      }
-      await queueSet(ids, 0);
-      await tocador.atualizar();
+      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
   }
 
   async function reproduzirFaixas(lista: CatalogDetailItem[], indiceInicial = 0): Promise<void> {
-    const ids = lista.map((f) => f.id).filter((id) => id.length > 0);
-    if (ids.length === 0) return;
-
-    try {
-      await queueSet(ids, Math.max(0, indiceInicial));
-      await tocador.atualizar();
-    } catch {
-      void tocador.atualizar();
+    const alvo = lista[indiceInicial];
+    if (alvo && alvo.id === tocador.faixaId) {
+      await tocador.alternarReproducao();
+      return;
     }
+    await tocador.tocarLista(
+      lista.map((f) => f.id),
+      indiceInicial,
+    );
   }
 
   async function embaralharFaixas(lista: CatalogDetailItem[]): Promise<void> {
-    const ids = [...lista.map((f) => f.id).filter((id) => id.length > 0)];
-    if (ids.length === 0) return;
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const temp = ids[i]!;
-      ids[i] = ids[j]!;
-      ids[j] = temp;
-    }
-    try {
-      await queueSet(ids, 0);
-      await tocador.atualizar();
-    } catch {
-      void tocador.atualizar();
-    }
+    await tocador.tocarEmbaralhado(lista.map((f) => f.id));
   }
 
   function itensDe(secao: CatalogDetailSection): ItemTrilho[] {
@@ -197,8 +197,8 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type as CatalogItemType,
-      qualidade: item.quality,
-      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      tier: item.qualityTier,
+      artistaId: item.artistId ?? null,
       albumId: item.albumId,
       explicito: item.explicit,
     }));
@@ -219,9 +219,26 @@
     }
   }
 
+  let geracaoDeCapas = recargaDeCapas.geracao;
+
   $effect(() => {
     if (rotaId) {
+      recargaDeCapas.rearmar();
       void carregar();
+    }
+  });
+
+  $effect(() => {
+    const geracao = recargaDeCapas.geracao;
+    if (geracao !== geracaoDeCapas) {
+      geracaoDeCapas = geracao;
+      void carregar(true);
+    }
+  });
+
+  $effect(() => {
+    if (faixaId) {
+      selecionada = faixaId;
     }
   });
 </script>
@@ -284,11 +301,13 @@
           artista={itemPrincipal?.subtitle ?? 'Vários Artistas'}
           artistaId={itemPrincipal?.artistId}
           imagemId={itemPrincipal?.imageId}
+          videoCoverId={itemPrincipal?.videoCoverId}
           images={imagens}
           releaseDate={itemPrincipal?.releaseDate}
           itemCount={itemPrincipal?.itemCount ?? faixas.length}
           durationMs={itemPrincipal?.durationMs}
-          quality={itemPrincipal?.quality}
+          qualityTier={itemPrincipal?.qualityTier ?? faixas.find((f) => f.qualityTier === 'hi_res' || f.qualityTier === 'hi_res_192')?.qualityTier ?? null}
+          explicito={itemPrincipal?.explicit}
           aoReproduzir={() => reproduzirFaixas(faixas)}
           aoEmbaralhar={() => embaralharFaixas(faixas)}
         />
@@ -296,44 +315,49 @@
 
       {#if secaoFaixas && faixas.length > 0}
         <section class="secao-faixas" aria-label={secaoFaixas.title}>
-          <div class="faixas-topo">
-            <h2 class="subtitulo-secao">{ehArtista ? 'Músicas mais populares' : secaoFaixas.title}</h2>
-            {#if ehArtista && faixas.length > 5}
-              <button
-                type="button"
-                class="botao-ver-todas"
-                onclick={() => {
-                  expandirPopulares = !expandirPopulares;
-                }}
-              >
-                {expandirPopulares ? 'Ver menos' : 'Ver todos'}
-              </button>
-            {/if}
-          </div>
+          {#if ehArtista}
+            <div class="faixas-topo">
+              <h2 class="subtitulo-secao">Músicas mais populares</h2>
+              {#if faixas.length > 5}
+                <button
+                  type="button"
+                  class="botao-ver-todas"
+                  onclick={() => {
+                    expandirPopulares = !expandirPopulares;
+                  }}
+                >
+                  {expandirPopulares ? 'Ver menos' : 'Ver todos'}
+                </button>
+              {/if}
+            </div>
+          {/if}
 
-          <div class="grade-cabecalho" aria-hidden="true">
-            <span class="col-num">#</span>
-            <span class="col-titulo">Título</span>
-            <span class="col-duracao">Duração</span>
-          </div>
+          {#if ehPlaylist}
+            <CabecalhoColunas />
+          {/if}
 
           <div class="lista-faixas">
             {#each faixasExibidas as faixa, indice (faixa.id)}
               <LinhaFaixa
                 id={faixa.id}
                 titulo={faixa.title}
-                numero={faixa.trackNumber ?? indice + 1}
-                artista={ehArtista || ehPlaylist ? faixa.subtitle : null}
+                numero={ehAlbum ? (faixa.trackNumber ?? indice + 1) : null}
+                artista={ehArtista ? (itemPrincipal?.title ?? null) : ehPlaylist ? faixa.subtitle : null}
                 album={ehArtista ? faixa.subtitle : null}
                 imagemId={ehArtista || ehPlaylist ? faixa.imageId : null}
                 images={imagens}
                 duracaoMs={faixa.durationMs}
-                qualidade={faixa.quality}
-                mostrarQualidade={ehPlaylist}
+                colunas={ehPlaylist || ehArtista}
+                tier={faixa.qualityTier}
+                artistaId={ehArtista ? (itemPrincipal?.id ?? null) : faixa.artistId}
                 explicito={faixa.explicit}
                 tocando={tocador.faixaId === faixa.id && tocador.tocando}
                 destacada={faixa.id === faixaId}
+                selecionada={faixa.id === selecionada}
                 aoTocar={() => reproduzirFaixas(faixas, indice)}
+                aoSelecionar={(id) => {
+                  selecionada = id;
+                }}
               />
             {/each}
           </div>
@@ -342,9 +366,6 @@
 
       {#if !ehArtista && itemPrincipal}
         <div class="rodape-album">
-          {#if itemPrincipal.releaseDate}
-            <p class="data-lancamento">Lançado em {itemPrincipal.releaseDate}</p>
-          {/if}
           {#if itemPrincipal.itemCount || faixas.length}
             <p class="resumo-faixas">
               {itemPrincipal.itemCount ?? faixas.length} faixas
@@ -426,38 +447,6 @@
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: calc(var(--tl-size-focus-offset) * -1);
     }
-  }
-
-  .grade-cabecalho {
-    display: block flex;
-    align-items: center;
-    gap: var(--tl-space-sm);
-    padding-inline: var(--tl-space-sm);
-    padding-block: var(--tl-space-xs);
-    color: var(--tl-color-text-muted);
-    font-size: var(--tl-type-badge-size);
-    font-weight: var(--tl-type-badge-weight);
-    letter-spacing: var(--tl-type-badge-tracking);
-    line-height: var(--tl-type-badge-line-height);
-    text-transform: var(--tl-type-badge-transform);
-  }
-
-  .col-num {
-    display: block grid;
-    place-items: center;
-    inline-size: calc(var(--tl-space-lg) + var(--tl-space-xs));
-    flex: none;
-  }
-
-  .col-titulo {
-    flex: 1;
-    min-inline-size: 0;
-  }
-
-  .col-duracao {
-    flex: none;
-    min-inline-size: calc(var(--tl-space-xl) + var(--tl-space-sm));
-    text-align: end;
   }
 
   .rodape-album {

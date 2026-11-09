@@ -2,6 +2,8 @@
 
 @import './tokens.css' layer(tokens);
 @import './fonts.css' layer(tokens);
+@import '@boxicons/core/fonts/basic/boxicons.min.css' layer(tokens);
+@import '@boxicons/core/fonts/filled/boxicons-filled.min.css' layer(tokens);
 @import './theme.css' layer(tokens);
 @import './base.css' layer(base);
 @import './utilities.css' layer(utilities);

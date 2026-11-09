@@ -12,6 +12,7 @@ use talune_audio_interface::{
 };
 use talune_engine_dispatch::{Dispatcher, ProtocolError};
 use talune_playback::resolver::TidalResolver;
+use talune_playback::stream::StreamMode;
 use talune_player::{
     AudioFormat, Fallback as PlayerFallback, Output as PlayerOutput, OutputError as PlayerError,
     OutputFactory as PlayerFactory, OutputMode as PlayerMode, Player, Resolver,
@@ -58,7 +59,8 @@ impl MacEngine {
         let source: Arc<dyn TokenSource> = Arc::new(auth.clone());
         let client =
             V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);
-        let resolver = Arc::new(TidalResolver::new(client.clone(), false));
+        let resolver =
+            Arc::new(TidalResolver::new(client.clone(), false).with_mode(StreamMode::Streaming));
         let player = Arc::new(
             Player::new(
                 Box::new(CoreAudioPort {
@@ -69,12 +71,12 @@ impl MacEngine {
             )
             .context("iniciar player")?,
         );
-        let dispatcher = Arc::new(
+        let dispatcher = Arc::new(crate::media::equip(
             Dispatcher::new(player.clone())
                 .with_login(LoginManager::new(auth.clone()))
                 .with_catalog(Catalog::new(auth))
                 .with_api(client, ""),
-        );
+        ));
         Ok(Self { player, dispatcher })
     }
 

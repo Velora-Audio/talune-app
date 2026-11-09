@@ -282,19 +282,19 @@ describe('play no hover da capa', () => {
     expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item)}');
     expect(fonte).toContain('aoTocar={() => void tocarCartao(item)}');
     expect(fonte).toContain('queueTrack(item.id)');
-    expect(fonte).toContain('queueSet(ids, 0)');
+    expect(fonte).toContain('tocador.tocarLista(ids, 0)');
+    expect(fonte).not.toContain('queuePlay(ids');
   });
 });
 
 describe('selo do cartão', () => {
-  it('mostra o selo só para MAX; lossless comum não ganha selo', () => {
+  it('cartão não mostra selo de qualidade, nem para MAX', () => {
     estadoHome.pagina = pagina({
       sections: [
         secao({
           items: [
-            item({ id: 'com-selo', quality: 'HIRES_LOSSLESS' }),
-            item({ id: 'sem-selo', quality: 'LOSSLESS' }),
-            item({ id: 'sem-campo', quality: null }),
+            item({ id: 'com-selo', quality: 'HIRES_LOSSLESS', qualityTier: 'hi_res' }),
+            item({ id: 'sem-selo', quality: 'LOSSLESS', qualityTier: 'lossless' }),
           ],
         }),
       ],
@@ -302,9 +302,8 @@ describe('selo do cartão', () => {
 
     const body = corpo();
 
-    expect(body).toContain('MAX');
-    expect(body).toMatch(/class="selo[\s"]/);
-    expect(body.match(/class="selo[\s"]/g)).toHaveLength(1);
+    expect(body).not.toContain('MAX');
+    expect(body).not.toContain('selo-qualidade');
   });
 });
 
@@ -343,8 +342,9 @@ describe('largura de leitura e capas', () => {
 
     const body = corpo();
 
-    expect(body).toContain('src="https://images.example/pl/1/640x640.jpg"');
-    expect(body).toContain('src="https://images.example/alb/1/320x320.jpg"');
+    expect(body).toContain('src="talune-cover://localhost/image%2F640%2Fpl%2F1"');
+    expect(body).toContain('src="talune-cover://localhost/image%2F320%2Falb%2F1"');
+    expect(body).not.toContain('images.example');
   });
 });
 

@@ -7,7 +7,7 @@
     subtitulo?: string | null;
     imagemId?: string | null;
     tipo: TipoCartao;
-    qualidade?: string | null;
+    tier?: string | null;
     artistaId?: string | null;
     albumId?: string | null;
     explicito?: boolean | null;
@@ -189,7 +189,7 @@
               subtitulo={item.subtitulo}
               imagemId={item.imagemId}
               tipo={item.tipo}
-              qualidade={item.qualidade}
+              tier={item.tier}
               artistaId={item.artistaId}
               explicito={item.explicito}
               aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}

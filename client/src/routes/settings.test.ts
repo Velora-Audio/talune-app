@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/tocador/Tocador.svelte', () => ({
+  getTocador: () => ({
+    qualidadeRotulo: '16-BIT 44.1KHZ',
+    erroQualidade: null,
+    definirQualidade: () => Promise.resolve(true),
+  }),
+  setTocador: () => {},
+}));
 import { efeitos } from '../lib/janela/efeitos.svelte';
 import { modoTocador } from '../lib/ipc/modoTocador.svelte';
 import Settings from './Settings.svelte';
@@ -85,5 +94,43 @@ describe('tela de configurações', () => {
     expect(body).toMatch(/<label[^>]*for="modo-tocador"/);
     expect(body).toContain('id="modo-tocador"');
     expect(body).toContain('Modo do tocador');
+  });
+
+  it('oferece a qualidade de reprodução com os tiers do wire', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('Qualidade de reprodução');
+    expect((body.match(/name="qualidade-reproducao"/g) ?? []).length).toBe(4);
+    expect(body).toContain('16-BIT 44.1KHZ');
+  });
+
+  it('oferece a seção de capas animadas com o interruptor e gerenciamento de cache', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('>Capas</h2>');
+    expect(body).toContain('Capas animadas');
+    expect(body).toContain('role="switch"');
+    expect(body).toContain('Armazenamento em disco das capas');
+    for (const rotulo of ['Otimizado (1 GB)', 'Compromisso (10 GB)', 'Conforto (30 GB)', 'Personalizado']) {
+      expect(body).toContain(rotulo);
+    }
+  });
+
+  it('sem resposta do core as preferências de capa ficam desabilitadas', () => {
+    const { body } = render(Settings);
+
+    expect(body).toMatch(/<input class="interruptor[^"]*"[^>]*disabled/);
+    expect(body).toContain('não estão disponíveis agora');
+  });
+
+  it('lê e grava as preferências de capa pelo store, nunca por URL', () => {
+    expect(fonte).toContain('preferenciasDeCapa.carregar()');
+    expect(fonte).toContain('preferenciasDeCapa.definirQualidade(qualidade)');
+    expect(fonte).toContain('preferenciasDeCapa.definirAnimadas(ligada)');
+    expect(fonte).not.toContain('fetch(');
+  });
+
+  it('a escolha de qualidade passa pelo tocador', () => {
+    expect(fonte).toContain('tocador.definirQualidade');
   });
 });

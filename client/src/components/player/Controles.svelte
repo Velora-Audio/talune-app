@@ -25,6 +25,9 @@
     aoEmbaralhar,
     aoRepetir,
   }: Propriedades = $props();
+
+  const iconeRepetir = $derived(repeticao === 'One' ? 'repetir-1' : 'repetir');
+  const ativoRepetir = $derived(repeticao !== null && repeticao !== 'Off');
 </script>
 
 <div class="transporte">
@@ -64,9 +67,9 @@
   />
   <BotaoIcone
     rotulo={rotuloRepeticao(repeticao)}
-    nome="repetir"
+    nome={iconeRepetir}
     foco="tocador-repetir"
-    pressionado={repeticao !== null && repeticao !== 'Off'}
+    pressionado={ativoRepetir}
     desabilitado={!podeTransportar}
     motivo="Nada tocando"
     aoAcionar={aoRepetir}

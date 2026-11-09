@@ -186,6 +186,33 @@ async fn unknown_methods_keep_the_protocol_error() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn equip_advertises_images_videos_and_settings_through_the_pipe_options() {
+    let player = Arc::new(
+        Player::new(
+            Box::new(StubFactory),
+            Arc::new(StubResolver),
+            tokio::runtime::Handle::current(),
+        )
+        .expect("player de teste"),
+    );
+    let dispatcher = taluned_win::media::equip(Dispatcher::new(player));
+    let options = server_options(&dispatcher);
+    for capability in ["images", "videos", "settings"] {
+        assert!(
+            dispatcher
+                .capabilities()
+                .iter()
+                .any(|name| name == capability),
+            "{capability}"
+        );
+        assert!(
+            options.capabilities.iter().any(|name| name == capability),
+            "{capability}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn capabilities_union_carries_session_and_dispatch() {
     let harness = Harness::stopped();
     let options = server_options(&harness.dispatcher);

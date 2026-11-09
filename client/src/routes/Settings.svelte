@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import CacheCapas from '../components/configuracoes/CacheCapas.svelte';
+  import CapasAnimadas from '../components/configuracoes/CapasAnimadas.svelte';
+  import QualidadeReproducao from '../components/configuracoes/QualidadeReproducao.svelte';
   import { authLogout, authStatus } from '../lib/ipc/commands';
+  import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import { efeitos } from '../lib/janela/efeitos.svelte';
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import {
@@ -8,17 +12,21 @@
     VARIANTES_TOCADOR,
     type VarianteTocador,
   } from '../lib/ipc/modoTocador.svelte';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
 
   const ROTULOS: Record<VarianteTocador, string> = {
     completa: 'Pill flutuante',
     compacta: 'Barra no rodapé',
   };
 
+  const tocador = getTocador();
+
   let logada = $state(false);
   let ocupada = $state(false);
   let mensagem = $state('');
 
   onMount(() => {
+    void preferenciasDeCapa.carregar();
     authStatus()
       .then((estado) => {
         logada = estado.signedIn;
@@ -73,6 +81,28 @@
     {#if mensagem}
       <p class="alerta" role="status">{mensagem}</p>
     {/if}
+  </div>
+
+  <div class="bloco">
+    <h2 class="titulo">Reprodução</h2>
+    <QualidadeReproducao
+      qualidadePedida={tocador.qualidadePedida}
+      rotuloAtual={tocador.qualidadeRotulo}
+      erro={tocador.erroQualidade}
+      aoEscolher={(qualidade) => tocador.definirQualidade(qualidade)}
+    />
+  </div>
+
+  <div class="bloco">
+    <h2 class="titulo">Capas</h2>
+    <CapasAnimadas
+      qualidade={preferenciasDeCapa.qualidade}
+      animadas={preferenciasDeCapa.animadas}
+      erro={preferenciasDeCapa.erro}
+      aoEscolherQualidade={(qualidade) => preferenciasDeCapa.definirQualidade(qualidade)}
+      aoAlternarAnimadas={(ligada) => preferenciasDeCapa.definirAnimadas(ligada)}
+    />
+    <CacheCapas />
   </div>
 
   <div class="bloco">

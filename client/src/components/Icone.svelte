@@ -1,41 +1,4 @@
 <script lang="ts">
-  import ArrowLeftToLine from '@lucide/svelte/icons/arrow-left-to-line';
-  import ArrowRightFromLine from '@lucide/svelte/icons/arrow-right-from-line';
-  import Bell from '@lucide/svelte/icons/bell';
-  import Captions from '@lucide/svelte/icons/captions';
-  import Check from '@lucide/svelte/icons/check';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import CircleUser from '@lucide/svelte/icons/circle-user';
-  import Copy from '@lucide/svelte/icons/copy';
-  import EighthNotes from '@lucide/svelte/icons/eighth-notes';
-  import Ellipsis from '@lucide/svelte/icons/ellipsis';
-  import Globe from '@lucide/svelte/icons/globe';
-  import Heart from '@lucide/svelte/icons/heart';
-  import Library from '@lucide/svelte/icons/library';
-  import ListMusic from '@lucide/svelte/icons/list-music';
-  import Lock from '@lucide/svelte/icons/lock';
-  import LogIn from '@lucide/svelte/icons/log-in';
-  import Menu from '@lucide/svelte/icons/menu';
-  import Minus from '@lucide/svelte/icons/minus';
-  import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
-  import Pause from '@lucide/svelte/icons/pause';
-  import Play from '@lucide/svelte/icons/play';
-  import Plus from '@lucide/svelte/icons/plus';
-  import Repeat from '@lucide/svelte/icons/repeat';
-  import Search from '@lucide/svelte/icons/search';
-  import Settings from '@lucide/svelte/icons/settings';
-  import Shuffle from '@lucide/svelte/icons/shuffle';
-  import SkipBack from '@lucide/svelte/icons/skip-back';
-  import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
-  import SkipForward from '@lucide/svelte/icons/skip-forward';
-  import Square from '@lucide/svelte/icons/square';
-  import SquareLetterE from '@lucide/svelte/icons/square-letter-e';
-  import Volume1 from '@lucide/svelte/icons/volume-1';
-  import Volume2 from '@lucide/svelte/icons/volume-2';
-  import VolumeX from '@lucide/svelte/icons/volume-x';
-  import X from '@lucide/svelte/icons/x';
-  import type { Component } from 'svelte';
   import type { NomeIcone } from '../lib/navegacao';
 
   export type NomeGlifo =
@@ -49,6 +12,7 @@
     | 'pausar'
     | 'embaralhar'
     | 'repetir'
+    | 'repetir-1'
     | 'favorito'
     | 'reticencias'
     | 'letra'
@@ -70,78 +34,114 @@
     | 'fechar'
     | 'adicionar'
     | 'confirmado'
-    | 'explicito';
+    | 'explicito'
+    | 'master';
 
   interface Propriedades {
     nome: NomeGlifo;
-    tamanho?: 'padrao' | 'medio' | 'pequeno';
+    tamanho?: 'padrao' | 'medio' | 'pequeno' | 'grande';
     preenchido?: boolean;
   }
 
-  const glifos: Record<NomeGlifo, Component> = {
-    musica: EighthNotes,
-    explorar: Globe,
-    feed: Bell,
-    biblioteca: Library,
-    ajustes: Settings,
-    entrar: LogIn,
-    chevron: ChevronRight,
-    voltar: ChevronLeft,
-    avancar: ChevronRight,
-    buscar: Search,
-    aviso: TriangleExclamationPoint,
-    conta: CircleUser,
-    recolher: ArrowLeftToLine,
-    expandir: ArrowRightFromLine,
-    anterior: SkipBack,
-    proxima: SkipForward,
-    tocar: Play,
-    pausar: Pause,
-    embaralhar: Shuffle,
-    repetir: Repeat,
-    favorito: Heart,
-    reticencias: Ellipsis,
-    letra: Captions,
-    fila: ListMusic,
-    dispositivo: MonitorSpeaker,
-    'volume-mudo': VolumeX,
-    'volume-baixo': Volume1,
-    'volume-alto': Volume2,
-    'volume-travado': Lock,
-    menu: Menu,
-    minimizar: Minus,
-    maximizar: Square,
-    restaurar: Copy,
-    fechar: X,
-    adicionar: Plus,
-    confirmado: Check,
-    explicito: SquareLetterE,
+  const glifos: Record<Exclude<NomeGlifo, 'explicito' | 'repetir-1' | 'master'>, string> = {
+    musica: 'bx-music',
+    explorar: 'bx-globe',
+    feed: 'bx-bell',
+    biblioteca: 'bx-music-library',
+    ajustes: 'bx-cog',
+    entrar: 'bx-enter',
+    chevron: 'bx-chevron-right',
+    voltar: 'bx-chevron-left',
+    avancar: 'bx-chevron-right',
+    buscar: 'bx-search',
+    aviso: 'bx-alert-triangle',
+    conta: 'bx-user',
+    recolher: 'bx-arrow-from-left',
+    expandir: 'bx-arrow-from-right',
+    anterior: 'bx-skip-previous',
+    proxima: 'bx-skip-next',
+    tocar: 'bx-play',
+    pausar: 'bx-pause',
+    embaralhar: 'bx-shuffle',
+    repetir: 'bx-repeat',
+    favorito: 'bx-heart',
+    reticencias: 'bx-dots-horizontal',
+    letra: 'bx-captions',
+    fila: 'bx-list',
+    dispositivo: 'bx-speaker',
+    'volume-mudo': 'bx-volume-mute',
+    'volume-baixo': 'bx-volume-low',
+    'volume-alto': 'bx-volume-full',
+    'volume-travado': 'bx-lock',
+    menu: 'bx-menu',
+    minimizar: 'bx-minus',
+    maximizar: 'bx-square',
+    restaurar: 'bx-copy',
+    fechar: 'bx-x',
+    adicionar: 'bx-plus',
+    confirmado: 'bx-check',
   };
 
   let { nome, tamanho = 'padrao', preenchido = false }: Propriedades = $props();
 
-  const Glifo = $derived(glifos[nome]);
+  const classe = $derived(
+    nome === 'explicito' || nome === 'repetir-1' || nome === 'master' ? '' : `${preenchido ? 'bxf' : 'bx'} ${glifos[nome]}`
+  );
 </script>
 
 <span class="icone" data-tamanho={tamanho} data-preenchido={preenchido ? '' : undefined} aria-hidden="true">
-  <Glifo size="100%" strokeWidth={1.5} fill={preenchido ? 'currentColor' : 'none'} />
+  {#if nome === 'explicito'}
+    <svg class="vetor" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><!--Boxicons v3.0.8 https://boxicons.com | License https://docs.boxicons.com/free--><path fill-rule="evenodd" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2M9 8h6v2H11v1h3v2H11v1h4v2H9Z"></path></svg>
+  {:else if nome === 'master'}
+    <svg class="vetor" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2M6 16V8h2l4 4 4-4h2v8h-2v-4.2l-4 4-4-4V16Z"></path></svg>
+  {:else if nome === 'repetir-1'}
+    <svg class="vetor" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m17,5H6c-1.1,0-2,.9-2,2v5h2v-5h11v3l5-4-5-4v3Z"/><path d="m18,17H7v-3l-5,4,5,4v-3h11c1.1,0,2-.9,2-2v-5h-2v5Z"/><path d="M12.5 8.5h-1.2l-1.3 1 .8 1.1.7-.5v4.9h1.7V8.5z"/></svg>
+  {:else}
+    <i class={classe} aria-hidden="true"></i>
+  {/if}
 </span>
 
 <style>
   .icone {
-    display: block flex;
+    position: relative;
+    display: block grid;
+    place-items: center;
     flex: none;
     inline-size: var(--tl-space-lg);
     block-size: var(--tl-space-lg);
+    font-size: calc(var(--tl-space-lg) * 1.25);
+    line-height: 1;
 
     &[data-tamanho='medio'] {
       inline-size: calc(var(--tl-space-lg) + var(--tl-space-xxs));
       block-size: calc(var(--tl-space-lg) + var(--tl-space-xxs));
+      font-size: calc((var(--tl-space-lg) + var(--tl-space-xxs)) * 1.25);
+    }
+
+    &[data-tamanho='grande'] {
+      inline-size: var(--tl-space-xl);
+      block-size: var(--tl-space-xl);
+      font-size: calc(var(--tl-space-xl) * 1.25);
     }
 
     &[data-tamanho='pequeno'] {
       inline-size: var(--tl-space-lg);
       block-size: var(--tl-space-lg);
+      font-size: calc(var(--tl-space-lg) * 1.25);
     }
+  }
+
+  .icone > i {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    line-height: 0;
+  }
+
+  .icone > .vetor {
+    inline-size: 100%;
+    block-size: 100%;
+    scale: 1.25;
   }
 </style>

@@ -19,12 +19,15 @@
     "allow-library-list",
     "allow-queue-status",
     "allow-queue-play",
+    "allow-queue-play-list",
+    "allow-queue-play-shuffled",
     "allow-queue-pause",
     "allow-queue-next",
     "allow-queue-previous",
     "allow-queue-stop",
     "allow-player-seek",
     "allow-player-volume",
+    "allow-mute-set",
     "allow-queue-track",
     "allow-queue-shuffle",
     "allow-queue-unshuffle",
@@ -36,6 +39,12 @@
     "allow-queue-get",
     "allow-queue-set",
     "allow-catalog-album",
-    "allow-catalog-artist"
+    "allow-catalog-artist",
+    "allow-catalog-playlist",
+    "allow-cover-quality-get",
+    "allow-cover-quality-set",
+    "allow-cover-animated-get",
+    "allow-cover-animated-set",
+    "allow-trace-ui"
   ]
 }

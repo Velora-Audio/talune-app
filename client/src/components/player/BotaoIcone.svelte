@@ -35,7 +35,7 @@
   title={desabilitado ? motivo : undefined}
   onclick={() => aoAcionar()}
 >
-  <Icone {nome} tamanho={destaque ? 'medio' : 'padrao'} />
+  <Icone {nome} tamanho={destaque ? 'grande' : 'padrao'} />
 </button>
 
 <style>
@@ -58,13 +58,13 @@
     }
 
     &[aria-pressed='true'] {
-      background: var(--tl-color-accent-tint);
-      color: var(--tl-color-accent);
+      background: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
     }
 
     &[aria-pressed='true']:hover:not(:disabled) {
-      background: var(--tl-color-accent-tint);
-      color: var(--tl-color-accent);
+      background: var(--tl-color-overlay-pressed);
+      color: var(--tl-color-text-primary);
     }
 
     &:disabled {
@@ -84,19 +84,22 @@
   .botao-tocar {
     inline-size: var(--tl-size-control-height-mobile);
     block-size: var(--tl-size-control-height-mobile);
-    border-radius: var(--tl-radius-pill);
-    background: var(--tl-color-text-primary);
-    color: var(--tl-color-background);
+    border-radius: var(--tl-radius-md);
+    background: transparent;
+    color: var(--tl-color-text-primary);
 
     &:hover:not(:disabled) {
-      background: var(--tl-color-text-primary);
-      color: var(--tl-color-background);
+      background: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:active:not(:disabled) {
+      background: var(--tl-color-overlay-pressed);
     }
 
     &:disabled {
-      background: var(--tl-color-disabled-surface);
       color: var(--tl-color-disabled-text);
-      opacity: 1;
+      opacity: var(--tl-opacity-disabled);
     }
   }
 

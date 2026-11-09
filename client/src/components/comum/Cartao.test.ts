@@ -57,13 +57,21 @@ describe('Cartao', () => {
     expect(comExplicito).toContain('aria-label="Conteúdo explícito"');
   });
 
-  it('só exibe selo para MAX; o resto é lossless implícito', () => {
-    expect(corpo()).not.toMatch(/class="selo/);
-    expect(corpo({ qualidade: 'LOSSLESS' })).not.toMatch(/class="selo/);
-    expect(corpo({ qualidade: 'FLAC' })).not.toMatch(/class="selo/);
-    expect(corpo({ qualidade: 'LOW' })).not.toMatch(/class="selo/);
-    expect(corpo({ qualidade: 'HIRES_LOSSLESS' })).toContain('MAX');
-    expect(corpo({ qualidade: '24/96 FLAC' })).toContain('MAX');
+  it('selo no extremo só no cartão do feed: linha única com reticências', () => {
+    const padrao = corpo({ explicito: true });
+    expect(padrao).not.toContain('data-selo-fixo');
+
+    const feed = corpo({ explicito: true, seloExtremo: true });
+    expect(feed).toContain('data-selo-fixo');
+
+    const css = fonte().slice(fonte().indexOf('<style>'));
+    expect(css).toMatch(/\.cartao\[data-selo-fixo\] \.titulo \{[^}]*white-space: nowrap;/);
+    expect(css).toMatch(/\.cartao\[data-selo-fixo\] \.titulo \{[^}]*flex: 0 1 auto;/);
+  });
+
+  it('não exibe ícone Master no cartão', () => {
+    expect(corpo({ tier: 'hi_res' })).not.toContain('Master');
+    expect(corpo({ tier: 'hi_res_192' })).not.toContain('Master');
   });
 
   it('só oferece play quando existe callback de tocar', () => {
@@ -82,7 +90,8 @@ describe('Cartao', () => {
     const body = corpo({ imagemId: 'alb/1', images: TEMPLATE });
 
     expect(body).toContain('<img');
-    expect(body).toContain('src="https://images.example/alb/1/320x320.jpg"');
+    expect(body).toContain('src="talune-cover://localhost/image%2F320%2Falb%2F1"');
+    expect(body).not.toContain('images.example');
     expect(body).toContain('loading="lazy"');
     expect(body).not.toContain('class="icone');
   });
@@ -108,14 +117,21 @@ describe('Cartao', () => {
     expect(body).toContain('class="icone');
   });
 
-  it('mantém o ícone quando o template não tem o marcador de id', () => {
+  it('mantém o ícone quando o template não tem tamanho nenhum', () => {
     const body = corpo({
       imagemId: 'alb/1',
-      images: { url: 'https://images.example/{size}.jpg', sizes: [320] },
+      images: { url: 'https://images.example/{size}.jpg', sizes: [] },
     });
 
     expect(body).not.toContain('<img');
     expect(body).toContain('class="icone');
+  });
+
+  it('tripwire: a capa que falha esconde a imagem e pede a recarga uma vez', () => {
+    const origem = fonte();
+
+    expect(origem).toContain("from '../../lib/ipc/capaFalha'");
+    expect(origem).toContain('{@attach falhaDeCapa(capaUrl)}');
   });
 
   it('ajusta a imagem à moldura quadrada', () => {
@@ -148,7 +164,8 @@ describe('Cartao', () => {
     const css = fonte().slice(fonte().indexOf('<style>'));
 
     expect(css).toMatch(/\.tocar \{[^}]*pointer-events: none;/);
-    expect(css).toMatch(/\.cartao:(hover|focus-within) \.tocar \{[^}]*pointer-events: auto;/);
+    expect(css).toMatch(/\.arte:(hover|focus-within) \.tocar \{[^}]*pointer-events: auto;/);
+    expect(fonte()).not.toContain('.cartao:hover .tocar');
   });
 
   it('título é botão próprio: só ele sublinha no próprio hover', () => {

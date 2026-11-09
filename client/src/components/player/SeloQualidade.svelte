@@ -1,21 +1,38 @@
 <script lang="ts">
+  import { tierConhecido } from '../../lib/tocador/qualidades';
+
   interface Propriedades {
     rotulo: string | null;
     tier?: string | null;
+    aoAbrir?: (() => void) | null;
+    aberto?: boolean | null;
   }
 
-  let { rotulo, tier = null }: Propriedades = $props();
+  let { rotulo, tier = null, aoAbrir = null, aberto = null }: Propriedades = $props();
 
-  const TIERS = ['lossy', 'lossless', 'hi_res'] as const;
-
-  const camada = $derived(TIERS.find((conhecido) => conhecido === tier) ?? null);
+  const camada = $derived(tierConhecido(tier));
 </script>
 
 {#if rotulo}
-  <span class="selo-qualidade" data-tier={camada ?? undefined}>
-    <span class="ponto" aria-hidden="true"></span>
-    {rotulo}
-  </span>
+  {#if aoAbrir}
+    <button
+      type="button"
+      class="selo-qualidade"
+      data-tier={camada ?? undefined}
+      aria-haspopup="dialog"
+      aria-expanded={aberto ?? undefined}
+      data-focus-key="tocador-qualidade"
+      onclick={() => aoAbrir?.()}
+    >
+      <span class="ponto" aria-hidden="true"></span>
+      {rotulo}
+    </button>
+  {:else}
+    <span class="selo-qualidade" data-tier={camada ?? undefined}>
+      <span class="ponto" aria-hidden="true"></span>
+      {rotulo}
+    </span>
+  {/if}
 {/if}
 
 <style>
@@ -49,6 +66,20 @@
 
   .selo-qualidade[data-tier='hi_res'] {
     --selo-cor: var(--tl-color-quality-hi-res);
+  }
+
+  .selo-qualidade[data-tier='hi_res_192'] {
+    --selo-cor: color-mix(in oklab, var(--tl-color-quality-hi-res) 58%, var(--tl-color-danger));
+  }
+
+  button.selo-qualidade {
+    font-family: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
   }
 
   .ponto {

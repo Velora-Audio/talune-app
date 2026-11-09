@@ -19,6 +19,7 @@
   import Icone from '../Icone.svelte';
   import Botao from './Botao.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
+  import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
   interface Propriedades {
@@ -54,7 +55,7 @@
 <header class="cabecalho-artista" aria-label={`Perfil do artista ${nome}`}>
   {#if avatarUrl}
     <div class="hero-fundo" aria-hidden="true">
-      <img class="hero-imagem" src={avatarUrl} alt="" />
+      <img class="hero-imagem" src={avatarUrl} alt="" {@attach falhaDeCapa(avatarUrl)} />
       <span class="hero-degrade"></span>
     </div>
   {/if}
@@ -62,7 +63,7 @@
   <div class="avatar-container">
     <div class="avatar" data-imagem-id={imagemId ?? undefined}>
       {#if avatarUrl}
-        <img class="avatar-imagem" src={avatarUrl} alt="" />
+        <img class="avatar-imagem" src={avatarUrl} alt="" {@attach falhaDeCapa(avatarUrl)} />
       {:else}
         <Icone nome="conta" />
       {/if}

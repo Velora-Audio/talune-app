@@ -5,7 +5,52 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Added
+
+- Favicon do navegador: `public/favicon.svg`, `favicon.ico` (16/32/48) e `apple-touch-icon.png` do brandkit, ligados por `<link>` no `index.html`. Antes a aba ficava sem ícone.
+
+- Lacunas do player (wire 1.16):
+  - Comandos novos `mute_set` e `queue_play_list` no shell e nas capabilities.
+  - Mudo com toggle honesto via `mute_set`, sem armazenar volume anterior na UI e funcionando com saída travada.
+  - Tocar lista com uma chamada só (`queuePlayList` → `play { tracks, index }`).
+  - Repeat com três estados visuais (`Off`, `All`, `One`), ícone `repetir-1` para `One` e `aria-label` descritivo. Ciclo configurado pelo `hello.repeat_modes`.
+  - Configurações marca a qualidade pedida vinda de `quality_requested`.
+  - Opções de qualidade mapeadas a partir de `hello.qualities`.
+  - Trava de volume com motivo no popover (`exclusive`, `forced`).
+  - `parse_track_id` aceita apenas ID numérico.
+  - `apply_event` mescla `volume` e `muted` de `playback.state`.
+
 ### Changed
+
+- Volume horizontal só a partir de 720px; mudo mostra `volume-mute` e zera o trilho visualmente.
+- Ícone Master (e explícito) em listas, cartões, trilhos e cabeçalho do álbum; removido do player.
+- Selo de qualidade do player com mais respiro e oculto em container estreito.
+- Busca não rola a página ao topo a cada tecla; play sobre a capa do álbum; artista clicável nas colunas; link do artista no player com fallback para `artist_id`.
+- Volume: ícone alterna mudo quando a barra horizontal aparece; painel vertical compacto só quando não cabe.
+- Ícone Master (hi_res e hi_res_192) no player e no cabeçalho do álbum; selos de qualidade em texto saíram de listas e cartões; selo do player volta à fonte de badge.
+- Busca com debounce de 650 ms e foco preservado no campo.
+- Painel de qualidade sempre com as quatro opções.
+- Rolagem da variante compacta termina acima do player.
+- Playlist, mix e artista sem número de faixa, com colunas Música, Artista, Álbum e Duração; cabeçalho de colunas em playlist e mix.
+- Wire 1.17: tier tipado do core (`quality_tier`, inclusive `hi_res_192`) substitui a derivação por string; `play` com `shuffle: true` ao tocar embaralhado (comando `queue_play_shuffled`); artistas do player como links a partir de `TrackDetail.artists`; duração do cabeçalho do álbum como `56min`.
+- Busca: texto local com debounce de 300 ms, Enter aplica na hora e o campo não é reescrito enquanto tem foco.
+- Volume horizontal: trilho de 6rem de tokens com valor numérico; limite de largura da lateral subiu para 420px.
+- Shuffle, repetir, volume e trilho herdam a cor do tier da qualidade; tier `hi_res_192` (24/192) com tom próprio no selo do player, na linha de faixa, no cabeçalho do álbum e na folha.
+- `FolhaQualidade` deixa de ser `<dialog>` modal e vira painel ancorado acima do selo, com um selo por opção.
+- Cabeçalho do álbum: selo MAX oficial só quando é MAX, `ano · N faixas · duração`, sem borda inferior. Página de álbum/playlist sem rótulo `Faixas`; playlist mostra selo só para lossy, hi-res e 24/192.
+
+- Cartão de álbum/faixa: o botão de play só aparece no hover/foco da capa (`.arte`), não mais em qualquer ponto do cartão. Cabeçalho do álbum sem o rótulo “Álbum”; o bloco de título/artista/detalhes centraliza na vertical e as ações ficam ancoradas na base, alinhadas ao inferior da capa.
+
+- Lista de faixas do álbum: sem cabeçalho de colunas (`#`/`Título`/`Duração`); um clique seleciona a faixa (fundo persistente igual ao do hover), dois cliques tocam; o play que surge no hover é o glifo preenchido. Cabeçalho sem duração (só o selo MAX dourado quando há versão MAX) e créditos sem a linha “Lançado em".
+
+- Ícone do Dock no macOS deixa de aparecer maior que o dos outros apps: `icon.icns` e `icon.png` vêm de `macos-app-icon-1024.svg` (squircle de 824px no canvas de 1024px, com margem transparente) e `icons/icon.icns` entra em `bundle.icon` do `tauri.conf.json`. Sem ele, o `tauri dev` embutia o `icon.png` de canvas cheio. Ícones do Windows e da Store vêm de `windows-app-icon-256.svg`; Android não mudou.
+- Rastro de desenvolvimento opt-in (`TALUNE_TRACE=1` na partida): o shell grava JSON Lines em `%LOCALAPPDATA%\Talune\trace\trace-<AAAAMMDD-HHMMSS UTC>.jsonl` com cada comando Tauri (nome, ms, ok ou `code`/`message`, sem parâmetro), cada evento do pipe (método e `track_id`) e eventos da UI pelo comando novo `trace_ui` (clique com tag, papel, `aria-label`, chave de foco e texto em até 60 caracteres, navegação por hash, `error` e `unhandledrejection`). `client_info` ganha `trace`; desligado, a UI não instala ouvinte e `trace_ui` não grava. Texto com `token`, `bearer`, `http` ou `code=` é descartado nos dois lados. Script `npm run dev:trace`.
+
+- Embaralhar sai da UI (ADR 0005): `Detail` e a biblioteca mandam a fila na ordem original (`queue.set`, índice 0), pedem `queue.shuffle` ao core (pivot = faixa atual, seed gerada no engine) e retomam com `play` sem faixa; o botão do tocador usa `queue.shuffle`/`queue.unshuffle` e lê `shuffled` de `queue.get`. `embaralhar.ts` e o Fisher-Yates do `Detail` saem. Tocar álbum, artista ou cartão deixa de chamar `play` com uma faixa só, que trocava a fila inteira por aquela faixa e esvaziava próxima, anterior e shuffle. `Detail` não adivinha mais o tipo pelo prefixo do id nem inventa `fake-art-01` como artista.
+
+- Barra de progresso pinta o preenchimento pela faixa de qualidade que o core manda (`qualityTier`: `lossy`, `lossless`, `hi_res`) via `--trilho-cor`; sem tier ou com tier desconhecido, fica no acento. Antes o tier chegava ao `Tocador` mas só o selo o usava, e o selo some quando o core não manda `quality_label`.
+
+- Volume vira popover: o ícone abre um painel com o trilho (porcentagem em `aria-valuetext`) e o botão de silenciar; fecha com Escape, clique fora ou foco fora e devolve o foco ao ícone. Mudo troca só ícone e rótulo, sem cor de destaque. Volume desconhecido ou travado mostra o motivo no painel. O trilho antigo, solto no `flex` da lateral, tinha largura intrínseca zero e sumia.
 
 - Materiais nativos da janela consolidados: o shell confirma o material (`Effect::MicaDark` no Windows, `LiquidGlassRegular` no macOS 26+) e o entrega via campo `material` em `client_info`; a UI publica em `html[data-material]` no boot, sem `eval` e sem corrida. O fundo do documento e a barra de título abraçam o material; **player (barra e pill) segue sólido** — o degrau de acrílico ficou suspenso com diagnóstico de engine em `docs/audits/2026-11-07-auditoria-blur-do-player.md`.
 
@@ -41,6 +86,10 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Barra do tocador mostra capa, título e artista da faixa atual: `queue_track` devolve o `TrackDetail` do core no `TrackRef` (sem URL assinada; capa pelo template público) e o `Tocador` pede o metadado uma vez por troca de faixa. O id cru nunca vira título.
+- Botão de silenciar no volume (`aria-pressed`), que envia volume 0 e restaura o nível anterior; desabilitado com volume travado ou desconhecido.
+- Seção Reprodução nas Configurações com os tiers do wire (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`) em radio nativo; a escolha vai por `quality_set`.
+- Composition root do engine (Windows e macOS) resolve faixas em `StreamMode::Streaming`: DASH toca por segmento em vez de baixar a faixa inteira.
 - Páginas de álbum e artista (`#/detail/<id>?tipo=album|artist`, com `&faixa=<id>` para destacar a faixa vinda de cartão): `Detail.svelte` carrega `catalog_album` / `catalog_artist` com esqueleto, erro e vazio; `CabecalhoAlbum` (capa, título, artista clicável, ano, faixas, duração, selo MAX) e `CabecalhoArtista` (herói, seguidores, reproduzir/aleatório); faixas em `LinhaFaixa` (capa, número que vira play no hover, E explícito branco sem fill, duração, `+`/coração com filled de estado, qualidade só em playlists); seções extras em `GradePaginada`.
 - Trilhos com janela sempre cheia e passo 1 em 1 (`Trilho`, `GradePaginada`): 5 colunas no mínimo e 10 no máximo pelo viewport (1443px→5, 1910px+→10), até 50 itens, botões redondos que só desativam no fim e "Ver todos" com grade completa. Clique no artista abre a página dele; clique no título da faixa abre o álbum com ela destacada e rolada para o centro.
 - Selo de qualidade só para MAX (cor `hi_res`): o resto do catálogo é lossless implícito e não ganha selo, como no TIDAL.
@@ -209,6 +258,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- Shell guarda o último status do pipe (`remember_status`) em toda leitura de `status`; eventos de posição e estado deixam de mesclar sobre status vazio ou velho, o que fazia a barra mostrar o id, depois "Nada tocando", e o volume voltar sozinho.
 - `commands::exclusive_set` restaurado no `mod.rs`: havia sido removido
   enquanto seguia registrado em `lib.rs`, `COMMANDS` e capability, quebrando a
   compilação do shell.

@@ -1,6 +1,8 @@
+mod capas;
 mod commands;
 mod engine;
 mod links;
+mod trace;
 
 use std::sync::Mutex;
 
@@ -67,7 +69,7 @@ fn entregar_pendente(app: &tauri::AppHandle) {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
 struct Retangulo {
     x: i32,
     y: i32,
@@ -86,12 +88,27 @@ fn retangulo_inicial(area: Retangulo, fracao: f64) -> Retangulo {
     }
 }
 
+const LARGURA_MAXIMA_INICIAL: u32 = 1280;
+const ALTURA_MAXIMA_INICIAL: u32 = 800;
+
+fn retangulo_confortavel(area: Retangulo, fracao: f64) -> Retangulo {
+    let base = retangulo_inicial(area, fracao);
+    let largura = base.largura.min(LARGURA_MAXIMA_INICIAL);
+    let altura = base.altura.min(ALTURA_MAXIMA_INICIAL);
+    Retangulo {
+        x: area.x + ((area.largura - largura) / 2) as i32,
+        y: area.y + ((area.altura - altura) / 2) as i32,
+        largura,
+        altura,
+    }
+}
+
 fn aplicar_tamanho_inicial(janela: &WebviewWindow) {
     let Ok(Some(monitor)) = janela.current_monitor() else {
         return;
     };
     let area = monitor.work_area();
-    let alvo = retangulo_inicial(
+    let alvo = retangulo_confortavel(
         Retangulo {
             x: area.position.x,
             y: area.position.y,
@@ -176,6 +193,8 @@ fn reexibir_janela(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    trace::init();
+
     let estado_janela =
         StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN;
 
@@ -187,6 +206,14 @@ pub fn run() {
     }));
 
     let builder = builder
+        .register_asynchronous_uri_scheme_protocol(
+            capas::ESQUEMA,
+            |_contexto, requisicao, responder| {
+                tauri::async_runtime::spawn(async move {
+                    responder.respond(capas::atender(requisicao).await);
+                });
+            },
+        )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(
@@ -249,6 +276,13 @@ pub fn run() {
             }
         }
 
+        #[cfg(windows)]
+        {
+            if !engine::fake_enabled() {
+                engine::ensure_event_loop(app.handle().clone());
+            }
+        }
+
         Ok(())
     });
 
@@ -280,12 +314,15 @@ pub fn run() {
             commands::library_list,
             commands::queue_status,
             commands::queue_play,
+            commands::queue_play_list,
+            commands::queue_play_shuffled,
             commands::queue_pause,
             commands::queue_next,
             commands::queue_previous,
             commands::queue_stop,
             commands::player_seek,
             commands::player_volume,
+            commands::mute_set,
             commands::queue_track,
             commands::queue_shuffle,
             commands::queue_unshuffle,
@@ -297,11 +334,21 @@ pub fn run() {
             commands::queue_get,
             commands::queue_set,
             commands::catalog_album,
-            commands::catalog_artist
+            commands::catalog_artist,
+            commands::catalog_playlist,
+            commands::cover_quality_get,
+            commands::cover_quality_set,
+            commands::cover_animated_get,
+            commands::cover_animated_set,
+            commands::trace_ui
         ])
         .build(tauri::generate_context!())
         .expect("failed to build talune client")
         .run(|app, evento| {
+            if let tauri::RunEvent::Exit = evento {
+                engine::shutdown_engine();
+            }
+
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen {
                 has_visible_windows: false,

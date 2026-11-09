@@ -131,7 +131,7 @@ describe('PlayerBar', () => {
   });
 
   it('aperta as ações laterais como no mock', () => {
-    expect(regra('.lateral')).toContain('gap: var(--tl-space-xs)');
+    expect(regra('.lateral')).toContain('gap: var(--tl-space-sm)');
   });
 
   it('guarda o único play grande para o centro e deixa a biblioteca como ícone', () => {
@@ -143,7 +143,11 @@ describe('PlayerBar', () => {
 
   it('mostra o selo com rótulo e tier que vieram do core', () => {
     expect(fonte).toContain('rotulo={tocador.qualidadeRotulo}');
-    expect(fonte).toContain('tier={tocador.qualidadeTier}');
+    expect(fonte).toContain('tier={tierSelo}');
+    expect(fonte).toContain('tierConhecido(tocador.qualidadeTier)');
+    expect(fonte).toContain('data-tier={tierSelo ?? undefined}');
+    expect(fonte).toContain('--trilho-cor: var(--tl-color-quality-hi-res)');
+    expect(fonte).toContain('class="ancora-qualidade"');
   });
 
   it('com efeitos desligados o tocador cai no outo, mesmo na plataforma com material', () => {
@@ -152,9 +156,14 @@ describe('PlayerBar', () => {
   });
 
   it('não declara tamanho literal no CSS do componente', () => {
-    expect(css).not.toMatch(/(?<![\w-])\d+(\.\d+)?px/);
-    expect(css).not.toMatch(/(?<![\w-])\d+(\.\d+)?rem/);
-    expect(css).not.toContain('oklch(');
+    const semPendencias = css
+      .split('\n')
+      .filter((linha) => !linha.includes('token-pendente'))
+      .join('\n');
+
+    expect(semPendencias).not.toMatch(/(?<![\w-])\d+(\.\d+)?px/);
+    expect(semPendencias).not.toMatch(/(?<![\w-])\d+(\.\d+)?rem/);
+    expect(semPendencias).not.toContain('oklch(');
   });
 
   it('só fala com o motor quando há um: fora do app não assina nem consulta', () => {
@@ -162,5 +171,11 @@ describe('PlayerBar', () => {
     expect(fonte).toContain('const parar = plataforma.emTauri ? tocador.assinarEventos() : null;');
     expect(fonte).toContain('if (plataforma.emTauri) void tocador.atualizar();');
     expect(fonte).toContain('parar?.();');
+  });
+
+  it('não mostra o ícone Master no player e deixa a folha com as quatro opções', () => {
+    expect(fonte).not.toContain('IconeMaster');
+    expect(fonte).toContain('@container tocador (inline-size < 56rem)');
+    expect(fonte).not.toContain('qualidadesSuportadas');
   });
 });

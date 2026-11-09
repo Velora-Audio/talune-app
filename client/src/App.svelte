@@ -9,19 +9,25 @@
   import {
     authStatus,
     avisarPronto,
+    clientInfo,
     libraryList,
+    muteSet,
     onLink,
     onQueueStatus,
     playerSeek,
     playerVolume,
+    qualitySet,
     queueGet,
     queueNext,
     queuePause,
     queuePlay,
+    queuePlayList,
     queuePrevious,
     queueSet,
     queueShuffle,
+    queuePlayShuffled,
     queueStatus,
+    queueTrack,
     queueUnshuffle,
     repeatSet,
   } from './lib/ipc/commands';
@@ -31,8 +37,21 @@
   import { observarAlturaReprodutor } from './lib/janela/reprodutorAltura';
   import { EVENTO_IR_PARA, pedirNavegacao } from './lib/janela/navegacao';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
+  import { rolarAoTopoSeMudouRota } from './lib/router/rolagem';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
+
+  let ultimaRota = '';
+
+  function aoCarregarRota(detalhe: { location: string }): void {
+    restoreFocus();
+    const digitandoBusca = document.activeElement?.id === 'campo-busca';
+    if (rolarAoTopoSeMudouRota(ultimaRota, detalhe.location, digitandoBusca)) {
+      document.querySelector('.conteudo')?.scrollTo({ top: 0 });
+      window.scrollTo(0, 0);
+    }
+    ultimaRota = detalhe.location;
+  }
 
   const tocador = new Tocador({
     agoraMs: () => performance.now(),
@@ -41,6 +60,8 @@
       return () => clearTimeout(id);
     },
     status: queueStatus,
+    faixa: queueTrack,
+    qualidade: qualitySet,
     fila: queueGet,
     play: queuePlay,
     pause: queuePause,
@@ -48,11 +69,14 @@
     previous: queuePrevious,
     seek: playerSeek,
     volume: playerVolume,
+    mute: muteSet,
     shuffle: () => queueShuffle(),
+    playShuffled: (trackIds) => queuePlayShuffled(trackIds),
     unshuffle: queueUnshuffle,
     repeat: repeatSet,
     biblioteca: libraryList,
     definirFila: queueSet,
+    tocarLista: queuePlayList,
     assinar: onQueueStatus,
   });
   setTocador(tocador);
@@ -66,6 +90,13 @@
   onMount(() => {
     authStatus()
       .then((estado) => sessaoAuth.aplicar(estado))
+      .catch(() => undefined);
+    clientInfo()
+      .then((info) => {
+        if (info.repeatModes && info.repeatModes.length > 0) {
+          tocador.modosRepeticao = info.repeatModes;
+        }
+      })
       .catch(() => undefined);
   });
 
@@ -130,7 +161,7 @@
   <div class="conteudo">
     <BarraNav {logada} {nome} rotulo="Navegação" />
     <main id="main" tabindex="-1">
-      <Router {routes} onRouteLoaded={restoreFocus} restoreScrollState={true} />
+      <Router {routes} onRouteLoaded={aoCarregarRota} />
     </main>
   </div>
   <section
@@ -233,8 +264,12 @@
     padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
   }
 
+  .casca[data-variante='compacta'] .conteudo {
+    margin-block-end: var(--reprodutor-altura, var(--tl-size-player-bar));
+  }
+
   .casca[data-variante='compacta'] main {
-    padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
+    padding-block-end: var(--tl-space-xl);
   }
 
   .casca[data-janela='custom'] .coluna-trilho,

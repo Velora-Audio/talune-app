@@ -1,12 +1,15 @@
 <script lang="ts">
   import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
+  import type { PlaybackQuality } from '../../lib/ipc/types';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import { efeitos } from '../../lib/janela/efeitos.svelte';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
+  import { tierConhecido } from '../../lib/tocador/qualidades';
   import BotaoIcone from './BotaoIcone.svelte';
   import Controles from './Controles.svelte';
   import { estadoCaixa } from './estadoCaixa';
   import FaixaAtual from './FaixaAtual.svelte';
+  import FolhaQualidade from './FolhaQualidade.svelte';
   import Progresso from './Progresso.svelte';
   import SeloQualidade from './SeloQualidade.svelte';
   import Volume from './Volume.svelte';
@@ -18,14 +21,17 @@
   let { variante = 'compacta' }: Propriedades = $props();
 
   const tocador = getTocador();
+  let folhaQualidadeAberta = $state(false);
   const vazio = $derived(tocador.faixaId === '');
   const estado = $derived(estadoCaixa(tocador.faixaId));
+  const tierSelo = $derived(tierConhecido(tocador.qualidadeTier));
 </script>
 
 <div
   class="tocador"
   data-variante={variante}
   data-estado={estado}
+  data-tier={tierSelo ?? undefined}
   data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}
   aria-busy={tocador.buffering}
   {@attach () => {
@@ -44,7 +50,7 @@
   }}
 >
   <div class="zona">
-    <FaixaAtual trackId={tocador.faixaId} origem={tocador.origem} />
+    <FaixaAtual trackId={tocador.faixaId} foto={tocador.foto} origem={tocador.origem} />
     <div class="acoes-faixa">
       <BotaoIcone
         rotulo="Favoritar"
@@ -81,6 +87,7 @@
       duracaoMs={tocador.duracaoMs}
       fracao={tocador.fracao}
       desabilitado={vazio}
+      tier={tierSelo}
       aoPedir={(fracao) => tocador.pedirSeekVisual(fracao)}
       aoConfirmar={(fracao) => tocador.confirmarSeek(fracao)}
       aoCancelar={() => tocador.cancelarSeek()}
@@ -117,11 +124,33 @@
     <Volume
       nivel={tocador.volume}
       travado={tocador.volumeTravado}
+      motivoTrava={tocador.volumeLockReason}
       conhecido={tocador.volumeConhecido}
+      mudo={tocador.mudo}
       erro={tocador.erroVolume}
       aoDefinir={(nivel) => void tocador.definirVolume(nivel)}
+      aoAlternarMudo={() => void tocador.alternarMudo()}
     />
-    <SeloQualidade rotulo={tocador.qualidadeRotulo} tier={tocador.qualidadeTier} />
+    <div class="ancora-qualidade">
+      <SeloQualidade
+        rotulo={tocador.qualidadeRotulo}
+        tier={tierSelo}
+        aberto={folhaQualidadeAberta}
+        aoAbrir={() => {
+          folhaQualidadeAberta = !folhaQualidadeAberta;
+        }}
+      />
+      <FolhaQualidade
+        aberta={folhaQualidadeAberta}
+          qualidadeAtual={tocador.qualidadePedida}
+        rotuloAtual={tocador.qualidadeRotulo}
+        erro={tocador.erroQualidade}
+        aoEscolher={(qualidade: PlaybackQuality) => tocador.definirQualidade(qualidade)}
+        aoFechar={() => {
+          folhaQualidadeAberta = false;
+        }}
+      />
+    </div>
   </div>
 </div>
 
@@ -136,6 +165,34 @@
     padding-block: var(--tl-space-sm);
     padding-inline: var(--tl-space-lg);
     border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
+  }
+
+  .ancora-qualidade {
+    position: relative;
+    flex: none;
+    margin-inline-start: var(--tl-space-sm);
+  }
+
+  @container tocador (inline-size < 56rem) { /* token-pendente: limiar de container do selo de qualidade */
+    .ancora-qualidade {
+      display: none;
+    }
+  }
+
+  .tocador[data-tier='lossy'] {
+    --trilho-cor: var(--tl-color-quality-low);
+  }
+
+  .tocador[data-tier='lossless'] {
+    --trilho-cor: var(--tl-color-quality-lossless);
+  }
+
+  .tocador[data-tier='hi_res'] {
+    --trilho-cor: var(--tl-color-quality-hi-res);
+  }
+
+  .tocador[data-tier='hi_res_192'] {
+    --trilho-cor: color-mix(in oklab, var(--tl-color-quality-hi-res) 58%, var(--tl-color-danger));
   }
 
   .tocador[data-variante='completa'] {
@@ -189,7 +246,7 @@
     display: block flex;
     align-items: center;
     justify-content: end;
-    gap: var(--tl-space-xs);
+    gap: var(--tl-space-sm);
     min-inline-size: 0;
   }
 

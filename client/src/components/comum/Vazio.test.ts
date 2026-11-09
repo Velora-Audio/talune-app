@@ -18,7 +18,7 @@ function temClasse(markup: string, nome: string): boolean {
 }
 
 function glifo(markup: string): string {
-  return markup.match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? '';
+  return markup.match(/class="[^"]*\bbxf?\s+(bx-[a-z-]+)/)?.[1] ?? '';
 }
 
 describe('Vazio', () => {

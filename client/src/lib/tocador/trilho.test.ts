@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ehTeclaTrilho,
   fracaoDeClienteX,
+  fracaoDeClienteY,
   fracaoPorPasso,
   fracaoPorRoda,
   fracaoPorTecla,
@@ -32,6 +33,21 @@ describe('trilho', () => {
     expect(fracaoDeClienteX(0, 40)).toBe(0);
     expect(fracaoDeClienteX(-10, 40)).toBe(0);
     expect(fracaoDeClienteX(200, Number.NaN)).toBe(0);
+  });
+
+  it('fracaoDeClienteY converte o clique de baixo para cima', () => {
+    expect(fracaoDeClienteY(200, 0)).toBe(1);
+    expect(fracaoDeClienteY(200, 200)).toBe(0);
+    expect(fracaoDeClienteY(200, 100)).toBe(0.5);
+    expect(fracaoDeClienteY(200, -30)).toBe(1);
+    expect(fracaoDeClienteY(200, 260)).toBe(0);
+  });
+
+  it('fracaoDeClienteY devolve 0 sem altura útil ou com Y inválido', () => {
+    expect(fracaoDeClienteY(0, 40)).toBe(0);
+    expect(fracaoDeClienteY(-10, 40)).toBe(0);
+    expect(fracaoDeClienteY(200, Number.NaN)).toBe(0);
+    expect(fracaoDeClienteY(Number.NaN, 40)).toBe(0);
   });
 
   it('fracaoPorPasso soma e limita na faixa', () => {

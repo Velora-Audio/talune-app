@@ -1,6 +1,19 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
-  import { push } from 'svelte-spa-router';
+  import { push, router } from 'svelte-spa-router';
+  import { criarBuscaAdiada } from '../../lib/buscaAdiada';
+
+  const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
+  const busca = criarBuscaAdiada((texto) => void push(destinoBusca(texto)));
+
+  let focado = $state(false);
+  let rascunho = $state('');
+  const texto = $derived(focado ? rascunho : termo);
+
+  function destinoBusca(texto: string): string {
+    const limpo = texto.trim();
+    return limpo === '' ? '/search' : `/search?q=${encodeURIComponent(limpo)}`;
+  }
 
   function focar(evento: KeyboardEvent): void {
     if (evento.key !== '/' || evento.metaKey || evento.ctrlKey || evento.altKey) return;
@@ -17,8 +30,28 @@
 
   function irParaBusca(evento: SubmitEvent): void {
     evento.preventDefault();
-    push('/search');
+    busca.aplicarJa(texto);
   }
+
+  function digitar(evento: Event): void {
+    const alvo = evento.currentTarget;
+    if (!(alvo instanceof HTMLInputElement)) return;
+    rascunho = alvo.value;
+    busca.agendar(alvo.value);
+  }
+
+  function aoFocar(): void {
+    if (focado) return;
+    rascunho = termo;
+    focado = true;
+  }
+
+  function aoDesfocar(): void {
+    focado = false;
+    busca.descarregar();
+  }
+
+  $effect(() => () => busca.cancelar());
 </script>
 
 <svelte:window onkeydown={focar} />
@@ -35,11 +68,16 @@
   <Icone nome="buscar" />
   <input
     id="campo-busca"
+    data-focus-key="busca-campo"
     class="entrada"
     type="search"
     placeholder="Buscar"
     aria-label="Buscar"
     autocomplete="off"
+    value={texto}
+    oninput={digitar}
+    onfocus={aoFocar}
+    onblur={aoDesfocar}
   />
   {@render atalho()}
   {@render escopo()}

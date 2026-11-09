@@ -30,11 +30,27 @@ describe('SeloQualidade', () => {
   });
 
   it('pinta a camada pelo tier que o core manda', () => {
-    for (const tier of ['lossy', 'lossless', 'hi_res']) {
+    for (const tier of ['lossy', 'lossless', 'hi_res', 'hi_res_192']) {
       const { body } = render(SeloQualidade, { props: { rotulo: 'Selo', tier } });
 
       expect(body).toContain(`data-tier="${tier}"`);
     }
+  });
+
+  it('exibe o rótulo AAC que o core manda para lossy', () => {
+    for (const rotulo of ['AAC 320 kbps', 'AAC 96 kbps']) {
+      const { body } = render(SeloQualidade, { props: { rotulo, tier: 'lossy' } });
+
+      expect(body).toContain(rotulo);
+      expect(body).toContain('data-tier="lossy"');
+    }
+  });
+
+  it('24/192 tem tom próprio misturando hi-res com danger', () => {
+    const css = readFileSync(new URL('./SeloQualidade.svelte', import.meta.url), 'utf8');
+
+    expect(css).toContain("[data-tier='hi_res_192']");
+    expect(css).toContain('color-mix(in oklab, var(--tl-color-quality-hi-res) 58%, var(--tl-color-danger))');
   });
 
   it('tier desconhecido cai na camada neutra, sem atributo', () => {
@@ -63,5 +79,53 @@ describe('SeloQualidade', () => {
     expect(css).toContain('--selo-cor: var(--tl-color-quality-low)');
     expect(css).toContain('--selo-cor: var(--tl-color-quality-lossless)');
     expect(css).toContain('--selo-cor: var(--tl-color-quality-hi-res)');
+  });
+
+  it('sem aoAbrir continua selo estático, sem botão nem diálogo', () => {
+    const { body } = render(SeloQualidade, { props: { rotulo: 'Lossless', tier: 'lossless' } });
+
+    expect(body).toContain('<span');
+    expect(body).not.toContain('<button');
+    expect(body).not.toContain('aria-haspopup');
+  });
+
+  it('com aoAbrir vira botão de diálogo com foco endereçável', () => {
+    const { body } = render(SeloQualidade, {
+      props: { rotulo: 'Lossless', tier: 'lossless', aoAbrir: () => {} },
+    });
+
+    expect(body).toContain('<button');
+    expect(body).toContain('aria-haspopup="dialog"');
+    expect(body).toContain('data-focus-key="tocador-qualidade"');
+    expect(body).toContain('Lossless');
+    expect(body).toContain('data-tier="lossless"');
+  });
+
+  it('propaga o estado aberto para o leitor de tela', () => {
+    const aberto = render(SeloQualidade, {
+      props: { rotulo: 'Lossless', aoAbrir: () => {}, aberto: true },
+    });
+    const fechado = render(SeloQualidade, {
+      props: { rotulo: 'Lossless', aoAbrir: () => {}, aberto: false },
+    });
+
+    expect(aberto.body).toContain('aria-expanded="true"');
+    expect(fechado.body).toContain('aria-expanded="false"');
+  });
+
+  it('sem rótulo, nem o botão ocupa espaço na barra', () => {
+    const { body } = render(SeloQualidade, {
+      props: { rotulo: null, tier: 'hi_res', aoAbrir: () => {} },
+    });
+
+    expect(body).not.toContain('selo-qualidade');
+    expect(body).not.toContain('<button');
+  });
+
+  it('o botão do selo não reseta a fonte pequena do badge', () => {
+    const css = readFileSync(new URL('./SeloQualidade.svelte', import.meta.url), 'utf8');
+
+    expect(css).not.toContain('font: inherit');
+    expect(css).toContain('font-size: var(--tl-type-badge-size)');
   });
 });

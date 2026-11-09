@@ -37,7 +37,7 @@ describe('plataforma', () => {
   });
 
   it('só se diz dentro do Tauri quando o IPC responde', async () => {
-    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows', material: null });
+    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows', material: null, trace: false });
     const alvo = new Plataforma();
 
     await alvo.carregar();
@@ -47,7 +47,7 @@ describe('plataforma', () => {
   });
 
   it('guarda o material nativo que o shell confirma', async () => {
-    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows', material: 'mica' });
+    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'windows', material: 'mica', trace: false });
     const alvo = new Plataforma();
 
     await alvo.carregar();
@@ -57,7 +57,7 @@ describe('plataforma', () => {
   });
 
   it('sem material confirmado fica nulo', async () => {
-    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'macos', material: null });
+    vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: 'macos', material: null, trace: false });
     const alvo = new Plataforma();
 
     await alvo.carregar();

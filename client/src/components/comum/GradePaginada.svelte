@@ -180,7 +180,7 @@
             imagemId={item.imagemId}
             images={images}
             tipo={item.tipo}
-            qualidade={item.qualidade}
+            tier={item.tier}
             artistaId={item.artistaId}
             explicito={item.explicito}
             aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
@@ -204,8 +204,8 @@
                 imagemId={item.imagemId}
                 images={images}
                 tipo={item.tipo}
-                qualidade={item.qualidade}
-                artistaId={item.artistaId}
+                    tier={item.tier}
+            artistaId={item.artistaId}
                 explicito={item.explicito}
                 aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
                 aoAbrirArtista={item.artistaId ? () => aoAbrirItem(item.artistaId!, 'artist') : null}

@@ -7,10 +7,20 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use talune_protocol::{payloads, playback_states, ProtocolVersion};
 
+#[cfg(windows)]
+use std::sync::OnceLock as StdOnceLock;
+
+#[cfg(windows)]
+use tauri::{AppHandle, Emitter};
+
+#[cfg(windows)]
+use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
+
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    DeviceSummary, LibraryResults, QueueStatus, QueueView, TrackRef, TrackSummary,
+    CoverAnimated, CoverQuality, DeviceSummary, LibraryResults, QueueStatus, QueueView,
+    TrackArtistDto, TrackRef, TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -94,6 +104,92 @@ pub fn install_mac_engine() -> Result<(), EngineError> {
         .map_err(|_| EngineError::unavailable("engine macOS já instalado"))
 }
 
+#[cfg(windows)]
+static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock::new();
+
+#[cfg(windows)]
+fn pipe_subscription() -> Subscription {
+    Subscription::only(["playback", "track", "position", "queue"])
+}
+
+#[cfg(windows)]
+static LAST_STATUS: std::sync::Mutex<Option<QueueStatus>> = std::sync::Mutex::new(None);
+
+#[cfg(windows)]
+fn forward_event(app: &AppHandle, method: &str, params: &Value) {
+    crate::trace::pipe_event(method, params);
+    let mut guard = LAST_STATUS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(next) = merge_event(guard.as_ref(), method, params) {
+        *guard = Some(next.clone());
+        let _ = app.emit(queue_event(), &next);
+    }
+}
+
+pub fn remember_status(status: &QueueStatus) {
+    #[cfg(windows)]
+    {
+        let mut guard = LAST_STATUS.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(status.clone());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = status;
+    }
+}
+
+#[cfg(windows)]
+pub fn ensure_event_loop(app: AppHandle) {
+    if PIPE_CLIENT.get().is_some() {
+        return;
+    }
+    let app_for_sink = app.clone();
+    let (handle, commands) = channel();
+    if PIPE_CLIENT.set(handle).is_err() {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        let sink: talune_engine_pipe::Sink = Box::new(move |event| match event {
+            ClientEvent::Event { method, params, .. } => {
+                forward_event(&app_for_sink, &method, &params);
+            }
+            ClientEvent::Snapshot(snapshot) => {
+                crate::trace::pipe_event("snapshot", &Value::Null);
+                if let Some(status) = snapshot.state.get("status") {
+                    if let Ok(dto) = queue_status_of(status) {
+                        remember_status(&dto);
+                        let _ = app_for_sink.emit(queue_event(), &dto);
+                    }
+                }
+            }
+            _ => {}
+        });
+        Client::new(talune_engine_pipe::PipeConnector::new())
+            .with_subscription(pipe_subscription())
+            .run(commands, sink)
+            .await;
+    });
+}
+
+#[cfg(windows)]
+const EXIT_STOP_BUDGET: Duration = Duration::from_millis(500);
+
+#[cfg(windows)]
+pub fn shutdown_engine() {
+    if !fake_enabled() {
+        let _ = tauri::async_runtime::block_on(async {
+            tokio::time::timeout(
+                EXIT_STOP_BUDGET,
+                request(talune_protocol::methods::STOP, json!({})),
+            )
+            .await
+        });
+    }
+    talune_engine_pipe::stop_and_shutdown();
+}
+
+#[cfg(not(windows))]
+pub fn shutdown_engine() {}
+
 pub async fn request(method: &str, params: Value) -> Result<Value, EngineError> {
     #[cfg(windows)]
     {
@@ -119,8 +215,9 @@ pub async fn request(method: &str, params: Value) -> Result<Value, EngineError> 
 }
 
 pub async fn queue_status_of_pipe() -> Result<QueueStatus, EngineError> {
-    let status = request("status", json!({})).await?;
-    queue_status_of(&status)
+    let status = queue_status_of(&request("status", json!({})).await?)?;
+    remember_status(&status);
+    Ok(status)
 }
 
 pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
@@ -148,6 +245,10 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
         is_playing: playing,
         volume: status.get("volume").and_then(Value::as_f64),
         volume_forced: status.get("volume_forced").and_then(Value::as_bool),
+        muted: status.get("muted").and_then(Value::as_bool),
+        quality_requested: text_field(status, "quality_requested"),
+        volume_locked: status.get("volume_locked").and_then(Value::as_bool),
+        volume_lock_reason: text_field(status, "volume_lock_reason"),
         repeat: text_field(status, "repeat"),
         quality_label: text_field(status, "quality_label"),
         quality_tier: text_field(status, "quality_tier"),
@@ -161,10 +262,193 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
     })
 }
 
+pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
+    let is_playing = params
+        .get("status")
+        .and_then(Value::as_str)
+        .map(|state| state == playback_states::PLAYING)
+        .unwrap_or(base.is_playing);
+    let position_ms = params
+        .get("position_ms")
+        .and_then(Value::as_u64)
+        .unwrap_or(base.position_ms);
+    let duration_ms = params
+        .get("duration_ms")
+        .and_then(Value::as_u64)
+        .unwrap_or(base.duration_ms);
+    let repeat = params
+        .get("repeat")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .or_else(|| base.repeat.clone());
+    let source_title = params
+        .get("source")
+        .and_then(|source| source.get("title"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .or_else(|| base.source_title.clone());
+    let buffering = params
+        .get("buffering")
+        .and_then(Value::as_bool)
+        .or(base.buffering);
+    let volume = params.get("volume").and_then(Value::as_f64).or(base.volume);
+    let muted = params.get("muted").and_then(Value::as_bool).or(base.muted);
+    QueueStatus {
+        track_id: base.track_id.clone(),
+        position_ms,
+        duration_ms,
+        is_playing,
+        volume,
+        volume_forced: base.volume_forced,
+        muted,
+        quality_requested: base.quality_requested.clone(),
+        volume_locked: base.volume_locked,
+        volume_lock_reason: base.volume_lock_reason.clone(),
+        repeat,
+        quality_label: base.quality_label.clone(),
+        quality_tier: base.quality_tier.clone(),
+        source_title,
+        error: base.error.clone(),
+        buffering,
+    }
+}
+
+pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
+    QueueStatus {
+        track_id: base.track_id.clone(),
+        position_ms: params
+            .get("position_ms")
+            .and_then(Value::as_u64)
+            .unwrap_or(base.position_ms),
+        duration_ms: params
+            .get("duration_ms")
+            .and_then(Value::as_u64)
+            .unwrap_or(base.duration_ms),
+        is_playing: base.is_playing,
+        volume: base.volume,
+        volume_forced: base.volume_forced,
+        muted: base.muted,
+        quality_requested: base.quality_requested.clone(),
+        volume_locked: base.volume_locked,
+        volume_lock_reason: base.volume_lock_reason.clone(),
+        repeat: base.repeat.clone(),
+        quality_label: base.quality_label.clone(),
+        quality_tier: base.quality_tier.clone(),
+        source_title: base.source_title.clone(),
+        error: base.error.clone(),
+        buffering: base.buffering,
+    }
+}
+
+pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
+    let track_id = params
+        .get("track_id")
+        .and_then(Value::as_i64)
+        .map(|id| id.to_string())
+        .unwrap_or_default();
+    let duration_ms = params
+        .get("duration_ms")
+        .and_then(Value::as_u64)
+        .unwrap_or(base.duration_ms);
+    QueueStatus {
+        track_id,
+        position_ms: 0,
+        duration_ms,
+        is_playing: true,
+        volume: base.volume,
+        volume_forced: base.volume_forced,
+        muted: base.muted,
+        quality_requested: base.quality_requested.clone(),
+        volume_locked: base.volume_locked,
+        volume_lock_reason: base.volume_lock_reason.clone(),
+        repeat: base.repeat.clone(),
+        quality_label: params
+            .get("quality_label")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| base.quality_label.clone()),
+        quality_tier: params
+            .get("quality_tier")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| base.quality_tier.clone()),
+        source_title: base.source_title.clone(),
+        error: None,
+        buffering: params.get("buffering").and_then(Value::as_bool),
+    }
+}
+
+pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<QueueStatus> {
+    if method == talune_protocol::events::PLAYBACK_STATE {
+        Some(apply_playback_state(base, params))
+    } else if method == talune_protocol::events::POSITION {
+        Some(apply_position(base, params))
+    } else if method == talune_protocol::events::TRACK_STARTED {
+        Some(apply_track_started(base, params))
+    } else if method == talune_protocol::events::TRACK_ENDED {
+        let mut next = base.clone();
+        if params.get("completed").and_then(Value::as_bool) == Some(true) {
+            next.is_playing = false;
+        }
+        Some(next)
+    } else {
+        None
+    }
+}
+
+pub fn merge_event(
+    remembered: Option<&QueueStatus>,
+    method: &str,
+    params: &Value,
+) -> Option<QueueStatus> {
+    match remembered {
+        Some(base) => apply_event(base, method, params),
+        None if method == talune_protocol::events::TRACK_STARTED => {
+            apply_event(&QueueStatus::default(), method, params)
+        }
+        None => None,
+    }
+}
+
 pub fn track_ref(track_id: &str, body: &Value) -> TrackRef {
-    let _ = body;
-    TrackRef {
-        track_id: track_id.to_owned(),
+    let detail = serde_json::from_value::<payloads::TrackDetail>(body.clone()).ok();
+    match detail {
+        Some(detail) => TrackRef {
+            track_id: track_id.to_owned(),
+            title: texto_presente(detail.title),
+            artist: texto_presente(detail.artist),
+            album: texto_presente(detail.album),
+            artist_id: texto_presente(detail.artist_id),
+            album_id: texto_presente(detail.album_id),
+            artists: detail
+                .artists
+                .into_iter()
+                .filter_map(|artista| {
+                    let id = texto_presente(Some(artista.id))?;
+                    let name = texto_presente(Some(artista.name))?;
+                    Some(TrackArtistDto { id, name })
+                })
+                .collect(),
+            image_id: texto_presente(detail.image_id),
+            images: detail.images.map(catalog_home_images),
+            qualities: detail
+                .qualities
+                .into_iter()
+                .filter_map(|q| texto_presente(Some(q)))
+                .collect(),
+        },
+        None => TrackRef {
+            track_id: track_id.to_owned(),
+            title: None,
+            artist: None,
+            album: None,
+            artist_id: None,
+            album_id: None,
+            artists: Vec::new(),
+            image_id: None,
+            images: None,
+            qualities: Vec::new(),
+        },
     }
 }
 
@@ -225,7 +509,327 @@ pub fn catalog_of(results: &Value) -> CatalogResults {
         .and_then(Value::as_array)
         .map(|entries| entries.iter().map(search_track).collect())
         .unwrap_or_default();
-    CatalogResults { tracks }
+    let albums = results
+        .get("albums")
+        .and_then(Value::as_array)
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|entry| search_detail_item("album", entry))
+                .collect()
+        })
+        .unwrap_or_default();
+    let artists = results
+        .get("artists")
+        .and_then(Value::as_array)
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|entry| search_detail_item("artist", entry))
+                .collect()
+        })
+        .unwrap_or_default();
+    let playlists = results
+        .get("playlists")
+        .and_then(Value::as_array)
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|entry| search_detail_item("playlist", entry))
+                .collect()
+        })
+        .unwrap_or_default();
+    let top = results
+        .get("top")
+        .filter(|value| !value.is_null())
+        .map(|entry| {
+            let kind = entry
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("track")
+                .to_ascii_lowercase();
+            let item_type = match kind.as_str() {
+                "album" => "album",
+                "artist" => "artist",
+                "playlist" => "playlist",
+                _ => "track",
+            };
+            search_detail_item(item_type, entry)
+        });
+    let images = results
+        .get("images")
+        .and_then(|value| serde_json::from_value::<payloads::ImageTemplate>(value.clone()).ok())
+        .map(catalog_home_images)
+        .or_else(|| {
+            Some(CatalogImageTemplate {
+                url: String::from("https://resources.tidal.com/images/{id}/{size}x{size}.jpg"),
+                sizes: vec![80, 160, 320, 480, 640, 750, 1080, 1280],
+            })
+        });
+    CatalogResults {
+        tracks,
+        albums,
+        artists,
+        playlists,
+        top,
+        images,
+        total_tracks: results
+            .get("total_tracks")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        total_albums: results
+            .get("total_albums")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        total_artists: results
+            .get("total_artists")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        total_playlists: results
+            .get("total_playlists")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+    }
+}
+
+fn search_detail_item(item_type: &str, entry: &Value) -> CatalogDetailItem {
+    let raw_subtitle = text_field(entry, "subtitle")
+        .filter(|text| !text.trim().is_empty() && text.trim() != "artist");
+    CatalogDetailItem {
+        video_cover_id: None,
+        item_type: item_type.to_owned(),
+        id: text_field(entry, "id").unwrap_or_default(),
+        title: text_field(entry, "title").unwrap_or_default(),
+        subtitle: raw_subtitle,
+        image_id: text_field(entry, "image_id")
+            .filter(|id| !id.trim().is_empty() && !id.contains("://")),
+        quality: text_field(entry, "quality"),
+        quality_tier: text_field(entry, "quality_tier"),
+        duration_ms: entry.get("duration_ms").and_then(Value::as_u64),
+        track_number: None,
+        volume_number: None,
+        release_date: None,
+        item_count: None,
+        explicit: entry.get("explicit").and_then(Value::as_bool),
+        available: Some(true),
+        artist_id: text_field(entry, "artist_id"),
+        album_id: text_field(entry, "album_id"),
+    }
+}
+
+pub fn fake_catalog_search(query: &str, types: Option<&[String]>) -> CatalogResults {
+    let needle = query.trim().to_lowercase();
+    let wants = |kind: &str| {
+        types
+            .filter(|list| !list.is_empty())
+            .is_none_or(|list| list.iter().any(|t| t == kind))
+    };
+    let all_tracks = vec![
+        TrackSummary {
+            track_id: String::from("fake-trk-01"),
+            title: String::from("Fio de Luz"),
+            artist_name: String::from("Íris Cobalto — Maré de Vidro"),
+            duration_ms: 252_000,
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
+            explicit: Some(false),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(String::from("fake-alb-01")),
+        },
+        TrackSummary {
+            track_id: String::from("fake-trk-02"),
+            title: String::from("Maré de Vidro"),
+            artist_name: String::from("Íris Cobalto — Maré de Vidro"),
+            duration_ms: 303_000,
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
+            explicit: Some(false),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(String::from("fake-alb-01")),
+        },
+        TrackSummary {
+            track_id: String::from("fake-trk-05"),
+            title: String::from("Horizonte"),
+            artist_name: String::from("Íris Cobalto — Poeira Fina"),
+            duration_ms: 194_000,
+            image_id: Some(String::from("alb/fake-03")),
+            quality: Some(String::from("HI_RES_LOSSLESS")),
+            quality_tier: None,
+            explicit: Some(false),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(String::from("fake-alb-03")),
+        },
+    ];
+    let all_albums = vec![
+        CatalogDetailItem {
+            video_cover_id: None,
+            item_type: String::from("album"),
+            id: String::from("fake-alb-01"),
+            title: String::from("Maré de Vidro"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("HI_RES_LOSSLESS")),
+            quality_tier: None,
+            duration_ms: Some(1_243_000),
+            track_number: None,
+            volume_number: None,
+            release_date: Some(String::from("2026-03-15")),
+            item_count: Some(5),
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: None,
+        },
+        CatalogDetailItem {
+            video_cover_id: None,
+            item_type: String::from("album"),
+            id: String::from("fake-alb-02"),
+            title: String::from("Cidade Submersa"),
+            subtitle: Some(String::from("Íris Cobalto")),
+            image_id: Some(String::from("alb/fake-02")),
+            quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
+            duration_ms: None,
+            track_number: None,
+            volume_number: None,
+            release_date: Some(String::from("2025-06-20")),
+            item_count: Some(8),
+            explicit: Some(false),
+            available: Some(true),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: None,
+        },
+    ];
+    let all_artists = vec![
+        CatalogDetailItem {
+            video_cover_id: None,
+            item_type: String::from("artist"),
+            id: String::from("fake-art-01"),
+            title: String::from("Íris Cobalto"),
+            subtitle: None,
+            image_id: Some(String::from("art/fake-01")),
+            quality: None,
+            quality_tier: None,
+            duration_ms: None,
+            track_number: None,
+            volume_number: None,
+            release_date: None,
+            item_count: None,
+            explicit: None,
+            available: Some(true),
+            artist_id: None,
+            album_id: None,
+        },
+        CatalogDetailItem {
+            video_cover_id: None,
+            item_type: String::from("artist"),
+            id: String::from("fake-art-02"),
+            title: String::from("Téo Vento"),
+            subtitle: None,
+            image_id: Some(String::from("art/fake-02")),
+            quality: None,
+            quality_tier: None,
+            duration_ms: None,
+            track_number: None,
+            volume_number: None,
+            release_date: None,
+            item_count: None,
+            explicit: None,
+            available: Some(true),
+            artist_id: None,
+            album_id: None,
+        },
+    ];
+    let all_playlists = vec![CatalogDetailItem {
+        video_cover_id: None,
+        item_type: String::from("playlist"),
+        id: String::from("fake-pl-01"),
+        title: String::from("Íris Cobalto: Rádio"),
+        subtitle: Some(String::from("TIDAL")),
+        image_id: Some(String::from("pl/fake-01")),
+        quality: None,
+        quality_tier: None,
+        duration_ms: None,
+        track_number: None,
+        volume_number: None,
+        release_date: None,
+        item_count: Some(50),
+        explicit: Some(false),
+        available: Some(true),
+        artist_id: None,
+        album_id: None,
+    }];
+    let matches_text = |title: &str, subtitle: Option<&str>| {
+        needle.is_empty()
+            || title.to_lowercase().contains(&needle)
+            || subtitle.is_some_and(|sub| sub.to_lowercase().contains(&needle))
+    };
+    let tracks: Vec<TrackSummary> = if wants("tracks") {
+        all_tracks
+            .into_iter()
+            .filter(|t| matches_text(&t.title, Some(&t.artist_name)))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let albums: Vec<CatalogDetailItem> = if wants("albums") {
+        all_albums
+            .into_iter()
+            .filter(|a| matches_text(&a.title, a.subtitle.as_deref()))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let artists: Vec<CatalogDetailItem> = if wants("artists") {
+        all_artists
+            .into_iter()
+            .filter(|a| matches_text(&a.title, a.subtitle.as_deref()))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let playlists: Vec<CatalogDetailItem> = if wants("playlists") {
+        all_playlists
+            .into_iter()
+            .filter(|p| matches_text(&p.title, p.subtitle.as_deref()))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let top = artists
+        .first()
+        .cloned()
+        .or_else(|| albums.first().cloned())
+        .or_else(|| playlists.first().cloned());
+    CatalogResults {
+        total_tracks: tracks.len() as u64,
+        total_albums: albums.len() as u64,
+        total_artists: artists.len() as u64,
+        total_playlists: playlists.len() as u64,
+        tracks,
+        albums,
+        artists,
+        playlists,
+        top,
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![80, 160, 320, 640, 1280],
+        }),
+    }
+}
+
+pub fn fake_catalog_playlist(id: &str) -> Result<CatalogDetailPage, EngineError> {
+    let fake_id = if id.is_empty() { "fake-pl-01" } else { id };
+    let mut page = fake_catalog_album(fake_id)?;
+    if let Some(item) = page.item.as_mut() {
+        item.item_type = String::from("playlist");
+        item.title = String::from("Íris Cobalto: Rádio");
+        item.subtitle = Some(String::from("TIDAL"));
+        item.image_id = Some(String::from("pl/fake-01"));
+    }
+    Ok(page)
 }
 
 pub fn library_of(results: &Value) -> LibraryResults {
@@ -359,12 +963,14 @@ fn catalog_detail_section(section: payloads::CatalogSection) -> CatalogDetailSec
 
 fn catalog_detail_item(item: payloads::CatalogItem) -> CatalogDetailItem {
     CatalogDetailItem {
+        video_cover_id: item.video_cover_id,
         item_type: item.item_type,
         id: item.id,
         title: item.title,
         subtitle: item.subtitle,
         image_id: item.image_id,
         quality: item.quality.map(|quality| quality.as_str().to_owned()),
+        quality_tier: item.quality_tier,
         duration_ms: item.duration_ms,
         track_number: item.track_number,
         volume_number: item.volume_number,
@@ -383,12 +989,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
     }
     let fake_id = if id.is_empty() { "fake-alb-01" } else { id };
     let item = CatalogDetailItem {
+        video_cover_id: None,
         item_type: String::from("album"),
         id: fake_id.to_owned(),
         title: String::from("Maré de Vidro"),
         subtitle: Some(String::from("Íris Cobalto")),
         image_id: Some(String::from("alb/fake-01")),
         quality: Some(String::from("HI_RES_LOSSLESS")),
+        quality_tier: None,
         duration_ms: Some(1243000),
         track_number: None,
         volume_number: None,
@@ -402,12 +1010,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
 
     let faixas = vec![
         CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("track"),
             id: String::from("fake-trk-01"),
             title: String::from("Fio de Luz"),
             subtitle: Some(String::from("Íris Cobalto")),
             image_id: Some(String::from("alb/fake-01")),
             quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
             duration_ms: Some(252000),
             track_number: Some(1),
             volume_number: Some(1),
@@ -419,12 +1029,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             album_id: Some(fake_id.to_owned()),
         },
         CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("track"),
             id: String::from("fake-trk-02"),
             title: String::from("Maré de Vidro"),
             subtitle: Some(String::from("Íris Cobalto")),
             image_id: Some(String::from("alb/fake-01")),
             quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
             duration_ms: Some(303000),
             track_number: Some(2),
             volume_number: Some(1),
@@ -436,12 +1048,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             album_id: Some(fake_id.to_owned()),
         },
         CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("track"),
             id: String::from("fake-trk-03"),
             title: String::from("Cobalto"),
             subtitle: Some(String::from("Íris Cobalto")),
             image_id: Some(String::from("alb/fake-01")),
             quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
             duration_ms: Some(228000),
             track_number: Some(3),
             volume_number: Some(1),
@@ -453,12 +1067,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             album_id: Some(fake_id.to_owned()),
         },
         CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("track"),
             id: String::from("fake-trk-04"),
             title: String::from("Neblina"),
             subtitle: Some(String::from("Íris Cobalto")),
             image_id: Some(String::from("alb/fake-01")),
             quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
             duration_ms: Some(266000),
             track_number: Some(4),
             volume_number: Some(1),
@@ -470,12 +1086,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             album_id: Some(fake_id.to_owned()),
         },
         CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("track"),
             id: String::from("fake-trk-05"),
             title: String::from("Horizonte"),
             subtitle: Some(String::from("Íris Cobalto")),
             image_id: Some(String::from("alb/fake-01")),
             quality: Some(String::from("HI_RES")),
+            quality_tier: None,
             duration_ms: Some(194000),
             track_number: Some(5),
             volume_number: Some(1),
@@ -507,12 +1125,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("grid")),
         items: vec![
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-alb-02"),
                 title: String::from("Cidade Submersa"),
                 subtitle: Some(String::from("2025 · Álbum")),
                 image_id: Some(String::from("alb/fake-02")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -524,12 +1144,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: None,
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-alb-03"),
                 title: String::from("Poeira Fina"),
                 subtitle: Some(String::from("2024 · Álbum")),
                 image_id: Some(String::from("alb/fake-03")),
                 quality: Some(String::from("HI_RES")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -553,12 +1175,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("grid")),
         items: vec![
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("artist"),
                 id: String::from("fake-art-02"),
                 title: String::from("Téo Vento"),
                 subtitle: Some(String::from("Artista")),
                 image_id: Some(String::from("art/fake-02")),
                 quality: None,
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -570,12 +1194,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: None,
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("artist"),
                 id: String::from("fake-art-03"),
                 title: String::from("Clara Noroeste"),
                 subtitle: Some(String::from("Artista")),
                 image_id: Some(String::from("art/fake-03")),
                 quality: None,
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -607,12 +1233,14 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
 pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
     let fake_id = if id.is_empty() { "fake-art-01" } else { id };
     let item = CatalogDetailItem {
+        video_cover_id: None,
         item_type: String::from("artist"),
         id: fake_id.to_owned(),
         title: String::from("Íris Cobalto"),
         subtitle: None,
         image_id: Some(String::from("art/fake-01")),
         quality: None,
+        quality_tier: None,
         duration_ms: None,
         track_number: None,
         volume_number: None,
@@ -632,12 +1260,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("list")),
         items: vec![
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("track"),
                 id: String::from("fake-trk-01"),
                 title: String::from("Fio de Luz"),
                 subtitle: Some(String::from("Íris Cobalto")),
                 image_id: Some(String::from("alb/fake-01")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: Some(252000),
                 track_number: Some(1),
                 volume_number: Some(1),
@@ -649,12 +1279,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: Some(String::from("fake-alb-01")),
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("track"),
                 id: String::from("fake-trk-02"),
                 title: String::from("Maré de Vidro"),
                 subtitle: Some(String::from("Íris Cobalto")),
                 image_id: Some(String::from("alb/fake-01")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: Some(303000),
                 track_number: Some(2),
                 volume_number: Some(1),
@@ -666,12 +1298,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: Some(String::from("fake-alb-01")),
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("track"),
                 id: String::from("fake-trk-03"),
                 title: String::from("Cobalto"),
                 subtitle: Some(String::from("Íris Cobalto")),
                 image_id: Some(String::from("alb/fake-01")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: Some(228000),
                 track_number: Some(3),
                 volume_number: Some(1),
@@ -683,12 +1317,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: Some(String::from("fake-alb-01")),
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("track"),
                 id: String::from("fake-trk-04"),
                 title: String::from("Neblina"),
                 subtitle: Some(String::from("Íris Cobalto")),
                 image_id: Some(String::from("alb/fake-02")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: Some(266000),
                 track_number: Some(4),
                 volume_number: Some(1),
@@ -700,12 +1336,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: Some(String::from("fake-alb-02")),
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("track"),
                 id: String::from("fake-trk-05"),
                 title: String::from("Horizonte"),
                 subtitle: Some(String::from("Íris Cobalto")),
                 image_id: Some(String::from("alb/fake-03")),
                 quality: Some(String::from("HI_RES")),
+                quality_tier: None,
                 duration_ms: Some(194000),
                 track_number: Some(5),
                 volume_number: Some(1),
@@ -729,12 +1367,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("grid")),
         items: vec![
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-alb-01"),
                 title: String::from("Maré de Vidro"),
                 subtitle: Some(String::from("2026 · Álbum")),
                 image_id: Some(String::from("alb/fake-01")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -746,12 +1386,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: None,
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-alb-02"),
                 title: String::from("Cidade Submersa"),
                 subtitle: Some(String::from("2025 · Álbum")),
                 image_id: Some(String::from("alb/fake-02")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -763,12 +1405,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: None,
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-alb-03"),
                 title: String::from("Poeira Fina"),
                 subtitle: Some(String::from("2024 · Álbum")),
                 image_id: Some(String::from("alb/fake-03")),
                 quality: Some(String::from("HI_RES")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -792,12 +1436,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("grid")),
         items: vec![
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-ep-01"),
                 title: String::from("Vento Solar"),
                 subtitle: Some(String::from("2026 · Single")),
                 image_id: Some(String::from("alb/fake-01")),
                 quality: Some(String::from("LOSSLESS")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -809,12 +1455,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: None,
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("album"),
                 id: String::from("fake-ep-02"),
                 title: String::from("Quadrante"),
                 subtitle: Some(String::from("2025 · EP")),
                 image_id: Some(String::from("alb/fake-02")),
                 quality: Some(String::from("HI_RES")),
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -837,12 +1485,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         subtitle: None,
         layout: Some(String::from("grid")),
         items: vec![CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("album"),
             id: String::from("fake-comp-01"),
             title: String::from("Essenciais: Íris Cobalto"),
             subtitle: Some(String::from("2025 · Coletânea")),
             image_id: Some(String::from("alb/fake-03")),
             quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
             duration_ms: None,
             track_number: None,
             volume_number: None,
@@ -864,12 +1514,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         subtitle: None,
         layout: Some(String::from("grid")),
         items: vec![CatalogDetailItem {
+            video_cover_id: None,
             item_type: String::from("playlist"),
             id: String::from("fake-pl-01"),
             title: String::from("Íris Cobalto: Rádio"),
             subtitle: Some(String::from("TIDAL")),
             image_id: Some(String::from("pl/fake-01")),
             quality: None,
+            quality_tier: None,
             duration_ms: None,
             track_number: None,
             volume_number: None,
@@ -892,12 +1544,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("grid")),
         items: vec![
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("artist"),
                 id: String::from("fake-art-02"),
                 title: String::from("Téo Vento"),
                 subtitle: Some(String::from("Artista")),
                 image_id: Some(String::from("art/fake-02")),
                 quality: None,
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -909,12 +1563,14 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 album_id: None,
             },
             CatalogDetailItem {
+                video_cover_id: None,
                 item_type: String::from("artist"),
                 id: String::from("fake-art-03"),
                 title: String::from("Clara Noroeste"),
                 subtitle: Some(String::from("Artista")),
                 image_id: Some(String::from("art/fake-03")),
                 quality: None,
+                quality_tier: None,
                 duration_ms: None,
                 track_number: None,
                 volume_number: None,
@@ -979,6 +1635,7 @@ fn catalog_home_item(item: payloads::CatalogItem) -> CatalogHomeItem {
         subtitle: item.subtitle,
         image_id: item.image_id,
         quality: item.quality.map(|quality| quality.as_str().to_owned()),
+        quality_tier: item.quality_tier,
         artist_id: item.artist_id,
         explicit: item.explicit,
     }
@@ -1188,8 +1845,32 @@ fn fake_home_item(
         subtitle: subtitle.map(str::to_owned),
         image_id: Some(image_id.to_owned()),
         quality: quality.map(str::to_owned),
+        quality_tier: None,
         artist_id,
         explicit: Some(id.contains("01")),
+    }
+}
+
+fn cover_setting_of(result: &Value, key: &str) -> Result<Value, EngineError> {
+    let parsed: payloads::SettingsValue = serde_json::from_value(result.clone())
+        .map_err(|_| EngineError::protocol("configuração inválida"))?;
+    if parsed.key != key {
+        return Err(EngineError::protocol("configuração inesperada"));
+    }
+    Ok(parsed.value)
+}
+
+pub fn cover_quality_of(result: &Value) -> Result<CoverQuality, EngineError> {
+    match cover_setting_of(result, talune_protocol::cover_settings::KEY_QUALITY)? {
+        Value::String(quality) => Ok(CoverQuality { quality }),
+        _ => Err(EngineError::protocol("qualidade de capa inválida")),
+    }
+}
+
+pub fn cover_animated_of(result: &Value) -> Result<CoverAnimated, EngineError> {
+    match cover_setting_of(result, talune_protocol::cover_settings::KEY_ANIMATED)? {
+        Value::Bool(animated) => Ok(CoverAnimated { animated }),
+        _ => Err(EngineError::protocol("capa animada inválida")),
     }
 }
 
@@ -1287,7 +1968,17 @@ fn search_track(entry: &Value) -> TrackSummary {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned(),
-        duration_ms: 0,
+        duration_ms: entry
+            .get("duration_ms")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        image_id: text_field(entry, "image_id")
+            .filter(|id| !id.trim().is_empty() && !id.contains("://")),
+        quality: text_field(entry, "quality"),
+        quality_tier: text_field(entry, "quality_tier"),
+        explicit: entry.get("explicit").and_then(Value::as_bool),
+        artist_id: text_field(entry, "artist_id"),
+        album_id: text_field(entry, "album_id"),
     }
 }
 
@@ -1312,6 +2003,13 @@ fn catalog_track(item: &Value) -> TrackSummary {
             .get("duration_ms")
             .and_then(Value::as_u64)
             .unwrap_or_default(),
+        image_id: text_field(item, "image_id")
+            .filter(|id| !id.trim().is_empty() && !id.contains("://")),
+        quality: text_field(item, "quality"),
+        quality_tier: text_field(item, "quality_tier"),
+        explicit: item.get("explicit").and_then(Value::as_bool),
+        artist_id: text_field(item, "artist_id"),
+        album_id: text_field(item, "album_id"),
     }
 }
 
@@ -1418,6 +2116,56 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn cover_settings_map_the_wire_value_for_the_expected_key_only() {
+        let quality = cover_quality_of(&json!({"key": "cover.quality", "value": "high"})).unwrap();
+        assert_eq!(quality.quality, "high");
+        let animated =
+            cover_animated_of(&json!({"key": "cover.animated", "value": false})).unwrap();
+        assert!(!animated.animated);
+
+        for wrong in [
+            json!({"key": "cover.animated", "value": "high"}),
+            json!({"key": "cover.quality", "value": true}),
+            json!({"key": "cover.quality", "value": null}),
+            json!({"key": "cover.quality"}),
+            json!({"value": "high"}),
+            Value::Null,
+        ] {
+            assert_eq!(
+                cover_quality_of(&wrong).unwrap_err().code,
+                "engine_protocol",
+                "{wrong}"
+            );
+        }
+        for wrong in [
+            json!({"key": "cover.quality", "value": true}),
+            json!({"key": "cover.animated", "value": "true"}),
+            json!({"key": "cover.animated", "value": 1}),
+            Value::Null,
+        ] {
+            assert_eq!(
+                cover_animated_of(&wrong).unwrap_err().code,
+                "engine_protocol",
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn album_item_carries_the_video_cover_id_and_no_url() {
+        let mut item = payloads::CatalogItem::new("album", "1", "Album");
+        item.video_cover_id = Some(String::from("aa/bb/cc"));
+        let dto = catalog_detail_item(item);
+        assert_eq!(dto.video_cover_id.as_deref(), Some("aa/bb/cc"));
+        let wire = serde_json::to_string(&dto).unwrap();
+        assert!(wire.contains("\"videoCoverId\":\"aa/bb/cc\""));
+        assert!(!wire.contains("://"));
+
+        let sem = catalog_detail_item(payloads::CatalogItem::new("album", "2", "Sem"));
+        assert_eq!(sem.video_cover_id, None);
+    }
+
+    #[test]
     fn status_maps_playing_track_and_position() {
         let status = queue_status_of(&json!({
             "status": "Playing",
@@ -1465,16 +2213,127 @@ mod tests {
     }
 
     #[test]
-    fn track_ref_echoes_only_the_requested_id() {
+    fn track_ref_maps_detail_and_drops_unknown_keys() {
         let body = json!({
             "id": 99,
             "title": "Faixa",
             "artist": "Artista",
+            "album": "Álbum",
+            "artist_id": "10",
+            "album_id": "20",
+            "image_id": "ab-cd",
+            "duration_ms": 180000,
+            "images": {"url": "https://images.example/{id}/{size}x{size}.jpg", "sizes": [80, 160]},
+            "qualities": ["LOW", "HIGH", "LOSSLESS"],
             "url": "descartada"
         });
         let dto = track_ref("99", &body);
         let encoded = serde_json::to_value(&dto).expect("json");
-        assert_eq!(encoded, json!({"trackId": "99"}));
+        assert_eq!(
+            encoded,
+            json!({
+                "trackId": "99",
+                "title": "Faixa",
+                "artist": "Artista",
+                "album": "Álbum",
+                "artistId": "10",
+                "albumId": "20",
+                "artists": [],
+                "imageId": "ab-cd",
+                "images": {"url": "https://images.example/{id}/{size}x{size}.jpg", "sizes": [80, 160]},
+                "qualities": ["LOW", "HIGH", "LOSSLESS"]
+            })
+        );
+    }
+
+    #[test]
+    fn track_ref_maps_artists_and_drops_blank_ones() {
+        let body = json!({
+            "id": 99,
+            "title": "Faixa",
+            "artist": "Vidro",
+            "album": "Álbum",
+            "duration_ms": 1000,
+            "artists": [
+                {"id": "7", "name": "Vidro"},
+                {"id": " ", "name": "Sem id"}
+            ]
+        });
+        let encoded = serde_json::to_value(track_ref("99", &body)).expect("json");
+        assert_eq!(encoded["artists"], json!([{"id": "7", "name": "Vidro"}]));
+    }
+
+    #[test]
+    fn track_ref_without_detail_keeps_only_the_id() {
+        let dto = track_ref("99", &json!({}));
+        let encoded = serde_json::to_value(&dto).expect("json");
+        assert_eq!(
+            encoded,
+            json!({
+                "trackId": "99",
+                "title": null,
+                "artist": null,
+                "album": null,
+                "artistId": null,
+                "albumId": null,
+                "artists": [],
+                "imageId": null,
+                "images": null,
+                "qualities": []
+            })
+        );
+    }
+
+    #[test]
+    fn merge_event_without_remembered_status_ignores_partial_events() {
+        assert!(merge_event(
+            None,
+            talune_protocol::events::POSITION,
+            &json!({"position_ms": 2500})
+        )
+        .is_none());
+        assert!(merge_event(
+            None,
+            talune_protocol::events::PLAYBACK_STATE,
+            &json!({"status": "Playing"})
+        )
+        .is_none());
+        let started = merge_event(
+            None,
+            talune_protocol::events::TRACK_STARTED,
+            &json!({"track_id": 7, "duration_ms": 200000}),
+        )
+        .expect("started");
+        assert_eq!(started.track_id, "7");
+    }
+
+    #[test]
+    fn merge_event_keeps_volume_and_track_from_remembered_status() {
+        let remembered = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "volume": 0.3,
+            "volume_forced": false
+        }))
+        .expect("status");
+        let first = merge_event(
+            Some(&remembered),
+            talune_protocol::events::POSITION,
+            &json!({"position_ms": 2000}),
+        )
+        .expect("first");
+        let second = merge_event(
+            Some(&first),
+            talune_protocol::events::POSITION,
+            &json!({"position_ms": 3000}),
+        )
+        .expect("second");
+        assert_eq!(second.track_id, "7");
+        assert_eq!(second.volume, Some(0.3));
+        assert_eq!(second.volume_forced, Some(false));
+        assert_eq!(second.position_ms, 3000);
     }
 
     #[test]
@@ -1916,6 +2775,124 @@ mod tests {
             .find(|section| section.id == "staff_picks.albums")
             .expect("editorial");
         assert_eq!(picks.next_cursor.as_deref(), Some("cur-staff-1"));
+    }
+
+    #[test]
+    fn playback_state_patches_playing_and_buffering() {
+        let base = queue_status_of(&json!({
+            "status": "Paused",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "volume": 0.5,
+            "muted": false,
+            "quality_requested": "LOSSLESS",
+            "volume_locked": false,
+            "volume_lock_reason": null
+        }))
+        .expect("base");
+        assert_eq!(base.muted, Some(false));
+        assert_eq!(base.quality_requested.as_deref(), Some("LOSSLESS"));
+
+        let next = apply_playback_state(
+            &base,
+            &json!({
+                "status": "Playing",
+                "position_ms": 1500,
+                "buffering": true,
+                "repeat": "All",
+                "source": {"kind": "album", "title": "Maré"},
+                "volume": 0.8,
+                "muted": true
+            }),
+        );
+        assert!(next.is_playing);
+        assert_eq!(next.position_ms, 1500);
+        assert_eq!(next.track_id, "7");
+        assert_eq!(next.buffering, Some(true));
+        assert_eq!(next.repeat.as_deref(), Some("All"));
+        assert_eq!(next.source_title.as_deref(), Some("Maré"));
+        assert_eq!(next.volume, Some(0.8));
+        assert_eq!(next.muted, Some(true));
+        assert_eq!(next.quality_requested.as_deref(), Some("LOSSLESS"));
+    }
+
+    #[test]
+    fn position_event_only_moves_pointer() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000
+        }))
+        .expect("base");
+        let next = apply_position(&base, &json!({"position_ms": 2500, "duration_ms": 200000}));
+        assert_eq!(next.position_ms, 2500);
+        assert_eq!(next.track_id, "7");
+        assert!(next.is_playing);
+    }
+
+    #[test]
+    fn track_started_resets_pointer_and_keeps_volume() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 9000,
+            "duration_ms": 200000,
+            "volume": 0.5,
+            "quality_label": "LOSSLESS"
+        }))
+        .expect("base");
+        let next = apply_track_started(
+            &base,
+            &json!({
+                "track_id": 14234195,
+                "duration_ms": 183000,
+                "quality_label": "16-BIT 44.1KHZ",
+                "quality_tier": "lossless"
+            }),
+        );
+        assert_eq!(next.track_id, "14234195");
+        assert_eq!(next.position_ms, 0);
+        assert_eq!(next.duration_ms, 183000);
+        assert!(next.is_playing);
+        assert_eq!(next.volume, Some(0.5));
+        assert_eq!(next.quality_label.as_deref(), Some("16-BIT 44.1KHZ"));
+        assert_eq!(next.quality_tier.as_deref(), Some("lossless"));
+        assert!(next.error.is_none());
+    }
+
+    #[test]
+    fn apply_event_routes_by_method_and_ignores_unknown() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000
+        }))
+        .expect("base");
+        let state = apply_event(
+            &base,
+            talune_protocol::events::PLAYBACK_STATE,
+            &json!({"status": "Paused"}),
+        )
+        .expect("state");
+        assert!(!state.is_playing);
+        let position = apply_event(
+            &base,
+            talune_protocol::events::POSITION,
+            &json!({"position_ms": 2500}),
+        )
+        .expect("position");
+        assert_eq!(position.position_ms, 2500);
+        let ended = apply_event(
+            &base,
+            talune_protocol::events::TRACK_ENDED,
+            &json!({"track_id": 7, "completed": true}),
+        )
+        .expect("ended");
+        assert!(!ended.is_playing);
+        assert!(apply_event(&base, "queue.changed", &json!({})).is_none());
     }
 
     #[cfg(windows)]

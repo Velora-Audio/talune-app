@@ -1,29 +1,70 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import type { FotoFaixa } from '../../lib/tocador/Tocador.svelte';
 import FaixaAtual from './FaixaAtual.svelte';
 
+function foto(parcial: Partial<FotoFaixa> = {}): FotoFaixa {
+  return {
+    idFaixa: '14234195',
+    titulo: 'Maré Alta',
+    artista: 'Vidro',
+    album: 'Maré de Vidro',
+    capa: 'https://images.example/ab/160x160.jpg',
+    ...parcial,
+  };
+}
+
 describe('FaixaAtual', () => {
-  it('mostra a faixa e a origem que o core entregou', () => {
+  it('mostra título, artista e capa que o core entregou', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', origem: 'Maré de Vidro' },
+      props: { trackId: '14234195', foto: foto(), origem: 'Maré de Vidro' },
     });
 
-    expect(body).toContain('14234195');
-    expect(body).toContain('Maré de Vidro');
+    expect(body).toContain('Maré Alta');
+    expect(body).toContain('Vidro');
+    expect(body).toContain('src="https://images.example/ab/160x160.jpg"');
+    expect(body).not.toContain('>14234195<');
   });
 
   it('revela o texto truncado no title', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', origem: 'Maré de Vidro' },
+      props: { trackId: '14234195', foto: foto(), origem: null },
     });
 
-    expect(body).toContain('title="14234195"');
+    expect(body).toContain('title="Maré Alta"');
+    expect(body).toContain('title="Vidro"');
+  });
+
+  it('sem artista, cai na origem da reprodução', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ artista: null }), origem: 'Maré de Vidro' },
+    });
+
     expect(body).toContain('title="Maré de Vidro"');
+  });
+
+  it('enquanto o metadado não chega, mostra carregando e nunca o id', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: null, origem: null },
+    });
+
+    expect(body).toContain('Carregando…');
+    expect(body).not.toContain('14234195');
+    expect(body).not.toContain('<img');
+  });
+
+  it('metadado sem título também não mostra o id', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ titulo: null, capa: null }), origem: null },
+    });
+
+    expect(body).toContain('Título indisponível');
+    expect(body).not.toContain('14234195');
   });
 
   it('anuncia a troca de faixa sem mover o foco', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', origem: 'Maré de Vidro' },
+      props: { trackId: '14234195', foto: foto(), origem: null },
     });
 
     expect(body).toContain('aria-live="polite"');
@@ -31,10 +72,81 @@ describe('FaixaAtual', () => {
   });
 
   it('sem faixa, mostra o vazio neutro e não inventa title', () => {
-    const { body } = render(FaixaAtual, { props: { trackId: '', origem: null } });
+    const { body } = render(FaixaAtual, { props: { trackId: '', foto: null, origem: null } });
 
     expect(body).toContain('Nada tocando');
     expect(body).not.toContain('title="');
     expect(body).not.toContain('class="origem"');
+  });
+
+  it('com álbum, o título leva para a faixa dentro do álbum', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ albumId: 'alb-7' }), origem: null },
+    });
+
+    expect(body).toContain('titulo titulo-link');
+    expect(body).toContain('href="#/detail/alb-7?tipo=album&amp;faixa=14234195"');
+    expect(body).toContain('title="Maré Alta"');
+  });
+
+  it('sem álbum, o título segue parágrafo sem link', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ albumId: null }), origem: null },
+    });
+
+    expect(body).toContain('<p');
+    expect(body).not.toContain('titulo-link');
+    expect(body).not.toContain('tipo=album');
+  });
+
+  it('com artistas, cada um vira um link separado por vírgula', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto({
+          artista: 'Vidro, Maré',
+          artistas: [
+            { id: 'art-3', name: 'Vidro' },
+            { id: 'art-4', name: 'Maré' },
+          ],
+        }),
+        origem: null,
+      },
+    });
+
+    expect(body).toContain('href="#/detail/art-3?tipo=artist"');
+    expect(body).toContain('href="#/detail/art-4?tipo=artist"');
+    expect(body.match(/origem-link/g)).toHaveLength(2);
+    expect(body).toContain('title="Vidro, Maré"');
+  });
+
+  it('sem lista de artistas usa o artist_id tipado da faixa, e sem ele fica texto', () => {
+    const comId = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto({ artista: 'Vidro', artistaId: 'art-3', artistas: [] }),
+        origem: null,
+      },
+    }).body;
+    const semId = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto({ artista: 'Vidro', artistaId: null, artistas: [] }),
+        origem: null,
+      },
+    }).body;
+
+    expect(comId).toContain('href="#/detail/art-3?tipo=artist"');
+    expect(semId).not.toContain('origem-link');
+    expect(semId).toContain('title="Vidro"');
+  });
+
+  it('sem artista, a linha secundária segue texto sem link', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ artista: null }), origem: 'Maré de Vidro' },
+    });
+
+    expect(body).not.toContain('origem-link');
+    expect(body).toContain('title="Maré de Vidro"');
   });
 });

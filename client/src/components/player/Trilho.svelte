@@ -2,6 +2,7 @@
   import {
     ehTeclaTrilho,
     fracaoDeClienteX,
+    fracaoDeClienteY,
     fracaoPorRoda,
     fracaoPorTecla,
     PASSO_TRILHO_PAGINA,
@@ -17,6 +18,7 @@
     valorAgora: number;
     valorMaximo: number;
     foco: string;
+    orientacao?: 'horizontal' | 'vertical';
     desabilitado?: boolean;
     descricao?: string | null;
     titulo?: string | null;
@@ -37,6 +39,7 @@
     valorAgora,
     valorMaximo,
     foco,
+    orientacao = 'horizontal',
     desabilitado = false,
     descricao = null,
     titulo = null,
@@ -54,6 +57,7 @@
 
   function fracaoDoEvento(evento: PointerEvent, elemento: HTMLElement): number {
     const caixa = elemento.getBoundingClientRect();
+    if (orientacao === 'vertical') return fracaoDeClienteY(caixa.height, evento.clientY - caixa.top);
     return fracaoDeClienteX(caixa.width, evento.clientX - caixa.left);
   }
 
@@ -126,9 +130,11 @@
   aria-valuenow={valorAgora}
   aria-valuetext={valorTexto}
   aria-disabled={desabilitado ? 'true' : undefined}
+  aria-orientation={orientacao === 'vertical' ? 'vertical' : undefined}
   aria-describedby={descricao ?? undefined}
   title={titulo ?? undefined}
   data-focus-key={foco}
+  data-orientacao={orientacao === 'vertical' ? 'vertical' : undefined}
   data-arrastando={arrastando ? '' : undefined}
   style:--trilho-fracao={fracao}
   onpointerdown={iniciar}
@@ -193,7 +199,7 @@
     inline-size: calc(var(--trilho-fracao) * 100%);
     block-size: 100%;
     border-radius: inherit;
-    background: var(--tl-color-accent);
+    background: var(--trilho-cor, var(--tl-color-accent));
   }
 
   .polegar {
@@ -204,10 +210,38 @@
     block-size: var(--tl-space-md);
     border-radius: var(--tl-radius-pill);
     background: var(--tl-color-text-primary);
-    box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--tl-color-accent) 18%, transparent);
+    box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--trilho-cor, var(--tl-color-accent)) 18%, transparent);
     opacity: 0;
     pointer-events: none;
     transform: translate(-50%, -50%);
+  }
+
+  .trilho[data-orientacao='vertical'] {
+    flex-direction: column;
+    align-items: center;
+    block-size: calc(var(--tl-space-4xl) * 2);
+    inline-size: var(--tl-space-lg);
+    padding-block: var(--tl-space-md);
+    padding-inline: 0;
+    margin-block: 0;
+    margin-inline: calc(var(--tl-space-md) * -1);
+  }
+
+  .trilho[data-orientacao='vertical'] .via {
+    display: block flex;
+    align-items: end;
+    inline-size: var(--tl-space-xs);
+    block-size: 100%;
+  }
+
+  .trilho[data-orientacao='vertical'] .preenchimento {
+    inline-size: 100%;
+    block-size: calc(var(--trilho-fracao) * 100%);
+  }
+
+  .trilho[data-orientacao='vertical'] .polegar {
+    inset-block-start: calc((1 - var(--trilho-fracao)) * 100%);
+    inset-inline-start: 50%;
   }
 
   .trilho:hover .polegar,

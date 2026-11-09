@@ -8,7 +8,13 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
-import { catalogHome } from './commands';
+import {
+  catalogHome,
+  coverAnimatedGet,
+  coverAnimatedSet,
+  coverQualityGet,
+  coverQualitySet,
+} from './commands';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sourceRoot = resolve(here, '..', '..');
@@ -81,6 +87,96 @@ describe('webview secret boundary', () => {
     for (const needle of forbidden.slice(0, -1)) {
       expect(dto).not.toContain(needle);
     }
+  });
+});
+
+describe('capas: fronteira de URL e de CSP', () => {
+  const types = readFileSync(join(sourceRoot, 'lib', 'ipc', 'types.ts'), 'utf8');
+  const csp: string = JSON.parse(
+    readFileSync(join(sourceRoot, '..', 'src-tauri', 'tauri.conf.json'), 'utf8'),
+  ).app.security.csp;
+
+  function diretiva(nome: string): string[] {
+    const encontrada = csp
+      .split(';')
+      .map((parte) => parte.trim())
+      .find((parte) => parte.startsWith(`${nome} `));
+    return (encontrada ?? '').split(/\s+/).slice(1);
+  }
+
+  it('o DTO de item de catálogo carrega só ids de capa, nunca URL', () => {
+    const inicio = types.indexOf('export interface CatalogDetailItem');
+    const fim = types.indexOf('export interface CatalogDetailSection');
+    const dto = types.slice(inicio, fim);
+
+    expect(dto).toContain('imageId: string | null');
+    expect(dto).toContain('videoCoverId?: string | null');
+    expect(dto).not.toMatch(/\burl\b/i);
+    expect(dto).not.toContain('http');
+  });
+
+  it('a UI não conhece host de imagem ou de vídeo do TIDAL', () => {
+    for (const path of sources) {
+      const texto = readFileSync(path, 'utf8');
+      expect(texto, path).not.toContain('resources.tidal.com');
+      expect(texto, path).not.toContain('images.tidal.com');
+    }
+  });
+
+  it('img-src ganha só o esquema local, sem host do TIDAL, https, wildcard ou blob', () => {
+    const local = ['talune-cover://localhost', 'http://talune-cover.localhost'];
+
+    expect(diretiva('img-src')).toEqual(["'self'", 'data:', ...local]);
+    expect(diretiva('media-src')).toEqual(local);
+  });
+
+  it('a CSP não abre host externo, wildcard, blob nem https em lugar nenhum', () => {
+    expect(csp).not.toContain('tidal');
+    expect(csp).not.toContain('https:');
+    expect(csp).not.toContain('blob:');
+    expect(csp).not.toContain('*');
+    expect(diretiva('script-src')).toEqual(["'self'"]);
+    expect(diretiva('connect-src')).toEqual(['ipc:', 'http://ipc.localhost']);
+  });
+
+  it('o shell registra o esquema com o mesmo nome que a UI usa', () => {
+    const capas = readFileSync(join(sourceRoot, 'lib', 'ipc', 'capas.ts'), 'utf8');
+    const shell = readFileSync(join(sourceRoot, '..', 'src-tauri', 'src', 'capas.rs'), 'utf8');
+
+    expect(capas).toContain("ESQUEMA_DE_CAPAS = 'talune-cover'");
+    expect(shell).toContain('pub const ESQUEMA: &str = "talune-cover"');
+  });
+});
+
+describe('wrappers das preferências de capa', () => {
+  beforeEach(() => {
+    invoke.mockReset();
+  });
+
+  it('lê e grava a qualidade como intenção 1:1, sem chave nem URL', async () => {
+    invoke.mockResolvedValue({ quality: 'high' });
+
+    await coverQualityGet();
+    await coverQualitySet('high');
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'cover_quality_get');
+    expect(invoke).toHaveBeenNthCalledWith(2, 'cover_quality_set', { quality: 'high' });
+  });
+
+  it('lê e grava o interruptor como intenção 1:1', async () => {
+    invoke.mockResolvedValue({ animated: false });
+
+    await coverAnimatedGet();
+    await coverAnimatedSet(false);
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'cover_animated_get');
+    expect(invoke).toHaveBeenNthCalledWith(2, 'cover_animated_set', { animated: false });
+  });
+
+  it('devolve o DTO do core sem remontar campo', async () => {
+    invoke.mockResolvedValue({ quality: 'maximum' });
+
+    expect(await coverQualitySet('maximum')).toEqual({ quality: 'maximum' });
   });
 });
 

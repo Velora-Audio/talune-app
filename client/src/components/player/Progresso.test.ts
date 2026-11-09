@@ -36,4 +36,22 @@ describe('Progresso', () => {
     expect(body).not.toContain('datetime=');
     expect(body).toContain('–');
   });
+
+  it('pinta a barra pelo tier que o core manda e fica neutra sem tier', () => {
+    const base = {
+      exibicaoMs: 1_000,
+      duracaoMs: 10_000,
+      fracao: 0.1,
+      desabilitado: false,
+      aoPedir: () => {},
+      aoConfirmar: () => {},
+      aoCancelar: () => {},
+    };
+    for (const tier of ['lossy', 'lossless', 'hi_res']) {
+      const { body } = render(Progresso, { props: { ...base, tier } });
+      expect(body).toContain(`data-tier="${tier}"`);
+    }
+    expect(render(Progresso, { props: { ...base, tier: null } }).body).not.toContain('data-tier');
+    expect(render(Progresso, { props: { ...base, tier: 'outro' } }).body).not.toContain('data-tier');
+  });
 });

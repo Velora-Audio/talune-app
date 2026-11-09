@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { catalogAlbum, catalogArtist, catalogHome, queueSet, queueTrack } from '../lib/ipc/commands';
+  import { catalogAlbum, catalogArtist, catalogHome, queuePlay, queueTrack } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import type { CatalogHomePage, FeedHome } from '../lib/ipc/types';
 
@@ -83,6 +83,25 @@
     void carregarHome(estadoHome.aba);
   }
 
+  export async function renovarPaginaDaAba(): Promise<void> {
+    const feed = estadoHome.aba;
+    if (feedSemFonte(feed)) {
+      return;
+    }
+    const audiencia = audienciaDaSessao();
+    const { country, locale } = derivarRegiao(idiomaDoNavegador());
+    try {
+      const pagina = await catalogHome({ feed, limit: LIMITE_HOME, country, locale });
+      if (feed !== estadoHome.aba || audiencia !== audienciaDaSessao()) {
+        return;
+      }
+      cache[feed] = pagina;
+      estadoHome.pagina = pagina;
+    } catch {
+      delete cache[feed];
+    }
+  }
+
   export async function carregarHome(feed: FeedHome = estadoHome.aba): Promise<void> {
     if (feedSemFonte(feed)) {
       if (feed === estadoHome.aba) {
@@ -141,6 +160,7 @@
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import Trilho, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
@@ -170,7 +190,7 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
-      qualidade: item.quality,
+      tier: item.qualityTier,
       artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
       explicito: item.explicit,
     }));
@@ -193,6 +213,7 @@
     try {
       if (item.tipo === 'track') {
         await queueTrack(item.id);
+        await queuePlay(item.id);
         await tocador.atualizar();
         return;
       }
@@ -203,19 +224,25 @@
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (ids.length === 0) {
-        abrirItem(item.id, item.tipo, item.albumId ?? null);
-        return;
-      }
-      await queueSet(ids, 0);
-      await tocador.atualizar();
+      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
   }
 
+  let geracaoDeCapas = recargaDeCapas.geracao;
+
   $effect(() => {
+    recargaDeCapas.rearmar();
     void carregarHome(estadoHome.aba);
+  });
+
+  $effect(() => {
+    const geracao = recargaDeCapas.geracao;
+    if (geracao !== geracaoDeCapas) {
+      geracaoDeCapas = geracao;
+      void renovarPaginaDaAba();
+    }
   });
 </script>
 
@@ -226,9 +253,10 @@
     imagemId={item.imagemId}
     images={imagens}
     tipo={item.tipo}
-    qualidade={item.qualidade}
     artistaId={item.artistaId}
+    tier={item.tier}
     explicito={item.explicito}
+    seloExtremo
     aoAbrir={() => abrirItem(item.id, item.tipo, item.albumId ?? null)}
     aoAbrirArtista={item.artistaId ? () => abrirItem(item.artistaId!, 'artist') : null}
     aoTocar={() => void tocarCartao(item)}

@@ -4,6 +4,109 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
+  `talune-protocol` 0.16.0). Spec em
+  [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).
+  - Shell: esquema de URI `talune-cover` (`src-tauri/src/capas.rs`, registrado
+    com `register_asynchronous_uri_scheme_protocol`). Aceita só
+    `image/{size}/{image_id}` (molde ou ticket, `size` da escada) e
+    `video/{video_id}`; valida com `image_limits`/`video_limits` do protocolo,
+    chama `image.get`/`video.get`, decodifica o base64 e responde bytes com
+    `Content-Type` de lista fechada. Vídeo aceita `Range` (206/416); erro do
+    engine vira status sem corpo (`not_found` 404 inclui `ticket_expired`);
+    4 pedidos simultâneos ao engine; último vídeo em memória para os pedidos de
+    faixa do WebView; fake devolve PNG sintético e 404 para vídeo.
+  - Quatro comandos novos, 1:1 com `settings.get`/`settings.set` de
+    `cover.quality` e `cover.animated`: `cover_quality_get`,
+    `cover_quality_set`, `cover_animated_get`, `cover_animated_set`, com
+    `allow-*` na capability. `CatalogDetailItem` ganha `videoCoverId`.
+  - CSP: `img-src 'self' data: talune-cover://localhost
+    http://talune-cover.localhost` e `media-src` com as mesmas duas origens;
+    nada de host do TIDAL, `https:`, wildcard ou `blob:`.
+  - Composition root: `engine/src/media.rs` liga `Dispatcher::with_images`
+    (`%LOCALAPPDATA%\Talune\cache\covers` no Windows, `~/Library/Caches/Talune/covers`
+    no macOS) e `with_settings` (`settings.sqlite` ao lado dos dados do app), nos
+    dois roots. `Cargo.toml`: `talune-protocol` 0.16.0 e `base64` 0.22 (direto
+    no shell, já no grafo; MIT OR Apache-2.0) para decodificar o resultado do
+    engine.
+  - UI: `urlDaCapa` monta a URL local (o campo `url` do molde não é lido) e
+    `urlDoVideoDaCapa` a do vídeo. Capa que falha some e a página recarrega os
+    dados uma vez (`recargaDeCapas`, na Home e no detalhe), reabilitado a cada
+    navegação. `CabecalhoAlbum` sobrepõe o `<video>` à capa estática, só com
+    id, interruptor ligado e `prefers-reduced-motion: no-preference`; pausa
+    fora da tela e com a aba oculta; volta à estática no erro. Configurações
+    ganha "Capas" (interruptor e quatro qualidades com peso estimado);
+    sem resposta do core os controles ficam desabilitados.
+  - Não verificado: rede real, `videoCover` real, reprodução do `<video>` no
+    WebView2 e no WKWebView, `Range` com o WebView real, app em execução.
+- Ajustes de player e listas (2026-11-08, segundo lote):
+  - Volume horizontal só a partir de 720px na lateral; mudo troca o ícone para
+    `bx-volume-mute` e leva o trilho e o número a 0 só visualmente; abaixo de
+    50% `bx-volume-low`, a partir de 50% `bx-volume-full`.
+  - Ícone Master (hi_res e hi_res_192, cor do tier) volta às listas, cartões,
+    trilhos e à linha `ano · faixas · duração` do álbum, junto do explícito; fora
+    do player. Selo de texto do player mantém a cor do tier (CSS de
+    `SeloQualidade` cobre lossy, lossless, hi_res e hi_res_192).
+  - Selo do player com mais respiro e escondido quando o container é estreito.
+  - Rolagem ao topo só quando muda a rota, não quando muda só `?q=`.
+  - Play sobre a capa no cabeçalho do álbum; nas linhas o play fica na primeira
+    célula da faixa. Artista clicável na coluna Artista (`artistId`).
+  - Player: link do artista usa `TrackDetail.artists` e cai para `artist_id` +
+    nome quando a lista vem vazia.
+  - Causa do aleatório sempre na mesma faixa e do selo sem cor de tier: o
+    `taluned-win.exe` em execução (PID 38904, iniciado às 12:02, em
+    `C:	leng	auri-dev\debug`) é anterior aos commits do core 9c4f8c7 e
+    8ac1ebb. O sidecar de `/d/tgt-talune/release` e `src-tauri/binaries` já está
+    atual; é preciso encerrar o processo antigo e reabrir o app.
+- Lote de bugs de UI (2026-11-08):
+  - Volume: com a barra horizontal visível o ícone só alterna mudo; o painel
+    vertical só existe quando não cabe e tem largura compacta.
+  - Selo de qualidade volta à tipografia de badge (o botão não reseta mais a
+    fonte). Selos de texto saíram de listas e cartões; o ícone Master (glifo
+    `master`, arte própria, `currentColor`) aparece só para hi_res e hi_res_192,
+    no player ao lado do selo com `quality_label` e no cabeçalho do álbum.
+  - Busca: debounce de 650 ms e `data-focus-key` no campo, para o
+    `restoreFocus` do roteador devolver o foco ao campo em vez de outro alvo.
+  - Painel de qualidade sempre com as quatro opções; o core faz o fallback.
+  - Área rolável da variante compacta termina acima do player
+    (`margin-block-end` com a altura medida), com a barra de rolagem visível.
+  - Playlist, mix e artista sem número de faixa, com colunas Música, Artista,
+    Álbum e Duração; cabeçalho de colunas só em playlist e mix; álbum mantém
+    numeração e não mostra cabeçalho.
+  - Dependente do core: o item de catálogo não traz título do álbum, então a
+    coluna Álbum de playlist e mix fica vazia; e o selo AAC do player depende
+    de `quality_label` e `quality_tier` lossy no `status` (o fake do shell já
+    os devolve por `quality.set`).
+- Ajustes de busca, player e páginas de detalhe (2026-11-08):
+  - Busca com texto local, debounce de 300 ms e Enter imediato; o input não é
+    reescrito com foco.
+  - Volume horizontal com trilho de 6rem derivado de tokens e valor numérico;
+    `cabeVolumeHorizontal` pede 420px na lateral para não estourar a barra.
+  - Shuffle, repetir, volume e trilho herdam `--trilho-cor` do tier; novo tier
+    `hi_res_192` (24/192) com tom próprio em player, linha de faixa, cabeçalho
+    de álbum e opção da folha.
+  - `FolhaQualidade` virou painel ancorado acima do selo, sem scrim, com um
+    selo por opção (`AAC 96 kbps`, `AAC 320 kbps`, `16-bit 44.1 kHz`,
+    `24-bit 192 kHz`).
+  - Cabeçalho do álbum com o selo MAX oficial e `ano · N faixas · duração`;
+    sem borda inferior; página do artista só com `Músicas mais populares`;
+    `LinhaFaixa` em playlist só mostra lossy, hi-res e 24/192.
+  - Wire 1.17 consumida: `qualityTier` tipado nos itens de catálogo
+    (`lossy`, `lossless`, `hi_res`) alimenta `LinhaFaixa`, `Cartao` e
+    `CabecalhoAlbum`; o player usa `quality_tier` do status, incluindo
+    `hi_res_192` (24/192, só na faixa em reprodução). Derivação por string do
+    cliente removida. Item de catálogo não distingue 24/192.
+  - `tocarEmbaralhado` faz uma chamada só: `play { tracks, shuffle: true }`
+    (comando `queue_play_shuffled`, 1:1 com o wire). O core embaralha sem pivô
+    e toca a primeira; o cliente não monta fila nem sorteia. O shuffle do botão
+    do player segue em `queue.shuffle`.
+  - Player: título leva ao álbum com a faixa selecionada (`album_id`) e cada
+    artista de `TrackDetail.artists` vira um link separado por vírgula; sem
+    `album_id` ou sem `artists` o texto fica sem link, sem inferir id.
+  - `quality_label` AAC do core aparece como vem no `SeloQualidade`. Cabeçalho
+    do álbum mostra `56min`; o rodapé mantém `56 min`.
+  - Capas e contagem de rádio e mix: o cliente já lê `imageId`/`images`
+    (`urlDaCapa`) e `itemCount` como o core manda.
 - Home com abas `For you`, `Editorial` e `Uploads` sobre
   `catalog_home { feed? }` (wire 1.15). O wrapper repassa `feed` 1:1, o fake do
   shell responde por feed e o core decide o feed desconhecido. Herói e trilhos
@@ -34,7 +137,11 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 - Comando `client_info`, único exposto, sem campo de segredo.
 - Tripwire de segredo e contrato de rota cobertos por teste; lock de token
   gerado por script.
-- Ícones placeholder gerados por script local; não vieram do `talune-design`.
+- Ícones do app (`src-tauri/icons`) e favicon do navegador (`public/`) gerados
+  do brandkit, variante sem `-geist`: macOS com squircle de 824px no canvas de
+  1024px, Windows e Store do SVG próprio. `icon.icns` entra em `bundle.icon`.
+  O cargo não monitora `icons/`: depois de trocar ícone, `touch
+  src-tauri/src/lib.rs` força a recompilação.
 
 ## Gate
 
@@ -1810,3 +1917,115 @@ npm run test     ok, 53 files, 514 tests
 npm run lint:css ok, sem aviso, 38 .svelte
 cargo (Gate Rust em src-tauri) ok, 58 passed, 1 ignored
 ```
+
+## Reprodução: status, metadado, mudo, streaming e qualidade (2026-11-08)
+
+- **Cache de status do shell:** `queue_status_of_pipe` grava o status em
+  `LAST_STATUS` (`remember_status`); `merge_event` ignora evento parcial sem
+  status lembrado, exceto `track_started`. Corrige id seguido de "Nada
+  tocando" e o volume que voltava a cada evento de posição.
+- **Metadado da faixa atual:** `TrackRef` ganha `title`, `artist`, `album`,
+  `imageId` e `images` vindos do `TrackDetail` do core. `Tocador` pede uma
+  vez por troca de faixa e ignora resposta atrasada; `FaixaAtual` mostra capa,
+  título e artista, com "Carregando…" enquanto espera.
+- **Mudo:** botão no volume, `Tocador.alternarMudo` e `mudo` derivado do
+  volume do core.
+- **Streaming:** `engine/src/root.rs` e `engine/src/mac.rs` usam
+  `StreamMode::Streaming`; BTS cai em `Buffered` no resolver. `mac.rs` não foi
+  compilado nesta máquina (alvo macOS).
+- **Qualidade:** seção Reprodução nas Configurações, radio nativo com os tiers
+  do wire e `quality_set`.
+
+Pendências no core (fora deste repo):
+
+- O status não expõe a qualidade pedida, só `quality_tier` entregue
+  (`lossy`/`lossless`/`hi_res`); por isso nenhum radio vem marcado.
+- `play` sem `quality` volta a `LOSSLESS` no dispatch e o shell envia
+  `LOSSLESS` fixo em `queue_play`, então a escolha vale até o próximo `play`.
+- `volume_locked` do player considera `exclusive || volume_forced`, mas o
+  snapshot só expõe `volume_forced`: em saída exclusiva o slider fica livre e
+  o core ignora o nível.
+
+```text
+npm run check    ok, 0 errors and 0 warnings
+npm run test     ok, 60 files, 561 tests
+npm run lint:css ok, 42 .svelte
+cargo (Gate Rust em src-tauri) ok, 65 passed, 1 ignored
+cargo (engine) fmt, clippy e test ok
+```
+
+## Volume, qualidade, embaralhar e rastro (2026-11-08)
+
+- **Volume:** popover no ícone com trilho, porcentagem e silenciar; fecha com
+  Escape, clique ou foco fora. Mudo é neutro. Volume desconhecido ou travado
+  mostra o motivo. Causa do "volume quebrado": o `Trilho` dentro de um grid
+  `auto minmax(0, 1fr)` solto no `flex` da lateral tinha largura intrínseca
+  zero e não aparecia.
+- **Qualidade:** `Progresso` recebe `qualityTier` e pinta o preenchimento com
+  `--trilho-cor` (`quality-low`, `quality-lossless`, `quality-hi-res`). O
+  dado já chegava do core (`status.quality_tier` e `track.started`); só o
+  selo o usava.
+- **Embaralhar:** `queue.set` na ordem original, `queue.shuffle` no core e
+  `play` sem faixa. Tocar lista também deixou de chamar `play` com uma faixa,
+  que trocava a fila inteira por ela.
+- **Rastro:** `TALUNE_TRACE=1` liga o arquivo JSON Lines descrito abaixo.
+
+Como rodar o rastro:
+
+```powershell
+$env:TALUNE_TRACE='1'; npm run tauri dev
+# ou
+npm run dev:trace
+# ou, pelo atalho da área de trabalho
+.\dev-talune.ps1 -Trace
+```
+
+O arquivo cai em `%LOCALAPPDATA%\Talune\trace\trace-<AAAAMMDD-HHMMSS>.jsonl`
+(hora em UTC), uma linha por evento: `kind` `invoke`/`ui`/`pipe`, `ts_ms` e os
+campos limpos. Nenhum parâmetro de comando entra no arquivo.
+
+Pendências no core (fora deste repo):
+
+- `volume.set` só enfileira o comando do player; o shell lê `status` logo em
+  seguida e pode receber o volume antigo, que o `LAST_STATUS` repete em cada
+  evento de posição até o próximo status. Nenhum evento do pipe carrega volume.
+- `volume_forced` não reflete `exclusive`; em saída exclusiva o core grava 1.0
+  e o painel não sabe explicar a trava.
+- `queue.shuffle` sem `pivot` ancora na faixa atual, então "tocar embaralhado"
+  sempre começa pela primeira faixa da lista. Sorteio do início depende do
+  escopo da v1.12 ou de um pivot explícito decidido no core.
+- `queue.shuffle` lê a fila publicada pelo player, que só muda depois que o
+  comando de `queue.set` é processado na thread do player.
+
+## Modal de qualidade na barra, volume responsivo WAAPI, links no player, repeat e busca (2026-11-08)
+
+- **Qualidade ao vivo na barra:** `SeloQualidade` passa a ser botão acionável que
+  abre `FolhaQualidade` (`<dialog>` no desenho de `sheet-embaralhar.html`),
+  filtrando `OPCOES_QUALIDADE` pelas resoluções aceitas pela faixa atual
+  (`TrackDetail.qualities` → `TrackRef.qualities` → `FotoFaixa.qualidades`) e
+  trocando a resolução ao vivo via `quality.set` sem ir às Configurações.
+- **Volume horizontal ou modal vertical com WAAPI:** `Trilho` ganha
+  `orientacao="vertical"` (`fracaoDeClienteY`); `Volume` observa a largura
+  disponível via `ResizeObserver` (`cabeVolumeHorizontal`) para exibir o trilho
+  horizontal inline quando há espaço ou abrir o modal vertical (`#volume-painel`)
+  animado por WAAPI (`animate(...)`, respeitando `prefers-reduced-motion`).
+- **Links no player e seleção no álbum:** `TrackDetail` e `TrackRef` expõem
+  `artistId` e `albumId`; `FaixaAtual` linka o título para
+  `#/detail/${albumId}?tipo=album&faixa=${trackId}` e o artista para
+  `#/detail/${artistId}?tipo=artist`; `Detail.svelte` sincroniza
+  `selecionada = faixaId` e alterna play/pause ao acionar a faixa em reprodução.
+- **Play/Pause e Repeat:** comandos de transporte do `Player` no core agora são
+  síncronos com o snapshot e `trim_from_path` calcula a duração de fragmentos
+  `moof/trun` em fMP4 do cache, mantendo tempo e progresso ao repetir a fila.
+- **Busca completa:** `catalog_search` entrega `tracks`, `albums`, `artists`,
+  `playlists`, `top` e `images`; `CampoBusca` sincroniza `?q=` e `Search.svelte`
+  renderiza filtros por categoria, trilhos paginados e lista de faixas, com
+  `catalog_playlist` ligado no shell e no `Detail.svelte`.
+
+```text
+npm run check    ok, 0 errors and 0 warnings
+npm run test     ok, 62 files, 640 tests
+npm run lint:css ok, 43 .svelte
+cargo (Gate Rust em src-tauri) ok, 73 passed, 1 ignored
+```
+

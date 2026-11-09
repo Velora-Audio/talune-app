@@ -378,3 +378,36 @@ sha256sum .agents/skills/talune-css/SKILL.md
 ```
 
 Quem edita este arquivo regrava o `computedHash` no mesmo commit.
+
+## 15. Boxicons
+
+`@boxicons/core` substitui `@lucide/svelte`. `@boxicons/svelte` não entra: o
+export map aponta para `.js` e o Vite não resolve os componentes.
+
+Fonte local via `src/styles/index.css` (camada `tokens`): `basic` +
+`filled`, do próprio pacote. Nada de CDN. `font-src 'self'` da CSP cobre os
+`woff2` emitidos pelo Vite. `{@html}` continua proibido pelo tripwire.
+
+Uso só pelo `Icone.svelte`: mapa `NomeGlifo → bx-*`, `<i>` com `bx` ou
+`bxf`. `preenchido` troca o prefixo de `bx` para `bxf`. Todo glifo usado
+existe nos dois packs (conferido em `svg/basic` e `svg/filled` do core).
+
+Nomes verificados no core: `bx-play`, `bx-pause`, `bx-skip-previous`,
+`bx-skip-next`, `bx-shuffle`, `bx-repeat`, `bx-heart`, `bx-search`,
+`bx-cog` (ajustes), `bx-user` (conta), `bx-menu`, `bx-plus`, `bx-minus`,
+`bx-x`, `bx-check`, `bx-volume`, `bx-volume-full`, `bx-volume-low`,
+`bx-volume-mute`, `bx-lock`, `bx-enter` (entrar), `bx-globe`,
+`bx-music-library` (biblioteca), `bx-list` (fila), `bx-music`,
+`bx-speaker`, `bx-chevron-left`, `bx-chevron-right`, `bx-copy`,
+`bx-alert-triangle` (aviso), `bx-dots-horizontal`, `bx-captions`,
+`bx-tag` (explícito), `bx-arrow-from-left`, `bx-arrow-from-right`,
+`bx-bell`, `bx-square`.
+
+Cor por `currentColor` herdado; tamanho por `font-size` no `.icone` com
+fator canônico 1.25 sobre a caixa, compensando o respiro interno da fonte.
+`explicito` é exceção: vetor próprio em `Icone.svelte`, selo cheio com E
+reto vazado (`evenodd`, invertido), contorno do badge `captions-cc`, com `scale: 1.25`
+para acompanhar o fator da fonte. Estático no markup, sem `{@html}`.
+Acessibilidade: `aria-hidden` no ícone, nome no controle pai.
+
+Pendente: design/icons.md ainda cita Lucide; atualizar no design.

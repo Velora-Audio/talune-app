@@ -1,7 +1,15 @@
+export interface QualityOption {
+  id: string;
+  tier: string;
+}
+
 export interface ClientInfo {
   version: string;
   plataforma: string;
   material: string | null;
+  trace: boolean;
+  qualities?: QualityOption[];
+  repeatModes?: string[];
 }
 
 export interface AuthStatus {
@@ -39,10 +47,25 @@ export interface TrackSummary {
   title: string;
   artistName: string;
   durationMs: number;
+  imageId?: string | null;
+  quality?: string | null;
+  qualityTier?: string | null;
+  explicit?: boolean | null;
+  artistId?: string | null;
+  albumId?: string | null;
 }
 
 export interface CatalogResults {
   tracks: TrackSummary[];
+  albums?: CatalogDetailItem[];
+  artists?: CatalogDetailItem[];
+  playlists?: CatalogDetailItem[];
+  top?: CatalogDetailItem | null;
+  images?: CatalogImageTemplate | null;
+  totalTracks?: number;
+  totalAlbums?: number;
+  totalArtists?: number;
+  totalPlaylists?: number;
 }
 
 export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track';
@@ -59,6 +82,7 @@ export interface CatalogHomeItem {
   subtitle: string | null;
   imageId: string | null;
   quality: string | null;
+  qualityTier?: string | null;
   artistId?: string | null;
   explicit?: boolean | null;
 }
@@ -89,6 +113,7 @@ export interface CatalogDetailItem {
   subtitle: string | null;
   imageId: string | null;
   quality: string | null;
+  qualityTier?: string | null;
   durationMs: number | null;
   trackNumber: number | null;
   volumeNumber: number | null;
@@ -98,6 +123,7 @@ export interface CatalogDetailItem {
   available: boolean | null;
   artistId: string | null;
   albumId: string | null;
+  videoCoverId?: string | null;
 }
 
 export interface CatalogDetailSection {
@@ -140,6 +166,10 @@ export interface QueueStatus {
   isPlaying: boolean;
   volume: number | null;
   volumeForced: boolean | null;
+  muted: boolean | null;
+  qualityRequested: string | null;
+  volumeLocked: boolean | null;
+  volumeLockReason: string | null;
   repeat: string | null;
   qualityLabel: string | null;
   qualityTier: string | null;
@@ -150,13 +180,34 @@ export interface QueueStatus {
 
 export interface TrackRef {
   trackId: string;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  artistId?: string | null;
+  albumId?: string | null;
+  artists?: { id: string; name: string }[];
+  imageId: string | null;
+  images: CatalogImageTemplate | null;
+  qualities?: string[];
 }
+
+export type PlaybackQuality = 'LOW' | 'HIGH' | 'LOSSLESS' | 'HI_RES_LOSSLESS';
 
 export interface QueueView {
   trackIds: string[];
   index: number;
   shuffled: boolean | null;
   sourceTitle: string | null;
+}
+
+export type CoverQualityId = 'economy' | 'standard' | 'high' | 'maximum';
+
+export interface CoverQuality {
+  quality: CoverQualityId;
+}
+
+export interface CoverAnimated {
+  animated: boolean;
 }
 
 export interface DeviceSummary {

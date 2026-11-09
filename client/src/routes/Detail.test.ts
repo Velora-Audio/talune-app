@@ -13,10 +13,29 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toContain('Trilho');
   });
 
+  it('passa a duração total ao cabeçalho do álbum', () => {
+    expect(fonte).toContain('durationMs={itemPrincipal?.durationMs}');
+  });
+
+  it('só a página do artista tem título de seção de faixas', () => {
+    expect(fonte).not.toContain('secaoFaixas.title}</h2>');
+    expect(fonte).toContain('Músicas mais populares');
+  });
+
   it('conecta com os comandos do IPC de catalogo', () => {
     expect(fonte).toContain('catalogAlbum');
     expect(fonte).toContain('catalogArtist');
-    expect(fonte).toContain('queueSet');
+    expect(fonte).toContain('catalogPlaylist');
+    expect(fonte).toContain('tocador.tocarLista(');
+    expect(fonte).toContain('tocador.tocarEmbaralhado(');
+  });
+
+  it('não embaralha nem adivinha tipo pelo id na UI', () => {
+    expect(fonte).not.toContain('Math.random');
+    expect(fonte).not.toContain("startsWith('art')");
+    expect(fonte).not.toContain("includes('alb-')");
+    expect(fonte).not.toContain('fake-art-01');
+    expect(fonte).not.toContain('queuePlay(ids');
   });
 
   it('gerencia estados de carregamento e erro', () => {
@@ -62,8 +81,8 @@ describe('tela de detalhe (album e artista)', () => {
     expect(faixas[0]?.id).toBe('trk-1');
   });
 
-  it('apresenta coluna de título e rodapé com copyright no álbum', () => {
-    expect(fonte).toContain('col-titulo">Título');
+  it('lista sem cabeçalho de colunas e rodapé com copyright no álbum', () => {
+    expect(fonte).not.toContain('grade-cabecalho');
     expect(fonte).toContain('rodape-album');
     expect(fonte).toContain('copyright');
     expect(fonte).toContain('embaralharFaixas');
@@ -84,5 +103,24 @@ describe('tela de detalhe (album e artista)', () => {
   it('helper descreverErroDetalhe devolve mensagem amigável', () => {
     expect(descreverErroDetalhe({ message: 'Falha de rede' })).toBe('Falha de rede');
     expect(descreverErroDetalhe(null)).toBe('Não foi possível carregar as informações do catálogo.');
+  });
+
+  it('carrega playlists pelo endpoint próprio com fallback encadeado', () => {
+    expect(fonte).toContain("rotaTipo === 'playlist'");
+    expect(fonte).toContain('catalogPlaylist(rotaId)');
+    expect(fonte).toContain('catalogPlaylist(item.id)');
+  });
+
+  it('seleciona a faixa vinda da url e alterna o play da faixa atual', () => {
+    expect(fonte).toContain('selecionada = faixaId');
+    expect(fonte).toContain('selecionada={faixa.id === selecionada}');
+    expect(fonte).toContain('alvo.id === tocador.faixaId');
+    expect(fonte).toContain('tocador.alternarReproducao()');
+  });
+
+  it('numeração só em álbum e cabeçalho de colunas só em playlist e mix', () => {
+    expect(fonte).toContain('numero={ehAlbum ?');
+    expect(fonte).toContain('colunas={ehPlaylist || ehArtista}');
+    expect(fonte).toContain('<CabecalhoColunas />');
   });
 });

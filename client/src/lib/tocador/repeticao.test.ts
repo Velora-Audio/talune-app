@@ -16,7 +16,14 @@ describe('repeticao', () => {
   it('nomeia cada modo como o mock', () => {
     expect(rotuloRepeticao(null)).toBe('Repetir: desligado');
     expect(rotuloRepeticao('Off')).toBe('Repetir: desligado');
-    expect(rotuloRepeticao('All')).toBe('Repetir: todas');
-    expect(rotuloRepeticao('One')).toBe('Repetir: uma');
+    expect(rotuloRepeticao('All')).toBe('Repetir: tudo');
+    expect(rotuloRepeticao('One')).toBe('Repetir: esta faixa');
+  });
+
+  it('usa modos recebidos do hello', () => {
+    const modos = ['Off', 'One', 'All'];
+    expect(proximoModoRepeticao('Off', modos)).toBe('One');
+    expect(proximoModoRepeticao('One', modos)).toBe('All');
+    expect(proximoModoRepeticao('All', modos)).toBe('Off');
   });
 });

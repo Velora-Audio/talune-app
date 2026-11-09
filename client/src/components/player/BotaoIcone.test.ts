@@ -49,11 +49,11 @@ describe('BotaoIcone', () => {
     expect(ativo.body).not.toContain('title="');
   });
 
-  it('pinta o controle pressionado com accent e tint', () => {
+  it('mantém a cor de hover no controle com ação sem herdar o accent de qualidade', () => {
     const pressionado = bloco("&[aria-pressed='true']");
 
-    expect(pressionado).toContain('color: var(--tl-color-accent)');
-    expect(pressionado).toContain('background: var(--tl-color-accent-tint)');
+    expect(pressionado).toContain('color: var(--tl-color-text-primary)');
+    expect(pressionado).toContain('background: var(--tl-color-overlay-hover)');
   });
 
   it('usa o tamanho de ação do tocador', () => {

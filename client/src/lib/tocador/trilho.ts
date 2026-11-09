@@ -30,6 +30,11 @@ export function fracaoDeClienteX(largura: number, clientX: number): number {
   return limitarFracao(clientX / largura);
 }
 
+export function fracaoDeClienteY(altura: number, deslocamentoY: number): number {
+  if (!(altura > 0) || !Number.isFinite(altura) || !Number.isFinite(deslocamentoY)) return 0;
+  return limitarFracao(1 - deslocamentoY / altura);
+}
+
 export function fracaoPorPasso(fracao: number, delta: number): number {
   const base = limitarFracao(fracao);
   if (!Number.isFinite(delta) || delta === 0) return base;

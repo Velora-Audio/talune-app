@@ -28,6 +28,19 @@ describe('barra de navegação', () => {
     expect(busca).not.toContain('search(');
   });
 
+  it('busca mantém texto local com debounce, Enter imediato e sem reescrever com foco', () => {
+    const busca = fonte('CampoBusca.svelte');
+
+    expect(busca).toContain('criarBuscaAdiada');
+    expect(busca).toContain('busca.agendar(alvo.value)');
+    expect(busca).toContain('busca.aplicarJa(texto)');
+    expect(busca).toContain('const texto = $derived(focado ? rascunho : termo)');
+    expect(busca).toContain('data-focus-key="busca-campo"');
+    expect(busca).toContain('if (focado) return;');
+    expect(busca).toContain('value={texto}');
+    expect(busca).not.toContain('value={termo}');
+  });
+
   it('conta mostra entrar ou avatar, sem nome inferido', () => {
     const conta = fonte('ContaNav.svelte');
 

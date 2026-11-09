@@ -1,6 +1,7 @@
 <script lang="ts">
   import Botao from './Botao.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
+  import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
   import { duracaoISO, formatarTempoMs } from '../../lib/tocador/tempo';
 
@@ -58,7 +59,7 @@
 <article class="heroi">
   {#if capaUrl}
     <div class="capa" aria-hidden="true">
-      <img class="capa-imagem" src={capaUrl} alt="" />
+      <img class="capa-imagem" src={capaUrl} alt="" {@attach falhaDeCapa(capaUrl)} />
     </div>
   {/if}
 

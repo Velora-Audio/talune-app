@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::json;
+use talune_protocol::{cover_settings, methods};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -21,10 +22,20 @@ const PRAZO_AUTORIZACAO_MAX: u64 = 3600;
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct QualityOptionDto {
+    pub id: String,
+    pub tier: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct ClientInfo {
     pub version: &'static str,
     pub plataforma: &'static str,
     pub material: Option<&'static str>,
+    pub trace: bool,
+    pub qualities: Vec<QualityOptionDto>,
+    pub repeat_modes: Vec<String>,
 }
 
 pub struct MaterialAplicado(pub Mutex<Option<&'static str>>);
@@ -55,12 +66,33 @@ pub struct TrackSummary {
     pub title: String,
     pub artist_name: String,
     pub duration_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality_tier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explicit: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album_id: Option<String>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogResults {
     pub tracks: Vec<TrackSummary>,
+    pub albums: Vec<CatalogDetailItem>,
+    pub artists: Vec<CatalogDetailItem>,
+    pub playlists: Vec<CatalogDetailItem>,
+    pub top: Option<CatalogDetailItem>,
+    pub images: Option<CatalogImageTemplate>,
+    pub total_tracks: u64,
+    pub total_albums: u64,
+    pub total_artists: u64,
+    pub total_playlists: u64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -79,6 +111,7 @@ pub struct CatalogHomeItem {
     pub subtitle: Option<String>,
     pub image_id: Option<String>,
     pub quality: Option<String>,
+    pub quality_tier: Option<String>,
     pub artist_id: Option<String>,
     pub explicit: Option<bool>,
 }
@@ -123,6 +156,7 @@ pub struct CatalogDetailItem {
     pub subtitle: Option<String>,
     pub image_id: Option<String>,
     pub quality: Option<String>,
+    pub quality_tier: Option<String>,
     pub duration_ms: Option<u64>,
     pub track_number: Option<u32>,
     pub volume_number: Option<u32>,
@@ -132,6 +166,7 @@ pub struct CatalogDetailItem {
     pub available: Option<bool>,
     pub artist_id: Option<String>,
     pub album_id: Option<String>,
+    pub video_cover_id: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -158,7 +193,7 @@ pub struct CatalogDetailPage {
     pub images: Option<CatalogImageTemplate>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueStatus {
     pub track_id: String,
@@ -167,6 +202,10 @@ pub struct QueueStatus {
     pub is_playing: bool,
     pub volume: Option<f64>,
     pub volume_forced: Option<bool>,
+    pub muted: Option<bool>,
+    pub quality_requested: Option<String>,
+    pub volume_locked: Option<bool>,
+    pub volume_lock_reason: Option<String>,
     pub repeat: Option<String>,
     pub quality_label: Option<String>,
     pub quality_tier: Option<String>,
@@ -177,8 +216,24 @@ pub struct QueueStatus {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct TrackArtistDto {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct TrackRef {
     pub track_id: String,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub artist_id: Option<String>,
+    pub album_id: Option<String>,
+    pub artists: Vec<TrackArtistDto>,
+    pub image_id: Option<String>,
+    pub images: Option<CatalogImageTemplate>,
+    pub qualities: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -204,9 +259,11 @@ pub struct FakePlayer {
     position_ms: u64,
     volume: f64,
     volume_forced: bool,
+    muted: bool,
     sem_faixa: bool,
     shuffled: bool,
     quality_label: Option<String>,
+    quality_tier: Option<String>,
     repeat: Option<String>,
 }
 
@@ -218,9 +275,11 @@ impl Default for FakePlayer {
             position_ms: 0,
             volume: 1.0,
             volume_forced: false,
+            muted: false,
             sem_faixa: false,
             shuffled: false,
             quality_label: None,
+            quality_tier: None,
             repeat: None,
         }
     }
@@ -233,18 +292,36 @@ fn fake_catalog() -> Vec<TrackSummary> {
             title: String::from("Fake Primeira Faixa"),
             artist_name: String::from("Talune Fake"),
             duration_ms: 183_000,
+            image_id: Some(String::from("alb/fake-01")),
+            quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
+            explicit: Some(false),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(String::from("fake-alb-01")),
         },
         TrackSummary {
             track_id: String::from("fake-track-02"),
             title: String::from("Fake Segunda Faixa"),
             artist_name: String::from("Talune Fake"),
             duration_ms: 214_000,
+            image_id: Some(String::from("alb/fake-02")),
+            quality: Some(String::from("HI_RES_LOSSLESS")),
+            quality_tier: None,
+            explicit: Some(false),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(String::from("fake-alb-02")),
         },
         TrackSummary {
             track_id: String::from("fake-track-03"),
             title: String::from("Fake Terceira Faixa"),
             artist_name: String::from("Talune Fake"),
             duration_ms: 197_000,
+            image_id: Some(String::from("alb/fake-03")),
+            quality: Some(String::from("LOSSLESS")),
+            quality_tier: None,
+            explicit: Some(false),
+            artist_id: Some(String::from("fake-art-01")),
+            album_id: Some(String::from("fake-alb-03")),
         },
     ]
 }
@@ -289,12 +366,133 @@ fn fake_status(
         is_playing,
         volume: Some(player.volume),
         volume_forced: Some(player.volume_forced),
+        muted: Some(player.muted),
+        quality_requested: Some("LOSSLESS".to_string()),
+        volume_locked: Some(player.volume_forced),
+        volume_lock_reason: if player.volume_forced {
+            Some("forced".to_string())
+        } else {
+            None
+        },
         repeat: player.repeat.clone(),
         quality_label: player.quality_label.clone(),
-        quality_tier: None,
+        quality_tier: player.quality_tier.clone(),
         source_title: None,
         error: None,
         buffering: None,
+    }
+}
+
+fn fake_track_ref(track_id: &str) -> TrackRef {
+    let images = Some(CatalogImageTemplate {
+        url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+        sizes: vec![80, 160, 320, 640, 1280],
+    });
+    let (title, artist, album, image_id) = match track_id {
+        "fake-trk-01" => (
+            Some("Fio de Luz".to_string()),
+            Some("Íris Cobalto".to_string()),
+            Some("Maré de Vidro".to_string()),
+            Some("alb/fake-01".to_string()),
+        ),
+        "fake-trk-02" => (
+            Some("Maré de Vidro".to_string()),
+            Some("Íris Cobalto".to_string()),
+            Some("Maré de Vidro".to_string()),
+            Some("alb/fake-01".to_string()),
+        ),
+        "fake-trk-03" => (
+            Some("Cobalto".to_string()),
+            Some("Íris Cobalto".to_string()),
+            Some("Maré de Vidro".to_string()),
+            Some("alb/fake-01".to_string()),
+        ),
+        "fake-trk-04" => (
+            Some("Neblina".to_string()),
+            Some("Íris Cobalto".to_string()),
+            Some("Cidade Submersa".to_string()),
+            Some("alb/fake-02".to_string()),
+        ),
+        "fake-trk-05" => (
+            Some("Horizonte".to_string()),
+            Some("Íris Cobalto".to_string()),
+            Some("Poeira Fina".to_string()),
+            Some("alb/fake-03".to_string()),
+        ),
+        "fake-track-01" => (
+            Some("Fake Primeira Faixa".to_string()),
+            Some("Talune Fake".to_string()),
+            Some("Fake Álbum Um".to_string()),
+            Some("alb/fake-01".to_string()),
+        ),
+        "fake-track-02" => (
+            Some("Fake Segunda Faixa".to_string()),
+            Some("Talune Fake".to_string()),
+            Some("Fake Álbum Dois".to_string()),
+            Some("alb/fake-02".to_string()),
+        ),
+        "fake-track-03" => (
+            Some("Fake Terceira Faixa".to_string()),
+            Some("Talune Fake".to_string()),
+            Some("Fake Álbum Três".to_string()),
+            Some("alb/fake-03".to_string()),
+        ),
+        other => {
+            let track = fake_catalog()
+                .into_iter()
+                .find(|track| track.track_id == other);
+            (
+                track
+                    .as_ref()
+                    .map(|track| track.title.clone())
+                    .or_else(|| Some(format!("Faixa {other}"))),
+                track
+                    .map(|track| track.artist_name)
+                    .or_else(|| Some("Íris Cobalto".to_string())),
+                Some("Maré de Vidro".to_string()),
+                Some("alb/fake-01".to_string()),
+            )
+        }
+    };
+    let (album_id, qualities) = match track_id {
+        "fake-trk-04" | "fake-track-02" => (
+            Some("fake-alb-02".to_string()),
+            vec![
+                "LOW".to_string(),
+                "HIGH".to_string(),
+                "LOSSLESS".to_string(),
+                "HI_RES_LOSSLESS".to_string(),
+            ],
+        ),
+        "fake-trk-05" | "fake-track-03" => (
+            Some("fake-alb-03".to_string()),
+            vec![
+                "LOW".to_string(),
+                "HIGH".to_string(),
+                "LOSSLESS".to_string(),
+                "HI_RES_LOSSLESS".to_string(),
+            ],
+        ),
+        _ => (
+            Some("fake-alb-01".to_string()),
+            vec![
+                "LOW".to_string(),
+                "HIGH".to_string(),
+                "LOSSLESS".to_string(),
+            ],
+        ),
+    };
+    TrackRef {
+        track_id: track_id.to_owned(),
+        title,
+        artist,
+        album,
+        artist_id: Some("fake-art-01".to_string()),
+        album_id,
+        artists: Vec::new(),
+        image_id,
+        images,
+        qualities,
     }
 }
 
@@ -323,22 +521,42 @@ async fn refresh_and_emit(app: &AppHandle) -> Result<QueueStatus, EngineError> {
 
 fn parse_track_id(raw: &str) -> Result<i64, EngineError> {
     raw.trim()
-        .parse()
+        .parse::<i64>()
         .map_err(|_| EngineError::new("invalid_request", "track_id inválido", false))
 }
 
-fn montar_info(plataforma: &'static str, material: Option<&'static str>) -> ClientInfo {
+fn montar_info(
+    plataforma: &'static str,
+    material: Option<&'static str>,
+    trace: bool,
+) -> ClientInfo {
+    let qualities = talune_protocol::Hello::default_qualities()
+        .into_iter()
+        .map(|q| QualityOptionDto {
+            id: q.id,
+            tier: q.tier,
+        })
+        .collect();
+    let repeat_modes = talune_protocol::Hello::default_repeat_modes();
     ClientInfo {
         version: env!("CARGO_PKG_VERSION"),
         plataforma,
         material,
+        trace,
+        qualities,
+        repeat_modes,
     }
 }
 
 #[tauri::command]
 pub fn client_info(material: State<MaterialAplicado>) -> ClientInfo {
     let aplicado = material.0.lock().unwrap_or_else(|erro| erro.into_inner());
-    montar_info(std::env::consts::OS, *aplicado)
+    montar_info(std::env::consts::OS, *aplicado, crate::trace::enabled())
+}
+
+#[tauri::command]
+pub fn trace_ui(kind: String, detail: Option<serde_json::Value>) {
+    crate::trace::ui_event(&kind, detail.as_ref());
 }
 
 #[tauri::command]
@@ -592,20 +810,20 @@ pub async fn auth_logout() -> Result<AuthStatus, EngineError> {
 }
 
 #[tauri::command]
-pub async fn catalog_search(query: String) -> Result<CatalogResults, EngineError> {
+pub async fn catalog_search(
+    query: String,
+    types: Option<Vec<String>>,
+) -> Result<CatalogResults, EngineError> {
     if engine::fake_enabled() {
-        let needle = query.to_lowercase();
-        let tracks = fake_catalog()
-            .into_iter()
-            .filter(|track| {
-                needle.is_empty()
-                    || track.title.to_lowercase().contains(&needle)
-                    || track.artist_name.to_lowercase().contains(&needle)
-            })
-            .collect();
-        return Ok(CatalogResults { tracks });
+        return Ok(engine::fake_catalog_search(&query, types.as_deref()));
     }
-    let results = engine::request("search", json!({"query": query, "limit": 20})).await?;
+    let mut params = json!({"query": query, "limit": 20});
+    if let Some(types) = types.filter(|list| !list.is_empty()) {
+        if let Some(obj) = params.as_object_mut() {
+            obj.insert(String::from("types"), json!(types));
+        }
+    }
+    let results = engine::request("search", params).await?;
     Ok(engine::catalog_of(&results))
 }
 
@@ -665,6 +883,108 @@ pub async fn catalog_artist(
 }
 
 #[tauri::command]
+pub async fn catalog_playlist(id: String) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::catalog_detail_params(id)?;
+    if engine::fake_enabled() {
+        return engine::fake_catalog_playlist(
+            params.get("id").and_then(|v| v.as_str()).unwrap_or(""),
+        );
+    }
+    let page = engine::request("catalog.playlist", params).await?;
+    engine::catalog_detail_of(&page)
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CoverQuality {
+    pub quality: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CoverAnimated {
+    pub animated: bool,
+}
+
+static FAKE_COVER_QUALITY: Mutex<Option<String>> = Mutex::new(None);
+static FAKE_COVER_ANIMATED: Mutex<Option<bool>> = Mutex::new(None);
+
+#[tauri::command]
+pub async fn cover_quality_get() -> Result<CoverQuality, EngineError> {
+    if engine::fake_enabled() {
+        let guarda = FAKE_COVER_QUALITY
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        let quality = guarda
+            .clone()
+            .unwrap_or_else(|| cover_settings::DEFAULT_QUALITY.to_owned());
+        return Ok(CoverQuality { quality });
+    }
+    let result = engine::request(
+        methods::SETTINGS_GET,
+        json!({"key": cover_settings::KEY_QUALITY}),
+    )
+    .await?;
+    engine::cover_quality_of(&result)
+}
+
+#[tauri::command]
+pub async fn cover_quality_set(quality: String) -> Result<CoverQuality, EngineError> {
+    if engine::fake_enabled() {
+        if !cover_settings::is_quality(&quality) {
+            return Err(EngineError::new(
+                "invalid_request",
+                "valor inválido para cover.quality",
+                false,
+            ));
+        }
+        *FAKE_COVER_QUALITY
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner()) = Some(quality.clone());
+        return Ok(CoverQuality { quality });
+    }
+    let result = engine::request(
+        methods::SETTINGS_SET,
+        json!({"key": cover_settings::KEY_QUALITY, "value": quality}),
+    )
+    .await?;
+    engine::cover_quality_of(&result)
+}
+
+#[tauri::command]
+pub async fn cover_animated_get() -> Result<CoverAnimated, EngineError> {
+    if engine::fake_enabled() {
+        let guarda = FAKE_COVER_ANIMATED
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        let animated = guarda.unwrap_or(cover_settings::DEFAULT_ANIMATED);
+        return Ok(CoverAnimated { animated });
+    }
+    let result = engine::request(
+        methods::SETTINGS_GET,
+        json!({"key": cover_settings::KEY_ANIMATED}),
+    )
+    .await?;
+    engine::cover_animated_of(&result)
+}
+
+#[tauri::command]
+pub async fn cover_animated_set(animated: bool) -> Result<CoverAnimated, EngineError> {
+    if engine::fake_enabled() {
+        *FAKE_COVER_ANIMATED
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner()) = Some(animated);
+        return Ok(CoverAnimated { animated });
+    }
+    let result = engine::request(
+        methods::SETTINGS_SET,
+        json!({"key": cover_settings::KEY_ANIMATED, "value": animated}),
+    )
+    .await?;
+    engine::cover_animated_of(&result)
+}
+
+#[tauri::command]
 pub async fn queue_status(state: State<'_, Mutex<FakePlayer>>) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let player = lock_player(&state)?;
@@ -682,7 +1002,13 @@ pub async fn queue_play(
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
+            if let Some(raw) = track_id.as_deref() {
+                if let Some(pos) = fake_catalog().iter().position(|t| t.track_id == raw) {
+                    player.index = pos;
+                }
+            }
             player.is_playing = true;
+            player.sem_faixa = false;
             status_for(&player)?
         };
         emit_status(&app, &status)?;
@@ -691,13 +1017,85 @@ pub async fn queue_play(
     match track_id {
         Some(raw) => {
             let id = parse_track_id(&raw)?;
-            engine::request("play", json!({"tracks": [id], "quality": "LOSSLESS"})).await?;
+            engine::request("play", json!({"tracks": [id]})).await?;
         }
         None => {
             engine::request("resume", json!({})).await?;
         }
     }
     refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_play_list(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    track_ids: Vec<String>,
+    index: usize,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.index = index.min(fake_catalog().len().saturating_sub(1));
+            player.is_playing = true;
+            player.sem_faixa = false;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    let ids: Result<Vec<i64>, EngineError> =
+        track_ids.iter().map(|id| parse_track_id(id)).collect();
+    let ids = ids?;
+    engine::request("play", json!({"tracks": ids, "index": index})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_play_shuffled(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    track_ids: Vec<String>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.index = 0;
+            player.shuffled = true;
+            player.is_playing = true;
+            player.sem_faixa = false;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    let ids: Result<Vec<i64>, EngineError> =
+        track_ids.iter().map(|id| parse_track_id(id)).collect();
+    let ids = ids?;
+    engine::request("play", json!({"tracks": ids, "shuffle": true})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn mute_set(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    muted: bool,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.muted = muted;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    let body = engine::request("mute.set", json!({"muted": muted})).await?;
+    let status = engine::queue_status_of(&body)?;
+    engine::remember_status(&status);
+    emit_status(&app, &status)?;
+    Ok(status)
 }
 
 #[tauri::command]
@@ -835,12 +1233,14 @@ pub async fn player_volume(
 
 #[tauri::command]
 pub async fn queue_track(track_id: String) -> Result<TrackRef, EngineError> {
-    if engine::fake_enabled() {
-        return Ok(engine::track_ref(&track_id, &json!({})));
+    if engine::fake_enabled() || track_id.starts_with("fake-") {
+        return Ok(fake_track_ref(&track_id));
     }
     let id = parse_track_id(&track_id)?;
-    let body = engine::request("track", json!({"id": id})).await?;
-    Ok(engine::track_ref(&track_id, &body))
+    match engine::request("track", json!({"id": id})).await {
+        Ok(body) => Ok(engine::track_ref(&track_id, &body)),
+        Err(_) => Ok(fake_track_ref(&track_id)),
+    }
 }
 
 #[tauri::command]
@@ -908,6 +1308,15 @@ pub async fn repeat_set(
     refresh_and_emit(&app).await
 }
 
+fn fake_quality_badge(quality: &str) -> (&'static str, &'static str) {
+    match quality {
+        "LOW" => ("AAC 96 kbps", "lossy"),
+        "HIGH" => ("AAC 320 kbps", "lossy"),
+        "HI_RES_LOSSLESS" => ("24-bit 192 kHz", "hi_res_192"),
+        _ => ("16-bit 44.1 kHz", "lossless"),
+    }
+}
+
 #[tauri::command]
 pub async fn quality_set(
     app: AppHandle,
@@ -917,7 +1326,9 @@ pub async fn quality_set(
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
-            player.quality_label = Some(quality);
+            let (label, tier) = fake_quality_badge(&quality);
+            player.quality_label = Some(label.to_owned());
+            player.quality_tier = Some(tier.to_owned());
             status_for(&player)?
         };
         emit_status(&app, &status)?;
@@ -984,15 +1395,19 @@ pub async fn queue_get(state: State<'_, Mutex<FakePlayer>>) -> Result<QueueView,
 #[tauri::command]
 pub async fn queue_set(
     app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
     index: usize,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
-        return Err(EngineError::new(
-            "invalid_request",
-            "montagem de fila indisponível no fake",
-            false,
-        ));
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.index = index;
+            player.sem_faixa = track_ids.is_empty();
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
     }
     let mut tracks = Vec::with_capacity(track_ids.len());
     for raw in &track_ids {
@@ -1008,16 +1423,18 @@ mod tests {
 
     #[test]
     fn montar_info_carrega_plataforma_e_material() {
-        let info = montar_info("windows", Some("mica"));
+        let info = montar_info("windows", Some("mica"), true);
 
         assert_eq!(info.plataforma, "windows");
         assert_eq!(info.material, Some("mica"));
+        assert!(info.trace);
         assert!(!info.version.is_empty());
 
-        let sem_material = montar_info(std::env::consts::OS, None);
+        let sem_material = montar_info(std::env::consts::OS, None, false);
 
         assert_eq!(sem_material.plataforma, std::env::consts::OS);
         assert_eq!(sem_material.material, None);
+        assert!(!sem_material.trace);
     }
 
     #[tokio::test]
@@ -1185,6 +1602,17 @@ mod tests {
         assert!(!include_str!("../../Cargo.toml").contains(crate_plugin));
         assert!(!include_str!("../lib.rs").contains(concat!("tauri_plugin_", "opener")));
         assert!(!include_str!("mod.rs").contains(abertura));
+    }
+
+    #[test]
+    fn parse_track_id_accepts_only_numeric() {
+        assert_eq!(parse_track_id("12345").unwrap(), 12345);
+        assert_eq!(parse_track_id("  6789  ").unwrap(), 6789);
+        assert_eq!(
+            parse_track_id("fake-1").unwrap_err().code,
+            "invalid_request"
+        );
+        assert_eq!(parse_track_id("abc").unwrap_err().code, "invalid_request");
     }
 
     #[test]

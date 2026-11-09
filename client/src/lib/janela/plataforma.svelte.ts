@@ -10,6 +10,7 @@ export class Plataforma {
   carregada = $state(false);
   emTauri = $state(false);
   material = $state<string | null>(null);
+  rastro = $state(false);
   definir(valor: string): void {
     this.sistema = sistemaDe(valor);
     this.carregada = true;
@@ -27,11 +28,13 @@ export class Plataforma {
       const info = await clientInfo();
       this.definir(info.plataforma);
       this.material = info.material ?? null;
+      this.rastro = info.trace === true;
       this.aplicarMaterial();
       this.emTauri = true;
     } catch {
       this.emTauri = false;
       this.material = null;
+      this.rastro = false;
       this.definir('outro');
     }
   }

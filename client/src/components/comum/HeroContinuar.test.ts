@@ -89,7 +89,8 @@ describe('HeroContinuar', () => {
   it('mostra a capa decorativa quando o template resolve a URL', () => {
     const body = corpo({ imagemId: 'alb/1', images: TEMPLATE });
 
-    expect(body).toContain('src="https://images.example/alb/1/640x640.jpg"');
+    expect(body).toContain('src="talune-cover://localhost/image%2F640%2Falb%2F1"');
+    expect(body).not.toContain('images.example');
     expect(body).toContain('aria-hidden="true"');
     expect(body).toContain('alt=""');
     expect(body).not.toContain('loading="lazy"');
@@ -99,8 +100,11 @@ describe('HeroContinuar', () => {
     expect(corpo({ imagemId: 'alb/1' })).not.toContain('<img');
     expect(corpo({ images: TEMPLATE })).not.toContain('<img');
     expect(
-      corpo({ imagemId: 'alb/1', images: { url: 'https://images.example/{size}.jpg', sizes: [640] } }),
+      corpo({ imagemId: 'alb/1', images: { url: 'https://images.example/{size}.jpg', sizes: [] } }),
     ).not.toContain('<img');
+    expect(corpo({ imagemId: 'https://atacante.example/x.jpg', images: TEMPLATE })).not.toContain(
+      '<img',
+    );
   });
 
   it('só oferece a ação secundária quando existe callback', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tierConhecido } from '../../lib/tocador/qualidades';
   import { duracaoISO, formatarTempoMs, TRAVESSAO_TEMPO } from '../../lib/tocador/tempo';
   import Trilho from './Trilho.svelte';
 
@@ -7,13 +8,24 @@
     duracaoMs: number;
     fracao: number;
     desabilitado: boolean;
+    tier?: string | null;
     aoPedir: (fracao: number) => void;
     aoConfirmar: (fracao: number) => void;
     aoCancelar: () => void;
   }
 
-  let { exibicaoMs, duracaoMs, fracao, desabilitado, aoPedir, aoConfirmar, aoCancelar }: Propriedades =
-    $props();
+  let {
+    exibicaoMs,
+    duracaoMs,
+    fracao,
+    desabilitado,
+    tier = null,
+    aoPedir,
+    aoConfirmar,
+    aoCancelar,
+  }: Propriedades = $props();
+
+  const camada = $derived(tierConhecido(tier));
 
   const desconhecido = $derived(!(duracaoMs > 0));
   const bloqueado = $derived(desabilitado || desconhecido);
@@ -23,7 +35,7 @@
   const isoTotal = $derived(desconhecido ? null : duracaoISO(duracaoMs));
 </script>
 
-<div class="busca-tempo">
+<div class="busca-tempo" data-tier={camada ?? undefined}>
   <time class="tempo" datetime={isoDecorrido ?? undefined}>{decorrido}</time>
   <Trilho
     fracao={fracao}

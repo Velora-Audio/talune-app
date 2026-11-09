@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke as invokeTauri } from '@tauri-apps/api/core';
 import { emit, listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AuthChallenge,
@@ -11,13 +11,41 @@ import type {
   CatalogHomeParams,
   CatalogResults,
   ClientInfo,
+  CoverAnimated,
+  CoverQuality,
+  CoverQualityId,
   DeviceSummary,
   LibraryResults,
+  PlaybackQuality,
   QueueStatus,
   QueueView,
   TrackRef,
 } from './types';
 import { LINK_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
+import {
+  COMANDO_RASTRO,
+  rastroAtivo,
+  registrarComando,
+  type DetalheRastro,
+  type TipoRastro,
+} from './rastro';
+
+async function invoke<T>(...chamada: Parameters<typeof invokeTauri>): Promise<T> {
+  if (!rastroAtivo()) return invokeTauri<T>(...chamada);
+  const inicio = performance.now();
+  try {
+    const resposta = await invokeTauri<T>(...chamada);
+    registrarComando(chamada[0], performance.now() - inicio, null);
+    return resposta;
+  } catch (erro) {
+    registrarComando(chamada[0], performance.now() - inicio, erro);
+    throw erro;
+  }
+}
+
+export function traceUi(kind: TipoRastro, detail: DetalheRastro): Promise<void> {
+  return invokeTauri<void>(COMANDO_RASTRO, { kind, detail });
+}
 
 export function clientInfo(): Promise<ClientInfo> {
   return invoke<ClientInfo>('client_info');
@@ -58,8 +86,8 @@ export function authLogout(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_logout');
 }
 
-export function catalogSearch(query: string): Promise<CatalogResults> {
-  return invoke<CatalogResults>('catalog_search', { query });
+export function catalogSearch(query: string, types?: string[]): Promise<CatalogResults> {
+  return invoke<CatalogResults>('catalog_search', { query, types: types ?? null });
 }
 
 export function libraryList(): Promise<LibraryResults> {
@@ -83,12 +111,40 @@ export function catalogArtist(id: string, limit?: number): Promise<CatalogDetail
   return invoke<CatalogDetailPage>('catalog_artist', { id, limit: limit ?? null });
 }
 
+export function catalogPlaylist(id: string): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('catalog_playlist', { id });
+}
+
+export function coverQualityGet(): Promise<CoverQuality> {
+  return invoke<CoverQuality>('cover_quality_get');
+}
+
+export function coverQualitySet(quality: CoverQualityId): Promise<CoverQuality> {
+  return invoke<CoverQuality>('cover_quality_set', { quality });
+}
+
+export function coverAnimatedGet(): Promise<CoverAnimated> {
+  return invoke<CoverAnimated>('cover_animated_get');
+}
+
+export function coverAnimatedSet(animated: boolean): Promise<CoverAnimated> {
+  return invoke<CoverAnimated>('cover_animated_set', { animated });
+}
+
 export function queueStatus(): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_status');
 }
 
 export function queuePlay(trackId?: string): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_play', { trackId: trackId ?? null });
+}
+
+export function queuePlayList(trackIds: string[], index: number): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_list', { trackIds, index });
+}
+
+export function queuePlayShuffled(trackIds: string[]): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_shuffled', { trackIds });
 }
 
 export function queuePause(): Promise<QueueStatus> {
@@ -127,6 +183,10 @@ export function playerVolume(volume: number, force: boolean): Promise<QueueStatu
   return invoke<QueueStatus>('player_volume', { volume, force });
 }
 
+export function muteSet(muted: boolean): Promise<QueueStatus> {
+  return invoke<QueueStatus>('mute_set', { muted });
+}
+
 export function queueTrack(trackId: string): Promise<TrackRef> {
   return invoke<TrackRef>('queue_track', { trackId });
 }
@@ -146,7 +206,7 @@ export function repeatSet(mode: string): Promise<QueueStatus> {
   return invoke<QueueStatus>('repeat_set', { mode });
 }
 
-export function qualitySet(quality: string): Promise<QueueStatus> {
+export function qualitySet(quality: PlaybackQuality): Promise<QueueStatus> {
   return invoke<QueueStatus>('quality_set', { quality });
 }
 

@@ -78,3 +78,17 @@ export function nivelPorTecla(nivel: number, tecla: TeclaVolume, travado: boolea
       return nivel;
   }
 }
+
+export function motivoVolumeBloqueado(
+  conhecido: boolean,
+  travado: boolean,
+  motivo?: string | null,
+): string | null {
+  if (!conhecido) return 'Volume ainda não chegou do engine';
+  if (travado) {
+    if (motivo === 'exclusive') return 'Volume travado pelo modo exclusivo';
+    if (motivo === 'forced') return 'Volume fixo em 100% pelo engine';
+    return 'Volume fixo em 100% pelo engine';
+  }
+  return null;
+}

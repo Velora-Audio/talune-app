@@ -8,6 +8,16 @@
     return null;
   }
 
+  export function formatarDuracaoCabecalho(duracaoMs: number | null | undefined): string | null {
+    if (typeof duracaoMs !== 'number' || !Number.isFinite(duracaoMs) || duracaoMs <= 0) {
+      return null;
+    }
+    const minutosTotais = Math.round(duracaoMs / 60000);
+    const horas = Math.floor(minutosTotais / 60);
+    const minutos = minutosTotais % 60;
+    return horas > 0 ? `${horas}h ${minutos}min` : `${minutos}min`;
+  }
+
   export function formatarDuracaoTotal(duracaoMs: number | null | undefined): string | null {
     if (typeof duracaoMs !== 'number' || !Number.isFinite(duracaoMs) || duracaoMs <= 0) {
       return null;
@@ -22,43 +32,18 @@
     }
     return `${minutos} min`;
   }
-
-  export function derivarTier(qualidade: string | null | undefined): 'hi_res' | 'lossless' | 'lossy' | null {
-    if (!qualidade) return null;
-    const q = qualidade.toUpperCase().replace(/_/g, '');
-    if (q.includes('HIRES') || q.includes('MAX') || q.includes('96') || q.includes('192') || q.includes('24-BIT') || q.includes('24BIT')) {
-      return 'hi_res';
-    }
-    if (q.includes('LOSSLESS') || q.includes('FLAC') || q.includes('16')) {
-      return 'lossless';
-    }
-    if (q.includes('LOW') || q.includes('AAC')) {
-      return 'lossy';
-    }
-    return 'lossless';
-  }
-
-  export function formatarRotuloQualidade(qualidade: string | null | undefined): string | null {
-    if (!qualidade) return null;
-    const q = qualidade.trim().toUpperCase().replace(/[\s_]+/g, '');
-    if (
-      q.includes('MAX') ||
-      q.includes('HIRES') ||
-      q.includes('HI-RES') ||
-      q.includes('96') ||
-      q.includes('192') ||
-      q.includes('24BIT')
-    ) {
-      return 'MAX';
-    }
-    return null;
-  }
 </script>
 
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Icone from '../Icone.svelte';
   import Botao from './Botao.svelte';
+  import IconeMaster from '../player/IconeMaster.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
+  import { urlDoClipe } from '../../lib/ipc/capasAnimadas';
+  import { falhaDeCapa } from '../../lib/ipc/capaFalha';
+  import { controlarClipe } from '../../lib/ipc/clipe';
+  import { preferenciasDeCapa } from '../../lib/ipc/preferenciasDeCapa.svelte';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
   interface Propriedades {
@@ -66,11 +51,13 @@
     artista: string;
     artistaId?: string | null;
     imagemId?: string | null;
+    videoCoverId?: string | null;
     images?: CatalogImageTemplate | null;
     releaseDate?: string | null;
     itemCount?: number | null;
     durationMs?: number | null;
-    quality?: string | null;
+    qualityTier?: string | null;
+    explicito?: boolean | null;
     aoReproduzir: () => void;
     aoEmbaralhar?: (() => void) | null;
     aoFavoritar?: (() => void) | null;
@@ -82,11 +69,13 @@
     artista,
     artistaId = null,
     imagemId = null,
+    videoCoverId = null,
     images = null,
     releaseDate = null,
     itemCount = null,
     durationMs = null,
-    quality = null,
+    qualityTier = null,
+    explicito = false,
     aoReproduzir,
     aoEmbaralhar = null,
     aoFavoritar = null,
@@ -94,59 +83,100 @@
   }: Propriedades = $props();
 
   const anoTexto = $derived(formatarAno(releaseDate));
-  const duracaoTexto = $derived(formatarDuracaoTotal(durationMs));
-  const tier = $derived(derivarTier(quality));
-  const rotuloQualidade = $derived(formatarRotuloQualidade(quality));
+  const duracaoTexto = $derived(formatarDuracaoCabecalho(durationMs));
   const capaUrl = $derived(urlDaCapa(images, imagemId, 640));
   const linkArtista = $derived(artistaId ? `#/detail/${artistaId}?tipo=artist` : null);
+
+  let clipeFalhouEm = $state<string | null>(null);
+  let clipeProntoEm = $state<string | null>(null);
+
+  const clipeUrl = $derived(
+    urlDoClipe({
+      videoCoverId,
+      animadas: preferenciasDeCapa.animadas,
+      movimentoLivre: preferenciasDeCapa.movimentoLivre,
+    }),
+  );
+  const clipeAtivo = $derived(clipeUrl !== null && clipeUrl !== clipeFalhouEm);
+
+  onMount(() => {
+    void preferenciasDeCapa.carregar();
+    return preferenciasDeCapa.observarMovimento();
+  });
 </script>
 
 <header class="cabecalho-album" aria-label={`Detalhes do álbum ${titulo}`}>
   <div class="capa-container">
     <div class="capa" data-imagem-id={imagemId ?? undefined}>
       {#if capaUrl}
-        <img class="capa-imagem" src={capaUrl} alt="" />
+        <img class="capa-imagem" src={capaUrl} alt="" {@attach falhaDeCapa(capaUrl)} />
       {:else}
         <Icone nome="musica" />
       {/if}
-      <span class="capa-brilho" aria-hidden="true"></span>
+      {#if clipeAtivo}
+        <video
+          class="capa-clipe"
+          src={clipeUrl}
+          poster={capaUrl ?? undefined}
+          autoplay
+          muted
+          loop
+          playsinline
+          disablepictureinpicture
+          preload="metadata"
+          aria-hidden="true"
+          data-pronto={clipeProntoEm === clipeUrl ? '' : undefined}
+          onplaying={() => (clipeProntoEm = clipeUrl)}
+          onerror={() => (clipeFalhouEm = clipeUrl)}
+          {@attach controlarClipe}
+        ></video>
+      {/if}
+      <button
+        type="button"
+        class="tocar-capa"
+        aria-label={`Reproduzir ${titulo}`}
+        onclick={() => aoReproduzir()}
+      >
+        <Icone nome="tocar" />
+      </button>
     </div>
   </div>
 
   <div class="metadados">
-    <span class="subtipo">Álbum</span>
+    <div class="informacoes">
+      <h1 class="titulo">{titulo}</h1>
 
-    <h1 class="titulo">{titulo}</h1>
+      <div class="linha-artista">
+        {#if linkArtista}
+          <a class="artista-link" href={linkArtista}>{artista}</a>
+        {:else}
+          <span class="artista-nome">{artista}</span>
+        {/if}
+      </div>
 
-    <div class="linha-artista">
-      {#if linkArtista}
-        <a class="artista-link" href={linkArtista}>{artista}</a>
-      {:else}
-        <span class="artista-nome">{artista}</span>
-      {/if}
-    </div>
+      <div class="detalhes">
+        {#if anoTexto}
+          <span>{anoTexto}</span>
+        {/if}
 
-    <div class="detalhes">
-      {#if anoTexto}
-        <span>{anoTexto}</span>
-      {/if}
+        {#if typeof itemCount === 'number' && itemCount > 0}
+          <span class="separador">·</span>
+          <span>{itemCount} {itemCount === 1 ? 'faixa' : 'faixas'}</span>
+        {/if}
 
-      {#if typeof itemCount === 'number' && itemCount > 0}
-        <span class="separador">·</span>
-        <span>{itemCount} {itemCount === 1 ? 'faixa' : 'faixas'}</span>
-      {/if}
+        {#if duracaoTexto}
+          <span class="separador">·</span>
+          <span>{duracaoTexto}</span>
+        {/if}
 
-      {#if duracaoTexto}
-        <span class="separador">·</span>
-        <span>{duracaoTexto}</span>
-      {/if}
+        <IconeMaster tier={qualityTier} />
 
-      {#if rotuloQualidade}
-        <span class="selo-qualidade" data-tier={tier ?? undefined}>
-          <span class="ponto" aria-hidden="true"></span>
-          {rotuloQualidade}
-        </span>
-      {/if}
+        {#if explicito}
+          <span class="selo-explicito" aria-label="Conteúdo explícito" title="Explícito">
+            <Icone nome="explicito" tamanho="pequeno" />
+          </span>
+        {/if}
+      </div>
     </div>
 
     <div class="acoes">
@@ -195,16 +225,53 @@
   .cabecalho-album {
     display: block grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: end;
+    align-items: stretch;
     gap: var(--tl-space-xl);
     min-inline-size: 0;
-    padding-block-end: var(--tl-space-lg);
-    border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
   }
 
   .capa-container {
     inline-size: clamp(calc(var(--tl-space-xxxl) * 4), 20vi, var(--tl-size-rail));
     min-inline-size: 0;
+  }
+
+  .tocar-capa {
+    position: absolute;
+    inset-block-end: var(--tl-space-sm);
+    inset-inline-start: var(--tl-space-sm);
+    z-index: 2;
+    display: block grid;
+    place-items: center;
+    inline-size: calc(var(--tl-size-player-action) + var(--tl-space-xs));
+    block-size: calc(var(--tl-size-player-action) + var(--tl-space-xs));
+    border-radius: var(--tl-radius-pill);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    box-shadow: var(--tl-elevation-2);
+    opacity: 0;
+    pointer-events: none;
+    translate: 0 var(--tl-space-xs);
+  }
+
+  .capa:hover .tocar-capa,
+  .capa:focus-within .tocar-capa {
+    opacity: 1;
+    pointer-events: auto;
+    translate: 0 0;
+  }
+
+  @media (hover: none) {
+    .tocar-capa {
+      opacity: 1;
+      pointer-events: auto;
+      translate: 0 0;
+    }
+  }
+
+  .selo-explicito {
+    display: inline flex;
+    align-items: center;
+    flex: none;
   }
 
   .capa {
@@ -226,28 +293,39 @@
     object-fit: cover;
   }
 
-  .capa-brilho {
+  .capa-clipe {
     position: absolute;
     inset: 0;
+    display: block flow;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: 0;
     pointer-events: none;
-    background:
-      linear-gradient(145deg, color-mix(in oklab, var(--tl-color-text-primary) 12%, transparent), transparent 42%),
-      linear-gradient(0deg, color-mix(in oklab, var(--tl-color-background) 30%, transparent), transparent 50%);
+
+    &[data-pronto] {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .capa-clipe {
+      transition: opacity var(--tl-motion-cover) var(--tl-motion-easing-standard);
+    }
   }
 
   .metadados {
     display: block grid;
+    grid-template-rows: 1fr auto;
     gap: var(--tl-space-xs);
     min-inline-size: 0;
   }
 
-  .subtipo {
-    color: var(--tl-color-accent);
-    font-size: var(--tl-type-badge-size);
-    font-weight: var(--tl-type-badge-weight);
-    letter-spacing: var(--tl-type-badge-tracking);
-    line-height: var(--tl-type-badge-line-height);
-    text-transform: var(--tl-type-badge-transform);
+  .informacoes {
+    align-self: center;
+    display: block grid;
+    gap: var(--tl-space-xs);
+    min-inline-size: 0;
   }
 
   .titulo {
@@ -292,47 +370,10 @@
     color: var(--tl-color-text-muted);
   }
 
-  .selo-qualidade {
-    --selo-cor: var(--tl-color-quality-lossless);
-    display: inline flex;
-    align-items: center;
-    gap: var(--tl-space-xs);
-    padding-block: var(--tl-space-xxs);
-    padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid color-mix(in oklab, var(--selo-cor) 50%, transparent);
-    border-radius: var(--tl-radius-pill);
-    background-color: color-mix(in oklab, var(--selo-cor) 10%, transparent);
-    color: var(--selo-cor);
-    font-size: var(--tl-type-badge-size);
-    font-weight: var(--tl-type-badge-weight);
-    letter-spacing: var(--tl-type-badge-tracking);
-    line-height: var(--tl-type-badge-line-height);
-    text-transform: var(--tl-type-badge-transform);
-    white-space: nowrap;
-
-    &[data-tier='hi_res'] {
-      --selo-cor: var(--tl-color-quality-hi-res);
-    }
-
-    &[data-tier='lossless'] {
-      --selo-cor: var(--tl-color-quality-lossless);
-    }
-
-    &[data-tier='low'] {
-      --selo-cor: var(--tl-color-quality-low);
-    }
-  }
-
-  .ponto {
-    inline-size: calc(var(--tl-space-xs) + var(--tl-space-xxs));
-    block-size: calc(var(--tl-space-xs) + var(--tl-space-xxs));
-    border-radius: var(--tl-radius-pill);
-    background-color: currentColor;
-  }
-
   .acoes {
     display: block flex;
     align-items: center;
+    align-self: end;
     gap: var(--tl-space-md);
     margin-block-start: var(--tl-space-sm);
   }

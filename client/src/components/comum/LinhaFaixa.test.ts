@@ -153,4 +153,105 @@ describe('LinhaFaixa', () => {
     expect(origem).toContain("from '../Icone.svelte'");
     expect(origem).not.toContain('{@html}');
   });
+
+  it('um clique seleciona e dois tocam quando há callback de seleção', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('aoSelecionar');
+    expect(origem).toContain('ondblclick');
+    expect(origem).toContain('data-selecionada');
+
+    const css = origem.slice(origem.indexOf('<style>'));
+    expect(css).toMatch(/data-selecionada\] \{\s*background: var\(--tl-color-overlay-hover\)/);
+
+    const semSelecao = render(LinhaFaixa, {
+      props: { id: 'faixa-1', titulo: 'Fio de Luz', aoTocar: () => {} },
+    }).body;
+    expect(semSelecao).not.toContain('data-selecionada');
+
+    const comSelecao = render(LinhaFaixa, {
+      props: { id: 'faixa-1', titulo: 'Fio de Luz', selecionada: true, aoTocar: () => {} },
+    }).body;
+    expect(comSelecao).toContain('data-selecionada');
+  });
+
+  it('play do hover é preenchido', () => {
+    expect(fonte()).toContain('nome="tocar" tamanho="pequeno" preenchido');
+  });
+});
+
+describe('LinhaFaixa colunas', () => {
+  const base = { id: '1', titulo: 'Faixa', artista: 'Vidro', album: 'Maré', aoTocar: () => undefined };
+
+  it('sem selo de qualidade em nenhuma lista', () => {
+    const { body } = render(LinhaFaixa, { props: base });
+
+    expect(body).not.toContain('data-tier');
+    expect(body).not.toContain('MAX');
+  });
+
+  it('em colunas, artista e álbum viram colunas próprias e o número some', () => {
+    const { body } = render(LinhaFaixa, { props: { ...base, colunas: true, numero: null } });
+
+    expect(body).toContain('coluna-artista');
+    expect(body).toContain('coluna-album');
+    expect(body).toContain('data-colunas');
+    expect(temClasse(body, 'artista')).toBe(false);
+  });
+
+  it('sem colunas, o artista fica sob o título', () => {
+    const { body } = render(LinhaFaixa, { props: base });
+
+    expect(temClasse(body, 'artista')).toBe(true);
+    expect(body).not.toContain('coluna-artista');
+  });
+
+  it('não exibe ícone Master na listagem de faixas (só explícito)', () => {
+    for (const tier of ['hi_res', 'hi_res_192']) {
+      const { body } = render(LinhaFaixa, { props: { ...base, tier, explicito: true } });
+
+      expect(body).not.toContain('aria-label="Master"');
+      expect(body).toContain('aria-label="Conteúdo explícito"');
+    }
+  });
+
+  it('em colunas o artista é link para a página do artista, fora do botão da faixa', () => {
+    const { body } = render(LinhaFaixa, { props: { ...base, colunas: true, artistaId: 'art-9' } });
+
+    expect(body).toContain('href="#/detail/art-9?tipo=artist"');
+    const botao = body.slice(body.indexOf('tocar-info'), body.indexOf('</button>', body.indexOf('tocar-info')));
+    expect(botao).not.toContain('href=');
+  });
+
+  it('sem artistId o artista fica texto', () => {
+    const { body } = render(LinhaFaixa, { props: { ...base, colunas: true } });
+
+    expect(body).not.toContain('artista-link');
+  });
+
+  it('play aparece na primeira célula da faixa, não sobre a capa', () => {
+    const css = fonte();
+
+    expect(css).toContain('.linha-faixa:hover .icone-play');
+    expect(css).toContain('class="gatilho-numero"');
+  });
+});
+
+describe('play sobre a capa', () => {
+  const base = { id: '1', titulo: 'Faixa', aoTocar: () => {} };
+
+  it('com capa o play fica sobre a miniatura e some o gatilho do número', () => {
+    const { body } = render(LinhaFaixa, {
+      props: { ...base, imagemId: 'aa-bb', images: { url: 'https://x/{id}/{size}.jpg', sizes: [80] } },
+    });
+    expect(temClasse(body, 'gatilho-capa')).toBe(true);
+    expect(temClasse(body, 'sobre-capa')).toBe(true);
+    expect(temClasse(body, 'gatilho-numero')).toBe(false);
+  });
+
+  it('sem capa o play continua na posição do número', () => {
+    const { body } = render(LinhaFaixa, { props: { ...base, numero: 3 } });
+    expect(temClasse(body, 'gatilho-numero')).toBe(true);
+    expect(temClasse(body, 'gatilho-capa')).toBe(false);
+  });
 });

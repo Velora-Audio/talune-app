@@ -16,6 +16,7 @@ use talune_audio_sidecar::{
 };
 use talune_engine_dispatch::Dispatcher;
 use talune_playback::resolver::TidalResolver;
+use talune_playback::stream::StreamMode;
 use talune_player::{
     AudioFormat, Fallback as PlayerFallback, Output as PlayerOutput, OutputError as PlayerError,
     OutputFactory as PlayerFactory, OutputMode as PlayerMode, Player,
@@ -275,7 +276,8 @@ pub async fn run() -> anyhow::Result<()> {
     let source: Arc<dyn TokenSource> = Arc::new(auth.clone());
     let client =
         V1Client::new(tokens.access_token, config.country.clone()).with_token_source(source);
-    let resolver = Arc::new(TidalResolver::new(client, false));
+    let resolver =
+        Arc::new(TidalResolver::new(client.clone(), false).with_mode(StreamMode::Streaming));
     let player = Arc::new(
         Player::new(
             Box::new(WasapiPort {
@@ -286,11 +288,12 @@ pub async fn run() -> anyhow::Result<()> {
         )
         .context("iniciar player")?,
     );
-    let dispatcher = Arc::new(
-        Dispatcher::new(player)
+    let dispatcher = Arc::new(crate::media::equip(
+        Dispatcher::new(player.clone())
             .with_login(LoginManager::new(auth.clone()))
-            .with_catalog(Catalog::new(auth)),
-    );
+            .with_catalog(Catalog::new(auth))
+            .with_api(client, ""),
+    ));
     let options = server_options(&dispatcher);
     let sid = current_user_sid().context("descobrir SID do usuário")?;
     let name = pipe_name_for_sid(&sid);
@@ -304,7 +307,7 @@ pub async fn run() -> anyhow::Result<()> {
                 let next = create_pipe(&name, &sid, false).context("criar named pipe")?;
                 let active = std::mem::replace(&mut server, next);
                 sessions.retain(|session| !session.handle.is_closed());
-                sessions.push(spawn_session(active, dispatcher.clone(), options.clone()));
+                sessions.push(spawn_session(active, player.clone(), dispatcher.clone(), options.clone()));
             }
             _ = tokio::signal::ctrl_c() => {
                 break;
@@ -320,12 +323,50 @@ pub async fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
+fn event_params(event: &talune_player::PlayerEvent) -> Option<(String, serde_json::Value)> {
+    event.to_event().ok().map(|wire| (wire.method, wire.params))
+}
+
+fn spawn_bridge(player: &Player, handle: &SessionHandle) {
+    let mut events = player.subscribe();
+    let handle = handle.clone();
+    tokio::spawn(async move {
+        loop {
+            let event = match events.recv().await {
+                Ok(event) => event,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+            };
+            let allowed = matches!(
+                event,
+                talune_player::PlayerEvent::State(_)
+                    | talune_player::PlayerEvent::TrackStarted(_)
+                    | talune_player::PlayerEvent::TrackEnded(_)
+                    | talune_player::PlayerEvent::Position(_)
+                    | talune_player::PlayerEvent::QueueChanged(_)
+                    | talune_player::PlayerEvent::Error(_)
+            );
+            if !allowed {
+                continue;
+            }
+            let Some((method, params)) = event_params(&event) else {
+                continue;
+            };
+            if !handle.emit(method, params) {
+                break;
+            }
+        }
+    });
+}
+
 fn spawn_session(
     pipe: tokio::net::windows::named_pipe::NamedPipeServer,
+    player: Arc<Player>,
     dispatcher: Arc<Dispatcher>,
     options: ServerOptions,
 ) -> ActiveSession {
     let (handle, commands) = channel();
+    spawn_bridge(&player, &handle);
     let source = EngineSnapshot::new(dispatcher.clone());
     let port = DispatchPort::new(dispatcher);
     let task = tokio::spawn(serve(pipe, source, port, commands, options));

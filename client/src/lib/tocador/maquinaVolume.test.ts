@@ -3,6 +3,7 @@ import {
   alternarMudo,
   deveEnviarVolumeAgora,
   dicaVolume,
+  motivoVolumeBloqueado,
   nivelPorRoda,
   nivelPorTecla,
   nivelSobTrava,
@@ -56,5 +57,14 @@ describe('maquinaVolume', () => {
     const trava = dicaVolume(0.6, true);
 
     expect(new Set([mudo, meio, trava]).size).toBe(3);
+  });
+
+  it('motivoVolumeBloqueado explica controle parado e some quando livre', () => {
+    expect(motivoVolumeBloqueado(true, false)).toBeNull();
+    expect(motivoVolumeBloqueado(false, false)).toBe('Volume ainda não chegou do engine');
+    expect(motivoVolumeBloqueado(true, true)).toBe('Volume fixo em 100% pelo engine');
+    expect(motivoVolumeBloqueado(true, true, 'exclusive')).toBe('Volume travado pelo modo exclusivo');
+    expect(motivoVolumeBloqueado(true, true, 'forced')).toBe('Volume fixo em 100% pelo engine');
+    expect(motivoVolumeBloqueado(false, true)).toBe('Volume ainda não chegou do engine');
   });
 });

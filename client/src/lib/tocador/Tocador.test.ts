@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LibraryResults, QueueStatus, QueueView } from '../ipc/types';
+import type { LibraryResults, QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
 
 function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
@@ -10,6 +10,10 @@ function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
     isPlaying: false,
     volume: 0.5,
     volumeForced: false,
+    muted: false,
+    qualityRequested: null,
+    volumeLocked: null,
+    volumeLockReason: null,
     repeat: null,
     qualityLabel: null,
     qualityTier: null,
@@ -41,11 +45,31 @@ function biblioteca(faixas: string[] = ['21', '22', '23']): LibraryResults {
   };
 }
 
+function faixa(parcial: Partial<TrackRef> = {}): TrackRef {
+  return {
+    trackId: '11',
+    title: 'Maré',
+    artist: 'Vidro',
+    album: 'Álbum',
+    imageId: 'ab-cd',
+    images: { url: 'https://images.example/{id}/{size}x{size}.jpg', sizes: [80, 160, 320] },
+    ...parcial,
+  };
+}
+
+async function esvaziar(): Promise<void> {
+  for (let volta = 0; volta < 5; volta += 1) await Promise.resolve();
+}
+
 function bancada(agora = { ms: 1_000 }) {
   const enviados: number[] = [];
   const volumes: number[] = [];
+  const mudos: boolean[] = [];
   const chamadas: string[] = [];
   const filas: Array<{ faixas: string[]; indice: number }> = [];
+  const listas: Array<{ faixas: string[]; indice: number }> = [];
+  const pedidosFaixa: string[] = [];
+  const qualidades: string[] = [];
   const timers: Array<{ em: number; acao: () => void }> = [];
   let ouvinte: ((status: QueueStatus) => void) | null = null;
   const deps: DependenciasTocador = {
@@ -59,6 +83,14 @@ function bancada(agora = { ms: 1_000 }) {
       };
     },
     status: () => Promise.resolve(status()),
+    faixa: (trackId) => {
+      pedidosFaixa.push(trackId);
+      return Promise.resolve(faixa({ trackId, title: `Título ${trackId}` }));
+    },
+    qualidade: (quality) => {
+      qualidades.push(quality);
+      return Promise.resolve(status());
+    },
     fila: () => Promise.resolve(fila()),
     play: () => {
       chamadas.push('play');
@@ -84,9 +116,18 @@ function bancada(agora = { ms: 1_000 }) {
       volumes.push(nivel);
       return Promise.resolve(status({ volume: nivel }));
     },
+    mute: (muted) => {
+      mudos.push(muted);
+      return Promise.resolve(status({ muted }));
+    },
     shuffle: () => {
       chamadas.push('shuffle');
       return Promise.resolve(status());
+    },
+    playShuffled: (trackIds) => {
+      chamadas.push('play-shuffled');
+      filas.push({ faixas: trackIds, indice: 0 });
+      return Promise.resolve(status({ isPlaying: true }));
     },
     unshuffle: () => {
       chamadas.push('unshuffle');
@@ -101,6 +142,10 @@ function bancada(agora = { ms: 1_000 }) {
       filas.push({ faixas: [...trackIds], indice: index });
       return Promise.resolve(status({ trackId: trackIds[index] ?? '' }));
     },
+    tocarLista: (trackIds, index) => {
+      listas.push({ faixas: [...trackIds], indice: index });
+      return Promise.resolve(status({ trackId: trackIds[index] ?? '', isPlaying: true }));
+    },
     assinar: (handler) => {
       ouvinte = handler;
       return Promise.resolve(() => {
@@ -112,8 +157,12 @@ function bancada(agora = { ms: 1_000 }) {
     tocador: new Tocador(deps),
     enviados,
     volumes,
+    mudos,
     chamadas,
     filas,
+    listas,
+    pedidosFaixa,
+    qualidades,
     timers,
     deps,
     emitir: (proximo: QueueStatus) => ouvinte?.(proximo),
@@ -121,13 +170,100 @@ function bancada(agora = { ms: 1_000 }) {
 }
 
 describe('Tocador', () => {
-  it('atualizar mostra o id e não inventa título', async () => {
-    const { tocador } = bancada();
+  it('atualizar pede o metadado da faixa nova uma vez', async () => {
+    const { tocador, pedidosFaixa, emitir } = bancada();
     await tocador.atualizar();
     expect(tocador.faixaId).toBe('11');
-    expect(tocador.foto).toBeNull();
     expect(tocador.volumeConhecido).toBe(true);
     expect(tocador.volume).toBe(0.5);
+    await esvaziar();
+    expect(tocador.foto).toEqual({
+      idFaixa: '11',
+      titulo: 'Título 11',
+      artista: 'Vidro',
+      album: 'Álbum',
+      artistaId: null,
+      albumId: null,
+      artistas: [],
+      capa: 'talune-cover://localhost/image%2F160%2Fab-cd',
+      qualidades: [],
+    });
+    tocador.assinarEventos();
+    await esvaziar();
+    emitir(status({ positionMs: 4_000 }));
+    await esvaziar();
+    expect(pedidosFaixa).toEqual(['11']);
+    expect(tocador.foto?.titulo).toBe('Título 11');
+  });
+
+  it('metadado atrasado de faixa antiga não sobrescreve a atual', async () => {
+    const { tocador, deps } = bancada();
+    const pendentes: Array<(ref: TrackRef) => void> = [];
+    deps.faixa = () => new Promise((resolver) => pendentes.push(resolver));
+    await tocador.atualizar();
+    await tocador.proxima();
+    expect(tocador.faixaId).toBe('12');
+    pendentes[1]?.(faixa({ trackId: '12', title: 'Nova' }));
+    await esvaziar();
+    pendentes[0]?.(faixa({ trackId: '11', title: 'Velha' }));
+    await esvaziar();
+    expect(tocador.foto?.titulo).toBe('Nova');
+  });
+
+  it('sem faixa, a foto some e nada é pedido', async () => {
+    const { tocador, deps, pedidosFaixa } = bancada();
+    deps.status = () => Promise.resolve(status({ trackId: '' }));
+    await tocador.atualizar();
+    await esvaziar();
+    expect(tocador.foto).toBeNull();
+    expect(pedidosFaixa).toEqual([]);
+  });
+
+  it('falha do metadado deixa a foto vazia sem virar erro geral', async () => {
+    const { tocador, deps } = bancada();
+    deps.faixa = () => Promise.reject(new Error('rede'));
+    await tocador.atualizar();
+    await esvaziar();
+    expect(tocador.foto).toBeNull();
+    expect(tocador.erro).toBeNull();
+  });
+
+  it('mudo envia toggle e reflete status', async () => {
+    const { tocador, mudos } = bancada();
+    await tocador.atualizar();
+    expect(tocador.mudo).toBe(false);
+    await tocador.alternarMudo();
+    expect(mudos).toEqual([true]);
+    expect(tocador.mudo).toBe(true);
+    await tocador.alternarMudo();
+    expect(mudos).toEqual([true, false]);
+    expect(tocador.mudo).toBe(false);
+  });
+
+  it('mudo funciona mesmo com volume travado', async () => {
+    const { tocador, deps, mudos } = bancada();
+    deps.status = () => Promise.resolve(status({ volumeForced: true, volumeLocked: true }));
+    await tocador.atualizar();
+    expect(tocador.volumeTravado).toBe(true);
+    await tocador.alternarMudo();
+    expect(mudos).toEqual([true]);
+    expect(tocador.mudo).toBe(true);
+  });
+
+  it('qualidade envia o tier do wire e aplica o status', async () => {
+    const { tocador, qualidades } = bancada();
+    await tocador.atualizar();
+    await tocador.definirQualidade('HI_RES_LOSSLESS');
+    expect(qualidades).toEqual(['HI_RES_LOSSLESS']);
+    expect(tocador.erroQualidade).toBeNull();
+  });
+
+  it('falha de qualidade vira erro próprio', async () => {
+    const { tocador, deps } = bancada();
+    deps.qualidade = () => Promise.reject({ code: 'x', message: 'qualidade recusada', retryable: false });
+    await tocador.definirQualidade('LOW');
+    expect(tocador.erroQualidade).toBe('qualidade recusada');
+    expect(tocador.erro).toBeNull();
   });
 
   it('volume ausente deixa o controle desconhecido', async () => {
@@ -228,16 +364,62 @@ describe('Tocador', () => {
     expect(tocador.embaralhado).toBe(true);
   });
 
-  it('tocar biblioteca embaralhada define a fila e toca', async () => {
-    const { tocador, filas, chamadas } = bancada();
+  it('tocar biblioteca embaralhada manda a ordem original e deixa o core embaralhar', async () => {
+    const { tocador, filas, chamadas, deps } = bancada();
+    deps.fila = () => Promise.resolve(fila({ shuffled: true }));
     await tocador.tocarBibliotecaEmbaralhada();
-    expect(filas).toHaveLength(1);
-    const pedido = filas[0] as { faixas: string[]; indice: number };
-    expect([...pedido.faixas].sort()).toEqual(['21', '22', '23']);
-    expect(pedido.indice).toBe(0);
-    expect(chamadas).toContain('play');
+    expect(filas).toEqual([{ faixas: ['21', '22', '23'], indice: 0 }]);
+    expect(chamadas).toEqual(['play-shuffled']);
+    expect(tocador.embaralhado).toBe(true);
     expect(tocador.ocupadoBiblioteca).toBe(false);
     expect(tocador.erro).toBeNull();
+  });
+
+  it('tocar embaralhado faz uma chamada play com shuffle e não monta fila nem pivô', async () => {
+    const { tocador, filas, chamadas, deps } = bancada();
+    deps.fila = () => Promise.resolve(fila({ shuffled: true }));
+    const ok = await tocador.tocarEmbaralhado(['1', '', '2', '3']);
+    expect(ok).toBe(true);
+    expect(filas).toEqual([{ faixas: ['1', '2', '3'], indice: 0 }]);
+    expect(chamadas).toEqual(['play-shuffled']);
+    expect(tocador.embaralhado).toBe(true);
+  });
+
+  it('tocar lista define a fila no índice e retoma sem trocar a fila por uma faixa', async () => {
+    const { tocador, listas } = bancada();
+    const ok = await tocador.tocarLista(['1', '2', '3'], 1);
+    expect(ok).toBe(true);
+    expect(listas).toEqual([{ faixas: ['1', '2', '3'], indice: 1 }]);
+    expect(tocador.embaralhado).toBe(false);
+  });
+
+  it('lista vazia não chama o engine e falha devolve false com erro', async () => {
+    const { tocador, filas, chamadas, deps } = bancada();
+    expect(await tocador.tocarLista([], 0)).toBe(false);
+    expect(await tocador.tocarEmbaralhado(['', ''])).toBe(false);
+    expect(filas).toEqual([]);
+    expect(chamadas).toEqual([]);
+    deps.playShuffled = () => Promise.reject(new Error('sem fila'));
+    expect(await tocador.tocarEmbaralhado(['1'])).toBe(false);
+    expect(tocador.erro).toBe('sem fila');
+  });
+
+  it('alternar embaralhamento aplica o status do core e lê shuffled da fila', async () => {
+    const { tocador, chamadas, deps } = bancada();
+    await tocador.atualizar();
+    deps.shuffle = () => {
+      chamadas.push('shuffle');
+      return Promise.resolve(status({ trackId: '11', isPlaying: true }));
+    };
+    deps.fila = () => Promise.resolve(fila({ shuffled: true }));
+    await tocador.alternarEmbaralhamento();
+    expect(chamadas).toEqual(['shuffle']);
+    expect(tocador.tocando).toBe(true);
+    expect(tocador.embaralhado).toBe(true);
+    deps.fila = () => Promise.resolve(fila({ shuffled: false }));
+    await tocador.alternarEmbaralhamento();
+    expect(chamadas).toEqual(['shuffle', 'unshuffle']);
+    expect(tocador.embaralhado).toBe(false);
   });
 
   it('biblioteca vazia mostra erro sem chamar a fila', async () => {

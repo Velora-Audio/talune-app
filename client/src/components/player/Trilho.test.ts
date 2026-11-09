@@ -68,9 +68,9 @@ describe('Trilho', () => {
   it('desenha trilho fino, fill e polegar só com token', () => {
     expect(css).toContain('block-size: var(--tl-space-xs)');
     expect(css).toContain('background: var(--tl-color-surface-overlay)');
-    expect(css).toContain('background: var(--tl-color-accent)');
+    expect(css).toContain('background: var(--trilho-cor, var(--tl-color-accent))');
     expect(css).toContain('inline-size: var(--tl-space-md)');
-    expect(css).toContain('box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--tl-color-accent) 18%, transparent)');
+    expect(css).toContain('box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--trilho-cor, var(--tl-color-accent)) 18%, transparent)');
     expect(css).toContain('calc(var(--trilho-fracao) * 100%)');
   });
 
@@ -83,6 +83,30 @@ describe('Trilho', () => {
     expect(css).not.toMatch(/(?<![\w-])\d+(\.\d+)?px/);
     expect(css).not.toMatch(/(?<![\w-])\d+(\.\d+)?rem/);
     expect(css).not.toContain('oklch(');
+  });
+});
+
+describe('orientação do Trilho', () => {
+  it('horizontal é o padrão sem marcar orientação', () => {
+    expect(fonte).toContain("orientacao = 'horizontal'");
+    expect(fonte).toContain("orientacao?: 'horizontal' | 'vertical'");
+  });
+
+  it('vertical expõe orientação e delega ao helper de altura', () => {
+    expect(fonte).toContain("aria-orientation={orientacao === 'vertical' ? 'vertical' : undefined}");
+    expect(fonte).toContain("data-orientacao={orientacao === 'vertical' ? 'vertical' : undefined}");
+    expect(fonte).toContain('fracaoDeClienteY(caixa.height, evento.clientY - caixa.top)');
+    expect(css).toContain(".trilho[data-orientacao='vertical']");
+  });
+
+  it('vertical usa só token para altura, largura, via, preenchimento e polegar', () => {
+    expect(css).toContain('block-size: calc(var(--tl-space-4xl) * 2)');
+    expect(css).toContain('inline-size: var(--tl-space-lg)');
+    expect(css).toContain('inline-size: var(--tl-space-xs);');
+    expect(css).toContain('block-size: 100%;');
+    expect(css).toContain('block-size: calc(var(--trilho-fracao) * 100%);');
+    expect(css).toContain('inset-block-start: calc((1 - var(--trilho-fracao)) * 100%);');
+    expect(css).toContain('inset-inline-start: 50%;');
   });
 });
 

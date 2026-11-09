@@ -21,7 +21,7 @@ function regra(seletor: string): string {
 }
 
 async function emJanela(sistema: string): Promise<void> {
-  vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: sistema, material: null });
+  vi.mocked(clientInfo).mockResolvedValueOnce({ version: '0.0.0', plataforma: sistema, material: null, trace: false });
   await plataforma.carregar();
 }
 
@@ -229,10 +229,13 @@ describe('app', () => {
   });
 
   it('a barra compacta reserva o mesmo espaço, pois agora também sobrepõe', () => {
-    const principal = regra(".casca[data-variante='compacta'] main");
+    const conteudo = regra(".casca[data-variante='compacta'] .conteudo");
 
-    expect(principal).toContain(
-      'padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl))',
+    expect(conteudo).toContain(
+      'margin-block-end: var(--reprodutor-altura, var(--tl-size-player-bar))',
+    );
+    expect(regra(".casca[data-variante='compacta'] main")).toContain(
+      'padding-block-end: var(--tl-space-xl)',
     );
   });
 

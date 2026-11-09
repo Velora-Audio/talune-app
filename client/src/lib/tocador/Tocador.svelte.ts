@@ -1,5 +1,6 @@
 import { createContext } from 'svelte';
-import type { LibraryResults, QueueStatus, QueueView } from '../ipc/types';
+import { urlDaCapa } from '../ipc/capas';
+import type { LibraryResults, PlaybackQuality, QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import {
   acomodarSeek,
   alvoSeekMs,
@@ -14,21 +15,29 @@ import {
   type ArmazemSeek,
 } from './maquinaSeek';
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
-import { embaralharOrdem } from './embaralhar';
 import { interpolarPonteiro } from './ponteiro';
 import { proximoModoRepeticao } from './repeticao';
 
 export interface FotoFaixa {
   idFaixa: string;
-  titulo: string;
-  artista: string;
+  titulo: string | null;
+  artista: string | null;
   album: string | null;
+  artistaId?: string | null;
+  albumId?: string | null;
+  artistas?: { id: string; name: string }[];
+  capa: string | null;
+  qualidades?: string[];
 }
+
+const TAMANHO_CAPA_TOCADOR = 160;
 
 export interface DependenciasTocador {
   agoraMs: () => number;
   agendar: (atrasoMs: number, acao: () => void) => () => void;
   status: () => Promise<QueueStatus>;
+  faixa: (trackId: string) => Promise<TrackRef>;
+  qualidade: (quality: PlaybackQuality) => Promise<QueueStatus>;
   fila: () => Promise<QueueView>;
   play: (trackId?: string) => Promise<QueueStatus>;
   pause: () => Promise<QueueStatus>;
@@ -36,11 +45,14 @@ export interface DependenciasTocador {
   previous: () => Promise<QueueStatus>;
   seek: (seconds: number) => Promise<QueueStatus>;
   volume: (nivel: number, force: boolean) => Promise<QueueStatus>;
+  mute: (muted: boolean) => Promise<QueueStatus>;
   shuffle: () => Promise<QueueStatus>;
+  playShuffled: (trackIds: string[]) => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
   repeat: (mode: string) => Promise<QueueStatus>;
   biblioteca: () => Promise<LibraryResults>;
   definirFila: (trackIds: string[], index: number) => Promise<QueueStatus>;
+  tocarLista: (trackIds: string[], index: number) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
 }
 
@@ -54,17 +66,22 @@ export class Tocador {
   duracaoMs = $state(0);
   volume = $state(1);
   volumeTravado = $state(false);
+  volumeLockReason = $state<string | null>(null);
   volumeConhecido = $state(false);
+  qualidadePedida = $state<string | null>(null);
   embaralhado = $state(false);
   repeat = $state<string | null>(null);
+  modosRepeticao = $state<string[]>(['Off', 'All', 'One']);
   erro = $state<string | null>(null);
   erroVolume = $state<string | null>(null);
+  erroQualidade = $state<string | null>(null);
   origem = $state<string | null>(null);
   qualidadeRotulo = $state<string | null>(null);
   qualidadeTier = $state<string | null>(null);
   ocupadoBiblioteca = $state(false);
   buffering = $state(false);
   relogioMs = $state(0);
+  mudo = $state(false);
 
   readonly armazemSeek: ArmazemSeek = criarArmazemSeek();
 
@@ -77,6 +94,7 @@ export class Tocador {
   #volumePendente: number | null = null;
   #cancelarVolume: (() => void) | null = null;
   #cancelarSeek: (() => void) | null = null;
+  #ocupadoReproducao = false;
 
   constructor(private readonly deps: DependenciasTocador) {
     this.relogioMs = deps.agoraMs();
@@ -104,11 +122,14 @@ export class Tocador {
   }
 
   async alternarReproducao(): Promise<void> {
-    if (this.faixaId === '') return;
+    if (this.#ocupadoReproducao) return;
+    this.#ocupadoReproducao = true;
     try {
       this.aplicar(this.tocando ? await this.deps.pause() : await this.deps.play());
     } catch (erro) {
       this.erro = mensagem(erro);
+    } finally {
+      this.#ocupadoReproducao = false;
     }
   }
 
@@ -169,19 +190,37 @@ export class Tocador {
     this.agendarVolume();
   }
 
+  async alternarMudo(): Promise<void> {
+    try {
+      this.aplicar(await this.deps.mute(!this.mudo));
+    } catch (erro) {
+      this.erroVolume = mensagem(erro);
+    }
+  }
+
+  async definirQualidade(qualidade: PlaybackQuality): Promise<boolean> {
+    this.erroQualidade = null;
+    try {
+      this.aplicar(await this.deps.qualidade(qualidade));
+      return true;
+    } catch (erro) {
+      this.erroQualidade = mensagem(erro);
+      return false;
+    }
+  }
+
   async tocarBibliotecaEmbaralhada(): Promise<void> {
     if (this.ocupadoBiblioteca) return;
     this.ocupadoBiblioteca = true;
     this.erro = null;
     try {
       const biblioteca = await this.deps.biblioteca();
-      const faixas = biblioteca.tracks.map((faixa) => faixa.trackId).filter((id) => id !== '');
-      if (faixas.length === 0) {
+      const faixas = biblioteca.tracks.map((faixa) => faixa.trackId);
+      if (faixasValidas(faixas).length === 0) {
         this.erro = 'A biblioteca está vazia.';
         return;
       }
-      this.aplicar(await this.deps.definirFila(embaralharOrdem(faixas), 0));
-      this.aplicar(await this.deps.play());
+      await this.tocarEmbaralhado(faixas);
     } catch (erro) {
       this.erro = mensagem(erro);
     } finally {
@@ -189,13 +228,37 @@ export class Tocador {
     }
   }
 
+  async tocarLista(trackIds: readonly string[], indice: number): Promise<boolean> {
+    const faixas = faixasValidas(trackIds);
+    if (faixas.length === 0) return false;
+    try {
+      this.aplicar(await this.deps.tocarLista(faixas, Math.max(0, indice)));
+      await this.lerFila();
+      return true;
+    } catch (erro) {
+      this.erro = mensagem(erro);
+      return false;
+    }
+  }
+
+  async tocarEmbaralhado(trackIds: readonly string[]): Promise<boolean> {
+    const faixas = faixasValidas(trackIds);
+    if (faixas.length === 0) return false;
+    try {
+      this.aplicar(await this.deps.playShuffled(faixas));
+      await this.lerFila();
+      return true;
+    } catch (erro) {
+      this.erro = mensagem(erro);
+      return false;
+    }
+  }
+
   async alternarEmbaralhamento(): Promise<void> {
     if (this.faixaId === '') return;
     try {
-      if (this.embaralhado) await this.deps.unshuffle();
-      else await this.deps.shuffle();
-      const fila = await this.deps.fila();
-      this.embaralhado = fila.shuffled === true;
+      this.aplicar(this.embaralhado ? await this.deps.unshuffle() : await this.deps.shuffle());
+      await this.lerFila();
     } catch (erro) {
       this.erro = mensagem(erro);
     }
@@ -204,7 +267,7 @@ export class Tocador {
   async alternarRepeticao(): Promise<void> {
     if (this.faixaId === '') return;
     try {
-      this.aplicar(await this.deps.repeat(proximoModoRepeticao(this.repeat)));
+      this.aplicar(await this.deps.repeat(proximoModoRepeticao(this.repeat, this.modosRepeticao)));
     } catch (erro) {
       this.erro = mensagem(erro);
     }
@@ -227,6 +290,11 @@ export class Tocador {
     };
   }
 
+  private async lerFila(): Promise<void> {
+    const fila = await this.deps.fila();
+    this.embaralhado = fila.shuffled === true;
+  }
+
   private exibicao(agoraMs: number): number {
     if (alvoSeekMs(this.armazemSeek, agoraMs) !== null) {
       return selecionarExibicaoMs(this.armazemSeek, this.posicaoMs, this.duracaoMs, agoraMs);
@@ -247,7 +315,7 @@ export class Tocador {
     if (faixaNova || status.trackId === '') limparSeek(this.armazemSeek);
     else acomodarSeek(this.armazemSeek, status.positionMs);
     this.faixaId = status.trackId;
-    this.foto = null;
+    if (faixaNova) this.trocarFoto(status.trackId);
     this.posicaoMs = status.positionMs;
     this.duracaoMs = status.durationMs;
     this.tocando = status.isPlaying;
@@ -259,13 +327,49 @@ export class Tocador {
     this.origem = status.sourceTitle;
     this.qualidadeRotulo = status.qualityLabel;
     this.qualidadeTier = status.qualityTier;
+    if (status.muted !== undefined && status.muted !== null) {
+      this.mudo = status.muted;
+    } else if (status.volume !== null) {
+      this.mudo = status.volume === 0;
+    }
+    if (status.qualityRequested !== undefined && status.qualityRequested !== null) {
+      this.qualidadePedida = status.qualityRequested;
+    }
     if (this.#volumePendente === null) {
       if (status.volume !== null) {
         this.volume = status.volume;
         this.volumeConhecido = true;
       }
-      this.volumeTravado = status.volumeForced === true;
+      if (status.volumeLocked !== undefined && status.volumeLocked !== null) {
+        this.volumeTravado = status.volumeLocked;
+        this.volumeLockReason = status.volumeLockReason ?? null;
+      } else {
+        this.volumeTravado = status.volumeForced === true;
+        this.volumeLockReason = null;
+      }
     }
+  }
+
+  private trocarFoto(trackId: string): void {
+    this.foto = null;
+    if (trackId === '') return;
+    this.deps.faixa(trackId).then(
+      (ref) => {
+        if (this.faixaId !== trackId) return;
+        this.foto = {
+          idFaixa: trackId,
+          titulo: ref.title,
+          artista: ref.artist,
+          album: ref.album,
+          artistaId: ref.artistId ?? null,
+          albumId: ref.albumId ?? null,
+          artistas: ref.artists ?? [],
+          capa: urlDaCapa(ref.images, ref.imageId, TAMANHO_CAPA_TOCADOR),
+          qualidades: ref.qualities ?? [],
+        };
+      },
+      () => undefined,
+    );
   }
 
   private agendarSeek(): void {
@@ -312,6 +416,10 @@ export class Tocador {
       this.erroVolume = mensagem(erro);
     }
   }
+}
+
+function faixasValidas(trackIds: readonly string[]): string[] {
+  return trackIds.filter((id) => id !== '');
 }
 
 function mensagem(erro: unknown): string {

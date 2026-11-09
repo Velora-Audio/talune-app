@@ -16,10 +16,11 @@
     "lint:css": "stylelint \"src/styles/*.css\" && node scripts/lint-svelte-css.mjs",
     "sync:tokens": "node scripts/sync-tokens.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
-    "tauri": "cross-env CARGO_TARGET_DIR=C:/tleng/tauri-dev tauri"
+    "tauri": "cross-env CARGO_TARGET_DIR=C:/tleng/tauri-dev tauri",
+    "dev:trace": "cross-env TALUNE_TRACE=1 npm run tauri dev"
   },
   "dependencies": {
-    "@lucide/svelte": "1.69.0",
+    "@boxicons/core": "^1.0.6",
     "@tauri-apps/api": "2.12.4",
     "svelte": "5.57.3",
     "svelte-spa-router": "5.1.1"

@@ -4143,6 +4143,7 @@ dependencies = [
 name = "talune-client"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "objc2-app-kit",
  "serde",
  "serde_json",
@@ -4229,7 +4230,7 @@ dependencies = [
 
 [[package]]
 name = "talune-protocol"
-version = "0.13.0"
+version = "0.16.0"
 dependencies = [
  "serde",
  "serde_json",

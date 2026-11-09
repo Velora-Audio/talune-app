@@ -1,25 +1,32 @@
+import { convertFileSrc } from '@tauri-apps/api/core';
 import type { CatalogImageTemplate } from './types';
 
-const MARCADOR_ID = '{id}';
-const MARCADOR_TAMANHO = '{size}';
+export const ESQUEMA_DE_CAPAS = 'talune-cover';
+
+function urlLocal(caminho: string): string {
+  try {
+    return convertFileSrc(caminho, ESQUEMA_DE_CAPAS);
+  } catch {
+    return `${ESQUEMA_DE_CAPAS}://localhost/${encodeURIComponent(caminho)}`;
+  }
+}
+
+function idLimpo(id: string | null | undefined): string | null {
+  const limpo = id?.trim() ?? '';
+  if (limpo.length === 0 || limpo.includes('://')) {
+    return null;
+  }
+  return limpo;
+}
 
 export function urlDaCapa(
   template: CatalogImageTemplate | null,
   imagemId: string | null,
   tamanho: number,
 ): string | null {
-  if (!template || !template.url.includes(MARCADOR_ID)) {
+  const id = idLimpo(imagemId);
+  if (!template || id === null) {
     return null;
-  }
-
-  const id = imagemId?.trim() ?? '';
-  if (id.length === 0 || id.includes('://')) {
-    return null;
-  }
-
-  const comId = template.url.split(MARCADOR_ID).join(id);
-  if (!template.url.includes(MARCADOR_TAMANHO)) {
-    return comId;
   }
 
   const tamanhos = [...template.sizes].sort((a, b) => a - b);
@@ -28,5 +35,10 @@ export function urlDaCapa(
     return null;
   }
 
-  return comId.split(MARCADOR_TAMANHO).join(String(escolhido));
+  return urlLocal(`image/${escolhido}/${id}`);
+}
+
+export function urlDoVideoDaCapa(videoCoverId: string | null | undefined): string | null {
+  const id = idLimpo(videoCoverId);
+  return id === null ? null : urlLocal(`video/${id}`);
 }
