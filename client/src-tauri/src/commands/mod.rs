@@ -1,9 +1,9 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use talune_protocol::{cover_settings, methods};
+use talune_protocol::{cover_settings, methods, payloads};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -193,6 +193,28 @@ pub struct CatalogDetailPage {
     pub images: Option<CatalogImageTemplate>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueSourceDto {
+    pub kind: String,
+    pub title: String,
+    #[serde(default)]
+    pub item_type: Option<String>,
+    #[serde(default)]
+    pub item_id: Option<String>,
+}
+
+impl QueueSourceDto {
+    fn para_wire(&self) -> payloads::QueueSource {
+        payloads::QueueSource {
+            kind: self.kind.clone(),
+            title: self.title.clone(),
+            item_type: self.item_type.clone(),
+            item_id: self.item_id.clone(),
+        }
+    }
+}
+
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueStatus {
@@ -209,7 +231,7 @@ pub struct QueueStatus {
     pub repeat: Option<String>,
     pub quality_label: Option<String>,
     pub quality_tier: Option<String>,
-    pub source_title: Option<String>,
+    pub source: Option<QueueSourceDto>,
     pub error: Option<String>,
     pub buffering: Option<bool>,
 }
@@ -242,7 +264,7 @@ pub struct QueueView {
     pub track_ids: Vec<String>,
     pub index: usize,
     pub shuffled: Option<bool>,
-    pub source_title: Option<String>,
+    pub source: Option<QueueSourceDto>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -265,6 +287,7 @@ pub struct FakePlayer {
     quality_label: Option<String>,
     quality_tier: Option<String>,
     repeat: Option<String>,
+    source: Option<QueueSourceDto>,
 }
 
 impl Default for FakePlayer {
@@ -281,6 +304,7 @@ impl Default for FakePlayer {
             quality_label: None,
             quality_tier: None,
             repeat: None,
+            source: None,
         }
     }
 }
@@ -377,7 +401,7 @@ fn fake_status(
         repeat: player.repeat.clone(),
         quality_label: player.quality_label.clone(),
         quality_tier: player.quality_tier.clone(),
-        source_title: None,
+        source: player.source.clone(),
         error: None,
         buffering: None,
     }
@@ -504,7 +528,7 @@ fn fake_view(player: &FakePlayer) -> QueueView {
             .collect(),
         index: player.index,
         shuffled: Some(player.shuffled),
-        source_title: None,
+        source: player.source.clone(),
     }
 }
 
@@ -998,6 +1022,7 @@ pub async fn queue_play(
     app: AppHandle,
     state: State<'_, Mutex<FakePlayer>>,
     track_id: Option<String>,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
@@ -1006,6 +1031,9 @@ pub async fn queue_play(
                 if let Some(pos) = fake_catalog().iter().position(|t| t.track_id == raw) {
                     player.index = pos;
                 }
+            }
+            if source.is_some() {
+                player.source = source.clone();
             }
             player.is_playing = true;
             player.sem_faixa = false;
@@ -1017,7 +1045,8 @@ pub async fn queue_play(
     match track_id {
         Some(raw) => {
             let id = parse_track_id(&raw)?;
-            engine::request("play", json!({"tracks": [id]})).await?;
+            let source = source.as_ref().map(QueueSourceDto::para_wire);
+            engine::request("play", json!({"tracks": [id], "source": source})).await?;
         }
         None => {
             engine::request("resume", json!({})).await?;
@@ -1032,11 +1061,15 @@ pub async fn queue_play_list(
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
     index: usize,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.index = index.min(fake_catalog().len().saturating_sub(1));
+            if source.is_some() {
+                player.source = source.clone();
+            }
             player.is_playing = true;
             player.sem_faixa = false;
             status_for(&player)?
@@ -1047,7 +1080,12 @@ pub async fn queue_play_list(
     let ids: Result<Vec<i64>, EngineError> =
         track_ids.iter().map(|id| parse_track_id(id)).collect();
     let ids = ids?;
-    engine::request("play", json!({"tracks": ids, "index": index})).await?;
+    let source = source.as_ref().map(QueueSourceDto::para_wire);
+    engine::request(
+        "play",
+        json!({"tracks": ids, "index": index, "source": source}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 
@@ -1056,12 +1094,16 @@ pub async fn queue_play_shuffled(
     app: AppHandle,
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.index = 0;
             player.shuffled = true;
+            if source.is_some() {
+                player.source = source.clone();
+            }
             player.is_playing = true;
             player.sem_faixa = false;
             status_for(&player)?
@@ -1072,7 +1114,12 @@ pub async fn queue_play_shuffled(
     let ids: Result<Vec<i64>, EngineError> =
         track_ids.iter().map(|id| parse_track_id(id)).collect();
     let ids = ids?;
-    engine::request("play", json!({"tracks": ids, "shuffle": true})).await?;
+    let source = source.as_ref().map(QueueSourceDto::para_wire);
+    engine::request(
+        "play",
+        json!({"tracks": ids, "shuffle": true, "source": source}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 
@@ -1398,12 +1445,16 @@ pub async fn queue_set(
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
     index: usize,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.index = index;
             player.sem_faixa = track_ids.is_empty();
+            if source.is_some() {
+                player.source = source.clone();
+            }
             status_for(&player)?
         };
         emit_status(&app, &status)?;
@@ -1413,7 +1464,12 @@ pub async fn queue_set(
     for raw in &track_ids {
         tracks.push(parse_track_id(raw)?);
     }
-    engine::request("queue.set", json!({"tracks": tracks, "index": index})).await?;
+    let source = source.as_ref().map(QueueSourceDto::para_wire);
+    engine::request(
+        "queue.set",
+        json!({"tracks": tracks, "index": index, "source": source}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 

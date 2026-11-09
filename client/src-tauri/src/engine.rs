@@ -19,8 +19,8 @@ use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CoverAnimated, CoverQuality, DeviceSummary, LibraryResults, QueueStatus, QueueView,
-    TrackArtistDto, TrackRef, TrackSummary,
+    CoverAnimated, CoverQuality, DeviceSummary, LibraryResults, QueueSourceDto, QueueStatus,
+    QueueView, TrackArtistDto, TrackRef, TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -252,11 +252,7 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
         repeat: text_field(status, "repeat"),
         quality_label: text_field(status, "quality_label"),
         quality_tier: text_field(status, "quality_tier"),
-        source_title: status
-            .get("source")
-            .and_then(|source| source.get("title"))
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        source: source_field(status, "source"),
         error: text_field(status, "error"),
         buffering: status.get("buffering").and_then(Value::as_bool),
     })
@@ -281,12 +277,7 @@ pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
         .and_then(Value::as_str)
         .map(str::to_owned)
         .or_else(|| base.repeat.clone());
-    let source_title = params
-        .get("source")
-        .and_then(|source| source.get("title"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .or_else(|| base.source_title.clone());
+    let source = source_field(params, "source").or_else(|| base.source.clone());
     let buffering = params
         .get("buffering")
         .and_then(Value::as_bool)
@@ -307,7 +298,7 @@ pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
         repeat,
         quality_label: base.quality_label.clone(),
         quality_tier: base.quality_tier.clone(),
-        source_title,
+        source,
         error: base.error.clone(),
         buffering,
     }
@@ -334,7 +325,7 @@ pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
         repeat: base.repeat.clone(),
         quality_label: base.quality_label.clone(),
         quality_tier: base.quality_tier.clone(),
-        source_title: base.source_title.clone(),
+        source: base.source.clone(),
         error: base.error.clone(),
         buffering: base.buffering,
     }
@@ -372,7 +363,7 @@ pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
             .and_then(Value::as_str)
             .map(str::to_owned)
             .or_else(|| base.quality_tier.clone()),
-        source_title: base.source_title.clone(),
+        source: base.source.clone(),
         error: None,
         buffering: params.get("buffering").and_then(Value::as_bool),
     }
@@ -468,11 +459,7 @@ pub fn queue_view_of(snapshot: &Value) -> QueueView {
         track_ids,
         index,
         shuffled: snapshot.get("shuffled").and_then(Value::as_bool),
-        source_title: snapshot
-            .get("source")
-            .and_then(|source| source.get("title"))
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        source: source_field(snapshot, "source"),
     }
 }
 
@@ -501,6 +488,16 @@ pub fn devices_of(listed: &Value) -> Vec<DeviceSummary> {
 
 fn text_field(value: &Value, key: &str) -> Option<String> {
     value.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+fn source_field(value: &Value, key: &str) -> Option<QueueSourceDto> {
+    let source = value.get(key)?;
+    Some(QueueSourceDto {
+        kind: text_field(source, "kind")?,
+        title: text_field(source, "title")?,
+        item_type: text_field(source, "item_type"),
+        item_id: text_field(source, "item_id"),
+    })
 }
 
 pub fn catalog_of(results: &Value) -> CatalogResults {
@@ -2183,6 +2180,20 @@ mod tests {
     }
 
     #[test]
+    fn source_without_kind_or_title_is_dropped() {
+        let status = queue_status_of(&json!({
+            "status": "Paused",
+            "track_id": 7,
+            "position_ms": 10,
+            "duration_ms": 20,
+            "source": {"title": "Só título"}
+        }))
+        .expect("status");
+
+        assert_eq!(status.source, None);
+    }
+
+    #[test]
     fn status_keeps_ready_fields_and_drops_bit_perfect() {
         let status = queue_status_of(&json!({
             "status": "Paused",
@@ -2205,7 +2216,11 @@ mod tests {
         assert_eq!(status.repeat.as_deref(), Some("Off"));
         assert_eq!(status.quality_label.as_deref(), Some("Lossless"));
         assert_eq!(status.quality_tier.as_deref(), Some("hi_res"));
-        assert_eq!(status.source_title.as_deref(), Some("Álbum"));
+        let source = status.source.as_ref().expect("source");
+        assert_eq!(source.kind, "album");
+        assert_eq!(source.title, "Álbum");
+        assert_eq!(source.item_type, None);
+        assert_eq!(source.item_id, None);
         assert_eq!(status.buffering, Some(false));
         let encoded = serde_json::to_value(&status).expect("json");
         assert!(encoded.get("bitPerfect").is_none());
@@ -2343,12 +2358,16 @@ mod tests {
             "index": 1,
             "shuffled": true,
             "seed": 4,
-            "source": {"kind": "playlist", "title": "Fila"}
+            "source": {"kind": "playlist", "title": "Fila", "item_type": "playlist", "item_id": "pl-9"}
         }));
         assert_eq!(view.track_ids, ["11", "12"]);
         assert_eq!(view.index, 1);
         assert_eq!(view.shuffled, Some(true));
-        assert_eq!(view.source_title.as_deref(), Some("Fila"));
+        let source = view.source.as_ref().expect("source");
+        assert_eq!(source.kind, "playlist");
+        assert_eq!(source.title, "Fila");
+        assert_eq!(source.item_type.as_deref(), Some("playlist"));
+        assert_eq!(source.item_id.as_deref(), Some("pl-9"));
         let encoded = serde_json::to_value(&view).expect("json");
         assert!(encoded.get("seed").is_none());
     }
@@ -2811,7 +2830,9 @@ mod tests {
         assert_eq!(next.track_id, "7");
         assert_eq!(next.buffering, Some(true));
         assert_eq!(next.repeat.as_deref(), Some("All"));
-        assert_eq!(next.source_title.as_deref(), Some("Maré"));
+        let source = next.source.as_ref().expect("source");
+        assert_eq!(source.kind, "album");
+        assert_eq!(source.title, "Maré");
         assert_eq!(next.volume, Some(0.8));
         assert_eq!(next.muted, Some(true));
         assert_eq!(next.quality_requested.as_deref(), Some("LOSSLESS"));
