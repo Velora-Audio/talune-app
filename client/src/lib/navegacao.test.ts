@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { secoesVisiveis } from './navegacao';
+import { COLECAO_PADRAO, dividirColecao, secoesVisiveis } from './navegacao';
 
 describe('secoesVisiveis', () => {
   it('mostra principal e colecao quando logada', () => {
@@ -15,15 +15,58 @@ describe('secoesVisiveis', () => {
     expect(colecao.map((item) => item.rotulo)).toEqual([
       'Mixes e rádios',
       'Playlists',
+      'Álbuns',
       'Faixas',
       'Vídeos',
       'Artistas',
-      'Álbuns',
       'Compras',
       'Salvar para depois',
       'Baixados',
     ]);
     expect(colecao.find((item) => item.rotulo === 'Álbuns')?.rota).toBe('/library/albuns');
+  });
+
+  it('a colecao padrao mostra as quatro primeiras areas na ordem do dono', () => {
+    expect(COLECAO_PADRAO).toEqual(['mixes', 'playlists', 'albuns', 'faixas']);
+
+    const { visiveis } = dividirColecao(secoesVisiveis(true).colecao);
+
+    expect(visiveis.map((item) => item.rotulo)).toEqual([
+      'Mixes e rádios',
+      'Playlists',
+      'Álbuns',
+      'Faixas',
+    ]);
+  });
+
+  it('as areas restantes ficam no grupo oculto', () => {
+    const { ocultos } = dividirColecao(secoesVisiveis(true).colecao);
+
+    expect(ocultos.map((item) => item.rotulo)).toEqual([
+      'Vídeos',
+      'Artistas',
+      'Compras',
+      'Salvar para depois',
+      'Baixados',
+    ]);
+  });
+
+  it('cada area leva o icone pedido pelo dono', () => {
+    const icones = Object.fromEntries(
+      secoesVisiveis(true).colecao.map((item) => [item.id, item.icone]),
+    );
+
+    expect(icones).toEqual({
+      mixes: 'radio',
+      playlists: 'lista-musica',
+      albuns: 'album',
+      faixas: 'musica',
+      videos: 'video',
+      artistas: 'artista',
+      compras: 'compras',
+      salvar: 'salvar',
+      baixados: 'baixados',
+    });
   });
 
   it('nao existe item Biblioteca: o rotulo e do dominio', () => {

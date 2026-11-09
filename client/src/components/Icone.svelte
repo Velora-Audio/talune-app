@@ -45,6 +45,14 @@
 
   const glifos: Record<Exclude<NomeGlifo, 'explicito' | 'repetir-1' | 'master'>, string> = {
     musica: 'bx-music',
+    radio: 'bx-radio',
+    'lista-musica': 'bx-list-music',
+    album: 'bx-album-covers',
+    video: 'bx-movie-play',
+    artista: 'bx-microphone-alt-2',
+    compras: 'bx-shopping-bag-alt',
+    salvar: 'bx-bookmark-alt',
+    baixados: 'bx-arrow-to-bottom',
     explorar: 'bx-globe',
     feed: 'bx-bell',
     biblioteca: 'bx-music-library',

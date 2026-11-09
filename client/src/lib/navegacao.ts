@@ -1,4 +1,18 @@
-export type NomeIcone = 'musica' | 'explorar' | 'feed' | 'biblioteca' | 'ajustes' | 'entrar';
+export type NomeIcone =
+  | 'musica'
+  | 'explorar'
+  | 'feed'
+  | 'biblioteca'
+  | 'ajustes'
+  | 'entrar'
+  | 'radio'
+  | 'lista-musica'
+  | 'album'
+  | 'video'
+  | 'artista'
+  | 'compras'
+  | 'salvar'
+  | 'baixados';
 
 export interface Destino {
   rota: string;
@@ -14,10 +28,10 @@ export interface ItemColecao extends Destino {
 export type IdColecao =
   | 'mixes'
   | 'playlists'
+  | 'albuns'
   | 'faixas'
   | 'videos'
   | 'artistas'
-  | 'albuns'
   | 'compras'
   | 'salvar'
   | 'baixados';
@@ -32,7 +46,7 @@ export interface ContagensColecao {
 
 export interface Secoes {
   principal: Destino[];
-  colecao: Destino[];
+  colecao: ItemColecao[];
   rodape: Destino[];
 }
 
@@ -43,16 +57,28 @@ const PRINCIPAL: Destino[] = [
 ];
 
 export const COLECAO: readonly ItemColecao[] = [
-  { id: 'mixes', rota: '/library/mixes', rotulo: 'Mixes e rádios', icone: 'biblioteca' },
-  { id: 'playlists', rota: '/library/playlists', rotulo: 'Playlists', icone: 'biblioteca' },
-  { id: 'faixas', rota: '/library/faixas', rotulo: 'Faixas', icone: 'biblioteca' },
-  { id: 'videos', rota: '/library/videos', rotulo: 'Vídeos', icone: 'biblioteca' },
-  { id: 'artistas', rota: '/library/artistas', rotulo: 'Artistas', icone: 'biblioteca' },
-  { id: 'albuns', rota: '/library/albuns', rotulo: 'Álbuns', icone: 'biblioteca' },
-  { id: 'compras', rota: '/library/compras', rotulo: 'Compras', icone: 'biblioteca' },
-  { id: 'salvar', rota: '/library/salvar', rotulo: 'Salvar para depois', icone: 'biblioteca' },
-  { id: 'baixados', rota: '/library/baixados', rotulo: 'Baixados', icone: 'biblioteca' },
+  { id: 'mixes', rota: '/library/mixes', rotulo: 'Mixes e rádios', icone: 'radio' },
+  { id: 'playlists', rota: '/library/playlists', rotulo: 'Playlists', icone: 'lista-musica' },
+  { id: 'albuns', rota: '/library/albuns', rotulo: 'Álbuns', icone: 'album' },
+  { id: 'faixas', rota: '/library/faixas', rotulo: 'Faixas', icone: 'musica' },
+  { id: 'videos', rota: '/library/videos', rotulo: 'Vídeos', icone: 'video' },
+  { id: 'artistas', rota: '/library/artistas', rotulo: 'Artistas', icone: 'artista' },
+  { id: 'compras', rota: '/library/compras', rotulo: 'Compras', icone: 'compras' },
+  { id: 'salvar', rota: '/library/salvar', rotulo: 'Salvar para depois', icone: 'salvar' },
+  { id: 'baixados', rota: '/library/baixados', rotulo: 'Baixados', icone: 'baixados' },
 ];
+
+export const COLECAO_PADRAO: readonly IdColecao[] = ['mixes', 'playlists', 'albuns', 'faixas'];
+
+export function dividirColecao(itens: readonly ItemColecao[]): {
+  visiveis: ItemColecao[];
+  ocultos: ItemColecao[];
+} {
+  return {
+    visiveis: itens.filter((item) => COLECAO_PADRAO.includes(item.id)),
+    ocultos: itens.filter((item) => !COLECAO_PADRAO.includes(item.id)),
+  };
+}
 
 const AJUSTES: Destino = { rota: '/settings', rotulo: 'Ajustes', icone: 'ajustes' };
 const ENTRAR: Destino = { rota: '/auth', rotulo: 'Entrar', icone: 'entrar' };

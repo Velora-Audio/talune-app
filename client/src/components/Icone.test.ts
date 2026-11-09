@@ -53,4 +53,16 @@ describe('Icone', () => {
     expect(fonte).toContain("entrar: 'bx-enter'");
     expect(fonte).toContain("aviso: 'bx-alert-triangle'");
   });
+
+  it('mapeia as nove áreas da coleção para glifos do Boxicons', () => {
+    expect(fonte).toContain("radio: 'bx-radio'");
+    expect(fonte).toContain("'lista-musica': 'bx-list-music'");
+    expect(fonte).toContain("album: 'bx-album-covers'");
+    expect(fonte).toContain("video: 'bx-movie-play'");
+    expect(fonte).toContain("artista: 'bx-microphone-alt-2'");
+    expect(fonte).toContain("compras: 'bx-shopping-bag-alt'");
+    expect(fonte).toContain("salvar: 'bx-bookmark-alt'");
+    expect(fonte).toContain("baixados: 'bx-arrow-to-bottom'");
+    expect(fonte).toContain("musica: 'bx-music'");
+  });
 });

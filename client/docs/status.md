@@ -4,6 +4,20 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Coleção compacta na sidebar (2026-11-09). Spec em
+  [specs/2026-11-09-colecao-biblioteca.md](specs/2026-11-09-colecao-biblioteca.md).
+  - A ordem passou a ser Mixes e rádios, Playlists, Álbuns, Faixas, Vídeos,
+    Artistas, Compras, Salvar para depois e Baixados, cada área com ícone
+    próprio do Boxicons.
+  - Mixes e rádios, Playlists, Álbuns e Faixas ficam visíveis por padrão. As
+    outras cinco abrem em "Ver mais opções"/"Ver menos" no próprio grupo, com
+    `aria-expanded`, `aria-controls`, foco visível e preferência local em
+    `localStorage` (`talune.colecao-expandida`).
+  - Rota ativa numa área oculta abre o grupo sozinha, sem gravar a preferência;
+    a navegação seguinte volta ao estado gravado. Recolhida, a barra mantém o
+    comportamento dos itens e o botão vira só ícone com `aria-label`.
+  - Contagens de `library.stats` continuam nos itens que já as tinham.
+
 - Estados, herói e trilhos (2026-11-09). Spec em
   [specs/2026-11-09-estados-hero-trilhos.md](specs/2026-11-09-estados-hero-trilhos.md).
   - `Esqueleto` reúne os esqueletos de Home, Detalhe, Busca e Coleção, com
