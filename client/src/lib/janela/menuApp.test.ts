@@ -57,7 +57,7 @@ describe('menuApp', () => {
   it('aponta para rotas que existem na tabela do roteador', () => {
     expect(ROTAS_MENU.map((destino) => destino.rota)).toEqual([
       '/',
-      '/search',
+      '/explore',
       '/feed',
       '/library',
       '/settings',

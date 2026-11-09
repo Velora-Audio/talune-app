@@ -237,6 +237,24 @@ describe('rail aberto por padrão', () => {
     expect(body).toContain('>Explorar<');
   });
 
+  it('Explorar leva à rota própria e mantém o item igual aos outros, sem contagem', () => {
+    barraLateral.recolhida = false;
+
+    const { body } = render(Sidebar, {
+      props: {
+        logada: true,
+        contagens: { tracks: 10, albums: 4, artists: 3, playlists: 2, downloads: 1 },
+      },
+    });
+    const inicio = body.indexOf('href="#/explore"');
+    const item = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(item).toContain('aria-label="Explorar"');
+    expect(item).toContain('class="rotulo');
+    expect(item).not.toContain('class="contagem"');
+  });
+
   it('só o gesto no toggle recolhe o rail', () => {
     barraLateral.recolhida = false;
 

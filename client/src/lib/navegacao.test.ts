@@ -38,6 +38,12 @@ describe('secoesVisiveis', () => {
     expect(secoesVisiveis(false).principal).toEqual(secoesVisiveis(true).principal);
   });
 
+  it('leva Explorar para a rota propria, nao para a busca', () => {
+    const explorar = secoesVisiveis(true).principal.find((item) => item.rotulo === 'Explorar');
+
+    expect(explorar?.rota).toBe('/explore');
+  });
+
   it('oferece entrar so quando deslogada', () => {
     const rotas = (logada: boolean) => secoesVisiveis(logada).rodape.map((d) => d.rota);
 

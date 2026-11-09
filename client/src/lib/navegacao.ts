@@ -38,7 +38,7 @@ export interface Secoes {
 
 const PRINCIPAL: Destino[] = [
   { rota: '/', rotulo: 'Música', icone: 'musica' },
-  { rota: '/search', rotulo: 'Explorar', icone: 'explorar' },
+  { rota: '/explore', rotulo: 'Explorar', icone: 'explorar' },
   { rota: '/feed', rotulo: 'Feed', icone: 'feed' },
 ];
 
