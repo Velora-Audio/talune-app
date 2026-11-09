@@ -4,6 +4,7 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+<<<<<<< HEAD
 - Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
   mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
   do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes
@@ -24,6 +25,20 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     `item_id`.
   - Intenção: Home (trilho e cartão), Detalhe (cabeçalho, faixas e seções),
     Busca (lista e cartões) e Biblioteca (embaralhar) enviam a origem.
+- Discografia do artista (2026-11-09, wire 1.18). Spec em
+  [specs/2026-11-09-discografia-do-artista.md](specs/2026-11-09-discografia-do-artista.md).
+  - Rota `/artist/:id/:secao` e página `ArtistSection.svelte`: "Ver tudo" de
+    `top_tracks`, `albums`, `singles` e `compilations` navega para a página
+    dedicada, com título, contador de `total`, grade ou lista, `catalog.more`
+    por `next_cursor`, botão "Carregar mais" e `IntersectionObserver`.
+  - Comando `catalog_more` no shell e na capability, 1:1 com `catalog.more`;
+    `CatalogDetailSection` ganhou `total`.
+  - "Lançamento recente" destaca o primeiro item de `albums` ou `singles` com
+    `release_date` nos últimos 90 dias; limite é regra de apresentação do
+    cliente, na spec.
+  - Seguir artista não existe no contrato: nenhum controle foi criado (R8).
+  - Não verificado: paginação e carregamento incremental no app em execução com
+    o core real.
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).

@@ -977,6 +977,30 @@ pub fn catalog_artist_params(id: String, limit: Option<u32>) -> Result<Value, En
     Ok(Value::Object(params))
 }
 
+pub fn catalog_more_params(cursor: String, limit: Option<u32>) -> Result<Value, EngineError> {
+    let cursor = cursor.trim();
+    if cursor.is_empty() {
+        return Err(EngineError::new(
+            "catalog_invalid_cursor",
+            "cursor é obrigatório",
+            false,
+        ));
+    }
+    let mut params = serde_json::Map::new();
+    params.insert(String::from("cursor"), Value::String(cursor.to_owned()));
+    if let Some(limit) = limit {
+        if !(CATALOG_HOME_LIMIT_MIN..=CATALOG_HOME_LIMIT_MAX).contains(&limit) {
+            return Err(EngineError::new(
+                "catalog_limit",
+                format!("limite fora da faixa {CATALOG_HOME_LIMIT_MIN}..{CATALOG_HOME_LIMIT_MAX}"),
+                false,
+            ));
+        }
+        params.insert(String::from("limit"), json!(limit));
+    }
+    Ok(Value::Object(params))
+}
+
 pub fn catalog_detail_of(page: &Value) -> Result<CatalogDetailPage, EngineError> {
     let page: payloads::CatalogPage = serde_json::from_value(page.clone())
         .map_err(|_| EngineError::protocol("catalog detail fora do contrato"))?;
@@ -1006,6 +1030,7 @@ fn catalog_detail_section(section: payloads::CatalogSection) -> CatalogDetailSec
         layout: section.layout,
         items: section.items.into_iter().map(catalog_detail_item).collect(),
         next_cursor: section.next_cursor,
+        total: section.total,
         requires_session,
     }
 }
@@ -1163,6 +1188,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
         layout: Some(String::from("list")),
         items: faixas,
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1213,6 +1239,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             },
         ],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1263,6 +1290,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             },
         ],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1405,6 +1433,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             },
         ],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1474,6 +1503,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             },
         ],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1524,6 +1554,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             },
         ],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1553,6 +1584,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             album_id: None,
         }],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1582,6 +1614,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             album_id: None,
         }],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1632,6 +1665,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             },
         ],
         next_cursor: None,
+        total: None,
         requires_session: false,
     };
 
@@ -1653,6 +1687,17 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             sizes: vec![80, 160, 320, 640, 1280],
         }),
     })
+}
+
+pub fn fake_catalog_more() -> CatalogDetailPage {
+    CatalogDetailPage {
+        item: None,
+        sections: Vec::new(),
+        audience: Some(String::from("guest")),
+        country: None,
+        locale: None,
+        images: None,
+    }
 }
 
 fn texto_presente(valor: Option<String>) -> Option<String> {
@@ -2811,6 +2856,57 @@ mod tests {
 
         assert!(catalog_home_params(None, Some(1), None, None).is_ok());
         assert!(catalog_home_params(None, Some(100), None, None).is_ok());
+    }
+
+    #[test]
+    fn catalog_more_params_send_cursor_and_optional_limit() {
+        assert_eq!(
+            catalog_more_params(String::from(" cur-1 "), None).expect("params"),
+            json!({"cursor": "cur-1"})
+        );
+        assert_eq!(
+            catalog_more_params(String::from("cur-1"), Some(50)).expect("params"),
+            json!({"cursor": "cur-1", "limit": 50})
+        );
+    }
+
+    #[test]
+    fn catalog_more_params_reject_empty_cursor_and_bad_limit() {
+        let error = catalog_more_params(String::from("   "), None).expect_err("cursor");
+        assert_eq!(error.code, "catalog_invalid_cursor");
+        assert!(!error.retryable);
+
+        for limit in [0, 101] {
+            let error =
+                catalog_more_params(String::from("cur-1"), Some(limit)).expect_err("limite");
+            assert_eq!(error.code, "catalog_limit");
+        }
+    }
+
+    #[test]
+    fn catalog_detail_section_carries_total_from_the_wire() {
+        let page = catalog_detail_of(&json!({
+            "sections": [{
+                "id": "albums",
+                "kind": "albums",
+                "title": "Álbuns",
+                "items": [],
+                "next_cursor": "cur-1",
+                "total": 273
+            }]
+        }))
+        .expect("page");
+
+        assert_eq!(page.sections[0].total, Some(273));
+        assert_eq!(page.sections[0].next_cursor.as_deref(), Some("cur-1"));
+    }
+
+    #[test]
+    fn fake_catalog_more_ends_without_items() {
+        let page = fake_catalog_more();
+
+        assert!(page.sections.is_empty());
+        assert!(page.item.is_none());
     }
 
     #[test]

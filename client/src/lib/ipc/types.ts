@@ -135,6 +135,7 @@ export interface CatalogDetailSection {
   layout: string | null;
   items: CatalogDetailItem[];
   nextCursor: string | null;
+  total: number | null;
   requiresSession: boolean;
 }
 

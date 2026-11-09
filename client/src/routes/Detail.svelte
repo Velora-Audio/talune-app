@@ -45,7 +45,14 @@
   import CabecalhoArtista from '../components/comum/CabecalhoArtista.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import GradePaginada, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/GradePaginada.svelte';
+  import Cartao from '../components/comum/Cartao.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import {
+    ehSecaoDeDiscografia,
+    formatarDataLancamento,
+    lancamentoRecente,
+    rotaDaSecao,
+  } from '../lib/discografia';
 
   let { params }: { params?: { id?: string } } = $props();
 
@@ -59,7 +66,6 @@
     erro: null,
   });
 
-  let expandirPopulares = $state(false);
   let pedidoAtual = 0;
   let selecionada: string | null = $state(null);
 
@@ -99,8 +105,11 @@
 
   const faixas = $derived(secaoFaixas?.items ?? []);
   const faixasExibidas = $derived(
-    ehArtista && !expandirPopulares && !faixaId ? faixas.slice(0, 5) : faixas,
+    ehArtista && !faixaId ? faixas.slice(0, 5) : faixas,
   );
+
+  const lancamento = $derived(ehArtista ? lancamentoRecente(secoes) : null);
+  const dataDoLancamento = $derived(formatarDataLancamento(lancamento?.releaseDate));
 
   const secoesExtras = $derived(
     secoes.filter((s) => s.id !== secaoFaixas?.id && s.items.length > 0),
@@ -226,6 +235,14 @@
     location.hash = `#/detail/${itemId}${query}`;
   }
 
+  function verTudoDaSecao(secaoId: string): (() => void) | null {
+    if (!ehArtista || !ehSecaoDeDiscografia(secaoId)) return null;
+    const artistaId = itemPrincipal?.id ?? rotaId;
+    return () => {
+      location.hash = rotaDaSecao(artistaId, secaoId);
+    };
+  }
+
   async function compartilhar(): Promise<void> {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(location.href).catch(() => {});
@@ -326,6 +343,30 @@
         />
       {/if}
 
+      {#if lancamento}
+        <section class="lancamento" aria-labelledby="lancamento-titulo">
+          <div class="lancamento-cabecalho">
+            <h2 id="lancamento-titulo" class="lancamento-selo">Lançamento recente</h2>
+            {#if dataDoLancamento}
+              <p class="lancamento-data">{dataDoLancamento}</p>
+            {/if}
+          </div>
+          <div class="lancamento-grade">
+            <Cartao
+              titulo={lancamento.title}
+              subtitulo={lancamento.subtitle}
+              imagemId={lancamento.imageId}
+              images={imagens}
+              tipo={lancamento.type}
+              tier={lancamento.qualityTier}
+              artistaId={lancamento.artistId}
+              explicito={lancamento.explicit}
+              aoAbrir={() => abrirItem(lancamento.id, lancamento.type)}
+            />
+          </div>
+        </section>
+      {/if}
+
       {#if secaoFaixas && faixas.length > 0}
         <section class="secao-faixas" aria-label={secaoFaixas.title}>
           {#if ehArtista}
@@ -336,10 +377,10 @@
                   type="button"
                   class="botao-ver-todas"
                   onclick={() => {
-                    expandirPopulares = !expandirPopulares;
+                    location.hash = rotaDaSecao(itemPrincipal?.id ?? rotaId, 'top_tracks');
                   }}
                 >
-                  {expandirPopulares ? 'Ver menos' : 'Ver todos'}
+                  Ver todos
                 </button>
               {/if}
             </div>
@@ -399,6 +440,7 @@
               subtitulo={secao.subtitle}
               itens={itensDe(secao)}
               images={imagens}
+              verTudo={verTudoDaSecao(secao.id)}
               aoAbrirItem={(id, itemTipo, albumId) => abrirItem(id, itemTipo, albumId)}
               aoTocarItem={(item) => void tocarCartao(item, secao.title)}
             />
@@ -460,6 +502,43 @@
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: calc(var(--tl-size-focus-offset) * -1);
     }
+  }
+
+  .lancamento {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    padding: var(--tl-space-lg);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background-color: var(--tl-color-surface);
+  }
+
+  .lancamento-cabecalho {
+    display: block flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--tl-space-md);
+  }
+
+  .lancamento-selo {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-badge-size);
+    font-weight: var(--tl-type-badge-weight);
+    letter-spacing: var(--tl-type-badge-tracking);
+    line-height: var(--tl-type-badge-line-height);
+    text-transform: var(--tl-type-badge-transform);
+  }
+
+  .lancamento-data {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lancamento-grade {
+    display: block grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--tl-space-xxxl) * 4), 1fr));
+    gap: var(--tl-space-md);
   }
 
   .rodape-album {

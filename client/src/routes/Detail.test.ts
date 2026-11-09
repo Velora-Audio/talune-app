@@ -72,6 +72,7 @@ describe('tela de detalhe (album e artista)', () => {
           },
         ],
         nextCursor: null,
+        total: null,
         requiresSession: false,
       },
     ];
@@ -122,5 +123,19 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toContain('numero={ehAlbum ?');
     expect(fonte).toContain('colunas={ehPlaylist || ehArtista}');
     expect(fonte).toContain('<CabecalhoColunas />');
+  });
+
+  it('ver tudo de cada seção do artista navega para a página dedicada', () => {
+    expect(fonte).toContain('verTudoDaSecao');
+    expect(fonte).toContain('rotaDaSecao');
+    expect(fonte).toContain("'top_tracks'");
+    expect(fonte).toContain('verTudo={verTudoDaSecao(secao.id)}');
+    expect(fonte).not.toContain('expandirPopulares');
+  });
+
+  it('destaca o lançamento recente vindo da data do core', () => {
+    expect(fonte).toContain('Lançamento recente');
+    expect(fonte).toContain('lancamentoRecente(secoes)');
+    expect(fonte).toContain('formatarDataLancamento(lancamento?.releaseDate)');
   });
 });

@@ -5,6 +5,7 @@ import Search from '../../routes/Search.svelte';
 import Feed from '../../routes/Feed.svelte';
 import Library from '../../routes/Library.svelte';
 import Detail from '../../routes/Detail.svelte';
+import ArtistSection from '../../routes/ArtistSection.svelte';
 import Queue from '../../routes/Queue.svelte';
 import Settings from '../../routes/Settings.svelte';
 
@@ -15,6 +16,7 @@ export const routes: Record<string, Component> = {
   '/feed': Feed,
   '/library': Library,
   '/detail/:id': Detail,
+  '/artist/:id/:secao': ArtistSection,
   '/queue': Queue,
   '/settings': Settings,
 };
