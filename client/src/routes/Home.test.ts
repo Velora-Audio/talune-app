@@ -86,6 +86,7 @@ function limpar(): void {
   estadoHome.aba = 'for_you';
   estadoHome.pagina = null;
   estadoHome.erro = null;
+  estadoHome.offline = false;
   sessaoAuth.encerrar();
 }
 
@@ -197,6 +198,7 @@ describe('home carregando, vazia e com falha', () => {
     expect(body).toContain('data-tom="erro"');
     expect(body).toContain('taluned-win não está rodando');
     expect(body).toContain('Tentar de novo');
+    expect(body).toContain('Engine indisponível');
   });
 
   it('não desenha seção quando a página volta vazia', () => {

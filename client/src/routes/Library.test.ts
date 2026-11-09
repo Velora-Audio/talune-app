@@ -85,7 +85,8 @@ describe('tela da coleção', () => {
 
   it('trata carregando, erro e vazio sem simular item', () => {
     expect(fonte).toContain('Carregando…');
-    expect(fonte).toContain('role="alert"');
+    expect(fonte).toContain('Esqueleto');
+    expect(fonte).toContain('Falha');
     expect(fonte).toContain('Nada por aqui');
     expect(fonte).toContain('Em construção');
   });

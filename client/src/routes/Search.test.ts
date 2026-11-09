@@ -129,6 +129,7 @@ function limpar(): void {
   roteador.querystring = '';
   estadoBusca.carregando = false;
   estadoBusca.erro = null;
+  estadoBusca.offline = false;
   estadoBusca.resultados = null;
   estadoEscopoBusca.atual = 'catalog';
   vi.mocked(catalogSearch).mockReset();
@@ -201,6 +202,20 @@ describe('busca vazia, carregando e erro', () => {
 
     expect(body).toContain('Não foi possível buscar na sua biblioteca');
     expect(body).toContain('biblioteca ausente');
+  });
+
+  it('mostra o estado offline com a mensagem real do engine', () => {
+    roteador.querystring = 'q=rock';
+    estadoBusca.erro = 'engine_unavailable: taluned-win não está rodando';
+    estadoBusca.offline = true;
+
+    const body = corpo();
+
+    expect(body).toContain('role="alert"');
+    expect(body).toContain('data-offline');
+    expect(body).toContain('Engine indisponível');
+    expect(body).toContain('taluned-win não está rodando');
+    expect(body).toContain('Tentar de novo');
   });
 
   it('mostra vazio próprio quando nada volta do catálogo', () => {

@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { catalogAlbum, catalogArtist, catalogHome, queuePlay, queueTrack } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
@@ -10,6 +11,7 @@
     aba: FeedHome;
     pagina: CatalogHomePage | null;
     erro: string | null;
+    offline: boolean;
   }
 
   export interface Regiao {
@@ -55,6 +57,7 @@
     aba: 'for_you',
     pagina: null,
     erro: null,
+    offline: false,
   });
 
   let cacheAudiencia: string | null = null;
@@ -79,13 +82,7 @@
   }
 
   function descreverFalha(erro: unknown): string {
-    if (typeof erro === 'object' && erro !== null) {
-      const mensagem = (erro as { message?: unknown }).message;
-      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
-        return mensagem;
-      }
-    }
-    return 'O core não respondeu ao pedido da home.';
+    return mensagemDoErro(erro, 'O core não respondeu ao pedido da home.');
   }
 
   export function trocarAba(feed: FeedHome): void {
@@ -123,6 +120,7 @@
       if (feed === estadoHome.aba) {
         estadoHome.pagina = null;
         estadoHome.erro = null;
+        estadoHome.offline = false;
         estadoHome.carregando = false;
       }
       return;
@@ -141,6 +139,7 @@
       if (feed === estadoHome.aba) {
         estadoHome.pagina = pronto;
         estadoHome.erro = null;
+        estadoHome.offline = false;
         estadoHome.carregando = false;
       }
       return;
@@ -148,6 +147,7 @@
 
     estadoHome.carregando = true;
     estadoHome.erro = null;
+    estadoHome.offline = false;
     estadoHome.pagina = null;
 
     let pagina: CatalogHomePage;
@@ -159,6 +159,7 @@
       }
       estadoHome.pagina = null;
       estadoHome.erro = descreverFalha(erro);
+      estadoHome.offline = engineIndisponivel(erro, estadoHome.erro);
       estadoHome.carregando = false;
       return;
     }
@@ -175,6 +176,8 @@
 <script lang="ts">
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
@@ -328,36 +331,18 @@
 
   <div id="home-painel" class="painel" role="tabpanel" aria-labelledby={`home-aba-${abaAtiva}`}>
     {#if estadoHome.carregando}
-      <div class="esqueleto">
-        <p class="tl-visualmente-oculto" role="status">Carregando a home</p>
-
-        {#each [0, 1] as bloco (bloco)}
-          <div class="esqueleto-trilho" aria-hidden="true">
-            <span class="esqueleto-titulo"></span>
-
-            <div class="esqueleto-fileira">
-              {#each [0, 1, 2, 3] as lugar (lugar)}
-                <span class="esqueleto-cartao"></span>
-              {/each}
-            </div>
-          </div>
-        {/each}
-      </div>
+      <Esqueleto variante="trilhos" rotulo="Carregando a home" />
     {:else if feedSemFonte(abaAtiva)}
       <Vazio
         titulo="Ainda não há uploads"
         corpo="Uploads chegam aqui quando o catálogo publicar a aba."
       />
     {:else if estadoHome.erro}
-      <div role="alert">
-        <Vazio
-          tom="erro"
-          titulo="A home não carregou"
-          corpo={estadoHome.erro}
-          acaoRotulo="Tentar de novo"
-          aoAcao={() => recarregarAba()}
-        />
-      </div>
+      <Falha
+        mensagem={estadoHome.erro}
+        offline={estadoHome.offline}
+        aoTentarDeNovo={() => recarregarAba()}
+      />
     {:else if secoes.length === 0}
       <Vazio
         titulo="Nada para mostrar ainda"
@@ -471,38 +456,6 @@
     display: block grid;
     gap: var(--tl-space-xxl);
     min-inline-size: 0;
-  }
-
-  .esqueleto {
-    display: block grid;
-    gap: var(--tl-space-xxl);
-    min-inline-size: 0;
-  }
-
-  .esqueleto-trilho {
-    display: block grid;
-    gap: var(--tl-space-md);
-    min-inline-size: 0;
-  }
-
-  .esqueleto-titulo {
-    inline-size: calc(var(--tl-space-xxxl) * 3);
-    block-size: var(--tl-space-lg);
-    border-radius: var(--tl-radius-sm);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .esqueleto-fileira {
-    display: block flex;
-    gap: var(--tl-space-lg);
-    overflow: hidden;
-  }
-
-  .esqueleto-cartao {
-    flex: 0 0 calc(var(--tl-space-xxxl) * 4);
-    aspect-ratio: 1;
-    border-radius: var(--tl-radius-md);
-    background-color: var(--tl-color-surface-raised);
   }
 
   .convite {

@@ -39,8 +39,8 @@ describe('tela de detalhe (album e artista)', () => {
   });
 
   it('gerencia estados de carregamento e erro', () => {
-    expect(fonte).toContain('esqueleto');
-    expect(fonte).toContain('role="alert"');
+    expect(fonte).toContain('Esqueleto');
+    expect(fonte).toContain('Falha');
     expect(fonte).toContain('Vazio');
   });
 

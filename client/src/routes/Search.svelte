@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { catalogSearch } from '../lib/ipc/commands';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogResults, SearchScope } from '../lib/ipc/types';
 
   export type FiltroBusca = 'tudo' | 'artists' | 'albums' | 'playlists' | 'tracks';
@@ -31,10 +32,16 @@
   export interface EstadoBusca {
     carregando: boolean;
     erro: string | null;
+    offline: boolean;
     resultados: CatalogResults | null;
   }
 
-  export const estadoBusca = $state<EstadoBusca>({ carregando: false, erro: null, resultados: null });
+  export const estadoBusca = $state<EstadoBusca>({
+    carregando: false,
+    erro: null,
+    offline: false,
+    resultados: null,
+  });
   export const estadoEscopoBusca = $state({ atual: 'catalog' as SearchScope });
 
   let pedidoAtual = 0;
@@ -67,13 +74,7 @@
   }
 
   export function descreverErroBusca(erro: unknown): string {
-    if (typeof erro === 'object' && erro !== null) {
-      const mensagem = (erro as { message?: unknown }).message;
-      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
-        return mensagem;
-      }
-    }
-    return 'O catálogo não respondeu à busca.';
+    return mensagemDoErro(erro, 'O catálogo não respondeu à busca.');
   }
 
   export async function buscarCatalogo(termo: string, escopo: SearchScope): Promise<void> {
@@ -81,11 +82,13 @@
     if (termo.trim() === '') {
       estadoBusca.carregando = false;
       estadoBusca.erro = null;
+      estadoBusca.offline = false;
       estadoBusca.resultados = null;
       return;
     }
     estadoBusca.carregando = true;
     estadoBusca.erro = null;
+    estadoBusca.offline = false;
     try {
       const resultados = await catalogSearch(termo, escopo);
       if (pedido !== pedidoAtual) return;
@@ -95,6 +98,7 @@
       if (pedido !== pedidoAtual) return;
       estadoBusca.resultados = null;
       estadoBusca.erro = descreverErroBusca(erro);
+      estadoBusca.offline = engineIndisponivel(erro, estadoBusca.erro);
       estadoBusca.carregando = false;
     }
   }
@@ -109,6 +113,8 @@
   } from '../components/comum/GradePaginada.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import Filtros from '../components/comum/Filtros.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
   import { origemDaBusca, origemDaColecao } from '../lib/tocador/origem';
@@ -128,7 +134,6 @@
   const albums = $derived(resultados?.albums ?? []);
   const playlists = $derived(resultados?.playlists ?? []);
   const tracks = $derived(resultados?.tracks ?? []);
-  const erroTexto = $derived(estadoBusca.erro ?? '');
   const conviteTitulo = $derived(naBiblioteca ? 'Busque na sua biblioteca' : 'Busque no catálogo');
   const conviteCorpo = $derived(
     naBiblioteca
@@ -333,17 +338,14 @@
     {#if termo.trim() === ''}
       <Vazio titulo={conviteTitulo} corpo={conviteCorpo} />
     {:else if estadoBusca.carregando && !temResultados}
-      <p class="carregando" role="status">Buscando por “{termo.trim()}”…</p>
+      <Esqueleto variante="lista" rotulo={`Buscando por “${termo.trim()}”…`} quantidade={6} />
     {:else if estadoBusca.erro}
-      <div role="alert">
-        <Vazio
-          tom="erro"
-          titulo={erroTitulo}
-          corpo={erroTexto}
-          acaoRotulo="Tentar de novo"
-          aoAcao={() => void buscarCatalogo(termo, escopo)}
-        />
-      </div>
+      <Falha
+        mensagem={estadoBusca.erro}
+        offline={estadoBusca.offline}
+        titulo={erroTitulo}
+        aoTentarDeNovo={() => void buscarCatalogo(termo, escopo)}
+      />
     {:else if !temResultados}
       <Vazio titulo="Nenhum resultado encontrado" corpo={vazioCorpo} />
     {:else if categoriaVazia}
@@ -509,12 +511,5 @@
     display: block grid;
     gap: var(--tl-space-xxs);
     min-inline-size: 0;
-  }
-
-  .carregando {
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
   }
 </style>

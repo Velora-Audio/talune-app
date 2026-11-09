@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { catalogAlbum, catalogArtist, catalogPlaylist, queuePlay, queueTrack } from '../lib/ipc/commands';
   import { formatarDuracaoTotal } from '../components/comum/CabecalhoAlbum.svelte';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
   import type {
     CatalogDetailPage,
@@ -15,16 +16,11 @@
     tipo: string | null;
     pagina: CatalogDetailPage | null;
     erro: string | null;
+    offline: boolean;
   }
 
   export function descreverErroDetalhe(erro: unknown): string {
-    if (typeof erro === 'object' && erro !== null) {
-      const mensagem = (erro as { message?: unknown }).message;
-      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
-        return mensagem;
-      }
-    }
-    return 'Não foi possível carregar as informações do catálogo.';
+    return mensagemDoErro(erro, 'Não foi possível carregar as informações do catálogo.');
   }
 
   export function coletarFaixas(secoes: CatalogDetailSection[]): CatalogDetailItem[] {
@@ -46,6 +42,8 @@
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import GradePaginada, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/GradePaginada.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import {
     ehSecaoDeDiscografia,
@@ -64,6 +62,7 @@
     tipo: null,
     pagina: null,
     erro: null,
+    offline: false,
   });
 
   let pedidoAtual = 0;
@@ -120,6 +119,7 @@
       estado.carregando = false;
       estado.pagina = null;
       estado.erro = 'Identificador não fornecido.';
+      estado.offline = false;
       return;
     }
 
@@ -127,6 +127,7 @@
     if (!recarga) {
       estado.carregando = true;
       estado.erro = null;
+      estado.offline = false;
       estado.id = rotaId;
       estado.tipo = rotaTipo;
       selecionada = null;
@@ -160,6 +161,7 @@
       if (pedido === pedidoAtual && !recarga) {
         estado.pagina = null;
         estado.erro = descreverErroDetalhe(erro);
+        estado.offline = engineIndisponivel(erro, estado.erro);
         estado.carregando = false;
       }
     }
@@ -278,32 +280,13 @@
     Detalhe {#if tipo}Tipo recebido: {tipo}{/if}
   </span>
   {#if estado.carregando}
-    <div class="esqueleto">
-      <p class="tl-visualmente-oculto" role="status">Carregando detalhes</p>
-      <div class="esqueleto-cabecalho" aria-hidden="true">
-        <span class="esqueleto-capa"></span>
-        <div class="esqueleto-linhas">
-          <span class="esqueleto-texto-curto"></span>
-          <span class="esqueleto-titulo"></span>
-          <span class="esqueleto-texto-medio"></span>
-        </div>
-      </div>
-      <div class="esqueleto-faixas" aria-hidden="true">
-        {#each [0, 1, 2, 3] as n (n)}
-          <span class="esqueleto-linha"></span>
-        {/each}
-      </div>
-    </div>
+    <Esqueleto variante="detalhe" rotulo="Carregando detalhes" quantidade={4} />
   {:else if estado.erro}
-    <div role="alert">
-      <Vazio
-        tom="erro"
-        titulo="Não foi possível carregar a página"
-        corpo={estado.erro}
-        acaoRotulo="Tentar de novo"
-        aoAcao={() => void carregar()}
-      />
-    </div>
+    <Falha
+      mensagem={estado.erro}
+      offline={estado.offline}
+      aoTentarDeNovo={() => void carregar()}
+    />
   {:else if !itemPrincipal && secoes.length === 0}
     <Vazio
       titulo="Item não encontrado"
@@ -565,70 +548,5 @@
     display: block grid;
     gap: var(--tl-space-xxl);
     min-inline-size: 0;
-  }
-
-  .esqueleto {
-    display: block grid;
-    gap: var(--tl-space-xxl);
-    min-inline-size: 0;
-  }
-
-  .esqueleto-cabecalho {
-    display: block grid;
-    grid-template-columns: auto 1fr;
-    align-items: end;
-    gap: var(--tl-space-xl);
-  }
-
-  .esqueleto-capa {
-    inline-size: clamp(calc(var(--tl-space-xxxl) * 4), 20vi, var(--tl-size-rail));
-    aspect-ratio: 1;
-    border-radius: var(--tl-radius-md);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .esqueleto-linhas {
-    display: block grid;
-    gap: var(--tl-space-sm);
-  }
-
-  .esqueleto-texto-curto {
-    inline-size: calc(var(--tl-space-xxxl) * 2 + var(--tl-space-md));
-    block-size: var(--tl-space-md);
-    border-radius: var(--tl-radius-sm);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .esqueleto-titulo {
-    inline-size: min(100%, calc(var(--tl-space-xxxl) * 8));
-    block-size: var(--tl-space-xl);
-    border-radius: var(--tl-radius-sm);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .esqueleto-texto-medio {
-    inline-size: min(100%, calc(var(--tl-space-xxxl) * 5 + var(--tl-space-lg)));
-    block-size: var(--tl-space-md);
-    border-radius: var(--tl-radius-sm);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .esqueleto-faixas {
-    display: block grid;
-    gap: var(--tl-space-xs);
-  }
-
-  .esqueleto-linha {
-    inline-size: 100%;
-    block-size: var(--tl-size-track-row);
-    border-radius: var(--tl-radius-md);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  @media (inline-size < 40rem) { /* token-pendente: breakpoint móvel */
-    .esqueleto-cabecalho {
-      grid-template-columns: 1fr;
-      justify-items: center;
-    }
   }
 </style>

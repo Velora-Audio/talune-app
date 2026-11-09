@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type { LibraryKind, LibrarySort, LibrarySync } from '../lib/ipc/types';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
 
   export type ModoColecao = 'grade' | 'lista' | 'wip';
 
@@ -94,13 +95,7 @@
   }
 
   export function descreverErroBiblioteca(erro: unknown): string {
-    if (typeof erro === 'object' && erro !== null) {
-      const mensagem = (erro as { message?: unknown }).message;
-      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
-        return mensagem;
-      }
-    }
-    return 'A biblioteca não respondeu à consulta.';
+    return mensagemDoErro(erro, 'A biblioteca não respondeu à consulta.');
   }
 
   export function rotuloTotal(total: number): string {
@@ -115,6 +110,8 @@
 <script lang="ts">
   import Botao from '../components/comum/Botao.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { libraryQuery, librarySync } from '../lib/ipc/commands';
@@ -134,6 +131,7 @@
   let carregando = $state(false);
   let carregandoMais = $state(false);
   let erro = $state<string | null>(null);
+  let offline = $state(false);
   let sincronizando = $state(false);
   let erroSincronizacao = $state<string | null>(null);
   let sincronizado = $state<LibrarySync | null>(null);
@@ -153,6 +151,7 @@
       carregando = false;
       carregandoMais = false;
       erro = null;
+      offline = false;
       return;
     }
     void carregarPrimeira(colecao.kind, ordem);
@@ -166,6 +165,7 @@
     carregando = true;
     carregandoMais = false;
     erro = null;
+    offline = false;
     itens = [];
     total = 0;
     selecionada = null;
@@ -177,6 +177,7 @@
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
       erro = descreverErroBiblioteca(falha);
+      offline = engineIndisponivel(falha, erro);
     } finally {
       if (pedido === pedidoAtual) carregando = false;
     }
@@ -188,6 +189,7 @@
     const pedido = pedidoAtual;
     carregandoMais = true;
     erro = null;
+    offline = false;
     try {
       const pagina = await libraryQuery({
         kind,
@@ -200,7 +202,10 @@
       itens = [...itens, ...pagina.items.filter((item) => !vistos.has(item.id))];
       total = pagina.total;
     } catch (falha) {
-      if (pedido === pedidoAtual) erro = descreverErroBiblioteca(falha);
+      if (pedido === pedidoAtual) {
+        erro = descreverErroBiblioteca(falha);
+        offline = engineIndisponivel(falha, erro);
+      }
     } finally {
       if (pedido === pedidoAtual) carregandoMais = false;
     }
@@ -292,19 +297,19 @@
   {#if definicao.modo === 'wip'}
     <Vazio titulo="Em construção" corpo={definicao.descricao} glifo="aviso" />
   {:else if carregando && itens.length === 0}
-    <p class="carregando" role="status">Carregando…</p>
+    <Esqueleto
+      variante={definicao.modo === 'lista' ? 'lista' : 'grade'}
+      rotulo="Carregando…"
+      quantidade={6}
+    />
   {:else if erro}
-    <div role="alert">
-      <Vazio
-        tom="erro"
-        titulo="Não foi possível carregar"
-        corpo={erro}
-        acaoRotulo="Tentar de novo"
-        aoAcao={() => {
-          if (definicao.kind !== null) void carregarPrimeira(definicao.kind, ordenacao);
-        }}
-      />
-    </div>
+    <Falha
+      mensagem={erro}
+      offline={offline}
+      aoTentarDeNovo={() => {
+        if (definicao.kind !== null) void carregarPrimeira(definicao.kind, ordenacao);
+      }}
+    />
   {:else if itens.length === 0}
     <Vazio
       titulo="Nada por aqui"
@@ -433,8 +438,7 @@
   }
 
   .estatisticas,
-  .total,
-  .carregando {
+  .total {
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-body-small-size);
     line-height: var(--tl-type-body-small-line-height);
