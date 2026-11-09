@@ -1,6 +1,5 @@
 <script module lang="ts">
   export const LARGURA_MINIMA_VOLUME_HORIZONTAL = 720;
-  export const INTERVALO_DUPLO_CLIQUE_MS = 220;
 
   export function cabeVolumeHorizontal(larguraContainer: number): boolean {
     return Number.isFinite(larguraContainer) && larguraContainer >= LARGURA_MINIMA_VOLUME_HORIZONTAL;
@@ -30,7 +29,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { tick } from 'svelte';
   import {
     dicaVolume,
     motivoVolumeBloqueado,
@@ -59,7 +58,6 @@
   let gatilho = $state<HTMLButtonElement | null>(null);
   let painel = $state<HTMLDivElement | null>(null);
   let larguraPai = $state(0);
-  let cliqueAtrasado: ReturnType<typeof setTimeout> | null = null;
 
   const motivo = $derived(motivoVolumeBloqueado(conhecido, travado, motivoTrava));
   const bloqueado = $derived(motivo !== null);
@@ -78,30 +76,13 @@
     return 'volume-alto';
   }
 
-  function cancelarClique(): void {
-    if (cliqueAtrasado === null) return;
-    clearTimeout(cliqueAtrasado);
-    cliqueAtrasado = null;
-  }
-
   function aoClicarIcone(): void {
-    cancelarClique();
-    cliqueAtrasado = setTimeout(() => {
-      cliqueAtrasado = null;
-      if (horizontal) {
-        if (conhecido) aoAlternarMudo();
-        return;
-      }
-      void alternarPainel();
-    }, INTERVALO_DUPLO_CLIQUE_MS);
+    if (horizontal) {
+      if (conhecido) aoAlternarMudo();
+      return;
+    }
+    void alternarPainel();
   }
-
-  function aoDuploCliqueIcone(): void {
-    cancelarClique();
-    if (conhecido) aoAlternarMudo();
-  }
-
-  onDestroy(cancelarClique);
 
   async function alternarPainel(): Promise<void> {
     if (aberto) {
@@ -182,7 +163,6 @@
     title={dica}
     bind:this={gatilho}
     onclick={aoClicarIcone}
-    ondblclick={aoDuploCliqueIcone}
     {@attach (elemento) => {
       const roda = (evento: WheelEvent) => {
         if (bloqueado) return;
@@ -245,9 +225,10 @@
       aria-pressed={mudo}
       data-focus-key="tocador-mudo"
       disabled={!conhecido}
+      title={mudo ? 'Restaurar som' : 'Silenciar'}
       onclick={() => aoAlternarMudo()}
     >
-      {mudo ? 'Restaurar som' : 'Silenciar'}
+      <Icone nome={mudo ? 'volume-mudo' : 'volume-alto'} />
     </button>
     {#if erro}
       <p id="volume-erro" class="erro" role="alert">{erro}</p>
@@ -344,12 +325,16 @@
   }
 
   .mudo {
-    padding-block: var(--tl-space-xxs);
-    padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    display: block grid;
+    place-items: center;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
     border-radius: var(--tl-radius-md);
     color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
+
+    &[aria-pressed='true'] {
+      color: var(--tl-color-text-primary);
+    }
 
     &:hover:not(:disabled) {
       background: var(--tl-color-overlay-hover);

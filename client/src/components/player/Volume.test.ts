@@ -128,21 +128,27 @@ describe('Volume', () => {
     expect(fonte).toContain('gatilho?.focus()');
   });
 
-  it('duplo clique no ícone alterna o mudo', () => {
-    expect(fonte).toContain('ondblclick={aoDuploCliqueIcone}');
-    expect(fonte).toContain('aoDuploCliqueIcone');
-    expect(fonte).toContain('aoAlternarMudo()');
+  it('não há duplo clique nem atraso no ícone', () => {
+    expect(fonte).not.toContain('ondblclick');
+    expect(fonte).not.toContain('INTERVALO_DUPLO_CLIQUE_MS');
+    expect(fonte).not.toContain('setTimeout');
   });
 
-  it('clique simples espera a janela do duplo clique antes de agir', () => {
-    expect(fonte).toContain('clearTimeout(cliqueAtrasado)');
-    expect(fonte).toContain('INTERVALO_DUPLO_CLIQUE_MS');
+  it('clique no ícone abre o painel na hora; no modo horizontal alterna o mudo', () => {
+    expect(fonte).toContain('if (horizontal)');
     expect(fonte).toContain('void alternarPainel()');
   });
 
-  it('o painel de volume não repete o ícone de volume dentro', () => {
-    expect(fonte.match(/<Icone/g) ?? []).toHaveLength(1);
-    expect(fonte.slice(fonte.indexOf('id="volume-painel"'))).not.toContain('<Icone');
+  it('o mudo do painel é um ícone sem palavra, com aria-label e pressed', () => {
+    const painel = fonte.slice(fonte.indexOf('id="volume-painel"'));
+    expect(painel).toContain('<Icone');
+    expect(painel).not.toContain('>\n      {mudo ?');
+    const { body } = render(Volume, { props: propriedades() });
+    expect(body).not.toMatch(/>\s*Silenciar\s*</);
+    expect(body).toContain('aria-label="Silenciar"');
+    const silenciado = render(Volume, { props: propriedades({ mudo: true }) }).body;
+    expect(silenciado).not.toMatch(/>\s*Restaurar som\s*</);
+    expect(silenciado).toContain('aria-label="Restaurar som"');
   });
 
   it('painel compacto continua fechando no modo horizontal', () => {
