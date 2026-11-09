@@ -324,27 +324,49 @@ describe('Sidebar sem as props novas', () => {
     expect(body).not.toContain('class="contagem');
   });
 
-  it('logada, a coleção segue só com Álbuns', () => {
+  it('logada, a coleção lista as nove areas na ordem do dono', () => {
     const { body } = render(Sidebar, { props: { logada: true } });
 
     expect(body).toContain('Coleção');
     expect(body).toContain('>Álbuns<');
     expect(body).toContain('aria-label="Álbuns"');
+    expect(body).toContain('>Mixes e rádios<');
+    expect(body).toContain('>Salvar para depois<');
+    expect(body).toContain('>Baixados<');
     expect(body).not.toContain('>Biblioteca<');
     expect(body).not.toContain('class="contagem');
+
+    const ordem = ['Mixes e rádios', 'Playlists', 'Faixas', 'Vídeos', 'Artistas', 'Álbuns'];
+    const posicoes = ordem.map((rotulo) => body.indexOf(`>${rotulo}<`));
+    expect(posicoes).toEqual([...posicoes].sort((a, b) => a - b));
   });
 });
 
 describe('Sidebar com coleção e contagens', () => {
-  it('só desenha os itens dinâmicos quando recebe a coleção', () => {
+  it('desenha a coleção fixa e ainda aceita itens extras', () => {
     const semItens = render(Sidebar, { props: { logada: true } });
     expect(semItens.body).toContain('>Álbuns<');
-    expect(semItens.body).not.toContain('Artistas');
+    expect(semItens.body).toContain('Artistas');
 
     const { body } = render(Sidebar, { props: { logada: true, itensColecao: colecao } });
 
-    expect(body).toContain('Artistas');
     expect(body).toContain('aria-label="Coleção"');
+    expect(classe(body, 'item')).toBeGreaterThan(classe(semItens.body, 'item'));
+  });
+
+  it('contagem do contrato aparece no item da coleção', () => {
+    const { body } = render(Sidebar, {
+      props: {
+        logada: true,
+        contagens: { tracks: 213, albums: 224, artists: 261, playlists: 11, downloads: 4 },
+      },
+    });
+
+    expect(body).toContain('224');
+    expect(body).toContain('261');
+    expect(body).toContain('213');
+    expect(body).toContain('11');
+    expect(body).toContain('4');
   });
 
   it('contagem só nasce com número, inclusive zero', () => {

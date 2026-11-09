@@ -1,6 +1,6 @@
 import { createContext } from 'svelte';
 import { urlDaCapa } from '../ipc/capas';
-import type { LibraryResults, PlaybackQuality, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import type { LibraryResults, PlaybackQuality, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import {
   acomodarSeek,
   alvoSeekMs,
@@ -52,7 +52,7 @@ export interface DependenciasTocador {
   repeat: (mode: string) => Promise<QueueStatus>;
   biblioteca: () => Promise<LibraryResults>;
   definirFila: (trackIds: string[], index: number) => Promise<QueueStatus>;
-  tocarLista: (trackIds: string[], index: number) => Promise<QueueStatus>;
+  tocarLista: (trackIds: string[], index: number, source?: QueueSource | null) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
 }
 
@@ -228,11 +228,15 @@ export class Tocador {
     }
   }
 
-  async tocarLista(trackIds: readonly string[], indice: number): Promise<boolean> {
+  async tocarLista(
+    trackIds: readonly string[],
+    indice: number,
+    origem: QueueSource | null = null,
+  ): Promise<boolean> {
     const faixas = faixasValidas(trackIds);
     if (faixas.length === 0) return false;
     try {
-      this.aplicar(await this.deps.tocarLista(faixas, Math.max(0, indice)));
+      this.aplicar(await this.deps.tocarLista(faixas, Math.max(0, indice), origem));
       await this.lerFila();
       return true;
     } catch (erro) {

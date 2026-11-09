@@ -7,13 +7,14 @@ const required = [
   '/search',
   '/feed',
   '/library',
+  '/library/:colecao',
   '/detail/:id',
   '/queue',
   '/settings',
 ];
 
 describe('route contract', () => {
-  it('exposes the eight routes of the 0.1 shell', () => {
+  it('exposes the nine routes of the collection shell', () => {
     expect([...routePaths].sort()).toEqual([...required].sort());
   });
 

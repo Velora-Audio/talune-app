@@ -14,6 +14,7 @@ export const routes: Record<string, Component> = {
   '/search': Search,
   '/feed': Feed,
   '/library': Library,
+  '/library/:colecao': Library,
   '/detail/:id': Detail,
   '/queue': Queue,
   '/settings': Settings,

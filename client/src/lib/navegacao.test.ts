@@ -9,12 +9,24 @@ describe('secoesVisiveis', () => {
     expect(secoes.colecao.length).toBeGreaterThan(0);
   });
 
-  it('o item da colecao leva para /library como Álbuns', () => {
-    expect(secoesVisiveis(true).colecao).toContainEqual({
-      rota: '/library',
-      rotulo: 'Álbuns',
-      icone: 'biblioteca',
-    });
+  it('a colecao segue a ordem do dono e leva cada area para sua rota', () => {
+    const colecao = secoesVisiveis(true).colecao;
+
+    expect(colecao.map((item) => item.rotulo)).toEqual([
+      'Mixes e rádios',
+      'Playlists',
+      'Faixas',
+      'Vídeos',
+      'Artistas',
+      'Álbuns',
+      'Compras',
+      'Salvar para depois',
+      'Baixados',
+    ]);
+    expect(colecao.find((item) => item.rotulo === 'Álbuns')?.rota).toBe('/library/albuns');
+  });
+
+  it('nao existe item Biblioteca: o rotulo e do dominio', () => {
     expect(secoesVisiveis(true).colecao.some((item) => item.rotulo === 'Biblioteca')).toBe(false);
   });
 
@@ -36,5 +48,29 @@ describe('secoesVisiveis', () => {
   it('mantem ajustes nos dois estados', () => {
     expect(secoesVisiveis(true).rodape.map((d) => d.rota)).toContain('/settings');
     expect(secoesVisiveis(false).rodape.map((d) => d.rota)).toContain('/settings');
+  });
+
+  it('injeta a contagem do contrato so nas areas que existem', () => {
+    const colecao = secoesVisiveis(true, {
+      tracks: 213,
+      albums: 224,
+      artists: 261,
+      playlists: 11,
+      downloads: 4,
+    }).colecao;
+
+    const contagem = (rotulo: string) =>
+      colecao.find((item) => item.rotulo === rotulo)?.contagem ?? null;
+
+    expect(contagem('Álbuns')).toBe(224);
+    expect(contagem('Artistas')).toBe(261);
+    expect(contagem('Faixas')).toBe(213);
+    expect(contagem('Playlists')).toBe(11);
+    expect(contagem('Baixados')).toBe(4);
+    expect(contagem('Mixes e rádios')).toBeNull();
+  });
+
+  it('sem estatistica nao inventa contagem', () => {
+    expect(secoesVisiveis(true).colecao.every((item) => item.contagem == null)).toBe(true);
   });
 });

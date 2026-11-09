@@ -159,6 +159,63 @@ export interface LibraryResults {
   tracks: TrackSummary[];
 }
 
+export type LibraryKind = 'albums' | 'artists' | 'tracks' | 'playlists' | 'favorites';
+
+export type LibrarySort = 'added' | 'alphabetical' | 'release' | 'artist';
+
+export interface LibraryItem {
+  type: CatalogItemType;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageId: string | null;
+  durationMs: number | null;
+  explicit: boolean | null;
+  quality: string | null;
+  qualityTier: string | null;
+  releaseDate: string | null;
+  itemCount: number | null;
+  trackNumber: number | null;
+  volumeNumber: number | null;
+  artistId: string | null;
+  albumId: string | null;
+  description?: string | null;
+  videoCoverId?: string | null;
+}
+
+export interface LibraryPage {
+  items: LibraryItem[];
+  total: number;
+}
+
+export interface LibraryStats {
+  tracks: number;
+  albums: number;
+  artists: number;
+  playlists: number;
+  downloads: number;
+  history: number;
+}
+
+export interface LibrarySync {
+  tracks: number;
+  albums: number;
+  artists: number;
+  playlists: number;
+}
+
+export interface LibraryQueryParams {
+  kind: LibraryKind;
+  limit?: number;
+  offset?: number;
+  sort?: LibrarySort;
+}
+
+export interface QueueSource {
+  kind: string;
+  title: string;
+}
+
 export interface QueueStatus {
   trackId: string;
   positionMs: number;
