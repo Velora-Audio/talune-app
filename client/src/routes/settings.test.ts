@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/tocador/Tocador.svelte', () => ({
   getTocador: () => ({
@@ -12,9 +12,19 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
   setTocador: () => {},
 }));
 
+import { idsVisiveis } from '../lib/configuracoes/busca';
+import { efeitos } from '../lib/janela/efeitos.svelte';
+import { plataforma } from '../lib/janela/plataforma.svelte';
+import { modoTocador } from '../lib/ipc/modoTocador.svelte';
 import Settings, { ITENS_CONFIGURACAO, secaoDaRota } from './Settings.svelte';
 
 const fonte = readFileSync(new URL('./Settings.svelte', import.meta.url), 'utf8');
+
+afterEach(() => {
+  efeitos.definir(true);
+  modoTocador.definir('compacta');
+  plataforma.material = null;
+});
 
 describe('tela de configurações', () => {
   it('mantém a identidade estável das seções do contrato', () => {
@@ -26,6 +36,9 @@ describe('tela de configurações', () => {
     expect(body).toContain('id="capas"');
     expect(body).toContain('id="capas.qualidade"');
     expect(body).toContain('id="capas.animadas"');
+    expect(body).toContain('id="aparencia"');
+    expect(body).toContain('id="aparencia.transparencia"');
+    expect(body).toContain('id="aparencia.tocador"');
     expect(body).toContain('id="sobre"');
     expect(body).toContain('id="sobre.versao"');
   });
@@ -38,6 +51,7 @@ describe('tela de configurações', () => {
     expect(body).toContain('href="#/settings/conta"');
     expect(body).toContain('href="#/settings/audio"');
     expect(body).toContain('href="#/settings/capas"');
+    expect(body).toContain('href="#/settings/aparencia"');
     expect(body).toContain('href="#/settings/sobre"');
   });
 
@@ -65,14 +79,49 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason)');
   });
 
-  it('não mostra seção de reprodução, aparência ou efeitos sem contrato', () => {
+  it('mostra a aparência com transparência e modo do tocador', () => {
     const { body } = render(Settings);
 
-    expect(body).not.toContain('Exibir');
-    expect(body).not.toContain('Modo do tocador');
-    expect(body).not.toContain('Efeitos de transparência');
-    expect(body).not.toContain('Pill flutuante');
-    expect(body).not.toContain('Barra no rodapé');
+    expect(body).toContain('Efeitos de transparência');
+    expect(body).toContain('Mica no Windows, Liquid Glass no Apple');
+    expect(body).toContain('Desligado deixa o fundo sólido.');
+    expect(body).toContain('Pill flutuante');
+    expect(body).toContain('Barra no rodapé');
+    expect(body).toContain('role="switch"');
+    expect(body).toContain('role="radiogroup"');
+  });
+
+  it('liga a transparência ao estado real e ao material da plataforma', () => {
+    expect(fonte).toContain('marcado={efeitos.ligado}');
+    expect(fonte).toContain('aoAlternar={alternarTransparencia}');
+    expect(fonte).toContain('definirTransparencia(ligada)');
+    expect(fonte).toContain('plataforma.material');
+  });
+
+  it('sem material do sistema a nota aparece e o interruptor continua ativo', () => {
+    const semMaterial = render(Settings).body;
+
+    expect(semMaterial).toContain('Este sistema não oferece material de janela; o fundo fica sólido.');
+
+    plataforma.material = 'mica';
+    const comMaterial = render(Settings).body;
+
+    expect(comMaterial).not.toContain('Este sistema não oferece material de janela');
+  });
+
+  it('liga o modo do tocador ao segmentado com as duas variantes', () => {
+    expect(fonte).toContain('VARIANTES_TOCADOR.map');
+    expect(fonte).toContain('valor={modoTocador.variante}');
+    expect(fonte).toContain('aoEscolher={escolherModoTocador}');
+    expect(fonte).toContain('definirModoTocador(valor)');
+  });
+
+  it('a busca encontra transparência e tocador', () => {
+    const transparencia = idsVisiveis(ITENS_CONFIGURACAO, 'transparência');
+    const tocador = idsVisiveis(ITENS_CONFIGURACAO, 'tocador');
+
+    expect(transparencia.has('aparencia.transparencia')).toBe(true);
+    expect(tocador.has('aparencia.tocador')).toBe(true);
   });
 
   it('não mostra o bloco de armazenamento de capas antes da wire 1.19', () => {
@@ -104,10 +153,11 @@ describe('tela de configurações', () => {
 
   it('oferece a qualidade de reprodução com os tiers do wire', () => {
     const { body } = render(Settings);
+    const qualidade = body.slice(body.indexOf('id="audio.qualidade"'), body.indexOf('id="audio.saida"'));
 
     expect(body).toContain('Qualidade de reprodução');
     expect(body).toContain('role="radiogroup"');
-    expect((body.match(/role="radio"/g) ?? []).length).toBe(4);
+    expect((qualidade.match(/role="radio"/g) ?? []).length).toBe(4);
     expect(body).toContain('16-BIT 44.1KHZ');
   });
 
@@ -137,6 +187,8 @@ describe('tela de configurações', () => {
     expect(secaoDaRota('audio')).toBe('audio');
     expect(secaoDaRota('audio.qualidade')).toBe('audio');
     expect(secaoDaRota('capas.animadas')).toBe('capas');
+    expect(secaoDaRota('aparencia')).toBe('aparencia');
+    expect(secaoDaRota('aparencia.tocador')).toBe('aparencia');
     expect(secaoDaRota('sobre.versao')).toBe('sobre');
     expect(secaoDaRota('desconhecida')).toBeNull();
     expect(secaoDaRota('')).toBeNull();

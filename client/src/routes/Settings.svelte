@@ -11,6 +11,7 @@
     { id: 'conta', titulo: 'Conta', itens: ['conta'] },
     { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida'] },
     { id: 'capas', titulo: 'Capas', itens: ['capas.qualidade', 'capas.animadas'] },
+    { id: 'aparencia', titulo: 'Aparência', itens: ['aparencia.transparencia', 'aparencia.tocador'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
   ];
 
@@ -51,6 +52,20 @@
       palavras: ['capa', 'animada', 'clipe', 'vídeo'],
     },
     {
+      id: 'aparencia.transparencia',
+      titulo: 'Efeitos de transparência',
+      descricao: 'Aplica o material da plataforma (Mica no Windows, Liquid Glass no Apple). Desligado deixa o fundo sólido.',
+      secao: 'Aparência',
+      palavras: ['transparência', 'mica', 'vidro', 'liquid glass', 'material', 'fundo', 'janela', 'player'],
+    },
+    {
+      id: 'aparencia.tocador',
+      titulo: 'Modo do tocador',
+      descricao: 'Pill flutuante sobre o conteúdo ou barra compacta no rodapé.',
+      secao: 'Aparência',
+      palavras: ['tocador', 'player', 'pill', 'barra', 'rodapé', 'modo', 'variante'],
+    },
+    {
       id: 'sobre.versao',
       titulo: 'Versão',
       descricao: 'Versão do cliente e plataforma em uso.',
@@ -84,12 +99,21 @@
   import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import type { ClientInfo, CoverQualityId, PlaybackQuality } from '../lib/ipc/types';
+  import { VARIANTES_TOCADOR, modoTocador, type VarianteTocador } from '../lib/ipc/modoTocador.svelte';
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
   import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { definirModoTocador, definirTransparencia } from '../lib/configuracoes/aparencia';
   import { idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
   import { saidaAudio } from '../lib/configuracoes/saida.svelte';
   import { textoFallbackSaida } from '../lib/configuracoes/saida';
+  import { efeitos } from '../lib/janela/efeitos.svelte';
+  import { plataforma } from '../lib/janela/plataforma.svelte';
+
+  const ROTULOS_TOCADOR: Record<VarianteTocador, string> = {
+    completa: 'Pill flutuante',
+    compacta: 'Barra no rodapé',
+  };
 
   let { params }: { params?: { secao?: string } } = $props();
 
@@ -115,6 +139,10 @@
     motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason),
   );
   const textoFallback = $derived(textoFallbackSaida(saidaAudio.fallback));
+  const opcoesTocador = $derived(
+    VARIANTES_TOCADOR.map((variante) => ({ valor: variante, rotulo: ROTULOS_TOCADOR[variante] })),
+  );
+  const semMaterial = $derived(plataforma.material === null);
 
   onMount(() => {
     const pararSaida = saidaAudio.assinar();
@@ -183,6 +211,18 @@
     return preferenciasDeCapa.definirAnimadas(ligada);
   }
 
+  function alternarTransparencia(ligada: boolean): void {
+    definirTransparencia(ligada);
+  }
+
+  function escolherModoTocador(valor: string): void {
+    definirModoTocador(valor);
+  }
+
+  function itensDaSecao(id: string): readonly string[] {
+    return SECOES_CONFIGURACAO.find((secao) => secao.id === id)?.itens ?? [];
+  }
+
   function visivel(id: string): boolean {
     return visiveis.has(id);
   }
@@ -219,7 +259,7 @@
           aoAcao={() => (termo = '')}
         />
       {:else}
-        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[0]?.itens ?? [], visiveis)}
+        {#if secaoTemItemVisivel(itensDaSecao('conta'), visiveis)}
           <SettingsSection id="conta" titulo="Conta" descricao="Perfil conectado neste aparelho.">
             <SettingRow
               id="conta"
@@ -247,7 +287,7 @@
           </SettingsSection>
         {/if}
 
-        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[1]?.itens ?? [], visiveis)}
+        {#if secaoTemItemVisivel(itensDaSecao('audio'), visiveis)}
           <SettingsSection id="audio" titulo="Áudio" descricao="Qualidade entregue pelo engine.">
             {#if visivel('audio.qualidade')}
               <SettingRow
@@ -307,7 +347,7 @@
           </SettingsSection>
         {/if}
 
-        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[2]?.itens ?? [], visiveis)}
+        {#if secaoTemItemVisivel(itensDaSecao('capas'), visiveis)}
           <SettingsSection id="capas" titulo="Capas" descricao="Arte dos álbuns e playlists.">
             {#if visivel('capas.qualidade')}
               <SettingRow
@@ -346,7 +386,47 @@
           </SettingsSection>
         {/if}
 
-        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[3]?.itens ?? [], visiveis)}
+        {#if secaoTemItemVisivel(itensDaSecao('aparencia'), visiveis)}
+          <SettingsSection id="aparencia" titulo="Aparência" descricao="Preferências visuais deste aparelho.">
+            {#if visivel('aparencia.transparencia')}
+              <SettingRow
+                id="aparencia.transparencia"
+                titulo="Efeitos de transparência"
+                descricao="Aplica o material da plataforma (Mica no Windows, Liquid Glass no Apple). Desligado deixa o fundo sólido."
+                controleLargo
+              >
+                <div class="aparencia">
+                  <SettingToggle
+                    rotulo="Efeitos de transparência"
+                    marcado={efeitos.ligado}
+                    aoAlternar={alternarTransparencia}
+                  />
+                  {#if semMaterial}
+                    <p class="nota-aparencia">Este sistema não oferece material de janela; o fundo fica sólido.</p>
+                  {/if}
+                </div>
+              </SettingRow>
+            {/if}
+
+            {#if visivel('aparencia.tocador')}
+              <SettingRow
+                id="aparencia.tocador"
+                titulo="Modo do tocador"
+                descricao="A pill acompanha a rolagem sobre o conteúdo; a barra compacta ocupa o rodapé."
+                controleLargo
+              >
+                <SettingSegmented
+                  rotulo="Modo do tocador"
+                  opcoes={opcoesTocador}
+                  valor={modoTocador.variante}
+                  aoEscolher={escolherModoTocador}
+                />
+              </SettingRow>
+            {/if}
+          </SettingsSection>
+        {/if}
+
+        {#if secaoTemItemVisivel(itensDaSecao('sobre'), visiveis)}
           <SettingsSection id="sobre" titulo="Sobre" descricao="Informações do cliente.">
             <SettingRow
               id="sobre.versao"
@@ -461,6 +541,19 @@
   }
 
   .nota-saida {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-wrap: pretty;
+  }
+
+  .aparencia {
+    display: block grid;
+    gap: var(--tl-space-md);
+    inline-size: 100%;
+  }
+
+  .nota-aparencia {
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-caption-size);
     line-height: var(--tl-type-caption-line-height);
