@@ -19,7 +19,7 @@ describe('tela de detalhe (album e artista)', () => {
 
   it('só a página do artista tem título de seção de faixas', () => {
     expect(fonte).not.toContain('secaoFaixas.title}</h2>');
-    expect(fonte).toContain('Músicas mais populares');
+    expect(fonte).toContain('Músicas populares');
   });
 
   it('conecta com os comandos do IPC de catalogo', () => {
@@ -121,7 +121,7 @@ describe('tela de detalhe (album e artista)', () => {
 
   it('numeração só em álbum e cabeçalho de colunas só em playlist e mix', () => {
     expect(fonte).toContain('numero={ehAlbum ?');
-    expect(fonte).toContain('colunas={ehPlaylist || ehArtista}');
+    expect(fonte).toContain('colunas={ehPlaylist}');
     expect(fonte).toContain('<CabecalhoColunas />');
   });
 
@@ -133,9 +133,24 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).not.toContain('expandirPopulares');
   });
 
-  it('destaca o lançamento recente vindo da data do core', () => {
-    expect(fonte).toContain('Lançamento recente');
-    expect(fonte).toContain('lancamentoRecente(secoes)');
-    expect(fonte).toContain('formatarDataLancamento(lancamento?.releaseDate)');
+  it('destaca o lançamento recente só pela seção latest_release do core', () => {
+    expect(fonte).toContain('lancamentoDoCore(secoes)');
+    expect(fonte).toContain('SECAO_LANCAMENTO_RECENTE');
+    expect(fonte).not.toContain('lancamentoRecente');
+    expect(fonte).not.toContain('estaNosUltimosDias');
+    expect(fonte).not.toContain('90');
+  });
+
+  it('coloca lançamento e músicas populares na mesma faixa de duas colunas', () => {
+    expect(fonte).toContain('destaques-artista');
+    expect(fonte).toContain('destaques-grade');
+    expect(fonte).toContain('data-sem-lancamento');
+    expect(fonte).toContain('faixas-populares');
+    expect(fonte).toContain('<FaixaPopular');
+    expect(fonte).toContain('@container');
+  });
+
+  it('não repete a seção latest_release nos trilhos adicionais', () => {
+    expect(fonte).toContain('s.id !== SECAO_LANCAMENTO_RECENTE');
   });
 });
