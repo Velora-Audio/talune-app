@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import CacheCapas from '../components/configuracoes/CacheCapas.svelte';
   import CapasAnimadas from '../components/configuracoes/CapasAnimadas.svelte';
   import QualidadeReproducao from '../components/configuracoes/QualidadeReproducao.svelte';
   import { authLogout, authStatus } from '../lib/ipc/commands';
@@ -102,7 +101,6 @@
       aoEscolherQualidade={(qualidade) => preferenciasDeCapa.definirQualidade(qualidade)}
       aoAlternarAnimadas={(ligada) => preferenciasDeCapa.definirAnimadas(ligada)}
     />
-    <CacheCapas />
   </div>
 
   <div class="bloco">

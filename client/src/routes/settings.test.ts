@@ -104,16 +104,16 @@ describe('tela de configurações', () => {
     expect(body).toContain('16-BIT 44.1KHZ');
   });
 
-  it('oferece a seção de capas animadas com o interruptor e gerenciamento de cache', () => {
+  it('oferece a seção de capas só com o interruptor real, sem cache visual', () => {
     const { body } = render(Settings);
 
     expect(body).toContain('>Capas</h2>');
     expect(body).toContain('Capas animadas');
     expect(body).toContain('role="switch"');
-    expect(body).toContain('Armazenamento em disco das capas');
-    for (const rotulo of ['Otimizado (1 GB)', 'Compromisso (10 GB)', 'Conforto (30 GB)', 'Personalizado']) {
-      expect(body).toContain(rotulo);
-    }
+    expect(body).not.toContain('Armazenamento em disco das capas');
+    expect(body).not.toContain('Limpar cache de capas');
+    expect(body).not.toContain('Otimizado (1 GB)');
+    expect(fonte).not.toContain('CacheCapas');
   });
 
   it('sem resposta do core as preferências de capa ficam desabilitadas', () => {
