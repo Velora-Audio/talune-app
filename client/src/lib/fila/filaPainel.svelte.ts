@@ -26,6 +26,32 @@ export interface DependenciasFila {
   assinarFila: (handler: () => void) => Promise<() => void>;
 }
 
+const CHAVE_ARMAZEM = 'talune.fila-aberta';
+
+function armazem(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function filaAbertaGravada(): boolean {
+  try {
+    return armazem()?.getItem(CHAVE_ARMAZEM) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function gravarFilaAberta(aberta: boolean): void {
+  try {
+    armazem()?.setItem(CHAVE_ARMAZEM, aberta ? 'true' : 'false');
+  } catch {
+    return;
+  }
+}
+
 const ROTULOS_ORIGEM: Record<string, string> = {
   album: 'Álbum',
   artist: 'Artista',
@@ -95,7 +121,7 @@ function mensagem(erro: unknown): string {
 }
 
 export class FilaPainel {
-  aberta = $state(false);
+  aberta = $state(filaAbertaGravada());
   carregando = $state(false);
   ocupada = $state(false);
   confirmandoLimpeza = $state(false);
@@ -114,14 +140,19 @@ export class FilaPainel {
   async abrir(): Promise<void> {
     if (this.aberta) return;
     this.aberta = true;
-    this.erro = null;
-    this.#assinarEventos();
-    await this.carregar();
+    gravarFilaAberta(true);
+    await this.#ativar();
+  }
+
+  async iniciar(): Promise<void> {
+    if (!this.aberta || this.#pararEventos !== null || this.carregando) return;
+    await this.#ativar();
   }
 
   fechar(): void {
     if (!this.aberta) return;
     this.aberta = false;
+    gravarFilaAberta(false);
     this.confirmandoLimpeza = false;
     this.carregando = false;
     this.itens = [];
@@ -201,6 +232,12 @@ export class FilaPainel {
     } finally {
       this.ocupada = false;
     }
+  }
+
+  async #ativar(): Promise<void> {
+    this.erro = null;
+    this.#assinarEventos();
+    await this.carregar();
   }
 
   async #item(id: string): Promise<ItemFila> {

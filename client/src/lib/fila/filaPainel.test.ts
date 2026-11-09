@@ -1,14 +1,40 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import {
   descricaoLimpeza,
+  filaAbertaGravada,
   FilaPainel,
+  gravarFilaAberta,
   rotuloContagem,
   rotuloOrigem,
   tituloDoItem,
   type DependenciasFila,
   type ItemFila,
 } from './filaPainel.svelte';
+
+function memoria(entradas: Record<string, string> = {}): Storage {
+  const dados = new Map(Object.entries(entradas));
+  return {
+    getItem: (chave: string) => dados.get(chave) ?? null,
+    setItem: (chave: string, valor: string) => {
+      dados.set(chave, valor);
+    },
+    removeItem: (chave: string) => {
+      dados.delete(chave);
+    },
+    clear: () => {
+      dados.clear();
+    },
+    key: (indice: number) => [...dados.keys()][indice] ?? null,
+    get length() {
+      return dados.size;
+    },
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const status: QueueStatus = {
   trackId: '',
@@ -87,6 +113,41 @@ describe('FilaPainel', () => {
     expect(painel.itens[0]?.titulo).toBe('Faixa 11');
     expect(painel.origem?.kind).toBe('album');
     expect(rotuloOrigem(painel.origem)).toBe('Álbum · Maré de Vidro');
+  });
+
+  it('grava aberto e fechado como preferência local de layout', async () => {
+    const armazem = memoria();
+    vi.stubGlobal('localStorage', armazem);
+    const painel = new FilaPainel(dependencias());
+
+    await painel.abrir();
+    expect(armazem.getItem('talune.fila-aberta')).toBe('true');
+
+    painel.fechar();
+    expect(armazem.getItem('talune.fila-aberta')).toBe('false');
+  });
+
+  it('restaura a preferência aberta e carrega a fila ao iniciar', async () => {
+    vi.stubGlobal('localStorage', memoria({ 'talune.fila-aberta': 'true' }));
+    const deps = dependencias();
+    const painel = new FilaPainel(deps);
+
+    expect(painel.aberta).toBe(true);
+    await painel.iniciar();
+
+    expect(deps.fila).toHaveBeenCalledTimes(1);
+    expect(painel.itens.map((item) => item.id)).toEqual(['11', '12']);
+  });
+
+  it('não carrega ao iniciar quando a preferência é fechada', async () => {
+    vi.stubGlobal('localStorage', memoria());
+    const deps = dependencias();
+    const painel = new FilaPainel(deps);
+
+    await painel.iniciar();
+
+    expect(painel.aberta).toBe(false);
+    expect(deps.fila).not.toHaveBeenCalled();
   });
 
   it('reaproveita metadado já buscado ao recarregar', async () => {
@@ -184,6 +245,20 @@ describe('FilaPainel', () => {
 
     expect(painel.itens).toEqual([]);
     expect(painel.aberta).toBe(false);
+  });
+});
+
+describe('preferência de abertura', () => {
+  it('lê e grava a chave local de layout', () => {
+    const armazem = memoria();
+    vi.stubGlobal('localStorage', armazem);
+
+    expect(filaAbertaGravada()).toBe(false);
+    gravarFilaAberta(true);
+    expect(armazem.getItem('talune.fila-aberta')).toBe('true');
+    expect(filaAbertaGravada()).toBe(true);
+    gravarFilaAberta(false);
+    expect(filaAbertaGravada()).toBe(false);
   });
 });
 

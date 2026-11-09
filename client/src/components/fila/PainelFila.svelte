@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Icone from '../Icone.svelte';
   import Botao from '../comum/Botao.svelte';
   import Dialogo from '../comum/Dialogo.svelte';
@@ -16,7 +17,7 @@
     type ItemFila,
   } from '../../lib/fila/filaPainel.svelte';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
-  import { proximoIndiceFoco, SELETOR_FOCAVEL } from '../../lib/fila/focoPainel';
+  import { focoDentroDoPainel } from '../../lib/fila/focoPainel';
 
   interface Propriedades {
     fila?: FilaPainel;
@@ -24,7 +25,6 @@
 
   let { fila = filaPainel }: Propriedades = $props();
 
-  const id = $props.id();
   const TAMANHO_CAPA = 80;
 
   let painel = $state<HTMLElement | null>(null);
@@ -41,52 +41,21 @@
         : `Tocando agora: ${tituloDoItem(atual)}`,
   );
 
+  onMount(() => {
+    void fila.iniciar();
+  });
+
   function rotuloTocar(item: ItemFila): string {
     const artista = item.artista ?? '';
     const titulo = tituloDoItem(item);
     return artista === '' ? `Tocar ${titulo}` : `Tocar ${titulo}, ${artista}`;
   }
 
-  function montar(no: HTMLElement) {
-    const anterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  function ancorar(no: HTMLElement) {
     painel = no;
-    const inicial = no.querySelector<HTMLElement>('[data-foco-inicial]') ?? no;
-    inicial.focus();
     return () => {
       painel = null;
-      if (anterior?.isConnected) anterior.focus();
     };
-  }
-
-  function foraDoPainel(alvo: EventTarget | null): boolean {
-    if (!(alvo instanceof Node)) return true;
-    if (painel?.contains(alvo)) return false;
-    if (alvo instanceof Element && alvo.closest('[data-focus-key="tocador-fila"]')) return false;
-    return true;
-  }
-
-  function aoApontarFora(evento: PointerEvent): void {
-    if (!fila.aberta || fila.confirmandoLimpeza) return;
-    if (foraDoPainel(evento.target)) fila.fechar();
-  }
-
-  function prenderFoco(evento: KeyboardEvent): void {
-    if (painel === null) return;
-    const focaveis = [...painel.querySelectorAll<HTMLElement>(SELETOR_FOCAVEL)];
-    if (focaveis.length === 0) {
-      evento.preventDefault();
-      painel.focus();
-      return;
-    }
-    const ativo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const destino = proximoIndiceFoco(
-      focaveis.length,
-      ativo === null ? -1 : focaveis.indexOf(ativo),
-      evento.shiftKey,
-    );
-    if (destino === null) return;
-    evento.preventDefault();
-    focaveis[destino]?.focus();
   }
 
   function aoTeclar(evento: KeyboardEvent): void {
@@ -99,33 +68,28 @@
       return;
     }
     if (evento.defaultPrevented) return;
-    if (evento.key === 'Escape' || deveAlternarFila(evento)) {
+    if (deveAlternarFila(evento)) {
       evento.preventDefault();
       fila.fechar();
       return;
     }
-    if (evento.key === 'Tab') prenderFoco(evento);
+    if (evento.key === 'Escape' && focoDentroDoPainel(painel, document.activeElement)) {
+      evento.preventDefault();
+      fila.fechar();
+    }
   }
 </script>
 
-<svelte:window onpointerdown={aoApontarFora} onkeydown={aoTeclar} />
+<svelte:window onkeydown={aoTeclar} />
 
 {#if fila.aberta}
-  <div
-    class="fila"
-    role="dialog"
-    aria-modal="false"
-    aria-labelledby={`${id}-titulo`}
-    tabindex="-1"
-    {@attach montar}
-  >
+  <aside class="fila" aria-label="Fila de reprodução" {@attach ancorar}>
     <header class="cabecalho">
-      <h2 class="titulo" id={`${id}-titulo`}>Fila</h2>
+      <h2 class="titulo">Fila</h2>
       <span class="contagem">{contagem}</span>
       <button
         type="button"
         class="fechar"
-        data-foco-inicial
         data-focus-key="fila-fechar"
         aria-label="Fechar fila"
         onclick={() => fila.fechar()}
@@ -220,7 +184,7 @@
         </Botao>
       {/if}
     </footer>
-  </div>
+  </aside>
 {/if}
 
 {#if fila.confirmandoLimpeza}
@@ -238,25 +202,18 @@
 
 <style>
   .fila {
-    position: fixed;
-    inset-block-start: var(--topo-painel-fila, var(--tl-space-lg));
-    inset-block-end: calc(var(--reprodutor-altura, var(--tl-size-player-bar)) + var(--tl-space-md));
-    inset-inline-end: var(--tl-space-lg);
-    z-index: var(--tl-z-overlay);
+    grid-column: 3;
+    grid-row: var(--fila-linha, 1);
+    align-self: stretch;
     display: block flex;
     flex-direction: column;
-    inline-size: min(var(--tl-size-queue-panel), calc(100vi - var(--tl-space-xxl)));
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-lg);
-    background-color: color-mix(in oklab, var(--tl-color-surface) 88%, var(--tl-color-background));
+    inline-size: var(--tl-size-queue-panel);
+    min-inline-size: 0;
+    margin-block-end: var(--fila-recuo, 0);
+    border-inline-start: var(--tl-size-hairline) solid var(--tl-color-border);
+    background-color: var(--tl-color-surface);
     color: var(--tl-color-text-primary);
-    box-shadow: var(--tl-elevation-3);
     overflow: hidden;
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-    }
   }
 
   .cabecalho {
@@ -483,7 +440,33 @@
     border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
   }
 
+  @media (width < 64rem) { /* token-pendente: limiar do painel sobreposto, pedir token ao talune-design */
+    .fila {
+      position: fixed;
+      inset-block-start: var(--topo-painel-fila, var(--tl-space-lg));
+      inset-block-end: calc(
+        var(--reprodutor-altura, var(--tl-size-player-bar)) + var(--tl-space-md)
+      );
+      inset-inline-end: var(--tl-space-lg);
+      z-index: var(--tl-z-overlay);
+      inline-size: min(var(--tl-size-queue-panel), calc(100vi - var(--tl-space-xxl)));
+      margin-block-end: 0;
+      border: var(--tl-size-hairline) solid var(--tl-color-border);
+      border-radius: var(--tl-radius-lg);
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-surface) 88%,
+        var(--tl-color-background)
+      );
+      box-shadow: var(--tl-elevation-3);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .fila {
+      animation: abrir-fila var(--tl-motion-base) var(--tl-motion-easing-standard);
+    }
+
     .item,
     .fechar,
     .tocar,
@@ -491,6 +474,24 @@
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
         color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
+
+    @media (width < 64rem) { /* token-pendente: mesmo limiar do painel sobreposto */
+      .fila {
+        animation-name: abrir-fila-sobreposta;
+      }
+    }
+  }
+
+  @keyframes abrir-fila {
+    from {
+      inline-size: 0;
+    }
+  }
+
+  @keyframes abrir-fila-sobreposta {
+    from {
+      translate: 100% 0;
     }
   }
 </style>
