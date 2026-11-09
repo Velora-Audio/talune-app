@@ -46,6 +46,23 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   Home/End) com contagem por categoria, `aria-controls` para o painel e estado
   vazio por categoria. O filtro vive em `?tipo=` e o clique só troca a
   exibição; a busca já traz todas as categorias, sem nova ida ao core.
+- Coleção real na biblioteca (2026-11-09). Spec em
+  [specs/2026-11-09-colecao-biblioteca.md](specs/2026-11-09-colecao-biblioteca.md).
+  - Shell: `library_query` (`kind`, `limit?`, `offset?`, `sort?`), `library_stats`
+    e `library_sync` (`mode?`, padrão `full`), cada um 1:1 com o wire e com
+    `allow-*` na capability. DTOs `LibraryPage`, `LibraryItem`, `LibraryStats` e
+    `LibrarySync`, sem segredo nem URL. `queue_play_list` aceita o `QueueSource`
+    tipado e repassa `source` ao `play`.
+  - UI: `/library/:colecao` com Álbuns, Artistas (perfis seguidos), Faixas e
+    Playlists; paginação incremental por `offset`/`total`, ordenação pelos quatro
+    `sort` do contrato, estados de carregando/erro/vazio e "Sincronizar" com as
+    contagens devolvidas. Tocar faixa envia `source { kind: "library", title:
+    "Músicas" }`. Sidebar lista as nove áreas na ordem do dono e mostra as
+    contagens de `library_stats`.
+  - Em construção, sem dado simulado: Mixes e rádios, Vídeos, Compras, Salvar
+    para depois e Baixados.
+  - Fora da entrega: template de imagem em `library.query`, aba de favoritos,
+    faixas internas de playlist e filtros de download/qualidade/rótulo.
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).

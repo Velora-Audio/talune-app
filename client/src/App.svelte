@@ -11,6 +11,7 @@
     avisarPronto,
     clientInfo,
     libraryList,
+    libraryStats,
     muteSet,
     onLink,
     onQueueStatus,
@@ -41,6 +42,7 @@
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
   import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco';
+  import type { ContagensColecao } from './lib/navegacao';
 
   let ultimaRota = '';
 
@@ -93,6 +95,23 @@
   let variante = $derived(modoTocador.variante);
   let flutuante = $derived(ehFlutuante(variante));
   let custom = $derived(plataforma.emTauri && plataforma.sistema === 'windows');
+  let contagens = $state<ContagensColecao | null>(null);
+
+  $effect(() => {
+    if (!logada) {
+      contagens = null;
+      return;
+    }
+    let ativo = true;
+    libraryStats()
+      .then((stats) => {
+        if (ativo) contagens = stats;
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+  });
 
   onMount(() => {
     authStatus()
@@ -165,7 +184,7 @@
     <div class="arrasto-topo" data-tauri-drag-region aria-hidden="true"></div>
   {/if}
   <div class="coluna-trilho">
-    <Sidebar {logada} />
+    <Sidebar {logada} {contagens} />
   </div>
   <div class="conteudo">
     <BarraNav {logada} {nome} rotulo="Navegação" />

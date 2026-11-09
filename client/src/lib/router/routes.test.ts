@@ -7,6 +7,7 @@ const required = [
   '/search',
   '/feed',
   '/library',
+  '/library/:colecao',
   '/detail/:id',
   '/artist/:id/:secao',
   '/queue',
@@ -14,7 +15,7 @@ const required = [
 ];
 
 describe('route contract', () => {
-  it('exposes the nine routes of the 0.1 shell', () => {
+  it('exposes the routes of the shell with collection and artist sections', () => {
     expect([...routePaths].sort()).toEqual([...required].sort());
   });
 

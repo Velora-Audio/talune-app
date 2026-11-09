@@ -15,10 +15,14 @@ import type {
   CoverQuality,
   CoverQualityId,
   DeviceSummary,
+  LibraryPage,
+  LibraryQueryParams,
   LibraryResults,
+  LibraryStats,
+  LibrarySync,
   PlaybackQuality,
-  QueueStatus,
   QueueSource,
+  QueueStatus,
   QueueView,
   SearchScope,
   TrackRef,
@@ -92,8 +96,39 @@ export function catalogSearch(query: string, scope?: SearchScope): Promise<Catal
   return invoke<CatalogResults>('catalog_search', { query, scope: scope ?? null });
 }
 
-export function libraryList(): Promise<LibraryResults> {
-  return invoke<LibraryResults>('library_list');
+export function libraryQuery(params: LibraryQueryParams): Promise<LibraryPage> {
+  return invoke<LibraryPage>('library_query', {
+    kind: params.kind,
+    limit: params.limit ?? null,
+    offset: params.offset ?? 0,
+    sort: params.sort ?? null,
+  });
+}
+
+export function libraryStats(): Promise<LibraryStats> {
+  return invoke<LibraryStats>('library_stats');
+}
+
+export function librarySync(mode = 'full'): Promise<LibrarySync> {
+  return invoke<LibrarySync>('library_sync', { mode });
+}
+
+export async function libraryList(): Promise<LibraryResults> {
+  const page = await libraryQuery({ kind: 'tracks', limit: 100, offset: 0, sort: 'added' });
+  return {
+    tracks: page.items.map((item) => ({
+      trackId: item.id,
+      title: item.title,
+      artistName: item.subtitle ?? '',
+      durationMs: item.durationMs ?? 0,
+      imageId: item.imageId,
+      quality: item.quality,
+      qualityTier: item.qualityTier,
+      explicit: item.explicit,
+      artistId: item.artistId,
+      albumId: item.albumId,
+    })),
+  };
 }
 
 export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage> {

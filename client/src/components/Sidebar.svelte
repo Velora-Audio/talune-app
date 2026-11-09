@@ -40,17 +40,27 @@
   import Simbolo from './Simbolo.svelte';
   import { barraLateral } from '../lib/barraLateral.svelte';
   import { plataforma } from '../lib/janela/plataforma.svelte';
-  import { secoesVisiveis, type Destino } from '../lib/navegacao';
+  import {
+    secoesVisiveis,
+    type ContagensColecao,
+    type Destino,
+  } from '../lib/navegacao';
 
   interface Propriedades {
     logada: boolean;
+    contagens?: ContagensColecao | null;
     itensColecao?: ItemColecao[];
     playlists?: ItemPlaylist[];
   }
 
-  let { logada, itensColecao = [], playlists = [] }: Propriedades = $props();
+  let {
+    logada,
+    contagens = null,
+    itensColecao = [],
+    playlists = [],
+  }: Propriedades = $props();
 
-  const secoes = $derived(secoesVisiveis(logada));
+  const secoes = $derived(secoesVisiveis(logada, contagens));
   const colecaoVisivel = $derived(itensColecao.filter((item) => itemVisivel(item, logada)));
   const conviteColecao = $derived(precisaEntrar(itensColecao, logada));
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
@@ -110,6 +120,9 @@
   >
     <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
+    {#if contagemVisivel(item.contagem)}
+      <span class="contagem">{item.contagem}</span>
+    {/if}
   </a>
 {/snippet}
 

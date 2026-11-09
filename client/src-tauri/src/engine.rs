@@ -19,8 +19,8 @@ use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CoverAnimated, CoverQuality, DeviceSummary, LibraryResults, QueueSourceDto, QueueStatus,
-    QueueView, TrackArtistDto, TrackRef, TrackSummary,
+    CoverAnimated, CoverQuality, DeviceSummary, LibraryItem, LibraryPage, LibraryStats,
+    LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -909,13 +909,160 @@ pub fn fake_catalog_playlist(id: &str) -> Result<CatalogDetailPage, EngineError>
     Ok(page)
 }
 
-pub fn library_of(results: &Value) -> LibraryResults {
-    let tracks = results
-        .get("items")
-        .and_then(Value::as_array)
-        .map(|entries| entries.iter().map(catalog_track).collect())
-        .unwrap_or_default();
-    LibraryResults { tracks }
+pub fn library_page_of(page: &Value) -> Result<LibraryPage, EngineError> {
+    let page: payloads::LibraryQueryResult = serde_json::from_value(page.clone())
+        .map_err(|_| EngineError::protocol("library.query fora do contrato"))?;
+    Ok(LibraryPage {
+        items: page.items.into_iter().map(library_item).collect(),
+        total: page.total,
+    })
+}
+
+fn library_item(item: payloads::CatalogItem) -> LibraryItem {
+    LibraryItem {
+        item_type: item.item_type,
+        id: item.id,
+        title: item.title,
+        subtitle: item.subtitle,
+        image_id: item.image_id,
+        duration_ms: item.duration_ms,
+        explicit: item.explicit,
+        quality: item.quality.map(|quality| quality.as_str().to_owned()),
+        quality_tier: item.quality_tier,
+        release_date: item.release_date,
+        item_count: item.item_count,
+        track_number: item.track_number,
+        volume_number: item.volume_number,
+        artist_id: item.artist_id,
+        album_id: item.album_id,
+        description: item.description,
+        video_cover_id: item.video_cover_id,
+    }
+}
+
+fn library_stats_from(value: &Value) -> LibraryStats {
+    LibraryStats {
+        tracks: value.get("tracks").and_then(Value::as_u64).unwrap_or(0),
+        albums: value.get("albums").and_then(Value::as_u64).unwrap_or(0),
+        artists: value.get("artists").and_then(Value::as_u64).unwrap_or(0),
+        playlists: value.get("playlists").and_then(Value::as_u64).unwrap_or(0),
+        downloads: value.get("downloads").and_then(Value::as_u64).unwrap_or(0),
+        history: value.get("history").and_then(Value::as_u64).unwrap_or(0),
+    }
+}
+
+pub fn library_stats_of(stats: &Value) -> LibraryStats {
+    library_stats_from(stats)
+}
+
+pub fn library_sync_of(sync: &Value) -> LibrarySync {
+    let stats = library_stats_from(sync);
+    LibrarySync {
+        tracks: stats.tracks,
+        albums: stats.albums,
+        artists: stats.artists,
+        playlists: stats.playlists,
+    }
+}
+
+fn library_item_from_detail(item: CatalogDetailItem) -> LibraryItem {
+    LibraryItem {
+        item_type: item.item_type,
+        id: item.id,
+        title: item.title,
+        subtitle: item.subtitle,
+        image_id: item.image_id,
+        duration_ms: item.duration_ms,
+        explicit: item.explicit,
+        quality: item.quality,
+        quality_tier: item.quality_tier,
+        release_date: item.release_date,
+        item_count: item.item_count,
+        track_number: item.track_number,
+        volume_number: item.volume_number,
+        artist_id: item.artist_id,
+        album_id: item.album_id,
+        description: None,
+        video_cover_id: item.video_cover_id,
+    }
+}
+
+fn library_item_from_track(track: TrackSummary) -> LibraryItem {
+    LibraryItem {
+        item_type: String::from("track"),
+        id: track.track_id,
+        title: track.title,
+        subtitle: Some(track.artist_name),
+        image_id: track.image_id,
+        duration_ms: Some(track.duration_ms),
+        explicit: track.explicit,
+        quality: track.quality,
+        quality_tier: track.quality_tier,
+        release_date: None,
+        item_count: None,
+        track_number: None,
+        volume_number: None,
+        artist_id: track.artist_id,
+        album_id: track.album_id,
+        description: None,
+        video_cover_id: None,
+    }
+}
+
+pub fn fake_library_page(kind: &str, limit: u32, offset: u32) -> LibraryPage {
+    let results = fake_catalog_search("", None, None);
+    let all: Vec<LibraryItem> = match kind {
+        "albums" => results
+            .albums
+            .into_iter()
+            .map(library_item_from_detail)
+            .collect(),
+        "artists" => results
+            .artists
+            .into_iter()
+            .map(library_item_from_detail)
+            .collect(),
+        "playlists" => results
+            .playlists
+            .into_iter()
+            .map(library_item_from_detail)
+            .collect(),
+        "tracks" | "favorites" => results
+            .tracks
+            .into_iter()
+            .map(library_item_from_track)
+            .collect(),
+        _ => Vec::new(),
+    };
+    let total = all.len() as u64;
+    let inicio = (offset as usize).min(all.len());
+    let fim = (inicio + (limit.max(1) as usize)).min(all.len());
+    LibraryPage {
+        items: all[inicio..fim].to_vec(),
+        total,
+    }
+}
+
+pub fn fake_library_stats() -> LibraryStats {
+    let results = fake_catalog_search("", None, None);
+    LibraryStats {
+        tracks: results.total_tracks,
+        albums: results.total_albums,
+        artists: results.total_artists,
+        playlists: results.total_playlists,
+        downloads: 0,
+        history: 0,
+    }
+}
+
+pub fn fake_library_sync() -> LibrarySync {
+    let stats = fake_library_stats();
+    LibrarySync {
+        tracks: stats.tracks,
+        albums: stats.albums,
+        artists: stats.artists,
+        playlists: stats.playlists,
+    }
 }
 
 pub fn catalog_home_params(
@@ -2106,37 +2253,6 @@ fn search_track(entry: &Value) -> TrackSummary {
     }
 }
 
-fn catalog_track(item: &Value) -> TrackSummary {
-    TrackSummary {
-        track_id: item
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        title: item
-            .get("title")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        artist_name: item
-            .get("subtitle")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        duration_ms: item
-            .get("duration_ms")
-            .and_then(Value::as_u64)
-            .unwrap_or_default(),
-        image_id: text_field(item, "image_id")
-            .filter(|id| !id.trim().is_empty() && !id.contains("://")),
-        quality: text_field(item, "quality"),
-        quality_tier: text_field(item, "quality_tier"),
-        explicit: item.get("explicit").and_then(Value::as_bool),
-        artist_id: text_field(item, "artist_id"),
-        album_id: text_field(item, "album_id"),
-    }
-}
-
 #[cfg(windows)]
 async fn pipe_request(method: &str, params: Value) -> Result<Value, EngineError> {
     use talune_engine_pipe::{Connector, PipeConnector};
@@ -2273,6 +2389,72 @@ mod tests {
                 "{wrong}"
             );
         }
+    }
+
+    #[test]
+    fn library_page_maps_the_contract_items_and_total() {
+        let page = library_page_of(&json!({
+            "items": [
+                {
+                    "type": "album",
+                    "id": "10",
+                    "title": "Maré de Vidro",
+                    "subtitle": "Íris Cobalto",
+                    "image_id": "aa/bb",
+                    "release_date": "2026-03-15",
+                    "item_count": 5,
+                    "quality": "HI_RES_LOSSLESS",
+                    "quality_tier": "hi_res_192",
+                    "artist_id": "20",
+                    "album_id": "10"
+                },
+                {
+                    "type": "track",
+                    "id": "30",
+                    "title": "Fio de Luz",
+                    "subtitle": "Íris Cobalto",
+                    "duration_ms": 252000,
+                    "explicit": false,
+                    "album_id": "10"
+                }
+            ],
+            "total": 42
+        }))
+        .expect("pagina");
+
+        assert_eq!(page.total, 42);
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(page.items[0].item_type, "album");
+        assert_eq!(page.items[0].quality.as_deref(), Some("HI_RES_LOSSLESS"));
+        assert_eq!(page.items[1].duration_ms, Some(252000));
+        assert_eq!(page.items[1].explicit, Some(false));
+    }
+
+    #[test]
+    fn library_page_rejects_a_result_outside_the_contract() {
+        assert_eq!(
+            library_page_of(&json!({"items": "nope"})).unwrap_err().code,
+            "engine_protocol"
+        );
+    }
+
+    #[test]
+    fn library_stats_and_sync_default_missing_counts_to_zero() {
+        let stats = library_stats_of(&json!({"tracks": 3, "albums": 2}));
+
+        assert_eq!(stats.tracks, 3);
+        assert_eq!(stats.albums, 2);
+        assert_eq!(stats.artists, 0);
+        assert_eq!(stats.playlists, 0);
+        assert_eq!(stats.downloads, 0);
+        assert_eq!(stats.history, 0);
+
+        let sync = library_sync_of(&json!({"tracks": 3, "albums": 2, "artists": 1}));
+
+        assert_eq!(sync.tracks, 3);
+        assert_eq!(sync.albums, 2);
+        assert_eq!(sync.artists, 1);
+        assert_eq!(sync.playlists, 0);
     }
 
     #[test]
@@ -2542,18 +2724,6 @@ mod tests {
         assert_eq!(results.tracks[0].track_id, "11");
         assert_eq!(results.tracks[0].artist_name, "Artista");
         assert_eq!(results.tracks[1].duration_ms, 0);
-    }
-
-    #[test]
-    fn library_items_keep_duration_when_present() {
-        let results = library_of(&json!({
-            "items": [
-                {"id": "7", "title": "Faixa", "subtitle": "Artista", "duration_ms": 200000}
-            ],
-            "total": 1
-        }));
-        assert_eq!(results.tracks.len(), 1);
-        assert_eq!(results.tracks[0].duration_ms, 200000);
     }
 
     #[test]
