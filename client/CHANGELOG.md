@@ -34,6 +34,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Changed
 
+- Configurações/Capas perde o seletor de qualidade (`cover.quality`): a capa passa a usar sempre a qualidade máxima, estática e animada, e fica só o interruptor `capas.animadas` (`cover.animated`). A busca de Configurações não oferece mais a entrada. `cover_quality_get`/`cover_quality_set` continuam no shell e na capability sem chamador, porque o core ainda aceita a chave e ela está depreciada na wire 1.19.
 - Filtros da busca viram abas com contagem por categoria, estado sem resultado
   na categoria e `tipo` na querystring (`/search?q=...&tipo=artists`). O clique
   não refaz a busca: as quatro categorias vêm na mesma resposta e a filtragem é

@@ -29,9 +29,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     `#/settings/<secao>`. `capas.armazenamento` não entra no DOM enquanto a wire
     1.19 não for aprovada.
   - Só entram controles do contrato: `auth.logout`, `quality.set`,
-    `devices.list`, `device.select`, `exclusive.set`, `cover.quality`,
-    `cover.animated` e `client_info`. Reprodução, janela, conteúdo, equalizador e
-    armazenamento de capas ficam ocultos (R8).
+    `devices.list`, `device.select`, `exclusive.set`, `cover.animated` e
+    `client_info`. Reprodução, janela, conteúdo, equalizador e armazenamento de
+    capas ficam ocultos (R8).
   - Aparência entra como preferência local do cliente pelo ADR 0005:
     interruptor de transparência ligado a `efeitos` (aplica ou remove
     `data-material` pela plataforma) e segmentado do modo do tocador ligado a
@@ -42,6 +42,12 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     liga o modo exclusivo e mostra a trava de volume (`volume_lock_reason`) e o
     fallback (`output.fallback`). O shell passou a expor `mode`, `device_id` e
     `fallback` no DTO da fila e assina a família `output`.
+- Capa em qualidade máxima (2026-11-09, fix): Configurações/Capas perde o
+  seletor de `cover.quality`; fica só o interruptor `capas.animadas`
+  (`cover.animated`). A UI e o store não chamam mais `cover_quality_get` nem
+  `cover_quality_set`, e `OPCOES_QUALIDADE_CAPA` saiu. Os dois comandos
+  continuam no shell e na capability sem chamador, porque o core ainda aceita
+  `cover.quality` e a chave está depreciada na wire 1.19.
 - Regressão da reorganização de Configurações (2026-11-09, fix): a seção
   Aparência volta com os dois controles reais que a branch
   `feat/configuracoes-ia` classificou como sem contrato. Transparência

@@ -18,7 +18,7 @@ Ids estáveis seguem `secao.grupo.item`:
 | Conta | perfil, sair | `auth.status`, `auth.logout` |
 | Áudio › Qualidade | nível | `quality.set`, `hello.qualities` |
 | Áudio › Saída | dispositivo, exclusivo, trava de volume, fallback | `devices.list`, `device.select`, `exclusive.set`, `status` e evento `output.fallback` |
-| Capas | qualidade, animadas | `cover.quality`, `cover.animated` |
+| Capas | animadas | `cover.animated` (a capa usa sempre a qualidade máxima) |
 | Capas › Armazenamento | orçamento, uso, limpar | oculto até a wire 1.19 |
 | Aparência | transparência, modo do tocador | preferência local do cliente (`efeitos`, `modoTocador`) |
 | Sobre | versão | `client_info` |
@@ -32,6 +32,11 @@ só aparência, foco, gesto, layout ou animação. Transparência
 preferências locais já consumidas pelo shell e pela barra, persistidas em
 `localStorage`. Não simulam campo de contrato, não passam pelo core e não
 viram configuração de domínio sem método no wire.
+
+A qualidade da capa não é configurável na tela: o cliente usa sempre a
+resolução máxima. O controle de `cover.quality` saiu da UI e do store; o
+comando `cover_quality_get`/`cover_quality_set` continua no shell, sem chamador,
+porque o core ainda aceita a chave e ela está depreciada na wire 1.19.
 
 ## Busca
 

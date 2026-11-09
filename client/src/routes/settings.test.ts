@@ -34,7 +34,6 @@ describe('tela de configurações', () => {
     expect(body).toContain('id="audio.qualidade"');
     expect(body).toContain('id="audio.saida"');
     expect(body).toContain('id="capas"');
-    expect(body).toContain('id="capas.qualidade"');
     expect(body).toContain('id="capas.animadas"');
     expect(body).toContain('id="aparencia"');
     expect(body).toContain('id="aparencia.transparencia"');
@@ -135,14 +134,18 @@ describe('tela de configurações', () => {
     expect(ITENS_CONFIGURACAO.map((item) => item.id)).not.toContain('capas.armazenamento');
   });
 
-  it('mantém o interruptor real de capas animadas ligado a cover.animated', () => {
+  it('mantém só o interruptor real de capas animadas ligado a cover.animated', () => {
     const { body } = render(Settings);
 
     expect(body).toContain('Capas animadas');
     expect(body).toContain('role="switch"');
     expect(body).toContain('Mostrar clipes');
     expect(fonte).toContain('preferenciasDeCapa.definirAnimadas(ligada)');
-    expect(fonte).toContain('preferenciasDeCapa.definirQualidade(valor as CoverQualityId)');
+    expect(fonte).toContain('erro={preferenciasDeCapa.erro}');
+    expect(body).not.toContain('Qualidade das capas');
+    expect(body).not.toContain('capas.qualidade');
+    expect(fonte).not.toContain('definirQualidade(valor as CoverQualityId)');
+    expect(ITENS_CONFIGURACAO.map((item) => item.id)).not.toContain('capas.qualidade');
   });
 
   it('sem resposta do core as preferências de capa ficam desabilitadas', () => {

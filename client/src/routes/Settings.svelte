@@ -10,7 +10,7 @@
   export const SECOES_CONFIGURACAO: readonly SecaoConfiguracao[] = [
     { id: 'conta', titulo: 'Conta', itens: ['conta'] },
     { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida'] },
-    { id: 'capas', titulo: 'Capas', itens: ['capas.qualidade', 'capas.animadas'] },
+    { id: 'capas', titulo: 'Capas', itens: ['capas.animadas'] },
     { id: 'aparencia', titulo: 'Aparência', itens: ['aparencia.transparencia', 'aparencia.tocador'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
   ];
@@ -36,13 +36,6 @@
       descricao: 'Dispositivo de saída, modo exclusivo, trava de volume e fallback.',
       secao: 'Áudio',
       palavras: ['dispositivo', 'exclusivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
-    },
-    {
-      id: 'capas.qualidade',
-      titulo: 'Qualidade das capas',
-      descricao: 'Resolução das imagens de álbum e playlist.',
-      secao: 'Capas',
-      palavras: ['capa', 'arte', 'imagem'],
     },
     {
       id: 'capas.animadas',
@@ -90,15 +83,13 @@
   import DeviceList from '../components/configuracoes/DeviceList.svelte';
   import SettingRow from '../components/configuracoes/SettingRow.svelte';
   import SettingSegmented from '../components/configuracoes/SettingSegmented.svelte';
-  import SettingSelect from '../components/configuracoes/SettingSelect.svelte';
   import SettingToggle from '../components/configuracoes/SettingToggle.svelte';
   import SettingsEmpty from '../components/configuracoes/SettingsEmpty.svelte';
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
-  import { OPCOES_QUALIDADE_CAPA } from '../lib/ipc/capasAnimadas';
   import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
-  import type { ClientInfo, CoverQualityId, PlaybackQuality } from '../lib/ipc/types';
+  import type { ClientInfo, PlaybackQuality } from '../lib/ipc/types';
   import { VARIANTES_TOCADOR, modoTocador, type VarianteTocador } from '../lib/ipc/modoTocador.svelte';
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
   import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
@@ -201,10 +192,6 @@
 
   function escolherQualidade(valor: string): void {
     void tocador.definirQualidade(valor as PlaybackQuality);
-  }
-
-  function escolherQualidadeCapa(valor: string): void {
-    void preferenciasDeCapa.definirQualidade(valor as CoverQualityId);
   }
 
   function alternarCapasAnimadas(ligada: boolean): Promise<boolean> {
@@ -349,32 +336,12 @@
 
         {#if secaoTemItemVisivel(itensDaSecao('capas'), visiveis)}
           <SettingsSection id="capas" titulo="Capas" descricao="Arte dos álbuns e playlists.">
-            {#if visivel('capas.qualidade')}
-              <SettingRow
-                id="capas.qualidade"
-                titulo="Qualidade das capas"
-                descricao="Resolução das imagens de álbum e playlist. A troca vale para os próximos álbuns abertos."
-                erro={preferenciasDeCapa.erro}
-                controleLargo
-              >
-                <SettingSelect
-                  rotulo="Qualidade da capa"
-                  opcoes={OPCOES_QUALIDADE_CAPA.map((opcao) => ({
-                    valor: opcao.valor,
-                    rotulo: `${opcao.rotulo} (${opcao.peso})`,
-                  }))}
-                  valor={preferenciasDeCapa.qualidade}
-                  desabilitado={preferenciasDeCapa.qualidade === null}
-                  aoEscolher={escolherQualidadeCapa}
-                />
-              </SettingRow>
-            {/if}
-
             {#if visivel('capas.animadas')}
               <SettingRow
                 id="capas.animadas"
                 titulo="Capas animadas"
                 descricao="Mostra o clipe em qualidade máxima no cabeçalho do álbum quando disponível. O player continua com a capa estática."
+                erro={preferenciasDeCapa.erro}
               >
                 <SettingToggle
                   rotulo="Mostrar clipes"

@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  descreverErroDePreferencia,
-  OPCOES_QUALIDADE_CAPA,
-  urlDoClipe,
-} from './capasAnimadas';
-
-describe('OPCOES_QUALIDADE_CAPA', () => {
-  it('lista as quatro qualidades do contrato com rótulo e peso estimado', () => {
-    expect(OPCOES_QUALIDADE_CAPA).toEqual([
-      { valor: 'economy', rotulo: 'Econômica', peso: '~240 KB' },
-      { valor: 'standard', rotulo: 'Padrão', peso: '~540 KB' },
-      { valor: 'high', rotulo: 'Alta', peso: '~700 KB' },
-      { valor: 'maximum', rotulo: 'Máxima', peso: '~1,9 MB' },
-    ]);
-  });
-});
+import { descreverErroDePreferencia, urlDoClipe } from './capasAnimadas';
 
 describe('urlDoClipe', () => {
   const liberado = { videoCoverId: 'aa/bb', animadas: true, movimentoLivre: true };

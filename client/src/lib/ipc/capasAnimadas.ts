@@ -1,18 +1,4 @@
 import { urlDoVideoDaCapa } from './capas';
-import type { CoverQualityId } from './types';
-
-export interface OpcaoQualidadeCapa {
-  valor: CoverQualityId;
-  rotulo: string;
-  peso: string;
-}
-
-export const OPCOES_QUALIDADE_CAPA: readonly OpcaoQualidadeCapa[] = [
-  { valor: 'economy', rotulo: 'Econômica', peso: '~240 KB' },
-  { valor: 'standard', rotulo: 'Padrão', peso: '~540 KB' },
-  { valor: 'high', rotulo: 'Alta', peso: '~700 KB' },
-  { valor: 'maximum', rotulo: 'Máxima', peso: '~1,9 MB' },
-];
 
 export interface EntradaDoClipe {
   videoCoverId: string | null | undefined;
