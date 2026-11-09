@@ -10,6 +10,7 @@
     PASSO_TRILHO_TECLA,
     type TeclaTrilho,
   } from '../../lib/tocador/trilho';
+  import { deltaRodaPx, ehGestoVertical } from '../../lib/tocador/roda';
 
   interface Propriedades {
     fracao: number;
@@ -144,12 +145,11 @@
   onkeydown={teclar}
   {@attach (elemento) => {
     const roda = (evento: WheelEvent) => {
-      if (desabilitado) return;
+      if (desabilitado || !ehGestoVertical(evento.deltaX, evento.deltaY)) return;
       evento.preventDefault();
+      const delta = deltaRodaPx(evento.deltaY, evento.deltaMode);
       const proxima =
-        aoRoda === undefined
-          ? fracaoPorRoda(fracao, evento.deltaY, passoRoda)
-          : aoRoda(evento.deltaY, fracao);
+        aoRoda === undefined ? fracaoPorRoda(fracao, delta, passoRoda) : aoRoda(delta, fracao);
       propor(proxima);
     };
     elemento.addEventListener('wheel', roda, { passive: false });
