@@ -32,6 +32,14 @@
   export function contagemVisivel(contagem: number | null | undefined): contagem is number {
     return typeof contagem === 'number' && Number.isFinite(contagem);
   }
+
+  export function grupoDeExtrasAberto(
+    preferida: boolean,
+    rotaOcultaAtiva: boolean,
+    recolhidaAuto: boolean,
+  ): boolean {
+    return (preferida || rotaOcultaAtiva) && !recolhidaAuto;
+  }
 </script>
 
 <script lang="ts">
@@ -64,6 +72,7 @@
 
   const secoes = $derived(secoesVisiveis(logada, contagens));
   const divisao = $derived(dividirColecao(secoes.colecao));
+  const idExtras = $props.id();
   const extrasVisiveis = $derived(itensColecao.filter((item) => itemVisivel(item, logada)));
   const ocultos = $derived([...divisao.ocultos, ...extrasVisiveis]);
   const conviteColecao = $derived(precisaEntrar(itensColecao, logada));
@@ -72,7 +81,7 @@
   const rotaOcultaAtiva = $derived(ocultos.some((item) => item.rota === router.location));
   let recolhidaAuto = $state(false);
   const extrasAbertos = $derived(
-    (colecaoExpandida.expandida || rotaOcultaAtiva) && !recolhidaAuto,
+    grupoDeExtrasAberto(colecaoExpandida.expandida, rotaOcultaAtiva, recolhidaAuto),
   );
   const rotuloExtras = $derived(extrasAbertos ? 'Ver menos' : 'Ver mais opções');
   let navegacao: HTMLElement | undefined = $state(undefined);
@@ -82,13 +91,9 @@
   });
 
   function alternarExtras(): void {
-    if (extrasAbertos) {
-      recolhidaAuto = true;
-      colecaoExpandida.definir(false);
-      return;
-    }
-    recolhidaAuto = false;
-    colecaoExpandida.definir(true);
+    const abrir = !extrasAbertos;
+    recolhidaAuto = !abrir;
+    colecaoExpandida.definir(abrir);
   }
 
   $effect(() => {
@@ -234,7 +239,7 @@
               type="button"
               class="item mais-opcoes"
               aria-expanded={extrasAbertos}
-              aria-controls="colecao-mais"
+              aria-controls={idExtras}
               aria-label={rotuloExtras}
               title={barraLateral.recolhida ? rotuloExtras : undefined}
               onclick={alternarExtras}
@@ -243,7 +248,7 @@
               <span class="rotulo">{rotuloExtras}</span>
             </button>
             <ul
-              id="colecao-mais"
+              id={idExtras}
               class="grupo grupo-extra"
               aria-label="Mais opções da coleção"
               hidden={!extrasAbertos}

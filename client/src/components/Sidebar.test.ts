@@ -5,6 +5,7 @@ import { BarraLateral, barraLateral } from '../lib/barraLateral.svelte';
 import { ColecaoExpandida, colecaoExpandida } from '../lib/colecaoExpandida.svelte';
 import Sidebar, {
   contagemVisivel,
+  grupoDeExtrasAberto,
   itemVisivel,
   precisaEntrar,
   type ItemColecao,
@@ -43,8 +44,14 @@ function classe(body: string, nome: string): number {
 }
 
 function grupoOculto(body: string): string {
-  const inicio = body.indexOf('id="colecao-mais"');
-  return inicio === -1 ? '' : body.slice(inicio, body.indexOf('</ul>', inicio));
+  const marcador = body.indexOf('grupo grupo-extra');
+  if (marcador === -1) return '';
+  const inicio = body.lastIndexOf('<ul', marcador);
+  return body.slice(inicio, body.indexOf('</ul>', marcador));
+}
+
+function idDoGrupo(body: string): string {
+  return /<ul id="([^"]+)"/.exec(grupoOculto(body))?.[1] ?? '';
 }
 
 function grupoOcultoEstaFechado(body: string): boolean {
@@ -505,9 +512,27 @@ describe('Coleção compacta', () => {
     const botao = body.slice(inicio, body.indexOf('</button>', inicio));
 
     expect(botao).toContain('aria-expanded="false"');
-    expect(botao).toContain('aria-controls="colecao-mais"');
+    expect(botao).toContain(`aria-controls="${idDoGrupo(body)}"`);
     expect(botao).toContain('aria-label="Ver mais opções"');
     expect(botao).toContain('>Ver mais opções<');
+  });
+
+  it('o grupo usa id único e o botão aponta para ele', () => {
+    const body = render(Sidebar, { props: { logada: true } }).body;
+
+    expect(idDoGrupo(body)).not.toBe('');
+    expect(idDoGrupo(body)).not.toBe('colecao-mais');
+    expect(fonte).toContain('const idExtras = $props.id()');
+  });
+
+  it('"Ver menos" recolhe mesmo com uma rota oculta ativa', () => {
+    expect(grupoDeExtrasAberto(false, true, true)).toBe(false);
+    expect(fonte).toContain('recolhidaAuto = !abrir');
+  });
+
+  it('navegar para outra rota oculta reabre o grupo', () => {
+    expect(grupoDeExtrasAberto(false, true, false)).toBe(true);
+    expect(fonte).toContain('if (router.location) recolhidaAuto = false');
   });
 
   it('expandida, mostra as nove áreas e troca o rótulo para Ver menos', () => {
