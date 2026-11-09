@@ -4,6 +4,25 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Revisão do player e layout (2026-11-09).
+  - Player padrão (`compacta`) restaurado ao estado anterior à pill; a pill
+    virou `PlayerPill`, mais baixa (cerca de 3,75rem), com transporte à
+    esquerda, LCD central e volume, fila e selo à direita. O ramo `completa`
+    da `PlayerBar` ficou sem uso e será removido numa limpeza.
+  - Volume: clique no ícone abre o popup na hora; dentro do popup o mudo é
+    só ícone. Duplo clique e atraso de 220 ms removidos.
+  - Roda e trackpad: passo de volume e seek proporcional ao delta e só em
+    gesto vertical; trilhos de cartões seguem nativos, com testes de guarda.
+  - Fila vira `<aside>` na terceira coluna do shell, sem foco preso; abaixo de
+    `64rem` vira sobreposição. Estado aberto em `talune.fila-aberta`.
+  - Artista: lançamento recente ao lado de Músicas populares, só quando o core
+    emite `latest_release` (último ano); regra de 90 dias do cliente removida.
+  - Pendente: no boot, pedir `status`/`queue.get` e exibir a faixa restaurada
+    pausada pelo core (`feat/historico-faixas` no core); lista de faixas
+    tocadas depende de `library.recentTracks` (wire 1.20, decisão do dono).
+  - Tokens pendentes: largura máxima da pill, limiares `44rem`/`64rem`, capa
+    menor que `cover-row`, largura do slider horizontal de volume.
+
 - Player pill central (2026-11-09). Spec em
   [specs/2026-11-09-player-pill.md](specs/2026-11-09-player-pill.md).
   - `PlayerBar` variante `completa` vira pill de três zonas: transporte à
@@ -202,9 +221,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     por `next_cursor`, botão "Carregar mais" e `IntersectionObserver`.
   - Comando `catalog_more` no shell e na capability, 1:1 com `catalog.more`;
     `CatalogDetailSection` ganhou `total`.
-  - "Lançamento recente" destaca o primeiro item de `albums` ou `singles` com
-    `release_date` nos últimos 90 dias; limite é regra de apresentação do
-    cliente, na spec.
+  - "Lançamento recente" destacava o primeiro item de `albums` ou `singles`
+    com `release_date` nos últimos 90 dias; substituído em 2026-11-09 pela
+    seção `latest_release` do core (R1).
   - Seguir artista não existe no contrato: nenhum controle foi criado (R8).
   - Não verificado: paginação e carregamento incremental no app em execução com
     o core real.
