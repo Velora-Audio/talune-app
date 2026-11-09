@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "library.recentsRemove",
+  "params": {
+    "kind": "album",
+    "item_id": "2001"
+  }
+}

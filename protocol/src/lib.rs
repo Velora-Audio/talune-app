@@ -345,6 +345,7 @@ pub mod methods {
     pub const LIBRARY_SAVE: &str = "library.save";
     pub const LIBRARY_REMOVE: &str = "library.remove";
     pub const LIBRARY_RECENTS: &str = "library.recents";
+    pub const LIBRARY_RECENTS_REMOVE: &str = "library.recentsRemove";
     pub const AUTH_STATUS: &str = "auth.status";
     pub const AUTH_LOGIN: &str = "auth.login";
     pub const AUTH_COMPLETE: &str = "auth.complete";
@@ -398,6 +399,7 @@ pub mod methods {
         LIBRARY_SAVE,
         LIBRARY_REMOVE,
         LIBRARY_RECENTS,
+        LIBRARY_RECENTS_REMOVE,
         AUTH_STATUS,
         AUTH_LOGIN,
         AUTH_COMPLETE,
@@ -431,6 +433,7 @@ pub mod events {
     pub const OUTPUT_FALLBACK: &str = "output.fallback";
     pub const PLAYBACK_DENIED: &str = "playback.denied";
     pub const AUTH_CHANGED: &str = "auth.changed";
+    pub const LIBRARY_RECENTS_CHANGED: &str = "library.recentsChanged";
     pub const ERROR: &str = "error";
 
     pub const ALL: &[&str] = &[
@@ -445,6 +448,7 @@ pub mod events {
         OUTPUT_FALLBACK,
         PLAYBACK_DENIED,
         AUTH_CHANGED,
+        LIBRARY_RECENTS_CHANGED,
         ERROR,
     ];
 }
@@ -1313,13 +1317,16 @@ pub mod payloads {
         pub kind: String,
         pub title: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub subtitle: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub item_type: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub item_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub owner: Option<String>,
-        pub plays: u32,
-        pub tracks: Vec<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub image_id: Option<String>,
+        pub play_count: u32,
         pub last_played_at: u64,
     }
 
@@ -1332,6 +1339,17 @@ pub mod payloads {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct LibraryRecentsResult {
         pub days: Vec<RecentsDay>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryRecentsRemoveParams {
+        pub kind: String,
+        pub item_id: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryRecentsRemoveResult {
+        pub removed: bool,
     }
 
     #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

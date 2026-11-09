@@ -95,6 +95,7 @@
         "library.save",
         "library.remove",
         "library.recents",
+        "library.recentsRemove",
         "auth.status",
         "auth.login",
         "auth.complete",
@@ -703,6 +704,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/libraryRecentsParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recentsRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryRecentsRemoveParams"
               }
             }
           }
@@ -1758,6 +1775,25 @@
             ],
             "properties": {
               "method": {
+                "const": "library.recentsRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryRecentsRemoveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
                 "const": "auth.status"
               }
             }
@@ -2269,6 +2305,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/authChanged"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recentsChanged"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
               }
             }
           }
@@ -3517,13 +3569,42 @@
       },
       "additionalProperties": true
     },
+    "libraryRecentsRemoveParams": {
+      "type": "object",
+      "required": [
+        "kind",
+        "item_id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsRemoveResult": {
+      "type": "object",
+      "required": [
+        "removed"
+      ],
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
     "recentsEntry": {
       "type": "object",
       "required": [
         "kind",
         "title",
-        "plays",
-        "tracks",
+        "play_count",
         "last_played_at"
       ],
       "properties": {
@@ -3533,6 +3614,12 @@
         },
         "title": {
           "type": "string"
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "item_type": {
           "type": [
@@ -3552,16 +3639,19 @@
             "null"
           ]
         },
-        "plays": {
+        "image_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "not": {
+            "pattern": "://"
+          },
+          "description": "Identificador de capa resolvido por image.get; nunca URL."
+        },
+        "play_count": {
           "type": "integer",
           "minimum": 0
-        },
-        "tracks": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          }
         },
         "last_played_at": {
           "type": "integer",

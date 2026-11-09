@@ -36,7 +36,9 @@
 | `cache.clear` | — | arquivos removidos |
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
-| `library.query` | `kind`, `limit`, `offset`, `sort` | `items` e `total` (v1.8) |
+| `library.query` | `kind`, `limit`, `offset`, `sort`, `downloaded?` (v1.19) | `items` e `total` (v1.8) |
+| `library.recents` | `day_limit?`, `entry_limit?` (1–100; padrões 7 e 50, v1.19) | `days` com entradas por origem (v1.19) |
+| `library.recentsRemove` | `kind`, `item_id` (v1.19) | `{ removed }` (v1.19) |
 | `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5); `profile` opcional (v1.14) |
 | `auth.login` | `flow` opcional, default `device`; `external` desde v1.7 | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
 | `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7), com `profile` opcional (v1.14) |
@@ -92,6 +94,16 @@ desconhecido degrada para `added`). Resultado: `items` com `CatalogItem` e
 `total` antes da paginação. O `type` do item é o singular do `kind`;
 `favorites` devolve faixas. Consulta vazia devolve lista vazia e `total` 0.
 `kind` desconhecido ou `limit` fora de 1..100 devolve `invalid_request`.
+
+`library.recents` e `library.recentsRemove` entram na v1.19. A entrada carrega
+`kind`, `title`, `subtitle?`, `item_type?`, `item_id?`, `owner?`, `image_id?`,
+`play_count` e `last_played_at`. `image_id` é identificador de capa resolvido
+por `image.get`, nunca URL. O core só agrega origens com identidade estável
+(`album`, `artist` e `playlist`); `search`, `library` ("Músicas"), `section`,
+`unknown`, `mix`, `radio` e `video` ficam no histórico bruto e fora da resposta.
+A remoção apaga a linha do agregado e devolve `{ removed }`; `kind` ou `item_id`
+vazio responde `invalid_request`. O evento `library.recentsChanged {}` não tem
+payload e pede ao cliente refazer a leitura. Capability `library`.
 
 `search` ganhou escopo, tipos, ordenação e filtros na v1.9, com o contrato em
 [specs/2026-11-01-search-scope-filters.md](specs/2026-11-01-search-scope-filters.md).
@@ -245,6 +257,7 @@ e `settings.set.json` provam o erro tipado, não um resultado inventado.
 | `output.fallback` | modo exclusivo recusado; saída passa para `shared` (v1.1) |
 | `playback.denied` | `reason` + `detail`; recusa de playback com motivo tipado (v1.2) |
 | `auth.changed` | `state` (`pending`, `logged_in`, `logged_out`, `failed`), `login_id`, `reason` e `auth` opcionais (v1.5); `auth.profile` opcional (v1.14) |
+| `library.recentsChanged` | agregado de recentes mudou; sem payload; o cliente refaz `library.recents` (v1.19) |
 | `error` | falha recuperável |
 
 `auth.changed` com `state: failed` traz `reason`: `expired`, `denied`,

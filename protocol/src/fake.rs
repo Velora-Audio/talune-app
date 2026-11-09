@@ -6,11 +6,12 @@ use crate::payloads::{
     CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogHomeParams,
     CatalogMoreParams, CollectionPurchasesResult, CreditContributor, CreditRole, DeviceInfo,
     FinishedTrack, ImageGetParams, ImageGetResult, LibraryQueryParams, LibraryQueryResult,
-    LibraryRecentsParams, LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult,
-    PlaybackState, Quality, QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource,
-    QueueUnshuffleResult, RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams,
-    SaveLaterPage, SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot,
-    TrackCredits, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
+    LibraryRecentsParams, LibraryRecentsRemoveParams, LibraryRecentsRemoveResult,
+    LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult, PlaybackState, Quality,
+    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
+    RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams, SaveLaterPage,
+    SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot, TrackCredits,
+    TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
     auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
@@ -39,6 +40,7 @@ pub struct FakeDaemon {
     cover_animated: bool,
     cover_cache_budget_mb: u32,
     saved: Vec<String>,
+    hidden_recents: Vec<String>,
 }
 
 impl Default for FakeDaemon {
@@ -95,6 +97,7 @@ impl FakeDaemon {
             cover_animated: cover_settings::DEFAULT_ANIMATED,
             cover_cache_budget_mb: cover_settings::DEFAULT_CACHE_BUDGET_MB,
             saved: Vec::new(),
+            hidden_recents: Vec::new(),
         }
     }
 
@@ -193,6 +196,7 @@ impl FakeDaemon {
             methods::LIBRARY_SAVE => self.library_save(&method, id, request.params, true),
             methods::LIBRARY_REMOVE => self.library_save(&method, id, request.params, false),
             methods::LIBRARY_RECENTS => self.library_recents(id, request.params),
+            methods::LIBRARY_RECENTS_REMOVE => self.library_recents_remove(id, request.params),
             methods::CATALOG_HOME => self.catalog_home(id, request.params),
             methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
                 self.catalog_detail(&method, id, request.params)
@@ -595,49 +599,75 @@ impl FakeDaemon {
         if !params.is_valid() {
             return vec![invalid_params(methods::LIBRARY_RECENTS, id)];
         }
-        let result = LibraryRecentsResult {
-            days: vec![
-                RecentsDay {
-                    date: "2026-11-09".into(),
-                    entries: vec![RecentsEntry {
-                        kind: "album".into(),
-                        title: "Álbum Um".into(),
-                        item_type: Some(crate::item_types::ALBUM.into()),
-                        item_id: Some("2001".into()),
-                        owner: Some("Artista Alfa".into()),
-                        plays: 8,
-                        tracks: vec![3001, 3002],
-                        last_played_at: 1_760_000_000_000,
-                    }],
-                },
-                RecentsDay {
-                    date: "2026-11-08".into(),
-                    entries: vec![
-                        RecentsEntry {
-                            kind: "playlist".into(),
-                            title: "Playlist Pública".into(),
-                            item_type: Some(crate::item_types::PLAYLIST.into()),
-                            item_id: Some("p-0001".into()),
-                            owner: Some("Editorial".into()),
-                            plays: 3,
-                            tracks: vec![3002],
-                            last_played_at: 1_759_900_000_000,
-                        },
-                        RecentsEntry {
-                            kind: "unknown".into(),
-                            title: String::new(),
-                            item_type: None,
-                            item_id: None,
-                            owner: None,
-                            plays: 1,
-                            tracks: vec![3001],
-                            last_played_at: 1_759_800_000_000,
-                        },
-                    ],
-                },
-            ],
+        let mut days = vec![
+            RecentsDay {
+                date: "2026-11-09".into(),
+                entries: vec![RecentsEntry {
+                    kind: "album".into(),
+                    title: "Álbum Um".into(),
+                    subtitle: Some("Álbum".into()),
+                    item_type: Some(crate::item_types::ALBUM.into()),
+                    item_id: Some("2001".into()),
+                    owner: Some("Artista Alfa".into()),
+                    image_id: Some("alb/2001".into()),
+                    play_count: 8,
+                    last_played_at: 1_760_000_000_000,
+                }],
+            },
+            RecentsDay {
+                date: "2026-11-08".into(),
+                entries: vec![RecentsEntry {
+                    kind: "playlist".into(),
+                    title: "Playlist Pública".into(),
+                    subtitle: Some("Playlist".into()),
+                    item_type: Some(crate::item_types::PLAYLIST.into()),
+                    item_id: Some("p-0001".into()),
+                    owner: Some("Editorial".into()),
+                    image_id: Some("pl/0001".into()),
+                    play_count: 3,
+                    last_played_at: 1_759_900_000_000,
+                }],
+            },
+        ];
+        for day in &mut days {
+            day.entries.retain(|entry| {
+                let key = recent_key(&entry.kind, entry.item_id.as_deref().unwrap_or_default());
+                !self.hidden_recents.contains(&key)
+            });
+        }
+        days.retain(|day| !day.entries.is_empty());
+        vec![ok(
+            methods::LIBRARY_RECENTS,
+            id,
+            to_value(&LibraryRecentsResult { days }),
+        )]
+    }
+
+    fn library_recents_remove(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<LibraryRecentsRemoveParams>(params) else {
+            return vec![invalid_params(methods::LIBRARY_RECENTS_REMOVE, id)];
         };
-        vec![ok(methods::LIBRARY_RECENTS, id, to_value(&result))]
+        if params.kind.is_empty() || params.item_id.is_empty() {
+            return vec![invalid_params(methods::LIBRARY_RECENTS_REMOVE, id)];
+        }
+        let key = recent_key(&params.kind, &params.item_id);
+        let removed = !self.hidden_recents.contains(&key);
+        if removed {
+            self.hidden_recents.push(key);
+        }
+        let response = ok(
+            methods::LIBRARY_RECENTS_REMOVE,
+            id,
+            to_value(&LibraryRecentsRemoveResult { removed }),
+        );
+        if removed {
+            vec![
+                response,
+                self.event(events::LIBRARY_RECENTS_CHANGED, json!({})),
+            ]
+        } else {
+            vec![response]
+        }
     }
 
     fn collection_save_later(&self, id: u64, params: Value) -> Vec<Message> {
@@ -1152,6 +1182,10 @@ fn fixture_profile() -> UserProfile {
         email_verified: Some(true),
         artist_id: Some("artist-0007".to_owned()),
     }
+}
+
+fn recent_key(kind: &str, item_id: &str) -> String {
+    format!("{kind}:{item_id}")
 }
 
 fn parse_source(params: &Value) -> Option<QueueSource> {
