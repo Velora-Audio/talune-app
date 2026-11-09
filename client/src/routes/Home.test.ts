@@ -224,6 +224,47 @@ describe('abas da home', () => {
     expect(body).toContain('aria-selected="true"');
   });
 
+  it('usa tablist com um único tab no fluxo de teclado', () => {
+    const body = corpo();
+
+    expect(body).toContain('role="tablist"');
+    expect(body).toContain('aria-label="Feeds da home"');
+    expect(body.match(/role="tab"[^>]*tabindex="0"/g)).toHaveLength(1);
+    expect(body.match(/role="tab"[^>]*tabindex="-1"/g)).toHaveLength(2);
+    expect(fonte).toContain("evento.key !== 'ArrowLeft'");
+    expect(fonte).toContain("evento.key !== 'ArrowRight'");
+    expect(fonte).toContain("evento.key !== 'Home'");
+    expect(fonte).toContain("evento.key !== 'End'");
+    expect(fonte).toContain('evento.preventDefault()');
+    expect(fonte).toContain('proxima.focus()');
+  });
+
+  it('não repete título e chamada no topo dos feeds', () => {
+    const body = corpo();
+
+    expect(body).toContain('data-focus-key="route-home"');
+    expect(fonte).toContain('class="tl-visualmente-oculto"');
+    expect(body).not.toContain('O que a sua sessão traz, feed por feed.');
+    expect(body).not.toContain('Ouça em alta fidelidade.');
+  });
+
+  it('desenha o controle segmentado só com token e foco visível', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+    const inicioAbas = css.indexOf('  .abas {');
+    const blocoAbas = css.slice(inicioAbas, css.indexOf('\n  }', inicioAbas) + 3);
+    const inicioAba = css.indexOf('  .aba {');
+    const blocoAba = css.slice(inicioAba, css.indexOf('\n  }', inicioAba) + 3);
+
+    expect(blocoAbas).toContain('border-radius: var(--tl-radius-pill)');
+    expect(blocoAbas).toContain('background-color: var(--tl-color-surface-raised)');
+    expect(blocoAba).toContain('min-block-size: var(--tl-size-control-height-desktop)');
+    expect(blocoAba).toContain('border-radius: var(--tl-radius-pill)');
+    expect(blocoAba).toContain('&:focus-visible');
+    expect(blocoAba).toContain('var(--tl-size-focus-ring)');
+    expect(blocoAba).toContain("&[aria-selected='true']");
+    expect(css).not.toContain('.aba.ativa');
+  });
+
   it('pinta o feed da aba escolhida sem misturar as seções das outras', () => {
     trocarAba('editorial');
     estadoHome.pagina = pagina({

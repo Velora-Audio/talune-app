@@ -209,6 +209,36 @@
     location.hash = '#/search';
   }
 
+  function navegarAbas(evento: KeyboardEvent): void {
+    if (
+      evento.key !== 'ArrowLeft' &&
+      evento.key !== 'ArrowRight' &&
+      evento.key !== 'Home' &&
+      evento.key !== 'End'
+    ) {
+      return;
+    }
+    const alvo = evento.target;
+    if (!(alvo instanceof HTMLElement) || alvo.getAttribute('role') !== 'tab') return;
+    const lista = evento.currentTarget;
+    if (!(lista instanceof HTMLElement)) return;
+    const abas = [...lista.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const atual = abas.indexOf(alvo);
+    if (atual === -1 || abas.length === 0) return;
+    evento.preventDefault();
+    const indice =
+      evento.key === 'Home'
+        ? 0
+        : evento.key === 'End'
+          ? abas.length - 1
+          : (atual + (evento.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length;
+    const aba = ABAS_HOME[indice];
+    const proxima = abas[indice];
+    if (!aba || !proxima) return;
+    trocarAba(aba.id);
+    proxima.focus();
+  }
+
   async function tocarCartao(item: ItemTrilho): Promise<void> {
     try {
       if (item.tipo === 'track') {
@@ -264,27 +294,24 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="home-title">
-  <header class="cabecalho">
-    <h1 id="home-title" data-focus-key="route-home" tabindex="-1">Música</h1>
+  <h1 id="home-title" class="tl-visualmente-oculto" data-focus-key="route-home" tabindex="-1">Música</h1>
 
-    <p class="chamada">
-      {#if logada}
-        O que a sua sessão traz, feed por feed.
-      {:else}
-        Ouça em alta fidelidade. Entre para salvar, baixar e continuar de onde parou.
-      {/if}
-    </p>
-  </header>
-
-  <div class="abas" role="tablist" aria-label="Feeds da home">
+  <div
+    class="abas"
+    role="tablist"
+    aria-label="Feeds da home"
+    tabindex="-1"
+    onkeydown={navegarAbas}
+  >
     {#each ABAS_HOME as aba (aba.id)}
       <button
-        class={['aba', { ativa: aba.id === abaAtiva }]}
+        class="aba"
         type="button"
         role="tab"
         id={`home-aba-${aba.id}`}
         aria-selected={aba.id === abaAtiva}
         aria-controls="home-painel"
+        tabindex={aba.id === abaAtiva ? 0 : -1}
         onclick={() => trocarAba(aba.id)}
       >{aba.rotulo}</button>
     {/each}
@@ -384,49 +411,45 @@
     margin-inline: auto;
   }
 
-  .cabecalho {
-    display: block grid;
-    gap: var(--tl-space-sm);
-    min-inline-size: 0;
-  }
-
-  .chamada {
-    max-inline-size: 60ch;
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
-  }
-
   .abas {
-    display: block flex;
-    gap: var(--tl-space-xs);
+    display: inline flex;
+    align-items: center;
+    justify-self: start;
+    gap: var(--tl-space-xxs);
     min-inline-size: 0;
-    border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
+    padding: var(--tl-space-xxs);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    background-color: var(--tl-color-surface-raised);
   }
 
   .aba {
     display: inline flex;
     align-items: center;
+    justify-content: center;
     min-block-size: var(--tl-size-control-height-desktop);
     padding-inline: var(--tl-space-md);
-    border-radius: var(--tl-radius-sm);
+    border-radius: var(--tl-radius-pill);
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-body-small-size);
     font-weight: var(--tl-type-weight-medium);
     line-height: var(--tl-type-body-small-line-height);
+    white-space: nowrap;
 
     &:hover {
+      background-color: var(--tl-color-overlay-hover);
       color: var(--tl-color-text-primary);
     }
 
     &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
       color: var(--tl-color-text-primary);
     }
 
-    &.ativa {
-      color: var(--tl-color-text-primary);
-      box-shadow: inset 0 calc(var(--tl-size-hairline) * -1) 0 var(--tl-color-accent);
+    &[aria-selected='true'] {
+      background-color: var(--tl-color-accent-tint);
+      color: var(--tl-color-accent);
     }
   }
 
@@ -546,7 +569,9 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .aba {
-      transition: color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
 
     .convite-acao {
