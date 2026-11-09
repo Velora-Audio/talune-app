@@ -4,7 +4,17 @@ import { createRawSnippet, type ComponentProps } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Trilho, { calcularInicioMaximo, destinoFaixaNoAlbum, fatiarJanela, type ItemTrilho } from './Trilho.svelte';
+import Trilho, {
+  calcularInicioMaximo,
+  destinoDaPagina,
+  destinoFaixaNoAlbum,
+  deslocamentoDaRoda,
+  fatiarJanela,
+  limitarRolagem,
+  podeRolar,
+  rolagemMaxima,
+  type ItemTrilho,
+} from './Trilho.svelte';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
@@ -102,5 +112,63 @@ describe('Trilho', () => {
     expect(origem).toContain('aoTocarItem');
     expect(origem).toContain('{@render cartao(item)}');
     expect(origem).not.toContain('{@html}');
+  });
+
+  it('põe as setas nas laterais do trilho com rótulo e foco', () => {
+    const origem = fonte();
+    const css = origem.slice(origem.indexOf('<style>'));
+
+    expect(origem).toContain('aria-label={`Anterior em ${titulo}`}');
+    expect(origem).toContain('aria-label={`Próximo em ${titulo}`}');
+    expect(origem).toContain('aria-controls={idLista}');
+    expect(css).toContain('inset-inline-start');
+    expect(css).toContain('inset-inline-end');
+    expect(css).toContain(':focus-visible');
+  });
+});
+
+describe('rolagem horizontal do trilho', () => {
+  it('trata shift+roda como rolagem horizontal', () => {
+    expect(deslocamentoDaRoda({ deltaX: 0, deltaY: 120, shiftKey: true })).toBe(120);
+    expect(deslocamentoDaRoda({ deltaX: 8, deltaY: 0, shiftKey: true })).toBe(8);
+  });
+
+  it('aceita o gesto horizontal do trackpad', () => {
+    expect(deslocamentoDaRoda({ deltaX: -48, deltaY: 2, shiftKey: false })).toBe(-48);
+    expect(deslocamentoDaRoda({ deltaX: 10, deltaY: 90, shiftKey: false })).toBe(0);
+    expect(deslocamentoDaRoda({ deltaX: 0, deltaY: 0, shiftKey: false })).toBe(0);
+  });
+
+  it('não prende a rolagem vertical da página', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('if (delta === 0) return;');
+    expect(origem).toContain('evento.preventDefault()');
+    expect(origem.indexOf('evento.preventDefault()')).toBeGreaterThan(
+      origem.indexOf('if (delta === 0) return;'),
+    );
+  });
+
+  it('calcula o limite da rolagem sem passar dos extremos', () => {
+    expect(rolagemMaxima(400, 1200)).toBe(800);
+    expect(rolagemMaxima(400, 200)).toBe(0);
+    expect(limitarRolagem(-20, 400, 1200)).toBe(0);
+    expect(limitarRolagem(900, 400, 1200)).toBe(800);
+  });
+
+  it('página uma janela visível por clique', () => {
+    expect(destinoDaPagina(0, 400, 1200, 1)).toBe(400);
+    expect(destinoDaPagina(400, 400, 1200, 1)).toBe(800);
+    expect(destinoDaPagina(800, 400, 1200, 1)).toBe(800);
+    expect(destinoDaPagina(400, 400, 1200, -1)).toBe(0);
+    expect(destinoDaPagina(0, 400, 1200, -1)).toBe(0);
+  });
+
+  it('sabe quando cada seta fica ativa', () => {
+    expect(podeRolar(0, 400, 1200, -1)).toBe(false);
+    expect(podeRolar(0, 400, 1200, 1)).toBe(true);
+    expect(podeRolar(800, 400, 1200, 1)).toBe(false);
+    expect(podeRolar(800, 400, 1200, -1)).toBe(true);
+    expect(podeRolar(0, 400, 400, 1)).toBe(false);
   });
 });
