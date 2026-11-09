@@ -208,6 +208,49 @@ describe('Tocador', () => {
     expect(tocador.foto?.titulo).toBe('Título 11');
   });
 
+  it('evento parcial de faixa nova hidrata a faixa e preserva o que não veio', async () => {
+    const { tocador, deps, emitir } = bancada();
+    const origem = { kind: 'album', title: 'Maré de Vidro', itemType: 'album', itemId: 'alb-7' };
+    deps.status = () =>
+      Promise.resolve(
+        status({
+          source: origem,
+          qualityLabel: '16-BIT 44.1KHZ',
+          qualityTier: 'lossless',
+        }),
+      );
+    await tocador.atualizar();
+    await esvaziar();
+    tocador.assinarEventos();
+    await esvaziar();
+
+    emitir({
+      trackId: '12',
+      positionMs: 0,
+      durationMs: 300_000,
+      isPlaying: true,
+      qualityLabel: '24-BIT 96KHZ',
+      qualityTier: 'hi_res',
+    } as QueueStatus);
+    await esvaziar();
+
+    expect(tocador.faixaId).toBe('12');
+    expect(tocador.foto?.idFaixa).toBe('12');
+    expect(tocador.foto?.titulo).toBe('Título 12');
+    expect(tocador.foto?.capa).toBe('talune-cover://localhost/image%2F160%2Fab-cd');
+    expect(tocador.duracaoMs).toBe(300_000);
+    expect(tocador.posicaoMs).toBe(0);
+    expect(tocador.exibicaoMs).toBe(0);
+    expect(tocador.fracao).toBe(0);
+    expect(tocador.qualidadeRotulo).toBe('24-BIT 96KHZ');
+    expect(tocador.qualidadeTier).toBe('hi_res');
+    expect(tocador.volume).toBe(0.5);
+    expect(tocador.volumeConhecido).toBe(true);
+    expect(tocador.mudo).toBe(false);
+    expect(tocador.repeat).toBeNull();
+    expect(tocador.origem).toEqual(origem);
+  });
+
   it('metadado atrasado de faixa antiga não sobrescreve a atual', async () => {
     const { tocador, deps } = bancada();
     const pendentes: Array<(ref: TrackRef) => void> = [];

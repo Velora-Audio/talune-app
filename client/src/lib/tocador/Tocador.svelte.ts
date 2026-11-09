@@ -334,33 +334,51 @@ export class Tocador {
   }
 
   private aplicar(status: QueueStatus): void {
-    const faixaNova = status.trackId !== this.faixaId;
-    if (faixaNova || status.trackId === '') limparSeek(this.armazemSeek);
-    else acomodarSeek(this.armazemSeek, status.positionMs);
-    this.faixaId = status.trackId;
-    if (faixaNova) this.trocarFoto(status.trackId);
-    this.posicaoMs = status.positionMs;
-    this.duracaoMs = status.durationMs;
-    this.tocando = status.isPlaying;
+    const trackId = typeof status.trackId === 'string' ? status.trackId : this.faixaId;
+    const faixaNova = trackId !== this.faixaId;
+    const posicaoMs = numeroOuNulo(status.positionMs);
+    const duracaoMs = numeroOuNulo(status.durationMs);
+    const volume = numeroOuNulo(status.volume);
+
+    if (faixaNova || trackId === '') limparSeek(this.armazemSeek);
+    else if (posicaoMs !== null) acomodarSeek(this.armazemSeek, posicaoMs);
+    this.faixaId = trackId;
+    if (faixaNova) this.trocarFoto(trackId);
+    if (posicaoMs !== null) this.posicaoMs = Math.max(0, posicaoMs);
+    else if (faixaNova) this.posicaoMs = 0;
+    if (duracaoMs !== null) this.duracaoMs = Math.max(0, duracaoMs);
+    else if (faixaNova) this.duracaoMs = 0;
+    if (typeof status.isPlaying === 'boolean') this.tocando = status.isPlaying;
     this.#relatoEm = this.deps.agoraMs();
     this.relogioMs = this.#relatoEm;
-    this.erro = status.error;
-    this.buffering = status.buffering === true;
-    this.repeat = status.repeat;
-    this.origem = status.source;
-    this.qualidadeRotulo = status.qualityLabel;
-    this.qualidadeTier = status.qualityTier;
+    if (status.error !== undefined) this.erro = status.error;
+    else if (faixaNova) this.erro = null;
+    if (typeof status.buffering === 'boolean') this.buffering = status.buffering;
+    else if (faixaNova) this.buffering = false;
+    if (status.repeat !== undefined) this.repeat = status.repeat;
+    if (status.source !== undefined) this.origem = status.source;
+    if (faixaNova) {
+      this.qualidadeRotulo = status.qualityLabel ?? null;
+      this.qualidadeTier = status.qualityTier ?? null;
+    } else {
+      if (status.qualityLabel !== undefined && status.qualityLabel !== null) {
+        this.qualidadeRotulo = status.qualityLabel;
+      }
+      if (status.qualityTier !== undefined && status.qualityTier !== null) {
+        this.qualidadeTier = status.qualityTier;
+      }
+    }
     if (status.muted !== undefined && status.muted !== null) {
       this.mudo = status.muted;
-    } else if (status.volume !== null) {
-      this.mudo = status.volume === 0;
+    } else if (volume !== null) {
+      this.mudo = volume === 0;
     }
     if (status.qualityRequested !== undefined && status.qualityRequested !== null) {
       this.qualidadePedida = status.qualityRequested;
     }
     if (this.#volumePendente === null) {
-      if (status.volume !== null) {
-        this.volume = status.volume;
+      if (volume !== null) {
+        this.volume = volume;
         this.volumeConhecido = true;
       }
       if (status.volumeLocked !== undefined && status.volumeLocked !== null) {
@@ -443,6 +461,10 @@ export class Tocador {
 
 function faixasValidas(trackIds: readonly string[]): string[] {
   return trackIds.filter((id) => id !== '');
+}
+
+function numeroOuNulo(valor: unknown): number | null {
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
 }
 
 function mensagem(erro: unknown): string {
