@@ -286,6 +286,7 @@ pub mod capabilities {
     pub const IMAGES: &str = "images";
     pub const VIDEOS: &str = "videos";
     pub const SETTINGS: &str = "settings";
+    pub const CACHE_COVERS: &str = "cache_covers";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -302,6 +303,7 @@ pub mod capabilities {
         IMAGES,
         VIDEOS,
         SETTINGS,
+        CACHE_COVERS,
     ];
 }
 
@@ -523,6 +525,7 @@ pub mod catalog_limits {
 pub mod image_limits {
     pub const SIZES: &[u32] = &[80, 160, 320, 480, 640, 750, 1080, 1280];
     pub const DEFAULT_SIZE: u32 = 320;
+    pub const MAX_SIZE: u32 = 1280;
     pub const MAX_BYTES: usize = 3 * 1024 * 1024;
     pub const MAX_ID_LEN: usize = 256;
     pub const TICKET_PREFIX: &str = "t:";
@@ -552,6 +555,7 @@ pub mod image_limits {
 
 pub mod video_limits {
     pub const SIZES: &[u32] = &[80, 160, 320, 640, 750, 1280];
+    pub const MAX_SIZE: u32 = 1280;
     pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 
     pub fn is_size(value: u32) -> bool {
@@ -566,6 +570,7 @@ pub mod video_limits {
 pub mod cover_settings {
     pub const KEY_QUALITY: &str = "cover.quality";
     pub const KEY_ANIMATED: &str = "cover.animated";
+    pub const KEY_CACHE_BUDGET_MB: &str = "cover.cache_budget_mb";
 
     pub const ECONOMY: &str = "economy";
     pub const STANDARD: &str = "standard";
@@ -573,15 +578,36 @@ pub mod cover_settings {
     pub const MAXIMUM: &str = "maximum";
 
     pub const QUALITIES: &[&str] = &[ECONOMY, STANDARD, HIGH, MAXIMUM];
-    pub const DEFAULT_QUALITY: &str = STANDARD;
+    pub const DEFAULT_QUALITY: &str = MAXIMUM;
     pub const DEFAULT_ANIMATED: bool = true;
+    pub const CACHE_BUDGETS_MB: &[u32] = &[256, 1024, 10240, 30720];
+    pub const DEFAULT_CACHE_BUDGET_MB: u32 = 1024;
 
     pub fn is_key(key: &str) -> bool {
-        key == KEY_QUALITY || key == KEY_ANIMATED
+        key == KEY_QUALITY || key == KEY_ANIMATED || key == KEY_CACHE_BUDGET_MB
     }
 
     pub fn is_quality(value: &str) -> bool {
         QUALITIES.contains(&value)
+    }
+
+    pub fn is_cache_budget_mb(value: u32) -> bool {
+        CACHE_BUDGETS_MB.contains(&value)
+    }
+}
+
+pub mod cache_scopes {
+    pub const AUDIO: &str = "audio";
+    pub const COVERS: &str = "covers";
+
+    pub const ALL: &[&str] = &[AUDIO, COVERS];
+
+    pub fn parse(value: Option<&str>) -> &str {
+        value.unwrap_or(AUDIO)
+    }
+
+    pub fn is_known(value: &str) -> bool {
+        ALL.contains(&value)
     }
 }
 
@@ -1198,7 +1224,7 @@ pub mod payloads {
 
     impl ImageGetParams {
         pub fn size(&self) -> u32 {
-            self.size.unwrap_or(crate::image_limits::DEFAULT_SIZE)
+            crate::image_limits::MAX_SIZE
         }
     }
 
@@ -1234,6 +1260,42 @@ pub mod payloads {
     pub struct SettingsValue {
         pub key: String,
         pub value: Value,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CacheScopeParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub scope: Option<String>,
+    }
+
+    impl CacheScopeParams {
+        pub fn scope(&self) -> &str {
+            crate::cache_scopes::parse(self.scope.as_deref())
+        }
+
+        pub fn is_known_scope(&self) -> bool {
+            crate::cache_scopes::is_known(self.scope())
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CacheStatsResult {
+        pub files: u64,
+        pub bytes: u64,
+        pub max_bytes: u64,
+        pub oldest: Option<u64>,
+        pub newest: Option<u64>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CachePruneResult {
+        pub removed: u64,
+        pub freed_bytes: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CacheClearResult {
+        pub removed: u64,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

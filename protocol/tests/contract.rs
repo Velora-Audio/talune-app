@@ -265,7 +265,8 @@ fn hello_capabilities_are_stable() {
             "catalog.feeds",
             "images",
             "videos",
-            "settings"
+            "settings",
+            "cache_covers"
         ])
     );
 }

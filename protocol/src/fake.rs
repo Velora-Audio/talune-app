@@ -2,16 +2,18 @@ use serde_json::{json, Value};
 
 use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
-    CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
-    ImageGetParams, ImageGetResult, LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality,
+    CacheClearResult, CachePruneResult, CacheScopeParams, CacheStatsResult, CatalogDetailParams,
+    CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, ImageGetParams,
+    ImageGetResult, LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality,
     QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
     RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot,
     TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
-    auth_flows, auth_states, capabilities, catalog_limits, cover_settings, error_codes, events,
-    image_limits, library_limits, methods, playback_states, quality_tiers, queue_scope_kinds,
-    repeat_modes, video_limits, Event, Hello, Message, Peer, ProtocolError, Request, Response,
+    auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
+    error_codes, events, image_limits, library_limits, methods, playback_states, quality_tiers,
+    queue_scope_kinds, repeat_modes, video_limits, Event, Hello, Message, Peer, ProtocolError,
+    Request, Response,
 };
 
 mod catalog;
@@ -31,8 +33,8 @@ pub struct FakeDaemon {
     logged_in: bool,
     pending_login: Option<AuthChallenge>,
     logins_started: u32,
-    cover_quality: String,
     cover_animated: bool,
+    cover_cache_budget_mb: u32,
 }
 
 impl Default for FakeDaemon {
@@ -86,8 +88,8 @@ impl FakeDaemon {
             logged_in: false,
             pending_login: None,
             logins_started: 0,
-            cover_quality: cover_settings::DEFAULT_QUALITY.into(),
             cover_animated: cover_settings::DEFAULT_ANIMATED,
+            cover_cache_budget_mb: cover_settings::DEFAULT_CACHE_BUDGET_MB,
         }
     }
 
@@ -175,17 +177,9 @@ impl FakeDaemon {
                 vec![response, event]
             }
             methods::QUALITY_SET => self.quality_set(id, request.params),
-            methods::CACHE_STATS => vec![ok(
-                &method,
-                id,
-                json!({
-                    "files": 0,
-                    "bytes": 0,
-                    "max_bytes": 0,
-                    "oldest": null,
-                    "newest": null
-                }),
-            )],
+            methods::CACHE_STATS => self.cache_stats(&method, id, request.params),
+            methods::CACHE_PRUNE => self.cache_prune(&method, id, request.params),
+            methods::CACHE_CLEAR => self.cache_clear(&method, id, request.params),
             methods::AUTH_STATUS => vec![ok(&method, id, to_value(&self.auth_state()))],
             methods::AUTH_LOGIN => self.auth_login(id, request.params),
             methods::AUTH_COMPLETE => self.auth_complete(id, request.params),
@@ -211,8 +205,9 @@ impl FakeDaemon {
 
     fn cover_setting(&self, key: &str) -> Option<Value> {
         match key {
-            cover_settings::KEY_QUALITY => Some(json!(self.cover_quality)),
+            cover_settings::KEY_QUALITY => Some(json!(cover_settings::MAXIMUM)),
             cover_settings::KEY_ANIMATED => Some(json!(self.cover_animated)),
+            cover_settings::KEY_CACHE_BUDGET_MB => Some(json!(self.cover_cache_budget_mb)),
             _ => None,
         }
     }
@@ -240,12 +235,21 @@ impl FakeDaemon {
         };
         match (params.key.as_str(), &params.value) {
             (cover_settings::KEY_QUALITY, Value::String(quality))
-                if cover_settings::is_quality(quality) =>
-            {
-                self.cover_quality = quality.clone();
-            }
+                if cover_settings::is_quality(quality) => {}
             (cover_settings::KEY_ANIMATED, Value::Bool(enabled)) => {
                 self.cover_animated = *enabled;
+            }
+            (cover_settings::KEY_CACHE_BUDGET_MB, Value::Number(value)) => {
+                let Some(value) = value.as_u64() else {
+                    return vec![invalid_params(methods::SETTINGS_SET, id)];
+                };
+                let Ok(value) = u32::try_from(value) else {
+                    return vec![invalid_params(methods::SETTINGS_SET, id)];
+                };
+                if !cover_settings::is_cache_budget_mb(value) {
+                    return vec![invalid_params(methods::SETTINGS_SET, id)];
+                }
+                self.cover_cache_budget_mb = value;
             }
             (key, _) if cover_settings::is_key(key) => {
                 return vec![invalid_params(methods::SETTINGS_SET, id)];
@@ -261,6 +265,60 @@ impl FakeDaemon {
                 value,
             }),
         )]
+    }
+
+    fn cache_scope(&self, method: &str, id: u64, params: Value) -> Result<String, Message> {
+        let Ok(parsed) = serde_json::from_value::<CacheScopeParams>(params) else {
+            return Err(invalid_params(method, id));
+        };
+        if !parsed.is_known_scope() {
+            return Err(invalid_params(method, id));
+        }
+        Ok(parsed.scope().to_owned())
+    }
+
+    fn cache_stats(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let scope = match self.cache_scope(method, id, params) {
+            Ok(scope) => scope,
+            Err(message) => return vec![message],
+        };
+        let max_bytes = if scope == cache_scopes::COVERS {
+            u64::from(self.cover_cache_budget_mb) * 1024 * 1024
+        } else {
+            0
+        };
+        vec![ok(
+            method,
+            id,
+            to_value(&CacheStatsResult {
+                files: 0,
+                bytes: 0,
+                max_bytes,
+                oldest: None,
+                newest: None,
+            }),
+        )]
+    }
+
+    fn cache_prune(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        if let Err(message) = self.cache_scope(method, id, params) {
+            return vec![message];
+        }
+        vec![ok(
+            method,
+            id,
+            to_value(&CachePruneResult {
+                removed: 0,
+                freed_bytes: 0,
+            }),
+        )]
+    }
+
+    fn cache_clear(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        if let Err(message) = self.cache_scope(method, id, params) {
+            return vec![message];
+        }
+        vec![ok(method, id, to_value(&CacheClearResult { removed: 0 }))]
     }
 
     pub fn complete_login(&mut self) -> Vec<Message> {
@@ -922,7 +980,7 @@ fn image_get(id: u64, params: Value) -> Vec<Message> {
     };
     let known =
         image_limits::is_ticket(&params.image_id) || image_limits::is_template_id(&params.image_id);
-    if !known || !image_limits::is_size(params.size()) {
+    if !known || params.size.is_some_and(|size| !image_limits::is_size(size)) {
         return vec![invalid_params(methods::IMAGE_GET, id)];
     }
     vec![ok(

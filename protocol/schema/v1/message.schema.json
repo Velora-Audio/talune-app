@@ -566,7 +566,7 @@
           "then": {
             "properties": {
               "params": {
-                "$ref": "#/$defs/emptyParams"
+                "$ref": "#/$defs/cacheScopeParams"
               }
             }
           }
@@ -582,7 +582,7 @@
           "then": {
             "properties": {
               "params": {
-                "$ref": "#/$defs/emptyParams"
+                "$ref": "#/$defs/cacheScopeParams"
               }
             }
           }
@@ -598,7 +598,7 @@
           "then": {
             "properties": {
               "params": {
-                "$ref": "#/$defs/emptyParams"
+                "$ref": "#/$defs/cacheScopeParams"
               }
             }
           }
@@ -2976,6 +2976,19 @@
       "type": "object",
       "additionalProperties": true
     },
+    "cacheScopeParams": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`audio` (padrão) ou `covers`. Código extensível; valor desconhecido responde `invalid_request`."
+        }
+      },
+      "additionalProperties": true
+    },
     "cacheStats": {
       "type": "object",
       "required": [
@@ -4098,7 +4111,7 @@
             1080,
             1280
           ],
-          "description": "Lado nominal em pixels; ausente vale 320. Ticket ignora o valor, a URL é fixa."
+          "description": "Lado nominal em pixels, aceito por compatibilidade na escada e ignorado: image.get usa sempre 1280."
         }
       },
       "additionalProperties": true
@@ -4114,7 +4127,7 @@
           "minLength": 1,
           "maxLength": 256,
           "pattern": "^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$",
-          "description": "UUID de molde emitido pelo core em CatalogItem.video_cover_id. O tamanho do clipe vem da preferência cover.quality, nunca do cliente."
+          "description": "UUID de molde emitido pelo core em CatalogItem.video_cover_id. video.get usa sempre o maior tamanho da escada."
         }
       },
       "additionalProperties": true

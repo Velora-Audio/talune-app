@@ -4,6 +4,6 @@
   "method": "settings.get",
   "result": {
     "key": "cover.quality",
-    "value": "standard"
+    "value": "maximum"
   }
 }
