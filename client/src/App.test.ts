@@ -53,6 +53,17 @@ describe('app', () => {
     expect(body).toContain('flutuante');
   });
 
+  it('liga a barra de espaço ao play/pause só fora de controle interativo', () => {
+    expect(fonte).toContain("import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco'");
+    expect(fonte).toContain('<svelte:window onkeydown={alternarComEspaco} />');
+    expect(fonte).toContain('if (!deveAlternarComEspaco(evento)) return;');
+    expect(fonte).toContain('evento.preventDefault();');
+    expect(fonte).toContain('tocador.alternarReproducao()');
+    expect(fonte.indexOf('if (!deveAlternarComEspaco(evento)) return;')).toBeLessThan(
+      fonte.indexOf('evento.preventDefault();'),
+    );
+  });
+
   it('escolhe a variante a partir do modo do tocador', () => {
     expect(fonte).toContain('data-variante={variante}');
     expect(fonte).toContain('modoTocador.variante');

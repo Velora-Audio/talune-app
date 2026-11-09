@@ -40,8 +40,15 @@
   import { rolarAoTopoSeMudouRota } from './lib/router/rolagem';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
+  import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco';
 
   let ultimaRota = '';
+
+  function alternarComEspaco(evento: KeyboardEvent): void {
+    if (!deveAlternarComEspaco(evento)) return;
+    evento.preventDefault();
+    void tocador.alternarReproducao();
+  }
 
   function aoCarregarRota(detalhe: { location: string }): void {
     restoreFocus();
@@ -135,6 +142,8 @@
     return () => window.removeEventListener(EVENTO_IR_PARA, aoIrPara);
   });
 </script>
+
+<svelte:window onkeydown={alternarComEspaco} />
 
 <div
   class="casca"
