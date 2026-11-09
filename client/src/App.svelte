@@ -71,7 +71,7 @@
     volume: playerVolume,
     mute: muteSet,
     shuffle: () => queueShuffle(),
-    playShuffled: (trackIds) => queuePlayShuffled(trackIds),
+    playShuffled: (trackIds, origem) => queuePlayShuffled(trackIds, origem),
     unshuffle: queueUnshuffle,
     repeat: repeatSet,
     biblioteca: libraryList,

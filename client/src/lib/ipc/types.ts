@@ -159,6 +159,13 @@ export interface LibraryResults {
   tracks: TrackSummary[];
 }
 
+export interface QueueSource {
+  kind: string;
+  title: string;
+  itemType?: string | null;
+  itemId?: string | null;
+}
+
 export interface QueueStatus {
   trackId: string;
   positionMs: number;
@@ -173,7 +180,7 @@ export interface QueueStatus {
   repeat: string | null;
   qualityLabel: string | null;
   qualityTier: string | null;
-  sourceTitle: string | null;
+  source: QueueSource | null;
   error: string | null;
   buffering: boolean | null;
 }
@@ -197,7 +204,7 @@ export interface QueueView {
   trackIds: string[];
   index: number;
   shuffled: boolean | null;
-  sourceTitle: string | null;
+  source: QueueSource | null;
 }
 
 export type CoverQualityId = 'economy' | 'standard' | 'high' | 'maximum';

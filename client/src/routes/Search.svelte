@@ -82,6 +82,7 @@
   import Filtros from '../components/comum/Filtros.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
+  import { origemDaBusca, origemDaColecao } from '../lib/tocador/origem';
   import type { CatalogDetailItem } from '../lib/ipc/types';
 
   const tocador = getTocador();
@@ -143,6 +144,10 @@
 
   async function tocarItem(item: ItemTrilho): Promise<void> {
     try {
+      if (item.tipo === 'track') {
+        await tocador.tocarLista([item.id], 0, origemDaBusca());
+        return;
+      }
       const pagina =
         item.tipo === 'artist'
           ? await catalogArtist(item.id)
@@ -154,7 +159,8 @@
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
+      const origem = origemDaColecao(item.tipo, item.id, item.titulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
@@ -170,6 +176,7 @@
     await tocador.tocarLista(
       tracks.map((t) => t.trackId),
       indice,
+      origemDaBusca(),
     );
   }
 

@@ -17,7 +17,7 @@ function foto(parcial: Partial<FotoFaixa> = {}): FotoFaixa {
 describe('FaixaAtual', () => {
   it('mostra título, artista e capa que o core entregou', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', foto: foto(), origem: 'Maré de Vidro' },
+      props: { trackId: '14234195', foto: foto(), origem: null },
     });
 
     expect(body).toContain('Maré Alta');
@@ -35,11 +35,16 @@ describe('FaixaAtual', () => {
     expect(body).toContain('title="Vidro"');
   });
 
-  it('sem artista, cai na origem da reprodução', () => {
+  it('sem artista, mostra a origem da fila em linha própria', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', foto: foto({ artista: null }), origem: 'Maré de Vidro' },
+      props: {
+        trackId: '14234195',
+        foto: foto({ artista: null }),
+        origem: { kind: 'album', title: 'Maré de Vidro' },
+      },
     });
 
+    expect(body).toContain('class="fila-origem ');
     expect(body).toContain('title="Maré de Vidro"');
   });
 
@@ -143,10 +148,76 @@ describe('FaixaAtual', () => {
 
   it('sem artista, a linha secundária segue texto sem link', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', foto: foto({ artista: null }), origem: 'Maré de Vidro' },
+      props: {
+        trackId: '14234195',
+        foto: foto({ artista: null }),
+        origem: { kind: 'section', title: 'Feito para você' },
+      },
     });
 
     expect(body).not.toContain('origem-link');
-    expect(body).toContain('title="Maré de Vidro"');
+    expect(body).toContain('title="Feito para você"');
+  });
+
+  it('sem source no estado não mostra linha de origem', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: null },
+    });
+
+    expect(body).not.toContain('fila-origem');
+    expect(body).not.toContain('Tocando de');
+  });
+
+  it('álbum usa o disco e o título, com texto acessível', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto(),
+        origem: { kind: 'album', title: 'Maré de Vidro' },
+      },
+    });
+
+    expect(body).toContain('aria-hidden="true">◉<');
+    expect(body).toContain('Tocando de:</span> Maré de Vidro');
+    expect(body).not.toContain('href="#/detail');
+  });
+
+  it('álbum tipado vira link para a página do item', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto(),
+        origem: { kind: 'album', title: 'Maré de Vidro', itemType: 'album', itemId: 'alb-7' },
+      },
+    });
+
+    expect(body).toContain('href="#/detail/alb-7?tipo=album"');
+  });
+
+  it('biblioteca mostra Músicas e leva para a rota da coleção', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto(),
+        origem: { kind: 'library', title: 'Qualquer coisa' },
+      },
+    });
+
+    expect(body).toContain('aria-hidden="true">♪<');
+    expect(body).toContain('Tocando de:</span> Músicas');
+    expect(body).toContain('href="#/library"');
+  });
+
+  it('busca mostra Busca e leva para a rota de busca', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto(),
+        origem: { kind: 'search', title: 'Busca' },
+      },
+    });
+
+    expect(body).toContain('Tocando de:</span> Busca');
+    expect(body).toContain('href="#/search"');
   });
 });

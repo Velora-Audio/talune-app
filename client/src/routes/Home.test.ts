@@ -279,10 +279,11 @@ describe('abas da home', () => {
 describe('play no hover da capa', () => {
   it('trilho e cartão chamam tocarCartao no hover', () => {
     expect(fonte).toContain('tocarCartao');
-    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item)}');
+    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item, secao.title)}');
     expect(fonte).toContain('aoTocar={() => void tocarCartao(item)}');
     expect(fonte).toContain('queueTrack(item.id)');
-    expect(fonte).toContain('tocador.tocarLista(ids, 0)');
+    expect(fonte).toContain('tocador.tocarLista(ids, 0, origem)');
+    expect(fonte).toContain('origemDaColecao(item.tipo, item.id, item.titulo)');
     expect(fonte).not.toContain('queuePlay(ids');
   });
 });
