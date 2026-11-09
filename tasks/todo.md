@@ -153,10 +153,10 @@ Aberto:
 - [ ] Client: decidir busca (Enter vs ao digitar, segurando a altura da lista)
 
 Próximos (contrato já existe, só cliente):
-- [ ] Coleção via `library.sync`/`library.query`: Álbuns, Artistas seguidos, Faixas, Playlists
+- [x] Coleção via `library.sync`/`library.query`: Álbuns, Artistas seguidos, Faixas, Playlists; WIP honesto para Mixes e rádios, Vídeos, Compras, Salvar para depois, Baixados
+- [x] Pesquisa: global vs biblioteca (`scope` do contrato) + filtros como abas com contagem e `?tipo=`
+- [x] Fila como sidebar (`fila.html`) + diálogo de limpar fila
 - [ ] Configurações reorganizadas (`tasks/spec-settings-ia.md`): Áudio › Saída
-- [ ] Pesquisa: global vs biblioteca (`talune-protocol/docs/specs/2026-11-01-search-scope-filters.md`) + filtros (mock `filtros.html`)
-- [ ] Fila como sidebar (mock `fila.html`, ref `tidalfast/src/ui/queue.rs`) + diálogo de limpar fila (`dialogo.html`)
 - [ ] Estados offline e skeletons (`estados.html`); hero continuar no topo do feed (`hero-continuar.html`)
 - [ ] Trilhos: rolagem horizontal por trackpad; setas nas laterais
 
