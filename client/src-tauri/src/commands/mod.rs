@@ -301,6 +301,7 @@ pub struct TrackRef {
     pub artists: Vec<TrackArtistDto>,
     pub image_id: Option<String>,
     pub images: Option<CatalogImageTemplate>,
+    pub duration_ms: Option<u64>,
     pub qualities: Vec<String>,
 }
 
@@ -311,6 +312,10 @@ pub struct QueueView {
     pub index: usize,
     pub shuffled: Option<bool>,
     pub source: Option<QueueSourceDto>,
+    pub source_title: Option<String>,
+    pub source_kind: Option<String>,
+    pub source_item_type: Option<String>,
+    pub source_item_id: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -562,11 +567,16 @@ fn fake_track_ref(track_id: &str) -> TrackRef {
         artists: Vec::new(),
         image_id,
         images,
+        duration_ms: fake_catalog()
+            .into_iter()
+            .find(|track| track.track_id == track_id)
+            .map(|track| track.duration_ms),
         qualities,
     }
 }
 
 fn fake_view(player: &FakePlayer) -> QueueView {
+    let source = player.source.clone();
     QueueView {
         track_ids: fake_catalog()
             .into_iter()
@@ -574,7 +584,11 @@ fn fake_view(player: &FakePlayer) -> QueueView {
             .collect(),
         index: player.index,
         shuffled: Some(player.shuffled),
-        source: player.source.clone(),
+        source: source.clone(),
+        source_title: source.as_ref().map(|origem| origem.title.clone()),
+        source_kind: source.as_ref().map(|origem| origem.kind.clone()),
+        source_item_type: source.as_ref().and_then(|origem| origem.item_type.clone()),
+        source_item_id: source.as_ref().and_then(|origem| origem.item_id.clone()),
     }
 }
 

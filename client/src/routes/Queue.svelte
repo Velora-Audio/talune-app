@@ -1,6 +1,9 @@
 <section class="rota" aria-labelledby="queue-title">
   <h1 id="queue-title" data-focus-key="route-queue" tabindex="-1">Fila e reprodução</h1>
-  <p class="nota-rota">Rota do shell. A fila e o playback ainda não foram implementados.</p>
+  <p class="nota-rota">
+    A fila abre no painel lateral do player, pelo botão Fila ou pelo atalho
+    Ctrl+Shift+F.
+  </p>
 </section>
 
 <style>

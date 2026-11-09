@@ -30,6 +30,10 @@ function fila(parcial: Partial<QueueView> = {}): QueueView {
     index: 0,
     shuffled: false,
     source: null,
+    sourceTitle: null,
+    sourceKind: null,
+    sourceItemType: null,
+    sourceItemId: null,
     ...parcial,
   };
 }

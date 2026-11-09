@@ -17,6 +17,8 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
   - Páginas "Em construção" para Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados, sem dado simulado.
   - Tocar faixa da Coleção envia `source { kind: "library", title: "Músicas" }` ao `play`.
 
+- Painel lateral da fila: abre pelo botão Fila do player e por Ctrl+Shift+F; lista vinda de `queue.get`/`queue.changed`, com faixa atual destacada, metadado, link do álbum com `?faixa=`, origem, contagem, pular com `play { tracks, index }` e "Limpar fila" via `queue.set` vazio com diálogo de confirmação. "Salvar como playlist" fica oculto porque o contrato não tem método.
+- Evento `talune://queue-changed` no shell, com `length` e `index`, e `durationMs` no `TrackRef`; `QueueView` ganha `sourceKind`, `sourceItemType` e `sourceItemId`.
 - Favicon do navegador: `public/favicon.svg`, `favicon.ico` (16/32/48) e `apple-touch-icon.png` do brandkit, ligados por `<link>` no `index.html`. Antes a aba ficava sem ícone.
 
 - Lacunas do player (wire 1.16):

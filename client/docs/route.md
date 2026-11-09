@@ -36,6 +36,7 @@ placeholders de rota.
 | Home com abas | `src/routes/Home.svelte`, `src/lib/ipc/commands.ts` | `For you`/`Editorial`/`Uploads` sobre `catalog_home { feed? }`; herói e trilhos por aba, selo só de campo, ver-tudo só com `next_cursor`, `requires_session` vira convite e fake do shell por feed ([spec](specs/2026-11-07-home-abas.md)). O cartão de faixa leva o `albumId` do contrato para o detalhe do álbum com `?faixa=` |
 | Páginas de álbum, artista e playlist | `src/routes/Detail.svelte`, `src/components/comum/` | `catalog_album`/`catalog_artist`/`catalog_playlist` com cabeçalhos, faixas, selo MAX oficial (`SeloQualidade`) só quando é MAX, `ano · N faixas · duração` no álbum, cabeçalho sem borda inferior, título de seção só no artista (`Músicas mais populares`), selo de qualidade em playlist só para o que não é lossless comum, trilhos de 5–10 colunas com passo 1 em 1, play só no hover da capa, lista de faixas sem cabeçalho de colunas (um clique seleciona, dois tocam, play em faixa já tocando alterna play/pause) e `?faixa=` que seleciona e destaca a faixa |
 | Discografia do artista | `src/routes/ArtistSection.svelte`, `src/lib/discografia.ts`, `src/lib/router/routes.ts` | "Ver tudo" de `top_tracks`, `albums`, `singles` e `compilations` navega para `#/artist/<id>/<secao>`, com título `<seção> de <artista>`, contador de `total` do core, grade (lista em `top_tracks`), `catalog.more` com `next_cursor`, botão "Carregar mais" e `IntersectionObserver`, estados de esqueleto, erro com retry e vazio; "Lançamento recente" destaca o primeiro item de `albums` ou `singles` com `release_date` nos últimos 90 dias (regra de apresentação, [spec](specs/2026-11-09-discografia-do-artista.md)) |
+| Painel da fila | `src/components/fila/`, `src/lib/fila/`, `src/components/player/PlayerBar.svelte` | painel lateral aberto pelo botão Fila e por Ctrl+Shift+F; `queue.get` carrega ids, índice e origem; `queue.changed` recarrega enquanto aberto; metadado por `track`; faixa atual destacada, título/artista/capa/duração, link do álbum com `?faixa=`, contagem e origem; clique na faixa pula com `play { tracks, index }`; "Limpar fila" chama `queue.set` com lista vazia depois do diálogo destrutivo; "Salvar como playlist" fica fora porque o contrato não tem método; Esc, clique fora, foco preso e `aria-live` da faixa atual ([spec](specs/2026-11-09-painel-fila.md)) |
 | Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 | Deep link `tidal://` | `src-tauri/src/links.rs`, `src-tauri/src/lib.rs`, `src/App.svelte`, `src/routes/Detail.svelte` | parser puro `rota_do_link` (tipos e id restritos), entrega por `talune://link` com `talune://pronto` para a partida fria, rota `/detail/:id?tipo=`; spec `docs/specs/2026-11-06-deep-link-tidal.md` |
 | Ciclo de vida do engine no Windows | `src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`, `engine/src/root.rs` | watchdog de sessões no engine (`taluned-win` para o player e sai ~3 s após a última sessão do pipe cair), shell sobe sidecar filho em `Lost`/`Offline` via `talune_engine_pipe::try_start` e se autoatribui Job Object `KILL_ON_JOB_CLOSE` no `setup`; spec `docs/specs/2026-11-08-encerramento-engine.md` |
@@ -60,13 +61,16 @@ Não afirmar que existe:
 - metadados de faixa na barra: o comando `track` existe e devolve só o id;
   título, artista, capa e a linha `artista · álbum` do mock seguem ausentes. O
   selo de qualidade já aparece com os campos do `status`;
-- letra, painel de fila, seletor de dispositivo e selo bit-perfect: os quatro
-  botões continuam desabilitados com motivo. `lyrics` existe no core e devolve
-  payload cru, sem comando no shell; `queue.get` devolve só ids; `devices.list`
-  e `device.select` já estão no IPC, faltando a UI do seletor; `bit_perfect` do
-  `status` é descartado no DTO do shell;
+- letra, seletor de dispositivo e selo bit-perfect: os três botões continuam
+  desabilitados com motivo. `lyrics` existe no core e devolve payload cru, sem
+  comando no shell; `devices.list` e `device.select` já estão no IPC, faltando a
+  UI do seletor; `bit_perfect` do `status` é descartado no DTO do shell. O painel
+  da fila saiu desta lista e abre pelo botão Fila;
 - playlists do rail: `library.stats` já alimenta as contagens da Coleção, mas a
   lista de playlists na sidebar ainda não tem contrato próprio;
+- reordenar a fila por arrastar: o contrato não tem método de mover. `queue.set`
+  substitui a fila inteira e o core reinicia ordem original e shuffle, então
+  arrastar exigiria a UI decidir ordem e descartar o unshuffle; fica fora;
 - esconder volume e selo em barra estreita, como o mock: exige token de
   breakpoint do design para não escrever `rem` literal no `<style>`;
 - About e Quit no menu do aplicativo: fora por decisão; o menu tem Sessão,

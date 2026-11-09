@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import type { PlaybackQuality } from '../../lib/ipc/types';
+  import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import { efeitos } from '../../lib/janela/efeitos.svelte';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
@@ -109,9 +110,8 @@
       rotulo="Fila"
       nome="fila"
       foco="tocador-fila"
-      desabilitado
-      motivo="Painel de fila entra com o mock de fila"
-      aoAcionar={() => {}}
+      pressionado={filaPainel.aberta}
+      aoAcionar={() => filaPainel.alternar()}
     />
     <BotaoIcone
       rotulo="Dispositivo"
