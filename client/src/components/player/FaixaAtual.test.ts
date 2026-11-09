@@ -132,23 +132,6 @@ describe('FaixaAtual', () => {
     expect(body).toContain('title="Vidro, Maré"');
   });
 
-  it('usa texto secundário na origem para manter 4.5:1 sobre a pill', () => {
-    const css = fonte.slice(fonte.indexOf('<style>'));
-    const origem = css.slice(css.indexOf('.fila-origem {'), css.indexOf('.fila-origem-link'));
-
-    expect(origem).toContain('color: var(--tl-color-text-secondary)');
-    expect(origem).not.toContain('var(--tl-color-text-muted)');
-  });
-
-  it('no estreito esconde a linha de origem, mantendo título e artista', () => {
-    const css = fonte.slice(fonte.indexOf('<style>'));
-
-    expect(css).toMatch(/@container tocador-pill \(inline-size < 45rem\) \{ \/\* token-pendente:/);
-    expect(css.slice(css.indexOf('@container tocador-pill (inline-size < 45rem)'))).toContain(
-      '.fila-origem',
-    );
-  });
-
   it('sem lista de artistas usa o artist_id tipado da faixa, e sem ele fica texto', () => {
     const comId = render(FaixaAtual, {
       props: {
@@ -243,5 +226,34 @@ describe('FaixaAtual', () => {
 
     expect(body).toContain('Tocando de:</span> Busca');
     expect(body).toContain('href="#/search"');
+  });
+
+  it('no LCD mostra artista e álbum na mesma linha e esconde a origem da fila', () => {
+    const origem = { kind: 'library', title: 'Músicas' } as never;
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem, lcd: true },
+    });
+
+    expect(body).toContain('data-lcd');
+    expect(body).toContain('Vidro');
+    expect(body).toContain('Maré de Vidro');
+    expect(body).not.toContain('class="fila-origem');
+  });
+
+  it('no LCD esconde o álbum quando o core não entregou', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ album: null }), origem: null, lcd: true },
+    });
+
+    expect(body).not.toContain(' — ');
+  });
+
+  it('fora do LCD não repete o álbum na linha do artista', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: null },
+    });
+
+    expect(body).not.toContain('Maré de Vidro');
+    expect(body).not.toContain('data-lcd');
   });
 });

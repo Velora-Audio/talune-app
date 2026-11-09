@@ -235,7 +235,7 @@ describe('app', () => {
     const principal = regra(".casca[data-variante='completa'] main");
 
     expect(principal).toContain(
-      'padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl))',
+      'padding-block-end: calc(var(--tl-size-mini-player) + var(--tl-space-xl) + var(--tl-space-lg))',
     );
   });
 

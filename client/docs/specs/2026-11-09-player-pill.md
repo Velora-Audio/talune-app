@@ -1,134 +1,60 @@
 # Spec — Player pill central (mini-player desktop)
 
-Data: 2026-11-09. Status: implementada em 2026-11-09; escolhas das perguntas
-abertas registradas em [docs/status.md](../status.md).
+Data: 2026-11-09. Status: revisada em 2026-11-09 após feedback do dono (pill
+compacta; modo padrão restaurado). Esta versão descreve o que ficou.
 Escopo: só UI desktop (Windows WebView2, macOS WKWebView). Sem código nesta spec. Sem mudança de contrato, core, áudio ou token nesta spec.
 
 ## 1. Objetivo
 
-Trocar a barra atual de três zonas (`PlayerBar` em largura total) por uma pill flutuante central, com hierarquia inspirada no mini-player do Apple Music web (só hierarquia; sem asset, marca ou cópia de código da Apple):
+Pill flutuante central, compacta, com hierarquia do Apple Music (só hierarquia; sem asset, marca ou código copiado). Altura ~3,75rem (antes 5,5rem+). Largura máxima `rail * 4` (`token-pendente`).
 
-- Esquerda: transporte (embaralhar, anterior, tocar/pausar, próxima, repetir).
-- Centro: LCD com capa pequena, título, linha artista — álbum, linha de origem da fila, progresso fino embutido na borda inferior da pill.
-- Direita: selo de qualidade, letra, fila, volume com slider horizontal.
+Esquerda: transporte (embaralhar, anterior, tocar/pausar, próxima, repetir). Centro: LCD com capa pequena (`cover-row`), título, artista — álbum e progresso fino na borda inferior do LCD (tempos só no hover/foco). Direita: volume (popup), fila (glifo `queue`), selo de qualidade.
 
-Referência: tentativa de leitura de `https://music.apple.com/br/new` retornou só casca JS (sem player no HTML). Hierarquia descrita a partir do comportamento conhecido do Apple Music web/macOS. Mocks locais em `talune-design/docs/mocks` (bases, não canônicas) já antecipam pill com progresso na borda inferior e selo de qualidade à direita.
+## 2. Modos
 
-## 2. Regras duras (ADR 0005, R1–R8)
+- `compacta` (padrão): `PlayerBar`, restaurada ao estado anterior à pill. Nenhuma mudança visual ou de comportamento além do volume (§4).
+- `completa` (pill): `PlayerFlutuante` > `PlayerPill`. Componente próprio; `PlayerBar` não serve mais a pill (o ramo `completa` dele é código morto a remover em limpeza).
 
-- R1: pill envia intenções (`alternar`, `anterior`, `proxima`, `embaralhar`, `repetir`, `seek`, `volume`, `mudo`, `abrir fila/letra/qualidade`) e exibe o que o core devolve. Nenhum `if` de regra de produto no Svelte.
-- R2: nada derivado na UI. Título, artista, álbum, tier do selo, `repeat`, `shuffle`, volume efetivo e trava chegam tipados do core. UI só formata texto e i18n.
-- R3: verdade no core. Fila, repeat, shuffle, volume e qualidade sobrevivem a fechar o app sem depender da pill.
-- R4: otimismo só visual com prazo (seek arrastado, volume arrastado). Expira na confirmação ou timeout. Nunca persiste.
-- R5: um botão = uma intenção 1:1 com método do wire via comando Tauri. Sem combinar chamadas no shell.
-- R6: regra que valeria em TV/mobile vai para o core, não para a pill.
-- R7: na dúvida, vai para o Rust.
-- R8: campo ausente no contrato = controle desabilitado com motivo, nunca simulado. Vale hoje para favoritar, reticências, letra e dispositivo.
+## 3. Regras duras (ADR 0005)
 
-## 3. Hierarquia proposta
+A UI envia intenções e exibe o que o core devolve (R1–R3). Campo ausente esconde (R8): favoritar, reticências, letra e dispositivo saíram da pill em vez de ficar desabilitados. Continuam na `PlayerBar` compacta.
 
-Contêiner: `PlayerFlutuante` (centraliza) > `PlayerBar[variante=completa]` (pill). A pill usa `container: tocador / inline-size` (já existe). Breakpoints por container query, não por viewport. Tempos de progresso exibidos no hover/foco do LCD; fora disso, só a barra fina.
+## 4. Volume
 
-### 3.1 Desktop largo (pill cheia)
+- Clique no ícone abre o popup com o trilho vertical. Sem duplo clique e sem atraso (`INTERVALO_DUPLO_CLIQUE_MS` removido).
+- Dentro do popup há um botão só de ícone que alterna mudo (`aria-label` "Silenciar"/"Restaurar som", `aria-pressed`).
+- Rolar até zero funciona no ícone e nos trilhos.
+- Modo horizontal (slider sempre visível, container ≥ 720): o ícone ao lado do slider alterna mudo.
+- Na pill o volume sempre usa o popup (slot estreito).
+- Mantidos: volume persistido, trava do engine respeitada, motivo/erro no popup.
 
-Ordem visual e de tab:
+## 5. Larguras
 
-1. LCD: capa (`FaixaAtual` capa), bloco de texto (título linkável, linha artista — álbum, linha origem `♪ Músicas` / `◉ título` linkável quando houver destino), ações de faixa (favoritar desabilitado, reticências desabilitado) ao lado do texto.
-2. Transporte central (`Controles`): embaralhar, anterior, tocar/pausar em destaque, próxima, repetir. Todos `BotaoIcone`.
-3. Direita: `SeloQualidade` SEMPRE visível quando há faixa (decisão do dono; ver §7), letra (desabilitado, motivo atual), fila (ícone Boxicons `queue`, `aria-pressed`/`aria-expanded` do painel), dispositivo (desabilitado, motivo atual), `Volume` horizontal (botão + `Trilho` horizontal + número).
-4. Progresso: `Progresso` deixa de ser linha com tempos laterais e vira trilho fino sobre a borda inferior da pill (`inset-inline` com respiro, altura de trilho fino). Tempos decorrido/total aparecem em tooltip/área do LCD no hover ou foco do trilho. Slider continua operável por teclado (setas, PageUp/PageDown, Home/End via `Trilho`).
-5. Erro de reprodução: linha `role=alert` abaixo do transporte; quando há erro, o progresso fino sai da conta (comportamento atual via `--progresso-exibivel: none`).
+Container `pill`, por container query. Abaixo de 44rem (`token-pendente`) saem embaralhar e repetir. Volume, fila e selo nunca saem; com faixa tocando o selo é sempre visível. Sem faixa (`idle`): só o LCD "Nada tocando", sem transporte nem lado direito.
 
-### 3.2 Desktop médio (pill compacta, container < limiar atual)
+## 6. Estados e movimento
 
-- LCD encolhe (título + artista em uma linha cada, origem em terceira linha só se houver espaço; senão, origem vira `title` do bloco).
-- Transporte permanece completo e centralizado.
-- Direita: selo + fila + volume-botão. Slider horizontal de volume recolhe para popup vertical (comportamento atual do `Volume`). Letra e dispositivo saem para overflow? Não: continuam visíveis mas podem colapsar para só-ícone sem rótulo (já são só-ícone). Se o container não couber, prioridade de corte: dispositivo, letra, número do volume, ações de faixa. Selo, fila e botão de volume nunca saem.
-- Progresso fino permanece na borda inferior.
+Erro de reprodução: `role=alert` abaixo da linha; progresso fino sai. Carregando: `aria-busy`, título atenuado. Hover/press nos botões por overlay de token. Transições (botões, largura da pill, thumb do trilho, popup) só sem `prefers-reduced-motion: reduce`.
 
-### 3.3 Desktop estreito (largura mínima de janela, token `windowMinWidth`)
+## 7. Acessibilidade
 
-- Pill vira mini-pill: capa + título/artista (uma linha, ellipsis) + tocar/pausar + próxima. Todo o resto (transporte completo, LCD estendido, selo, fila, volume, progresso detalhado) acessível via expansão ou via telas dedicadas.
-- Exceção do dono: com faixa tocando, o selo continua visível mesmo na mini-pill. Cabe ao design definir se ele ancora ao lado do título ou sobre a capa; a spec exige presença e foco alcançável, não posição exata.
-- Sem faixa: estado `idle` atual (capa vazia, "Nada tocando", CTA entrar) permanece.
+Transporte é `group` "Transporte"; progresso e volume seguem `slider` via `Trilho`; selo com `aria-haspopup`/`aria-expanded`; fila com `aria-expanded`. Teclado: transporte → LCD (links) → progresso → volume → fila → selo. Anel de foco por token.
 
-Semáforos macOS e controles de janela Windows: a pill é conteúdo central abaixo da barra de título/janela. Nada da pill invade a área de arrasto da janela nem os semáforos. Região de arrasto continua no shell; a pill tem `pointer-events` só sobre si.
+## 8. Tokens pendentes (pedido ao talune-design)
 
-## 4. Mapa componente atual → novo
+1. Largura máxima da pill (hoje `rail * 4`).
+2. Limiar de container da pill estreita (hoje 44rem).
+3. Tamanho de capa menor que `cover-row` para o LCD, se o design quiser menos de 2,5rem.
+4. Largura do slider horizontal do volume (hoje soma de `space`).
 
-| Atual | Novo | Ação |
-|---|---|---|
-| `PlayerFlutuante` (centraliza) | mantém | sem mudança estrutural |
-| `PlayerBar` grid 3 zonas largura total | pill central `variante=completa`, grid LCD / transporte / direita | re-layout; manter `data-variante`, `data-estado`, `data-tier`, `aria-busy` |
-| `FaixaAtual` (capa + título + artista + origem `♪`/`◉`) | LCD da pill | reaproveita integral; origem continua com `ROTULO_ORIGEM` oculto visualmente |
-| `Controles` (5 botões) | transporte esquerdo da pill | reaproveita integral; ordem embaralhar, anterior, play, próxima, repetir |
-| `Progresso` + `Trilho` (linha com tempos) | trilho fino na borda inferior + tempos no hover/foco | reaproveita `Trilho`; muda apresentação; manter `role=slider`, `aria-valuetext`, teclado, `aoPedir/aoConfirmar/aoCancelar` |
-| `SeloQualidade` + `FolhaQualidade` (some em container < 56rem) | sempre visível com faixa | remover regra de `display: none`; selo vira item fixo; folha abre como diálogo ancorado |
-| `Volume` (horizontal ≥ limiar / popup vertical) | direita da pill; horizontal no largo, popup no médio/estreito | reaproveita; aplicar decisões do dono: ícone de fila vira `queue`; duplo clique no ícone de volume = mudo; popup sem ícone interno |
-| `BotaoIcone` fila (`fila` → `bx-list`) | fila (`queue` Boxicons) | trocar glifo `fila` para o `queue` do Boxicons; manter `foco=tocador-fila`, `pressionado`, rótulo "Fila" |
-| Letra, dispositivo, favoritar, reticências | mantém desabilitados com motivo (R8) | nenhuma regra provisória |
-| `Trilho` vertical do popup | popup vertical sem ícone de mudo interno | remover botão-ícone interno; mudo passa ao duplo clique no gatilho + teclado (tecla `M` quando o gatilho tem foco, a confirmar) |
+## 9. Critérios de aceite
 
-Detalhe do duplo clique: clique simples no ícone de volume abre/alterna popup (médio/estreito) ou alterna mudo (largo, comportamento atual). Duplo clique sempre alterna mudo. Toque simples em alvo touch alterna popup; mudo por toque fica no slider/popup via teclado e via ação explícita a definir (ver perguntas).
+1. Modo padrão idêntico ao anterior à pill (`PlayerBar` restaurada; testes antigos verdes).
+2. Clique no ícone de volume abre o popup na hora; popup tem botão-ícone de mudo sem texto; horizontal alterna mudo no ícone.
+3. Selo visível com faixa tocando em todas as larguras; fila usa `queue`.
+4. LCD mostra artista — álbum só quando o álbum existe; origem da fila fica no `title` do LCD.
+5. Gate: `check`, `test`, `build`, `lint:css` verdes; nenhum literal visual.
 
-## 5. Estados
+## 10. Fora de escopo
 
-- Sem faixa (`idle`): mini-pill com "Nada tocando", capa placeholder, CTA. Transporte e progresso desabilitados. Selo oculto (sem faixa não há tier; R8).
-- Carregando (`atual === null`, faixaId presente): título "Carregando…", texto em cor atenuada, `aria-busy=true`, controles desabilitados até confirmação do core.
-- Erro: `role=alert` com texto do core; progresso fino oculto; controles refletem o estado devolvido (não inferem retry).
-- Volume travado/desconhecido: motivo textual do core (`motivoVolumeBloqueado`), slider `aria-disabled`, sem simulação. Erro de volume em `role=alert` dentro do popup.
-- Guest/deslogado: pill toca preview se o core autorizar; sem faixa, CTA "Entre para ouvir na íntegra" (mock atual). Nenhuma decisão de catálogo na UI.
-- `prefers-reduced-motion`: sem transição de largura/altura da pill, sem animação do popup (`animarPainel` já respeita; manter), polegar do trilho sem fade.
-
-## 6. Acessibilidade
-
-- Papéis: pill `region` com `aria-label` ("Reprodutor"); transporte `group`; progresso e volume `slider` via `Trilho` (manter `aria-label`, `aria-valuemin/max/now/text`, `aria-orientation` no vertical, `aria-describedby` para motivo/erro).
-- Selo: botão com `aria-haspopup=dialog`, `aria-expanded`, `aria-label` com tier/rótulo ("Qualidade do áudio: …"). Folha como `dialog` com foco inicial dentro e Escape fechando com retorno de foco.
-- Fila: botão com `aria-expanded` ligado ao painel; painel com `aria-label` e retorno de foco ao fechar.
-- Teclado: ordem LCD → transporte → selo → letra → fila → dispositivo → volume → progresso fino. Foco sempre visível (anel `focus-ring`/`focus` por token). Trilhos: setas = passo, PageUp/PageDown = passo página, Home/End = extremos, Escape cancela arrasto. Atalhos globais (espaço, `M`) fora de escopo desta spec.
-- Contraste: texto 4.5:1 mínimo (regra do design). Selo e tempos no hover validados contra o fundo da pill, incluindo tiers `lossy/lossless/hi_res/hi_res_192`.
-- Toque: alvos mínimos por token de controle; popup de volume alcançável por toque sem hover.
-- WebViews: sem API fora do WebView2/WKWebView; sem medição que quebre sem `ResizeObserver` (fallback = largura da janela).
-
-## 7. Tokens novos necessários (pedido ao design, sem valor final)
-
-Tudo por token; nenhum literal na UI. Pedidos ao `talune-design` (valores finais lá):
-
-1. Largura máxima da pill e respiros do progresso embutido (`inset-inline`, altura do trilho fino, raio).
-2. Limiares de container query da pill (largo/médio/estreito) — substituir o `56rem` provisório marcado `token-pendente`.
-3. Largura do slider horizontal de volume na pill (hoje soma de `space` no cliente; virar token `size`).
-4. Alvo de toque da pill vs `playerAction` atual (transporte precisa de alvo maior que 32px em touch sem quebrar desktop).
-5. Cor de fundo/elevação da pill sobre conteúdo rolante (contraste do selo e dos tempos no hover).
-6. Posição do selo na mini-pill estreita (ao lado do título ou sobre a capa) mantendo presença obrigatória.
-7. Nome do glifo `queue` do Boxicons no `Icone.svelte` (troca de `bx-list`; confirmar licença/atribuição Boxicons).
-
-## 8. Critérios de aceite testáveis
-
-1. Com faixa tocando, o selo é visível e focável nas três larguras (largo, médio, estreito).
-2. `Icone` `fila` renderiza o glifo `queue` do Boxicons; teste de unidade afirma o mapeamento.
-3. Duplo clique no botão de volume alterna mudo em qualquer largura; clique simples mantém comportamento atual (mudo no largo, popup no médio/estreito).
-4. Popup de volume não contém botão-ícone interno; mudo alcançável por teclado com o popup aberto.
-5. Linha de origem permanece (`♪ Músicas` biblioteca/busca/seção, `◉ título` álbum) com link quando há destino; teste `origem.test` continua verde.
-6. Progresso fino na borda inferior reflete `fracao` do core; tempos aparecem no hover/foco; teclado completo; `aria-valuetext` com "decorrido de total"; duração desconhecida mostra travessão e desabilita (R8).
-7. Container queries (não viewport) comandam as três larguras; redimensionar só a pill troca de layout.
-8. Nenhum literal visual novo (varredura `lint:css`/stylelint limpa); foco visível em todos os interativos; `prefers-reduced-motion: reduce` zera transições da pill e do popup.
-9. Contraste de texto ≥ 4.5:1 nos quatro tiers, medido sobre o fundo da pill.
-10. Windows (WebView2) e macOS (WKWebView): pill central sem colidir com semáforos/controles de janela; gate do cliente verde (`check`, `test`, `lint:css`).
-
-## 9. Fora de escopo
-
-- Contrato/wire, core (fila, repeat, previous, qualidade, volume efetivo), áudio nativo, shell Tauri, tokens finais.
-- Habilitar favoritar, reticências, letra, dispositivo, seletor de dispositivo.
-- Letra sincronizada, fila completa (ver spec do painel de fila), qualidade pedida, cast/dispositivos.
-- Atalhos globais, media keys, touch gestures, mini-player mobile, TV.
-- Assets, fontes, paleta, marcas ou qualquer cópia de material Apple/Boxicons além do uso do glifo por fonte.
-
-## 10. Perguntas ao dono
-
-1. Ordem esquerda/centro/direita: transporte à esquerda do LCD (Apple) ou transporte central com LCD à esquerda (atual)? Spec propõe LCD → transporte → direita; confirmar.
-2. Tempos sempre visíveis no largo ou só no hover/foco? Proposta: só hover/foco para manter pill fina.
-3. Mudo por toque sem duplo clique: onde fica a ação explícita (dentro do popup textual ou gesto longo)?
-4. Tecla `M` com foco no volume como gesto de mudo: confirmar ou prefere só duplo clique + controle do popup?
-5. Selo na mini-pill estreita: ao lado do título ou sobre a capa?
-6. Corte no médio: confirmar prioridade (dispositivo → letra → número do volume → ações de faixa)?
-7. Favoritar/reticências continuam na pill ou saem para menu da faixa? Hoje ocupam espaço ao lado do LCD.
+Contrato, core, áudio nativo, tokens finais, habilitar favoritar/letra/dispositivo, atalhos globais, mobile/TV.
