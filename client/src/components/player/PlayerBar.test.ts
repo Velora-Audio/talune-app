@@ -173,9 +173,13 @@ describe('PlayerBar', () => {
     expect(fonte).toContain('parar?.();');
   });
 
+  it('não esconde o selo quando a barra fica estreita', () => {
+    expect(fonte).not.toContain('@container tocador (inline-size < 56rem)');
+    expect(fonte).not.toMatch(/\.ancora-qualidade\s*\{\s*display:\s*none/);
+  });
+
   it('não mostra o ícone Master no player e deixa a folha com as quatro opções', () => {
     expect(fonte).not.toContain('IconeMaster');
-    expect(fonte).toContain('@container tocador (inline-size < 56rem)');
     expect(fonte).not.toContain('qualidadesSuportadas');
   });
 });

@@ -630,4 +630,43 @@ describe('Tocador', () => {
     expect(tocador.qualidadeRotulo).toBe('24-BIT 96KHZ');
     expect(tocador.qualidadeTier).toBe('hi_res');
   });
+
+  it('evento sem qualidade na mesma faixa preserva o último selo conhecido', async () => {
+    const { tocador, deps, emitir } = bancada();
+    deps.status = () =>
+      Promise.resolve(status({ qualityLabel: '16-BIT 44.1KHZ', qualityTier: 'lossless' }));
+    await tocador.atualizar();
+    tocador.assinarEventos();
+    await esvaziar();
+
+    emitir(
+      status({
+        positionMs: 5_000,
+        qualityLabel: null,
+        qualityTier: null,
+        qualityRequested: null,
+      }),
+    );
+    await esvaziar();
+
+    expect(tocador.faixaId).toBe('11');
+    expect(tocador.qualidadeRotulo).toBe('16-BIT 44.1KHZ');
+    expect(tocador.qualidadeTier).toBe('lossless');
+  });
+
+  it('faixa nova sem qualidade não herda o selo da faixa anterior', async () => {
+    const { tocador, deps, emitir } = bancada();
+    deps.status = () =>
+      Promise.resolve(status({ qualityLabel: '16-BIT 44.1KHZ', qualityTier: 'lossless' }));
+    await tocador.atualizar();
+    tocador.assinarEventos();
+    await esvaziar();
+
+    emitir({ trackId: '12', positionMs: 0, durationMs: 180_000, isPlaying: true } as QueueStatus);
+    await esvaziar();
+
+    expect(tocador.faixaId).toBe('12');
+    expect(tocador.qualidadeRotulo).toBeNull();
+    expect(tocador.qualidadeTier).toBeNull();
+  });
 });

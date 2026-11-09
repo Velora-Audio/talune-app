@@ -4,6 +4,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Barra do player, selo de qualidade (2026-11-09, fix): o selo não some mais
+  em barra estreita; evento parcial sem qualidade preserva o último selo da
+  mesma faixa e a faixa nova usa apenas o selo que o core mandar.
 - Barra do player, volume entre sessões (2026-11-09, fix): o último volume e o
   mudo ficam em `talune.volume` (mesmo padrão de Aparência) e são reaplicados
   uma vez quando o engine responde, sem tocar no volume travado.
