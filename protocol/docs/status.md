@@ -1,9 +1,23 @@
 # Status do Protocolo
 
-Data: 2026-11-08.
+Data: 2026-11-09.
 
 ## Feito
 
+- Protocolo v1.19 (`PROTOCOL_MINOR` = 19, crate 0.17.0), aditivo, pacote único
+  aprovado pelo dono em 2026-11-09. Entram `cache.*` com `scope` (`audio`,
+  `covers`) e `cover.cache_budget_mb`; `cover.quality` depreciada devolve e
+  aplica `maximum`, e `image.get`/`video.get` usam sempre 1280;
+  `CatalogItem.saved?`, seções `latest_release`, `videos` e `similar_videos`,
+  `library.save`/`library.remove` (capability `library.write`);
+  `catalog.albumCredits`; `library.recents` com `play_count`, `subtitle?` e
+  `image_id?`, `library.recentsRemove` e evento `library.recentsChanged`;
+  `library_kinds` `mixes`/`videos`, `LibraryQueryParams.downloaded?` e
+  `collection.saveLater*`/`collection.purchases` (capability
+  `collection.extras`); `CatalogPage.feeds?`; `catalog.explore`,
+  `catalog.video` e `scrobble.*` (capability `scrobble`). 58 métodos, 13 eventos,
+  schema, fixtures, `FakeDaemon` e testes. Tag `v1.19.0` só o dono cria. Spec em
+  `docs/specs/2026-11-09-v1-19.md`.
 - Protocolo v1.18 (`PROTOCOL_MINOR` = 18, crate 0.16.0), aditivo, bump MINOR
   aprovado pelo dono em 2026-11-08. `image.get` (capability `images`) e
   `video.get` (capability `videos`) entregam bytes de capa e de capa animada

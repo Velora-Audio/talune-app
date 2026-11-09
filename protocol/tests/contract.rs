@@ -764,9 +764,9 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_18() {
+fn protocol_version_is_1_19() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 18);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 19);
 }
 
 #[test]

@@ -31,14 +31,15 @@
 | `mute.set` | `muted` (bool, v1.16) | snapshot de `status` |
 | `repeat.set` | `mode` (`Off`, `All` ou `One`, v1.13) | ok; `playback.state` com `repeat` |
 | `quality.set` | `quality` (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`; `HI_RES` é alias, v1.12) | ok |
-| `cache.stats` | — | arquivos, bytes e idades |
-| `cache.prune` | — | removidos e bytes liberados |
-| `cache.clear` | — | arquivos removidos |
+| `cache.stats` | `scope?` (`audio` padrão, `covers`, v1.19) | arquivos, bytes e idades; com `covers`, `max_bytes` é o orçamento e `oldest`/`newest` são segundos Unix |
+| `cache.prune` | `scope?` (v1.19) | removidos e bytes liberados |
+| `cache.clear` | `scope?` (v1.19) | arquivos removidos |
 | `library.stats` | — | contagens |
 | `library.sync` | `mode` | estatísticas |
 | `library.query` | `kind`, `limit`, `offset`, `sort`, `downloaded?` (v1.19) | `items` e `total` (v1.8) |
 | `library.recents` | `day_limit?`, `entry_limit?` (1–100; padrões 7 e 50, v1.19) | `days` com entradas por origem (v1.19) |
 | `library.recentsRemove` | `kind`, `item_id` (v1.19) | `{ removed }` (v1.19) |
+| `library.save`, `library.remove` | `kind`, `id` (v1.19) | `{ kind, id, saved }` (v1.19) |
 | `auth.status` | — | `logged_in`, `tier`, `expires_at`, `country` (v1.2); `pending` opcional (v1.5); `profile` opcional (v1.14) |
 | `auth.login` | `flow` opcional, default `device`; `external` desde v1.7 | `login_id`, `flow`, `user_code`, `verification_uri`, `verification_uri_complete` opcional, `expires_in`, `interval` (v1.5) |
 | `auth.complete` | `login_id`, `callback_url` | `AuthState` (v1.7), com `profile` opcional (v1.14) |
@@ -47,8 +48,18 @@
 | `catalog.home` | `feed`, `limit`, `country`, `locale`, `seed`, todos opcionais | `CatalogPage` sem `item` (v1.6); `feed?` desde v1.15 (`for_you` padrão, `editorial`, `uploads`) |
 | `catalog.artist`, `catalog.album`, `catalog.playlist` | `id`, `limit`, `country`, `locale` | `CatalogPage` com `item` (v1.6) |
 | `catalog.more` | `cursor`, `limit` | `CatalogPage` com uma seção (v1.6) |
-| `image.get` | `image_id`, `size?` | `{ mime, data_base64 }` (v1.18; capability `images`) |
-| `video.get` | `video_id` | `{ mime: "video/mp4", data_base64 }` (v1.18; capability `videos`; tamanho do clipe vem de `cover.quality`) |
+| `catalog.explore` | `limit?`, `country?`, `locale?`, `seed?` (v1.19) | `CatalogPage` normalizada de Explorar (v1.19) |
+| `catalog.video` | `id`, `limit?`, `country?`, `locale?` (v1.19) | `CatalogPage` com `item` de vídeo e seção `similar_videos` (v1.19) |
+| `catalog.albumCredits` | `id` (v1.19) | `{ review?, roles, tracks }` (v1.19) |
+| `collection.saveLater` | `limit?`, `cursor?` (v1.19) | `{ items, next_cursor? }` (v1.19) |
+| `collection.saveLaterAdd`, `collection.saveLaterRemove` | `kind`, `id` (v1.19) | `{ kind, id, saved }` (v1.19) |
+| `collection.purchases` | — (v1.19) | `{ albums, tracks, unreadable }` (v1.19) |
+| `scrobble.status` | — (v1.19) | `{ connected, username? }` (v1.19) |
+| `scrobble.login` | — (v1.19) | `{ login_id, verification_uri, expires_in }` (v1.19) |
+| `scrobble.complete` | `login_id` (v1.19) | `{ connected, username? }` (v1.19) |
+| `scrobble.logout` | — (v1.19) | ok |
+| `image.get` | `image_id`, `size?` | `{ mime, data_base64 }` (v1.18; capability `images`; desde v1.19 `size` é validado pela escada e ignorado, sempre 1280) |
+| `video.get` | `video_id` | `{ mime: "video/mp4", data_base64 }` (v1.18; capability `videos`; desde v1.19 sempre o maior tamanho da escada) |
 
 `volume.set` e `previous` entraram no wire na v1.4. `previous` foi implementado
 no engine Windows, hoje arquivado, na v1.8: volta uma faixa na fila e reinicia a
@@ -211,11 +222,16 @@ volta no feed padrão. `limit` continua sendo limite por SEÇÃO. Entram também
 `section_layouts::COMPACT` (`compact`) e `section_kinds::RECENTLY_PLAYED`
 (`recently_played`), usados pelo normalizador do core.
 
-`settings.get` e `settings.set` valem na v1.18 só para `cover.quality`
-(`economy`, `standard`, `high`, `maximum`) e `cover.animated` (bool), com
-`{ key, value }` na resposta e `invalid_request` para valor fora do conjunto.
-Qualquer outra chave segue `unsupported_method`; os fixtures `settings.get.json`
-e `settings.set.json` provam o erro tipado, não um resultado inventado.
+`settings.get` e `settings.set` valem para `cover.quality`, `cover.animated`
+(bool) e, desde a v1.19, `cover.cache_budget_mb`. `cover.quality` está
+depreciada: `settings.get` devolve sempre `"maximum"`; `settings.set` aceita os
+quatro valores de 1.18 (`economy`, `standard`, `high`, `maximum`) e devolve
+`"maximum"`, que é o efeito real. Remoção prevista para a 2.0. `cover.animated`
+continua ligando e desligando a capa animada. `cover.cache_budget_mb` aceita
+`256`, `1024`, `10240` ou `30720` MiB (padrão `1024`); imagem e clipe dividem o
+orçamento. Valor fora do conjunto responde `invalid_request`. Qualquer outra
+chave segue `unsupported_method`; os fixtures `settings.get.json` e
+`settings.set.json` provam o erro tipado, não um resultado inventado.
 
 ## Correlação de resposta
 
