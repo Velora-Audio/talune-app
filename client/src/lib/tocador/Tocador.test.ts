@@ -596,6 +596,29 @@ describe('Tocador', () => {
     expect(mudos).toEqual([true]);
   });
 
+  it('evento parcial sem trava preserva a trava de volume conhecida', async () => {
+    const { tocador, deps, emitir } = bancada();
+    deps.status = () =>
+      Promise.resolve(
+        status({
+          volume: 1,
+          muted: false,
+          volumeForced: true,
+          volumeLocked: true,
+          volumeLockReason: 'exclusive',
+        }),
+      );
+    await tocador.atualizar();
+    tocador.assinarEventos();
+    await esvaziar();
+
+    emitir({ trackId: '11', positionMs: 1_000, durationMs: 200_000, isPlaying: false } as QueueStatus);
+    await esvaziar();
+
+    expect(tocador.volumeTravado).toBe(true);
+    expect(tocador.volumeLockReason).toBe('exclusive');
+  });
+
   it('não reaplica a preferência de volume quando o volume está travado', async () => {
     const preferencia = new PreferenciaVolume(() => armazemLocal());
     preferencia.definir(0.3, false);

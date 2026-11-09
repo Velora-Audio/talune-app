@@ -17,8 +17,8 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   uma vez quando o engine responde, sem tocar no volume travado.
 - Barra do player, hidratação de faixa (2026-11-09, fix): o evento parcial de
   `talune://queue-status` com faixa nova atualiza faixa, capa, título, artista,
-  duração, posição e selo; campo ausente preserva o valor conhecido, e a capa
-  remonta por URL para não herdar a imagem anterior.
+  duração, posição e selo; campo ausente preserva o valor conhecido, inclusive
+  a trava de volume, e a capa remonta por URL para não herdar a imagem anterior.
 - Revisão da wire 1.19 (2026-11-09, fix): código morto de qualidade de capa
   saiu do shell, da permissão e do IPC (`cover_quality_get`/`cover_quality_set`,
   `CoverQuality`, `CoverQualityId`); `SettingSelect` saiu por não ter

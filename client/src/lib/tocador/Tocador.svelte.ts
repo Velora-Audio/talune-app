@@ -386,8 +386,8 @@ export class Tocador {
       if (status.volumeLocked !== undefined && status.volumeLocked !== null) {
         this.volumeTravado = status.volumeLocked;
         this.volumeLockReason = status.volumeLockReason ?? null;
-      } else {
-        this.volumeTravado = status.volumeForced === true;
+      } else if (status.volumeForced !== undefined && status.volumeForced !== null) {
+        this.volumeTravado = status.volumeForced;
         this.volumeLockReason = null;
       }
     }
