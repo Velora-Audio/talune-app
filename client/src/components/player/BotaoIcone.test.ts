@@ -33,6 +33,18 @@ describe('BotaoIcone', () => {
     expect(desligado.body).toContain('aria-pressed="false"');
   });
 
+  it('expõe painel associado por aria-expanded quando o controle o abre', () => {
+    const aberto = render(BotaoIcone, {
+      props: { ...base, expandido: true, aoAcionar: () => {} },
+    });
+    const fechado = render(BotaoIcone, {
+      props: { ...base, expandido: false, aoAcionar: () => {} },
+    });
+
+    expect(aberto.body).toContain('aria-expanded="true"');
+    expect(fechado.body).toContain('aria-expanded="false"');
+  });
+
   it('mostra o motivo só quando o controle está desabilitado', () => {
     const bloqueado = render(BotaoIcone, {
       props: {

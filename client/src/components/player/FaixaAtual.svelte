@@ -164,7 +164,7 @@
     gap: var(--tl-space-xxs);
     overflow: hidden;
     max-inline-size: 100%;
-    color: var(--tl-color-text-muted);
+    color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-caption-size);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -186,5 +186,11 @@
 
   .fila-origem-icone {
     flex: none;
+  }
+
+  @container tocador-pill (inline-size < 45rem) { /* token-pendente: limiar da mini-pill, pedir token ao talune-design */
+    .fila-origem {
+      display: none;
+    }
   }
 </style>

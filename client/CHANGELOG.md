@@ -34,6 +34,13 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Changed
 
+- Player pill central: a variante `completa` do `PlayerBar` passa a ser uma
+  pill de três zonas, com transporte à esquerda, LCD (capa, título, artista,
+  álbum e origem) no centro e selo, fila, volume e ações à direita. O progresso
+  vira trilho fino na borda inferior, com tempos no hover/foco, e a pill
+  responde a três larguras por container query `tocador-pill` (largo, médio e
+  mini-pill), sem alterar a barra compacta. O selo de qualidade continua sempre
+  visível com faixa.
 - O trilho de cartões volta a paginar por botões: anterior e próximo ficam
   acima do trilho, à direita do título, no mesmo controle segmentado das abas
   For you, Editorial e Uploads (`Segmentado` e `BotaoSegmentado`, extraídos da
