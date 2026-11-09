@@ -179,6 +179,7 @@ pub struct CatalogDetailSection {
     pub layout: Option<String>,
     pub items: Vec<CatalogDetailItem>,
     pub next_cursor: Option<String>,
+    pub total: Option<u64>,
     pub requires_session: bool,
 }
 
@@ -891,6 +892,19 @@ pub async fn catalog_playlist(id: String) -> Result<CatalogDetailPage, EngineErr
         );
     }
     let page = engine::request("catalog.playlist", params).await?;
+    engine::catalog_detail_of(&page)
+}
+
+#[tauri::command]
+pub async fn catalog_more(
+    cursor: String,
+    limit: Option<u32>,
+) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::catalog_more_params(cursor, limit)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_more());
+    }
+    let page = engine::request("catalog.more", params).await?;
     engine::catalog_detail_of(&page)
 }
 

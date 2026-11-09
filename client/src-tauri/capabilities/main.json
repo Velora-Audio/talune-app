@@ -41,6 +41,7 @@
     "allow-catalog-album",
     "allow-catalog-artist",
     "allow-catalog-playlist",
+    "allow-catalog-more",
     "allow-cover-quality-get",
     "allow-cover-quality-set",
     "allow-cover-animated-get",

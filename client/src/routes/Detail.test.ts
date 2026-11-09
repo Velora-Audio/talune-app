@@ -72,6 +72,7 @@ describe('tela de detalhe (album e artista)', () => {
           },
         ],
         nextCursor: null,
+        total: null,
         requiresSession: false,
       },
     ];

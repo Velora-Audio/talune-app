@@ -115,6 +115,10 @@ export function catalogPlaylist(id: string): Promise<CatalogDetailPage> {
   return invoke<CatalogDetailPage>('catalog_playlist', { id });
 }
 
+export function catalogMore(cursor: string, limit?: number): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('catalog_more', { cursor, limit: limit ?? null });
+}
+
 export function coverQualityGet(): Promise<CoverQuality> {
   return invoke<CoverQuality>('cover_quality_get');
 }
