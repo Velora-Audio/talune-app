@@ -4,6 +4,18 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Estados, herói e trilhos (2026-11-09). Spec em
+  [specs/2026-11-09-estados-hero-trilhos.md](specs/2026-11-09-estados-hero-trilhos.md).
+  - `Esqueleto` reúne os esqueletos de Home, Detalhe, Busca e Coleção, com
+    shimmer só em `prefers-reduced-motion: no-preference`. `Falha` reúne erro
+    com "Tentar de novo" e o estado offline, que só aparece com o código
+    `engine_unavailable` devolvido pelo shell; `Vazio` segue como vazio.
+  - O herói "Continuar" usa o primeiro item real da primeira seção do feed e
+    envia play na ação principal; "Ver detalhe" abre a página do item. Sem item
+    real, o herói não aparece.
+  - O trilho da Home rola na horizontal com trackpad e Shift+roda, mantém as
+    setas sobre as laterais, com foco e `aria-label`, e não captura a rolagem
+    vertical da página. Funções puras de rolagem têm teste.
 - Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
   mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
   do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes
