@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  estaNosUltimosDias,
+  anoDoLancamento,
   formatarDataLancamento,
-  lancamentoRecente,
+  lancamentoDoCore,
   mesclarItens,
   rotuloDoTotal,
   tituloDaSecao,
@@ -29,10 +30,10 @@ function item(id: string, releaseDate: string | null = null): CatalogDetailItem 
   };
 }
 
-function secao(id: string, itens: CatalogDetailItem[]): CatalogDetailSection {
+function secao(id: string, itens: CatalogDetailItem[], kind = id): CatalogDetailSection {
   return {
     id,
-    kind: id,
+    kind,
     title: id,
     subtitle: null,
     layout: 'grid',
@@ -82,36 +83,38 @@ describe('discografia do artista', () => {
     ]);
   });
 
-  it('aplica a janela de 90 dias sem contar data futura nem inválida', () => {
-    const hoje = new Date(2026, 10, 9);
-
-    expect(estaNosUltimosDias('2026-08-11', 90, hoje)).toBe(true);
-    expect(estaNosUltimosDias('2026-08-10', 90, hoje)).toBe(false);
-    expect(estaNosUltimosDias('2026-11-10', 90, hoje)).toBe(false);
-    expect(estaNosUltimosDias('2026-02-30', 90, hoje)).toBe(false);
-    expect(estaNosUltimosDias(null, 90, hoje)).toBe(false);
-  });
-
-  it('destaca o lançamento mais novo entre álbuns e singles', () => {
-    const hoje = new Date(2026, 10, 9);
+  it('usa a presença da seção latest_release do core, sem regra de data', () => {
+    const antigo = item('al-1', '2019-01-01');
     const secoes = [
-      secao('top_tracks', [item('t1', '2026-11-01')]),
-      secao('albums', [item('al-1', '2026-09-01'), item('al-2', '2025-01-01')]),
-      secao('singles', [item('sg-1', '2026-10-20')]),
-      secao('compilations', [item('cp-1', '2026-11-08')]),
+      secao('latest_release', [antigo]),
+      secao('albums', [item('al-2', '2026-11-01')]),
     ];
 
-    expect(lancamentoRecente(secoes, hoje)?.id).toBe('sg-1');
+    expect(lancamentoDoCore(secoes)?.id).toBe('al-1');
   });
 
-  it('não destaca lançamento fora da janela ou sem data', () => {
-    const hoje = new Date(2026, 10, 9);
+  it('não destaca nada quando o core não emite latest_release', () => {
+    const secoes = [
+      secao('albums', [item('al-2', '2026-11-01')]),
+      secao('singles', [item('sg-1', '2026-10-20')]),
+    ];
 
-    expect(
-      lancamentoRecente([secao('albums', [item('al-1', '2026-01-01')])], hoje),
-    ).toBeNull();
-    expect(lancamentoRecente([secao('albums', [item('al-1')])], hoje)).toBeNull();
-    expect(lancamentoRecente([], hoje)).toBeNull();
+    expect(lancamentoDoCore(secoes)).toBeNull();
+    expect(lancamentoDoCore([])).toBeNull();
+  });
+
+  it('não mantém janela própria de lançamento recente no cliente', () => {
+    const fonte = readFileSync(new URL('./discografia.ts', import.meta.url), 'utf8');
+
+    expect(fonte).not.toContain('lancamentoRecente');
+    expect(fonte).not.toContain('estaNosUltimosDias');
+    expect(fonte).not.toContain('90');
+  });
+
+  it('extrai o ano da data do lançamento', () => {
+    expect(anoDoLancamento('2026-09-05')).toBe('2026');
+    expect(anoDoLancamento('2026-02-30')).toBeNull();
+    expect(anoDoLancamento(null)).toBeNull();
   });
 
   it('formata a data do item para o texto do destaque', () => {

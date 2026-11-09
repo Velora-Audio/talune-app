@@ -37,20 +37,27 @@ Seções atendidas: `top_tracks`, `albums`, `singles` e `compilations`.
 6. Estados da página: esqueleto no primeiro carregamento, erro com "Tentar de
    novo", vazio quando a seção não existe ou não tem item. Erro de página
    seguinte aparece inline e mantém os itens já carregados.
-7. A regra de "Lançamento recente" é de apresentação e mora no cliente: entre o
-   primeiro item de `albums` e o primeiro item de `singles` (o core já ordena
-   por `release_date` decrescente), o mais recente é destacado no topo da
-   página do artista quando a `release_date` cai nos últimos 90 dias. A data
-   usada é a do item, sem inferência de campo.
+7. A regra de "Lançamento recente" mora no core: a página usa a seção
+   `latest_release` de `catalog.artist` quando ela existe. A UI não aplica
+   janela de data própria; seção ausente significa que o core não considerou
+   nenhum álbum recente.
 8. Controle de seguir artista não é criado: o contrato atual não tem método de
    favoritar ou seguir artista, só o filtro `favorites` de biblioteca. Pela R8,
    o controle não aparece e não é simulado.
+9. Na página do artista, "Lançamento recente" e "Músicas populares" ficam na
+   mesma faixa horizontal: lançamento em coluna estreita à esquerda, populares
+   em coluna larga à direita, em grade de duas colunas com capa pequena, título,
+   metadado e menu de ações. Sem `latest_release`, populares ocupam a largura
+   toda. Em largura estreita, por container query, o lançamento empilha acima
+   das populares.
 
 ## 3. Testes
 
 - Tabela de rotas inclui `/artist/:id/:secao` e mantém as anteriores.
-- `lancamentoRecente` escolhe o item mais novo entre `albums` e `singles` e
-  respeita o limite de 90 dias; data ausente ou inválida não destaca nada.
+- `lancamentoDoCore` devolve o item da seção `latest_release` e nada quando a
+  seção não existe; não há janela de 90 dias no cliente.
+- Página do artista usa a faixa de duas colunas, com populares em largura total
+  sem lançamento e empilhamento por container query.
 - `mesclarItens` mantém a ordem do core e descarta id repetido.
 - `tituloDaSecao` e `rotuloDoTotal` montam o texto a partir do `id` e do total.
 - Página de discografia contém "Carregar mais", `IntersectionObserver`,

@@ -1,8 +1,8 @@
 import type { CatalogDetailItem, CatalogDetailSection } from './ipc/types';
 
 export const SECAO_TOP_TRACKS = 'top_tracks';
+export const SECAO_LANCAMENTO_RECENTE = 'latest_release';
 export const SECOES_DISCOGRAFIA = ['albums', 'singles', 'compilations'] as const;
-export const DIAS_LANCAMENTO_RECENTE = 90;
 
 const TITULOS: Record<string, string> = {
   [SECAO_TOP_TRACKS]: 'Músicas mais populares',
@@ -57,10 +57,6 @@ function lerData(iso: string | null | undefined): DataIso | null {
   return { ano, mes, dia };
 }
 
-function emMilissegundos(data: DataIso): number {
-  return Date.UTC(data.ano, data.mes - 1, data.dia);
-}
-
 export function tituloDaSecao(
   secao: string,
   tituloDoCore: string | null | undefined,
@@ -100,44 +96,18 @@ export function mesclarItens(
   return resultado;
 }
 
-export function estaNosUltimosDias(
-  iso: string | null | undefined,
-  dias: number,
-  hoje: Date = new Date(),
-): boolean {
-  const data = lerData(iso);
-  if (!data) return false;
-  const hojeIso = { ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, dia: hoje.getDate() };
-  const diferenca = emMilissegundos(hojeIso) - emMilissegundos(data);
-  return diferenca >= 0 && diferenca <= dias * 86_400_000;
+export function lancamentoDoCore(
+  secoes: readonly CatalogDetailSection[],
+): CatalogDetailItem | null {
+  const secao = secoes.find(
+    (atual) => atual.id === SECAO_LANCAMENTO_RECENTE || atual.kind === SECAO_LANCAMENTO_RECENTE,
+  );
+  return secao?.items[0] ?? null;
 }
 
-export function lancamentoRecente(
-  secoes: readonly CatalogDetailSection[],
-  hoje: Date = new Date(),
-): CatalogDetailItem | null {
-  const candidatos = secoes
-    .filter((secao) => secao.id === 'albums' || secao.id === 'singles')
-    .map((secao) => secao.items[0])
-    .filter((item): item is CatalogDetailItem => Boolean(item));
-
-  let maisRecente: CatalogDetailItem | null = null;
-  let maiorData = Number.NEGATIVE_INFINITY;
-
-  for (const item of candidatos) {
-    const data = lerData(item.releaseDate);
-    if (!data) continue;
-    const valor = emMilissegundos(data);
-    if (valor > maiorData) {
-      maiorData = valor;
-      maisRecente = item;
-    }
-  }
-
-  if (!maisRecente) return null;
-  return estaNosUltimosDias(maisRecente.releaseDate, DIAS_LANCAMENTO_RECENTE, hoje)
-    ? maisRecente
-    : null;
+export function anoDoLancamento(iso: string | null | undefined): string | null {
+  const data = lerData(iso);
+  return data ? String(data.ano) : null;
 }
 
 export function formatarDataLancamento(iso: string | null | undefined): string | null {

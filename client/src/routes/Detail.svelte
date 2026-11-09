@@ -41,16 +41,19 @@
   import CabecalhoArtista from '../components/comum/CabecalhoArtista.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import GradePaginada, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/GradePaginada.svelte';
-  import Cartao from '../components/comum/Cartao.svelte';
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import {
+    SECAO_LANCAMENTO_RECENTE,
+    anoDoLancamento,
     ehSecaoDeDiscografia,
     formatarDataLancamento,
-    lancamentoRecente,
+    lancamentoDoCore,
     rotaDaSecao,
   } from '../lib/discografia';
+  import LancamentoDestaque from '../components/artista/LancamentoDestaque.svelte';
+  import FaixaPopular from '../components/artista/FaixaPopular.svelte';
 
   let { params }: { params?: { id?: string } } = $props();
 
@@ -107,11 +110,18 @@
     ehArtista && !faixaId ? faixas.slice(0, 5) : faixas,
   );
 
-  const lancamento = $derived(ehArtista ? lancamentoRecente(secoes) : null);
+  const lancamento = $derived(ehArtista ? lancamentoDoCore(secoes) : null);
   const dataDoLancamento = $derived(formatarDataLancamento(lancamento?.releaseDate));
+  const tipoDoLancamento = $derived(rotuloDoTipo(lancamento?.type));
 
   const secoesExtras = $derived(
-    secoes.filter((s) => s.id !== secaoFaixas?.id && s.items.length > 0),
+    secoes.filter(
+      (s) =>
+        s.id !== secaoFaixas?.id &&
+        s.id !== SECAO_LANCAMENTO_RECENTE &&
+        s.kind !== SECAO_LANCAMENTO_RECENTE &&
+        s.items.length > 0,
+    ),
   );
 
   async function carregar(recarga = false): Promise<void> {
@@ -237,6 +247,24 @@
     location.hash = `#/detail/${itemId}${query}`;
   }
 
+  function rotuloDoTipo(itemTipo: string | null | undefined): string | null {
+    if (itemTipo === 'album') return 'Álbum';
+    if (itemTipo === 'playlist') return 'Playlist';
+    if (itemTipo === 'track') return 'Faixa';
+    return null;
+  }
+
+  function metaDaFaixa(faixa: CatalogDetailItem): string | null {
+    const partes = [faixa.subtitle?.trim(), anoDoLancamento(faixa.releaseDate)].filter(
+      (parte): parte is string => Boolean(parte),
+    );
+    return partes.length > 0 ? partes.join(' · ') : null;
+  }
+
+  function abrirAlbumDaFaixa(faixa: CatalogDetailItem): void {
+    if (faixa.albumId) abrirItem(faixa.albumId, 'album');
+  }
+
   function verTudoDaSecao(secaoId: string): (() => void) | null {
     if (!ehArtista || !ehSecaoDeDiscografia(secaoId)) return null;
     const artistaId = itemPrincipal?.id ?? rotaId;
@@ -326,49 +354,64 @@
         />
       {/if}
 
-      {#if lancamento}
-        <section class="lancamento" aria-labelledby="lancamento-titulo">
-          <div class="lancamento-cabecalho">
-            <h2 id="lancamento-titulo" class="lancamento-selo">Lançamento recente</h2>
-            {#if dataDoLancamento}
-              <p class="lancamento-data">{dataDoLancamento}</p>
+      {#if ehArtista && (lancamento || (secaoFaixas && faixas.length > 0))}
+        <div class="destaques-artista" data-sem-lancamento={lancamento ? undefined : ''}>
+          <div class="destaques-grade">
+            {#if lancamento}
+              <LancamentoDestaque
+                titulo={lancamento.title}
+                artista={lancamento.subtitle}
+                imagemId={lancamento.imageId}
+                images={imagens}
+                data={dataDoLancamento}
+                tipo={tipoDoLancamento}
+                aoAbrir={() => abrirItem(lancamento.id, lancamento.type)}
+              />
+            {/if}
+
+            {#if secaoFaixas && faixas.length > 0}
+              <section class="secao-faixas" aria-label={secaoFaixas.title}>
+                <div class="faixas-topo">
+                  <h2 class="subtitulo-secao">Músicas populares</h2>
+                  {#if faixas.length > 5}
+                    <button
+                      type="button"
+                      class="botao-ver-todas"
+                      onclick={() => {
+                        location.hash = rotaDaSecao(itemPrincipal?.id ?? rotaId, 'top_tracks');
+                      }}
+                    >
+                      Ver todos
+                    </button>
+                  {/if}
+                </div>
+
+                <div class="faixas-populares">
+                  {#each faixasExibidas as faixa, indice (faixa.id)}
+                    <FaixaPopular
+                      id={faixa.id}
+                      titulo={faixa.title}
+                      meta={metaDaFaixa(faixa)}
+                      imagemId={faixa.imageId}
+                      images={imagens}
+                      tocando={tocador.faixaId === faixa.id && tocador.tocando}
+                      selecionada={faixa.id === selecionada}
+                      destacada={faixa.id === faixaId}
+                      explicito={faixa.explicit}
+                      aoTocar={() => reproduzirFaixas(faixas, indice)}
+                      aoSelecionar={() => {
+                        selecionada = faixa.id;
+                      }}
+                      aoAbrirAlbum={faixa.albumId ? () => abrirAlbumDaFaixa(faixa) : null}
+                    />
+                  {/each}
+                </div>
+              </section>
             {/if}
           </div>
-          <div class="lancamento-grade">
-            <Cartao
-              titulo={lancamento.title}
-              subtitulo={lancamento.subtitle}
-              imagemId={lancamento.imageId}
-              images={imagens}
-              tipo={lancamento.type}
-              tier={lancamento.qualityTier}
-              artistaId={lancamento.artistId}
-              explicito={lancamento.explicit}
-              aoAbrir={() => abrirItem(lancamento.id, lancamento.type)}
-            />
-          </div>
-        </section>
-      {/if}
-
-      {#if secaoFaixas && faixas.length > 0}
+        </div>
+      {:else if secaoFaixas && faixas.length > 0}
         <section class="secao-faixas" aria-label={secaoFaixas.title}>
-          {#if ehArtista}
-            <div class="faixas-topo">
-              <h2 class="subtitulo-secao">Músicas mais populares</h2>
-              {#if faixas.length > 5}
-                <button
-                  type="button"
-                  class="botao-ver-todas"
-                  onclick={() => {
-                    location.hash = rotaDaSecao(itemPrincipal?.id ?? rotaId, 'top_tracks');
-                  }}
-                >
-                  Ver todos
-                </button>
-              {/if}
-            </div>
-          {/if}
-
           {#if ehPlaylist}
             <CabecalhoColunas />
           {/if}
@@ -379,14 +422,14 @@
                 id={faixa.id}
                 titulo={faixa.title}
                 numero={ehAlbum ? (faixa.trackNumber ?? indice + 1) : null}
-                artista={ehArtista ? (itemPrincipal?.title ?? null) : ehPlaylist ? faixa.subtitle : null}
-                album={ehArtista ? faixa.subtitle : null}
-                imagemId={ehArtista || ehPlaylist ? faixa.imageId : null}
+                artista={ehPlaylist ? faixa.subtitle : null}
+                album={null}
+                imagemId={ehPlaylist ? faixa.imageId : null}
                 images={imagens}
                 duracaoMs={faixa.durationMs}
-                colunas={ehPlaylist || ehArtista}
+                colunas={ehPlaylist}
                 tier={faixa.qualityTier}
-                artistaId={ehArtista ? (itemPrincipal?.id ?? null) : faixa.artistId}
+                artistaId={faixa.artistId}
                 explicito={faixa.explicit}
                 tocando={tocador.faixaId === faixa.id && tocador.tocando}
                 destacada={faixa.id === faixaId}
@@ -464,8 +507,10 @@
 
   .subtitulo-secao {
     color: var(--tl-color-text-primary);
-    font-size: var(--tl-type-size-subheading);
-    font-weight: var(--tl-type-weight-bold);
+    font-size: var(--tl-type-subheading-size);
+    font-weight: var(--tl-type-subheading-weight);
+    line-height: var(--tl-type-subheading-line-height);
+    letter-spacing: var(--tl-type-subheading-tracking);
   }
 
   .botao-ver-todas {
@@ -487,41 +532,34 @@
     }
   }
 
-  .lancamento {
+  .destaques-artista {
+    container-type: inline-size;
+    min-inline-size: 0;
+  }
+
+  .destaques-grade {
     display: block grid;
-    gap: var(--tl-space-sm);
-    padding: var(--tl-space-lg);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-lg);
-    background-color: var(--tl-color-surface);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
   }
 
-  .lancamento-cabecalho {
-    display: block flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--tl-space-md);
+  .destaques-artista[data-sem-lancamento] .destaques-grade {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .lancamento-selo {
-    color: var(--tl-color-accent);
-    font-size: var(--tl-type-badge-size);
-    font-weight: var(--tl-type-badge-weight);
-    letter-spacing: var(--tl-type-badge-tracking);
-    line-height: var(--tl-type-badge-line-height);
-    text-transform: var(--tl-type-badge-transform);
-  }
-
-  .lancamento-data {
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .lancamento-grade {
+  .faixas-populares {
     display: block grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(var(--tl-space-xxxl) * 4), 1fr));
-    gap: var(--tl-space-md);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--tl-space-lg);
+    min-inline-size: 0;
+  }
+
+  @container (inline-size < 48rem) { /* token-pendente: breakpoint de empilhamento */
+    .destaques-grade {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .rodape-album {
