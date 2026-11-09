@@ -113,6 +113,7 @@ pub struct CatalogHomeItem {
     pub quality: Option<String>,
     pub quality_tier: Option<String>,
     pub artist_id: Option<String>,
+    pub album_id: Option<String>,
     pub explicit: Option<bool>,
 }
 

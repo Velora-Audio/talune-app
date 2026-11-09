@@ -84,6 +84,7 @@ export interface CatalogHomeItem {
   quality: string | null;
   qualityTier?: string | null;
   artistId?: string | null;
+  albumId?: string | null;
   explicit?: boolean | null;
 }
 
