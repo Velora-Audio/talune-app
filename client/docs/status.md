@@ -2031,6 +2031,31 @@ Pendências no core (fora deste repo):
 - `queue.shuffle` lê a fila publicada pelo player, que só muda depois que o
   comando de `queue.set` é processado na thread do player.
 
+## Encerramento gracioso do engine no Windows (2026-11-08)
+
+- **Watchdog de sessões no engine:** o loop principal de `engine/src/root.rs`
+  observa a queda das sessões (`handle.is_closed()`); com zero sessões vivas
+  após a primeira conexão, o engine para o player e sai em até ~3,25 s
+  (`WATCHDOG_TICK` de 250 ms, `WATCHDOG_GRACE` de 3 s). `ctrl_c` também para
+  o player antes de encerrar. Spec:
+  [2026-11-08-encerramento-engine.md](specs/2026-11-08-encerramento-engine.md).
+- **Shell supervisiona o sidecar no Windows:** eventos `Lost` e `Offline` do
+  cliente do pipe chamam `talune_engine_pipe::try_start` (`TALUNE_NO_SPAWN=1`
+  continua desligando; `TALUNE_FAKE=1` também), então `npm run tauri dev` sem
+  o script subi o sidecar filho e `stop_and_shutdown` passa a ter filho real
+  para matar.
+- **Job Object com `KILL_ON_JOB_CLOSE`:** o shell se autodesigna a um Job
+  Object no `setup` (`engine::assign_windows_job`), garantindo que o sidecar
+  filho nunca sobreviva ao app, inclusive em crash. Dep esnova dep `windows`
+  `0.62` em `src-tauri` (MIT/Apache-2.0, já presente no produto via
+  `talune-audio`).
+
+```text
+npm run build   ok
+src-tauri fmt/clippy/test    ok, 92 passed, 1 ignored
+engine fmt/clippy/test       ok, 13 passed
+```
+
 ## Modal de qualidade na barra, volume responsivo WAAPI, links no player, repeat e busca (2026-11-08)
 
 - **Qualidade ao vivo na barra:** `SeloQualidade` passa a ser botão acionável que

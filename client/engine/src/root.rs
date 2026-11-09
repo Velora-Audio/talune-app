@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use serde_json::Value;
@@ -249,6 +250,49 @@ struct ActiveSession {
     task: JoinHandle<std::io::Result<()>>,
 }
 
+const WATCHDOG_TICK: Duration = Duration::from_millis(250);
+const WATCHDOG_GRACE: Duration = Duration::from_secs(3);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Decision {
+    Continue,
+    Exit,
+}
+
+struct Watchdog {
+    armed: bool,
+    deadline: Option<Instant>,
+}
+
+impl Watchdog {
+    const fn new() -> Self {
+        Self {
+            armed: false,
+            deadline: None,
+        }
+    }
+
+    fn connected(&mut self) {
+        self.armed = true;
+        self.deadline = None;
+    }
+
+    fn on_tick(&mut self, sessions: usize, now: Instant) -> Decision {
+        if !self.armed || sessions > 0 {
+            self.deadline = None;
+            return Decision::Continue;
+        }
+        match self.deadline {
+            Some(deadline) if now >= deadline => Decision::Exit,
+            Some(_) => Decision::Continue,
+            None => {
+                self.deadline = Some(now + WATCHDOG_GRACE);
+                Decision::Continue
+            }
+        }
+    }
+}
+
 pub async fn run() -> anyhow::Result<()> {
     let vault =
         Arc::new(SecretVault::open().map_err(|_| anyhow::anyhow!("secret store unavailable"))?);
@@ -300,6 +344,8 @@ pub async fn run() -> anyhow::Result<()> {
     let mut server = create_pipe(&name, &sid, true).context("abrir named pipe")?;
     eprintln!("taluned-win ouvindo em {name}");
     let mut sessions: Vec<ActiveSession> = Vec::new();
+    let mut watchdog = Watchdog::new();
+    let mut tick = tokio::time::interval(WATCHDOG_TICK);
     loop {
         tokio::select! {
             connected = server.connect() => {
@@ -308,12 +354,20 @@ pub async fn run() -> anyhow::Result<()> {
                 let active = std::mem::replace(&mut server, next);
                 sessions.retain(|session| !session.handle.is_closed());
                 sessions.push(spawn_session(active, player.clone(), dispatcher.clone(), options.clone()));
+                watchdog.connected();
+            }
+            _ = tick.tick() => {
+                sessions.retain(|session| !session.handle.is_closed());
+                if watchdog.on_tick(sessions.len(), Instant::now()) == Decision::Exit {
+                    break;
+                }
             }
             _ = tokio::signal::ctrl_c() => {
                 break;
             }
         }
     }
+    player.stop();
     for session in &sessions {
         session.handle.shutdown("server_stopping", true);
     }
@@ -371,4 +425,64 @@ fn spawn_session(
     let port = DispatchPort::new(dispatcher);
     let task = tokio::spawn(serve(pipe, source, port, commands, options));
     ActiveSession { handle, task }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stays_idle_until_the_first_connection() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+
+        assert_eq!(watchdog.on_tick(0, start), Decision::Continue);
+        assert_eq!(
+            watchdog.on_tick(0, start + WATCHDOG_GRACE + WATCHDOG_TICK),
+            Decision::Continue
+        );
+    }
+
+    #[test]
+    fn keeps_running_while_a_session_is_open() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+        watchdog.connected();
+
+        let elapsed = WATCHDOG_GRACE + WATCHDOG_TICK;
+        assert_eq!(watchdog.on_tick(1, start + elapsed), Decision::Continue);
+        assert_eq!(watchdog.deadline, None);
+    }
+
+    #[test]
+    fn exits_after_the_grace_without_sessions() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+        watchdog.connected();
+
+        assert_eq!(watchdog.on_tick(0, start), Decision::Continue);
+        assert_eq!(
+            watchdog.on_tick(0, start + WATCHDOG_GRACE / 2),
+            Decision::Continue
+        );
+        assert_eq!(watchdog.on_tick(0, start + WATCHDOG_GRACE), Decision::Exit);
+    }
+
+    #[test]
+    fn a_reconnection_resets_the_deadline() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+        watchdog.connected();
+
+        assert_eq!(watchdog.on_tick(0, start), Decision::Continue);
+        watchdog.connected();
+        assert_eq!(
+            watchdog.on_tick(0, start + WATCHDOG_GRACE),
+            Decision::Continue
+        );
+        assert_eq!(
+            watchdog.on_tick(0, start + 2 * WATCHDOG_GRACE),
+            Decision::Exit
+        );
+    }
 }

@@ -278,6 +278,7 @@ pub fn run() {
 
         #[cfg(windows)]
         {
+            engine::assign_windows_job();
             if !engine::fake_enabled() {
                 engine::ensure_event_loop(app.handle().clone());
             }
