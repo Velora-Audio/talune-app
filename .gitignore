@@ -1,13 +1,11 @@
 /talune-core/
 /talune-protocol/
 /talune-design/
-/talune-windows/
-/talune-apple/
-/talune-android/
 /talune-audio/
 /talune-client/
 /labs/
 /dist/
+/wt/
 
 *.log
 .DS_Store

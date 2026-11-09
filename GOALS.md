@@ -26,8 +26,7 @@ isolado, gated por alvo e sem depender de `talune-api` nem de `talune-player`.
 alvos e depende só do contrato e dos crates de domínio do core. Se precisa de
 token ou URL assinada, não é UI.
 
-`talune-windows`, `talune-apple` e `talune-android` ficam arquivados depois da
-extração. Não recebem feature nem correção nova.
+As antigas plataformas nativas foram aposentadas e não fazem parte do workspace.
 
 ## 2. Programa Talune Client 0.1 — fases 0 a 7
 
