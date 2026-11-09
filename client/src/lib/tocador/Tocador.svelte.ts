@@ -24,6 +24,7 @@ import {
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
 import { origemDaBiblioteca } from './origem';
 import { interpolarPonteiro } from './ponteiro';
+import { preferenciaVolume, PreferenciaVolume } from './preferenciaVolume.svelte';
 import { proximoModoRepeticao } from './repeticao';
 
 export interface FotoFaixa {
@@ -70,6 +71,7 @@ export interface DependenciasTocador {
     origem?: QueueSource | null,
   ) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
+  preferencia?: PreferenciaVolume;
 }
 
 export const [getTocador, setTocador] = createContext<Tocador>();
@@ -111,10 +113,14 @@ export class Tocador {
   #cancelarVolume: (() => void) | null = null;
   #cancelarSeek: (() => void) | null = null;
   #ocupadoReproducao = false;
+  #preferenciaAplicada = false;
+
+  readonly preferencia: PreferenciaVolume;
 
   constructor(private readonly deps: DependenciasTocador) {
     this.relogioMs = deps.agoraMs();
     this.#relatoEm = this.relogioMs;
+    this.preferencia = deps.preferencia ?? preferenciaVolume;
   }
 
   baterRelogio(): void {
@@ -207,11 +213,7 @@ export class Tocador {
   }
 
   async alternarMudo(): Promise<void> {
-    try {
-      this.aplicar(await this.deps.mute(!this.mudo));
-    } catch (erro) {
-      this.erroVolume = mensagem(erro);
-    }
+    await this.enviarMudo(!this.mudo);
   }
 
   async definirQualidade(qualidade: PlaybackQuality): Promise<boolean> {
@@ -389,6 +391,20 @@ export class Tocador {
         this.volumeLockReason = null;
       }
     }
+    this.restaurarPreferencia();
+  }
+
+  private restaurarPreferencia(): void {
+    if (this.#preferenciaAplicada || !this.volumeConhecido) return;
+    this.#preferenciaAplicada = true;
+    void this.aplicarPreferencia(this.preferencia.nivel, this.preferencia.mudo);
+  }
+
+  private async aplicarPreferencia(nivel: number | null, mudo: boolean | null): Promise<void> {
+    if (nivel !== null && !this.volumeTravado && Math.abs(nivel - this.volume) > 0.0005) {
+      await this.enviarVolume(nivel, false);
+    }
+    if (mudo !== null && mudo !== this.mudo) await this.enviarMudo(mudo, false);
   }
 
   private trocarFoto(trackId: string): void {
@@ -449,10 +465,20 @@ export class Tocador {
     }
   }
 
-  private async enviarVolume(nivel: number): Promise<void> {
+  private async enviarVolume(nivel: number, salvar = true): Promise<void> {
     try {
       this.#volumePendente = null;
       this.aplicar(await this.deps.volume(nivel, false));
+      if (salvar) this.preferencia.definir(this.volume, this.mudo);
+    } catch (erro) {
+      this.erroVolume = mensagem(erro);
+    }
+  }
+
+  private async enviarMudo(mudo: boolean, salvar = true): Promise<void> {
+    try {
+      this.aplicar(await this.deps.mute(mudo));
+      if (salvar) this.preferencia.definir(this.volume, this.mudo);
     } catch (erro) {
       this.erroVolume = mensagem(erro);
     }

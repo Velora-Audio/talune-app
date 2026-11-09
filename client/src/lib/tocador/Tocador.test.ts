@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryResults, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import { PreferenciaVolume } from './preferenciaVolume.svelte';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
 
 function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
@@ -68,7 +69,21 @@ async function esvaziar(): Promise<void> {
   for (let volta = 0; volta < 5; volta += 1) await Promise.resolve();
 }
 
-function bancada(agora = { ms: 1_000 }) {
+function armazemLocal(): Storage {
+  const mapa = new Map<string, string>();
+  return {
+    get length() {
+      return mapa.size;
+    },
+    clear: () => mapa.clear(),
+    getItem: (chave: string) => mapa.get(chave) ?? null,
+    key: (indice: number) => [...mapa.keys()][indice] ?? null,
+    removeItem: (chave: string) => mapa.delete(chave),
+    setItem: (chave: string, valor: string) => mapa.set(chave, valor),
+  };
+}
+
+function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() => armazemLocal())) {
   const enviados: number[] = [];
   const volumes: number[] = [];
   const mudos: boolean[] = [];
@@ -126,7 +141,7 @@ function bancada(agora = { ms: 1_000 }) {
     },
     mute: (muted) => {
       mudos.push(muted);
-      return Promise.resolve(status({ muted }));
+      return Promise.resolve(status({ muted, volume: volumes.at(-1) ?? 0.5 }));
     },
     shuffle: () => {
       chamadas.push('shuffle');
@@ -163,6 +178,7 @@ function bancada(agora = { ms: 1_000 }) {
         ouvinte = null;
       });
     },
+    preferencia,
   };
   return {
     tocador: new Tocador(deps),
@@ -556,6 +572,54 @@ describe('Tocador', () => {
     await tocador.atualizar();
     await tocador.alternarRepeticao();
     expect(chamadas).toEqual([]);
+  });
+
+  it('restaura volume e mudo da preferência uma vez quando o engine responde', async () => {
+    const preferencia = new PreferenciaVolume(() => armazemLocal());
+    preferencia.definir(0.35, true);
+    const { tocador, volumes, mudos, emitir } = bancada({ ms: 1_000 }, preferencia);
+
+    await tocador.atualizar();
+    await esvaziar();
+
+    expect(volumes).toEqual([0.35]);
+    expect(mudos).toEqual([true]);
+    expect(tocador.volume).toBe(0.35);
+    expect(tocador.mudo).toBe(true);
+
+    tocador.assinarEventos();
+    await esvaziar();
+    emitir(status({ positionMs: 2_000 }));
+    await esvaziar();
+
+    expect(volumes).toEqual([0.35]);
+    expect(mudos).toEqual([true]);
+  });
+
+  it('não reaplica a preferência de volume quando o volume está travado', async () => {
+    const preferencia = new PreferenciaVolume(() => armazemLocal());
+    preferencia.definir(0.3, false);
+    const { tocador, deps, volumes } = bancada({ ms: 1_000 }, preferencia);
+    deps.status = () =>
+      Promise.resolve(status({ volume: 1, muted: false, volumeForced: true, volumeLocked: true }));
+
+    await tocador.atualizar();
+    await esvaziar();
+
+    expect(tocador.volumeTravado).toBe(true);
+    expect(volumes).toEqual([]);
+  });
+
+  it('guarda o volume e o mudo que o usuário confirmou', async () => {
+    const preferencia = new PreferenciaVolume(() => armazemLocal());
+    const { tocador } = bancada({ ms: 1_000 }, preferencia);
+    await tocador.atualizar();
+    await esvaziar();
+
+    await tocador.definirVolume(0.2);
+    expect(preferencia.nivel).toBe(0.2);
+    await tocador.alternarMudo();
+    expect(preferencia.mudo).toBe(true);
   });
 
   it('selo de qualidade vem do status, com tier quando o core manda', async () => {

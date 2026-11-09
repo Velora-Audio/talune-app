@@ -4,6 +4,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Barra do player, volume entre sessões (2026-11-09, fix): o último volume e o
+  mudo ficam em `talune.volume` (mesmo padrão de Aparência) e são reaplicados
+  uma vez quando o engine responde, sem tocar no volume travado.
 - Barra do player, hidratação de faixa (2026-11-09, fix): o evento parcial de
   `talune://queue-status` com faixa nova atualiza faixa, capa, título, artista,
   duração, posição e selo; campo ausente preserva o valor conhecido, e a capa
