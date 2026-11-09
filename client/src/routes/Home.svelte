@@ -175,6 +175,8 @@
 
 <script lang="ts">
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
+  import Segmentado from '../components/comum/Segmentado.svelte';
+  import BotaoSegmentado from '../components/comum/BotaoSegmentado.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import Falha from '../components/comum/Falha.svelte';
@@ -312,26 +314,19 @@
 <section class="rota" aria-labelledby="home-title">
   <h1 id="home-title" class="tl-visualmente-oculto" data-focus-key="route-home" tabindex="-1">Música</h1>
 
-  <div
-    class="abas"
-    role="tablist"
-    aria-label="Feeds da home"
-    tabindex="-1"
-    onkeydown={navegarAbas}
-  >
+  <Segmentado rotulo="Feeds da home" aoTeclar={navegarAbas}>
     {#each ABAS_HOME as aba (aba.id)}
-      <button
-        class="aba"
-        type="button"
-        role="tab"
+      <BotaoSegmentado
         id={`home-aba-${aba.id}`}
-        aria-selected={aba.id === abaAtiva}
-        aria-controls="home-painel"
-        tabindex={aba.id === abaAtiva ? 0 : -1}
-        onclick={() => trocarAba(aba.id)}
-      >{aba.rotulo}</button>
+        texto={aba.rotulo}
+        papel="tab"
+        selecionado={aba.id === abaAtiva}
+        controle="home-painel"
+        indice={aba.id === abaAtiva ? 0 : -1}
+        aoClicar={() => trocarAba(aba.id)}
+      />
     {/each}
-  </div>
+  </Segmentado>
 
   <div id="home-painel" class="painel" role="tabpanel" aria-labelledby={`home-aba-${abaAtiva}`}>
     {#if estadoHome.carregando}
@@ -407,48 +402,6 @@
     min-inline-size: 0;
     max-inline-size: var(--tl-size-content-max);
     margin-inline: auto;
-  }
-
-  .abas {
-    display: inline flex;
-    align-items: center;
-    justify-self: start;
-    gap: var(--tl-space-xxs);
-    min-inline-size: 0;
-    padding: var(--tl-space-xxs);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-pill);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .aba {
-    display: inline flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: var(--tl-size-control-height-desktop);
-    padding-inline: var(--tl-space-md);
-    border-radius: var(--tl-radius-pill);
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    font-weight: var(--tl-type-weight-medium);
-    line-height: var(--tl-type-body-small-line-height);
-    white-space: nowrap;
-
-    &:hover {
-      background-color: var(--tl-color-overlay-hover);
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-      color: var(--tl-color-text-primary);
-    }
-
-    &[aria-selected='true'] {
-      background-color: var(--tl-color-accent-tint);
-      color: var(--tl-color-accent);
-    }
   }
 
   .painel {
@@ -527,19 +480,7 @@
     }
   }
 
-  @media (pointer: coarse) {
-    .aba {
-      min-block-size: var(--tl-size-control-height-mobile);
-    }
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    .aba {
-      transition:
-        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
-        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
-    }
-
     .convite-acao {
       transition: background-color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }

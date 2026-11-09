@@ -8,7 +8,6 @@ import Trilho, {
   calcularInicioMaximo,
   destinoDaPagina,
   destinoFaixaNoAlbum,
-  deslocamentoDaRoda,
   fatiarJanela,
   limitarRolagem,
   podeRolar,
@@ -20,6 +19,14 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 
 function fonte(): string {
   return readFileSync(join(aqui, 'Trilho.svelte'), 'utf8');
+}
+
+function fonteDoBotao(): string {
+  return readFileSync(join(aqui, 'BotaoSegmentado.svelte'), 'utf8');
+}
+
+function fonteDoSegmentado(): string {
+  return readFileSync(join(aqui, 'Segmentado.svelte'), 'utf8');
 }
 
 const ITENS: ItemTrilho[] = [
@@ -114,41 +121,53 @@ describe('Trilho', () => {
     expect(origem).not.toContain('{@html}');
   });
 
-  it('põe as setas nas laterais do trilho com rótulo e foco', () => {
+  it('põe os botões acima do trilho com rótulo, controle e foco', () => {
+    const origem = fonte();
+    const botao = fonteDoBotao();
+    const segmentado = fonteDoSegmentado();
+    const body = corpo();
+
+    expect(body).toContain('aria-label="Anterior: Feito para você"');
+    expect(body).toContain('aria-label="Próximo: Feito para você"');
+    expect(body).toContain('aria-controls="');
+    expect(body).toContain('role="group"');
+    expect(origem).toContain('<Segmentado rotulo={`Navegação de ${titulo}`} papel="group">');
+    expect(origem).toContain('aoClicar={voltar}');
+    expect(origem).toContain('aoClicar={avancar}');
+    expect(botao).toContain(':focus-visible');
+    expect(segmentado).toContain('border-radius: var(--tl-radius-pill)');
+    expect(segmentado).toContain('background-color: var(--tl-color-surface-raised)');
+  });
+
+  it('deixa os botões desabilitados quando o trilho não rolou', () => {
+    const body = corpo();
+
+    expect(body.match(/aria-label="Anterior: Feito para você"[^>]*disabled/g)).toHaveLength(1);
+    expect(body.match(/aria-label="Próximo: Feito para você"[^>]*disabled/g)).toHaveLength(1);
+  });
+
+  it('não intercepta a roda nem sobrepõe setas na lista', () => {
     const origem = fonte();
     const css = origem.slice(origem.indexOf('<style>'));
 
-    expect(origem).toContain('aria-label={`Anterior em ${titulo}`}');
-    expect(origem).toContain('aria-label={`Próximo em ${titulo}`}');
-    expect(origem).toContain('aria-controls={idLista}');
-    expect(css).toContain('inset-inline-start');
-    expect(css).toContain('inset-inline-end');
-    expect(css).toContain(':focus-visible');
+    expect(origem).not.toContain('onwheel');
+    expect(origem).not.toContain('deslocamentoDaRoda');
+    expect(origem).not.toContain('preventDefault');
+    expect(css).not.toContain('.seta');
+    expect(css).not.toContain('position: absolute');
+  });
+
+  it('suaviza a rolagem só sem preferência por menos movimento', () => {
+    const css = fonte().slice(fonte().indexOf('<style>'));
+    const inicio = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const bloco = css.slice(inicio, css.indexOf('}', inicio) + 1);
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(bloco).toContain('scroll-behavior: smooth');
   });
 });
 
 describe('rolagem horizontal do trilho', () => {
-  it('trata shift+roda como rolagem horizontal', () => {
-    expect(deslocamentoDaRoda({ deltaX: 0, deltaY: 120, shiftKey: true })).toBe(120);
-    expect(deslocamentoDaRoda({ deltaX: 8, deltaY: 0, shiftKey: true })).toBe(8);
-  });
-
-  it('aceita o gesto horizontal do trackpad', () => {
-    expect(deslocamentoDaRoda({ deltaX: -48, deltaY: 2, shiftKey: false })).toBe(-48);
-    expect(deslocamentoDaRoda({ deltaX: 10, deltaY: 90, shiftKey: false })).toBe(0);
-    expect(deslocamentoDaRoda({ deltaX: 0, deltaY: 0, shiftKey: false })).toBe(0);
-  });
-
-  it('não prende a rolagem vertical da página', () => {
-    const origem = fonte();
-
-    expect(origem).toContain('if (delta === 0) return;');
-    expect(origem).toContain('evento.preventDefault()');
-    expect(origem.indexOf('evento.preventDefault()')).toBeGreaterThan(
-      origem.indexOf('if (delta === 0) return;'),
-    );
-  });
-
   it('calcula o limite da rolagem sem passar dos extremos', () => {
     expect(rolagemMaxima(400, 1200)).toBe(800);
     expect(rolagemMaxima(400, 200)).toBe(0);
@@ -162,6 +181,9 @@ describe('rolagem horizontal do trilho', () => {
     expect(destinoDaPagina(800, 400, 1200, 1)).toBe(800);
     expect(destinoDaPagina(400, 400, 1200, -1)).toBe(0);
     expect(destinoDaPagina(0, 400, 1200, -1)).toBe(0);
+    expect(fonte()).toContain(
+      'no.scrollLeft = destinoDaPagina(no.scrollLeft, no.clientWidth, no.scrollWidth, direcao)',
+    );
   });
 
   it('sabe quando cada seta fica ativa', () => {

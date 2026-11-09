@@ -27,9 +27,12 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   - O herói "Continuar" usa o primeiro item real da primeira seção do feed e
     envia play na ação principal; "Ver detalhe" abre a página do item. Sem item
     real, o herói não aparece.
-  - O trilho da Home rola na horizontal com trackpad e Shift+roda, mantém as
-    setas sobre as laterais, com foco e `aria-label`, e não captura a rolagem
-    vertical da página. Funções puras de rolagem têm teste.
+  - O trilho da Home rola na horizontal pela rolagem nativa do overflow e não
+    intercepta roda nem trackpad. Os botões anterior e próximo ficam acima do
+    trilho, à direita do título, no controle segmentado compartilhado com as
+    abas For you, Editorial e Uploads; ficam desabilitados nos extremos e
+    paginam a largura visível, com rolagem suave só sem preferência por menos
+    movimento. Funções puras de rolagem têm teste.
 - Configurações por hierarquia (2026-11-09). Spec em
   [specs/2026-11-09-configuracoes.md](specs/2026-11-09-configuracoes.md).
   - Componentes base em `src/components/configuracoes/`: `SettingsSection`,

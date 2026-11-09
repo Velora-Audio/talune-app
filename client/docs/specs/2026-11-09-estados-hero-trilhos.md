@@ -46,21 +46,29 @@ As quatro telas usam os mesmos componentes:
 
 - O trilho usa rolagem nativa (`overflow-inline: auto`), sem transformar a
   grade em slider.
-- Roda vertical só vira rolagem do trilho com Shift. Gesto horizontal do
-  trackpad usa `deltaX` quando ele domina. Fora disso, o evento segue para a
-  página; o trilho não prende a rolagem vertical.
-- As setas ficam sobre as laterais do trilho, com `aria-label` por trilho,
-  `aria-controls` para a lista, `:focus-visible` e estado desabilitado nos
-  extremos.
+- A roda e o trackpad não são interceptados: roda vertical rola a página e o
+  gesto horizontal do trackpad usa a rolagem nativa do overflow. O trilho não
+  prende a rolagem vertical.
+- Os botões anterior e próximo ficam acima do trilho, à direita do título da
+  seção, com o visual do controle segmentado das abas da Home. O estilo
+  compartilhado vive em `Segmentado.svelte` e `BotaoSegmentado.svelte`, usado
+  também pelas abas For you, Editorial e Uploads.
+- Os botões têm `aria-label` por trilho ("Anterior: <seção>" e
+  "Próximo: <seção>"), `aria-controls` para a lista, `:focus-visible` e estado
+  desabilitado nos extremos.
 - A lista recebe foco de teclado e a rolagem por seta do teclado funciona
-  nativamente. O clique nas setas pagina uma largura visível.
+  nativamente. O clique nos botões pagina uma largura visível.
+- A rolagem suave é só CSS, dentro de `prefers-reduced-motion: no-preference`;
+  sem a preferência, o clique salta para a página.
 - As funções puras de rolagem (`rolagemMaxima`, `limitarRolagem`,
-  `deslocamentoDaRoda`, `destinoDaPagina`, `podeRolar`) ficam no `script
-  module` do componente e têm teste próprio.
+  `destinoDaPagina`, `podeRolar`) ficam no `script module` do componente e têm
+  teste próprio.
 
 ## Consequências
 
 - Uma mudança de estado visual é feita em um lugar só.
+- O controle segmentado da Home e os botões do trilho compartilham o mesmo
+  componente, então borda, fundo, foco e hover não divergem.
 - O estado offline depende do código real do contrato. Erro comum continua
   erro comum.
 - O trilho continua com os cartões e o play no hover; só muda o mecanismo de
