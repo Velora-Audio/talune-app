@@ -35,6 +35,7 @@ as sete telas continuam placeholders de rota.
 | Páginas de álbum, artista e playlist | `src/routes/Detail.svelte`, `src/components/comum/` | `catalog_album`/`catalog_artist`/`catalog_playlist` com cabeçalhos, faixas, selo MAX oficial (`SeloQualidade`) só quando é MAX, `ano · N faixas · duração` no álbum, cabeçalho sem borda inferior, título de seção só no artista (`Músicas mais populares`), selo de qualidade em playlist só para o que não é lossless comum, trilhos de 5–10 colunas com passo 1 em 1, play só no hover da capa, lista de faixas sem cabeçalho de colunas (um clique seleciona, dois tocam, play em faixa já tocando alterna play/pause) e `?faixa=` que seleciona e destaca a faixa |
 | Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 | Deep link `tidal://` | `src-tauri/src/links.rs`, `src-tauri/src/lib.rs`, `src/App.svelte`, `src/routes/Detail.svelte` | parser puro `rota_do_link` (tipos e id restritos), entrega por `talune://link` com `talune://pronto` para a partida fria, rota `/detail/:id?tipo=`; spec `docs/specs/2026-11-06-deep-link-tidal.md` |
+| Ciclo de vida do engine no Windows | `src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`, `engine/src/root.rs` | watchdog de sessões no engine (`taluned-win` para o player e sai ~3 s após a última sessão do pipe cair), shell sobe sidecar filho em `Lost`/`Offline` via `talune_engine_pipe::try_start` e se autoatribui Job Object `KILL_ON_JOB_CLOSE` no `setup`; spec `docs/specs/2026-11-08-encerramento-engine.md` |
 | Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; ciclo de vida da janela (tamanho de 85%, `window-state`, fechar oculta no macOS) em `src-tauri/src/lib.rs`; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 
 ## 3. Não implementado
@@ -95,7 +96,12 @@ Não afirmar que existe:
    álbum e a seção "Capas" de Configurações. A CSP já cobre o esquema local;
    `blob:` e `tauri::ipc::Response` seguem fora.
 8. Empacotamento com assinatura, updater e deep link; fiação do shell ao
-   caminho instalado do sidecar.
+   caminho instalado do sidecar (o supervisor já sobe o binário irmão do
+   `current_exe`; falta conferir caminho de instalação com MSI/NSIS);
+   pendências de encerramento: dev-talune.ps1 deveria exportar
+   `TALUNE_NO_SPAWN=1` para o shell não duplicar spawn; um método de
+   encerramento cliente→engine no wire (talune-protocol + talune-core, dono)
+   seria instrumento explícito antes do watchdog de 3 s.
 
 ## 5. Comandos
 

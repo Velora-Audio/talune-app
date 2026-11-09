@@ -161,6 +161,10 @@ pub fn ensure_event_loop(app: AppHandle) {
                     }
                 }
             }
+            ClientEvent::Lost | ClientEvent::Offline { .. } => {
+                crate::trace::pipe_event("engine_offline", &Value::Null);
+                ensure_engine_spawned();
+            }
             _ => {}
         });
         Client::new(talune_engine_pipe::PipeConnector::new())
@@ -185,6 +189,54 @@ pub fn shutdown_engine() {
         });
     }
     talune_engine_pipe::stop_and_shutdown();
+}
+
+#[cfg(windows)]
+fn ensure_engine_spawned() {
+    if !fake_enabled() {
+        let _ = talune_engine_pipe::try_start();
+    }
+}
+
+#[cfg(windows)]
+pub fn assign_windows_job() {
+    use windows::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_BASIC_LIMIT_INFORMATION,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    let job = match unsafe { CreateJobObjectW(None, None) } {
+        Ok(job) => job,
+        Err(error) => {
+            eprintln!("talune-client: CreateJobObjectW: {error}");
+            return;
+        }
+    };
+    let info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+        BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION {
+            LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            ..JOBOBJECT_BASIC_LIMIT_INFORMATION::default()
+        },
+        ..JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default()
+    };
+    let limites = unsafe {
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as _,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        )
+    };
+    if let Err(error) = limites {
+        eprintln!("talune-client: SetInformationJobObject: {error}");
+        return;
+    }
+    let atual = unsafe { GetCurrentProcess() };
+    if let Err(error) = unsafe { AssignProcessToJobObject(job, atual) } {
+        eprintln!("talune-client: AssignProcessToJobObject: {error}");
+    }
 }
 
 #[cfg(not(windows))]
