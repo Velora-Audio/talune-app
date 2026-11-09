@@ -22,7 +22,7 @@ export const PADROES = [
 const NL = String.fromCharCode(10);
 
 function semComentarios(css) {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return css.replace(/\/\*[\s\S]*?\*\//g, (comentario) => comentario.replace(/[^\n]/g, ''));
 }
 
 function semClamp(css) {
