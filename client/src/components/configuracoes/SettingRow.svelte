@@ -37,6 +37,7 @@
 
 <div
   class="linha"
+  {id}
   role="group"
   aria-labelledby={tituloId}
   aria-describedby={descritoPor}

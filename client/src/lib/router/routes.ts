@@ -20,6 +20,7 @@ export const routes: Record<string, Component> = {
   '/artist/:id/:secao': ArtistSection,
   '/queue': Queue,
   '/settings': Settings,
+  '/settings/:secao': Settings,
 };
 
 export const routePaths = Object.keys(routes);

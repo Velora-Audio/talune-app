@@ -1,136 +1,131 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/tocador/Tocador.svelte', () => ({
   getTocador: () => ({
+    qualidadePedida: 'LOSSLESS',
     qualidadeRotulo: '16-BIT 44.1KHZ',
     erroQualidade: null,
     definirQualidade: () => Promise.resolve(true),
   }),
   setTocador: () => {},
 }));
-import { efeitos } from '../lib/janela/efeitos.svelte';
-import { modoTocador } from '../lib/ipc/modoTocador.svelte';
-import Settings from './Settings.svelte';
+
+import Settings, { secaoDaRota } from './Settings.svelte';
 
 const fonte = readFileSync(new URL('./Settings.svelte', import.meta.url), 'utf8');
 
-afterEach(() => {
-  modoTocador.definir('completa');
-  efeitos.definir(true);
-});
-
 describe('tela de configurações', () => {
-  it('mantém o bloco de sessão', () => {
+  it('mantém a identidade estável das seções do contrato', () => {
     const { body } = render(Settings);
 
-    expect(body).toContain('Sessão');
+    expect(body).toContain('id="conta"');
+    expect(body).toContain('id="audio.qualidade"');
+    expect(body).toContain('id="capas"');
+    expect(body).toContain('id="capas.qualidade"');
+    expect(body).toContain('id="capas.animadas"');
+    expect(body).toContain('id="sobre"');
+    expect(body).toContain('id="sobre.versao"');
   });
 
-  it('oferece as duas variantes do tocador no bloco Exibir', () => {
+  it('oferece a busca e a navegação lateral por seção', () => {
     const { body } = render(Settings);
 
-    expect(body).toContain('Exibir');
-    expect(body).toContain('<select');
-    expect((body.match(/<option/g) ?? []).length).toBe(4);
-    expect((body.match(/value="(completa|compacta)"/g) ?? []).length).toBe(2);
-    expect(body).toContain('Pill flutuante');
-    expect(body).toContain('Barra no rodapé');
+    expect(body).toContain('role="search"');
+    expect(body).toContain('aria-label="Seções de configurações"');
+    expect(body).toContain('href="#/settings/conta"');
+    expect(body).toContain('href="#/settings/audio"');
+    expect(body).toContain('href="#/settings/capas"');
+    expect(body).toContain('href="#/settings/sobre"');
   });
 
-  it('explica onde cada variante fica', () => {
+  it('filtra por id, título e descrição com busca normalizada', () => {
+    expect(fonte).toContain('idsVisiveis(ITENS_CONFIGURACAO, termo)');
+    expect(fonte).toContain('secaoTemItemVisivel(secao.itens, visiveis)');
+    expect(fonte).toContain('Nenhuma configuração encontrada');
+    expect(fonte).toContain('bind:valor={termo}');
+  });
+
+  it('não mostra seção de reprodução, aparência ou efeitos sem contrato', () => {
     const { body } = render(Settings);
 
-    expect(body).toContain('A pill acompanha a rolagem sobre o conteúdo');
-    expect(body).toContain('a barra compacta ocupa o rodapé');
+    expect(body).not.toContain('Exibir');
+    expect(body).not.toContain('Modo do tocador');
+    expect(body).not.toContain('Efeitos de transparência');
+    expect(body).not.toContain('Pill flutuante');
+    expect(body).not.toContain('Barra no rodapé');
   });
 
-  it('oferece ligado e desligado para os efeitos de transparência', () => {
+  it('não mostra o bloco de armazenamento de capas antes da wire 1.19', () => {
     const { body } = render(Settings);
 
-    expect(body).toContain('Efeitos de transparência');
-    expect(body).toMatch(/<option value="ligado"/);
-    expect(body).toMatch(/<option value="desligado"/);
-  });
-
-  it('explica o material ligado e o fundo sólido desligado', () => {
-    const { body } = render(Settings);
-
-    expect(body).toContain('Mica no Windows e LiquidGlass no Apple');
-    expect(body).toContain('fundo sólido, como no navegador');
-  });
-
-  it('liga o seletor ao estado e publica o material no documento', () => {
-    expect(fonte).toContain('bind:value={selecaoEfeitos}');
-    expect(fonte).toContain('onchange={persistirEfeitos}');
-    expect(fonte).toContain("efeitos.definir(selecaoEfeitos === 'ligado')");
-    expect(fonte).toContain('plataforma.aplicarMaterial()');
-  });
-
-  it('marca no select a variante que a store já guarda', () => {
-    modoTocador.definir('compacta');
-
-    const { body } = render(Settings);
-
-    expect(body).toMatch(/<option value="compacta"[^>]*selected/);
-  });
-
-  it('liga o select à store e persiste na troca', () => {
-    expect(fonte).toContain('bind:value={modoTocador.variante}');
-    expect(fonte).toContain('onchange={persistirModo}');
-    expect(fonte).toContain('modoTocador.definir(modoTocador.variante)');
-  });
-
-  it('usa select nativo: sem radio, sem input e sem HTML injetado', () => {
-    expect(fonte).not.toContain('type="radio"');
-    expect(fonte).not.toContain('<input');
-    expect(fonte).not.toContain('{@html}');
-  });
-
-  it('rotula o campo com label associada ao select', () => {
-    const { body } = render(Settings);
-
-    expect(body).toMatch(/<label[^>]*for="modo-tocador"/);
-    expect(body).toContain('id="modo-tocador"');
-    expect(body).toContain('Modo do tocador');
-  });
-
-  it('oferece a qualidade de reprodução com os tiers do wire', () => {
-    const { body } = render(Settings);
-
-    expect(body).toContain('Qualidade de reprodução');
-    expect((body.match(/name="qualidade-reproducao"/g) ?? []).length).toBe(4);
-    expect(body).toContain('16-BIT 44.1KHZ');
-  });
-
-  it('oferece a seção de capas só com o interruptor real, sem cache visual', () => {
-    const { body } = render(Settings);
-
-    expect(body).toContain('>Capas</h2>');
-    expect(body).toContain('Capas animadas');
-    expect(body).toContain('role="switch"');
     expect(body).not.toContain('Armazenamento em disco das capas');
     expect(body).not.toContain('Limpar cache de capas');
     expect(body).not.toContain('Otimizado (1 GB)');
     expect(fonte).not.toContain('CacheCapas');
   });
 
+  it('mantém o interruptor real de capas animadas', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('Capas animadas');
+    expect(body).toContain('role="switch"');
+    expect(body).toContain('Mostrar clipes');
+  });
+
   it('sem resposta do core as preferências de capa ficam desabilitadas', () => {
     const { body } = render(Settings);
 
-    expect(body).toMatch(/<input class="interruptor[^"]*"[^>]*disabled/);
-    expect(body).toContain('não estão disponíveis agora');
+    expect(body).toMatch(/role="switch"[^>]*disabled/);
   });
 
-  it('lê e grava as preferências de capa pelo store, nunca por URL', () => {
-    expect(fonte).toContain('preferenciasDeCapa.carregar()');
-    expect(fonte).toContain('preferenciasDeCapa.definirQualidade(qualidade)');
-    expect(fonte).toContain('preferenciasDeCapa.definirAnimadas(ligada)');
-    expect(fonte).not.toContain('fetch(');
+  it('oferece a qualidade de reprodução com os tiers do wire', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('Qualidade de reprodução');
+    expect(body).toContain('role="radiogroup"');
+    expect((body.match(/role="radio"/g) ?? []).length).toBe(4);
+    expect(body).toContain('16-BIT 44.1KHZ');
   });
 
-  it('a escolha de qualidade passa pelo tocador', () => {
-    expect(fonte).toContain('tocador.definirQualidade');
+  it('a conta sem sessão convida a entrar pelo fluxo real', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('Nenhuma conta conectada neste aparelho.');
+    expect(body).toContain('href="#/auth"');
+    expect(body).toContain('Entrar com TIDAL');
+  });
+
+  it('a saída da conta passa pelo comando real e confirma num diálogo', () => {
+    expect(fonte).toContain("import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands'");
+    expect(fonte).toContain('await authLogout()');
+    expect(fonte).toContain('<DangerAction');
+    expect(fonte).toContain('titulo="Sair da conta?"');
+  });
+
+  it('lê a versão e as qualidades de client_info', () => {
+    expect(fonte).toContain('await clientInfo()');
+    expect(fonte).toContain('opcoesDeQualidade(info?.qualities)');
+    expect(fonte).toContain('info.version');
+  });
+
+  it('mapeia o deep link para a seção de topo', () => {
+    expect(secaoDaRota('conta')).toBe('conta');
+    expect(secaoDaRota('audio')).toBe('audio');
+    expect(secaoDaRota('audio.qualidade')).toBe('audio');
+    expect(secaoDaRota('capas.animadas')).toBe('capas');
+    expect(secaoDaRota('sobre.versao')).toBe('sobre');
+    expect(secaoDaRota('desconhecida')).toBeNull();
+    expect(secaoDaRota('')).toBeNull();
+  });
+
+  it('rola até a âncora do deep link', () => {
+    expect(fonte).toContain('document.getElementById(alvo)?.scrollIntoView');
+    expect(fonte).toContain("block: 'start'");
+  });
+
+  it('não injeta HTML cru', () => {
+    expect(fonte).not.toContain('{@html}');
   });
 });

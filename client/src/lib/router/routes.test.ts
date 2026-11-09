@@ -12,6 +12,7 @@ const required = [
   '/artist/:id/:secao',
   '/queue',
   '/settings',
+  '/settings/:secao',
 ];
 
 describe('route contract', () => {

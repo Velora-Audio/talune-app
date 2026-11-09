@@ -4,6 +4,18 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Configurações por hierarquia (2026-11-09). Spec em
+  [specs/2026-11-09-configuracoes.md](specs/2026-11-09-configuracoes.md).
+  - Componentes base em `src/components/configuracoes/`: `SettingsSection`,
+    `SettingRow`, `SettingToggle`, `SettingSegmented`, `SettingSelect`,
+    `SettingSlider`, `DeviceList`, `DangerAction`, `SettingsSearch` e os estados
+    vazio e esqueleto, com `role`/`aria`, teclado itinerante e foco visível.
+  - A tela usa ids estáveis (`conta`, `audio.qualidade`, `capas`,
+    `capas.armazenamento`, `sobre`), busca por id, título, descrição, seção e
+    palavras, e deep link `#/settings/<secao>`.
+  - Só entram controles do contrato: `auth.logout`, `quality.set`,
+    `cover.quality`, `cover.animated` e `client_info`. Reprodução, aparência,
+    janela, conteúdo, equalizador e armazenamento de capas ficam ocultos (R8).
 - Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
   mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
   do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes
