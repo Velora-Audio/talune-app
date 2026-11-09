@@ -10,9 +10,11 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     `SettingRow`, `SettingToggle`, `SettingSegmented`, `SettingSelect`,
     `SettingSlider`, `DeviceList`, `DangerAction`, `SettingsSearch` e os estados
     vazio e esqueleto, com `role`/`aria`, teclado itinerante e foco visível.
-  - A tela usa ids estáveis (`conta`, `audio.qualidade`, `capas`,
-    `capas.armazenamento`, `sobre`), busca por id, título, descrição, seção e
-    palavras, e deep link `#/settings/<secao>`.
+  - A tela usa ids estáveis (`conta`, `audio.qualidade`, `audio.saida`,
+    `capas`, `capas.qualidade`, `capas.animadas`, `sobre`, `sobre.versao`),
+    busca por id, título, descrição, seção e palavras, e deep link
+    `#/settings/<secao>`. `capas.armazenamento` não entra no DOM enquanto a wire
+    1.19 não for aprovada.
   - Só entram controles do contrato: `auth.logout`, `quality.set`,
     `devices.list`, `device.select`, `exclusive.set`, `cover.quality`,
     `cover.animated` e `client_info`. Reprodução, aparência, janela, conteúdo,
