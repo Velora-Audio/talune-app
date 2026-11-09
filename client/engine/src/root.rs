@@ -343,6 +343,7 @@ pub async fn run() -> anyhow::Result<()> {
     let name = pipe_name_for_sid(&sid);
     let mut server = create_pipe(&name, &sid, true).context("abrir named pipe")?;
     eprintln!("taluned-win ouvindo em {name}");
+    spawn_recents_observer(player.clone(), dispatcher.clone());
     let mut sessions: Vec<ActiveSession> = Vec::new();
     let mut watchdog = Watchdog::new();
     let mut tick = tokio::time::interval(WATCHDOG_TICK);
@@ -413,6 +414,47 @@ fn spawn_bridge(player: &Player, handle: &SessionHandle) {
     });
 }
 
+fn spawn_recents_observer(player: Arc<Player>, dispatcher: Arc<Dispatcher>) {
+    let mut events = player.subscribe();
+    tokio::spawn(async move {
+        loop {
+            let event = match events.recv().await {
+                Ok(event) => event,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+            };
+            if !matches!(
+                event,
+                talune_player::PlayerEvent::TrackStarted(_)
+                    | talune_player::PlayerEvent::TrackEnded(_)
+            ) {
+                continue;
+            }
+            let dispatcher = dispatcher.clone();
+            let _ =
+                tokio::task::spawn_blocking(move || dispatcher.observe_player_event(&event)).await;
+        }
+    });
+}
+
+fn spawn_library_bridge(dispatcher: &Dispatcher, handle: &SessionHandle) {
+    let mut events = dispatcher.subscribe_events();
+    let handle = handle.clone();
+    tokio::spawn(async move {
+        loop {
+            match events.recv().await {
+                Ok(event) => {
+                    if !handle.emit(event.method, event.params) {
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+            }
+        }
+    });
+}
+
 fn spawn_session(
     pipe: tokio::net::windows::named_pipe::NamedPipeServer,
     player: Arc<Player>,
@@ -421,6 +463,7 @@ fn spawn_session(
 ) -> ActiveSession {
     let (handle, commands) = channel();
     spawn_bridge(&player, &handle);
+    spawn_library_bridge(&dispatcher, &handle);
     let source = EngineSnapshot::new(dispatcher.clone());
     let port = DispatchPort::new(dispatcher);
     let task = tokio::spawn(serve(pipe, source, port, commands, options));
