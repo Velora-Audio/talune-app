@@ -4598,6 +4598,14 @@
           ],
           "minimum": 0
         },
+        "feeds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Abas anunciadas pelo servidor; ausente significa só o feed atual."
+        },
         "images": {
           "anyOf": [
             {

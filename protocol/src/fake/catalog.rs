@@ -1,5 +1,5 @@
 use crate::payloads::{CatalogItem, CatalogPage, CatalogSection, ImageTemplate, Quality};
-use crate::{audiences, item_types, section_kinds, section_layouts};
+use crate::{audiences, catalog_feeds, item_types, section_kinds, section_layouts};
 
 pub(super) const POPULAR_CURSOR: &str = "cur-popular-1";
 pub(super) const PRIVATE_PLAYLIST: &str = "p-private";
@@ -227,6 +227,18 @@ pub(super) fn home(logged_in: bool, seed: Option<&str>) -> CatalogPage {
     ];
     CatalogPage {
         seed: Some(seed.unwrap_or(DEFAULT_SEED).to_owned()),
+        feeds: if logged_in {
+            vec![
+                catalog_feeds::FOR_YOU.into(),
+                catalog_feeds::EDITORIAL.into(),
+                catalog_feeds::UPLOADS.into(),
+            ]
+        } else {
+            vec![
+                catalog_feeds::FOR_YOU.into(),
+                catalog_feeds::EDITORIAL.into(),
+            ]
+        },
         ..page(sections, None, audience(logged_in), 300)
     }
 }

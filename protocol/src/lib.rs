@@ -1568,6 +1568,8 @@ pub mod payloads {
         pub ttl_seconds: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub images: Option<ImageTemplate>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub feeds: Vec<String>,
     }
 
     impl CatalogPage {
@@ -1581,6 +1583,7 @@ pub mod payloads {
                 seed: None,
                 ttl_seconds: None,
                 images: None,
+                feeds: Vec::new(),
             }
         }
 

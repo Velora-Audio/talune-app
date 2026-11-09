@@ -1,0 +1,44 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.home",
+  "result": {
+    "sections": [
+      {
+        "id": "uploads.magazine",
+        "kind": "generic",
+        "title": "Uploads",
+        "layout": "shortcut",
+        "items": [
+          {
+            "type": "album",
+            "id": "9001",
+            "title": "Upload Pago",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/9001",
+            "subtype": "upload"
+          }
+        ]
+      }
+    ],
+    "audience": "user",
+    "country": "BR",
+    "locale": "pt-BR",
+    "ttl_seconds": 300,
+    "feeds": [
+      "for_you",
+      "editorial",
+      "uploads"
+    ],
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        80,
+        160,
+        320,
+        640,
+        1280
+      ]
+    }
+  }
+}
