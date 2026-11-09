@@ -73,16 +73,17 @@ media-src talune-cover://localhost http://talune-cover.localhost
 
 ## Comandos Tauri (lista fechada e capability)
 
-Quatro comandos, cada um 1:1 com um método do wire, chave fixa vinda de
+Dois comandos, cada um 1:1 com um método do wire, chave fixa vinda de
 `cover_settings` do protocolo, DTO sem segredo. O shell não combina chamadas e
 não valida valor de domínio; o core valida.
 
 | Comando | Wire | DTO |
 | --- | --- | --- |
-| `cover_quality_get` | `settings.get { key: cover.quality }` | `{ quality }` |
-| `cover_quality_set(quality)` | `settings.set { key: cover.quality, value }` | `{ quality }` |
 | `cover_animated_get` | `settings.get { key: cover.animated }` | `{ animated }` |
 | `cover_animated_set(animated)` | `settings.set { key: cover.animated, value }` | `{ animated }` |
+
+O cliente usa sempre a qualidade máxima da capa: `cover.quality` segue aceito
+pelo core, depreciado na wire 1.19, mas não tem comando no shell.
 
 Cada um entra em `src-tauri/commands.rs`, em `src-tauri/build.rs` (via a lista)
 e como `allow-*` em `capabilities/main.json`.

@@ -38,11 +38,15 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
   acima do trilho, à direita do título, no mesmo controle segmentado das abas
   For you, Editorial e Uploads (`Segmentado` e `BotaoSegmentado`, extraídos da
   Home). As setas sobrepostas saem, e a roda/trackpad deixam de ser
-  convertidos em rolagem horizontal com `preventDefault`; fica só a rolagem
-  nativa do overflow, com `scroll-behavior: smooth` apenas em
-  `prefers-reduced-motion: no-preference`. `deslocamentoDaRoda` e seu teste
-  saem.
-- Configurações/Capas perde o seletor de qualidade (`cover.quality`): a capa passa a usar sempre a qualidade máxima, estática e animada, e fica só o interruptor `capas.animadas` (`cover.animated`). A busca de Configurações não oferece mais a entrada. `cover_quality_get`/`cover_quality_set` continuam no shell e na capability sem chamador, porque o core ainda aceita a chave e ela está depreciada na wire 1.19.
+  convertidos em rolagem horizontal com `preventDefault`; fica a rolagem
+  nativa do overflow, com a paginação por `scrollTo({ left, behavior })` e
+  `smooth` só sem preferência por menos movimento. `deslocamentoDaRoda` e seu
+  teste saem.
+- Configurações/Capas perde o seletor de qualidade (`cover.quality`): a capa passa a usar sempre a qualidade máxima, estática e animada, e fica só o interruptor `capas.animadas` (`cover.animated`). A busca de Configurações não oferece mais a entrada. `cover_quality_get`, `cover_quality_set`, o DTO `CoverQuality` e a chave `CoverQualityId` saíram do shell, da capability e do IPC; o core ainda aceita `cover.quality`, depreciada na wire 1.19.
+- Sidebar: o `aria-controls` do grupo "Ver mais opções" usa id único por instância via `$props.id()`, e o teste cobre rota oculta ativa, "Ver menos" e a reabertura ao navegar para outra rota oculta.
+- `BotaoSegmentado` exige `rotulo` no tipo, para o botão nunca ficar sem nome acessível quando não tem `texto`.
+- Trilho: paginação por `scrollTo({ left, behavior })`, com `smooth` só sem `prefers-reduced-motion`; `rolagemMaxima`, `limitarRolagem`, `destinoDaPagina` e `podeRolar` saem junto com os testes.
+- `SettingSelect` sai por não ter consumidor; Configurações não usa mais o componente.
 - Filtros da busca viram abas com contagem por categoria, estado sem resultado
   na categoria e `tipo` na querystring (`/search?q=...&tipo=artists`). O clique
   não refaz a busca: as quatro categorias vêm na mesma resposta e a filtragem é
