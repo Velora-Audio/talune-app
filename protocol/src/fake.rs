@@ -4,16 +4,16 @@ use crate::payloads::{
     AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
     CacheClearResult, CachePruneResult, CacheScopeParams, CacheStatsResult, CatalogDetailParams,
     CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, ImageGetParams,
-    ImageGetResult, LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality,
-    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
-    RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot,
-    TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
+    ImageGetResult, LibraryQueryParams, LibraryQueryResult, LibrarySaveParams, LibrarySaveResult,
+    PlaybackState, Quality, QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource,
+    QueueUnshuffleResult, RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue,
+    StatusSnapshot, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
     auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
-    error_codes, events, image_limits, library_limits, methods, playback_states, quality_tiers,
-    queue_scope_kinds, repeat_modes, video_limits, Event, Hello, Message, Peer, ProtocolError,
-    Request, Response,
+    error_codes, events, image_limits, library_limits, library_save_kinds, methods,
+    playback_states, quality_tiers, queue_scope_kinds, repeat_modes, video_limits, Event, Hello,
+    Message, Peer, ProtocolError, Request, Response,
 };
 
 mod catalog;
@@ -35,6 +35,7 @@ pub struct FakeDaemon {
     logins_started: u32,
     cover_animated: bool,
     cover_cache_budget_mb: u32,
+    saved: Vec<String>,
 }
 
 impl Default for FakeDaemon {
@@ -90,6 +91,7 @@ impl FakeDaemon {
             logins_started: 0,
             cover_animated: cover_settings::DEFAULT_ANIMATED,
             cover_cache_budget_mb: cover_settings::DEFAULT_CACHE_BUDGET_MB,
+            saved: Vec::new(),
         }
     }
 
@@ -185,6 +187,8 @@ impl FakeDaemon {
             methods::AUTH_COMPLETE => self.auth_complete(id, request.params),
             methods::AUTH_LOGOUT => self.auth_logout(id),
             methods::LIBRARY_QUERY => self.library_query(id, request.params),
+            methods::LIBRARY_SAVE => self.library_save(&method, id, request.params, true),
+            methods::LIBRARY_REMOVE => self.library_save(&method, id, request.params, false),
             methods::CATALOG_HOME => self.catalog_home(id, request.params),
             methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
                 self.catalog_detail(&method, id, request.params)
@@ -492,6 +496,32 @@ impl FakeDaemon {
         )]
     }
 
+    fn library_save(&mut self, method: &str, id: u64, params: Value, save: bool) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<LibrarySaveParams>(params) else {
+            return vec![invalid_params(method, id)];
+        };
+        if params.id.is_empty() || !params.is_known_kind() {
+            return vec![invalid_params(method, id)];
+        }
+        if !self.logged_in {
+            return vec![session_required(method, id)];
+        }
+        let key = format!("{}:{}", params.kind, params.id);
+        if save {
+            if !self.saved.contains(&key) {
+                self.saved.push(key);
+            }
+        } else {
+            self.saved.retain(|known| known != &key);
+        }
+        let result = LibrarySaveResult {
+            kind: params.kind,
+            id: params.id,
+            saved: save,
+        };
+        vec![ok(method, id, to_value(&result))]
+    }
+
     fn catalog_home(&self, id: u64, params: Value) -> Vec<Message> {
         let params = if params.is_null() {
             CatalogHomeParams::default()
@@ -516,7 +546,12 @@ impl FakeDaemon {
             return vec![invalid_params(method, id)];
         }
         let page = match method {
-            methods::CATALOG_ARTIST => catalog::artist_page(self.logged_in, &params.id),
+            methods::CATALOG_ARTIST => catalog::artist_page(
+                self.logged_in,
+                &params.id,
+                self.saved
+                    .contains(&format!("{}:{}", library_save_kinds::ARTIST, params.id)),
+            ),
             methods::CATALOG_ALBUM => catalog::album_page(self.logged_in, &params.id),
             _ => match catalog::playlist_page(self.logged_in, &params.id) {
                 PlaylistLookup::Found(page) => Some(*page),

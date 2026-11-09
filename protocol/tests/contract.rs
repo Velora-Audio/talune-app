@@ -266,7 +266,8 @@ fn hello_capabilities_are_stable() {
             "images",
             "videos",
             "settings",
-            "cache_covers"
+            "cache_covers",
+            "library.write"
         ])
     );
 }
@@ -768,7 +769,7 @@ fn protocol_version_is_1_18() {
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 43);
+    assert_eq!(methods::ALL.len(), 45);
     assert_eq!(events::ALL.len(), 12);
 }
 
@@ -1148,7 +1149,16 @@ fn artist_page_has_subject_and_ordered_sections() {
     assert_eq!(subject.followers, Some(12345));
     assert!(subject.description.is_some());
     let kinds: Vec<&str> = page.sections.iter().map(|s| s.kind.as_str()).collect();
-    assert_eq!(kinds, [section_kinds::TOP_TRACKS, section_kinds::ALBUMS]);
+    assert_eq!(
+        kinds,
+        [
+            section_kinds::TOP_TRACKS,
+            section_kinds::ALBUMS,
+            section_kinds::LATEST_RELEASE,
+            section_kinds::SIMILAR_ARTISTS,
+            section_kinds::VIDEOS
+        ]
+    );
     let top = page.section(section_kinds::TOP_TRACKS).unwrap();
     assert!(top.items.iter().all(|item| item.track_id().is_some()));
     assert!(top.items.iter().any(|item| !item.is_available()));

@@ -92,6 +92,8 @@
         "library.stats",
         "library.sync",
         "library.query",
+        "library.save",
+        "library.remove",
         "auth.status",
         "auth.login",
         "auth.complete",
@@ -647,6 +649,38 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/libraryQueryParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.save"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.remove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
               }
             }
           }
@@ -1554,6 +1588,44 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/libraryQueryResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.save"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.remove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
               }
             }
           }
@@ -3143,6 +3215,47 @@
       },
       "additionalProperties": true
     },
+    "librarySaveParams": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "`artist`, `album`, `playlist`, `track` ou `video`; código extensível."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "librarySaveResult": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "saved"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "saved": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
     "settingsValue": {
       "type": "object",
       "required": [
@@ -3804,6 +3917,13 @@
             "string",
             "null"
           ]
+        },
+        "saved": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Estado seguido/favoritado resolvido no core."
         }
       },
       "allOf": [

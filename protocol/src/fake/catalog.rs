@@ -96,6 +96,16 @@ fn track_three() -> CatalogItem {
     }
 }
 
+fn video_one() -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Artista Alfa".into()),
+        image_id: Some("vid/4001".into()),
+        duration_ms: Some(210_000),
+        artist_id: Some("1001".into()),
+        ..CatalogItem::new(item_types::VIDEO, "4001", "Clipe Um")
+    }
+}
+
 fn public_playlist() -> CatalogItem {
     CatalogItem {
         subtitle: Some("Editorial".into()),
@@ -238,8 +248,9 @@ pub(super) fn more(logged_in: bool, cursor: &str) -> Option<CatalogPage> {
     })
 }
 
-pub(super) fn artist_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
+pub(super) fn artist_page(logged_in: bool, id: &str, saved: bool) -> Option<CatalogPage> {
     let mut subject = artist_by_id(id)?;
+    subject.saved = logged_in.then_some(saved);
     let sections = if id == "1001" {
         subject.followers = Some(12345);
         subject.description = Some("Artista fictício para testes do contrato.".into());
@@ -255,6 +266,27 @@ pub(super) fn artist_page(logged_in: bool, id: &str) -> Option<CatalogPage> {
                 section_kinds::ALBUMS,
                 "Álbuns",
                 vec![album_one(), album_two()],
+            )),
+            grid(CatalogSection::new(
+                section_kinds::LATEST_RELEASE,
+                section_kinds::LATEST_RELEASE,
+                "Lançamento recente",
+                vec![album_two()],
+            )),
+            grid(CatalogSection::new(
+                section_kinds::SIMILAR_ARTISTS,
+                section_kinds::SIMILAR_ARTISTS,
+                "Artistas relacionados",
+                vec![
+                    artist("1002", "Artista Beta"),
+                    artist("1003", "Artista Gama"),
+                ],
+            )),
+            list(CatalogSection::new(
+                section_kinds::VIDEOS,
+                section_kinds::VIDEOS,
+                "Vídeos",
+                vec![video_one()],
             )),
         ]
     } else {

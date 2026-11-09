@@ -287,6 +287,7 @@ pub mod capabilities {
     pub const VIDEOS: &str = "videos";
     pub const SETTINGS: &str = "settings";
     pub const CACHE_COVERS: &str = "cache_covers";
+    pub const LIBRARY_WRITE: &str = "library.write";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -304,6 +305,7 @@ pub mod capabilities {
         VIDEOS,
         SETTINGS,
         CACHE_COVERS,
+        LIBRARY_WRITE,
     ];
 }
 
@@ -338,6 +340,8 @@ pub mod methods {
     pub const LIBRARY_STATS: &str = "library.stats";
     pub const LIBRARY_SYNC: &str = "library.sync";
     pub const LIBRARY_QUERY: &str = "library.query";
+    pub const LIBRARY_SAVE: &str = "library.save";
+    pub const LIBRARY_REMOVE: &str = "library.remove";
     pub const AUTH_STATUS: &str = "auth.status";
     pub const AUTH_LOGIN: &str = "auth.login";
     pub const AUTH_COMPLETE: &str = "auth.complete";
@@ -383,6 +387,8 @@ pub mod methods {
         LIBRARY_STATS,
         LIBRARY_SYNC,
         LIBRARY_QUERY,
+        LIBRARY_SAVE,
+        LIBRARY_REMOVE,
         AUTH_STATUS,
         AUTH_LOGIN,
         AUTH_COMPLETE,
@@ -743,6 +749,21 @@ pub mod item_types {
     pub const ALBUM: &str = "album";
     pub const PLAYLIST: &str = "playlist";
     pub const TRACK: &str = "track";
+    pub const VIDEO: &str = "video";
+}
+
+pub mod library_save_kinds {
+    pub const ARTIST: &str = crate::item_types::ARTIST;
+    pub const ALBUM: &str = crate::item_types::ALBUM;
+    pub const PLAYLIST: &str = crate::item_types::PLAYLIST;
+    pub const TRACK: &str = crate::item_types::TRACK;
+    pub const VIDEO: &str = crate::item_types::VIDEO;
+
+    pub const ALL: &[&str] = &[ARTIST, ALBUM, PLAYLIST, TRACK, VIDEO];
+
+    pub fn is_known(value: &str) -> bool {
+        ALL.contains(&value)
+    }
 }
 
 pub mod section_kinds {
@@ -760,6 +781,8 @@ pub mod section_kinds {
     pub const ARTISTS: &str = "artists";
     pub const PLAYLISTS: &str = "playlists";
     pub const RECENTLY_PLAYED: &str = "recently_played";
+    pub const LATEST_RELEASE: &str = "latest_release";
+    pub const VIDEOS: &str = "videos";
     pub const GENERIC: &str = "generic";
 }
 
@@ -1083,6 +1106,8 @@ pub mod payloads {
         pub description: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub video_cover_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub saved: Option<bool>,
     }
 
     impl CatalogItem {
@@ -1112,6 +1137,7 @@ pub mod payloads {
                 followers: None,
                 description: None,
                 video_cover_id: None,
+                saved: None,
             }
         }
 
@@ -1213,6 +1239,25 @@ pub mod payloads {
     pub struct LibraryQueryResult {
         pub items: Vec<CatalogItem>,
         pub total: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibrarySaveParams {
+        pub kind: String,
+        pub id: String,
+    }
+
+    impl LibrarySaveParams {
+        pub fn is_known_kind(&self) -> bool {
+            crate::library_save_kinds::is_known(&self.kind)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibrarySaveResult {
+        pub kind: String,
+        pub id: String,
+        pub saved: bool,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
