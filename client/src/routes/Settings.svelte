@@ -9,7 +9,7 @@
 
   export const SECOES_CONFIGURACAO: readonly SecaoConfiguracao[] = [
     { id: 'conta', titulo: 'Conta', itens: ['conta'] },
-    { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade'] },
+    { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida'] },
     { id: 'capas', titulo: 'Capas', itens: ['capas.qualidade', 'capas.animadas'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
   ];
@@ -28,6 +28,13 @@
       descricao: 'Formato de áudio que o engine entrega na reprodução.',
       secao: 'Áudio',
       palavras: ['lossless', 'hi-res', 'qualidade', 'aac', 'flac'],
+    },
+    {
+      id: 'audio.saida',
+      titulo: 'Saída de áudio',
+      descricao: 'Dispositivo de saída, modo exclusivo, trava de volume e fallback.',
+      secao: 'Áudio',
+      palavras: ['dispositivo', 'exclusivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
     },
     {
       id: 'capas.qualidade',
@@ -65,6 +72,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import DangerAction from '../components/configuracoes/DangerAction.svelte';
+  import DeviceList from '../components/configuracoes/DeviceList.svelte';
   import SettingRow from '../components/configuracoes/SettingRow.svelte';
   import SettingSegmented from '../components/configuracoes/SettingSegmented.svelte';
   import SettingSelect from '../components/configuracoes/SettingSelect.svelte';
@@ -77,11 +85,11 @@
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import type { ClientInfo, CoverQualityId, PlaybackQuality } from '../lib/ipc/types';
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
+  import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
-  import {
-    idsVisiveis,
-    secaoTemItemVisivel,
-  } from '../lib/configuracoes/busca';
+  import { idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
+  import { saidaAudio } from '../lib/configuracoes/saida.svelte';
+  import { textoFallbackSaida } from '../lib/configuracoes/saida';
 
   let { params }: { params?: { secao?: string } } = $props();
 
@@ -103,11 +111,19 @@
     SECOES_CONFIGURACAO.filter((secao) => secaoTemItemVisivel(secao.itens, visiveis)),
   );
   const opcoesQualidade = $derived(opcoesDeQualidade(info?.qualities));
+  const notaVolume = $derived(
+    motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason),
+  );
+  const textoFallback = $derived(textoFallbackSaida(saidaAudio.fallback));
 
   onMount(() => {
+    const pararSaida = saidaAudio.assinar();
+    void saidaAudio.carregarDispositivos();
+    void saidaAudio.lerEstado();
     void preferenciasDeCapa.carregar();
     void carregarConta();
     void carregarInfo();
+    return pararSaida;
   });
 
   $effect(() => {
@@ -241,6 +257,7 @@
                   ? `Tocando agora em ${tocador.qualidadeRotulo}.`
                   : 'O formato entregue aparece quando a reprodução começa.'}
                 erro={tocador.erroQualidade}
+                controleLargo
               >
                 <SettingSegmented
                   rotulo="Nível de qualidade"
@@ -254,6 +271,39 @@
                 />
               </SettingRow>
             {/if}
+
+            {#if visivel('audio.saida')}
+              <SettingRow
+                id="audio.saida"
+                titulo="Saída de áudio"
+                descricao="Dispositivo, modo exclusivo e trava de volume vêm do estado do engine."
+                controleLargo
+              >
+                <div class="saida">
+                  <DeviceList
+                    rotulo="Dispositivo"
+                    dispositivos={saidaAudio.dispositivos}
+                    selecionado={saidaAudio.selecionado}
+                    carregando={saidaAudio.carregando}
+                    erro={saidaAudio.erro}
+                    fallback={textoFallback}
+                    aoSelecionar={(id) => void saidaAudio.selecionar(id)}
+                    aoRecarregar={() => void saidaAudio.carregarDispositivos()}
+                  />
+
+                  <SettingToggle
+                    rotulo="Modo exclusivo"
+                    descricao="Pede a saída exclusiva ao engine. O modo confirmado aparece quando o core responde."
+                    marcado={saidaAudio.exclusivo}
+                    aoAlternar={(ligado) => saidaAudio.definirExclusivo(ligado)}
+                  />
+
+                  {#if notaVolume}
+                    <p class="nota-saida" role="status">{notaVolume}</p>
+                  {/if}
+                </div>
+              </SettingRow>
+            {/if}
           </SettingsSection>
         {/if}
 
@@ -265,6 +315,7 @@
                 titulo="Qualidade das capas"
                 descricao="Resolução das imagens de álbum e playlist. A troca vale para os próximos álbuns abertos."
                 erro={preferenciasDeCapa.erro}
+                controleLargo
               >
                 <SettingSelect
                   rotulo="Qualidade da capa"
@@ -401,6 +452,19 @@
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: var(--tl-size-focus-offset);
     }
+  }
+
+  .saida {
+    display: block grid;
+    gap: var(--tl-space-lg);
+    inline-size: 100%;
+  }
+
+  .nota-saida {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-wrap: pretty;
   }
 
   .valor-versao {

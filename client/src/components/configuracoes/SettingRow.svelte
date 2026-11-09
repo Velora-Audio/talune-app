@@ -8,6 +8,7 @@
     nota?: string | null;
     erro?: string | null;
     disponivel?: boolean | null;
+    controleLargo?: boolean;
     children?: Snippet;
   }
 
@@ -18,6 +19,7 @@
     nota = null,
     erro = null,
     disponivel = true,
+    controleLargo = false,
     children,
   }: Propriedades = $props();
 
@@ -42,6 +44,7 @@
   aria-labelledby={tituloId}
   aria-describedby={descritoPor}
   aria-busy={semResultado}
+  data-largo={controleLargo ? '' : undefined}
 >
   <div class="texto">
     <h3 class="titulo" id={tituloId}>{titulo}</h3>
@@ -75,6 +78,11 @@
     align-items: center;
     gap: var(--tl-space-md);
     min-inline-size: 0;
+
+    &[data-largo] {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
 
     &:focus-within {
       border-radius: var(--tl-radius-md);
@@ -110,6 +118,11 @@
     gap: var(--tl-space-sm);
     justify-self: end;
     min-inline-size: 0;
+  }
+
+  .linha[data-largo] .controle {
+    justify-content: start;
+    justify-self: stretch;
   }
 
   .esqueleto {

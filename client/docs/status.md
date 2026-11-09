@@ -14,8 +14,13 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     `capas.armazenamento`, `sobre`), busca por id, título, descrição, seção e
     palavras, e deep link `#/settings/<secao>`.
   - Só entram controles do contrato: `auth.logout`, `quality.set`,
-    `cover.quality`, `cover.animated` e `client_info`. Reprodução, aparência,
-    janela, conteúdo, equalizador e armazenamento de capas ficam ocultos (R8).
+    `devices.list`, `device.select`, `exclusive.set`, `cover.quality`,
+    `cover.animated` e `client_info`. Reprodução, aparência, janela, conteúdo,
+    equalizador e armazenamento de capas ficam ocultos (R8).
+  - Áudio › Saída lista dispositivos com recarregar, seleciona por intenção,
+    liga o modo exclusivo e mostra a trava de volume (`volume_lock_reason`) e o
+    fallback (`output.fallback`). O shell passou a expor `mode`, `device_id` e
+    `fallback` no DTO da fila e assina a família `output`.
 - Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
   mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
   do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes

@@ -17,7 +17,7 @@ Ids estáveis seguem `secao.grupo.item`:
 | --- | --- | --- |
 | Conta | perfil, sair | `auth.status`, `auth.logout` |
 | Áudio › Qualidade | nível | `quality.set`, `hello.qualities` |
-| Áudio › Saída | dispositivo, exclusivo, trava de volume, fallback | `devices.list`, `device.select`, `exclusive.set`, `status` |
+| Áudio › Saída | dispositivo, exclusivo, trava de volume, fallback | `devices.list`, `device.select`, `exclusive.set`, `status` e evento `output.fallback` |
 | Capas | qualidade, animadas | `cover.quality`, `cover.animated` |
 | Capas › Armazenamento | orçamento, uso, limpar | oculto até a wire 1.19 |
 | Sobre | versão | `client_info` |

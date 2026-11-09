@@ -46,7 +46,7 @@
     </Botao>
   </div>
 
-  {#if carregando && dispositivos === null}
+  {#if dispositivos === null && !erro}
     <SettingsSkeleton linhas={2} rotulo="Carregando saídas de áudio" />
   {:else if erro}
     <div class="estado" role="alert">

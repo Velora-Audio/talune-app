@@ -22,6 +22,7 @@ describe('tela de configurações', () => {
 
     expect(body).toContain('id="conta"');
     expect(body).toContain('id="audio.qualidade"');
+    expect(body).toContain('id="audio.saida"');
     expect(body).toContain('id="capas"');
     expect(body).toContain('id="capas.qualidade"');
     expect(body).toContain('id="capas.animadas"');
@@ -45,6 +46,23 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('secaoTemItemVisivel(secao.itens, visiveis)');
     expect(fonte).toContain('Nenhuma configuração encontrada');
     expect(fonte).toContain('bind:valor={termo}');
+  });
+
+  it('mostra a saída de áudio com dispositivo e modo exclusivo', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('Saída de áudio');
+    expect(body).toContain('Dispositivo');
+    expect(body).toContain('Modo exclusivo');
+    expect(body).toContain('Recarregar');
+  });
+
+  it('a saída lê devices, device.select, exclusive.set e o status do core', () => {
+    expect(fonte).toContain('saidaAudio.carregarDispositivos()');
+    expect(fonte).toContain('saidaAudio.selecionar(id)');
+    expect(fonte).toContain('saidaAudio.definirExclusivo(ligado)');
+    expect(fonte).toContain('textoFallbackSaida(saidaAudio.fallback)');
+    expect(fonte).toContain('motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason)');
   });
 
   it('não mostra seção de reprodução, aparência ou efeitos sem contrato', () => {
