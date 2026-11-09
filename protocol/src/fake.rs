@@ -772,7 +772,7 @@ impl FakeDaemon {
         self.scrobble_logins += 1;
         let challenge = ScrobbleChallenge {
             login_id: format!("scrobble-{:04}", self.scrobble_logins),
-            verification_uri: "https://lastfm.example/authorize".into(),
+            verification_uri: "https://lastfm.example/api/auth/?api_key=fixture-public-key&cb=http%3A%2F%2F127.0.0.1%3A8789%2Fcallback".into(),
             expires_in: 300,
         };
         let response = ok(methods::SCROBBLE_LOGIN, id, to_value(&challenge));
