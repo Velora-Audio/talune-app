@@ -5,6 +5,7 @@
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
   import PlayerFlutuante from './components/player/PlayerFlutuante.svelte';
+  import PainelFila from './components/fila/PainelFila.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import {
     authStatus,
@@ -185,6 +186,7 @@
       <PlayerBar variante="compacta" />
     {/if}
   </section>
+  <PainelFila />
 </div>
 
 <style>
@@ -198,9 +200,11 @@
 
   .casca[data-janela='custom'] {
     grid-template-rows: auto minmax(0, 1fr) auto;
+    --topo-painel-fila: calc(var(--tl-size-top-bar) + var(--tl-space-sm));
   }
 
   .casca[data-so='macos'] {
+    --topo-painel-fila: var(--tl-space-xxl);
     --semaforos-fim: calc(
       var(--tl-space-lg) + var(--tl-space-sm) - var(--tl-space-xxs) + var(--tl-space-xxxl) +
         var(--tl-space-md)
