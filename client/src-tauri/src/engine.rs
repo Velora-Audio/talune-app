@@ -31,6 +31,14 @@ const CATALOG_HOME_LIMIT_MAX: u32 = 100;
 
 const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
+const EVENT_QUEUE_CHANGED: &str = "talune://queue-changed";
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueChanged {
+    pub length: usize,
+    pub index: usize,
+}
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -90,6 +98,16 @@ pub fn queue_event() -> &'static str {
     EVENT_QUEUE_STATUS
 }
 
+pub fn queue_changed_event() -> &'static str {
+    EVENT_QUEUE_CHANGED
+}
+
+pub fn queue_changed_of(params: &Value) -> Option<QueueChanged> {
+    let length = params.get("length")?.as_u64()? as usize;
+    let index = params.get("index")?.as_u64()? as usize;
+    Some(QueueChanged { length, index })
+}
+
 #[cfg(target_os = "macos")]
 static MAC_ENGINE: OnceLock<Arc<taluned_win::MacEngine>> = OnceLock::new();
 
@@ -118,6 +136,11 @@ static LAST_STATUS: std::sync::Mutex<Option<QueueStatus>> = std::sync::Mutex::ne
 #[cfg(windows)]
 fn forward_event(app: &AppHandle, method: &str, params: &Value) {
     crate::trace::pipe_event(method, params);
+    if method == talune_protocol::events::QUEUE_CHANGED {
+        if let Some(changed) = queue_changed_of(params) {
+            let _ = app.emit(queue_changed_event(), &changed);
+        }
+    }
     let mut guard = LAST_STATUS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(next) = merge_event(guard.as_ref(), method, params) {
         *guard = Some(next.clone());
@@ -431,6 +454,7 @@ pub fn track_ref(track_id: &str, body: &Value) -> TrackRef {
                 .collect(),
             image_id: texto_presente(detail.image_id),
             images: detail.images.map(catalog_home_images),
+            duration_ms: detail.duration_ms,
             qualities: detail
                 .qualities
                 .into_iter()
@@ -447,6 +471,7 @@ pub fn track_ref(track_id: &str, body: &Value) -> TrackRef {
             artists: Vec::new(),
             image_id: None,
             images: None,
+            duration_ms: None,
             qualities: Vec::new(),
         },
     }
@@ -464,13 +489,25 @@ pub fn queue_view_of(snapshot: &Value) -> QueueView {
         })
         .unwrap_or_default();
     let index = snapshot.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let source = snapshot.get("source");
     QueueView {
         track_ids,
         index,
         shuffled: snapshot.get("shuffled").and_then(Value::as_bool),
-        source_title: snapshot
-            .get("source")
+        source_title: source
             .and_then(|source| source.get("title"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        source_kind: source
+            .and_then(|source| source.get("kind"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        source_item_type: source
+            .and_then(|source| source.get("item_type"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        source_item_id: source
+            .and_then(|source| source.get("item_id"))
             .and_then(Value::as_str)
             .map(str::to_owned),
     }
@@ -2241,6 +2278,7 @@ mod tests {
                 "artists": [],
                 "imageId": "ab-cd",
                 "images": {"url": "https://images.example/{id}/{size}x{size}.jpg", "sizes": [80, 160]},
+                "durationMs": 180000,
                 "qualities": ["LOW", "HIGH", "LOSSLESS"]
             })
         );
@@ -2279,6 +2317,7 @@ mod tests {
                 "artists": [],
                 "imageId": null,
                 "images": null,
+                "durationMs": null,
                 "qualities": []
             })
         );
@@ -2343,14 +2382,25 @@ mod tests {
             "index": 1,
             "shuffled": true,
             "seed": 4,
-            "source": {"kind": "playlist", "title": "Fila"}
+            "source": {"kind": "playlist", "title": "Fila", "item_type": "playlist", "item_id": "77"}
         }));
         assert_eq!(view.track_ids, ["11", "12"]);
         assert_eq!(view.index, 1);
         assert_eq!(view.shuffled, Some(true));
         assert_eq!(view.source_title.as_deref(), Some("Fila"));
+        assert_eq!(view.source_kind.as_deref(), Some("playlist"));
+        assert_eq!(view.source_item_type.as_deref(), Some("playlist"));
+        assert_eq!(view.source_item_id.as_deref(), Some("77"));
         let encoded = serde_json::to_value(&view).expect("json");
         assert!(encoded.get("seed").is_none());
+    }
+
+    #[test]
+    fn queue_changed_maps_length_and_index() {
+        let changed = queue_changed_of(&json!({"length": 12, "index": 3})).expect("evento");
+        assert_eq!(changed.length, 12);
+        assert_eq!(changed.index, 3);
+        assert!(queue_changed_of(&json!({"index": 3})).is_none());
     }
 
     #[test]

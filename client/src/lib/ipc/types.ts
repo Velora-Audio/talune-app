@@ -188,6 +188,7 @@ export interface TrackRef {
   artists?: { id: string; name: string }[];
   imageId: string | null;
   images: CatalogImageTemplate | null;
+  durationMs?: number | null;
   qualities?: string[];
 }
 
@@ -198,6 +199,14 @@ export interface QueueView {
   index: number;
   shuffled: boolean | null;
   sourceTitle: string | null;
+  sourceKind: string | null;
+  sourceItemType: string | null;
+  sourceItemId: string | null;
+}
+
+export interface QueueChanged {
+  length: number;
+  index: number;
 }
 
 export type CoverQualityId = 'economy' | 'standard' | 'high' | 'maximum';
@@ -223,5 +232,6 @@ export interface EngineError {
 }
 
 export const QUEUE_STATUS_EVENT = 'talune://queue-status';
+export const QUEUE_CHANGED_EVENT = 'talune://queue-changed';
 export const LINK_EVENT = 'talune://link';
 export const READY_EVENT = 'talune://pronto';

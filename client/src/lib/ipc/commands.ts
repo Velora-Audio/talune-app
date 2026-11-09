@@ -17,11 +17,12 @@ import type {
   DeviceSummary,
   LibraryResults,
   PlaybackQuality,
+  QueueChanged,
   QueueStatus,
   QueueView,
   TrackRef,
 } from './types';
-import { LINK_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
+import { LINK_EVENT, QUEUE_CHANGED_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
 import {
   COMANDO_RASTRO,
   rastroAtivo,
@@ -157,6 +158,10 @@ export function queueNext(): Promise<QueueStatus> {
 
 export function onQueueStatus(handler: (status: QueueStatus) => void): Promise<UnlistenFn> {
   return listen<QueueStatus>(QUEUE_STATUS_EVENT, (event) => handler(event.payload));
+}
+
+export function onQueueChanged(handler: (changed: QueueChanged) => void): Promise<UnlistenFn> {
+  return listen<QueueChanged>(QUEUE_CHANGED_EVENT, (event) => handler(event.payload));
 }
 
 export function onLink(handler: (rota: string) => void): Promise<UnlistenFn> {
