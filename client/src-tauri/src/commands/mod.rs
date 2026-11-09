@@ -838,14 +838,22 @@ pub async fn auth_logout() -> Result<AuthStatus, EngineError> {
 #[tauri::command]
 pub async fn catalog_search(
     query: String,
+    scope: Option<String>,
     types: Option<Vec<String>>,
 ) -> Result<CatalogResults, EngineError> {
     if engine::fake_enabled() {
-        return Ok(engine::fake_catalog_search(&query, types.as_deref()));
+        return Ok(engine::fake_catalog_search(
+            &query,
+            scope.as_deref(),
+            types.as_deref(),
+        ));
     }
     let mut params = json!({"query": query, "limit": 20});
-    if let Some(types) = types.filter(|list| !list.is_empty()) {
-        if let Some(obj) = params.as_object_mut() {
+    if let Some(obj) = params.as_object_mut() {
+        if let Some(scope) = scope.as_deref().filter(|value| !value.is_empty()) {
+            obj.insert(String::from("scope"), json!(scope));
+        }
+        if let Some(types) = types.filter(|list| !list.is_empty()) {
             obj.insert(String::from("types"), json!(types));
         }
     }

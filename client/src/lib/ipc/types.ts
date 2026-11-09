@@ -68,6 +68,8 @@ export interface CatalogResults {
   totalPlaylists?: number;
 }
 
+export type SearchScope = 'catalog' | 'library';
+
 export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track';
 
 export interface CatalogImageTemplate {

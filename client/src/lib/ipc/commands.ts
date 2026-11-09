@@ -20,6 +20,7 @@ import type {
   QueueStatus,
   QueueSource,
   QueueView,
+  SearchScope,
   TrackRef,
 } from './types';
 import { LINK_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
@@ -87,8 +88,8 @@ export function authLogout(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_logout');
 }
 
-export function catalogSearch(query: string, types?: string[]): Promise<CatalogResults> {
-  return invoke<CatalogResults>('catalog_search', { query, types: types ?? null });
+export function catalogSearch(query: string, scope?: SearchScope): Promise<CatalogResults> {
+  return invoke<CatalogResults>('catalog_search', { query, scope: scope ?? null });
 }
 
 export function libraryList(): Promise<LibraryResults> {
