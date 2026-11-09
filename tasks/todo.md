@@ -186,6 +186,11 @@ Decisões registradas do dono:
 - R8 vale para campo de contrato simulado. Preferência local de aparência
   (transparência/Mica, modo do tocador) é do cliente e fica visível; a
   reorganização de Configurações removeu as duas por engano (`fix/settings-aparencia`).
+- Wire 1.19 aprovada como pacote único (2026-11-09): cache de capas +
+  propostas das 6 specs do core. Capas só em qualidade máxima (estática e
+  animada): `cover.quality` depreciada na 1.19 (get devolve `maximum`, set
+  aceita os valores antigos e devolve `maximum`), remoção na 2.0; a UI só
+  mostra ligar/desligar capas animadas.
 
 ## Fase 9 — Profile do usuário (spec tasks/spec-auth-profile.md aprovada; fluxo auth intocado, só adição MINOR 1.14)
 
