@@ -166,6 +166,31 @@ describe('home logada', () => {
     expect(corpo()).not.toContain('Entrar com TIDAL');
   });
 
+  it('usa o primeiro item do feed no herói e toca ao continuar', () => {
+    estadoHome.pagina = pagina({
+      audience: 'user',
+      sections: [
+        travada({
+          items: [item({ type: 'track', id: 'trk-1', title: 'Maré de Vidro', subtitle: 'Íris Cobalto' })],
+        }),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('Continuar ouvindo');
+    expect(body).toContain('Maré de Vidro');
+    expect(fonte).toContain('secaoDoDestaque');
+    expect(fonte).toContain('tocarCartao(itemDoTrilho(destaque), secaoDoDestaque?.title');
+    expect(fonte).toContain('aoVerDetalhe={() => abrirItem(destaque.id');
+  });
+
+  it('não desenha o herói quando o feed não traz item', () => {
+    estadoHome.pagina = pagina({ audience: 'user', sections: [travada()] });
+
+    expect(corpo()).not.toContain('Continuar ouvindo');
+  });
+
   it('descarta seção travada vazia e não inventa herói com página de visitante', () => {
     estadoHome.pagina = pagina({ audience: 'guest', sections: [secao(), travada()] });
 

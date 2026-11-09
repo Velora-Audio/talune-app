@@ -200,6 +200,10 @@
     logada && pagina?.audience === 'user' ? (trilhos[0]?.items[0] ?? null) : null,
   );
 
+  const secaoDoDestaque = $derived(
+    destaque ? (trilhos.find((secao) => secao.items[0]?.id === destaque.id) ?? null) : null,
+  );
+
   const tocador = getTocador();
 
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
@@ -358,7 +362,7 @@
             subtitulo={destaque.subtitle}
             imagemId={destaque.imageId}
             images={imagens}
-            aoContinuar={() => abrirItem(destaque.id, destaque.type, destaque.albumId ?? null)}
+            aoContinuar={() => void tocarCartao(itemDoTrilho(destaque), secaoDoDestaque?.title ?? '')}
             aoVerDetalhe={() => abrirItem(destaque.id, destaque.type, destaque.albumId ?? null)}
           />
         {/if}
