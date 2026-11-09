@@ -270,8 +270,11 @@ pub fn run() {
         #[cfg(target_os = "macos")]
         {
             if !engine::fake_enabled() {
-                if let Err(error) = engine::install_mac_engine() {
-                    eprintln!("talune-client: {}: {}", error.code, error.message);
+                match engine::install_mac_engine() {
+                    Ok(()) => engine::spawn_mac_bridge(app.handle().clone()),
+                    Err(error) => {
+                        eprintln!("talune-client: {}: {}", error.code, error.message)
+                    }
                 }
             }
         }

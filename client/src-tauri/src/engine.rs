@@ -1,16 +1,23 @@
-use std::time::Duration;
+use serde::Serialize;
+use serde_json::{json, Value};
+use talune_protocol::{payloads, playback_states};
 
 #[cfg(target_os = "macos")]
 use std::sync::{Arc, OnceLock};
 
-use serde::Serialize;
-use serde_json::{json, Value};
-use talune_protocol::{payloads, playback_states, ProtocolVersion};
+#[cfg(target_os = "macos")]
+use tokio::sync::broadcast::error::RecvError;
+
+#[cfg(windows)]
+use std::time::Duration;
+
+#[cfg(windows)]
+use talune_protocol::ProtocolVersion;
 
 #[cfg(windows)]
 use std::sync::OnceLock as StdOnceLock;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use tauri::{AppHandle, Emitter};
 
 #[cfg(windows)]
@@ -23,8 +30,11 @@ use super::commands::{
     LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
 };
 
+#[cfg(windows)]
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
+#[cfg(windows)]
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+#[cfg(windows)]
 const SPAWN_RETRY_DELAY: Duration = Duration::from_millis(800);
 const CATALOG_HOME_LIMIT_MIN: u32 = 1;
 const CATALOG_HOME_LIMIT_MAX: u32 = 100;
@@ -32,6 +42,7 @@ const CATALOG_HOME_LIMIT_MAX: u32 = 100;
 const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
 const EVENT_QUEUE_CHANGED: &str = "talune://queue-changed";
+const EVENT_LIBRARY_RECENTS_CHANGED: &str = "talune://library-recents-changed";
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +72,7 @@ impl EngineError {
         Self::new("engine_unavailable", message, true)
     }
 
+    #[cfg(windows)]
     fn timeout() -> Self {
         Self::new(
             "engine_timeout",
@@ -73,6 +85,7 @@ impl EngineError {
         Self::new("engine_protocol", message, false)
     }
 
+    #[cfg(windows)]
     fn from_wire(error: &Value) -> Self {
         let code = error
             .get("code")
@@ -108,6 +121,19 @@ pub fn queue_changed_of(params: &Value) -> Option<QueueChanged> {
     Some(QueueChanged { length, index })
 }
 
+pub fn library_event(method: &str, params: &Value) -> Option<(&'static str, Value)> {
+    if method == talune_protocol::events::LIBRARY_RECENTS_CHANGED {
+        Some((EVENT_LIBRARY_RECENTS_CHANGED, params.clone()))
+    } else {
+        None
+    }
+}
+
+pub fn observes_play(method: &str) -> bool {
+    method == talune_protocol::events::TRACK_STARTED
+        || method == talune_protocol::events::TRACK_ENDED
+}
+
 #[cfg(target_os = "macos")]
 static MAC_ENGINE: OnceLock<Arc<taluned_win::MacEngine>> = OnceLock::new();
 
@@ -122,6 +148,57 @@ pub fn install_mac_engine() -> Result<(), EngineError> {
         .map_err(|_| EngineError::unavailable("engine macOS já instalado"))
 }
 
+#[cfg(target_os = "macos")]
+pub fn spawn_mac_bridge(app: AppHandle) {
+    let Some(engine) = MAC_ENGINE.get().map(Arc::clone) else {
+        return;
+    };
+    let player = engine.player().clone();
+    let dispatcher = engine.dispatcher().clone();
+    let mut player_events = player.subscribe();
+    let mut library_events = dispatcher.subscribe_events();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::select! {
+                received = player_events.recv() => match received {
+                    Ok(event) => {
+                        if observes_play(event.method()) {
+                            let dispatcher = dispatcher.clone();
+                            let observed = event.clone();
+                            let _ = tauri::async_runtime::spawn_blocking(move || {
+                                dispatcher.observe_player_event(&observed);
+                            })
+                            .await;
+                        }
+                        if let Ok(wire) = event.to_event() {
+                            forward_event(&app, &wire.method, &wire.params);
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => refresh_status(&app).await,
+                    Err(RecvError::Closed) => break,
+                },
+                received = library_events.recv() => match received {
+                    Ok(event) => forward_event(&app, &event.method, &event.params),
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => break,
+                },
+            }
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+async fn refresh_status(app: &AppHandle) {
+    let Ok(value) = request("status", json!({})).await else {
+        return;
+    };
+    let Ok(status) = queue_status_of(&value) else {
+        return;
+    };
+    remember_status(&status);
+    let _ = app.emit(queue_event(), &status);
+}
+
 #[cfg(windows)]
 static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock::new();
 
@@ -130,12 +207,15 @@ fn pipe_subscription() -> Subscription {
     Subscription::only(["playback", "track", "position", "queue", "output"])
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 static LAST_STATUS: std::sync::Mutex<Option<QueueStatus>> = std::sync::Mutex::new(None);
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn forward_event(app: &AppHandle, method: &str, params: &Value) {
     crate::trace::pipe_event(method, params);
+    if let Some((event, payload)) = library_event(method, params) {
+        let _ = app.emit(event, &payload);
+    }
     if method == talune_protocol::events::QUEUE_CHANGED {
         if let Some(changed) = queue_changed_of(params) {
             let _ = app.emit(queue_changed_event(), &changed);
@@ -149,12 +229,12 @@ fn forward_event(app: &AppHandle, method: &str, params: &Value) {
 }
 
 pub fn remember_status(status: &QueueStatus) {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let mut guard = LAST_STATUS.lock().unwrap_or_else(|e| e.into_inner());
         *guard = Some(status.clone());
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = status;
     }
@@ -262,7 +342,17 @@ pub fn assign_windows_job() {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn shutdown_engine() {
+    if fake_enabled() {
+        return;
+    }
+    if let Some(engine) = MAC_ENGINE.get() {
+        engine.player().stop();
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn shutdown_engine() {}
 
 pub async fn request(method: &str, params: Value) -> Result<Value, EngineError> {
@@ -2930,6 +3020,7 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     fn wire_errors_keep_code_message_and_retryable() {
         let error = EngineError::from_wire(&json!({
@@ -3271,6 +3362,29 @@ mod tests {
         assert_eq!(fallback.requested_mode, "exclusive");
         assert_eq!(fallback.mode, "shared");
         assert_eq!(fallback.code, "device_busy");
+    }
+
+    #[test]
+    fn library_recents_maps_to_the_tauri_event_with_the_wire_payload() {
+        let (event, payload) =
+            library_event(talune_protocol::events::LIBRARY_RECENTS_CHANGED, &json!({}))
+                .expect("recents");
+
+        assert_eq!(event, "talune://library-recents-changed");
+        assert_eq!(payload, json!({}));
+        assert!(library_event(talune_protocol::events::TRACK_STARTED, &json!({})).is_none());
+        assert!(library_event(talune_protocol::events::QUEUE_CHANGED, &json!({})).is_none());
+    }
+
+    #[test]
+    fn only_play_events_are_observed_for_recents() {
+        assert!(observes_play(talune_protocol::events::TRACK_STARTED));
+        assert!(observes_play(talune_protocol::events::TRACK_ENDED));
+        assert!(!observes_play(talune_protocol::events::POSITION));
+        assert!(!observes_play(talune_protocol::events::PLAYBACK_STATE));
+        assert!(!observes_play(
+            talune_protocol::events::LIBRARY_RECENTS_CHANGED
+        ));
     }
 
     #[test]

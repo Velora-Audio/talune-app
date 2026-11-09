@@ -7,6 +7,8 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Ponte de eventos no macOS: tarefa no `setup` assina `Player::subscribe` e `Dispatcher::subscribe_events` e reemite `talune://queue-status`/`talune://queue-changed` pelo mesmo mapeamento do Windows, com `Lagged` refazendo o `status`; `library.recentsChanged` vira `talune://library-recents-changed`. Evento sem comando novo.
+- `observe_player_event` passou a rodar em produção no mac e no root do Windows, gravando Recentes ao fim de faixa em `spawn_blocking`.
 - Origem da fila na barra do player: `QueueStatus`/`QueueView` carregam o `QueueSource` tipado (`kind`, `title`, `item_type`, `item_id`) e exibem `♪ Músicas`, `♪ Busca`, `◉ <título>` ou `♪ <título>` abaixo do artista, com link para a página quando o item é tipado; `queue_play`, `queue_play_list`, `queue_play_shuffled` e `queue_set` recebem `source`, e Home, Detalhe, Busca e Biblioteca enviam a origem da intenção. Sem `source`, a linha não aparece.
 - Discografia do artista em página própria: "Ver tudo" de `top_tracks`, `albums`, `singles` e `compilations` navega para `#/artist/<id>/<secao>`, com total do core, `catalog_more` paginado por `next_cursor`, botão "Carregar mais" com `IntersectionObserver`, estados de esqueleto, erro com retry e vazio; "Lançamento recente" destaca o item de `albums` ou `singles` com `release_date` nos últimos 90 dias.
 - Comando `catalog_more` no shell e na capability, 1:1 com `catalog.more`, e campo `total` em `CatalogDetailSection`.
@@ -297,6 +299,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- macOS: `Cmd+Q` chama `player.stop()` no `RunEvent::Exit`, liberando o device de áudio em vez de manter o hog. `remember_status` deixou de ser no-op no mac.
 - Configurações: a seção Aparência volta com os dois controles reais removidos pela reorganização. "Efeitos de transparência" alterna `efeitos.ligado`/`efeitos.definir` e aplica ou remove `data-material` por `plataforma.aplicarMaterial`, chegando ao `data-efeito` do `PlayerBar`; sem material confirmado, a linha mostra nota e o interruptor segue ativo. "Modo do tocador" volta ao segmentado com `VARIANTES_TOCADOR` (`Pill flutuante` / `Barra no rodapé`) ligado a `modoTocador`. Ambos são preferência local de aparência (ADR 0005), entram na busca e no deep link `#/settings/aparencia`.
 - Home: o trilho de faixas mantém o `album_id` do contrato no DTO do shell (`CatalogHomeItem`), no tipo do IPC e no mapeamento do cartão. Abrir um item de "Spotlighted Uploads" leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes o id da faixa ia sem álbum e o detalhe caía no fallback álbum→artista→playlist, mostrando "Não foi possível carregar a página".
 - Shell guarda o último status do pipe (`remember_status`) em toda leitura de `status`; eventos de posição e estado deixam de mesclar sobre status vazio ou velho, o que fazia a barra mostrar o id, depois "Nada tocando", e o volume voltar sozinho.

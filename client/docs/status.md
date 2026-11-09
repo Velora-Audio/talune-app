@@ -19,6 +19,25 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   `talune://queue-status` com faixa nova atualiza faixa, capa, título, artista,
   duração, posição e selo; campo ausente preserva o valor conhecido, inclusive
   a trava de volume, e a capa remonta por URL para não herdar a imagem anterior.
+- Ponte de eventos no macOS (2026-11-09). Spec em
+  [specs/2026-11-09-ponte-eventos-macos.md](specs/2026-11-09-ponte-eventos-macos.md).
+  - O `setup` do shell sobe uma tarefa que assina `Player::subscribe` e
+    `Dispatcher::subscribe_events` e emite os mesmos eventos Tauri do caminho
+    Windows (`talune://queue-status`, `talune://queue-changed`), reutilizando
+    `merge_event`/`apply_event`/`forward_event`/`LAST_STATUS`; `Lagged` refaz o
+    `status`, `Closed` encerra o laço.
+  - `observe_player_event` passou a ter chamador em produção: no mac dentro da
+    tarefa da ponte e no root do Windows (`engine/src/root.rs`), sempre em
+    `spawn_blocking` por causa do SQLite síncrono. `library.recentsChanged`
+    vira `talune://library-recents-changed` com payload `{}`.
+  - `shutdown_engine` no mac chama `player.stop()` no `RunEvent::Exit`, então
+    `Cmd+Q` solta o device em vez de deixar o hog.
+  - O trace do shell no mac passa a cair em
+    `~/Library/Application Support/Talune/trace`, como o banco do engine, em
+    vez de `$TMPDIR`.
+  - Pendências: throttle de `position`, UI que assine o evento de Recentes e a
+    família `library` no sidecar do Windows (Fatia 0 do wire 1.19).
+
 - Revisão da wire 1.19 (2026-11-09, fix): código morto de qualidade de capa
   saiu do shell, da permissão e do IPC (`cover_quality_get`/`cover_quality_set`,
   `CoverQuality`, `CoverQualityId`); `SettingSelect` saiu por não ter

@@ -122,11 +122,32 @@ fn open_sink() -> Option<Mutex<File>> {
 }
 
 fn trace_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
+    #[cfg(target_os = "macos")]
+    {
+        macos_trace_dir(std::env::var_os("HOME"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("Talune")
+            .join("trace")
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn macos_trace_dir(home: Option<std::ffi::OsString>) -> PathBuf {
+    let base = home
+        .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("Talune")
-        .join("trace")
+        .filter(|path| path.is_absolute());
+    match base {
+        Some(home) => home.join("Library").join("Application Support"),
+        None => std::env::temp_dir(),
+    }
+    .join("Talune")
+    .join("trace")
 }
 
 fn epoch_millis() -> u64 {
@@ -250,5 +271,16 @@ mod tests {
         let line = entry("ui", 7, fields);
         assert_eq!(line["kind"], json!("ui"));
         assert_eq!(line["ts_ms"], json!(7));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_trace_lives_in_application_support() {
+        let home = std::ffi::OsString::from("/Users/talune");
+        assert_eq!(
+            super::macos_trace_dir(Some(home)),
+            std::path::PathBuf::from("/Users/talune/Library/Application Support/Talune/trace")
+        );
+        assert!(super::macos_trace_dir(None).starts_with(std::env::temp_dir()));
     }
 }
