@@ -1,6 +1,6 @@
 # Configurações: hierarquia, busca e componentes
 
-Data: 2026-11-09. Status: implementado na branch `feat/configuracoes-ia`,
+Data: 2026-11-09. Status: implementado na branch `fix/settings-aparencia`,
 base `release/v1`.
 
 ## Problema
@@ -20,12 +20,18 @@ Ids estáveis seguem `secao.grupo.item`:
 | Áudio › Saída | dispositivo, exclusivo, trava de volume, fallback | `devices.list`, `device.select`, `exclusive.set`, `status` e evento `output.fallback` |
 | Capas | qualidade, animadas | `cover.quality`, `cover.animated` |
 | Capas › Armazenamento | orçamento, uso, limpar | oculto até a wire 1.19 |
+| Aparência | transparência, modo do tocador | preferência local do cliente (`efeitos`, `modoTocador`) |
 | Sobre | versão | `client_info` |
 
-Reprodução, equalizador, conteúdo, aparência, janela, downloads, atualizações
-e rede não têm campo no contrato atual. Ficam ocultos, sem valor inventado
-(R8). Preferências de interface em `localStorage` não viram configuração
-persistida sem passar pelo core.
+Reprodução, equalizador, conteúdo, janela, downloads, atualizações e rede não
+têm campo no contrato atual. Ficam ocultos, sem valor inventado (R8).
+
+Aparência é exceção e não fica oculta: o ADR 0005 manda para o cliente o que é
+só aparência, foco, gesto, layout ou animação. Transparência
+(`talune.efeitos-transparencia`) e modo do tocador (`talune.modo-tocador`) são
+preferências locais já consumidas pelo shell e pela barra, persistidas em
+`localStorage`. Não simulam campo de contrato, não passam pelo core e não
+viram configuração de domínio sem método no wire.
 
 ## Busca
 
@@ -37,9 +43,10 @@ exibe o que o core devolve (R1, R4).
 
 ## Deep link
 
-`#/settings/<secao>` aceita o id da seção (`conta`, `audio`, `capas`, `sobre`)
-ou o id de um item (`audio.qualidade`, `capas.animadas`, `sobre.versao`). A
-tela rola até a âncora e marca o item da navegação lateral.
+`#/settings/<secao>` aceita o id da seção (`conta`, `audio`, `capas`,
+`aparencia`, `sobre`) ou o id de um item (`audio.qualidade`,
+`aparencia.transparencia`, `aparencia.tocador`, `capas.animadas`,
+`sobre.versao`). A tela rola até a âncora e marca o item da navegação lateral.
 
 ## Componentes
 

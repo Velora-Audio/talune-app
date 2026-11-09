@@ -23,18 +23,35 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     `SettingSlider`, `DeviceList`, `DangerAction`, `SettingsSearch` e os estados
     vazio e esqueleto, com `role`/`aria`, teclado itinerante e foco visível.
   - A tela usa ids estáveis (`conta`, `audio.qualidade`, `audio.saida`,
-    `capas`, `capas.qualidade`, `capas.animadas`, `sobre`, `sobre.versao`),
+    `capas`, `capas.qualidade`, `capas.animadas`, `aparencia`,
+    `aparencia.transparencia`, `aparencia.tocador`, `sobre`, `sobre.versao`),
     busca por id, título, descrição, seção e palavras, e deep link
     `#/settings/<secao>`. `capas.armazenamento` não entra no DOM enquanto a wire
     1.19 não for aprovada.
   - Só entram controles do contrato: `auth.logout`, `quality.set`,
     `devices.list`, `device.select`, `exclusive.set`, `cover.quality`,
-    `cover.animated` e `client_info`. Reprodução, aparência, janela, conteúdo,
-    equalizador e armazenamento de capas ficam ocultos (R8).
+    `cover.animated` e `client_info`. Reprodução, janela, conteúdo, equalizador e
+    armazenamento de capas ficam ocultos (R8).
+  - Aparência entra como preferência local do cliente pelo ADR 0005:
+    interruptor de transparência ligado a `efeitos` (aplica ou remove
+    `data-material` pela plataforma) e segmentado do modo do tocador ligado a
+    `modoTocador` (`Pill flutuante` / `Barra no rodapé`). A escolha fica em
+    `localStorage`; sem material confirmado, a linha mostra nota e o interruptor
+    segue ativo.
   - Áudio › Saída lista dispositivos com recarregar, seleciona por intenção,
     liga o modo exclusivo e mostra a trava de volume (`volume_lock_reason`) e o
     fallback (`output.fallback`). O shell passou a expor `mode`, `device_id` e
     `fallback` no DTO da fila e assina a família `output`.
+- Regressão da reorganização de Configurações (2026-11-09, fix): a seção
+  Aparência volta com os dois controles reais que a branch
+  `feat/configuracoes-ia` classificou como sem contrato. Transparência
+  (`efeitos.ligado`/`efeitos.definir`, chave `talune.efeitos-transparencia`)
+  atualiza `data-material` por `plataforma.aplicarMaterial` e chega ao
+  `data-efeito` do `PlayerBar`; modo do tocador (`modoTocador`,
+  `VARIANTES_TOCADOR`, chave `talune.modo-tocador`) volta ao segmentado com
+  `Pill flutuante` e `Barra no rodapé`. Ambos são preferência local de
+  aparência, pelo ADR 0005, e entram na busca e no deep link
+  `#/settings/aparencia`.
 - Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
   mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
   do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes
