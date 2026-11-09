@@ -617,12 +617,18 @@ fn search_detail_item(item_type: &str, entry: &Value) -> CatalogDetailItem {
     }
 }
 
-pub fn fake_catalog_search(query: &str, types: Option<&[String]>) -> CatalogResults {
+pub fn fake_catalog_search(
+    query: &str,
+    scope: Option<&str>,
+    types: Option<&[String]>,
+) -> CatalogResults {
     let needle = query.trim().to_lowercase();
+    let biblioteca = scope == Some("library");
     let wants = |kind: &str| {
-        types
-            .filter(|list| !list.is_empty())
-            .is_none_or(|list| list.iter().any(|t| t == kind))
+        (!biblioteca || kind == "tracks")
+            && types
+                .filter(|list| !list.is_empty())
+                .is_none_or(|list| list.iter().any(|t| t == kind))
     };
     let all_tracks = vec![
         TrackSummary {
@@ -798,11 +804,33 @@ pub fn fake_catalog_search(query: &str, types: Option<&[String]>) -> CatalogResu
     } else {
         Vec::new()
     };
-    let top = artists
-        .first()
-        .cloned()
-        .or_else(|| albums.first().cloned())
-        .or_else(|| playlists.first().cloned());
+    let top = if biblioteca {
+        tracks.first().map(|track| CatalogDetailItem {
+            video_cover_id: None,
+            item_type: String::from("track"),
+            id: track.track_id.clone(),
+            title: track.title.clone(),
+            subtitle: Some(track.artist_name.clone()),
+            image_id: track.image_id.clone(),
+            quality: track.quality.clone(),
+            quality_tier: track.quality_tier.clone(),
+            duration_ms: Some(track.duration_ms),
+            track_number: None,
+            volume_number: None,
+            release_date: None,
+            item_count: None,
+            explicit: track.explicit,
+            available: Some(true),
+            artist_id: track.artist_id.clone(),
+            album_id: track.album_id.clone(),
+        })
+    } else {
+        artists
+            .first()
+            .cloned()
+            .or_else(|| albums.first().cloned())
+            .or_else(|| playlists.first().cloned())
+    };
     CatalogResults {
         total_tracks: tracks.len() as u64,
         total_albums: albums.len() as u64,

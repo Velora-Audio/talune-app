@@ -4,6 +4,10 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Escopo da busca (2026-11-09): controle segmentado "Tudo" / "Minha biblioteca"
+  (`radiogroup`, roving tabindex e setas) envia `scope` 1:1 ao `search` do core;
+  `catalog_search` repassa o campo e o fake devolve só faixas no escopo
+  `library`. Convite, vazio e erro têm texto próprio por escopo.
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).

@@ -41,11 +41,14 @@ vi.mock('../lib/ipc/commands', () => ({
 
 import { catalogSearch } from '../lib/ipc/commands';
 import Search, {
+  ESCOPOS_BUSCA,
   FILTROS_BUSCA,
   buscarCatalogo,
   descreverErroBusca,
   estadoBusca,
+  estadoEscopoBusca,
   estadoFiltroBusca,
+  rotuloDoEscopo,
   tiposDoFiltro,
 } from './Search.svelte';
 import type { CatalogDetailItem, CatalogResults, TrackSummary } from '../lib/ipc/types';
@@ -125,6 +128,7 @@ function limpar(): void {
   estadoBusca.carregando = false;
   estadoBusca.erro = null;
   estadoBusca.resultados = null;
+  estadoEscopoBusca.atual = 'catalog';
   estadoFiltroBusca.atual = 'tudo';
   vi.mocked(catalogSearch).mockReset();
 }
@@ -139,6 +143,29 @@ describe('busca vazia, carregando e erro', () => {
     expect(body).toContain('Busque no catálogo');
     expect(body).toContain('Digite o nome de um artista, álbum, playlist ou faixa no campo de busca.');
     expect(body).toContain('Filtros');
+  });
+
+  it('convida a buscar na biblioteca quando o escopo é a biblioteca', () => {
+    estadoEscopoBusca.atual = 'library';
+
+    const body = corpo();
+
+    expect(body).toContain('Busque na sua biblioteca');
+    expect(body).toContain('que esteja na sua biblioteca');
+  });
+
+  it('mostra o controle de escopo como radiogroup com a opção ativa', () => {
+    const body = corpo();
+
+    expect(ESCOPOS_BUSCA.map((opcao) => opcao.rotulo)).toEqual(['Tudo', 'Minha biblioteca']);
+    expect(body).toContain('role="radiogroup"');
+    expect(body).toContain('aria-label="Escopo da busca"');
+    expect(body).toContain('role="radio"');
+    expect(body).toContain('aria-checked="true"');
+    expect(body).toContain('aria-checked="false"');
+    expect(body.match(/tabindex="0"/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(rotuloDoEscopo('library')).toBe('Minha biblioteca');
+    expect(rotuloDoEscopo('catalog')).toBe('Tudo');
   });
 
   it('anuncia o carregamento em região viva', () => {
@@ -164,6 +191,17 @@ describe('busca vazia, carregando e erro', () => {
     expect(body).toContain('Tentar de novo');
   });
 
+  it('mostra erro próprio quando a biblioteca não responde', () => {
+    roteador.querystring = 'q=rock';
+    estadoEscopoBusca.atual = 'library';
+    estadoBusca.erro = 'biblioteca ausente';
+
+    const body = corpo();
+
+    expect(body).toContain('Não foi possível buscar na sua biblioteca');
+    expect(body).toContain('biblioteca ausente');
+  });
+
   it('mostra vazio próprio quando nada volta do catálogo', () => {
     roteador.querystring = 'q=zzz';
     estadoBusca.resultados = resultados();
@@ -171,7 +209,17 @@ describe('busca vazia, carregando e erro', () => {
     const body = corpo();
 
     expect(body).toContain('Nenhum resultado encontrado');
-    expect(body).toContain('Nada encontrado para "zzz".');
+    expect(body).toContain('Nada encontrado para “zzz”.');
+  });
+
+  it('mostra vazio próprio da biblioteca', () => {
+    roteador.querystring = 'q=zzz';
+    estadoEscopoBusca.atual = 'library';
+    estadoBusca.resultados = resultados();
+
+    const body = corpo();
+
+    expect(body).toContain('Nada na sua biblioteca para “zzz”.');
   });
 });
 
@@ -313,11 +361,12 @@ describe('comando de busca', () => {
   });
 
   it('pede só faixas ao endpoint quando o filtro é faixas', async () => {
+    estadoFiltroBusca.atual = 'tracks';
     vi.mocked(catalogSearch).mockResolvedValueOnce(resultados());
 
-    await buscarCatalogo('rock', 'tracks');
+    await buscarCatalogo('rock', 'catalog', 'tracks');
 
-    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', ['tracks']);
+    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'catalog', ['tracks']);
     expect(estadoBusca.carregando).toBe(false);
     expect(estadoBusca.erro).toBeNull();
   });
@@ -325,15 +374,23 @@ describe('comando de busca', () => {
   it('pede tudo sem tipos quando o filtro é tudo', async () => {
     vi.mocked(catalogSearch).mockResolvedValueOnce(resultados());
 
-    await buscarCatalogo('rock', 'tudo');
+    await buscarCatalogo('rock', 'catalog', 'tudo');
 
-    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', undefined);
+    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'catalog', undefined);
+  });
+
+  it('envia o escopo da biblioteca como intenção 1:1 ao core', async () => {
+    vi.mocked(catalogSearch).mockResolvedValueOnce(resultados());
+
+    await buscarCatalogo('rock', 'library', 'tudo');
+
+    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'library', undefined);
   });
 
   it('limpa o estado sem chamar o endpoint quando o termo esvazia', async () => {
     estadoBusca.resultados = resultados({ tracks: [faixa()] });
 
-    await buscarCatalogo('   ', 'tudo');
+    await buscarCatalogo('   ', 'catalog', 'tudo');
 
     expect(vi.mocked(catalogSearch)).not.toHaveBeenCalled();
     expect(estadoBusca.resultados).toBeNull();
@@ -353,8 +410,8 @@ describe('comando de busca', () => {
       Promise.resolve(resultados({ tracks: [faixa({ trackId: 'trk-b', title: 'Faixa B' })] })),
     );
 
-    const primeira = buscarCatalogo('ro', 'tudo');
-    const segunda = buscarCatalogo('rock', 'tudo');
+    const primeira = buscarCatalogo('ro', 'catalog', 'tudo');
+    const segunda = buscarCatalogo('rock', 'catalog', 'tudo');
     await segunda;
     liberarPrimeira(resultados({ tracks: [faixa({ trackId: 'trk-a', title: 'Faixa A' })] }));
     await primeira;
@@ -365,7 +422,7 @@ describe('comando de busca', () => {
   it('guarda o erro quando o endpoint falha', async () => {
     vi.mocked(catalogSearch).mockRejectedValueOnce(new Error('engine caiu'));
 
-    await buscarCatalogo('rock', 'tudo');
+    await buscarCatalogo('rock', 'catalog', 'tudo');
 
     expect(estadoBusca.resultados).toBeNull();
     expect(estadoBusca.erro).toBe('engine caiu');

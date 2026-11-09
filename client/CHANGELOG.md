@@ -22,6 +22,10 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Changed
 
+- Busca ganha o escopo do contrato (`scope`): controle segmentado "Tudo" /
+  "Minha biblioteca" envia a intenção 1:1 ao `search` do core, com convite,
+  vazio e erro próprios por escopo. `catalog_search` repassa o campo e o fake
+  devolve só faixas no escopo `library`.
 - Configurações/Capas perde o controle visual de cache (presets de 1/10/30 GB, slider e limpar cache), que não enviava intenção ao core; fica só o interruptor de capas animadas (R8).
 - Home sem título/subtítulo visíveis no topo; abas de feed viram tablist acessível com roving tabindex e setas/Home/End.
 - Busca aplica o texto no Enter, não a cada pausa de digitação; digitar não altera a rota nem refaz a lista, evitando o clamp do `scrollTop`.
