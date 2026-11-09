@@ -38,6 +38,28 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   - Pendências: throttle de `position`, UI que assine o evento de Recentes e a
     família `library` no sidecar do Windows (Fatia 0 do wire 1.19).
 
+- Capa do artista não carrega (2026-11-09, corrigido no core em `5cd1002`): a causa está no core,
+  não no cliente. A wire 1.19 fez `ImageGetParams::size()` devolver sempre
+  `image_limits::MAX_SIZE` (`talune-protocol/src/lib.rs:1405-1408`), e
+  `ImageService::get` usa esse valor (`talune-core/crates/talune-api/src/images.rs:466`),
+  montando `{id}/1280x1280.jpg` (`:476-482`) e ignorando o `size` pedido. A
+  escada do artista termina em 750 (`talune-core/crates/talune-api/src/catalog.rs:24`,
+  `[160, 320, 480, 750]`), então a origem responde 403 e o core converte para
+  `not_found`. Medido em 2026-11-09 com ids de artista reais: 480 e 750
+  respondem 200; 1080 e 1280 respondem 403. Um id de álbum responde 200 em
+  1280, por isso o fallback `selectedAlbumCoverFallback` às vezes carrega e a
+  foto própria do artista nunca carrega.
+  - O cliente está correto: `CabecalhoArtista.svelte:52` pede 1280,
+    `src/lib/ipc/capas.ts:32-38` escolhe o menor degrau que cobre o pedido na
+    escada da página (750) e o shell repassa `size` a `image.get`
+    (`src-tauri/src/capas.rs:264-270`). O core descarta o valor.
+  - Consequência visível: `capaFalha` esconde a imagem e `recargaDeCapas` pede
+    uma recarga da página; como a falha é determinística, a foto segue oculta.
+  - Corrigir no core: honrar `size` para id de molde ou cair para o maior degrau
+    da escada da imagem quando a origem recusar. Playlist tem o mesmo risco
+    (escada até 1080). Nenhum código deste repo muda; teste novo em
+    `CabecalhoArtista.test.ts` fixa que o cliente pede 750 e não inventa URL sem
+    `image_id` (R8).
 - Revisão da wire 1.19 (2026-11-09, fix): código morto de qualidade de capa
   saiu do shell, da permissão e do IPC (`cover_quality_get`/`cover_quality_set`,
   `CoverQuality`, `CoverQualityId`); `SettingSelect` saiu por não ter
