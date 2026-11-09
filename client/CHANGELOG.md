@@ -22,6 +22,12 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Changed
 
+- Configurações/Capas perde o controle visual de cache (presets de 1/10/30 GB, slider e limpar cache), que não enviava intenção ao core; fica só o interruptor de capas animadas (R8).
+- Home sem título/subtítulo visíveis no topo; abas de feed viram tablist acessível com roving tabindex e setas/Home/End.
+- Busca aplica o texto no Enter, não a cada pausa de digitação; digitar não altera a rota nem refaz a lista, evitando o clamp do `scrollTop`.
+- Espaço alterna play/pause fora de controles interativos, usando `Tocador.alternarReproducao`.
+- Item Biblioteca da coleção vira Álbuns.
+- Filtros de busca enviam `types` plurais do contrato (`tracks`, `albums`, `artists`, `playlists`).
 - Volume horizontal só a partir de 720px; mudo mostra `volume-mute` e zera o trilho visualmente.
 - Ícone Master (e explícito) em listas, cartões, trilhos e cabeçalho do álbum; removido do player.
 - Selo de qualidade do player com mais respiro e oculto em container estreito.

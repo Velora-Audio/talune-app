@@ -39,6 +39,20 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     sem resposta do core os controles ficam desabilitados.
   - Não verificado: rede real, `videoCover` real, reprodução do `<video>` no
     WebView2 e no WKWebView, `Range` com o WebView real, app em execução.
+- Ajustes de UI de rail, home, busca, player e configurações (2026-11-08):
+  - Configurações/Capas perde o seletor visual de cache (1/10/30 GB, slider e
+    "Limpar cache"), que não enviava intenção ao core; fica só o interruptor
+    real de capas animadas (R8).
+  - Home sem o título e o subtítulo visíveis no topo; as abas `For you`,
+    `Editorial` e `Uploads` viram tablist com roving tabindex, setas/Home/End,
+    `aria-selected` e foco visível por token.
+  - Campo de busca guarda o rascunho e só aplica no Enter; digitar não altera a
+    rota nem refaz a lista, então o `.conteudo` não clampa mais o `scrollTop`.
+  - Espaço alterna play/pause fora de input, textarea, select, contenteditable,
+    botão, link e role interativo, com `preventDefault` só quando age.
+  - Item `Biblioteca` da coleção vira `Álbuns` (rótulo e aria).
+  - Filtros de busca mandam `types` plurais de `search_types` do protocolo;
+    antes o core descartava as seções.
 - Ajustes de player e listas (2026-11-08, segundo lote):
   - Volume horizontal só a partir de 720px na lateral; mudo troca o ícone para
     `bx-volume-mute` e leva o trilho e o número a 0 só visualmente; abaixo de
