@@ -4,6 +4,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Barra do player, volume (2026-11-09, fix): duplo clique no ícone alterna o
+  mudo, com janela de espera para o clique simples não duplicar; o painel
+  vertical perde o ícone de volume e mantém o botão textual de silenciar.
 - Barra do player, selo de qualidade (2026-11-09, fix): o selo não some mais
   em barra estreita; evento parcial sem qualidade preserva o último selo da
   mesma faixa e a faixa nova usa apenas o selo que o core mandar.
