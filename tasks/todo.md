@@ -112,6 +112,38 @@ Regra: portátil no core/protocol/design; client só recebe. Sem `auth-implement
 - [ ] `npm run check/test/build` + `lint:css` + Cargo `fmt/clippy/test` verdes
 - [ ] `docs/status.md` e rota atualizados no client
 
+## Fase 10 — Estabilização da UI e Coleção (pedido do dono 2026-11-08)
+
+Orquestração: Opus só em core/protocol; Svelte com DeepSeek v4.1 Flash; Rust
+de shell com GLM 5.3 Flash; revisão/análise com Muse Spark 1.3. Claude só pela
+conta Luciana quando necessário. Worktrees em `wt/` (junções para os irmãos).
+
+Em andamento:
+- [x] Core: capa de mix/rádio (`dummy-placeholder`) — talune-core `afec41d` em `fix/mix-cover-placeholder`
+- [ ] Client `fix/ui-pequenos`: esconder CacheCapas (R8), tirar título dos feeds + segmentado, salto ao digitar na busca, espaço = play/pause, "Biblioteca" → "Álbuns", filtros da busca
+- [ ] Client `fix/shell-encerra-sidecar`: fechar o app encerra música e sidecar; reabrir funciona
+- [ ] Client `fix/uploads-detalhe`: álbuns de "Spotlighted Uploads" abrem com erro (core e engine ok)
+- [ ] Client `feat/barra-origem-da-fila`: linha de origem (`QueueSource`) na barra
+- [ ] Protocol: wire 1.19 cache de capas — spec em rascunho, aguarda aprovação
+
+Próximos (contrato já existe, só cliente):
+- [ ] Coleção via `library.sync`/`library.query`: Álbuns, Artistas seguidos, Faixas, Playlists
+- [ ] Configurações reorganizadas (`tasks/spec-settings-ia.md`): Áudio › Saída
+- [ ] Pesquisa: global vs biblioteca (`talune-protocol/docs/specs/2026-11-01-search-scope-filters.md`) + filtros (mock `filtros.html`)
+- [ ] Fila como sidebar (mock `fila.html`, ref `tidalfast/src/ui/queue.rs`) + diálogo de limpar fila (`dialogo.html`)
+- [ ] Estados offline e skeletons (`estados.html`); hero continuar no topo do feed (`hero-continuar.html`)
+- [ ] Trilhos: rolagem horizontal por trackpad; setas nas laterais
+
+Precisa de core/protocol (Opus):
+- [ ] Recentes por origem com contagem ("8 músicas ouvidas · Álbum · Artista"), banco local (`talune-core/docs/specs/library.md`)
+- [ ] Coleção: Mixes e rádios, Vídeos, Compras, Salvar para depois, Baixados
+- [ ] Artista: relacionados, seguir (♥), "ver tudo" em página dedicada com toda a discografia, destaque do lançamento recente, hero com mais imagens (`2026-11-08-media-content.md`)
+- [ ] Álbum: texto/review abaixo de ano·faixas·duração; créditos em modal
+- [ ] Feeds sem login (`2026-10-31-catalog-guest.md`); feed Uploads tem fonte?
+- [ ] Vídeos/clipes; Last.fm (scrobble); Explorar (avaliar ToS de terceiros)
+- [ ] Capas animadas da Apple Music (Fase 2): só com spec + ToS avaliado; seletor volta junto, nunca antes
+- [ ] Sem rota viável: página WIP no cliente
+
 ## Fase 9 — Profile do usuário (spec tasks/spec-auth-profile.md aprovada; fluxo auth intocado, só adição MINOR 1.14)
 
 Regra: portátil no core/protocol; client só recebe. Sem copiar `labs/refs`. Fixtures fictícios.
