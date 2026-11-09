@@ -171,7 +171,7 @@ Precisa de core/protocol (Opus):
   `talune-core/docs/specs/2026-11-09-videos-lastfm-explore.md` é **não ir**
   (ToS veda e as refs não têm ficha). O seletor só volta depois de spec
   aprovada e do core pronto, nunca antes (R8)
-- [ ] Sem rota viável: página WIP no cliente
+- [x] Sem rota viável: página WIP no cliente (Explorar com rota `/explore` e atalhos reais)
 
 Decisões registradas do dono:
 - Cache de capas: o controle visual foi escondido; volta quando a wire 1.19
