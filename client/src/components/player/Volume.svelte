@@ -38,6 +38,7 @@
     nivelPorTecla,
     tipoIconeVolume,
   } from '../../lib/tocador/maquinaVolume';
+  import { deltaRodaPx, ehGestoVertical } from '../../lib/tocador/roda';
   import Icone, { type NomeGlifo } from '../Icone.svelte';
   import Trilho from './Trilho.svelte';
 
@@ -185,9 +186,9 @@
     ondblclick={aoDuploCliqueIcone}
     {@attach (elemento) => {
       const roda = (evento: WheelEvent) => {
-        if (bloqueado) return;
+        if (bloqueado || !ehGestoVertical(evento.deltaX, evento.deltaY)) return;
         evento.preventDefault();
-        aoDefinir(nivelPorRoda(nivel, evento.deltaY, bloqueado));
+        aoDefinir(nivelPorRoda(nivel, deltaRodaPx(evento.deltaY, evento.deltaMode), bloqueado));
       };
       elemento.addEventListener('wheel', roda, { passive: false });
       return () => elemento.removeEventListener('wheel', roda);
