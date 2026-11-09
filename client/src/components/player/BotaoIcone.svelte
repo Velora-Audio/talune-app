@@ -8,6 +8,7 @@
     desabilitado?: boolean;
     motivo?: string;
     pressionado?: boolean;
+    expandido?: boolean;
     destaque?: boolean;
     aoAcionar: () => void;
   }
@@ -19,6 +20,7 @@
     desabilitado = false,
     motivo,
     pressionado,
+    expandido,
     destaque = false,
     aoAcionar,
   }: Propriedades = $props();
@@ -30,6 +32,7 @@
   data-focus-key={foco}
   aria-label={rotulo}
   aria-pressed={pressionado}
+  aria-expanded={expandido}
   disabled={desabilitado}
   aria-disabled={desabilitado ? 'true' : undefined}
   title={desabilitado ? motivo : undefined}

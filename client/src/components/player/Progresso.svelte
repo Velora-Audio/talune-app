@@ -9,6 +9,7 @@
     fracao: number;
     desabilitado: boolean;
     tier?: string | null;
+    embutido?: boolean;
     aoPedir: (fracao: number) => void;
     aoConfirmar: (fracao: number) => void;
     aoCancelar: () => void;
@@ -20,6 +21,7 @@
     fracao,
     desabilitado,
     tier = null,
+    embutido = false,
     aoPedir,
     aoConfirmar,
     aoCancelar,
@@ -35,8 +37,10 @@
   const isoTotal = $derived(desconhecido ? null : duracaoISO(duracaoMs));
 </script>
 
-<div class="busca-tempo" data-tier={camada ?? undefined}>
-  <time class="tempo" datetime={isoDecorrido ?? undefined}>{decorrido}</time>
+<div class="busca-tempo" data-variante={embutido ? 'embutida' : undefined} data-tier={camada ?? undefined}>
+  {#if !embutido}
+    <time class="tempo" datetime={isoDecorrido ?? undefined}>{decorrido}</time>
+  {/if}
   <Trilho
     fracao={fracao}
     rotulo="Posição da faixa"
@@ -50,7 +54,15 @@
     aoSoltar={aoConfirmar}
     aoCancelar={aoCancelar}
   />
-  <time class="tempo" datetime={isoTotal ?? undefined}>{total}</time>
+  {#if embutido}
+    <p class="tempos">
+      <time datetime={isoDecorrido ?? undefined}>{decorrido}</time>
+      <span aria-hidden="true">/</span>
+      <time datetime={isoTotal ?? undefined}>{total}</time>
+    </p>
+  {:else}
+    <time class="tempo" datetime={isoTotal ?? undefined}>{total}</time>
+  {/if}
 </div>
 
 <style>
@@ -62,11 +74,48 @@
     inline-size: 100%;
   }
 
+  .busca-tempo[data-variante='embutida'] {
+    position: relative;
+    display: var(--progresso-exibivel, block);
+  }
+
   .tempo {
     color: var(--tl-color-text-muted);
     font-family: var(--tl-font-mono);
     font-size: var(--tl-type-caption-size);
     font-variant-numeric: tabular-nums;
     text-align: center;
+  }
+
+  .tempos {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-end: 0;
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+    padding-block: var(--tl-space-xxs);
+    padding-inline: var(--tl-space-sm);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-overlay);
+    color: var(--tl-color-text-secondary);
+    font-family: var(--tl-font-mono);
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .busca-tempo[data-variante='embutida']:hover .tempos,
+  .busca-tempo[data-variante='embutida']:focus-within .tempos {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tempos {
+      transition: opacity var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
   }
 </style>

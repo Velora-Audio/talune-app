@@ -132,6 +132,23 @@ describe('FaixaAtual', () => {
     expect(body).toContain('title="Vidro, Maré"');
   });
 
+  it('usa texto secundário na origem para manter 4.5:1 sobre a pill', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+    const origem = css.slice(css.indexOf('.fila-origem {'), css.indexOf('.fila-origem-link'));
+
+    expect(origem).toContain('color: var(--tl-color-text-secondary)');
+    expect(origem).not.toContain('var(--tl-color-text-muted)');
+  });
+
+  it('no estreito esconde a linha de origem, mantendo título e artista', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(css).toMatch(/@container tocador-pill \(inline-size < 45rem\) \{ \/\* token-pendente:/);
+    expect(css.slice(css.indexOf('@container tocador-pill (inline-size < 45rem)'))).toContain(
+      '.fila-origem',
+    );
+  });
+
   it('sem lista de artistas usa o artist_id tipado da faixa, e sem ele fica texto', () => {
     const comId = render(FaixaAtual, {
       props: {

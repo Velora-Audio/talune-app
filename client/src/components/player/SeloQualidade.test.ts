@@ -21,6 +21,16 @@ describe('SeloQualidade', () => {
     expect(body).not.toContain('data-tier');
   });
 
+  it('nomeia o botão com o assunto antes do rótulo do tier', () => {
+    const { body } = render(SeloQualidade, {
+      props: { rotulo: '24-BIT 96KHZ', tier: 'hi_res', aoAbrir: () => {}, aberto: false },
+    });
+
+    expect(body).toContain('aria-label="Qualidade do áudio: 24-BIT 96KHZ"');
+    expect(body).toContain('aria-haspopup="dialog"');
+    expect(body).toContain('aria-expanded="false"');
+  });
+
   it('escreve o rótulo cru do core, sem reescrever a formatação', () => {
     const { body } = render(SeloQualidade, {
       props: { rotulo: '24-BIT 96KHZ', tier: 'hi_res' },

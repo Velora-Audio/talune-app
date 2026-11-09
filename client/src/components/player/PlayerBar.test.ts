@@ -104,7 +104,7 @@ describe('PlayerBar', () => {
   });
 
   it('ordena a zona como o TIDAL: faixa, coração e reticências', () => {
-    const zona = fonte.slice(fonte.indexOf('<div class="zona">'), fonte.indexOf('<div class="centro">'));
+    const zona = fonte.slice(fonte.indexOf('<div class="zona">'), fonte.indexOf('<div class="lateral">'));
     const ordem = ['<FaixaAtual', 'nome="favorito"', 'nome="reticencias"'];
     const posicoes = ordem.map((trecho) => zona.indexOf(trecho));
 
@@ -181,5 +181,65 @@ describe('PlayerBar', () => {
   it('não mostra o ícone Master no player e deixa a folha com as quatro opções', () => {
     expect(fonte).not.toContain('IconeMaster');
     expect(fonte).not.toContain('qualidadesSuportadas');
+  });
+
+  it('monta a pill com transporte à esquerda, LCD no centro e ações à direita', () => {
+    const barra = fonte.slice(fonte.indexOf('<div class="barra">'));
+    const ordem = ['class="centro"', 'class="zona"', 'class="lateral"'];
+    const posicoes = ordem.map((trecho) => barra.indexOf(trecho));
+
+    expect(posicoes.every((posicao) => posicao !== -1)).toBe(true);
+    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+    expect(css).toContain("'centro zona lateral'");
+  });
+
+  it('declara container próprio da pill para não afetar a barra compacta', () => {
+    expect(regra('.tocador')).toContain('container: tocador / inline-size');
+    expect(css).toContain('container: tocador-pill / inline-size');
+  });
+
+  it('responde a três larguras por container query, com limiar marcado ao design', () => {
+    expect(css).toMatch(/@container tocador-pill \(inline-size < 56rem\) \{ \/\* token-pendente:/);
+    expect(css).toMatch(/@container tocador-pill \(inline-size < 45rem\) \{ \/\* token-pendente:/);
+    expect(css).toContain("'zona centro lateral'");
+  });
+
+  it('no médio corta letra e dispositivo, mantendo selo, fila e volume', () => {
+    const inicio = css.indexOf('@container tocador-pill (inline-size < 56rem)');
+    const fim = css.indexOf('@container tocador-pill (inline-size < 45rem)');
+    const medio = css.slice(inicio, fim);
+
+    expect(medio).toContain('.lateral-item-letra');
+    expect(medio).toContain('.lateral-item-dispositivo');
+    expect(medio).toContain('.acoes-faixa');
+    expect(medio).not.toContain('.lateral-item-fila');
+    expect(medio).not.toContain('.lateral-item-volume');
+  });
+
+  it('no estreito vira mini-pill e nunca esconde o selo', () => {
+    const estreito = css.slice(css.indexOf('@container tocador-pill (inline-size < 45rem)'));
+
+    expect(estreito).toContain('.lateral-item-fila');
+    expect(estreito).toContain('.lateral-item-volume');
+    expect(estreito).not.toContain('.ancora-qualidade');
+  });
+
+  it('embute o progresso fino na borda inferior da pill', () => {
+    expect(fonte).toContain('class="borda-progresso"');
+    expect(fonte).toContain('embutido');
+    expect(css).toContain('.borda-progresso');
+  });
+
+  it('entrega os estados de volume travado e desconhecido ao componente de volume', () => {
+    expect(fonte).toContain('travado={tocador.volumeTravado}');
+    expect(fonte).toContain('motivoTrava={tocador.volumeLockReason}');
+    expect(fonte).toContain('conhecido={tocador.volumeConhecido}');
+    expect(fonte).toContain('erro={tocador.erroVolume}');
+  });
+
+  it('anuncia carregamento, erro e ocioso sem inventar estado', () => {
+    expect(fonte).toContain('aria-busy={tocador.buffering}');
+    expect(fonte).toContain('role="alert"');
+    expect(fonte).toContain('estadoCaixa(tocador.faixaId)');
   });
 });

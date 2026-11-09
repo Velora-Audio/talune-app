@@ -4,6 +4,42 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Player pill central (2026-11-09). Spec em
+  [specs/2026-11-09-player-pill.md](specs/2026-11-09-player-pill.md).
+  - `PlayerBar` variante `completa` vira pill de três zonas: transporte à
+    esquerda, LCD no centro (capa, título, artista, álbum e origem) e selo,
+    fila, volume e ações à direita. O progresso fino fica na borda inferior e
+    os tempos aparecem no hover ou foco do trilho.
+  - Três larguras por container query nomeada `tocador-pill`, sem tocar a barra
+    compacta: largo (`>= 56rem`, tudo visível), médio (`< 56rem`, saem ações de
+    faixa, letra e dispositivo) e estreito (`< 45rem`, mini-pill com LCD, tocar,
+    próxima e selo; fila e volume seguem no painel da fila, no atalho
+    Ctrl+Shift+F e nas telas dedicadas).
+  - Selo sempre presente com faixa nas três larguras, com nome acessível
+    "Qualidade do áudio: <rótulo>" e `aria-expanded` do painel. Fila expõe
+    `aria-expanded` além de `aria-pressed`.
+  - Escolhas para as perguntas abertas da spec, pela opção mais conservadora:
+    transporte à esquerda com ordem de DOM igual à ordem visual; tempos só no
+    hover/foco; mute por toque mantém o botão textual "Silenciar" dentro do
+    popup (o duplo clique no ícone continua alternando o mudo); sem tecla `M`
+    global — o teclado usa o botão do popup; selo da mini-pill fica à direita
+    do transporte, não sobre a capa; no médio cortam primeiro as ações de faixa,
+    letra e dispositivo; favoritar e reticências continuam na pill apenas no
+    largo.
+  - O `region` "Reprodutor" continua no `section` do `App`; a pill não duplica
+    o papel, só carrega estado (`data-variante`, `data-estado`, `data-tier`,
+    `aria-busy`).
+  - Regressões cobertas: testes de `src/components/player` e `src/lib/tocador`
+    seguem verdes, incluindo selo sempre visível, duplo clique no volume,
+    volume persistido e glifo `queue`.
+  - Gate: `npm run check` 0 erros/0 avisos, `npm run test` 955 testes,
+    `npm run build` ok, `npm run lint:css` limpo (61 `.svelte`).
+  - Pedidos ao `talune-design`, sem token inventado: largura máxima da pill e
+    respiro/altura/raio do progresso embutido; limiares de container da pill
+    (hoje `56rem` e `45rem` marcados `token-pendente`); largura do slider
+    horizontal de volume como `size`; alvo de toque da ação do transporte;
+    fundo/elevação da pill para contraste de selo e tempos; posição canônica do
+    selo na mini-pill; confirmação do glifo `queue` do Boxicons.
 - Barra do player, ícone da fila (2026-11-09, fix): o botão Fila usa o glifo
   `bx-queue` do Boxicons.
 - Barra do player, volume (2026-11-09, fix): duplo clique no ícone alterna o

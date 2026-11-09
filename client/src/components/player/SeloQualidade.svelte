@@ -19,6 +19,7 @@
       type="button"
       class="selo-qualidade"
       data-tier={camada ?? undefined}
+      aria-label={`Qualidade do áudio: ${rotulo}`}
       aria-haspopup="dialog"
       aria-expanded={aberto ?? undefined}
       data-focus-key="tocador-qualidade"
