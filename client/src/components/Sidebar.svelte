@@ -39,8 +39,10 @@
   import Icone from './Icone.svelte';
   import Simbolo from './Simbolo.svelte';
   import { barraLateral } from '../lib/barraLateral.svelte';
+  import { colecaoExpandida } from '../lib/colecaoExpandida.svelte';
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import {
+    dividirColecao,
     secoesVisiveis,
     type ContagensColecao,
     type Destino,
@@ -61,11 +63,33 @@
   }: Propriedades = $props();
 
   const secoes = $derived(secoesVisiveis(logada, contagens));
-  const colecaoVisivel = $derived(itensColecao.filter((item) => itemVisivel(item, logada)));
+  const divisao = $derived(dividirColecao(secoes.colecao));
+  const extrasVisiveis = $derived(itensColecao.filter((item) => itemVisivel(item, logada)));
+  const ocultos = $derived([...divisao.ocultos, ...extrasVisiveis]);
   const conviteColecao = $derived(precisaEntrar(itensColecao, logada));
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
   const convitePlaylists = $derived(precisaEntrar(playlists, logada));
+  const rotaOcultaAtiva = $derived(ocultos.some((item) => item.rota === router.location));
+  let recolhidaAuto = $state(false);
+  const extrasAbertos = $derived(
+    (colecaoExpandida.expandida || rotaOcultaAtiva) && !recolhidaAuto,
+  );
+  const rotuloExtras = $derived(extrasAbertos ? 'Ver menos' : 'Ver mais opções');
   let navegacao: HTMLElement | undefined = $state(undefined);
+
+  $effect(() => {
+    if (router.location) recolhidaAuto = false;
+  });
+
+  function alternarExtras(): void {
+    if (extrasAbertos) {
+      recolhidaAuto = true;
+      colecaoExpandida.definir(false);
+      return;
+    }
+    recolhidaAuto = false;
+    colecaoExpandida.definir(true);
+  }
 
   $effect(() => {
     navegacao?.addEventListener('keydown', moverFoco);
@@ -199,15 +223,36 @@
       <div class="secao">
         <p class="titulo-grupo">Coleção</p>
         <ul class="grupo" aria-label="Coleção">
-          {#each secoes.colecao as item (item.rota)}
-            <li>{@render destino(item)}</li>
+          {#each divisao.visiveis as item (item.id)}
+            <li>{@render itemColecao(item)}</li>
           {/each}
           {#if conviteColecao}
             {@render convite('Entrar para ver a coleção')}
           {/if}
-          {#each colecaoVisivel as item (item.id)}
-            <li>{@render itemColecao(item)}</li>
-          {/each}
+          <li>
+            <button
+              type="button"
+              class="item mais-opcoes"
+              aria-expanded={extrasAbertos}
+              aria-controls="colecao-mais"
+              aria-label={rotuloExtras}
+              title={barraLateral.recolhida ? rotuloExtras : undefined}
+              onclick={alternarExtras}
+            >
+              <Icone nome={extrasAbertos ? 'minimizar' : 'adicionar'} />
+              <span class="rotulo">{rotuloExtras}</span>
+            </button>
+            <ul
+              id="colecao-mais"
+              class="grupo grupo-extra"
+              aria-label="Mais opções da coleção"
+              hidden={!extrasAbertos}
+            >
+              {#each ocultos as item (item.id)}
+                <li>{@render itemColecao(item)}</li>
+              {/each}
+            </ul>
+          </li>
         </ul>
       </div>
     {/if}
@@ -332,6 +377,14 @@
     gap: var(--tl-space-xxs);
   }
 
+  .grupo-extra {
+    margin-block-start: var(--tl-space-xxs);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
   .secao {
     display: block grid;
     gap: var(--tl-space-xxs);
@@ -387,6 +440,10 @@
         background-color: var(--tl-color-accent);
       }
     }
+  }
+
+  .mais-opcoes {
+    inline-size: 100%;
   }
 
   .rotulo {
