@@ -6,12 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Trilho, {
   calcularInicioMaximo,
-  destinoDaPagina,
   destinoFaixaNoAlbum,
   fatiarJanela,
-  limitarRolagem,
-  podeRolar,
-  rolagemMaxima,
   type ItemTrilho,
 } from './Trilho.svelte';
 
@@ -158,39 +154,11 @@ describe('Trilho', () => {
   });
 
   it('suaviza a rolagem só sem preferência por menos movimento', () => {
-    const css = fonte().slice(fonte().indexOf('<style>'));
-    const inicio = css.indexOf('@media (prefers-reduced-motion: no-preference)');
-    const bloco = css.slice(inicio, css.indexOf('}', inicio) + 1);
+    const origem = fonte();
+    const css = origem.slice(origem.indexOf('<style>'));
 
-    expect(inicio).toBeGreaterThan(-1);
-    expect(bloco).toContain('scroll-behavior: smooth');
-  });
-});
-
-describe('rolagem horizontal do trilho', () => {
-  it('calcula o limite da rolagem sem passar dos extremos', () => {
-    expect(rolagemMaxima(400, 1200)).toBe(800);
-    expect(rolagemMaxima(400, 200)).toBe(0);
-    expect(limitarRolagem(-20, 400, 1200)).toBe(0);
-    expect(limitarRolagem(900, 400, 1200)).toBe(800);
-  });
-
-  it('página uma janela visível por clique', () => {
-    expect(destinoDaPagina(0, 400, 1200, 1)).toBe(400);
-    expect(destinoDaPagina(400, 400, 1200, 1)).toBe(800);
-    expect(destinoDaPagina(800, 400, 1200, 1)).toBe(800);
-    expect(destinoDaPagina(400, 400, 1200, -1)).toBe(0);
-    expect(destinoDaPagina(0, 400, 1200, -1)).toBe(0);
-    expect(fonte()).toContain(
-      'no.scrollLeft = destinoDaPagina(no.scrollLeft, no.clientWidth, no.scrollWidth, direcao)',
-    );
-  });
-
-  it('sabe quando cada seta fica ativa', () => {
-    expect(podeRolar(0, 400, 1200, -1)).toBe(false);
-    expect(podeRolar(0, 400, 1200, 1)).toBe(true);
-    expect(podeRolar(800, 400, 1200, 1)).toBe(false);
-    expect(podeRolar(800, 400, 1200, -1)).toBe(true);
-    expect(podeRolar(0, 400, 400, 1)).toBe(false);
+    expect(origem).toContain("behavior: movimentoReduzido() ? 'auto' : 'smooth'");
+    expect(origem).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+    expect(css).not.toContain('scroll-behavior: smooth');
   });
 });

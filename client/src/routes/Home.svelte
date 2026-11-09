@@ -319,6 +319,7 @@
       <BotaoSegmentado
         id={`home-aba-${aba.id}`}
         texto={aba.rotulo}
+        rotulo={aba.rotulo}
         papel="tab"
         selecionado={aba.id === abaAtiva}
         controle="home-painel"

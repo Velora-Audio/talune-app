@@ -34,9 +34,8 @@ preferências locais já consumidas pelo shell e pela barra, persistidas em
 viram configuração de domínio sem método no wire.
 
 A qualidade da capa não é configurável na tela: o cliente usa sempre a
-resolução máxima. O controle de `cover.quality` saiu da UI e do store; o
-comando `cover_quality_get`/`cover_quality_set` continua no shell, sem chamador,
-porque o core ainda aceita a chave e ela está depreciada na wire 1.19.
+resolução máxima. O controle de `cover.quality` saiu da UI, do store, do shell
+e da capability; o core ainda aceita a chave, depreciada na wire 1.19.
 
 ## Busca
 
@@ -61,7 +60,6 @@ exibe o que o core devolve (R1, R4).
 - `SettingToggle`: `role=switch`, `aria-checked`, `aria-busy` durante o envio
   e reversão visual quando o core recusa.
 - `SettingSegmented`: `radiogroup` com tabindex itinerante e setas, Home e End.
-- `SettingSelect`: `select` nativo com `label`.
 - `SettingSlider`: `aria-valuetext` com unidade; `input` só visual, `change`
   envia a intenção.
 - `DeviceList`: seletor, recarregar, fallback e estados de carregando, erro e

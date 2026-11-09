@@ -19,9 +19,8 @@ use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CoverAnimated, CoverQuality, DeviceSummary, FallbackStatus, LibraryItem, LibraryPage,
-    LibraryStats, LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef,
-    TrackSummary,
+    CoverAnimated, DeviceSummary, FallbackStatus, LibraryItem, LibraryPage, LibraryStats,
+    LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -2205,13 +2204,6 @@ fn cover_setting_of(result: &Value, key: &str) -> Result<Value, EngineError> {
     Ok(parsed.value)
 }
 
-pub fn cover_quality_of(result: &Value) -> Result<CoverQuality, EngineError> {
-    match cover_setting_of(result, talune_protocol::cover_settings::KEY_QUALITY)? {
-        Value::String(quality) => Ok(CoverQuality { quality }),
-        _ => Err(EngineError::protocol("qualidade de capa inválida")),
-    }
-}
-
 pub fn cover_animated_of(result: &Value) -> Result<CoverAnimated, EngineError> {
     match cover_setting_of(result, talune_protocol::cover_settings::KEY_ANIMATED)? {
         Value::Bool(animated) => Ok(CoverAnimated { animated }),
@@ -2431,30 +2423,17 @@ mod tests {
 
     #[test]
     fn cover_settings_map_the_wire_value_for_the_expected_key_only() {
-        let quality = cover_quality_of(&json!({"key": "cover.quality", "value": "high"})).unwrap();
-        assert_eq!(quality.quality, "high");
         let animated =
             cover_animated_of(&json!({"key": "cover.animated", "value": false})).unwrap();
         assert!(!animated.animated);
 
         for wrong in [
-            json!({"key": "cover.animated", "value": "high"}),
-            json!({"key": "cover.quality", "value": true}),
-            json!({"key": "cover.quality", "value": null}),
-            json!({"key": "cover.quality"}),
-            json!({"value": "high"}),
-            Value::Null,
-        ] {
-            assert_eq!(
-                cover_quality_of(&wrong).unwrap_err().code,
-                "engine_protocol",
-                "{wrong}"
-            );
-        }
-        for wrong in [
             json!({"key": "cover.quality", "value": true}),
             json!({"key": "cover.animated", "value": "true"}),
             json!({"key": "cover.animated", "value": 1}),
+            json!({"key": "cover.quality", "value": false}),
+            json!({"key": "cover.animated"}),
+            json!({"value": false}),
             Value::Null,
         ] {
             assert_eq!(

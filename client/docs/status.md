@@ -4,6 +4,13 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Revisão da wire 1.19 (2026-11-09, fix): código morto de qualidade de capa
+  saiu do shell, da permissão e do IPC (`cover_quality_get`/`cover_quality_set`,
+  `CoverQuality`, `CoverQualityId`); `SettingSelect` saiu por não ter
+  consumidor. O `aria-controls` do grupo de extras da sidebar usa id único por
+  instância, e o teste cobre "Ver menos" e a reabertura ao navegar. O
+  `BotaoSegmentado` exige `rotulo` no tipo. O trilho usa
+  `scrollTo({ left, behavior })` derivado de `prefers-reduced-motion`.
 - Coleção compacta na sidebar (2026-11-09). Spec em
   [specs/2026-11-09-colecao-biblioteca.md](specs/2026-11-09-colecao-biblioteca.md).
   - A ordem passou a ser Mixes e rádios, Playlists, Álbuns, Faixas, Vídeos,
@@ -31,14 +38,14 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     intercepta roda nem trackpad. Os botões anterior e próximo ficam acima do
     trilho, à direita do título, no controle segmentado compartilhado com as
     abas For you, Editorial e Uploads; ficam desabilitados nos extremos e
-    paginam a largura visível, com rolagem suave só sem preferência por menos
-    movimento. Funções puras de rolagem têm teste.
+    paginam com `scrollTo({ left, behavior })`, com `smooth` só sem preferência
+    por menos movimento.
 - Configurações por hierarquia (2026-11-09). Spec em
   [specs/2026-11-09-configuracoes.md](specs/2026-11-09-configuracoes.md).
   - Componentes base em `src/components/configuracoes/`: `SettingsSection`,
-    `SettingRow`, `SettingToggle`, `SettingSegmented`, `SettingSelect`,
-    `SettingSlider`, `DeviceList`, `DangerAction`, `SettingsSearch` e os estados
-    vazio e esqueleto, com `role`/`aria`, teclado itinerante e foco visível.
+    `SettingRow`, `SettingToggle`, `SettingSegmented`, `SettingSlider`,
+    `DeviceList`, `DangerAction`, `SettingsSearch` e os estados vazio e
+    esqueleto, com `role`/`aria`, teclado itinerante e foco visível.
   - A tela usa ids estáveis (`conta`, `audio.qualidade`, `audio.saida`,
     `capas`, `capas.qualidade`, `capas.animadas`, `aparencia`,
     `aparencia.transparencia`, `aparencia.tocador`, `sobre`, `sobre.versao`),
@@ -62,9 +69,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 - Capa em qualidade máxima (2026-11-09, fix): Configurações/Capas perde o
   seletor de `cover.quality`; fica só o interruptor `capas.animadas`
   (`cover.animated`). A UI e o store não chamam mais `cover_quality_get` nem
-  `cover_quality_set`, e `OPCOES_QUALIDADE_CAPA` saiu. Os dois comandos
-  continuam no shell e na capability sem chamador, porque o core ainda aceita
-  `cover.quality` e a chave está depreciada na wire 1.19.
+  `cover_quality_set`, e `OPCOES_QUALIDADE_CAPA` saiu. Os dois comandos, o DTO
+  `CoverQuality` e as permissões saíram do shell e da capability; o core ainda
+  aceita a chave, depreciada na wire 1.19.
 - Regressão da reorganização de Configurações (2026-11-09, fix): a seção
   Aparência volta com os dois controles reais que a branch
   `feat/configuracoes-ia` classificou como sem contrato. Transparência
@@ -168,10 +175,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     engine vira status sem corpo (`not_found` 404 inclui `ticket_expired`);
     4 pedidos simultâneos ao engine; último vídeo em memória para os pedidos de
     faixa do WebView; fake devolve PNG sintético e 404 para vídeo.
-  - Quatro comandos novos, 1:1 com `settings.get`/`settings.set` de
-    `cover.quality` e `cover.animated`: `cover_quality_get`,
-    `cover_quality_set`, `cover_animated_get`, `cover_animated_set`, com
-    `allow-*` na capability. `CatalogDetailItem` ganha `videoCoverId`.
+  - Dois comandos, 1:1 com `settings.get`/`settings.set` de `cover.animated`:
+    `cover_animated_get` e `cover_animated_set`, com `allow-*` na capability.
+    `CatalogDetailItem` ganha `videoCoverId`.
   - CSP: `img-src 'self' data: talune-cover://localhost
     http://talune-cover.localhost` e `media-src` com as mesmas duas origens;
     nada de host do TIDAL, `https:`, wildcard ou `blob:`.
