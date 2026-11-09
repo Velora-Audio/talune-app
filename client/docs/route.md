@@ -9,7 +9,8 @@ código vence: corrija o documento antes de continuar.
 
 Fase 3 do programa 0.1 (shell). O scaffold existe, compila e passa no gate. O
 shell fala com o core pelo pipe no Windows e por `dispatch` in-process no macOS;
-as sete telas continuam placeholders de rota.
+Home, Busca, Detalhe e Coleção já consomem contrato, e as demais telas seguem
+placeholders de rota.
 
 ## 2. Implementado
 
@@ -28,7 +29,8 @@ as sete telas continuam placeholders de rota.
 | Capas e capa animada | `src-tauri/src/capas.rs`, `src/lib/ipc/capas.ts`, `src/components/comum/CabecalhoAlbum.svelte`, `src/components/configuracoes/CapasAnimadas.svelte`, `engine/src/media.rs` | esquema `talune-cover` serve `image.get`/`video.get`; `<video>` no cabeçalho do álbum; preferências `cover.quality`/`cover.animated` no core; composition root liga cache e settings ([spec](specs/2026-11-08-capas-por-esquema-local.md)) |
 | Testes | `src/**/*.test.ts` | contrato de rota, tripwire e máquinas da barra |
 | Barra do player | `src/components/player/`, `src/lib/tocador/` | barra compacta é o padrão; a pill só aparece com variante gravada. Três zonas do mock `player-bar.html`, um único play grande no centro. Zona da faixa segue o TIDAL: capa + título clicável para o álbum com a faixa selecionada (`?tipo=album&faixa=`) + artista clicável para a página do artista (`?tipo=artist`) (`FaixaAtual`) + coração desabilitado + reticências desabilitadas. Repetição fiada em `repeat.set`, volume horizontal inline (trilho de 6rem de tokens e valor numérico) quando há espaço ou painel vertical com WAAPI quando estreito (`Volume`), e selo clicável (`SeloQualidade`) que abre o painel ancorado acima dele, `FolhaQualidade` (Esc, clique ou foco fora fecham, sem scrim), com as resoluções que a faixa aceita e um selo por opção (`quality.set` ao vivo). Ícone Master (só masters) junto do explícito em listas, cartões e álbum. Zona da faixa com um link por artista (`TrackDetail.artists`). Tocar embaralhado usa `play { shuffle: true }`. Shuffle, repetir, volume e trilho herdam a cor do tier (`--trilho-cor` no `PlayerBar`); 24/192 tem tom próprio (`hi_res_192`, do core); letra, fila, dispositivo e bit-perfect seguem desabilitados com motivo |
-| Rail de navegação | `src/components/Sidebar.svelte` | listagem direta como o mock `rail.html`: heading de grupo e itens na mesma lista, sem accordion, com teclado, `aria-current` e modo recolhido; título de grupo conferido contra `.rail-heading` (fs-label, uppercase, tracking), sem divergência. Contadores e playlists do mock dependem de dado que o cliente ainda não pede |
+| Rail de navegação | `src/components/Sidebar.svelte` | listagem direta como o mock `rail.html`: heading de grupo e itens na mesma lista, sem accordion, com teclado, `aria-current` e modo recolhido; título de grupo conferido contra `.rail-heading` (fs-label, uppercase, tracking), sem divergência. Sob "Coleção" ficam as nove áreas na ordem do dono; Álbuns, Artistas, Faixas e Playlists mostram a contagem de `library.stats` |
+| Coleção | `src/routes/Library.svelte`, `src/lib/ipc/commands.ts` | `/library/:colecao` lista a biblioteca real por `library_query` (`kind`, `limit`, `offset`, `sort`): Álbuns, Artistas (perfis seguidos), Faixas e Playlists, com paginação incremental por `total`, ordem do contrato, estados de carregando/erro/vazio e "Sincronizar" por `library_sync` com as contagens devolvidas. Tocar faixa envia `source { kind: "library", title: "Músicas" }`. Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados são "Em construção", sem dado simulado ([spec](specs/2026-11-09-colecao-biblioteca.md)) |
 | Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca sincronizado com `/search?q=`, texto local sem busca automática: Enter aplica a rota, a digitação não mexe na rolagem e o valor não é reescrito com o campo focado; conta sem credencial |
 | Busca | `src/routes/Search.svelte`, `src/components/nav/CampoBusca.svelte` | pesquisa de artistas, álbuns, playlists e faixas via `catalog_search`; os filtros (`Tudo`, `Artistas`, `Álbuns`, `Playlists`, `Faixas`) enviam `types` com os valores plurais de `search_types` do protocolo, trilhos paginados de cartões e lista de faixas reproduzíveis |
 | Home com abas | `src/routes/Home.svelte`, `src/lib/ipc/commands.ts` | `For you`/`Editorial`/`Uploads` sobre `catalog_home { feed? }`; herói e trilhos por aba, selo só de campo, ver-tudo só com `next_cursor`, `requires_session` vira convite e fake do shell por feed ([spec](specs/2026-11-07-home-abas.md)) |
@@ -45,12 +47,13 @@ Não afirmar que existe:
   macOS; `client_info` é local e outra plataforma responde `engine_unavailable`.
   O fake fica atrás de `TALUNE_FAKE=1`;
 - catálogo, busca e biblioteca nas telas: o shell já pede `search`,
-  `library.query`, `auth.status`, `status`, `play`/`resume`, `pause`, `next`,
-  `previous`, `seek`, `volume.set`, `stop`, `queue.shuffle`, `queue.unshuffle`,
-  `quality.set`, `exclusive.set`, `repeat.set`, `devices.list`, `device.select`,
-  `queue.get` e `queue.set` ao `taluned-win`, mas as sete telas seguem
-  placeholders — exceto a Biblioteca, cuja única ação real é "Embaralhar e
-  tocar" (`Tocador.tocarBibliotecaEmbaralhada`);
+  `catalog.home`, `catalog.album`, `catalog.artist`, `catalog.playlist`,
+  `library.query`, `library.stats`, `library.sync`, `auth.status`, `status`,
+  `play`/`resume`, `pause`, `next`, `previous`, `seek`, `volume.set`, `stop`,
+  `queue.shuffle`, `queue.unshuffle`, `quality.set`, `exclusive.set`,
+  `repeat.set`, `devices.list`, `device.select`, `queue.get` e `queue.set` ao
+  `taluned-win`. Home, Busca, Detalhe e Coleção consomem parte disso; Auth,
+  Fila e Settings ainda são placeholders parciais;
 - metadados de faixa na barra: o comando `track` existe e devolve só o id;
   título, artista, capa e a linha `artista · álbum` do mock seguem ausentes. O
   selo de qualidade já aparece com os campos do `status`;
@@ -59,8 +62,8 @@ Não afirmar que existe:
   payload cru, sem comando no shell; `queue.get` devolve só ids; `devices.list`
   e `device.select` já estão no IPC, faltando a UI do seletor; `bit_perfect` do
   `status` é descartado no DTO do shell;
-- contadores e playlists do rail: `library.stats` existe no despacho do core,
-  mas não há comando no shell nem DTO até esta entrega;
+- playlists do rail: `library.stats` já alimenta as contagens da Coleção, mas a
+  lista de playlists na sidebar ainda não tem contrato próprio;
 - esconder volume e selo em barra estreita, como o mock: exige token de
   breakpoint do design para não escrever `rem` literal no `<style>`;
 - About e Quit no menu do aplicativo: fora por decisão; o menu tem Sessão,

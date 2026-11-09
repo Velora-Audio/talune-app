@@ -7,6 +7,13 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Coleção real na biblioteca:
+  - Comandos `library_query` (`kind`, `limit`, `offset`, `sort`), `library_stats` e `library_sync` (`mode`), 1:1 com o wire, com DTOs sem segredo e permissões na capability.
+  - Rotas `/library/:colecao` para Álbuns, Artistas (perfis seguidos), Faixas e Playlists, com paginação incremental, ordenação do contrato, estados de carregando/erro/vazio e "Sincronizar" com as estatísticas devolvidas.
+  - Sidebar lista as nove áreas da Coleção na ordem do dono e mostra as contagens de `library.stats`.
+  - Páginas "Em construção" para Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados, sem dado simulado.
+  - Tocar faixa da Coleção envia `source { kind: "library", title: "Músicas" }` ao `play`.
+
 - Favicon do navegador: `public/favicon.svg`, `favicon.ico` (16/32/48) e `apple-touch-icon.png` do brandkit, ligados por `<link>` no `index.html`. Antes a aba ficava sem ícone.
 
 - Lacunas do player (wire 1.16):
