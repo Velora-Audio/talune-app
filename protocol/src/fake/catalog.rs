@@ -27,7 +27,7 @@ fn artist_by_id(id: &str) -> Option<CatalogItem> {
         .map(|(id, title)| artist(id, title))
 }
 
-fn album_one() -> CatalogItem {
+pub(super) fn album_one() -> CatalogItem {
     CatalogItem {
         subtitle: Some("Artista Alfa".into()),
         image_id: Some("alb/2001".into()),
@@ -78,7 +78,7 @@ fn numbered(mut item: CatalogItem, number: u32) -> CatalogItem {
     item
 }
 
-fn track_one() -> CatalogItem {
+pub(super) fn track_one() -> CatalogItem {
     CatalogItem {
         explicit: Some(false),
         ..track("3001", "Faixa Um")
@@ -96,7 +96,7 @@ fn track_three() -> CatalogItem {
     }
 }
 
-fn video_one() -> CatalogItem {
+pub(super) fn video_one() -> CatalogItem {
     CatalogItem {
         subtitle: Some("Artista Alfa".into()),
         image_id: Some("vid/4001".into()),
@@ -322,6 +322,11 @@ pub(super) fn library(kind: &str, sort: &str) -> Option<Vec<CatalogItem>> {
             vec![track_one(), track_two(), track_three()]
         }
         crate::library_kinds::PLAYLISTS => vec![public_playlist(), private_playlist()],
+        crate::library_kinds::MIXES => vec![CatalogItem {
+            subtype: Some("mix".into()),
+            ..private_playlist()
+        }],
+        crate::library_kinds::VIDEOS => vec![video_one()],
         _ => return None,
     };
     match sort {

@@ -107,6 +107,10 @@
         "catalog.playlist",
         "catalog.more",
         "catalog.albumCredits",
+        "collection.saveLater",
+        "collection.saveLaterAdd",
+        "collection.saveLaterRemove",
+        "collection.purchases",
         "image.get",
         "video.get"
       ],
@@ -891,6 +895,70 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/catalogCreditsParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.saveLater"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/saveLaterListParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterAdd"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.purchases"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
               }
             }
           }
@@ -1870,6 +1938,82 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/albumCredits"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.saveLater"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/saveLaterPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterAdd"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.purchases"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/collectionPurchasesResult"
               }
             }
           }
@@ -3246,7 +3390,7 @@
         "kind": {
           "type": "string",
           "minLength": 1,
-          "description": "albums, artists, tracks, playlists ou favorites; valor desconhecido devolve invalid_request."
+          "description": "albums, artists, tracks, playlists, favorites, mixes ou videos; valor desconhecido devolve invalid_request."
         },
         "limit": {
           "type": "integer",
@@ -3263,6 +3407,10 @@
           "type": "string",
           "minLength": 1,
           "description": "added, alphabetical, release ou artist; valor desconhecido degrada para added."
+        },
+        "downloaded": {
+          "type": "boolean",
+          "description": "Filtro local de baixados, sem rede."
         }
       },
       "additionalProperties": true
@@ -3281,6 +3429,72 @@
           }
         },
         "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "saveLaterListParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": true
+    },
+    "saveLaterPage": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionPurchasesResult": {
+      "type": "object",
+      "required": [
+        "albums",
+        "tracks",
+        "unreadable"
+      ],
+      "properties": {
+        "albums": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "unreadable": {
           "type": "integer",
           "minimum": 0
         }

@@ -267,7 +267,8 @@ fn hello_capabilities_are_stable() {
             "videos",
             "settings",
             "cache_covers",
-            "library.write"
+            "library.write",
+            "collection.extras"
         ])
     );
 }
@@ -769,7 +770,7 @@ fn protocol_version_is_1_18() {
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 47);
+    assert_eq!(methods::ALL.len(), 51);
     assert_eq!(events::ALL.len(), 12);
 }
 

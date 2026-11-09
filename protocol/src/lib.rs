@@ -288,6 +288,7 @@ pub mod capabilities {
     pub const SETTINGS: &str = "settings";
     pub const CACHE_COVERS: &str = "cache_covers";
     pub const LIBRARY_WRITE: &str = "library.write";
+    pub const COLLECTION_EXTRAS: &str = "collection.extras";
 
     pub const ALL: &[&str] = &[
         PLAYBACK,
@@ -306,6 +307,7 @@ pub mod capabilities {
         SETTINGS,
         CACHE_COVERS,
         LIBRARY_WRITE,
+        COLLECTION_EXTRAS,
     ];
 }
 
@@ -355,6 +357,10 @@ pub mod methods {
     pub const CATALOG_PLAYLIST: &str = "catalog.playlist";
     pub const CATALOG_MORE: &str = "catalog.more";
     pub const CATALOG_ALBUM_CREDITS: &str = "catalog.albumCredits";
+    pub const COLLECTION_SAVE_LATER: &str = "collection.saveLater";
+    pub const COLLECTION_SAVE_LATER_ADD: &str = "collection.saveLaterAdd";
+    pub const COLLECTION_SAVE_LATER_REMOVE: &str = "collection.saveLaterRemove";
+    pub const COLLECTION_PURCHASES: &str = "collection.purchases";
     pub const IMAGE_GET: &str = "image.get";
     pub const VIDEO_GET: &str = "video.get";
 
@@ -404,6 +410,10 @@ pub mod methods {
         CATALOG_PLAYLIST,
         CATALOG_MORE,
         CATALOG_ALBUM_CREDITS,
+        COLLECTION_SAVE_LATER,
+        COLLECTION_SAVE_LATER_ADD,
+        COLLECTION_SAVE_LATER_REMOVE,
+        COLLECTION_PURCHASES,
         IMAGE_GET,
         VIDEO_GET,
     ];
@@ -647,15 +657,18 @@ pub mod library_kinds {
     pub const TRACKS: &str = "tracks";
     pub const PLAYLISTS: &str = "playlists";
     pub const FAVORITES: &str = "favorites";
+    pub const MIXES: &str = "mixes";
+    pub const VIDEOS: &str = "videos";
 
-    pub const ALL: &[&str] = &[ALBUMS, ARTISTS, TRACKS, PLAYLISTS, FAVORITES];
+    pub const ALL: &[&str] = &[ALBUMS, ARTISTS, TRACKS, PLAYLISTS, FAVORITES, MIXES, VIDEOS];
 
     pub fn item_type(kind: &str) -> Option<&'static str> {
         match kind {
             ALBUMS => Some(crate::item_types::ALBUM),
             ARTISTS => Some(crate::item_types::ARTIST),
             TRACKS | FAVORITES => Some(crate::item_types::TRACK),
-            PLAYLISTS => Some(crate::item_types::PLAYLIST),
+            PLAYLISTS | MIXES => Some(crate::item_types::PLAYLIST),
+            VIDEOS => Some(crate::item_types::VIDEO),
             _ => None,
         }
     }
@@ -1225,6 +1238,8 @@ pub mod payloads {
         pub offset: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub sort: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub downloaded: Option<bool>,
     }
 
     impl LibraryQueryParams {
@@ -1317,6 +1332,34 @@ pub mod payloads {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct LibraryRecentsResult {
         pub days: Vec<RecentsDay>,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SaveLaterListParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cursor: Option<String>,
+    }
+
+    impl SaveLaterListParams {
+        pub fn limit(&self) -> u32 {
+            self.limit.unwrap_or(crate::catalog_limits::DEFAULT)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct SaveLaterPage {
+        pub items: Vec<CatalogItem>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub next_cursor: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CollectionPurchasesResult {
+        pub albums: Vec<CatalogItem>,
+        pub tracks: Vec<CatalogItem>,
+        pub unreadable: u64,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

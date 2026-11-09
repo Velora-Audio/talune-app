@@ -4,12 +4,13 @@ use crate::payloads::{
     AlbumCredits, AlbumReview, AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams,
     AuthLoginParams, AuthState, CacheClearResult, CachePruneResult, CacheScopeParams,
     CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogHomeParams,
-    CatalogMoreParams, CreditContributor, CreditRole, DeviceInfo, FinishedTrack, ImageGetParams,
-    ImageGetResult, LibraryQueryParams, LibraryQueryResult, LibraryRecentsParams,
-    LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult, PlaybackState, Quality,
-    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
-    RecentsDay, RecentsEntry, RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue,
-    StatusSnapshot, TrackCredits, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
+    CatalogMoreParams, CollectionPurchasesResult, CreditContributor, CreditRole, DeviceInfo,
+    FinishedTrack, ImageGetParams, ImageGetResult, LibraryQueryParams, LibraryQueryResult,
+    LibraryRecentsParams, LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult,
+    PlaybackState, Quality, QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource,
+    QueueUnshuffleResult, RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams,
+    SaveLaterPage, SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot,
+    TrackCredits, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
     auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
@@ -198,6 +199,14 @@ impl FakeDaemon {
             }
             methods::CATALOG_MORE => self.catalog_more(id, request.params),
             methods::CATALOG_ALBUM_CREDITS => self.catalog_album_credits(id, request.params),
+            methods::COLLECTION_SAVE_LATER => self.collection_save_later(id, request.params),
+            methods::COLLECTION_SAVE_LATER_ADD => {
+                self.library_save(&method, id, request.params, true)
+            }
+            methods::COLLECTION_SAVE_LATER_REMOVE => {
+                self.library_save(&method, id, request.params, false)
+            }
+            methods::COLLECTION_PURCHASES => self.collection_purchases(id),
             methods::IMAGE_GET => image_get(id, request.params),
             methods::VIDEO_GET => video_get(id, request.params),
             methods::SETTINGS_GET => self.settings_get(id, request.params),
@@ -629,6 +638,45 @@ impl FakeDaemon {
             ],
         };
         vec![ok(methods::LIBRARY_RECENTS, id, to_value(&result))]
+    }
+
+    fn collection_save_later(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            SaveLaterListParams::default()
+        } else {
+            match serde_json::from_value::<SaveLaterListParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::COLLECTION_SAVE_LATER, id)],
+            }
+        };
+        if !valid_limit(params.limit)
+            || params.cursor.as_ref().is_some_and(|cursor| {
+                cursor.is_empty() || cursor.len() > catalog_limits::MAX_CURSOR_LEN
+            })
+        {
+            return vec![invalid_params(methods::COLLECTION_SAVE_LATER, id)];
+        }
+        let page = if params.cursor.as_deref() == Some("cur-save-later-2") {
+            SaveLaterPage {
+                items: vec![catalog::track_one()],
+                next_cursor: None,
+            }
+        } else {
+            SaveLaterPage {
+                items: vec![catalog::album_one()],
+                next_cursor: Some("cur-save-later-2".into()),
+            }
+        };
+        vec![ok(methods::COLLECTION_SAVE_LATER, id, to_value(&page))]
+    }
+
+    fn collection_purchases(&self, id: u64) -> Vec<Message> {
+        let result = CollectionPurchasesResult {
+            albums: vec![catalog::album_one()],
+            tracks: vec![catalog::track_one()],
+            unreadable: 1,
+        };
+        vec![ok(methods::COLLECTION_PURCHASES, id, to_value(&result))]
     }
 
     fn catalog_album_credits(&self, id: u64, params: Value) -> Vec<Message> {
