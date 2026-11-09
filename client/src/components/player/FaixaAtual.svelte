@@ -9,9 +9,10 @@
     trackId: string;
     foto: FotoFaixa | null;
     origem: QueueSource | null;
+    lcd?: boolean;
   }
 
-  let { trackId, foto, origem }: Propriedades = $props();
+  let { trackId, foto, origem, lcd = false }: Propriedades = $props();
 
   const vazio = $derived(trackId === '');
   const atual = $derived(foto !== null && foto.idFaixa === trackId ? foto : null);
@@ -22,6 +23,7 @@
   });
   const tituloReal = $derived(atual?.titulo ?? null);
   const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? null);
+  const albumLcd = $derived(lcd ? (atual?.album ?? null) : null);
   const linhaOrigem = $derived(linhaDaOrigem(origem));
   const destinoOrigem = $derived(destinoDaOrigem(origem));
   const destinoFaixa = $derived(
@@ -43,7 +45,7 @@
   });
 </script>
 
-<div class="agora">
+<div class="agora" data-lcd={lcd ? '' : undefined}>
   <div class="capa" aria-hidden="true">
     {#if atual?.capa}
       {#key atual.capa}
@@ -67,12 +69,12 @@
       <p class="origem" title={linhaSecundaria}>
         {#each artistasLinkaveis as artista, indice (artista.destino)}
           {#if indice > 0}, {/if}<a class="origem-link" href={artista.destino}>{artista.nome}</a>
-        {/each}
+        {/each}{#if albumLcd} — {albumLcd}{/if}
       </p>
     {:else if !vazio && linhaSecundaria}
-      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}</p>
+      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}{#if albumLcd && atual?.artista} — {albumLcd}{/if}</p>
     {/if}
-    {#if !vazio && linhaOrigem}
+    {#if !lcd && !vazio && linhaOrigem}
       {#if destinoOrigem}
         <a class={['fila-origem', 'fila-origem-link']} href={destinoOrigem} title={linhaOrigem.texto}>
           <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
@@ -106,6 +108,21 @@
     border-radius: var(--tl-radius-md);
     background: var(--tl-color-surface-raised);
     color: var(--tl-color-text-muted);
+  }
+
+  .agora[data-lcd] {
+    grid-template-columns: var(--tl-size-cover-row) minmax(0, 1fr);
+    gap: var(--tl-space-sm);
+  }
+
+  .agora[data-lcd] .capa {
+    inline-size: var(--tl-size-cover-row);
+    block-size: var(--tl-size-cover-row);
+    border-radius: var(--tl-radius-sm);
+  }
+
+  .agora[data-lcd] .faixa-texto {
+    gap: 0;
   }
 
   .capa-imagem {

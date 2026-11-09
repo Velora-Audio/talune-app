@@ -227,4 +227,33 @@ describe('FaixaAtual', () => {
     expect(body).toContain('Tocando de:</span> Busca');
     expect(body).toContain('href="#/search"');
   });
+
+  it('no LCD mostra artista e álbum na mesma linha e esconde a origem da fila', () => {
+    const origem = { kind: 'library', title: 'Músicas' } as never;
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem, lcd: true },
+    });
+
+    expect(body).toContain('data-lcd');
+    expect(body).toContain('Vidro');
+    expect(body).toContain('Maré de Vidro');
+    expect(body).not.toContain('class="fila-origem');
+  });
+
+  it('no LCD esconde o álbum quando o core não entregou', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto({ album: null }), origem: null, lcd: true },
+    });
+
+    expect(body).not.toContain(' — ');
+  });
+
+  it('fora do LCD não repete o álbum na linha do artista', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: null },
+    });
+
+    expect(body).not.toContain('Maré de Vidro');
+    expect(body).not.toContain('data-lcd');
+  });
 });

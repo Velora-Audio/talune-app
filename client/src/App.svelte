@@ -293,7 +293,7 @@
   }
 
   .casca[data-variante='completa'] main {
-    padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
+    padding-block-end: calc(var(--tl-size-mini-player) + var(--tl-space-xl) + var(--tl-space-lg));
   }
 
   .casca[data-variante='compacta'] .conteudo {
