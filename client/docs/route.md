@@ -9,15 +9,15 @@ código vence: corrija o documento antes de continuar.
 
 Fase 3 do programa 0.1 (shell). O scaffold existe, compila e passa no gate. O
 shell fala com o core pelo pipe no Windows e por `dispatch` in-process no macOS;
-Home, Busca, Detalhe e Coleção já consomem contrato, e as demais telas seguem
-placeholders de rota.
+Home, Busca, Detalhe e Coleção já consomem contrato, Explorar tem uma página WIP
+e as demais telas seguem placeholders de rota.
 
 ## 2. Implementado
 
 | Área | Onde | Estado |
 | --- | --- | --- |
 | Build SPA | `vite.config.ts`, `package.json` | Vite 8 com Svelte 5 e TypeScript |
-| Roteamento por hash | `src/lib/router/routes.ts` | nove rotas, tabela tipada |
+| Roteamento por hash | `src/lib/router/routes.ts` | doze rotas, tabela tipada |
 | Focus manager | `src/lib/router/focus.ts` | lembra por `data-focus-key` e restaura em `onRouteLoaded` |
 | Tokens e base CSS | `src/styles/`, `scripts/sync-tokens.mjs` | tokens e fontes sincronizados com lock SHA-256; derivado só com consumidor, reset, utilitário mínimo e `<style>` scoped no shell e nas rotas |
 | Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 43 comandos e o esquema de URI `talune-cover`: pipe no Windows, `MacEngine::dispatch` in-process no macOS e `engine_unavailable` nas demais; fake atrás de `TALUNE_FAKE=1`; login real e primeira saída de áudio não validados em runtime (validar só em Mac real) |
@@ -34,6 +34,7 @@ placeholders de rota.
 | Coleção | `src/routes/Library.svelte`, `src/lib/ipc/commands.ts` | `/library/:colecao` lista a biblioteca real por `library_query` (`kind`, `limit`, `offset`, `sort`): Álbuns, Artistas (perfis seguidos), Faixas e Playlists, com paginação incremental por `total`, ordem do contrato, estados de carregando/erro/vazio e "Sincronizar" por `library_sync` com as contagens devolvidas. Tocar faixa envia `source { kind: "library", title: "Músicas" }`. Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados são "Em construção", sem dado simulado ([spec](specs/2026-11-09-colecao-biblioteca.md)) |
 | Barra de navegação | `src/components/nav/` | histórico do browser, campo de busca sincronizado com `/search?q=`, texto local sem busca automática: Enter aplica a rota, a digitação não mexe na rolagem e o valor não é reescrito com o campo focado; conta sem credencial |
 | Busca | `src/routes/Search.svelte`, `src/components/nav/CampoBusca.svelte` | pesquisa de artistas, álbuns, playlists e faixas via `catalog_search`, com o escopo `catalog`/`library` do contrato no controle "Tudo" / "Minha biblioteca"; os filtros (`Tudo`, `Artistas`, `Álbuns`, `Playlists`, `Faixas`) são abas com contagem por categoria e `tipo` na querystring (`/search?q=...&tipo=artists`), filtram a exibição sem refazer a busca, têm estado vazio por categoria, trilhos paginados de cartões e lista de faixas reproduzíveis |
+| Explorar (WIP) | `src/routes/Explore.svelte`, `src/lib/router/routes.ts` | rota `/explore`; explica que a navegação por gêneros e novidades chega quando o core expuser o catálogo de exploração e oferece atalhos reais para Pesquisar, Coleção e Home, sem chamada ao engine e sem dado simulado |
 | Home com abas | `src/routes/Home.svelte`, `src/lib/ipc/commands.ts` | `For you`/`Editorial`/`Uploads` sobre `catalog_home { feed? }`; herói e trilhos por aba, selo só de campo, ver-tudo só com `next_cursor`, `requires_session` vira convite e fake do shell por feed ([spec](specs/2026-11-07-home-abas.md)). O cartão de faixa leva o `albumId` do contrato para o detalhe do álbum com `?faixa=` |
 | Estados, herói e trilhos | `src/components/comum/`, `src/routes/`, `src/lib/ipc/falha.ts` | `Esqueleto` (shimmer só sem preferência por menos movimento), `Vazio` e `Falha` (erro com retry e offline só no `engine_unavailable` do contrato) aplicados em Home, Detalhe, Busca e Coleção; herói "Continuar" usa o primeiro item real do feed, toca na ação principal e abre o detalhe na secundária; trilho rola na horizontal com trackpad/Shift+roda, setas laterais focáveis e sem prender a rolagem vertical da página ([spec](specs/2026-11-09-estados-hero-trilhos.md)) |
 | Páginas de álbum, artista e playlist | `src/routes/Detail.svelte`, `src/components/comum/` | `catalog_album`/`catalog_artist`/`catalog_playlist` com cabeçalhos, faixas, selo MAX oficial (`SeloQualidade`) só quando é MAX, `ano · N faixas · duração` no álbum, cabeçalho sem borda inferior, título de seção só no artista (`Músicas mais populares`), selo de qualidade em playlist só para o que não é lossless comum, trilhos de 5–10 colunas com passo 1 em 1, play só no hover da capa, lista de faixas sem cabeçalho de colunas (um clique seleciona, dois tocam, play em faixa já tocando alterna play/pause) e `?faixa=` que seleciona e destaca a faixa |

@@ -5,6 +5,7 @@ const required = [
   '/',
   '/auth',
   '/search',
+  '/explore',
   '/feed',
   '/library',
   '/library/:colecao',
