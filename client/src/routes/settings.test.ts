@@ -12,7 +12,7 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
   setTocador: () => {},
 }));
 
-import Settings, { secaoDaRota } from './Settings.svelte';
+import Settings, { ITENS_CONFIGURACAO, secaoDaRota } from './Settings.svelte';
 
 const fonte = readFileSync(new URL('./Settings.svelte', import.meta.url), 'utf8');
 
@@ -81,15 +81,19 @@ describe('tela de configurações', () => {
     expect(body).not.toContain('Armazenamento em disco das capas');
     expect(body).not.toContain('Limpar cache de capas');
     expect(body).not.toContain('Otimizado (1 GB)');
+    expect(body).not.toContain('capas.armazenamento');
     expect(fonte).not.toContain('CacheCapas');
+    expect(ITENS_CONFIGURACAO.map((item) => item.id)).not.toContain('capas.armazenamento');
   });
 
-  it('mantém o interruptor real de capas animadas', () => {
+  it('mantém o interruptor real de capas animadas ligado a cover.animated', () => {
     const { body } = render(Settings);
 
     expect(body).toContain('Capas animadas');
     expect(body).toContain('role="switch"');
     expect(body).toContain('Mostrar clipes');
+    expect(fonte).toContain('preferenciasDeCapa.definirAnimadas(ligada)');
+    expect(fonte).toContain('preferenciasDeCapa.definirQualidade(valor as CoverQualityId)');
   });
 
   it('sem resposta do core as preferências de capa ficam desabilitadas', () => {
