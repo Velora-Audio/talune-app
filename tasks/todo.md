@@ -156,9 +156,9 @@ Próximos (contrato já existe, só cliente):
 - [x] Coleção via `library.sync`/`library.query`: Álbuns, Artistas seguidos, Faixas, Playlists; WIP honesto para Mixes e rádios, Vídeos, Compras, Salvar para depois, Baixados
 - [x] Pesquisa: global vs biblioteca (`scope` do contrato) + filtros como abas com contagem e `?tipo=`
 - [x] Fila como sidebar (`fila.html`) + diálogo de limpar fila
-- [ ] Configurações reorganizadas (`tasks/spec-settings-ia.md`): Áudio › Saída
-- [ ] Estados offline e skeletons (`estados.html`); hero continuar no topo do feed (`hero-continuar.html`)
-- [ ] Trilhos: rolagem horizontal por trackpad; setas nas laterais
+- [x] Configurações reorganizadas (`tasks/spec-settings-ia.md`): componentes base, busca, deep link e Áudio › Saída real
+- [x] Estados offline e skeletons (`estados.html`); hero continuar no topo do feed (`hero-continuar.html`)
+- [x] Trilhos: rolagem horizontal por trackpad; setas nas laterais
 
 Precisa de core/protocol (Opus):
 - [ ] Recentes por origem com contagem ("8 músicas ouvidas · Álbum · Artista"), banco local (`talune-core/docs/specs/library.md`)
