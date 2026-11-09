@@ -74,9 +74,9 @@ fica no `talune-client`.
 ## Procedência
 
 O código migrou de `talune-windows/engine` e `talune-apple/native`, hoje
-arquivados. A tabela de migração de `docs/route.md` registra cada arquivo de
-origem. Essa referência serve ao `diff -r` de conferência e à validação do
-CoreAudio em macOS, que ainda não rodou.
+aposentados e fora do workspace. A tabela de migração de `docs/route.md`
+registra cada arquivo de origem. Essa referência serve ao `diff -r` de
+conferência e à validação do CoreAudio em macOS, que ainda não rodou.
 
 ## Gate
 

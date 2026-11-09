@@ -16,7 +16,8 @@ código vence: corrija o documento antes de continuar.
 - O binário `taluned-win` ainda não foi remontado. As peças de SO e o servidor
   de sessão estão neste repo. O composition root fica no `talune-client`; o
   despacho de domínio fica em `talune-core/crates/talune-engine-dispatch` e é
-  injetado por ele. Os dois papéis continuam na fonte arquivada.
+  injetado por ele. Os dois papéis continuam na fonte aposentada, fora do
+  workspace.
 - Nenhuma UI, catálogo, auth, fila ou decode existe neste repositório.
 
 ## 2. Implementado
@@ -80,7 +81,8 @@ Ficaram na fonte arquivada, de propósito:
 | `talune-windows/ipc/src/lib.rs` | SID e nome do pipe pelo lado do cliente |
 | `talune-apple/native/src/lib.rs` | monta `talune_player::Player` |
 
-O código veio de `talune-windows` e `talune-apple`, hoje arquivados. A tabela
+O código veio de `talune-windows` e `talune-apple`, hoje aposentados e fora do
+workspace. A tabela
 acima é a referência escrita para o `diff -r` de conferência e para a validação
 do CoreAudio em macOS, que ainda não rodou.
 
