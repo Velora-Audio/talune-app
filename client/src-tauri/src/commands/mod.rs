@@ -97,8 +97,52 @@ pub struct CatalogResults {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct LibraryResults {
-    pub tracks: Vec<TrackSummary>,
+pub struct LibraryItem {
+    #[serde(rename = "type")]
+    pub item_type: String,
+    pub id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub image_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub explicit: Option<bool>,
+    pub quality: Option<String>,
+    pub quality_tier: Option<String>,
+    pub release_date: Option<String>,
+    pub item_count: Option<u32>,
+    pub track_number: Option<u32>,
+    pub volume_number: Option<u32>,
+    pub artist_id: Option<String>,
+    pub album_id: Option<String>,
+    pub description: Option<String>,
+    pub video_cover_id: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryPage {
+    pub items: Vec<LibraryItem>,
+    pub total: u64,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryStats {
+    pub tracks: u64,
+    pub albums: u64,
+    pub artists: u64,
+    pub playlists: u64,
+    pub downloads: u64,
+    pub history: u64,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibrarySync {
+    pub tracks: u64,
+    pub albums: u64,
+    pub artists: u64,
+    pub playlists: u64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -827,19 +871,111 @@ pub async fn catalog_search(
     Ok(engine::catalog_of(&results))
 }
 
-#[tauri::command]
-pub async fn library_list() -> Result<LibraryResults, EngineError> {
-    if engine::fake_enabled() {
-        return Ok(LibraryResults {
-            tracks: fake_catalog(),
-        });
+fn library_query_params(
+    kind: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    sort: Option<String>,
+) -> Result<serde_json::Value, EngineError> {
+    let kind = kind.trim();
+    if kind.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "kind é obrigatório",
+            false,
+        ));
     }
-    let results = engine::request(
-        "library.query",
-        json!({"kind": "tracks", "limit": 50, "offset": 0}),
-    )
-    .await?;
-    Ok(engine::library_of(&results))
+    let mut params = serde_json::Map::new();
+    params.insert(String::from("kind"), json!(kind));
+    if let Some(limit) = limit {
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(offset) = offset {
+        params.insert(String::from("offset"), json!(offset));
+    }
+    if let Some(sort) = sort
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    {
+        params.insert(String::from("sort"), json!(sort));
+    }
+    Ok(serde_json::Value::Object(params))
+}
+
+fn library_sync_params(mode: Option<String>) -> serde_json::Value {
+    let mode = mode
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| String::from("full"));
+    json!({ "mode": mode })
+}
+
+fn queue_source(
+    kind: Option<String>,
+    title: Option<String>,
+) -> Result<Option<serde_json::Value>, EngineError> {
+    let kind = kind
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    let title = title
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    match (kind, title) {
+        (None, None) => Ok(None),
+        (Some(kind), Some(title)) => Ok(Some(json!({ "kind": kind, "title": title }))),
+        _ => Err(EngineError::new(
+            "invalid_request",
+            "origem da fila exige kind e title",
+            false,
+        )),
+    }
+}
+
+#[tauri::command]
+pub async fn library_query(
+    kind: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    sort: Option<String>,
+) -> Result<LibraryPage, EngineError> {
+    let params = library_query_params(kind, limit, offset, sort)?;
+    if engine::fake_enabled() {
+        let kind = params
+            .get("kind")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let limit = params
+            .get("limit")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(u64::from(talune_protocol::library_limits::DEFAULT))
+            as u32;
+        let offset = params
+            .get("offset")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0) as u32;
+        return Ok(engine::fake_library_page(kind, limit, offset));
+    }
+    let page = engine::request("library.query", params).await?;
+    engine::library_page_of(&page)
+}
+
+#[tauri::command]
+pub async fn library_stats() -> Result<LibraryStats, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_library_stats());
+    }
+    let stats = engine::request("library.stats", json!({})).await?;
+    Ok(engine::library_stats_of(&stats))
+}
+
+#[tauri::command]
+pub async fn library_sync(mode: Option<String>) -> Result<LibrarySync, EngineError> {
+    let params = library_sync_params(mode);
+    if engine::fake_enabled() {
+        return Ok(engine::fake_library_sync());
+    }
+    let sync = engine::request("library.sync", params).await?;
+    Ok(engine::library_sync_of(&sync))
 }
 
 #[tauri::command]
@@ -1032,7 +1168,10 @@ pub async fn queue_play_list(
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
     index: usize,
+    source_kind: Option<String>,
+    source_title: Option<String>,
 ) -> Result<QueueStatus, EngineError> {
+    let source = queue_source(source_kind, source_title)?;
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
@@ -1047,7 +1186,11 @@ pub async fn queue_play_list(
     let ids: Result<Vec<i64>, EngineError> =
         track_ids.iter().map(|id| parse_track_id(id)).collect();
     let ids = ids?;
-    engine::request("play", json!({"tracks": ids, "index": index})).await?;
+    let mut params = json!({"tracks": ids, "index": index});
+    if let Some(source) = source {
+        params["source"] = source;
+    }
+    engine::request("play", params).await?;
     refresh_and_emit(&app).await
 }
 
@@ -1613,6 +1756,103 @@ mod tests {
             "invalid_request"
         );
         assert_eq!(parse_track_id("abc").unwrap_err().code, "invalid_request");
+    }
+
+    #[test]
+    fn library_query_params_keep_only_the_present_fields() {
+        let minimo = library_query_params(String::from(" albums "), None, None, None).unwrap();
+
+        assert_eq!(minimo, json!({"kind": "albums"}));
+
+        let pagina = library_query_params(
+            String::from("tracks"),
+            Some(50),
+            Some(100),
+            Some(String::from(" release ")),
+        )
+        .unwrap();
+
+        assert_eq!(
+            pagina,
+            json!({"kind": "tracks", "limit": 50, "offset": 100, "sort": "release"})
+        );
+    }
+
+    #[test]
+    fn library_query_params_reject_empty_kind() {
+        assert_eq!(
+            library_query_params(String::from("  "), None, None, None)
+                .unwrap_err()
+                .code,
+            "invalid_request"
+        );
+    }
+
+    #[test]
+    fn library_sync_defaults_to_full_mode() {
+        assert_eq!(library_sync_params(None), json!({"mode": "full"}));
+        assert_eq!(
+            library_sync_params(Some(String::from(" "))),
+            json!({"mode": "full"})
+        );
+        assert_eq!(
+            library_sync_params(Some(String::from("incremental"))),
+            json!({"mode": "incremental"})
+        );
+    }
+
+    #[test]
+    fn queue_source_requires_kind_and_title_together() {
+        assert_eq!(queue_source(None, None).unwrap(), None);
+        assert_eq!(
+            queue_source(
+                Some(String::from(" library ")),
+                Some(String::from(" Músicas "))
+            )
+            .unwrap(),
+            Some(json!({"kind": "library", "title": "Músicas"}))
+        );
+        assert_eq!(
+            queue_source(Some(String::from("library")), None)
+                .unwrap_err()
+                .code,
+            "invalid_request"
+        );
+        assert_eq!(
+            queue_source(None, Some(String::from("Músicas")))
+                .unwrap_err()
+                .code,
+            "invalid_request"
+        );
+    }
+
+    #[test]
+    fn fake_library_page_slices_by_offset_and_keeps_total() {
+        let primeira = engine::fake_library_page("albums", 1, 0);
+        assert_eq!(primeira.items.len(), 1);
+        assert!(primeira.total > 1);
+        assert_eq!(primeira.items[0].item_type, "album");
+
+        let segunda = engine::fake_library_page("albums", 1, 1);
+        assert_eq!(segunda.total, primeira.total);
+        assert_ne!(segunda.items[0].id, primeira.items[0].id);
+
+        let vazia = engine::fake_library_page("future", 50, 0);
+        assert_eq!(vazia.total, 0);
+        assert!(vazia.items.is_empty());
+    }
+
+    #[test]
+    fn fake_library_stats_and_sync_share_the_counts() {
+        let stats = engine::fake_library_stats();
+        let sync = engine::fake_library_sync();
+
+        assert_eq!(stats.tracks, sync.tracks);
+        assert_eq!(stats.albums, sync.albums);
+        assert_eq!(stats.artists, sync.artists);
+        assert_eq!(stats.playlists, sync.playlists);
+        assert_eq!(stats.downloads, 0);
+        assert_eq!(stats.history, 0);
     }
 
     #[test]
