@@ -13,12 +13,6 @@
     explicito?: boolean | null;
   }
 
-  export interface EventoRoda {
-    deltaX: number;
-    deltaY: number;
-    shiftKey: boolean;
-  }
-
   export function calcularColunasDinamicas(larguraContainer: number, larguraViewport?: number): number {
     const larguraBase = (typeof larguraViewport === 'number' && larguraViewport > 0)
       ? larguraViewport
@@ -67,13 +61,6 @@
     return Math.min(maximo, Math.max(0, valor));
   }
 
-  export function deslocamentoDaRoda(evento: EventoRoda): number {
-    if (evento.shiftKey) {
-      return evento.deltaY !== 0 ? evento.deltaY : evento.deltaX;
-    }
-    return Math.abs(evento.deltaX) > Math.abs(evento.deltaY) ? evento.deltaX : 0;
-  }
-
   export function destinoDaPagina(
     rolagemAtual: number,
     larguraVisivel: number,
@@ -102,7 +89,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Cartao from './Cartao.svelte';
-  import Icone from '../Icone.svelte';
+  import BotaoSegmentado from './BotaoSegmentado.svelte';
+  import Segmentado from './Segmentado.svelte';
 
   interface Propriedades {
     titulo: string;
@@ -150,7 +138,6 @@
 
   const subtituloVisivel = $derived((subtitulo?.trim().length ?? 0) > 0);
   const itensExibidos = $derived(itens.slice(0, maximoItens));
-  const rolavel = $derived(rolagemMaxima(larguraVisivel, larguraTotal) > 0);
   const podeVoltar = $derived(podeRolar(rolagem, larguraVisivel, larguraTotal, -1));
   const podeAvancar = $derived(podeRolar(rolagem, larguraVisivel, larguraTotal, 1));
 
@@ -186,11 +173,7 @@
   function rolar(direcao: -1 | 1): void {
     const no = janelaEl;
     if (!no) return;
-    const alvo = destinoDaPagina(no.scrollLeft, no.clientWidth, no.scrollWidth, direcao);
-    const suave =
-      typeof matchMedia !== 'undefined' &&
-      matchMedia('(prefers-reduced-motion: no-preference)').matches;
-    no.scrollTo({ left: alvo, behavior: suave ? 'smooth' : 'auto' });
+    no.scrollLeft = destinoDaPagina(no.scrollLeft, no.clientWidth, no.scrollWidth, direcao);
   }
 
   function voltar(): void {
@@ -203,17 +186,6 @@
 
   function aoRolar(): void {
     if (janelaEl) atualizarMedidas(janelaEl);
-  }
-
-  function aoRolarRoda(evento: WheelEvent): void {
-    const no = janelaEl;
-    if (!no) return;
-    const delta = deslocamentoDaRoda(evento);
-    if (delta === 0) return;
-    const alvo = limitarRolagem(no.scrollLeft + delta, no.clientWidth, no.scrollWidth);
-    if (alvo === no.scrollLeft) return;
-    evento.preventDefault();
-    no.scrollLeft = alvo;
   }
 
   function tocarItem(item: ItemTrilho): void {
@@ -232,70 +204,63 @@
         {/if}
       </div>
 
-      {#if verTudo}
-        <button class="ver-tudo" type="button" onclick={() => verTudo?.()}>
-          Ver tudo
-        </button>
-      {/if}
+      <div class="controles">
+        <Segmentado rotulo={`Navegação de ${titulo}`} papel="group">
+          <BotaoSegmentado
+            rotulo={`Anterior: ${titulo}`}
+            icone="voltar"
+            controle={idLista}
+            desabilitado={!podeVoltar}
+            aoClicar={voltar}
+          />
+
+          <BotaoSegmentado
+            rotulo={`Próximo: ${titulo}`}
+            icone="avancar"
+            controle={idLista}
+            desabilitado={!podeAvancar}
+            aoClicar={avancar}
+          />
+        </Segmentado>
+
+        {#if verTudo}
+          <button class="ver-tudo" type="button" onclick={() => verTudo?.()}>
+            Ver tudo
+          </button>
+        {/if}
+      </div>
     </div>
 
-    <div class="janela">
-      <ul
-        id={idLista}
-        class="fileira"
-        bind:this={janelaEl}
-        {@attach medirLargura}
-        aria-label={`${titulo}: rolagem horizontal`}
-        style:--colunas={colunas}
-        onscroll={aoRolar}
-        onwheel={aoRolarRoda}
-      >
-        {#each itensExibidos as item (item.id)}
-          <li class="item">
-            {#if cartao}
-              {@render cartao(item)}
-            {:else}
-              <Cartao
-                titulo={item.titulo}
-                subtitulo={item.subtitulo}
-                imagemId={item.imagemId}
-                tipo={item.tipo}
-                tier={item.tier}
-                artistaId={item.artistaId}
-                explicito={item.explicito}
-                aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
-                aoAbrirArtista={item.artistaId ? () => aoAbrirItem(item.artistaId!, 'artist') : null}
-                aoTocar={aoTocarItem ? () => tocarItem(item) : null}
-              />
-            {/if}
-          </li>
-        {/each}
-      </ul>
-
-      {#if rolavel}
-        <button
-          type="button"
-          class="seta seta-anterior"
-          disabled={!podeVoltar}
-          aria-label={`Anterior em ${titulo}`}
-          aria-controls={idLista}
-          onclick={voltar}
-        >
-          <Icone nome="voltar" tamanho="pequeno" />
-        </button>
-
-        <button
-          type="button"
-          class="seta seta-proxima"
-          disabled={!podeAvancar}
-          aria-label={`Próximo em ${titulo}`}
-          aria-controls={idLista}
-          onclick={avancar}
-        >
-          <Icone nome="avancar" tamanho="pequeno" />
-        </button>
-      {/if}
-    </div>
+    <ul
+      id={idLista}
+      class="fileira"
+      bind:this={janelaEl}
+      {@attach medirLargura}
+      aria-label={`${titulo}: rolagem horizontal`}
+      style:--colunas={colunas}
+      onscroll={aoRolar}
+    >
+      {#each itensExibidos as item (item.id)}
+        <li class="item">
+          {#if cartao}
+            {@render cartao(item)}
+          {:else}
+            <Cartao
+              titulo={item.titulo}
+              subtitulo={item.subtitulo}
+              imagemId={item.imagemId}
+              tipo={item.tipo}
+              tier={item.tier}
+              artistaId={item.artistaId}
+              explicito={item.explicito}
+              aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
+              aoAbrirArtista={item.artistaId ? () => aoAbrirItem(item.artistaId!, 'artist') : null}
+              aoTocar={aoTocarItem ? () => tocarItem(item) : null}
+            />
+          {/if}
+        </li>
+      {/each}
+    </ul>
   </section>
 {/if}
 
@@ -317,6 +282,13 @@
     display: block grid;
     gap: var(--tl-space-xxs);
     min-inline-size: 0;
+  }
+
+  .controles {
+    display: block flex;
+    flex: none;
+    align-items: center;
+    gap: var(--tl-space-sm);
   }
 
   .titulo {
@@ -361,11 +333,6 @@
     }
   }
 
-  .janela {
-    position: relative;
-    min-inline-size: 0;
-  }
-
   .fileira {
     display: block flex;
     gap: var(--tl-space-md);
@@ -393,66 +360,15 @@
     scroll-snap-align: start;
   }
 
-  .seta {
-    position: absolute;
-    inset-block-start: 50%;
-    translate: 0 -50%;
-    z-index: 2;
-    display: block grid;
-    place-items: center;
-    inline-size: var(--tl-size-control-height-desktop);
-    block-size: var(--tl-size-control-height-desktop);
-    border-radius: var(--tl-radius-pill);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    background-color: var(--tl-color-surface);
-    color: var(--tl-color-text-secondary);
-    box-shadow: var(--tl-elevation-2);
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background-color: var(--tl-color-surface-overlay);
-      color: var(--tl-color-text-primary);
-      scale: 1.05;
-    }
-
-    &:active:not(:disabled) {
-      scale: 0.95;
-    }
-
-    &:disabled {
-      opacity: var(--tl-opacity-disabled);
-      cursor: default;
-      pointer-events: none;
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-    }
-  }
-
-  .seta-anterior {
-    inset-inline-start: var(--tl-space-xs);
-  }
-
-  .seta-proxima {
-    inset-inline-end: var(--tl-space-xs);
-  }
-
-  @media (pointer: coarse) {
-    .seta {
-      inline-size: var(--tl-size-control-height-mobile);
-      block-size: var(--tl-size-control-height-mobile);
-    }
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    .ver-tudo,
-    .seta {
+    .fileira {
+      scroll-behavior: smooth;
+    }
+
+    .ver-tudo {
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
-        color var(--tl-motion-fast) var(--tl-motion-easing-standard),
-        scale var(--tl-motion-fast) var(--tl-motion-easing-standard);
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
   }
 </style>
