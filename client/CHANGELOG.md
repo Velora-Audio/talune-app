@@ -264,6 +264,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- Home: o trilho de faixas mantém o `album_id` do contrato no DTO do shell (`CatalogHomeItem`), no tipo do IPC e no mapeamento do cartão. Abrir um item de "Spotlighted Uploads" leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes o id da faixa ia sem álbum e o detalhe caía no fallback álbum→artista→playlist, mostrando "Não foi possível carregar a página".
 - Shell guarda o último status do pipe (`remember_status`) em toda leitura de `status`; eventos de posição e estado deixam de mesclar sobre status vazio ou velho, o que fazia a barra mostrar o id, depois "Nada tocando", e o volume voltar sozinho.
 - `commands::exclusive_set` restaurado no `mod.rs`: havia sido removido
   enquanto seguia registrado em `lib.rs`, `COMMANDS` e capability, quebrando a

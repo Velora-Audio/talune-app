@@ -1,7 +1,8 @@
 <script module lang="ts">
   import { catalogAlbum, catalogArtist, catalogHome, queuePlay, queueTrack } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
-  import type { CatalogHomePage, FeedHome } from '../lib/ipc/types';
+  import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
+  import type { ItemTrilho } from '../components/comum/Trilho.svelte';
 
   export interface EstadoHome {
     carregando: boolean;
@@ -32,6 +33,20 @@
 
   export function feedSemFonte(feed: FeedHome): boolean {
     return FEEDS_SEM_FONTE.includes(feed);
+  }
+
+  export function itemDoTrilho(item: CatalogHomeItem): ItemTrilho {
+    return {
+      id: item.id,
+      titulo: item.title,
+      subtitulo: item.subtitle,
+      imagemId: item.imageId,
+      tipo: item.type,
+      tier: item.qualityTier,
+      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      albumId: item.albumId ?? null,
+      explicito: item.explicit,
+    };
   }
 
   export const estadoHome = $state<EstadoHome>({
@@ -162,7 +177,7 @@
   import Vazio from '../components/comum/Vazio.svelte';
   import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
-  import Trilho, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
+  import Trilho, { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
 
   const logada = $derived(sessaoAuth.logada);
@@ -184,16 +199,7 @@
   const tocador = getTocador();
 
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
-    return secao.items.map((item) => ({
-      id: item.id,
-      titulo: item.title,
-      subtitulo: item.subtitle,
-      imagemId: item.imageId,
-      tipo: item.type,
-      tier: item.qualityTier,
-      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
-      explicito: item.explicit,
-    }));
+    return secao.items.map(itemDoTrilho);
   }
 
   function abrirItem(itemId: string, itemTipo?: string, albumId?: string | null): void {
@@ -364,8 +370,8 @@
             subtitulo={destaque.subtitle}
             imagemId={destaque.imageId}
             images={imagens}
-            aoContinuar={() => abrirItem(destaque.id, destaque.type)}
-            aoVerDetalhe={() => abrirItem(destaque.id, destaque.type)}
+            aoContinuar={() => abrirItem(destaque.id, destaque.type, destaque.albumId ?? null)}
+            aoVerDetalhe={() => abrirItem(destaque.id, destaque.type, destaque.albumId ?? null)}
           />
         {/if}
 

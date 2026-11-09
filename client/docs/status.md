@@ -4,6 +4,13 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
+  mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
+  do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes
+  o id da faixa ia sem álbum para o detalhe, que caía no fallback
+  álbum→artista→playlist e mostrava "Não foi possível carregar a página".
+  Testes: `catalog_home_track_item_keeps_the_album_id` no shell e
+  `itemDoTrilho` no `Home.test.ts`.
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).

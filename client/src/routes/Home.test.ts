@@ -11,8 +11,16 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
   setTocador: () => {},
 }));
 import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+import { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
 import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
-import Home, { ABAS_HOME, carregarHome, derivarRegiao, estadoHome, trocarAba } from './Home.svelte';
+import Home, {
+  ABAS_HOME,
+  carregarHome,
+  derivarRegiao,
+  estadoHome,
+  itemDoTrilho,
+  trocarAba,
+} from './Home.svelte';
 
 const fonte = readFileSync(new URL('./Home.svelte', import.meta.url), 'utf8');
 
@@ -209,6 +217,28 @@ describe('trilho com paginação', () => {
     });
 
     expect(corpo().match(/Ver tudo/g)).toHaveLength(1);
+  });
+});
+
+describe('item de trilho', () => {
+  it('mantém o álbum da faixa para abrir a página do álbum com a faixa destacada', () => {
+    const trilho = itemDoTrilho({
+      type: 'track',
+      id: '568804359',
+      title: 'Wilderness Of Lovers',
+      subtitle: 'MOKOŠ',
+      imageId: '5e73bdd3/08b4/4ffe/97ca/193985106166',
+      quality: 'HI_RES_LOSSLESS',
+      qualityTier: 'hi_res',
+      artistId: '87947295',
+      albumId: '568804358',
+      explicit: false,
+    });
+
+    expect(trilho.albumId).toBe('568804358');
+    expect(destinoFaixaNoAlbum(trilho.albumId!, trilho.id)).toBe(
+      '#/detail/568804358?tipo=album&faixa=568804359',
+    );
   });
 });
 

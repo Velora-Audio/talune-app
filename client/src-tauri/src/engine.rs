@@ -1637,6 +1637,7 @@ fn catalog_home_item(item: payloads::CatalogItem) -> CatalogHomeItem {
         quality: item.quality.map(|quality| quality.as_str().to_owned()),
         quality_tier: item.quality_tier,
         artist_id: item.artist_id,
+        album_id: item.album_id,
         explicit: item.explicit,
     }
 }
@@ -1847,6 +1848,7 @@ fn fake_home_item(
         quality: quality.map(str::to_owned),
         quality_tier: None,
         artist_id,
+        album_id: None,
         explicit: Some(id.contains("01")),
     }
 }
@@ -2598,6 +2600,43 @@ mod tests {
         let images = page.images.expect("template de capa");
         assert!(images.url.contains("{id}"));
         assert_eq!(images.sizes.first().copied(), Some(80));
+    }
+
+    #[test]
+    fn catalog_home_track_item_keeps_the_album_id() {
+        let page = catalog_home_of(&json!({
+            "sections": [{
+                "id": "spotlighted_uploads",
+                "kind": "track_list",
+                "title": "Spotlighted Uploads",
+                "layout": "list",
+                "items": [{
+                    "type": "track",
+                    "id": "568804359",
+                    "title": "Wilderness Of Lovers",
+                    "subtitle": "MOKOŠ",
+                    "image_id": "5e73bdd3/08b4/4ffe/97ca/193985106166",
+                    "quality": "HI_RES_LOSSLESS",
+                    "quality_tier": "hi_res",
+                    "duration_ms": 220000,
+                    "track_number": 1,
+                    "volume_number": 1,
+                    "explicit": false,
+                    "artist_id": "87947295",
+                    "album_id": "568804358"
+                }]
+            }]
+        }))
+        .expect("catalog.home");
+
+        let item = &page.sections[0].items[0];
+        assert_eq!(item.album_id.as_deref(), Some("568804358"));
+
+        let encoded = serde_json::to_value(&page).expect("json");
+        assert_eq!(
+            encoded["sections"][0]["items"][0]["albumId"],
+            json!("568804358")
+        );
     }
 
     #[test]
