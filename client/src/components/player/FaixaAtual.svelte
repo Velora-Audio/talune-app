@@ -46,7 +46,9 @@
 <div class="agora">
   <div class="capa" aria-hidden="true">
     {#if atual?.capa}
-      <img class="capa-imagem" src={atual.capa} alt="" {@attach falhaDeCapa(atual.capa)} />
+      {#key atual.capa}
+        <img class="capa-imagem" src={atual.capa} alt="" {@attach falhaDeCapa(atual.capa)} />
+      {/key}
     {:else}
       <Icone nome="musica" />
     {/if}

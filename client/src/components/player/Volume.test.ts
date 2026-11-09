@@ -128,8 +128,24 @@ describe('Volume', () => {
     expect(fonte).toContain('gatilho?.focus()');
   });
 
-  it('com barra horizontal o ícone só alterna mudo e o painel é compacto', () => {
-    expect(fonte).toContain('if (conhecido) aoAlternarMudo();');
+  it('duplo clique no ícone alterna o mudo', () => {
+    expect(fonte).toContain('ondblclick={aoDuploCliqueIcone}');
+    expect(fonte).toContain('aoDuploCliqueIcone');
+    expect(fonte).toContain('aoAlternarMudo()');
+  });
+
+  it('clique simples espera a janela do duplo clique antes de agir', () => {
+    expect(fonte).toContain('clearTimeout(cliqueAtrasado)');
+    expect(fonte).toContain('INTERVALO_DUPLO_CLIQUE_MS');
+    expect(fonte).toContain('void alternarPainel()');
+  });
+
+  it('o painel de volume não repete o ícone de volume dentro', () => {
+    expect(fonte.match(/<Icone/g) ?? []).toHaveLength(1);
+    expect(fonte.slice(fonte.indexOf('id="volume-painel"'))).not.toContain('<Icone');
+  });
+
+  it('painel compacto continua fechando no modo horizontal', () => {
     expect(fonte).toContain('hidden={!aberto || horizontal}');
     expect(fonte).toContain('max-inline-size: calc(var(--tl-space-4xl) * 2)');
     expect(fonte).not.toContain('inline-size: calc(var(--tl-space-4xl) * 3)');

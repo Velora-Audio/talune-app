@@ -4,6 +4,21 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Barra do player, ícone da fila (2026-11-09, fix): o botão Fila usa o glifo
+  `bx-queue` do Boxicons.
+- Barra do player, volume (2026-11-09, fix): duplo clique no ícone alterna o
+  mudo, com janela de espera para o clique simples não duplicar; o painel
+  vertical perde o ícone de volume e mantém o botão textual de silenciar.
+- Barra do player, selo de qualidade (2026-11-09, fix): o selo não some mais
+  em barra estreita; evento parcial sem qualidade preserva o último selo da
+  mesma faixa e a faixa nova usa apenas o selo que o core mandar.
+- Barra do player, volume entre sessões (2026-11-09, fix): o último volume e o
+  mudo ficam em `talune.volume` (mesmo padrão de Aparência) e são reaplicados
+  uma vez quando o engine responde, sem tocar no volume travado.
+- Barra do player, hidratação de faixa (2026-11-09, fix): o evento parcial de
+  `talune://queue-status` com faixa nova atualiza faixa, capa, título, artista,
+  duração, posição e selo; campo ausente preserva o valor conhecido, inclusive
+  a trava de volume, e a capa remonta por URL para não herdar a imagem anterior.
 - Revisão da wire 1.19 (2026-11-09, fix): código morto de qualidade de capa
   saiu do shell, da permissão e do IPC (`cover_quality_get`/`cover_quality_set`,
   `CoverQuality`, `CoverQualityId`); `SettingSelect` saiu por não ter

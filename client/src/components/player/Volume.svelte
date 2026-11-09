@@ -1,5 +1,6 @@
 <script module lang="ts">
   export const LARGURA_MINIMA_VOLUME_HORIZONTAL = 720;
+  export const INTERVALO_DUPLO_CLIQUE_MS = 220;
 
   export function cabeVolumeHorizontal(larguraContainer: number): boolean {
     return Number.isFinite(larguraContainer) && larguraContainer >= LARGURA_MINIMA_VOLUME_HORIZONTAL;
@@ -29,7 +30,7 @@
 </script>
 
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import {
     dicaVolume,
     motivoVolumeBloqueado,
@@ -58,6 +59,7 @@
   let gatilho = $state<HTMLButtonElement | null>(null);
   let painel = $state<HTMLDivElement | null>(null);
   let larguraPai = $state(0);
+  let cliqueAtrasado: ReturnType<typeof setTimeout> | null = null;
 
   const motivo = $derived(motivoVolumeBloqueado(conhecido, travado, motivoTrava));
   const bloqueado = $derived(motivo !== null);
@@ -76,13 +78,30 @@
     return 'volume-alto';
   }
 
-  async function aoClicarIcone(): Promise<void> {
-    if (horizontal) {
-      if (conhecido) aoAlternarMudo();
-      return;
-    }
-    await alternarPainel();
+  function cancelarClique(): void {
+    if (cliqueAtrasado === null) return;
+    clearTimeout(cliqueAtrasado);
+    cliqueAtrasado = null;
   }
+
+  function aoClicarIcone(): void {
+    cancelarClique();
+    cliqueAtrasado = setTimeout(() => {
+      cliqueAtrasado = null;
+      if (horizontal) {
+        if (conhecido) aoAlternarMudo();
+        return;
+      }
+      void alternarPainel();
+    }, INTERVALO_DUPLO_CLIQUE_MS);
+  }
+
+  function aoDuploCliqueIcone(): void {
+    cancelarClique();
+    if (conhecido) aoAlternarMudo();
+  }
+
+  onDestroy(cancelarClique);
 
   async function alternarPainel(): Promise<void> {
     if (aberto) {
@@ -162,7 +181,8 @@
     data-focus-key="tocador-volume-abrir"
     title={dica}
     bind:this={gatilho}
-    onclick={() => void aoClicarIcone()}
+    onclick={aoClicarIcone}
+    ondblclick={aoDuploCliqueIcone}
     {@attach (elemento) => {
       const roda = (evento: WheelEvent) => {
         if (bloqueado) return;
@@ -220,14 +240,14 @@
     />
     <button
       type="button"
-      class="botao"
+      class="mudo"
       aria-label={mudo ? 'Restaurar som' : 'Silenciar'}
       aria-pressed={mudo}
       data-focus-key="tocador-mudo"
       disabled={!conhecido}
       onclick={() => aoAlternarMudo()}
     >
-      <Icone nome={mudo ? 'volume-mudo' : 'volume-alto'} />
+      {mudo ? 'Restaurar som' : 'Silenciar'}
     </button>
     {#if erro}
       <p id="volume-erro" class="erro" role="alert">{erro}</p>
@@ -320,6 +340,34 @@
     &:focus-visible {
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: var(--tl-size-focus-offset);
+    }
+  }
+
+  .mudo {
+    padding-block: var(--tl-space-xxs);
+    padding-inline: var(--tl-space-sm);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+
+    &:hover:not(:disabled) {
+      background: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:active:not(:disabled) {
+      background: var(--tl-color-overlay-pressed);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+
+    &:disabled {
+      opacity: var(--tl-opacity-disabled);
+      cursor: not-allowed;
     }
   }
 

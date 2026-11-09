@@ -173,12 +173,6 @@
     margin-inline-start: var(--tl-space-sm);
   }
 
-  @container tocador (inline-size < 56rem) { /* token-pendente: limiar de container do selo de qualidade */
-    .ancora-qualidade {
-      display: none;
-    }
-  }
-
   .tocador[data-tier='lossy'] {
     --trilho-cor: var(--tl-color-quality-low);
   }

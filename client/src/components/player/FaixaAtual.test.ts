@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { FotoFaixa } from '../../lib/tocador/Tocador.svelte';
 import FaixaAtual from './FaixaAtual.svelte';
+
+const fonte = readFileSync(new URL('./FaixaAtual.svelte', import.meta.url), 'utf8');
 
 function foto(parcial: Partial<FotoFaixa> = {}): FotoFaixa {
   return {
@@ -24,6 +27,10 @@ describe('FaixaAtual', () => {
     expect(body).toContain('Vidro');
     expect(body).toContain('src="https://images.example/ab/160x160.jpg"');
     expect(body).not.toContain('>14234195<');
+  });
+
+  it('remonta a capa quando a url muda para não herdar a imagem anterior', () => {
+    expect(fonte).toContain('{#key atual.capa}');
   });
 
   it('revela o texto truncado no title', () => {
