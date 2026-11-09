@@ -177,3 +177,15 @@ mac — repete a lacuna de hoje. Ultrapassado pelo fast-forward.
 2. `position` tem throttle no caminho Windows, ou a UI filtra?
 3. `Error` e `DeviceLost` viram evento Tauri ou só `trace`?
 4. CI tem runner macOS para o teste de integração, ou débito?
+
+## 12. Decisões da execução (2026-11-09)
+
+1. Bomba no shell, dentro da tarefa da ponte, e também no root do Windows
+   (`engine/src/root.rs`) como observador único do processo; os dois lados
+   gravam Recentes. `position` continua sem throttle. `Error` e `DeviceLost`
+   seguem só em `trace` pela mesma lista do Windows.
+2. Nenhum runner macOS no CI desta entrega: os testes de `engine/tests/mac.rs`
+   rodam local e o gate foi executado em macOS arm64.
+3. A família `library` no pipe do Windows não entrou: o sidecar e o
+   `talune-engine-pipe` não a conhecem, e a spec a coloca na Fatia 0 do wire
+   1.19. O evento é emitido no root e filtrado até lá.

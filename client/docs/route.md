@@ -43,6 +43,7 @@ e as demais telas seguem placeholders de rota.
 | Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 | Deep link `tidal://` | `src-tauri/src/links.rs`, `src-tauri/src/lib.rs`, `src/App.svelte`, `src/routes/Detail.svelte` | parser puro `rota_do_link` (tipos e id restritos), entrega por `talune://link` com `talune://pronto` para a partida fria, rota `/detail/:id?tipo=`; spec `docs/specs/2026-11-06-deep-link-tidal.md` |
 | Ciclo de vida do engine no Windows | `src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`, `engine/src/root.rs` | watchdog de sessões no engine (`taluned-win` para o player e sai ~3 s após a última sessão do pipe cair), shell sobe sidecar filho em `Lost`/`Offline` via `talune_engine_pipe::try_start` e se autoatribui Job Object `KILL_ON_JOB_CLOSE` no `setup`; spec `docs/specs/2026-11-08-encerramento-engine.md` |
+| Ponte de eventos no macOS | `src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`, `engine/src/root.rs` | tarefa no `setup` assina `Player::subscribe` e `Dispatcher::subscribe_events` e reemite a mesma família Tauri do Windows, com `merge_event`/`forward_event`/`LAST_STATUS` destravados para `any(windows, macos)`; `RecvError::Lagged` refaz `status` em vez de encerrar o laço; eventos de faixa passam por `observe_player_event` em `spawn_blocking`, e `library.recentsChanged` vira `talune://library-recents-changed` com `{}` no mac e no root do Windows; `shutdown_engine` chama `player.stop()` no `RunEvent::Exit` ([spec](specs/2026-11-09-ponte-eventos-macos.md)) |
 | Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; ciclo de vida da janela (tamanho de 85%, `window-state`, fechar oculta no macOS) em `src-tauri/src/lib.rs`; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 
 ## 3. Não implementado
@@ -84,6 +85,14 @@ Não afirmar que existe:
   `Sidebar` só reserva a folga vertical;
 - validação em runtime da barra de título: sem `npm run tauri dev` nesta
   entrega, cliques reais em Windows e semáforos em Mac não foram conferidos;
+- throttle de `position` na ponte de eventos: o shell emite direto, como o
+  caminho Windows; a UI ainda não filtra. Débito aberto pela spec da ponte;
+- família `library` no pipe do Windows: o sidecar (`talune-audio`) e
+  `talune-engine-pipe` ainda não conhecem a família, então
+  `talune://library-recents-changed` não atravessa o pipe até a Fatia 0 do
+  plano wire 1.19. O registro de Recentes no root já grava;
+- UI de Recentes: o evento `talune://library-recents-changed` existe no shell,
+  mas nenhuma tela assina ainda;
 - áudio nativo de desktop ou de mobile;
 - i18n, tema claro, atmosfera Mica ou glass;
 - assinatura, updater e deep link. Empacotamento sem assinatura roda em GNU;
@@ -92,9 +101,10 @@ Não afirmar que existe:
 ## 4. Próximos passos
 
 1. Ponte contínua de eventos (`playback.state`, `track.started`, `track.ended`,
-   `position`) no shell, sem levar JSON cru ao WebView. Hoje a barra só recebe
-   `talune://queue-status` depois de cada comando. É o caminho mais curto para
-   título, artista e capa da barra.
+   `position`) no shell: o mac já reemite a família Tauri do Windows a partir de
+   `Player::subscribe`, e os dois lados registram Recentes. Falta o throttle de
+   `position`, a UI de Recentes, a família `library` no sidecar do Windows e a
+   conferência em Mac real.
 2. Fase 4, fatia por tela: auth, home, busca, biblioteca, detalhe, fila e
    settings, nessa ordem, usando os wrappers de `src/lib/ipc/commands.ts`.
 3. Decisão do dono sobre MSVC (S1): `tauri build` em GNU gera MSI/NSIS sem
