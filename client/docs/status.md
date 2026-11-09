@@ -4,6 +4,8 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Barra do player, ícone da fila (2026-11-09, fix): o botão Fila usa o glifo
+  `bx-queue` do Boxicons.
 - Barra do player, volume (2026-11-09, fix): duplo clique no ícone alterna o
   mudo, com janela de espera para o clique simples não duplicar; o painel
   vertical perde o ícone de volume e mantém o botão textual de silenciar.

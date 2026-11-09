@@ -75,7 +75,7 @@
     favorito: 'bx-heart',
     reticencias: 'bx-dots-horizontal',
     letra: 'bx-captions',
-    fila: 'bx-list',
+    fila: 'bx-queue',
     dispositivo: 'bx-speaker',
     'volume-mudo': 'bx-volume-mute',
     'volume-baixo': 'bx-volume-low',

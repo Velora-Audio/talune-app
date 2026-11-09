@@ -54,6 +54,10 @@ describe('Icone', () => {
     expect(fonte).toContain("aviso: 'bx-alert-triangle'");
   });
 
+  it('usa o glifo queue no botão da fila de reprodução', () => {
+    expect(fonte).toContain("fila: 'bx-queue'");
+  });
+
   it('mapeia as nove áreas da coleção para glifos do Boxicons', () => {
     expect(fonte).toContain("radio: 'bx-radio'");
     expect(fonte).toContain("'lista-musica': 'bx-list-music'");
