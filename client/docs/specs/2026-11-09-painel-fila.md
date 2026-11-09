@@ -1,6 +1,6 @@
 # Painel lateral da fila
 
-Data: 2026-11-09. Branch: `feat/fila-sidebar`. Repositório: `talune-client`.
+Data: 2026-11-09. Branch: `fix/fila-aside`. Repositório: `talune-client`.
 
 Status: implementado no cliente. Sem método novo no contrato.
 
@@ -30,7 +30,15 @@ fila e para a reprodução (`talune-player::set_queue`).
 
 ## 3. Decisão
 
-- O painel é lateral, sobre o conteúdo, acima da barra do player.
+- O painel é um `aside` ancorado no layout, na terceira coluna do grid do
+  shell, à direita do conteúdo e acima da barra do player. Como o rail da
+  esquerda, ele ocupa a altura disponível e empurra/encolhe o conteúdo
+  principal; não é sobreposição flutuante em janela larga. A largura vem do
+  token `size.queuePanel` (`--tl-size-queue-panel`).
+- Abaixo de `64rem` de viewport (limiar `token-pendente`, sem token de
+  breakpoint no design) o painel vira sobreposição ancorada à direita, com a
+  mesma largura limitada pela viewport, acima da barra do player. A escolha
+  existe para não esmagar o conteúdo principal em janela estreita.
 - A lista nasce de `queue.get`; enquanto aberto, `queue.changed` recarrega a
   mesma consulta. O shell traduz o evento para `talune://queue-changed` com
   `length` e `index`, sem JSON cru.
@@ -47,14 +55,22 @@ fila e para a reprodução (`talune-player::set_queue`).
   confirmação do mock: consequência explícita, Cancelar com foco inicial,
   Esc e foco devolvido ao gatilho.
 - "Salvar como playlist" fica fora porque o contrato não tem método (R8).
-- O painel usa `role="dialog"` não modal, `aria-labelledby`, foco preso por Tab,
-  Esc, clique fora, devolução de foco ao gatilho e `aria-live="polite"` para a
-  faixa atual.
+- O painel é `<aside aria-label="Fila de reprodução">`. Como não é modal, não
+  tem backdrop, não prende o foco e não intercepta clique fora. A ordem de
+  tabulação é a natural do documento. Esc fecha somente quando o foco está
+  dentro do painel; o atalho e o botão continuam alternando de qualquer lugar.
+  `aria-live="polite"` anuncia a faixa atual.
+- O estado aberto/fechado é preferência local de layout, gravada em
+  `talune.fila-aberta`, no mesmo padrão do rail. Ao iniciar com a preferência
+  aberta, o painel carrega a fila.
+- A abertura anima a largura no modo ancorado e o deslocamento no modo
+  sobreposto, só sob `prefers-reduced-motion: no-preference`.
 
 ## 4. Comportamento esperado
 
 - Abrir pelo botão Fila do player ou por Ctrl+Shift+F; o botão fica pressionado
-  enquanto o painel está aberto.
+  enquanto o painel está aberto. A preferência aberta sobrevive ao reinício.
+- Fechar pelo botão, pelo atalho ou por Esc com o foco dentro do painel.
 - Cabeçalho: "Fila", contagem no singular/plural e origem no formato
   "Tipo · Título" quando `QueueSource` vier preenchido.
 - Faixa atual destacada com `aria-current="true"`; cada item mostra posição,
@@ -69,10 +85,11 @@ fila e para a reprodução (`talune-player::set_queue`).
 
 - `src/lib/fila/filaPainel.test.ts`: carga, cache de metadado, pular, limpar,
   erro, `queue.changed`, descarte de resposta atrasada e rótulos.
-- `src/lib/fila/atalhoFila.test.ts`: Ctrl/Cmd+Shift+Q e recusas.
-- `src/lib/fila/focoPainel.test.ts`: ciclo de foco e seletor.
-- `src/components/fila/PainelFila.test.ts`: diálogo, cabeçalho, origem, lista,
-  link do álbum, faixa atual, `aria-live`, vazio, confirmação e tripwires.
+- `src/lib/fila/atalhoFila.test.ts`: Ctrl/Cmd+Shift+F e recusas.
+- `src/lib/fila/focoPainel.test.ts`: foco dentro/fora do painel para o Esc.
+- `src/components/fila/PainelFila.test.ts`: `aside` com rótulo, cabeçalho,
+  origem, lista, link do álbum, faixa atual, `aria-live`, vazio, confirmação e
+  tripwires contra modal, backdrop e foco preso.
 - `src-tauri/src/engine.rs`: `queue_view_of` com origem e `durationMs`, e
   `queue_changed_of`.
 
@@ -82,5 +99,5 @@ fila e para a reprodução (`talune-player::set_queue`).
 - Salvar a fila como playlist.
 - Preservar `QueueSource` depois de pular: o comando `queue_play_list` não
   recebe `source`, então o core devolve a fila seguinte sem origem.
-- Validar foco com teclado no WebView2, foco na janela nativa e layout em telas
-  estreitas com o app em execução.
+- Validar foco com teclado no WebView2, foco na janela nativa e a transição
+  entre painel ancorado e sobreposto com o app em execução.
