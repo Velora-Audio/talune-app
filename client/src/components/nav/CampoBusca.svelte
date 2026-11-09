@@ -1,10 +1,8 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import { push, router } from 'svelte-spa-router';
-  import { criarBuscaAdiada } from '../../lib/buscaAdiada';
 
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
-  const busca = criarBuscaAdiada((texto) => void push(destinoBusca(texto)));
 
   let focado = $state(false);
   let rascunho = $state('');
@@ -30,14 +28,13 @@
 
   function irParaBusca(evento: SubmitEvent): void {
     evento.preventDefault();
-    busca.aplicarJa(texto);
+    void push(destinoBusca(texto));
   }
 
   function digitar(evento: Event): void {
     const alvo = evento.currentTarget;
     if (!(alvo instanceof HTMLInputElement)) return;
     rascunho = alvo.value;
-    busca.agendar(alvo.value);
   }
 
   function aoFocar(): void {
@@ -48,10 +45,7 @@
 
   function aoDesfocar(): void {
     focado = false;
-    busca.descarregar();
   }
-
-  $effect(() => () => busca.cancelar());
 </script>
 
 <svelte:window onkeydown={focar} />
