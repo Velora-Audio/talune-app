@@ -4,6 +4,28 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Painel da fila (2026-11-09). Spec em
+  [specs/2026-11-09-painel-fila.md](specs/2026-11-09-painel-fila.md).
+  - O botão Fila do player deixou de ser desabilitado e abre o painel lateral;
+    Ctrl+Shift+F alterna, e Esc, clique fora ou o botão de fechar encerram. O
+    foco volta ao gatilho, Tab fica preso no painel e a faixa atual é anunciada
+    por `aria-live`.
+  - A lista vem de `queue.get` e recarrega em `queue.changed` (evento novo
+    `talune://queue-changed` no shell, com `length` e `index`). O metadado de cada
+    id vem de `track`, com `durationMs` incluído no `TrackRef`.
+  - Cabeçalho mostra contagem e `QueueSource`; `QueueView` passou a carregar
+    `sourceKind`, `sourceItemType` e `sourceItemId`, sem token nem URL.
+  - Clicar numa faixa pula com `queue_play_list` (`play { tracks, index }`). O
+    link do álbum usa `?tipo=album&faixa=` com `albumId` e o id do item.
+  - "Limpar fila" chama `queue_set` com lista vazia depois do diálogo de
+    confirmação; "Salvar como playlist" não aparece porque o contrato não tem
+    método. Arrastar para reordenar ficou fora porque não há método de mover e
+    `queue.set` substitui a fila inteira.
+  - Verificado por `npm run check`, `npm run test`, `npm run build`,
+    `npm run lint:css`, `cargo fmt`, `cargo clippy` e `cargo test`. Não
+    verificado em app real: foco com teclado no WebView2, foco na janela nativa,
+    posição do painel em telas estreitas e áudio real.
+
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).
