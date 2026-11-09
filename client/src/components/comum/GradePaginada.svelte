@@ -80,7 +80,7 @@
 
   const podeVoltar = $derived(inicio > 0);
   const podeAvancar = $derived(inicio < inicioMaximo);
-  const temMaisQueUmaPagina = $derived(itens.length > colunas);
+  const mostrarVerTodos = $derived(verTudo !== null || itens.length > colunas);
 
   $effect(() => {
     if (inicio > inicioMaximo) {
@@ -159,7 +159,7 @@
           </div>
         {/if}
 
-        {#if temMaisQueUmaPagina}
+        {#if mostrarVerTodos}
           <button
             type="button"
             class="botao-ver-todos"

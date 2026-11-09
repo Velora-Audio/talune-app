@@ -8,12 +8,13 @@ const required = [
   '/feed',
   '/library',
   '/detail/:id',
+  '/artist/:id/:secao',
   '/queue',
   '/settings',
 ];
 
 describe('route contract', () => {
-  it('exposes the eight routes of the 0.1 shell', () => {
+  it('exposes the nine routes of the 0.1 shell', () => {
     expect([...routePaths].sort()).toEqual([...required].sort());
   });
 
