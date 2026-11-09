@@ -222,6 +222,12 @@ export interface QueueSource {
   itemId?: string | null;
 }
 
+export interface OutputFallback {
+  requestedMode: string;
+  mode: string;
+  code: string;
+}
+
 export interface QueueStatus {
   trackId: string;
   positionMs: number;
@@ -236,6 +242,9 @@ export interface QueueStatus {
   repeat: string | null;
   qualityLabel: string | null;
   qualityTier: string | null;
+  mode: string | null;
+  deviceId: string | null;
+  fallback: OutputFallback | null;
   source: QueueSource | null;
   error: string | null;
   buffering: boolean | null;

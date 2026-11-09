@@ -261,6 +261,14 @@ impl QueueSourceDto {
     }
 }
 
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FallbackStatus {
+    pub requested_mode: String,
+    pub mode: String,
+    pub code: String,
+}
+
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueStatus {
@@ -277,6 +285,9 @@ pub struct QueueStatus {
     pub repeat: Option<String>,
     pub quality_label: Option<String>,
     pub quality_tier: Option<String>,
+    pub mode: Option<String>,
+    pub device_id: Option<String>,
+    pub fallback: Option<FallbackStatus>,
     pub source: Option<QueueSourceDto>,
     pub error: Option<String>,
     pub buffering: Option<bool>,
@@ -338,6 +349,8 @@ pub struct FakePlayer {
     quality_label: Option<String>,
     quality_tier: Option<String>,
     repeat: Option<String>,
+    exclusive: bool,
+    device_id: Option<String>,
     source: Option<QueueSourceDto>,
 }
 
@@ -355,6 +368,8 @@ impl Default for FakePlayer {
             quality_label: None,
             quality_tier: None,
             repeat: None,
+            exclusive: false,
+            device_id: Some(String::from("fake-device")),
             source: None,
         }
     }
@@ -452,6 +467,13 @@ fn fake_status(
         repeat: player.repeat.clone(),
         quality_label: player.quality_label.clone(),
         quality_tier: player.quality_tier.clone(),
+        mode: Some(if player.exclusive {
+            String::from("exclusive")
+        } else {
+            String::from("shared")
+        }),
+        device_id: player.device_id.clone(),
+        fallback: None,
         source: player.source.clone(),
         error: None,
         buffering: None,
@@ -1544,10 +1566,11 @@ pub async fn exclusive_set(
     enabled: bool,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
-        let player = lock_player(&state)?;
-        let status = status_for(&player)?;
-        drop(player);
-        let _ = enabled;
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.exclusive = enabled;
+            status_for(&player)?
+        };
         emit_status(&app, &status)?;
         return Ok(status);
     }
@@ -1569,13 +1592,19 @@ pub async fn devices_list() -> Result<Vec<DeviceSummary>, EngineError> {
 }
 
 #[tauri::command]
-pub async fn device_select(app: AppHandle, device_id: String) -> Result<QueueStatus, EngineError> {
+pub async fn device_select(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    device_id: String,
+) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
-        return Err(EngineError::new(
-            "invalid_request",
-            "seleção de dispositivo indisponível no fake",
-            false,
-        ));
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.device_id = Some(device_id);
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
     }
     engine::request("device.select", json!({"device": device_id})).await?;
     refresh_and_emit(&app).await

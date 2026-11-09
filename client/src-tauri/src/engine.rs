@@ -19,8 +19,9 @@ use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CoverAnimated, CoverQuality, DeviceSummary, LibraryItem, LibraryPage, LibraryStats,
-    LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
+    CoverAnimated, CoverQuality, DeviceSummary, FallbackStatus, LibraryItem, LibraryPage,
+    LibraryStats, LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef,
+    TrackSummary,
 };
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -127,7 +128,7 @@ static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock:
 
 #[cfg(windows)]
 fn pipe_subscription() -> Subscription {
-    Subscription::only(["playback", "track", "position", "queue"])
+    Subscription::only(["playback", "track", "position", "queue", "output"])
 }
 
 #[cfg(windows)]
@@ -327,9 +328,24 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
         repeat: text_field(status, "repeat"),
         quality_label: text_field(status, "quality_label"),
         quality_tier: text_field(status, "quality_tier"),
+        mode: text_field(status, "mode"),
+        device_id: text_field(status, "device_id"),
+        fallback: fallback_status(status.get("fallback")),
         source: source_field(status, "source"),
         error: text_field(status, "error"),
         buffering: status.get("buffering").and_then(Value::as_bool),
+    })
+}
+
+fn fallback_status(value: Option<&Value>) -> Option<FallbackStatus> {
+    let valor = value?;
+    Some(FallbackStatus {
+        requested_mode: valor
+            .get("requested_mode")
+            .and_then(Value::as_str)?
+            .to_owned(),
+        mode: valor.get("mode").and_then(Value::as_str)?.to_owned(),
+        code: valor.get("code").and_then(Value::as_str)?.to_owned(),
     })
 }
 
@@ -373,6 +389,9 @@ pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
         repeat,
         quality_label: base.quality_label.clone(),
         quality_tier: base.quality_tier.clone(),
+        mode: base.mode.clone(),
+        device_id: base.device_id.clone(),
+        fallback: base.fallback.clone(),
         source,
         error: base.error.clone(),
         buffering,
@@ -400,6 +419,9 @@ pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
         repeat: base.repeat.clone(),
         quality_label: base.quality_label.clone(),
         quality_tier: base.quality_tier.clone(),
+        mode: base.mode.clone(),
+        device_id: base.device_id.clone(),
+        fallback: base.fallback.clone(),
         source: base.source.clone(),
         error: base.error.clone(),
         buffering: base.buffering,
@@ -438,6 +460,9 @@ pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
             .and_then(Value::as_str)
             .map(str::to_owned)
             .or_else(|| base.quality_tier.clone()),
+        mode: base.mode.clone(),
+        device_id: base.device_id.clone(),
+        fallback: base.fallback.clone(),
         source: base.source.clone(),
         error: None,
         buffering: params.get("buffering").and_then(Value::as_bool),
@@ -456,6 +481,13 @@ pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<Q
         if params.get("completed").and_then(Value::as_bool) == Some(true) {
             next.is_playing = false;
         }
+        Some(next)
+    } else if method == talune_protocol::events::OUTPUT_FALLBACK {
+        let mut next = base.clone();
+        if let Some(mode) = params.get("mode").and_then(Value::as_str) {
+            next.mode = Some(mode.to_owned());
+        }
+        next.fallback = fallback_status(Some(params));
         Some(next)
     } else {
         None
@@ -3235,6 +3267,59 @@ mod tests {
             .find(|section| section.id == "staff_picks.albums")
             .expect("editorial");
         assert_eq!(picks.next_cursor.as_deref(), Some("cur-staff-1"));
+    }
+
+    #[test]
+    fn status_maps_output_mode_device_and_fallback() {
+        let status = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "mode": "shared",
+            "device_id": "fones-usb",
+            "fallback": {
+                "requested_mode": "exclusive",
+                "mode": "shared",
+                "code": "device_busy"
+            }
+        }))
+        .expect("status");
+
+        assert_eq!(status.mode.as_deref(), Some("shared"));
+        assert_eq!(status.device_id.as_deref(), Some("fones-usb"));
+        let fallback = status.fallback.expect("fallback");
+        assert_eq!(fallback.requested_mode, "exclusive");
+        assert_eq!(fallback.mode, "shared");
+        assert_eq!(fallback.code, "device_busy");
+    }
+
+    #[test]
+    fn output_fallback_event_updates_mode_and_fallback() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "mode": "exclusive"
+        }))
+        .expect("base");
+
+        let next = apply_event(
+            &base,
+            talune_protocol::events::OUTPUT_FALLBACK,
+            &json!({
+                "requested_mode": "exclusive",
+                "mode": "shared",
+                "code": "format_unsupported",
+                "message": "formato recusado"
+            }),
+        )
+        .expect("fallback");
+
+        assert_eq!(next.mode.as_deref(), Some("shared"));
+        let fallback = next.fallback.expect("fallback");
+        assert_eq!(fallback.code, "format_unsupported");
     }
 
     #[test]

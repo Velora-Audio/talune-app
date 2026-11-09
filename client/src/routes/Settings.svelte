@@ -1,232 +1,476 @@
-<script lang="ts">
-  import { onMount } from 'svelte';
-  import CapasAnimadas from '../components/configuracoes/CapasAnimadas.svelte';
-  import QualidadeReproducao from '../components/configuracoes/QualidadeReproducao.svelte';
-  import { authLogout, authStatus } from '../lib/ipc/commands';
-  import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
-  import { efeitos } from '../lib/janela/efeitos.svelte';
-  import { plataforma } from '../lib/janela/plataforma.svelte';
-  import {
-    modoTocador,
-    VARIANTES_TOCADOR,
-    type VarianteTocador,
-  } from '../lib/ipc/modoTocador.svelte';
-  import { getTocador } from '../lib/tocador/Tocador.svelte';
+<script module lang="ts">
+  import type { ItemConfiguracao } from '../lib/configuracoes/busca';
 
-  const ROTULOS: Record<VarianteTocador, string> = {
-    completa: 'Pill flutuante',
-    compacta: 'Barra no rodapé',
-  };
-
-  const tocador = getTocador();
-
-  let logada = $state(false);
-  let ocupada = $state(false);
-  let mensagem = $state('');
-
-  onMount(() => {
-    void preferenciasDeCapa.carregar();
-    authStatus()
-      .then((estado) => {
-        logada = estado.signedIn;
-      })
-      .catch(() => {
-        logada = false;
-      });
-  });
-
-  async function sair() {
-    if (ocupada) return;
-    ocupada = true;
-    mensagem = '';
-    try {
-      await authLogout();
-      logada = false;
-    } catch {
-      mensagem = 'Não foi possível sair. Tente novamente.';
-    } finally {
-      ocupada = false;
-    }
+  export interface SecaoConfiguracao {
+    id: string;
+    titulo: string;
+    itens: readonly string[];
   }
 
-  function persistirModo(): void {
-    modoTocador.definir(modoTocador.variante);
-  }
+  export const SECOES_CONFIGURACAO: readonly SecaoConfiguracao[] = [
+    { id: 'conta', titulo: 'Conta', itens: ['conta'] },
+    { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida'] },
+    { id: 'capas', titulo: 'Capas', itens: ['capas.qualidade', 'capas.animadas'] },
+    { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
+  ];
 
-  type SelecaoEfeitos = 'ligado' | 'desligado';
+  export const ITENS_CONFIGURACAO: readonly ItemConfiguracao[] = [
+    {
+      id: 'conta',
+      titulo: 'Conta',
+      descricao: 'Perfil conectado e saída da conta neste aparelho.',
+      secao: 'Conta',
+      palavras: ['perfil', 'sair', 'logout', 'tidal', 'entrar'],
+    },
+    {
+      id: 'audio.qualidade',
+      titulo: 'Qualidade de reprodução',
+      descricao: 'Formato de áudio que o engine entrega na reprodução.',
+      secao: 'Áudio',
+      palavras: ['lossless', 'hi-res', 'qualidade', 'aac', 'flac'],
+    },
+    {
+      id: 'audio.saida',
+      titulo: 'Saída de áudio',
+      descricao: 'Dispositivo de saída, modo exclusivo, trava de volume e fallback.',
+      secao: 'Áudio',
+      palavras: ['dispositivo', 'exclusivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
+    },
+    {
+      id: 'capas.qualidade',
+      titulo: 'Qualidade das capas',
+      descricao: 'Resolução das imagens de álbum e playlist.',
+      secao: 'Capas',
+      palavras: ['capa', 'arte', 'imagem'],
+    },
+    {
+      id: 'capas.animadas',
+      titulo: 'Capas animadas',
+      descricao: 'Clipe no cabeçalho do álbum quando disponível.',
+      secao: 'Capas',
+      palavras: ['capa', 'animada', 'clipe', 'vídeo'],
+    },
+    {
+      id: 'sobre.versao',
+      titulo: 'Versão',
+      descricao: 'Versão do cliente e plataforma em uso.',
+      secao: 'Sobre',
+      palavras: ['versão', 'app', 'plataforma'],
+    },
+  ];
 
-  let selecaoEfeitos: SelecaoEfeitos = $state(efeitos.ligado ? 'ligado' : 'desligado');
-
-  function persistirEfeitos(): void {
-    efeitos.definir(selecaoEfeitos === 'ligado');
-    plataforma.aplicarMaterial();
+  export function secaoDaRota(secao: string | null | undefined): string | null {
+    const alvo = secao?.trim() ?? '';
+    if (alvo === '') return null;
+    const exata = SECOES_CONFIGURACAO.find((item) => item.id === alvo);
+    if (exata) return exata.id;
+    const raiz = alvo.split('.')[0] ?? '';
+    return SECOES_CONFIGURACAO.find((item) => item.id === raiz)?.id ?? null;
   }
 </script>
 
-<section class="rota" aria-labelledby="settings-title">
-  <h1 id="settings-title" data-focus-key="route-settings" tabindex="-1">Configurações</h1>
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import DangerAction from '../components/configuracoes/DangerAction.svelte';
+  import DeviceList from '../components/configuracoes/DeviceList.svelte';
+  import SettingRow from '../components/configuracoes/SettingRow.svelte';
+  import SettingSegmented from '../components/configuracoes/SettingSegmented.svelte';
+  import SettingSelect from '../components/configuracoes/SettingSelect.svelte';
+  import SettingToggle from '../components/configuracoes/SettingToggle.svelte';
+  import SettingsEmpty from '../components/configuracoes/SettingsEmpty.svelte';
+  import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
+  import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
+  import { OPCOES_QUALIDADE_CAPA } from '../lib/ipc/capasAnimadas';
+  import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands';
+  import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
+  import type { ClientInfo, CoverQualityId, PlaybackQuality } from '../lib/ipc/types';
+  import { opcoesDeQualidade } from '../lib/tocador/qualidades';
+  import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
+  import { saidaAudio } from '../lib/configuracoes/saida.svelte';
+  import { textoFallbackSaida } from '../lib/configuracoes/saida';
 
-  <div class="bloco">
-    <h2 class="titulo">Sessão</h2>
-    {#if logada}
-      <p class="texto">Conta conectada ao TIDAL neste aparelho.</p>
-      <button type="button" class="botao" onclick={sair} disabled={ocupada}>
-        {ocupada ? 'Saindo…' : 'Sair'}
-      </button>
-    {:else}
-      <p class="texto">Nenhuma conta conectada.</p>
-      <a class="botao" href="#/auth">Entrar com TIDAL</a>
-    {/if}
-    {#if mensagem}
-      <p class="alerta" role="status">{mensagem}</p>
-    {/if}
+  let { params }: { params?: { secao?: string } } = $props();
+
+  const tocador = getTocador();
+
+  let termo = $state('');
+  let logada = $state(false);
+  let nome = $state<string | null>(null);
+  let contaOcupada = $state(false);
+  let contaErro = $state<string | null>(null);
+  let info = $state<ClientInfo | null>(null);
+  let infoErro = $state<string | null>(null);
+
+  const visiveis = $derived(idsVisiveis(ITENS_CONFIGURACAO, termo));
+  const semResultado = $derived(visiveis.size === 0);
+  const secaoRota = $derived(params?.secao?.trim() ?? '');
+  const secaoAtiva = $derived(secaoDaRota(secaoRota) ?? 'conta');
+  const secoesVisiveis = $derived(
+    SECOES_CONFIGURACAO.filter((secao) => secaoTemItemVisivel(secao.itens, visiveis)),
+  );
+  const opcoesQualidade = $derived(opcoesDeQualidade(info?.qualities));
+  const notaVolume = $derived(
+    motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason),
+  );
+  const textoFallback = $derived(textoFallbackSaida(saidaAudio.fallback));
+
+  onMount(() => {
+    const pararSaida = saidaAudio.assinar();
+    void saidaAudio.carregarDispositivos();
+    void saidaAudio.lerEstado();
+    void preferenciasDeCapa.carregar();
+    void carregarConta();
+    void carregarInfo();
+    return pararSaida;
+  });
+
+  $effect(() => {
+    const alvo = secaoRota;
+    if (alvo === '' || typeof document === 'undefined') return;
+    void tick().then(() => {
+      document.getElementById(alvo)?.scrollIntoView({ block: 'start' });
+    });
+  });
+
+  async function carregarConta(): Promise<void> {
+    contaErro = null;
+    try {
+      const estado = await authStatus();
+      logada = estado.signedIn;
+      nome = estado.displayName;
+    } catch {
+      logada = false;
+      contaErro = 'Não foi possível ler o estado da conta.';
+    }
+  }
+
+  async function carregarInfo(): Promise<void> {
+    infoErro = null;
+    try {
+      info = await clientInfo();
+    } catch {
+      info = null;
+      infoErro = 'Não foi possível ler as informações do cliente.';
+    }
+  }
+
+  async function sair(): Promise<void> {
+    if (contaOcupada) return;
+    contaOcupada = true;
+    contaErro = null;
+    try {
+      const estado = await authLogout();
+      logada = estado.signedIn;
+      nome = estado.displayName;
+    } catch {
+      contaErro = 'Não foi possível sair. Tente novamente.';
+    } finally {
+      contaOcupada = false;
+    }
+  }
+
+  function escolherQualidade(valor: string): void {
+    void tocador.definirQualidade(valor as PlaybackQuality);
+  }
+
+  function escolherQualidadeCapa(valor: string): void {
+    void preferenciasDeCapa.definirQualidade(valor as CoverQualityId);
+  }
+
+  function alternarCapasAnimadas(ligada: boolean): Promise<boolean> {
+    return preferenciasDeCapa.definirAnimadas(ligada);
+  }
+
+  function visivel(id: string): boolean {
+    return visiveis.has(id);
+  }
+</script>
+
+<section class="pagina" aria-labelledby="settings-title">
+  <h1 class="titulo-pagina" id="settings-title" data-focus-key="route-settings" tabindex="-1">Configurações</h1>
+
+  <div class="barra-busca">
+    <SettingsSearch bind:valor={termo} />
   </div>
 
-  <div class="bloco">
-    <h2 class="titulo">Reprodução</h2>
-    <QualidadeReproducao
-      qualidadePedida={tocador.qualidadePedida}
-      rotuloAtual={tocador.qualidadeRotulo}
-      erro={tocador.erroQualidade}
-      aoEscolher={(qualidade) => tocador.definirQualidade(qualidade)}
-    />
-  </div>
-
-  <div class="bloco">
-    <h2 class="titulo">Capas</h2>
-    <CapasAnimadas
-      qualidade={preferenciasDeCapa.qualidade}
-      animadas={preferenciasDeCapa.animadas}
-      erro={preferenciasDeCapa.erro}
-      aoEscolherQualidade={(qualidade) => preferenciasDeCapa.definirQualidade(qualidade)}
-      aoAlternarAnimadas={(ligada) => preferenciasDeCapa.definirAnimadas(ligada)}
-    />
-  </div>
-
-  <div class="bloco">
-    <h2 class="titulo">Exibir</h2>
-    <div class="campo">
-      <label class="rotulo" for="modo-tocador">Modo do tocador</label>
-      <select
-        id="modo-tocador"
-        class="escolha"
-        bind:value={modoTocador.variante}
-        onchange={persistirModo}
-      >
-        {#each VARIANTES_TOCADOR as variante (variante)}
-          <option value={variante}>{ROTULOS[variante]}</option>
+  <div class="layout">
+    {#if secoesVisiveis.length > 0}
+      <nav class="indice" aria-label="Seções de configurações">
+        {#each secoesVisiveis as secao (secao.id)}
+          <a
+            class="indice-item"
+            href={`#/settings/${secao.id}`}
+            aria-current={secaoAtiva === secao.id ? 'location' : undefined}
+          >
+            {secao.titulo}
+          </a>
         {/each}
-      </select>
-    </div>
-    <p class="texto">
-      A pill acompanha a rolagem sobre o conteúdo; a barra compacta ocupa o rodapé.
-    </p>
-  </div>
+      </nav>
+    {/if}
 
-  <div class="bloco">
-    <h2 class="titulo">Efeitos de transparência</h2>
-    <div class="campo">
-      <label class="rotulo" for="efeitos-transparencia">Material da janela e do player</label>
-      <select
-        id="efeitos-transparencia"
-        class="escolha"
-        bind:value={selecaoEfeitos}
-        onchange={persistirEfeitos}
-      >
-        <option value="ligado">Ligado</option>
-        <option value="desligado">Desligado</option>
-      </select>
-    </div>
-    <p class="texto">
-      Ligado aplica o material da plataforma: Mica no Windows e LiquidGlass no Apple. Desligado deixa
-      o fundo sólido, como no navegador.
-    </p>
-  </div>
+    <div class="conteudo">
+      {#if semResultado}
+        <SettingsEmpty
+          titulo="Nenhuma configuração encontrada"
+          corpo="Nenhum item casa com a busca. Tente outro termo ou limpe o campo."
+          acaoRotulo="Limpar busca"
+          aoAcao={() => (termo = '')}
+        />
+      {:else}
+        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[0]?.itens ?? [], visiveis)}
+          <SettingsSection id="conta" titulo="Conta" descricao="Perfil conectado neste aparelho.">
+            <SettingRow
+              id="conta"
+              titulo="Conta"
+              descricao={logada
+                ? nome ?? 'Conta conectada ao TIDAL neste aparelho.'
+                : 'Nenhuma conta conectada neste aparelho.'}
+              erro={contaErro}
+            >
+              {#if logada}
+                <DangerAction
+                  rotulo="Sair"
+                  titulo="Sair da conta?"
+                  descricao="A sessão deste aparelho será encerrada."
+                  consequenciaTitulo="O catálogo e a biblioteca continuam locais."
+                  consequenciaTexto="Você pode entrar de novo a qualquer momento."
+                  textoConfirmar="Sair"
+                  desabilitado={contaOcupada}
+                  aoConfirmar={sair}
+                />
+              {:else}
+                <a class="link" href="#/auth">Entrar com TIDAL</a>
+              {/if}
+            </SettingRow>
+          </SettingsSection>
+        {/if}
 
-  <p class="nota-rota">As demais configurações ainda não foram implementadas.</p>
+        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[1]?.itens ?? [], visiveis)}
+          <SettingsSection id="audio" titulo="Áudio" descricao="Qualidade entregue pelo engine.">
+            {#if visivel('audio.qualidade')}
+              <SettingRow
+                id="audio.qualidade"
+                titulo="Qualidade de reprodução"
+                descricao={tocador.qualidadeRotulo
+                  ? `Tocando agora em ${tocador.qualidadeRotulo}.`
+                  : 'O formato entregue aparece quando a reprodução começa.'}
+                erro={tocador.erroQualidade}
+                controleLargo
+              >
+                <SettingSegmented
+                  rotulo="Nível de qualidade"
+                  opcoes={opcoesQualidade.map((opcao) => ({
+                    valor: opcao.valor,
+                    rotulo: opcao.rotulo,
+                    descricao: opcao.descricao,
+                  }))}
+                  valor={tocador.qualidadePedida}
+                  aoEscolher={escolherQualidade}
+                />
+              </SettingRow>
+            {/if}
+
+            {#if visivel('audio.saida')}
+              <SettingRow
+                id="audio.saida"
+                titulo="Saída de áudio"
+                descricao="Dispositivo, modo exclusivo e trava de volume vêm do estado do engine."
+                controleLargo
+              >
+                <div class="saida">
+                  <DeviceList
+                    rotulo="Dispositivo"
+                    dispositivos={saidaAudio.dispositivos}
+                    selecionado={saidaAudio.selecionado}
+                    carregando={saidaAudio.carregando}
+                    erro={saidaAudio.erro}
+                    fallback={textoFallback}
+                    aoSelecionar={(id) => void saidaAudio.selecionar(id)}
+                    aoRecarregar={() => void saidaAudio.carregarDispositivos()}
+                  />
+
+                  <SettingToggle
+                    rotulo="Modo exclusivo"
+                    descricao="Pede a saída exclusiva ao engine. O modo confirmado aparece quando o core responde."
+                    marcado={saidaAudio.exclusivo}
+                    aoAlternar={(ligado) => saidaAudio.definirExclusivo(ligado)}
+                  />
+
+                  {#if notaVolume}
+                    <p class="nota-saida" role="status">{notaVolume}</p>
+                  {/if}
+                </div>
+              </SettingRow>
+            {/if}
+          </SettingsSection>
+        {/if}
+
+        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[2]?.itens ?? [], visiveis)}
+          <SettingsSection id="capas" titulo="Capas" descricao="Arte dos álbuns e playlists.">
+            {#if visivel('capas.qualidade')}
+              <SettingRow
+                id="capas.qualidade"
+                titulo="Qualidade das capas"
+                descricao="Resolução das imagens de álbum e playlist. A troca vale para os próximos álbuns abertos."
+                erro={preferenciasDeCapa.erro}
+                controleLargo
+              >
+                <SettingSelect
+                  rotulo="Qualidade da capa"
+                  opcoes={OPCOES_QUALIDADE_CAPA.map((opcao) => ({
+                    valor: opcao.valor,
+                    rotulo: `${opcao.rotulo} (${opcao.peso})`,
+                  }))}
+                  valor={preferenciasDeCapa.qualidade}
+                  desabilitado={preferenciasDeCapa.qualidade === null}
+                  aoEscolher={escolherQualidadeCapa}
+                />
+              </SettingRow>
+            {/if}
+
+            {#if visivel('capas.animadas')}
+              <SettingRow
+                id="capas.animadas"
+                titulo="Capas animadas"
+                descricao="Mostra o clipe em qualidade máxima no cabeçalho do álbum quando disponível. O player continua com a capa estática."
+              >
+                <SettingToggle
+                  rotulo="Mostrar clipes"
+                  marcado={preferenciasDeCapa.animadas}
+                  aoAlternar={alternarCapasAnimadas}
+                />
+              </SettingRow>
+            {/if}
+          </SettingsSection>
+        {/if}
+
+        {#if secaoTemItemVisivel(SECOES_CONFIGURACAO[3]?.itens ?? [], visiveis)}
+          <SettingsSection id="sobre" titulo="Sobre" descricao="Informações do cliente.">
+            <SettingRow
+              id="sobre.versao"
+              titulo="Versão"
+              descricao="Versão do cliente e plataforma em uso."
+              disponivel={info === null && infoErro === null ? null : true}
+              erro={infoErro}
+            >
+              {#if info}
+                <span class="valor-versao">{info.version} · {info.plataforma}</span>
+              {/if}
+            </SettingRow>
+          </SettingsSection>
+        {/if}
+      {/if}
+    </div>
+  </div>
 </section>
 
 <style>
-  .rota {
+  .pagina {
     display: block grid;
     gap: var(--tl-space-lg);
-    max-inline-size: 40rem; /* token-pendente: largura vira token do design na fatia de settings */
+    max-inline-size: var(--tl-size-content-max);
   }
 
-  .nota-rota {
-    color: var(--tl-color-text-secondary);
-  }
-
-  .bloco {
-    display: block grid;
-    gap: var(--tl-space-md);
-    padding: var(--tl-space-lg);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-lg);
-    background-color: var(--tl-color-surface);
-    box-shadow: var(--tl-elevation-2);
-  }
-
-  .titulo {
+  .titulo-pagina {
     color: var(--tl-color-text-primary);
-    font-size: var(--tl-type-size-heading);
-    font-weight: var(--tl-type-weight-semibold);
+    font-size: var(--tl-type-size-title);
+    font-weight: var(--tl-type-weight-bold);
+    line-height: var(--tl-type-title-line-height);
+    letter-spacing: var(--tl-type-title-tracking);
+    text-wrap: balance;
   }
 
-  .texto {
-    color: var(--tl-color-text-secondary);
+  .barra-busca {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--tl-z-sticky);
+    padding-block: var(--tl-space-sm);
+    background-color: var(--tl-color-background);
   }
 
-  .campo {
+  .layout {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--tl-space-xl);
+  }
+
+  .indice {
     display: block grid;
-    gap: var(--tl-space-xs);
+    flex: 0 0 12ch;
+    gap: var(--tl-space-xxs);
+    position: sticky;
+    inset-block-start: calc(var(--tl-size-top-bar) + var(--tl-space-lg));
   }
 
-  .rotulo {
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-size-caption);
-  }
-
-  .escolha {
-    min-block-size: var(--tl-size-control-height-desktop);
+  .indice-item {
+    padding-block: var(--tl-space-xs);
     padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
     border-radius: var(--tl-radius-md);
-    background-color: var(--tl-color-surface-raised);
-    color: var(--tl-color-text-primary);
-    font: inherit;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    text-decoration: none;
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &[aria-current='location'] {
+      background-color: var(--tl-color-overlay-selected);
+      color: var(--tl-color-text-primary);
+      font-weight: var(--tl-type-weight-medium);
+    }
 
     &:focus-visible {
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: var(--tl-size-focus-offset);
     }
-
-    @media (pointer: coarse) {
-      min-block-size: var(--tl-size-control-height-mobile);
-    }
   }
 
-  .botao {
-    display: inline flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: var(--tl-size-explore-chip);
-    padding-inline: var(--tl-space-md);
-    border-radius: var(--tl-radius-pill);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
+  .conteudo {
+    display: block grid;
+    flex: 1 1 32ch;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+    max-inline-size: 50ch;
+  }
+
+  .link {
     color: var(--tl-color-text-primary);
-    text-align: center;
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-medium);
+    text-underline-offset: var(--tl-space-xxs);
 
     &:hover {
-      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-accent);
     }
 
-    &:disabled {
-      opacity: var(--tl-opacity-disabled);
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
     }
   }
 
-  .alerta {
+  .saida {
+    display: block grid;
+    gap: var(--tl-space-lg);
+    inline-size: 100%;
+  }
+
+  .nota-saida {
     color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-wrap: pretty;
+  }
+
+  .valor-versao {
+    color: var(--tl-color-text-secondary);
+    font-family: var(--tl-font-mono);
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
   }
 </style>
