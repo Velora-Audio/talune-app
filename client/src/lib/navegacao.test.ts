@@ -9,6 +9,15 @@ describe('secoesVisiveis', () => {
     expect(secoes.colecao.length).toBeGreaterThan(0);
   });
 
+  it('o item da colecao leva para /library como Álbuns', () => {
+    expect(secoesVisiveis(true).colecao).toContainEqual({
+      rota: '/library',
+      rotulo: 'Álbuns',
+      icone: 'biblioteca',
+    });
+    expect(secoesVisiveis(true).colecao.some((item) => item.rotulo === 'Biblioteca')).toBe(false);
+  });
+
   it('esconde a colecao quando deslogada', () => {
     expect(secoesVisiveis(false).colecao).toEqual([]);
   });

@@ -18,7 +18,7 @@ const PRINCIPAL: Destino[] = [
   { rota: '/feed', rotulo: 'Feed', icone: 'feed' },
 ];
 
-const COLECAO: Destino[] = [{ rota: '/library', rotulo: 'Biblioteca', icone: 'biblioteca' }];
+const COLECAO: Destino[] = [{ rota: '/library', rotulo: 'Álbuns', icone: 'biblioteca' }];
 
 const AJUSTES: Destino = { rota: '/settings', rotulo: 'Ajustes', icone: 'ajustes' };
 const ENTRAR: Destino = { rota: '/auth', rotulo: 'Entrar', icone: 'entrar' };

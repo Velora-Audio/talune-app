@@ -324,23 +324,25 @@ describe('Sidebar sem as props novas', () => {
     expect(body).not.toContain('class="contagem');
   });
 
-  it('logada, a coleção segue só com a Biblioteca', () => {
+  it('logada, a coleção segue só com Álbuns', () => {
     const { body } = render(Sidebar, { props: { logada: true } });
 
     expect(body).toContain('Coleção');
-    expect(body).toContain('Biblioteca');
+    expect(body).toContain('>Álbuns<');
+    expect(body).toContain('aria-label="Álbuns"');
+    expect(body).not.toContain('>Biblioteca<');
     expect(body).not.toContain('class="contagem');
   });
 });
 
 describe('Sidebar com coleção e contagens', () => {
-  it('só desenha a coleção quando recebe os itens', () => {
+  it('só desenha os itens dinâmicos quando recebe a coleção', () => {
     const semItens = render(Sidebar, { props: { logada: true } });
-    expect(semItens.body).not.toContain('Álbuns');
+    expect(semItens.body).toContain('>Álbuns<');
+    expect(semItens.body).not.toContain('Artistas');
 
     const { body } = render(Sidebar, { props: { logada: true, itensColecao: colecao } });
 
-    expect(body).toContain('Álbuns');
     expect(body).toContain('Artistas');
     expect(body).toContain('aria-label="Coleção"');
   });
