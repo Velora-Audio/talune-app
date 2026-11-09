@@ -7,6 +7,8 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Origem da fila na barra do player: `QueueStatus`/`QueueView` carregam o `QueueSource` tipado (`kind`, `title`, `item_type`, `item_id`) e exibem `♪ Músicas`, `♪ Busca`, `◉ <título>` ou `♪ <título>` abaixo do artista, com link para a página quando o item é tipado; `queue_play`, `queue_play_list`, `queue_play_shuffled` e `queue_set` recebem `source`, e Home, Detalhe, Busca e Biblioteca enviam a origem da intenção. Sem `source`, a linha não aparece.
+
 - Favicon do navegador: `public/favicon.svg`, `favicon.ico` (16/32/48) e `apple-touch-icon.png` do brandkit, ligados por `<link>` no `index.html`. Antes a aba ficava sem ícone.
 
 - Lacunas do player (wire 1.16):
