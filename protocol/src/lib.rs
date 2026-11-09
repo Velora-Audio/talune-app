@@ -353,6 +353,7 @@ pub mod methods {
     pub const CATALOG_ALBUM: &str = "catalog.album";
     pub const CATALOG_PLAYLIST: &str = "catalog.playlist";
     pub const CATALOG_MORE: &str = "catalog.more";
+    pub const CATALOG_ALBUM_CREDITS: &str = "catalog.albumCredits";
     pub const IMAGE_GET: &str = "image.get";
     pub const VIDEO_GET: &str = "video.get";
 
@@ -400,6 +401,7 @@ pub mod methods {
         CATALOG_ALBUM,
         CATALOG_PLAYLIST,
         CATALOG_MORE,
+        CATALOG_ALBUM_CREDITS,
         IMAGE_GET,
         VIDEO_GET,
     ];
@@ -1503,6 +1505,44 @@ pub mod payloads {
         pub cursor: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub limit: Option<u32>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CatalogCreditsParams {
+        pub id: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AlbumReview {
+        pub source: String,
+        pub text: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CreditContributor {
+        pub name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist_id: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CreditRole {
+        pub role: String,
+        pub contributors: Vec<CreditContributor>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct TrackCredits {
+        pub track_id: i64,
+        pub roles: Vec<CreditRole>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AlbumCredits {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub review: Option<AlbumReview>,
+        pub roles: Vec<CreditRole>,
+        pub tracks: Vec<TrackCredits>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

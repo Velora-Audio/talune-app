@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "catalog.albumCredits",
+  "params": {
+    "id": "2001"
+  }
+}

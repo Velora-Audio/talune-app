@@ -1,0 +1,50 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.albumCredits",
+  "result": {
+    "review": {
+      "source": "TiVo",
+      "text": "Review fictícia para testes do contrato."
+    },
+    "roles": [
+      {
+        "role": "Producer",
+        "contributors": [
+          {
+            "name": "Produtor Um",
+            "artist_id": "1001"
+          }
+        ]
+      },
+      {
+        "role": "MixingEngineer",
+        "contributors": [
+          {
+            "name": "Mixer Dois"
+          }
+        ]
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 3001,
+        "roles": [
+          {
+            "role": "Composer",
+            "contributors": [
+              {
+                "name": "Compositor",
+                "artist_id": "1002"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "track_id": 3002,
+        "roles": []
+      }
+    ]
+  }
+}

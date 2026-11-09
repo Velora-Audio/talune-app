@@ -105,6 +105,7 @@
         "catalog.album",
         "catalog.playlist",
         "catalog.more",
+        "catalog.albumCredits",
         "image.get",
         "video.get"
       ],
@@ -857,6 +858,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/catalogMoreParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "catalog.albumCredits"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/catalogCreditsParams"
               }
             }
           }
@@ -1798,6 +1815,25 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/catalogPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "catalog.albumCredits"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/albumCredits"
               }
             }
           }
@@ -4203,6 +4239,127 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "catalogCreditsParams": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "albumReview": {
+      "type": "object",
+      "required": [
+        "source",
+        "text"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "creditContributor": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artist_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "creditRole": {
+      "type": "object",
+      "required": [
+        "role",
+        "contributors"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contributors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creditContributor"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "trackCredits": {
+      "type": "object",
+      "required": [
+        "track_id",
+        "roles"
+      ],
+      "properties": {
+        "track_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creditRole"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "albumCredits": {
+      "type": "object",
+      "required": [
+        "roles",
+        "tracks"
+      ],
+      "properties": {
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/albumReview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creditRole"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trackCredits"
+          }
         }
       },
       "additionalProperties": true

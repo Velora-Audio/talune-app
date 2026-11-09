@@ -1,13 +1,14 @@
 use serde_json::{json, Value};
 
 use crate::payloads::{
-    AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
-    CacheClearResult, CachePruneResult, CacheScopeParams, CacheStatsResult, CatalogDetailParams,
-    CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack, ImageGetParams,
+    AlbumCredits, AlbumReview, AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams,
+    AuthLoginParams, AuthState, CacheClearResult, CachePruneResult, CacheScopeParams,
+    CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogHomeParams,
+    CatalogMoreParams, CreditContributor, CreditRole, DeviceInfo, FinishedTrack, ImageGetParams,
     ImageGetResult, LibraryQueryParams, LibraryQueryResult, LibrarySaveParams, LibrarySaveResult,
     PlaybackState, Quality, QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource,
     QueueUnshuffleResult, RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue,
-    StatusSnapshot, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
+    StatusSnapshot, TrackCredits, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
     auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
@@ -194,6 +195,7 @@ impl FakeDaemon {
                 self.catalog_detail(&method, id, request.params)
             }
             methods::CATALOG_MORE => self.catalog_more(id, request.params),
+            methods::CATALOG_ALBUM_CREDITS => self.catalog_album_credits(id, request.params),
             methods::IMAGE_GET => image_get(id, request.params),
             methods::VIDEO_GET => video_get(id, request.params),
             methods::SETTINGS_GET => self.settings_get(id, request.params),
@@ -568,6 +570,62 @@ impl FakeDaemon {
                 "entidade inexistente",
             )],
         }
+    }
+
+    fn catalog_album_credits(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogCreditsParams>(params) else {
+            return vec![invalid_params(methods::CATALOG_ALBUM_CREDITS, id)];
+        };
+        if params.id.is_empty() {
+            return vec![invalid_params(methods::CATALOG_ALBUM_CREDITS, id)];
+        }
+        if params.id != "2001" {
+            return vec![error(
+                methods::CATALOG_ALBUM_CREDITS,
+                id,
+                error_codes::NOT_FOUND,
+                "entidade inexistente",
+            )];
+        }
+        let credits = AlbumCredits {
+            review: Some(AlbumReview {
+                source: "TiVo".into(),
+                text: "Review fictícia para testes do contrato.".into(),
+            }),
+            roles: vec![
+                CreditRole {
+                    role: "Producer".into(),
+                    contributors: vec![CreditContributor {
+                        name: "Produtor Um".into(),
+                        artist_id: Some("1001".into()),
+                    }],
+                },
+                CreditRole {
+                    role: "MixingEngineer".into(),
+                    contributors: vec![CreditContributor {
+                        name: "Mixer Dois".into(),
+                        artist_id: None,
+                    }],
+                },
+            ],
+            tracks: vec![
+                TrackCredits {
+                    track_id: 3001,
+                    roles: vec![CreditRole {
+                        role: "Composer".into(),
+                        contributors: vec![CreditContributor {
+                            name: "Compositor".into(),
+                            artist_id: Some("1002".into()),
+                        }],
+                    }],
+                },
+                TrackCredits {
+                    track_id: 3002,
+                    roles: Vec::new(),
+                },
+            ],
+        };
+        vec![ok(methods::CATALOG_ALBUM_CREDITS, id, to_value(&credits))]
     }
 
     fn catalog_more(&self, id: u64, params: Value) -> Vec<Message> {
