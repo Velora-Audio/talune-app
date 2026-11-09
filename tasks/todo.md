@@ -118,13 +118,39 @@ Orquestração: Opus só em core/protocol; Svelte com DeepSeek v4.1 Flash; Rust
 de shell com GLM 5.3 Flash; revisão/análise com Muse Spark 1.3. Claude só pela
 conta Luciana quando necessário. Worktrees em `wt/` (junções para os irmãos).
 
-Em andamento:
-- [x] Core: capa de mix/rádio (`dummy-placeholder`) — talune-core `afec41d` em `fix/mix-cover-placeholder`
-- [ ] Client `fix/ui-pequenos`: esconder CacheCapas (R8), tirar título dos feeds + segmentado, salto ao digitar na busca, espaço = play/pause, "Biblioteca" → "Álbuns", filtros da busca
-- [ ] Client `fix/shell-encerra-sidecar`: fechar o app encerra música e sidecar; reabrir funciona
-- [ ] Client `fix/uploads-detalhe`: álbuns de "Spotlighted Uploads" abrem com erro (core e engine ok)
-- [ ] Client `feat/barra-origem-da-fila`: linha de origem (`QueueSource`) na barra
-- [ ] Protocol: wire 1.19 cache de capas — spec em rascunho, aguarda aprovação
+Regras de orquestração (2026-11-09):
+- Integração vai para a branch `release/v1` em cada repo. Nunca merge em
+  `develop`; PR só com pedido explícito. Push liberado; hook recusa branch
+  fora dos prefixos previstos (`release/v1` é o nome válido para a linha v1).
+- Core/protocol com Opus/Claude só quando o dono pedir; default é DeepSeek
+  v4.1 Flash (high) para código Svelte e Rust de shell, GLM 5.3 Flash para
+  investigação de sistema, Muse Spark 1.3 para análise/specs/revisão.
+- Antes de gastar Claude, medir: `claude -p "/usage"` (MLetras) e
+  `CLAUDE_CONFIG_DIR=$HOME\.claude-account2 claude -p "/usage"` (Luciana).
+- Um commit atômico por item, Conventional Commits em português, autor Gus
+  Muniz. Worktrees dos agentes em `wt/`, com junções para os repos irmãos.
+- Cliente usa o core por path: o core de trabalho fica em `release/v1`.
+
+Concluído:
+- [x] Core: capa de mix/rádio (`dummy-placeholder`) — `afec41d`
+- [x] Core: discografia do artista paginável por cursor + fix de corrida na
+  preferência de qualidade — `feat/artist-discography-cursor`
+- [x] Core: 6 specs de core (artista, review/créditos, recents, coleção extra,
+  guest feeds, vídeo/Last.fm/Explore) — `docs/specs-fase-10`
+- [x] Protocol: rascunho da wire 1.19 do cache de capas — `docs/spec-cover-cache`
+- [x] Client `fix/ui-pequenos`: CacheCapas escondido (R8), título dos feeds
+  removido + abas segmentadas, salto ao digitar, espaço = play/pause,
+  "Biblioteca" → "Álbuns", filtros com `types` plurais
+- [x] Client `fix/shell-encerra-sidecar`: watchdog de 3 s no engine, Job Object
+  no shell, shell sobe o filho — música para e o app reabre
+- [x] Client `fix/uploads-detalhe`: `album_id` preservado no DTO e no cartão
+- [x] Client `feat/barra-origem-da-fila`: `QueueSource` tipado no shell e linha
+  de origem na barra
+
+Aberto:
+- [ ] Protocol: aprovar wire 1.19 (cache de capas) ou pacote único com as
+  propostas das 6 specs
+- [ ] Client: decidir busca (Enter vs ao digitar, segurando a altura da lista)
 
 Próximos (contrato já existe, só cliente):
 - [ ] Coleção via `library.sync`/`library.query`: Álbuns, Artistas seguidos, Faixas, Playlists
@@ -141,8 +167,22 @@ Precisa de core/protocol (Opus):
 - [ ] Álbum: texto/review abaixo de ano·faixas·duração; créditos em modal
 - [ ] Feeds sem login (`2026-10-31-catalog-guest.md`); feed Uploads tem fonte?
 - [ ] Vídeos/clipes; Last.fm (scrobble); Explorar (avaliar ToS de terceiros)
-- [ ] Capas animadas da Apple Music (Fase 2): só com spec + ToS avaliado; seletor volta junto, nunca antes
+- [ ] Capas animadas da Apple Music (Fase 2): parecer do Muse em
+  `talune-core/docs/specs/2026-11-09-videos-lastfm-explore.md` é **não ir**
+  (ToS veda e as refs não têm ficha). O seletor só volta depois de spec
+  aprovada e do core pronto, nunca antes (R8)
 - [ ] Sem rota viável: página WIP no cliente
+
+Decisões registradas do dono:
+- Cache de capas: o controle visual foi escondido; volta quando a wire 1.19
+  existir de verdade (`cover.cache_budget`, uso e limpeza).
+- Apple Music: só com implementação no core e ToS resolvido.
+- Explorar: próxima grande etapa depois das capas; avaliar ToS antes de expor
+  fonte de terceiros ou simplesmente integrar sem aviso, decisão do dono.
+- Feeds sem login: for_you/editorial/uploads devem aparecer deslogado como no
+  TIDAL; o feed `uploads` tem fonte real (`home/feed/uploads` v2).
+- Vídeo: playback não vai para o core (sem HLS/H.264; URL assinada proibida).
+- Last.fm: ir com opt-in, chave do usuário, fila local.
 
 ## Fase 9 — Profile do usuário (spec tasks/spec-auth-profile.md aprovada; fluxo auth intocado, só adição MINOR 1.14)
 
