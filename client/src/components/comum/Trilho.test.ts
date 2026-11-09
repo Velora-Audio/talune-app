@@ -151,7 +151,7 @@ describe('Trilho', () => {
     expect(origem).not.toContain('preventDefault');
     expect(origem).not.toContain("addEventListener('wheel'");
     expect(css).not.toContain('mandatory');
-    expect(css).not.toContain('scroll-behavior');
+    expect(css).not.toMatch(/(?<!over)scroll-behavior/);
     expect(css).toContain('scroll-snap-type: inline proximity');
     expect(css).not.toContain('.seta');
     expect(css).not.toContain('position: absolute');
