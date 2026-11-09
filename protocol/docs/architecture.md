@@ -50,8 +50,8 @@ contrato; macOS, iOS, Android e Android TV terão o core no processo quando o
 - `talune-audio`: serve o pipe do engine e implementa o áudio nativo.
 - `talune-client`: shell Tauri, UI Svelte, composition root do engine e áudio
   nativo de mobile.
-- `talune-windows`, `talune-apple` e `talune-android`: arquivados; referência de
-  comportamento, sem feature nova.
+- `talune-windows`, `talune-apple` e `talune-android`: aposentados e fora do
+  workspace.
 
 ## 5. O que não cruza
 

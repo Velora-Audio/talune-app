@@ -953,7 +953,7 @@ fn v1_6_hello_is_accepted_without_auth_external() {
         panic!("fixture não é hello");
     };
     let client = Hello::client(Peer {
-        name: "talune-windows".into(),
+        name: "talune-client".into(),
         version: "0.5.0".into(),
         pid: None,
     });
@@ -1039,7 +1039,7 @@ fn v1_5_server_hello_is_accepted_without_catalog_browse() {
         panic!("fixture não é hello");
     };
     let client = Hello::client(Peer {
-        name: "talune-windows".into(),
+        name: "talune-client".into(),
         version: "0.4.0".into(),
         pid: None,
     });
