@@ -13,7 +13,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - Coleção real na biblioteca:
   - Comandos `library_query` (`kind`, `limit`, `offset`, `sort`), `library_stats` e `library_sync` (`mode`), 1:1 com o wire, com DTOs sem segredo e permissões na capability.
   - Rotas `/library/:colecao` para Álbuns, Artistas (perfis seguidos), Faixas e Playlists, com paginação incremental, ordenação do contrato, estados de carregando/erro/vazio e "Sincronizar" com as estatísticas devolvidas.
-  - Sidebar lista as nove áreas da Coleção na ordem do dono e mostra as contagens de `library.stats`.
+  - Sidebar lista as nove áreas da Coleção na ordem do dono, cada uma com ícone próprio, e mostra as contagens de `library.stats`. Mixes e rádios, Playlists, Álbuns e Faixas ficam visíveis; as outras cinco abrem em "Ver mais opções"/"Ver menos", com `aria-expanded`, `aria-controls` e preferência local em `talune.colecao-expandida`. Rota ativa numa área oculta abre o grupo sem gravar a preferência.
   - Páginas "Em construção" para Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados, sem dado simulado.
   - Tocar faixa da Coleção envia `source { kind: "library", title: "Músicas" }` ao `play`.
 

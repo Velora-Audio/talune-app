@@ -38,15 +38,31 @@ Comandos novos, cada um 1:1 com um método do wire:
 
 Sob "Coleção" na sidebar, na ordem pedida pelo dono:
 
-1. Mixes e rádios
-2. Playlists
-3. Faixas
-4. Vídeos
-5. Artistas
-6. Álbuns
-7. Compras
-8. Salvar para depois
-9. Baixados
+1. Mixes e rádios (`bx-radio`)
+2. Playlists (`bx-list-music`)
+3. Álbuns (`bx-album-covers`)
+4. Faixas (`bx-music`)
+5. Vídeos (`bx-movie-play`)
+6. Artistas (`bx-microphone-alt-2`)
+7. Compras (`bx-shopping-bag-alt`)
+8. Salvar para depois (`bx-bookmark-alt`)
+9. Baixados (`bx-arrow-to-bottom`)
+
+Os nove itens continuam na mesma lista da sidebar, sem accordion. O padrão
+mostra Mixes e rádios, Playlists, Álbuns e Faixas. As outras cinco áreas ficam
+num grupo próprio atrás do botão "Ver mais opções", que alterna para
+"Ver menos". O botão usa `aria-expanded` e `aria-controls`, mantém foco visível
+e vira só ícone com `aria-label` quando a barra está recolhida.
+
+- A expansão é preferência local de aparência (ADR 0005) e fica em
+  `localStorage`, na chave `talune.colecao-expandida`, com o mesmo padrão de
+  `src/lib/barraLateral.svelte.ts`.
+- Rota ativa numa das cinco áreas ocultas abre o grupo sozinha para mostrar o
+  item com `aria-current="page"`, sem gravar a preferência. A próxima navegação
+  volta ao estado gravado.
+- Recolhida, a barra mantém o comportamento atual dos itens; o botão só perde o
+  rótulo visual.
+- As contagens de `library_stats` continuam nos itens que já as tinham.
 
 Rotas em `/library/:colecao`. Álbuns, Artistas, Faixas e Playlists usam o
 contrato:
@@ -71,6 +87,8 @@ contrato:
   `source { kind: "library", title: "Músicas" }` no `play`, via
   `queue_play_list`.
 - Contagens da sidebar vêm de `library_stats`, por `kind` e por `downloads`.
+- O grupo de áreas ocultas tem teste de ordem, padrão visível, expandir e
+  recolher, persistência, abertura automática pela rota ativa e atributos ARIA.
 
 ## 4. Em construção
 
