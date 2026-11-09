@@ -39,6 +39,7 @@ vi.mock('../lib/ipc/commands', () => ({
   catalogPlaylist: vi.fn(),
 }));
 
+import { push } from 'svelte-spa-router';
 import { catalogSearch } from '../lib/ipc/commands';
 import Search, {
   ESCOPOS_BUSCA,
@@ -47,9 +48,10 @@ import Search, {
   descreverErroBusca,
   estadoBusca,
   estadoEscopoBusca,
-  estadoFiltroBusca,
+  filtroDoTipo,
+  opcaoDoFiltro,
   rotuloDoEscopo,
-  tiposDoFiltro,
+  urlDaBusca,
 } from './Search.svelte';
 import type { CatalogDetailItem, CatalogResults, TrackSummary } from '../lib/ipc/types';
 
@@ -129,8 +131,8 @@ function limpar(): void {
   estadoBusca.erro = null;
   estadoBusca.resultados = null;
   estadoEscopoBusca.atual = 'catalog';
-  estadoFiltroBusca.atual = 'tudo';
   vi.mocked(catalogSearch).mockReset();
+  vi.mocked(push).mockReset();
 }
 
 beforeEach(limpar);
@@ -163,7 +165,6 @@ describe('busca vazia, carregando e erro', () => {
     expect(body).toContain('role="radio"');
     expect(body).toContain('aria-checked="true"');
     expect(body).toContain('aria-checked="false"');
-    expect(body.match(/tabindex="0"/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
     expect(rotuloDoEscopo('library')).toBe('Minha biblioteca');
     expect(rotuloDoEscopo('catalog')).toBe('Tudo');
   });
@@ -240,7 +241,7 @@ describe('renderização dos resultados', () => {
     expect(body).toContain('Cantora Beta');
   });
 
-  it('oferece os cinco filtros com o ativo pressionado', () => {
+  it('oferece os cinco filtros como tablist com a aba ativa selecionada', () => {
     semearCompleto();
 
     const body = corpo();
@@ -255,24 +256,61 @@ describe('renderização dos resultados', () => {
     for (const opcao of FILTROS_BUSCA) {
       expect(body).toContain(opcao.rotulo);
     }
-    expect(body).toContain('role="group"');
+    expect(body).toContain('role="tablist"');
     expect(body).toContain('aria-label="Filtros"');
-    expect(body).toContain('aria-pressed="true"');
-    expect(body.match(/aria-pressed="false"/g)).toHaveLength(4);
+    expect(body).toContain('role="tab"');
+    expect(body).toContain('aria-selected="true"');
+    expect(body.match(/aria-selected="false"/g)).toHaveLength(4);
+    expect(body).toContain('aria-controls="busca-painel"');
+    expect(body).toContain('role="tabpanel"');
   });
 
-  it('tripwire: os filtros usam os tipos plurais do contrato', () => {
-    expect(fonte).toContain("return ['artists']");
-    expect(fonte).toContain("return ['albums']");
-    expect(fonte).toContain("return ['playlists']");
-    expect(fonte).toContain("return ['tracks']");
+  it('mostra a contagem de cada categoria devolvida pelo core', () => {
+    semearCompleto();
+    estadoBusca.resultados = resultados({
+      artists: [itemDetalhe({ type: 'artist', id: 'art-1' }), itemDetalhe({ type: 'artist', id: 'art-2' })],
+      albums: [itemDetalhe({ type: 'album', id: 'alb-1' })],
+      tracks: [faixa()],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('aria-label="Tudo: 4 resultados"');
+    expect(body).toContain('aria-label="Artistas: 2 resultados"');
+    expect(body).toContain('aria-label="Álbuns: 1 resultado"');
+    expect(body).toContain('aria-label="Playlists: nenhum resultado"');
+    expect(body).toContain('aria-label="Faixas: 1 resultado"');
+  });
+
+  it('tripwire: não existe filtragem por {@html} nem tipo local do protocolo', () => {
+    expect(fonte).not.toContain('{@html}');
+    expect(fonte).toContain("parametros.set('tipo'");
   });
 });
 
 describe('filtragem por categoria', () => {
+  it('lê o filtro da querystring e valida contra o contrato', () => {
+    expect(filtroDoTipo('artists')).toBe('artists');
+    expect(filtroDoTipo('albums')).toBe('albums');
+    expect(filtroDoTipo('playlists')).toBe('playlists');
+    expect(filtroDoTipo('tracks')).toBe('tracks');
+    expect(filtroDoTipo('tudo')).toBe('tudo');
+    expect(filtroDoTipo(null)).toBe('tudo');
+    expect(filtroDoTipo('album')).toBe('tudo');
+    expect(opcaoDoFiltro('artists').rotulo).toBe('Artistas');
+  });
+
+  it('monta a querystring com q e tipo, sem repetir o filtro padrão', () => {
+    expect(urlDaBusca('rock', 'artists')).toBe('/search?q=rock&tipo=artists');
+    expect(urlDaBusca('  rock  ', 'tudo')).toBe('/search?q=rock');
+    expect(urlDaBusca('', 'albums')).toBe('/search?tipo=albums');
+    expect(urlDaBusca('', 'tudo')).toBe('/search');
+    expect(urlDaBusca('a b', 'tracks')).toBe('/search?q=a+b&tipo=tracks');
+  });
+
   it('mostra só artistas quando o filtro é artistas', () => {
     semearCompleto();
-    estadoFiltroBusca.atual = 'artists';
+    roteador.querystring = 'q=rock&tipo=artists';
 
     const body = corpo();
 
@@ -286,7 +324,7 @@ describe('filtragem por categoria', () => {
 
   it('mostra só álbuns quando o filtro é álbuns', () => {
     semearCompleto();
-    estadoFiltroBusca.atual = 'albums';
+    roteador.querystring = 'q=rock&tipo=albums';
 
     const body = corpo();
 
@@ -299,7 +337,7 @@ describe('filtragem por categoria', () => {
 
   it('mostra só playlists quando o filtro é playlists', () => {
     semearCompleto();
-    estadoFiltroBusca.atual = 'playlists';
+    roteador.querystring = 'q=rock&tipo=playlists';
 
     const body = corpo();
 
@@ -312,7 +350,7 @@ describe('filtragem por categoria', () => {
 
   it('mostra só faixas quando o filtro é faixas', () => {
     semearCompleto();
-    estadoFiltroBusca.atual = 'tracks';
+    roteador.querystring = 'q=rock&tipo=tracks';
 
     const body = corpo();
 
@@ -323,6 +361,19 @@ describe('filtragem por categoria', () => {
     expect(body).not.toContain('aria-label="Álbuns"');
     expect(body).not.toContain('aria-label="Playlists"');
     expect(body).not.toContain('Artista Alfa');
+  });
+
+  it('tem estado vazio próprio por categoria', () => {
+    semearCompleto();
+    estadoBusca.resultados = resultados({
+      artists: [itemDetalhe({ type: 'artist', id: 'art-1' })],
+    });
+    roteador.querystring = 'q=rock&tipo=playlists';
+
+    const body = corpo();
+
+    expect(body).toContain('Nenhuma playlist encontrada');
+    expect(body).toContain('Nada encontrado para “rock” em playlists.');
   });
 });
 
@@ -347,50 +398,33 @@ describe('abertura de detalhe', () => {
 });
 
 describe('comando de busca', () => {
-  it('mapeia cada filtro para os tipos plurais do contrato search_types', () => {
-    expect(tiposDoFiltro('tudo')).toBeUndefined();
-    expect(tiposDoFiltro('artists')).toEqual(['artists']);
-    expect(tiposDoFiltro('albums')).toEqual(['albums']);
-    expect(tiposDoFiltro('playlists')).toEqual(['playlists']);
-    expect(tiposDoFiltro('tracks')).toEqual(['tracks']);
-  });
-
   it('descreve a falha do endpoint com mensagem amigável', () => {
     expect(descreverErroBusca({ message: 'Falha de rede' })).toBe('Falha de rede');
     expect(descreverErroBusca(null)).toBe('O catálogo não respondeu à busca.');
   });
 
-  it('pede só faixas ao endpoint quando o filtro é faixas', async () => {
-    estadoFiltroBusca.atual = 'tracks';
+  it('pede todas as categorias numa busca só, sem types', async () => {
     vi.mocked(catalogSearch).mockResolvedValueOnce(resultados());
 
-    await buscarCatalogo('rock', 'catalog', 'tracks');
+    await buscarCatalogo('rock', 'catalog');
 
-    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'catalog', ['tracks']);
+    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'catalog');
     expect(estadoBusca.carregando).toBe(false);
     expect(estadoBusca.erro).toBeNull();
-  });
-
-  it('pede tudo sem tipos quando o filtro é tudo', async () => {
-    vi.mocked(catalogSearch).mockResolvedValueOnce(resultados());
-
-    await buscarCatalogo('rock', 'catalog', 'tudo');
-
-    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'catalog', undefined);
   });
 
   it('envia o escopo da biblioteca como intenção 1:1 ao core', async () => {
     vi.mocked(catalogSearch).mockResolvedValueOnce(resultados());
 
-    await buscarCatalogo('rock', 'library', 'tudo');
+    await buscarCatalogo('rock', 'library');
 
-    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'library', undefined);
+    expect(vi.mocked(catalogSearch)).toHaveBeenCalledWith('rock', 'library');
   });
 
   it('limpa o estado sem chamar o endpoint quando o termo esvazia', async () => {
     estadoBusca.resultados = resultados({ tracks: [faixa()] });
 
-    await buscarCatalogo('   ', 'catalog', 'tudo');
+    await buscarCatalogo('   ', 'catalog');
 
     expect(vi.mocked(catalogSearch)).not.toHaveBeenCalled();
     expect(estadoBusca.resultados).toBeNull();
@@ -410,8 +444,8 @@ describe('comando de busca', () => {
       Promise.resolve(resultados({ tracks: [faixa({ trackId: 'trk-b', title: 'Faixa B' })] })),
     );
 
-    const primeira = buscarCatalogo('ro', 'catalog', 'tudo');
-    const segunda = buscarCatalogo('rock', 'catalog', 'tudo');
+    const primeira = buscarCatalogo('ro', 'catalog');
+    const segunda = buscarCatalogo('rock', 'catalog');
     await segunda;
     liberarPrimeira(resultados({ tracks: [faixa({ trackId: 'trk-a', title: 'Faixa A' })] }));
     await primeira;
@@ -422,7 +456,7 @@ describe('comando de busca', () => {
   it('guarda o erro quando o endpoint falha', async () => {
     vi.mocked(catalogSearch).mockRejectedValueOnce(new Error('engine caiu'));
 
-    await buscarCatalogo('rock', 'catalog', 'tudo');
+    await buscarCatalogo('rock', 'catalog');
 
     expect(estadoBusca.resultados).toBeNull();
     expect(estadoBusca.erro).toBe('engine caiu');

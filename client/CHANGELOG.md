@@ -22,6 +22,10 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Changed
 
+- Filtros da busca viram abas com contagem por categoria, estado sem resultado
+  na categoria e `tipo` na querystring (`/search?q=...&tipo=artists`). O clique
+  não refaz a busca: as quatro categorias vêm na mesma resposta e a filtragem é
+  de exibição.
 - Busca ganha o escopo do contrato (`scope`): controle segmentado "Tudo" /
   "Minha biblioteca" envia a intenção 1:1 ao `search` do core, com convite,
   vazio e erro próprios por escopo. `catalog_search` repassa o campo e o fake

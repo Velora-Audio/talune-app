@@ -87,16 +87,8 @@ export function authLogout(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_logout');
 }
 
-export function catalogSearch(
-  query: string,
-  scope?: SearchScope,
-  types?: string[],
-): Promise<CatalogResults> {
-  return invoke<CatalogResults>('catalog_search', {
-    query,
-    scope: scope ?? null,
-    types: types ?? null,
-  });
+export function catalogSearch(query: string, scope?: SearchScope): Promise<CatalogResults> {
+  return invoke<CatalogResults>('catalog_search', { query, scope: scope ?? null });
 }
 
 export function libraryList(): Promise<LibraryResults> {

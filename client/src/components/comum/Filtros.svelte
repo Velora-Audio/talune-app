@@ -3,11 +3,24 @@
     id: string;
     rotulo: string;
     ativo: boolean;
+    contagem?: number | null;
   }
 
   export interface Ordenacao {
     id: string;
     rotulo: string;
+  }
+
+  const FORMATO_CONTAGEM = new Intl.NumberFormat('pt-BR');
+
+  export function formatarContagem(contagem: number): string {
+    return FORMATO_CONTAGEM.format(contagem);
+  }
+
+  export function descreverContagem(contagem: number): string {
+    if (contagem === 0) return 'nenhum resultado';
+    if (contagem === 1) return '1 resultado';
+    return `${formatarContagem(contagem)} resultados`;
   }
 </script>
 
@@ -15,6 +28,9 @@
   interface Propriedades {
     filtros: Filtro[];
     aoAlternar: (id: string) => void;
+    rotulo?: string;
+    idPrefixo?: string | null;
+    painelId?: string | null;
     ordenacoes?: Ordenacao[] | null;
     ordemAtual?: string | null;
     aoOrdenar?: ((id: string) => void) | null;
@@ -23,6 +39,9 @@
   let {
     filtros,
     aoAlternar,
+    rotulo = 'Filtros',
+    idPrefixo = null,
+    painelId = null,
     ordenacoes = null,
     ordemAtual = null,
     aoOrdenar = null,
@@ -35,23 +54,65 @@
     if (!(elemento instanceof HTMLSelectElement)) return;
     aoOrdenar?.(elemento.value);
   }
+
+  function navegarAbas(evento: KeyboardEvent): void {
+    if (
+      evento.key !== 'ArrowLeft' &&
+      evento.key !== 'ArrowRight' &&
+      evento.key !== 'Home' &&
+      evento.key !== 'End'
+    ) {
+      return;
+    }
+    const alvo = evento.target;
+    if (!(alvo instanceof HTMLElement) || alvo.getAttribute('role') !== 'tab') return;
+    const lista = evento.currentTarget;
+    if (!(lista instanceof HTMLElement)) return;
+    const abas = [...lista.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const atual = abas.indexOf(alvo);
+    if (atual === -1 || abas.length === 0) return;
+    evento.preventDefault();
+    const indice =
+      evento.key === 'Home'
+        ? 0
+        : evento.key === 'End'
+          ? abas.length - 1
+          : (atual + (evento.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length;
+    const filtro = filtros[indice];
+    const proxima = abas[indice];
+    if (!filtro || !proxima) return;
+    aoAlternar(filtro.id);
+    proxima.focus();
+  }
 </script>
 
-<div class="filtros" role="group" aria-label="Filtros">
-  <ul class="chips">
+<div class="filtros">
+  <div
+    class="abas"
+    role="tablist"
+    aria-label={rotulo}
+    tabindex="-1"
+    onkeydown={navegarAbas}
+  >
     {#each filtros as filtro (filtro.id)}
-      <li>
-        <button
-          type="button"
-          class="chip"
-          aria-pressed={filtro.ativo ? 'true' : 'false'}
-          onclick={() => aoAlternar(filtro.id)}
-        >
-          {filtro.rotulo}
-        </button>
-      </li>
+      <button
+        type="button"
+        class="aba"
+        role="tab"
+        id={idPrefixo ? `${idPrefixo}-${filtro.id}` : undefined}
+        aria-selected={filtro.ativo}
+        aria-controls={painelId ?? undefined}
+        aria-label={filtro.contagem != null ? `${filtro.rotulo}: ${descreverContagem(filtro.contagem)}` : undefined}
+        tabindex={filtro.ativo ? 0 : -1}
+        onclick={() => aoAlternar(filtro.id)}
+      >
+        <span class="aba-rotulo">{filtro.rotulo}</span>
+        {#if filtro.contagem != null}
+          <span class="contagem" aria-hidden="true">{formatarContagem(filtro.contagem)}</span>
+        {/if}
+      </button>
     {/each}
-  </ul>
+  </div>
 
   {#if temOrdem}
     <label class="ordem">
@@ -74,16 +135,18 @@
     min-inline-size: 0;
   }
 
-  .chips {
+  .abas {
     display: block flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--tl-space-xs);
+    min-inline-size: 0;
   }
 
-  .chip {
+  .aba {
     display: inline flex;
     align-items: center;
+    gap: var(--tl-space-xs);
     min-block-size: var(--tl-size-control-height-desktop);
     padding-inline: var(--tl-space-sm);
     border: var(--tl-size-hairline) solid var(--tl-color-border);
@@ -97,15 +160,27 @@
       color: var(--tl-color-text-primary);
     }
 
-    &[aria-pressed='true'] {
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+
+    &[aria-selected='true'] {
       border-color: color-mix(in oklab, var(--tl-color-accent) 50%, var(--tl-color-border));
       background: var(--tl-color-accent-tint);
       color: var(--tl-color-accent);
     }
+  }
 
-    &[aria-pressed='true']:hover {
-      color: var(--tl-color-accent);
-    }
+  .contagem {
+    font-family: var(--tl-font-mono);
+    font-size: var(--tl-type-size-micro);
+    font-variant-numeric: tabular-nums;
+    color: var(--tl-color-text-muted);
+  }
+
+  .aba[aria-selected='true'] .contagem {
+    color: color-mix(in oklab, var(--tl-color-accent) 70%, var(--tl-color-text-muted));
   }
 
   .ordem {
@@ -136,14 +211,14 @@
   }
 
   @media (pointer: coarse) {
-    .chip,
+    .aba,
     .ordem-selecao {
       min-block-size: var(--tl-size-control-height-mobile);
     }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .chip {
+    .aba {
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
         border-color var(--tl-motion-fast) var(--tl-motion-easing-standard),

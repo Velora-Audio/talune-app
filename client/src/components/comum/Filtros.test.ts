@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import Filtros from './Filtros.svelte';
+import Filtros, { descreverContagem, formatarContagem } from './Filtros.svelte';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
@@ -16,8 +16,8 @@ function opcoes(markup: string): string[] {
 }
 
 const filtros = [
-  { id: 'hi-res', rotulo: 'Hi-Res', ativo: true },
-  { id: 'lossless', rotulo: 'Lossless', ativo: false },
+  { id: 'hi-res', rotulo: 'Hi-Res', ativo: true, contagem: 312 },
+  { id: 'lossless', rotulo: 'Lossless', ativo: false, contagem: 0 },
 ];
 
 const ordenacoes = [
@@ -26,19 +26,69 @@ const ordenacoes = [
 ];
 
 describe('Filtros', () => {
-  it('desenha chips com aria-pressed pelo estado', () => {
+  it('desenha abas com aria-selected e roving tabindex', () => {
     const { body } = render(Filtros, {
       props: { filtros, aoAlternar: () => {} },
     });
 
+    expect(body).toContain('role="tablist"');
+    expect(body).toContain('role="tab"');
     expect(body).toContain('Hi-Res');
     expect(body).toContain('Lossless');
-    expect(body).toContain('aria-pressed="true"');
-    expect(body).toContain('aria-pressed="false"');
+    expect(body).toContain('aria-selected="true"');
+    expect(body).toContain('aria-selected="false"');
+    expect(body).toContain('tabindex="0"');
+    expect(body).toContain('tabindex="-1"');
     expect(body).toContain('type="button"');
   });
 
-  it('sem filtros não sobra chip', () => {
+  it('mostra a contagem formatada e descreve para leitor de tela', () => {
+    const { body } = render(Filtros, {
+      props: { filtros, aoAlternar: () => {} },
+    });
+
+    expect(body).toContain('312');
+    expect(body).toContain('aria-label="Hi-Res: 312 resultados"');
+    expect(body).toContain('aria-label="Lossless: nenhum resultado"');
+    expect(formatarContagem(2480)).toBe('2.480');
+    expect(descreverContagem(0)).toBe('nenhum resultado');
+    expect(descreverContagem(1)).toBe('1 resultado');
+    expect(descreverContagem(2)).toBe('2 resultados');
+  });
+
+  it('liga a aba ao painel e nomeia a lista quando recebe os ids', () => {
+    const { body } = render(Filtros, {
+      props: {
+        filtros,
+        aoAlternar: () => {},
+        rotulo: 'Filtros por categoria',
+        idPrefixo: 'busca-aba',
+        painelId: 'busca-painel',
+      },
+    });
+
+    expect(body).toContain('aria-label="Filtros por categoria"');
+    expect(body).toContain('id="busca-aba-hi-res"');
+    expect(body).toContain('id="busca-aba-lossless"');
+    expect(body).toContain('aria-controls="busca-painel"');
+  });
+
+  it('sem contagem não inventa número', () => {
+    const { body } = render(Filtros, {
+      props: {
+        filtros: [
+          { id: 'a', rotulo: 'Alfa', ativo: true },
+          { id: 'b', rotulo: 'Beta', ativo: false },
+        ],
+        aoAlternar: () => {},
+      },
+    });
+
+    expect(body).not.toContain('resultado');
+    expect(body).not.toContain('aria-label="Alfa:');
+  });
+
+  it('sem filtros não sobra aba', () => {
     const { body } = render(Filtros, {
       props: { filtros: [], aoAlternar: () => {} },
     });
@@ -99,12 +149,15 @@ describe('Filtros', () => {
     expect(opcoes(semOrdem).some((opcao) => opcao.includes('selected'))).toBe(false);
   });
 
-  it('tripwire: chip alterna pelo id e a ordem sai pelo valor escolhido', () => {
+  it('tripwire: teclado move a seleção e a ordem sai pelo valor escolhido', () => {
     const origem = fonte();
 
     expect(origem).toContain('aoAlternar(filtro.id)');
     expect(origem).toContain('aoOrdenar?.(elemento.value)');
-    expect(origem).toContain('aria-pressed');
+    expect(origem).toContain("evento.key !== 'ArrowRight'");
+    expect(origem).toContain('proxima.focus()');
+    expect(origem).toContain('aria-selected');
+    expect(origem).not.toContain('aria-pressed');
     expect(origem).not.toContain('{@html}');
   });
 });

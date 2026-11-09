@@ -8,6 +8,10 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   (`radiogroup`, roving tabindex e setas) envia `scope` 1:1 ao `search` do core;
   `catalog_search` repassa o campo e o fake devolve só faixas no escopo
   `library`. Convite, vazio e erro têm texto próprio por escopo.
+- Filtros da busca (2026-11-09): abas (`tablist`, roving tabindex, setas e
+  Home/End) com contagem por categoria, `aria-controls` para o painel e estado
+  vazio por categoria. O filtro vive em `?tipo=` e o clique só troca a
+  exibição; a busca já traz todas as categorias, sem nova ida ao core.
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
   [specs/2026-11-08-capas-por-esquema-local.md](specs/2026-11-08-capas-por-esquema-local.md).
