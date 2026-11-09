@@ -1,0 +1,46 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "library.recents",
+  "result": {
+    "days": [
+      {
+        "date": "2026-11-09",
+        "entries": [
+          {
+            "kind": "album",
+            "title": "Álbum Um",
+            "item_type": "album",
+            "item_id": "2001",
+            "owner": "Artista Alfa",
+            "plays": 8,
+            "tracks": [3001, 3002],
+            "last_played_at": 1760000000000
+          }
+        ]
+      },
+      {
+        "date": "2026-11-08",
+        "entries": [
+          {
+            "kind": "playlist",
+            "title": "Playlist Pública",
+            "item_type": "playlist",
+            "item_id": "p-0001",
+            "owner": "Editorial",
+            "plays": 3,
+            "tracks": [3002],
+            "last_played_at": 1759900000000
+          },
+          {
+            "kind": "unknown",
+            "title": "",
+            "plays": 1,
+            "tracks": [3001],
+            "last_played_at": 1759800000000
+          }
+        ]
+      }
+    ]
+  }
+}

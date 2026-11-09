@@ -342,6 +342,7 @@ pub mod methods {
     pub const LIBRARY_QUERY: &str = "library.query";
     pub const LIBRARY_SAVE: &str = "library.save";
     pub const LIBRARY_REMOVE: &str = "library.remove";
+    pub const LIBRARY_RECENTS: &str = "library.recents";
     pub const AUTH_STATUS: &str = "auth.status";
     pub const AUTH_LOGIN: &str = "auth.login";
     pub const AUTH_COMPLETE: &str = "auth.complete";
@@ -390,6 +391,7 @@ pub mod methods {
         LIBRARY_QUERY,
         LIBRARY_SAVE,
         LIBRARY_REMOVE,
+        LIBRARY_RECENTS,
         AUTH_STATUS,
         AUTH_LOGIN,
         AUTH_COMPLETE,
@@ -635,6 +637,8 @@ pub mod library_limits {
     pub const MIN: u32 = 1;
     pub const MAX: u32 = 100;
     pub const DEFAULT: u32 = 50;
+    pub const DEFAULT_RECENT_DAYS: u32 = 7;
+    pub const DEFAULT_RECENT_ENTRIES: u32 = 50;
 }
 
 pub mod library_kinds {
@@ -1260,6 +1264,59 @@ pub mod payloads {
         pub kind: String,
         pub id: String,
         pub saved: bool,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryRecentsParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub day_limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub entry_limit: Option<u32>,
+    }
+
+    impl LibraryRecentsParams {
+        pub fn day_limit(&self) -> u32 {
+            self.day_limit
+                .unwrap_or(crate::library_limits::DEFAULT_RECENT_DAYS)
+        }
+
+        pub fn entry_limit(&self) -> u32 {
+            self.entry_limit
+                .unwrap_or(crate::library_limits::DEFAULT_RECENT_ENTRIES)
+        }
+
+        pub fn is_valid(&self) -> bool {
+            crate::library_limits::MIN <= self.day_limit()
+                && self.day_limit() <= crate::library_limits::MAX
+                && crate::library_limits::MIN <= self.entry_limit()
+                && self.entry_limit() <= crate::library_limits::MAX
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct RecentsEntry {
+        pub kind: String,
+        pub title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub item_type: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub item_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub owner: Option<String>,
+        pub plays: u32,
+        pub tracks: Vec<i64>,
+        pub last_played_at: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct RecentsDay {
+        pub date: String,
+        pub entries: Vec<RecentsEntry>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryRecentsResult {
+        pub days: Vec<RecentsDay>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -94,6 +94,7 @@
         "library.query",
         "library.save",
         "library.remove",
+        "library.recents",
         "auth.status",
         "auth.login",
         "auth.complete",
@@ -682,6 +683,22 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recents"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryRecentsParams"
               }
             }
           }
@@ -1643,6 +1660,25 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.recents"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryRecentsResult"
               }
             }
           }
@@ -3247,6 +3283,110 @@
         "total": {
           "type": "integer",
           "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsParams": {
+      "type": "object",
+      "properties": {
+        "day_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "entry_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "recentsEntry": {
+      "type": "object",
+      "required": [
+        "kind",
+        "title",
+        "plays",
+        "tracks",
+        "last_played_at"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "item_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "last_played_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "recentsDay": {
+      "type": "object",
+      "required": [
+        "date",
+        "entries"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recentsEntry"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsResult": {
+      "type": "object",
+      "required": [
+        "days"
+      ],
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recentsDay"
+          }
         }
       },
       "additionalProperties": true

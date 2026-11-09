@@ -5,9 +5,10 @@ use crate::payloads::{
     AuthLoginParams, AuthState, CacheClearResult, CachePruneResult, CacheScopeParams,
     CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogHomeParams,
     CatalogMoreParams, CreditContributor, CreditRole, DeviceInfo, FinishedTrack, ImageGetParams,
-    ImageGetResult, LibraryQueryParams, LibraryQueryResult, LibrarySaveParams, LibrarySaveResult,
-    PlaybackState, Quality, QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource,
-    QueueUnshuffleResult, RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue,
+    ImageGetResult, LibraryQueryParams, LibraryQueryResult, LibraryRecentsParams,
+    LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult, PlaybackState, Quality,
+    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
+    RecentsDay, RecentsEntry, RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue,
     StatusSnapshot, TrackCredits, TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
@@ -190,6 +191,7 @@ impl FakeDaemon {
             methods::LIBRARY_QUERY => self.library_query(id, request.params),
             methods::LIBRARY_SAVE => self.library_save(&method, id, request.params, true),
             methods::LIBRARY_REMOVE => self.library_save(&method, id, request.params, false),
+            methods::LIBRARY_RECENTS => self.library_recents(id, request.params),
             methods::CATALOG_HOME => self.catalog_home(id, request.params),
             methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
                 self.catalog_detail(&method, id, request.params)
@@ -570,6 +572,63 @@ impl FakeDaemon {
                 "entidade inexistente",
             )],
         }
+    }
+
+    fn library_recents(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            LibraryRecentsParams::default()
+        } else {
+            match serde_json::from_value::<LibraryRecentsParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::LIBRARY_RECENTS, id)],
+            }
+        };
+        if !params.is_valid() {
+            return vec![invalid_params(methods::LIBRARY_RECENTS, id)];
+        }
+        let result = LibraryRecentsResult {
+            days: vec![
+                RecentsDay {
+                    date: "2026-11-09".into(),
+                    entries: vec![RecentsEntry {
+                        kind: "album".into(),
+                        title: "Álbum Um".into(),
+                        item_type: Some(crate::item_types::ALBUM.into()),
+                        item_id: Some("2001".into()),
+                        owner: Some("Artista Alfa".into()),
+                        plays: 8,
+                        tracks: vec![3001, 3002],
+                        last_played_at: 1_760_000_000_000,
+                    }],
+                },
+                RecentsDay {
+                    date: "2026-11-08".into(),
+                    entries: vec![
+                        RecentsEntry {
+                            kind: "playlist".into(),
+                            title: "Playlist Pública".into(),
+                            item_type: Some(crate::item_types::PLAYLIST.into()),
+                            item_id: Some("p-0001".into()),
+                            owner: Some("Editorial".into()),
+                            plays: 3,
+                            tracks: vec![3002],
+                            last_played_at: 1_759_900_000_000,
+                        },
+                        RecentsEntry {
+                            kind: "unknown".into(),
+                            title: String::new(),
+                            item_type: None,
+                            item_id: None,
+                            owner: None,
+                            plays: 1,
+                            tracks: vec![3001],
+                            last_played_at: 1_759_800_000_000,
+                        },
+                    ],
+                },
+            ],
+        };
+        vec![ok(methods::LIBRARY_RECENTS, id, to_value(&result))]
     }
 
     fn catalog_album_credits(&self, id: u64, params: Value) -> Vec<Message> {
