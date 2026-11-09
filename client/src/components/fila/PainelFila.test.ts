@@ -91,11 +91,12 @@ function painelAberto(): FilaPainel {
 }
 
 describe('PainelFila', () => {
-  it('abre como diálogo não modal com cabeçalho, contagem e origem', () => {
+  it('abre como aside ancorado, sem diálogo modal, com cabeçalho, contagem e origem', () => {
     const { body } = render(PainelFila, { props: { fila: painelAberto() } });
 
-    expect(body).toMatch(/<div[^>]*role="dialog"/);
-    expect(body).toContain('aria-modal="false"');
+    expect(body).toMatch(/<aside[^>]*aria-label="Fila de reprodução"/);
+    expect(body).not.toContain('role="dialog"');
+    expect(body).not.toContain('aria-modal');
     expect(body).toContain('Fila');
     expect(body).toContain('2 faixas');
     expect(body).toContain('Tocando de');
@@ -162,17 +163,25 @@ describe('PainelFila', () => {
 
     const { body } = render(PainelFila, { props: { fila: painel } });
 
-    expect(body).not.toContain('role="dialog"');
+    expect(body).not.toContain('<aside');
     expect(body).not.toContain('Limpar fila');
   });
 
-  it('tripwire: sem html cru e sem controle de playlist sem contrato', () => {
+  it('tripwire: sem html cru, sem modal e sem foco preso', () => {
     const origem = fonte();
 
     expect(origem).not.toContain('{@html}');
     expect(origem).not.toContain('Salvar como playlist');
+    expect(origem).not.toContain('role="dialog"');
+    expect(origem).not.toContain('aria-modal');
+    expect(origem).not.toContain('onpointerdown');
+    expect(origem).not.toContain('prenderFoco');
     expect(origem).toContain("from '../../lib/fila/filaPainelInstancia'");
     expect(origem).toContain('deveAlternarFila');
-    expect(origem).toContain('SELETOR_FOCAVEL');
+    expect(origem).toContain('focoDentroDoPainel');
+    expect(origem).toContain('aria-label="Fila de reprodução"');
+    expect(origem).toContain('var(--tl-size-queue-panel)');
+    expect(origem).toContain('grid-column: 3');
+    expect(origem).toContain('prefers-reduced-motion: no-preference');
   });
 });

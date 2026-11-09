@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { proximoIndiceFoco, SELETOR_FOCAVEL } from './focoPainel';
+import { focoDentroDoPainel } from './focoPainel';
 
-describe('proximoIndiceFoco', () => {
-  it('avança e volta dentro do painel', () => {
-    expect(proximoIndiceFoco(3, 0, false)).toBe(1);
-    expect(proximoIndiceFoco(3, 2, false)).toBe(0);
-    expect(proximoIndiceFoco(3, 0, true)).toBe(2);
-    expect(proximoIndiceFoco(3, 1, true)).toBe(0);
+function elemento(): Element {
+  return {} as Element;
+}
+
+describe('focoDentroDoPainel', () => {
+  it('aceita o foco dentro do painel', () => {
+    const ativo = elemento();
+    const raiz = { contains: (alvo: Node | null) => alvo === ativo } as unknown as Element;
+
+    expect(focoDentroDoPainel(raiz, ativo)).toBe(true);
   });
 
-  it('sem foco dentro do painel começa no primeiro', () => {
-    expect(proximoIndiceFoco(3, -1, false)).toBe(0);
+  it('recusa o foco fora do painel', () => {
+    const raiz = { contains: () => false } as unknown as Element;
+
+    expect(focoDentroDoPainel(raiz, elemento())).toBe(false);
   });
 
-  it('painel sem focáveis devolve null', () => {
-    expect(proximoIndiceFoco(0, -1, false)).toBeNull();
-  });
-
-  it('não inclui tabindex -1 no ciclo', () => {
-    expect(SELETOR_FOCAVEL).toContain('[tabindex]:not([tabindex="-1"])');
-    expect(SELETOR_FOCAVEL).toContain('button:not([disabled])');
+  it('sem painel ou sem foco não fecha por Esc', () => {
+    expect(focoDentroDoPainel(null, elemento())).toBe(false);
+    expect(focoDentroDoPainel(elemento(), null)).toBe(false);
   });
 });

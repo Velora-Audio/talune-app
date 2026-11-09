@@ -193,6 +193,7 @@
       <Router {routes} onRouteLoaded={aoCarregarRota} />
     </main>
   </div>
+  <PainelFila />
   <section
     class="reprodutor"
     data-variante={variante}
@@ -205,21 +206,27 @@
       <PlayerBar variante="compacta" />
     {/if}
   </section>
-  <PainelFila />
 </div>
 
 <style>
   .casca {
     display: block grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto;
     block-size: 100dvb;
     overflow: hidden;
+    --fila-linha: 1;
+    --fila-recuo: 0;
+  }
+
+  .casca[data-variante='compacta'] {
+    --fila-recuo: var(--reprodutor-altura, var(--tl-size-player-bar));
   }
 
   .casca[data-janela='custom'] {
     grid-template-rows: auto minmax(0, 1fr) auto;
     --topo-painel-fila: calc(var(--tl-size-top-bar) + var(--tl-space-sm));
+    --fila-linha: 2;
   }
 
   .casca[data-so='macos'] {
