@@ -306,20 +306,24 @@ describe('abas da home', () => {
   });
 
   it('desenha o controle segmentado só com token e foco visível', () => {
-    const css = fonte.slice(fonte.indexOf('<style>'));
-    const inicioAbas = css.indexOf('  .abas {');
-    const blocoAbas = css.slice(inicioAbas, css.indexOf('\n  }', inicioAbas) + 3);
-    const inicioAba = css.indexOf('  .aba {');
-    const blocoAba = css.slice(inicioAba, css.indexOf('\n  }', inicioAba) + 3);
+    const segmentado = readFileSync(
+      new URL('../components/comum/Segmentado.svelte', import.meta.url),
+      'utf8',
+    );
+    const botao = readFileSync(
+      new URL('../components/comum/BotaoSegmentado.svelte', import.meta.url),
+      'utf8',
+    );
 
-    expect(blocoAbas).toContain('border-radius: var(--tl-radius-pill)');
-    expect(blocoAbas).toContain('background-color: var(--tl-color-surface-raised)');
-    expect(blocoAba).toContain('min-block-size: var(--tl-size-control-height-desktop)');
-    expect(blocoAba).toContain('border-radius: var(--tl-radius-pill)');
-    expect(blocoAba).toContain('&:focus-visible');
-    expect(blocoAba).toContain('var(--tl-size-focus-ring)');
-    expect(blocoAba).toContain("&[aria-selected='true']");
-    expect(css).not.toContain('.aba.ativa');
+    expect(segmentado).toContain('border-radius: var(--tl-radius-pill)');
+    expect(segmentado).toContain('background-color: var(--tl-color-surface-raised)');
+    expect(botao).toContain('min-block-size: var(--tl-size-control-height-desktop)');
+    expect(botao).toContain('border-radius: var(--tl-radius-pill)');
+    expect(botao).toContain('&:focus-visible');
+    expect(botao).toContain('var(--tl-size-focus-ring)');
+    expect(botao).toContain("&[aria-selected='true']");
+    expect(botao).not.toContain('.aba.ativa');
+    expect(fonte).not.toContain('.aba {');
   });
 
   it('pinta o feed da aba escolhida sem misturar as seções das outras', () => {
