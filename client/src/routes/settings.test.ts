@@ -144,7 +144,7 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('erro={preferenciasDeCapa.erro}');
     expect(body).not.toContain('Qualidade das capas');
     expect(body).not.toContain('capas.qualidade');
-    expect(fonte).not.toContain('definirQualidade(valor as CoverQualityId)');
+    expect(fonte).not.toContain('preferenciasDeCapa.definirQualidade');
     expect(ITENS_CONFIGURACAO.map((item) => item.id)).not.toContain('capas.qualidade');
   });
 

@@ -12,8 +12,6 @@ import type {
   CatalogResults,
   ClientInfo,
   CoverAnimated,
-  CoverQuality,
-  CoverQualityId,
   DeviceSummary,
   LibraryPage,
   LibraryQueryParams,
@@ -155,14 +153,6 @@ export function catalogPlaylist(id: string): Promise<CatalogDetailPage> {
 
 export function catalogMore(cursor: string, limit?: number): Promise<CatalogDetailPage> {
   return invoke<CatalogDetailPage>('catalog_more', { cursor, limit: limit ?? null });
-}
-
-export function coverQualityGet(): Promise<CoverQuality> {
-  return invoke<CoverQuality>('cover_quality_get');
-}
-
-export function coverQualitySet(quality: CoverQualityId): Promise<CoverQuality> {
-  return invoke<CoverQuality>('cover_quality_set', { quality });
 }
 
 export function coverAnimatedGet(): Promise<CoverAnimated> {

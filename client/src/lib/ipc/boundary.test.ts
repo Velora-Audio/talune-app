@@ -12,8 +12,6 @@ import {
   catalogHome,
   coverAnimatedGet,
   coverAnimatedSet,
-  coverQualityGet,
-  coverQualitySet,
 } from './commands';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -153,16 +151,6 @@ describe('wrappers das preferências de capa', () => {
     invoke.mockReset();
   });
 
-  it('lê e grava a qualidade como intenção 1:1, sem chave nem URL', async () => {
-    invoke.mockResolvedValue({ quality: 'high' });
-
-    await coverQualityGet();
-    await coverQualitySet('high');
-
-    expect(invoke).toHaveBeenNthCalledWith(1, 'cover_quality_get');
-    expect(invoke).toHaveBeenNthCalledWith(2, 'cover_quality_set', { quality: 'high' });
-  });
-
   it('lê e grava o interruptor como intenção 1:1', async () => {
     invoke.mockResolvedValue({ animated: false });
 
@@ -174,9 +162,9 @@ describe('wrappers das preferências de capa', () => {
   });
 
   it('devolve o DTO do core sem remontar campo', async () => {
-    invoke.mockResolvedValue({ quality: 'maximum' });
+    invoke.mockResolvedValue({ animated: true });
 
-    expect(await coverQualitySet('maximum')).toEqual({ quality: 'maximum' });
+    expect(await coverAnimatedSet(true)).toEqual({ animated: true });
   });
 });
 

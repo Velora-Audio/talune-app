@@ -37,8 +37,6 @@ pub const COMMANDS: &[&str] = &[
     "catalog_artist",
     "catalog_playlist",
     "catalog_more",
-    "cover_quality_get",
-    "cover_quality_set",
     "cover_animated_get",
     "cover_animated_set",
     "trace_ui",

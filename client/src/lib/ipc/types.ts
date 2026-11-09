@@ -282,12 +282,6 @@ export interface QueueChanged {
   index: number;
 }
 
-export type CoverQualityId = 'economy' | 'standard' | 'high' | 'maximum';
-
-export interface CoverQuality {
-  quality: CoverQualityId;
-}
-
 export interface CoverAnimated {
   animated: boolean;
 }

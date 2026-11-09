@@ -1094,60 +1094,11 @@ pub async fn catalog_more(
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct CoverQuality {
-    pub quality: String,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct CoverAnimated {
     pub animated: bool,
 }
 
-static FAKE_COVER_QUALITY: Mutex<Option<String>> = Mutex::new(None);
 static FAKE_COVER_ANIMATED: Mutex<Option<bool>> = Mutex::new(None);
-
-#[tauri::command]
-pub async fn cover_quality_get() -> Result<CoverQuality, EngineError> {
-    if engine::fake_enabled() {
-        let guarda = FAKE_COVER_QUALITY
-            .lock()
-            .unwrap_or_else(|erro| erro.into_inner());
-        let quality = guarda
-            .clone()
-            .unwrap_or_else(|| cover_settings::DEFAULT_QUALITY.to_owned());
-        return Ok(CoverQuality { quality });
-    }
-    let result = engine::request(
-        methods::SETTINGS_GET,
-        json!({"key": cover_settings::KEY_QUALITY}),
-    )
-    .await?;
-    engine::cover_quality_of(&result)
-}
-
-#[tauri::command]
-pub async fn cover_quality_set(quality: String) -> Result<CoverQuality, EngineError> {
-    if engine::fake_enabled() {
-        if !cover_settings::is_quality(&quality) {
-            return Err(EngineError::new(
-                "invalid_request",
-                "valor inválido para cover.quality",
-                false,
-            ));
-        }
-        *FAKE_COVER_QUALITY
-            .lock()
-            .unwrap_or_else(|erro| erro.into_inner()) = Some(quality.clone());
-        return Ok(CoverQuality { quality });
-    }
-    let result = engine::request(
-        methods::SETTINGS_SET,
-        json!({"key": cover_settings::KEY_QUALITY, "value": quality}),
-    )
-    .await?;
-    engine::cover_quality_of(&result)
-}
 
 #[tauri::command]
 pub async fn cover_animated_get() -> Result<CoverAnimated, EngineError> {

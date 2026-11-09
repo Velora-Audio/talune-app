@@ -340,8 +340,6 @@ pub fn run() {
             commands::catalog_artist,
             commands::catalog_playlist,
             commands::catalog_more,
-            commands::cover_quality_get,
-            commands::cover_quality_set,
             commands::cover_animated_get,
             commands::cover_animated_set,
             commands::trace_ui
