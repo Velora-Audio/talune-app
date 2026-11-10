@@ -68,6 +68,12 @@ ordenação na UI.
 
 - Rota própria, registrada antes de `/library/recentes/:albumId` e
   `/library/:colecao`.
+- Sem título nem descrição visíveis: o `h1` "Adições recentes" fica só para
+  leitor de tela, com `data-focus-key="route-library-recentes"`; o link
+  "Ver todas as coleções" saiu na revisão da seção 7. A listagem
+  `/library/:colecao` segue a mesma regra: `h1` só para leitor de tela e sem descrição visível; ordem e
+  "Sincronizar" continuam, e a descrição de uma coleção em construção aparece
+  só no estado vazio.
 - Uma única grade de `Cartao` do tipo `album` consome `library_recent_albums`,
   1:1 com `library.recentAlbums`. A ordem é a devolvida pelo core; não há
   agrupamento, filtro ou reordenação na UI.
@@ -134,3 +140,207 @@ quando precisa reabrir uma rota direta.
 - `src/lib/ipc/biblioteca.test.ts`: `libraryPlaylists` 1:1 com
   `library_query`.
 - `src/lib/ipc/capas.test.ts`: molde local do esquema de capas.
+- `src/lib/colecaoSync.test.ts`: single-flight, sem repetição após falha, Cancelar e `unauthorized` como convite.
+
+## 6. Revisão 2026-11-10 (release/v1: loading eterno e auto-sync)
+
+Relato do dono contra o app real: clicar em Coleção mostrava só loading
+eterno. Achado: o `$effect` da hub relia `recentesAlbum.carregando` e
+`entradas.length`, então qualquer falha (`unsupported_method` de engine
+antigo, pipe fora, timeout) religava `carregarPrimeira` em loop — retry
+infinito, esqueleto permanente e tempestade de IPC. O mesmo effect ainda
+refazia os quatro `library_query` a cada conclusão.
+
+Decisão:
+
+- A hub prepara uma vez por visita (`onMount` + `$effect` com `untrack` só
+  sobre o slug): se o sync está `desconhecido` ou `sincronizando`, aguarda
+  `colecaoSync.garantir()` e só depois carrega recentes + carrosséis. Sem
+  reler estado de carga no effect, sem retry automático.
+- Retry só pelos botões por grupo (`carregarGrupoHub` segue com falha
+  isolada, que já existia e continua).
+- Enquanto sincroniza, banner com progresso e Cancelar; falha sem sessão com
+  a hub vazia vira convite de login; falha com a hub vazia vira `Falha` com
+  retry; hub sincronizada e vazia mostra `Coleção vazia` + convite para o
+  Explorar, sem carrossel fantasma.
+- `/library/recentes` segue o mesmo gatilho: sync antes da primeira carga,
+  vazio honesto depois de sync ok e convite de login sem sessão.
+
+## 7. Revisão 2026-11-10 (defeitos visuais e de ação)
+
+Skills: `spec-driven-development`, `api-and-interface-design`,
+`test-driven-development`. Lista do dono contra o app real; nove itens.
+
+### 7.1 Imagens de artistas e capas de álbum (itens 1 e 2)
+
+Causa única. `library.query` e `library.recentAlbums` devolvem `image_id` (o
+core lê `cover_path` do SQLite, e a sincronização grava `picture` do artista e
+`cover` do álbum), mas não devolvem o molde `images`. `Cartao`, `Trilho` e
+`LinhaFaixa` só desenham `<img>` quando recebem `images`, e a Coleção nunca o
+passou: `urlDaCapa(null, id, tamanho)` devolve `null` e caía no glifo. A
+barra lateral e a Home já usavam `MOLDE_DE_CAPA_LOCAL`.
+
+- `Trilho` ganha a propriedade `images` e a repassa ao `Cartao`.
+- Hub, grade `/library/:colecao`, lista de Músicas e `/library/recentes` passam
+  `MOLDE_DE_CAPA_LOCAL`. A URL é sempre `image/<tamanho>/<image_id>` do esquema
+  local `talune-cover`: capa estática. `video_cover_id` e `urlDoVideoDaCapa`
+  continuam só no `CabecalhoAlbum`.
+- Artista sem imagem real mostra as iniciais (`iniciaisDe`, primeira e última
+  palavra, maiúsculas), tokens de tipografia `--tl-type-heading-*`. Álbum,
+  playlist e faixa sem imagem seguem com o glifo.
+
+### 7.2 Tabela de Músicas (item 3)
+
+`/library/faixas` usa `CabecalhoColunas` + `LinhaFaixa` em colunas, como as
+playlists: capa e título, artista, duração, coração preenchido e reticências.
+O coração vem de `saved` (o shell passa a expor `LibraryItem.saved`, que o core
+já devolve como `true` em toda linha de `library.query`). As reticências abrem
+o `MenuContexto` com Tocar, Ir para o álbum e Ir para o artista (desabilitados
+com motivo quando o contrato não informa o id).
+
+Gaps de contrato, registrados em vez de simulados:
+
+1. **Álbum (nome) por faixa.** `library.query` não seleciona `album_title`
+   (a coluna existe no SQLite desde a migração 8) e `CatalogItem` não tem
+   campo para o título do álbum; só `album_id`. A coluna Álbum fica fora da
+   tabela de Músicas (o cabeçalho e a linha aceitam `album={false}`).
+2. **Data de adição.** `library.query` não seleciona `created_ms` e o item não
+   tem `added_at`. Só `library.recentAlbums` devolve `added_at`, por álbum, o
+   que não é a data da faixa. A coluna não existe em Músicas nem na lista de
+   faixas de playlist própria: `catalog.playlist` também não traz a data de
+   inclusão por faixa nem `library.query kind=playlists` a data de criação.
+   Proposta ao dono do contrato: `album` (título) e `added_at` opcionais em
+   `CatalogItem` de `library.query` (MINOR da wire), mais `added_at` por faixa
+   em `catalog.playlist`.
+
+### 7.3 Coração salva de verdade (item 4)
+
+O ♥ já era só visual. Agora:
+
+- Shell: `library_save` e `library_remove` (`src-tauri/src/commands/mod.rs`),
+  1:1 com `library.save` e `library.remove` (`kind`, `id` aparados e não vazios;
+  o core valida o tipo e responde `unauthorized` sem sessão ou
+  `unsupported_method` sem biblioteca). DTO `LibrarySaveResult { kind, id,
+  saved }`, fake atrás de `TALUNE_FAKE=1`, entrada em `commands.rs` e
+  `allow-library-save`/`allow-library-remove` em `capabilities/main.json`. A
+  capability do engine `library.write` é anunciada pelo core quando há
+  sessão; o shell não a recalcula.
+- UI: `Salvos` (`src/lib/salvos.svelte.ts`) guarda só a última resposta do
+  core por `tipo:id`, ignora segundo clique enquanto há um pendente e expõe o
+  erro. Sem otimismo e sem persistência. `LinhaFaixa` recebe
+  `favorita={salvos.estado('track', id, item.saved)}` e `aoFavoritar`.
+- Pill e barra compacta: `BotaoSalvarFaixa` salva ou remove a faixa atual. A
+  faixa atual não traz `saved`, então o botão começa vazio e só passa a
+  pressionado depois de uma resposta do core; salvar é idempotente. Para o
+  estado inicial correto falta `saved` em `queue.track`/`track` (gap).
+- As refs usam `add`/`remove` por tipo de endpoint; o cliente segue o
+  contrato (`kind` + `id`), não as refs.
+
+### 7.4 Ordens da Coleção (item 5)
+
+A referência (tidalfast, `PageSort::choices`) oferece: Álbuns — adição, A–Z,
+artista, lançamento; Artistas — adição, A–Z; Playlists — adição, atualizada,
+A–Z; Mixes — adição, tipo, A–Z. O `library.query` aceita `added`,
+`alphabetical`, `release` e `artist`. Implementado por tipo:
+
+| Tipo | Ordens |
+| --- | --- |
+| Álbuns | Data de adição, A–Z, Artista, Lançamento |
+| Artistas | Data de adição, A–Z |
+| Playlists | Data de adição, A–Z |
+| Faixas | Data de adição, A–Z, Artista |
+
+Faixas não existe como prateleira na referência; entram as ordens que o core
+aceita. Pendências de contrato, sem simulação na UI: **atualizada** (playlists),
+**tipo de mix** (mixes) e **mais ouvido/tocado recentemente** (o `sort` não tem
+esse valor). Trocar de coleção com uma ordem inexistente no novo tipo cai em
+Data de adição.
+
+### 7.5 Adições recentes e botão Atualizar (itens 6 e 8)
+
+- O link "Ver todas as coleções" saiu de `/library/recentes`. O ver-mais do
+  grupo na hub continua em `#/library/recentes`.
+- "Atualizar" fica visível com `variante="secundario"` explícita (borda e
+  superfície, sem preenchimento claro); um teste trava a variante.
+
+### 7.6 Tocados recentemente na barra (item 7)
+
+Seção abaixo do grupo Coleção e acima das Playlists (desde 2026-11-10; antes
+ficava logo abaixo do Feed), só com sessão, alimentada por
+`library_recents(7, 12)` (comando existente, SQLite local). `itensTocadosRecentemente`
+filtra álbum, artista e playlist com id, tira repetidos e limita a 6; cada
+linha mostra capa (molde local), título e o subtipo que o core manda
+(`subtitle`, "Álbum", "Playlist"). Sem item ou sem sessão a seção some. Recolhida,
+só a capa com nome acessível. Atualiza por `talune://library-recents-changed`.
+
+### 7.7 Banco local e cache (item 9)
+
+Confirmado por leitura do core:
+
+- `library.query` e `library.recentAlbums` leem a tabela `favorites` e
+  `library.recents` lê `recent_origins`, todas no SQLite local; nenhuma bate na
+  rede. Só `library.sync` fala com o TIDAL.
+- `image.get` lê o cache de disco (`ImageCache::read`) antes da rede; o esquema
+  `talune-cover` serve dali.
+
+O defeito estava no cliente: hub, listagem e recentes aguardavam
+`colecaoSync.garantir()` antes de consultar, então toda abertura esperava a
+rede mesmo com o banco cheio. Agora a primeira consulta é local e imediata; o
+sync de abertura (uma vez por sessão do app) roda depois e, se terminou, recarrega
+mantendo o que já está na tela (`carregarPrimeira(true)`). Falha do recarregamento
+com itens locais não troca a tela por erro. Com o banco vazio o esqueleto e o
+progresso continuam até o sync acabar.
+
+### 7.8 Testes
+
+`iniciais.test.ts`, `Cartao.test.ts`, `Trilho.test.ts`, `salvos.test.ts`,
+`colecaoMenu.test.ts`, `CabecalhoColunas.test.ts`, `LinhaFaixa.test.ts`,
+`Library.test.ts`, `LibraryRecentes.test.ts`, `recentesAlbum.test.ts`,
+`recentes.test.ts`, `biblioteca.test.ts`, `Sidebar.test.ts`,
+`BotaoSalvarFaixa.test.ts`, `PlayerBar.test.ts`, `PlayerPill.test.ts`,
+`App.test.ts` e, no shell, `library_write_params_*`,
+`library_page_carries_the_saved_flag_from_the_core`,
+`library_save_result_maps_the_wire_result` e `fake_library_save_result_*`.
+
+### 7.9 Capas da biblioteca na barra (2026-11-10, release/v1)
+
+Relato do dono contra o app real: playlists sem imagem e sidebar sem imagem
+de nada. Achado lendo o core: `library.query` e `library.recents` devolvem
+`imageId` na forma crua do TIDAL, com traço (`cover`, `squareImage` e
+`picture` vão crus para o `cover_path` do SQLite — sem a normalização
+traço-para-barra que o catálogo faz em `image_id_with_ratio`). O esquema
+`talune-cover` (`interpretar`, em `src-tauri/src/capas.rs`, e o
+`ImageService::get` no engine) só aceita ticket `t:` ou id com barras, então
+todo pedido com traço caía em 400 — com `imageId` presente, mas sem imagem.
+O molde não mudou: segue `MOLDE_DE_CAPA_LOCAL`, que já resolve ticket e id
+com barras.
+
+Decisão (só cliente, sem tocar protocolo nem core):
+
+- `urlDaCapa` e `urlDoVideoDaCapa` normalizam traço para barra antes de
+  montar a URL, espelhando o contrato. Vale para playlists, recentes, hub e
+  listagem da Coleção, que passam pelo mesmo molde.
+- `linhaPlaylist` e `linhaRecente` desenham o glifo do tipo sob a imagem:
+  com falha de carga o `img` some (`data-capa-falhou`) e o glifo aparece —
+  sem imagem real, placeholder/iniciais, nunca quebrado.
+- "Tocados recentemente" fica abaixo do grupo Coleção e acima das Playlists
+  (atualiza a seção 7.6).
+
+### 7.10 Tocados recentemente atualiza com o play (2026-11-10)
+
+Relato do dono: a lista só aparecia depois de 30 s e não se atualizava
+sozinha. A assinatura de `talune://library-recents-changed` já existia; o que
+atrasava era o core, que só avisava ao fim de uma execução contada. O core
+passou a tocar a origem e publicar o evento no `track.started` (spec
+`recents-by-origin` §14 no `talune-core`), sem contar play.
+
+- `src/lib/tocadosRecentemente.svelte.ts` guarda a lista e a assinatura:
+  `iniciar()` lê `library_recents(7, 12)` e assina o evento; cada evento refaz
+  a leitura; `parar()` esvazia, desfaz a assinatura e invalida leituras em voo.
+- O `App.svelte` chama `iniciar()` com sessão e `parar()` sem sessão ou ao
+  desmontar. A ordem e o recorte de 6 itens continuam do core e de
+  `itensTocadosRecentemente`; a UI não conta nem ordena.
+- Resposta fora de ordem não sobrescreve a mais nova; leitura que falha deixa a
+  lista como estava.
+- Testes: `tocadosRecentemente.test.ts` (comportamento) e o teste de fonte em
+  `App.test.ts`.

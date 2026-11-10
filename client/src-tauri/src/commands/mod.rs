@@ -117,6 +117,15 @@ pub struct LibraryItem {
     pub album_id: Option<String>,
     pub description: Option<String>,
     pub video_cover_id: Option<String>,
+    pub saved: Option<bool>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibrarySaveResult {
+    pub kind: String,
+    pub id: String,
+    pub saved: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1161,6 +1170,48 @@ pub async fn library_stats() -> Result<LibraryStats, EngineError> {
     Ok(engine::library_stats_of(&stats))
 }
 
+fn library_write_params(kind: String, id: String) -> Result<serde_json::Value, EngineError> {
+    let kind = kind.trim();
+    let id = id.trim();
+    if kind.is_empty() || id.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "kind e id são obrigatórios",
+            false,
+        ));
+    }
+    Ok(json!({"kind": kind, "id": id}))
+}
+
+async fn library_write(
+    method: &str,
+    kind: String,
+    id: String,
+) -> Result<LibrarySaveResult, EngineError> {
+    let params = library_write_params(kind, id)?;
+    if engine::fake_enabled() {
+        let kind = params["kind"].as_str().unwrap_or_default();
+        let id = params["id"].as_str().unwrap_or_default();
+        return Ok(engine::fake_library_save_result(
+            kind,
+            id,
+            method == methods::LIBRARY_SAVE,
+        ));
+    }
+    let result = engine::request(method, params).await?;
+    engine::library_save_result_of(&result)
+}
+
+#[tauri::command]
+pub async fn library_save(kind: String, id: String) -> Result<LibrarySaveResult, EngineError> {
+    library_write(methods::LIBRARY_SAVE, kind, id).await
+}
+
+#[tauri::command]
+pub async fn library_remove(kind: String, id: String) -> Result<LibrarySaveResult, EngineError> {
+    library_write(methods::LIBRARY_REMOVE, kind, id).await
+}
+
 #[tauri::command]
 pub async fn library_sync(mode: Option<String>) -> Result<LibrarySync, EngineError> {
     let params = library_sync_params(mode);
@@ -2012,6 +2063,28 @@ mod tests {
                 .code,
             "invalid_request"
         );
+    }
+
+    #[test]
+    fn library_write_params_trim_and_require_kind_and_id() {
+        assert_eq!(
+            library_write_params(String::from(" track "), String::from(" 7 ")).unwrap(),
+            json!({"kind": "track", "id": "7"})
+        );
+        for (kind, id) in [("", "1"), ("track", "  "), ("  ", "")] {
+            assert_eq!(
+                library_write_params(String::from(kind), String::from(id))
+                    .unwrap_err()
+                    .code,
+                "invalid_request"
+            );
+        }
+    }
+
+    #[test]
+    fn library_save_and_remove_use_the_wire_methods() {
+        assert_eq!(methods::LIBRARY_SAVE, "library.save");
+        assert_eq!(methods::LIBRARY_REMOVE, "library.remove");
     }
 
     #[test]

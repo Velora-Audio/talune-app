@@ -73,10 +73,8 @@ contrato:
   `itens.length >= total`.
 - Ordenação pelo `sort` do contrato: `added`, `alphabetical`, `release` e
   `artist`.
-- Estados: carregando, erro com "Tentar de novo", vazio com convite para
-  sincronizar e lista carregada. O total exibido é o `total` do contrato.
-- "Sincronizar" chama `library_sync('full')` e mostra as contagens devolvidas.
-  Depois recarrega a página atual.
+- Estados: progresso do sync com Cancelar, carregando, erro com "Tentar de novo", convite de login quando o sync falha sem sessão, vazio honesto depois de sync ok e lista carregada. O total exibido é o `total` do contrato.
+- Abrir a listagem sem sync anterior na sessão dispara `library_sync('full')` sozinho (via `src/lib/colecaoSync.svelte.ts`), com progresso e Cancelar, e só depois carrega a página. O botão passa a "Atualizar" em variante secundária; o vazio honesto só aparece depois de sync ok, e falha sem sessão vira convite de login. Ver revisão 2026-11-10 na §6.
 - Tocar faixa da Coleção envia
   `source { kind: "library", title: "Músicas" }` no `play`, via
   `queue_play_list`.
@@ -94,8 +92,36 @@ dado simulado e sem controle que não envia intenção.
 
 - Template de imagem em `library.query`: o contrato não o carrega, então a
   Coleção mostra o espaço de capa sem inventar URL.
+- Normalização traço→barra em `urlDaCapa`/`urlDoVideoDaCapa`: continua como
+  tolerância de fronteira, sem regra nova. A normalização dona mora no core
+  (`cover_image_id` em `talune-library`, que valida por
+  `image_limits::is_template_id`); a UI só exibe o que o core devolve.
 - Aba de favoritos: `library.query` aceita `favorites`, mas o menu do dono não
   pede uma rota separada.
 - Faixas internas de playlist: não existe tabela local por playlist.
 - Filtros por download, qualidade e rótulo: o contrato ainda não os aceita em
   `library.query`.
+
+## 6. Revisão 2026-11-10 (release/v1: auto-sync ao abrir)
+
+Relato do dono contra o app real: Coleção travada em loading e áreas sempre
+vazias. Achado: sem auto-sync, o banco vazio devolvia `items: []` e o único
+gatilho era o botão. Decisão, seguindo a Fatia A de
+[2026-11-10-auto-sync-colecao.md](../../talune-core/docs/specs/2026-11-10-auto-sync-colecao.md),
+com o gatilho provisório no cliente:
+
+- `src/lib/colecaoSync.svelte.ts`: estado da sessão (`desconhecido`,
+  `sincronizando`, `sincronizado`, `falha`), single-flight, sem repetição
+automática após falha, Cancelar por geração e `reiniciar` na saída da sessão
+(`App.svelte`). `unauthorized` vira `exigeLogin`, nunca erro vermelho.
+- A listagem prepara (`garantir` + `carregarPrimeira`) uma vez por visita,
+  sem reler estado de carga no effect; o manual (`Atualizar`) sempre roda e
+  recarrega a página e a hub.
+- Atualizar em variante secundária; o `Vazio` perde a ação de sync. As
+  estatísticas seguem de `colecaoSync.resposta`.
+- A UI não ordena nem filtra: `sort` continua parâmetro do contrato e a
+  ordem é a devolvida pelo core.
+
+Pendente (fora desta etapa): single-flight e validação de `mode` no core,
+`last_sync_ms` na wire e banco por usuário no composition root (bloqueio
+descrito na spec de auto-sync §1.1).

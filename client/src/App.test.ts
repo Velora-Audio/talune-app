@@ -261,12 +261,24 @@ describe('app', () => {
     expect(fonte).toContain('{@attach observarAlturaReprodutor}');
   });
 
-  it('a fila fica na linha do conteúdo, e a barra compacta numa linha abaixo dela', () => {
+  it('a fila é aside ancorado: terceira coluna em auto, que só tem largura quando há painel', () => {
     const fila = readFileSync(new URL('./components/fila/PainelFila.svelte', import.meta.url), 'utf8');
 
+    expect(regra('.casca')).toContain('grid-template-columns: auto minmax(0, 1fr) auto;');
+    expect(fila).toContain('grid-column: 3');
     expect(fila).toContain('grid-row: var(--fila-linha, 1)');
+  });
+
+  it('o aside da fila segue a linha do conteúdo: abaixo da barra de título no Windows, até o topo no macOS', () => {
     expect(regra('.casca')).toContain('--fila-linha: 1');
     expect(regra(".casca[data-janela='custom']")).toContain('--fila-linha: 2');
+    expect(regra(".casca[data-so='macos']")).toContain('--recuo-topo-fila: var(--tl-space-xxl)');
+    expect(regra(".casca[data-janela='custom']")).not.toContain('--recuo-topo-fila');
+  });
+
+  it('o reprodutor fica na camada overlay, acima da fila sobreposta, para o popup de volume nunca ficar atrás', () => {
+    expect(regra('.reprodutor')).toContain('z-index: var(--tl-z-overlay)');
+    expect(regra('.reprodutor')).not.toContain('--tl-z-sticky');
   });
 
   it('na pill o trilho vai até o inferior, sem reserva', () => {
@@ -276,6 +288,17 @@ describe('app', () => {
   it('a casca anuncia a variante do reprodutor', () => {
     expect(fonte).toContain('data-variante={variante}');
     expect(render(App).body).toMatch(/class="casca[^"]*"[^>]*data-variante="compacta"/);
+  });
+
+  it('carrega os tocados recentemente só com sessão, atualiza pelo evento e limpa ao sair', () => {
+    expect(fonte).toContain("import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte'");
+    expect(fonte).toContain('recentes={tocadosRecentemente.itens}');
+    const semSessao = fonte.slice(fonte.indexOf('if (!logada) {'), fonte.indexOf('let ativo = true;'));
+    expect(semSessao).toContain('tocadosRecentemente.parar()');
+    expect(semSessao).toContain('salvos.esquecer()');
+    const comSessao = fonte.slice(fonte.indexOf('let ativo = true;'), fonte.indexOf('libraryStats()'));
+    expect(comSessao).toContain('tocadosRecentemente.iniciar()');
+    expect(fonte.slice(fonte.indexOf('ativo = false;'))).toContain('tocadosRecentemente.parar()');
   });
 
   it('a barra compacta segue ocupando a largura inteira, agora na linha de baixo', () => {

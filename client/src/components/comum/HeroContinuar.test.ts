@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import HeroContinuar from './HeroContinuar.svelte';
+import { MOLDE_DE_CAPA_LOCAL } from '../../lib/ipc/capas';
 import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -84,6 +85,18 @@ describe('HeroContinuar', () => {
 
     expect(body).toContain('aria-valuenow="300000"');
     expect(body).toContain('inline-size: 100%');
+  });
+
+  it('mostra a capa do mix pelo ticket e pelo id público com o molde local', () => {
+    const ticket = corpo({
+      tipo: 'playlist',
+      imagemId: 't:00112233445566778899aabbccddeeff',
+      images: MOLDE_DE_CAPA_LOCAL,
+    });
+    const publico = corpo({ tipo: 'playlist', imagemId: 'ab12/cd34', images: MOLDE_DE_CAPA_LOCAL });
+
+    expect(ticket).toContain('src="talune-cover://localhost/image%2F640%2Ft%3A00112233445566778899aabbccddeeff"');
+    expect(publico).toContain('src="talune-cover://localhost/image%2F640%2Fab12%2Fcd34"');
   });
 
   it('mostra a capa decorativa quando o template resolve a URL', () => {

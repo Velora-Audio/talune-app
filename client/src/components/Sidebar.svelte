@@ -31,6 +31,7 @@
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
+  import type { ItemRecente } from '../lib/ipc/recentes';
   import {
     secoesVisiveis,
     type ContagensColecao,
@@ -42,12 +43,14 @@
     logada: boolean;
     contagens?: ContagensColecao | null;
     playlists?: ItemPlaylist[];
+    recentes?: ItemRecente[];
   }
 
   let {
     logada,
     contagens = null,
     playlists = [],
+    recentes = [],
   }: Propriedades = $props();
 
   const TAMANHO_CAPA_PLAYLIST = 160;
@@ -102,6 +105,10 @@
   function capaDaPlaylist(item: ItemPlaylist): string | null {
     return urlDaCapa(MOLDE_DE_CAPA_LOCAL, item.imageId ?? null, TAMANHO_CAPA_PLAYLIST);
   }
+
+  function capaDoRecente(item: ItemRecente): string | null {
+    return urlDaCapa(MOLDE_DE_CAPA_LOCAL, item.imageId, TAMANHO_CAPA_PLAYLIST);
+  }
 </script>
 
 {#snippet destino(item: Destino)}
@@ -144,14 +151,35 @@
     title={barraLateral.recolhida ? item.rotulo : undefined}
   >
     <span class="playlist-arte" aria-hidden="true">
+      <Icone nome="lista-musica" tamanho="pequeno" />
       {#if capa}
         <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
-      {:else}
-        <Icone nome="lista-musica" tamanho="pequeno" />
       {/if}
     </span>
     <span class="playlist-texto">
       <span class="playlist-titulo">{item.rotulo}</span>
+    </span>
+  </a>
+{/snippet}
+
+{#snippet linhaRecente(item: ItemRecente, capa: string | null)}
+  <a
+    class="playlist"
+    href={'#' + item.rota}
+    aria-label={item.subtipo ? `${item.rotulo}, ${item.subtipo}` : item.rotulo}
+    title={barraLateral.recolhida ? item.rotulo : undefined}
+  >
+    <span class="playlist-arte" aria-hidden="true">
+      <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : item.tipo === 'artist' ? 'artista' : 'album'} tamanho="pequeno" />
+      {#if capa}
+        <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
+      {/if}
+    </span>
+    <span class="playlist-texto">
+      <span class="playlist-titulo">{item.rotulo}</span>
+      {#if item.subtipo}
+        <span class="playlist-subtipo">{item.subtipo}</span>
+      {/if}
     </span>
   </a>
 {/snippet}
@@ -211,6 +239,17 @@
         <ul class="grupo" aria-label="Coleção">
           {#each secoes.colecao as item (item.id)}
             <li>{@render itemColecao(item)}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
+    {#if logada && recentes.length > 0}
+      <div class="secao">
+        <p class="titulo-grupo">Tocados recentemente</p>
+        <ul class="grupo" aria-label="Tocados recentemente">
+          {#each recentes as item (item.id)}
+            <li>{@render linhaRecente(item, capaDoRecente(item))}</li>
           {/each}
         </ul>
       </div>
@@ -458,6 +497,10 @@
     overflow: hidden;
   }
 
+  .playlist-arte > * {
+    grid-area: 1 / 1;
+  }
+
   .playlist-capa {
     display: block flow;
     inline-size: 100%;
@@ -477,6 +520,15 @@
     white-space: nowrap;
     font-size: var(--tl-type-body-small-size);
     line-height: var(--tl-type-body-small-line-height);
+  }
+
+  .playlist-subtipo {
+    overflow: hidden;
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .rodape {

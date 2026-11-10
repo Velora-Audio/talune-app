@@ -28,8 +28,8 @@ use super::commands::{
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
     CollectionFeedEntry, CollectionFeedPage, CoverAnimated, DeviceSummary, FallbackStatus,
     LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry,
-    LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibraryStats, LibrarySync,
-    QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
+    LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats,
+    LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
 };
 
 #[cfg(windows)]
@@ -1088,6 +1088,24 @@ pub fn library_page_of(page: &Value) -> Result<LibraryPage, EngineError> {
     })
 }
 
+pub fn library_save_result_of(value: &Value) -> Result<LibrarySaveResult, EngineError> {
+    let result: payloads::LibrarySaveResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("library.save fora do contrato"))?;
+    Ok(LibrarySaveResult {
+        kind: result.kind,
+        id: result.id,
+        saved: result.saved,
+    })
+}
+
+pub fn fake_library_save_result(kind: &str, id: &str, saved: bool) -> LibrarySaveResult {
+    LibrarySaveResult {
+        kind: kind.to_owned(),
+        id: id.to_owned(),
+        saved,
+    }
+}
+
 pub fn library_history_of(value: &Value) -> Result<LibraryHistoryPage, EngineError> {
     let result: payloads::LibraryHistoryResult = serde_json::from_value(value.clone())
         .map_err(|_| EngineError::protocol("library.history fora do contrato"))?;
@@ -1174,6 +1192,7 @@ fn library_item(item: payloads::CatalogItem) -> LibraryItem {
         album_id: item.album_id,
         description: item.description,
         video_cover_id: item.video_cover_id,
+        saved: item.saved,
     }
 }
 
@@ -1221,6 +1240,7 @@ fn library_item_from_detail(item: CatalogDetailItem) -> LibraryItem {
         album_id: item.album_id,
         description: None,
         video_cover_id: item.video_cover_id,
+        saved: Some(true),
     }
 }
 
@@ -1243,6 +1263,7 @@ fn library_item_from_track(track: TrackSummary) -> LibraryItem {
         album_id: track.album_id,
         description: None,
         video_cover_id: None,
+        saved: Some(true),
     }
 }
 
@@ -3077,6 +3098,46 @@ mod tests {
             library_page_of(&json!({"items": "nope"})).unwrap_err().code,
             "engine_protocol"
         );
+    }
+
+    #[test]
+    fn library_page_carries_the_saved_flag_from_the_core() {
+        let page = library_page_of(&json!({
+            "items": [
+                {"type": "track", "id": "1", "title": "A", "saved": true},
+                {"type": "track", "id": "2", "title": "B"}
+            ],
+            "total": 2
+        }))
+        .unwrap();
+
+        assert_eq!(page.items[0].saved, Some(true));
+        assert_eq!(page.items[1].saved, None);
+    }
+
+    #[test]
+    fn library_save_result_maps_the_wire_result() {
+        let result =
+            library_save_result_of(&json!({"kind": "track", "id": "7", "saved": true})).unwrap();
+
+        assert_eq!(result.kind, "track");
+        assert_eq!(result.id, "7");
+        assert!(result.saved);
+        assert_eq!(
+            library_save_result_of(&json!({"kind": "track"}))
+                .unwrap_err()
+                .code,
+            "engine_protocol"
+        );
+    }
+
+    #[test]
+    fn fake_library_save_result_echoes_the_request() {
+        let result = fake_library_save_result("album", "9", false);
+
+        assert_eq!(result.kind, "album");
+        assert_eq!(result.id, "9");
+        assert!(!result.saved);
     }
 
     #[test]

@@ -73,11 +73,13 @@
   import SetaNavegacao from './SetaNavegacao.svelte';
   import Segmentado from './Segmentado.svelte';
   import VerTudo from './VerTudo.svelte';
+  import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
   interface Propriedades {
     titulo: string;
     subtitulo?: string | null;
     itens: ItemTrilho[];
+    images?: CatalogImageTemplate | null;
     tamanhoPagina?: number | null;
     maximoItens?: number;
     tituloVisivel?: boolean;
@@ -91,6 +93,7 @@
     titulo,
     subtitulo = null,
     itens,
+    images = null,
     tamanhoPagina = null,
     maximoItens = 50,
     tituloVisivel = true,
@@ -250,6 +253,7 @@
               titulo={item.titulo}
               subtitulo={item.subtitulo}
               imagemId={item.imagemId}
+              images={images}
               tipo={item.tipo}
               tier={item.tier}
               artistaId={item.artistaId}

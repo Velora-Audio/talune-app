@@ -11,6 +11,9 @@ function comoObjeto(erro: unknown): ErroDoContrato | null {
 }
 
 export function mensagemDoErro(erro: unknown, padrao: string): string {
+  if (codigoDoErro(erro) === 'unsupported_method') {
+    return 'Este recurso precisa de um engine mais novo. Atualize o app e tente de novo.';
+  }
   const objeto = comoObjeto(erro);
   if (objeto && typeof objeto.message === 'string' && objeto.message.trim().length > 0) {
     return objeto.message;

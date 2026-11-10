@@ -1,7 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { render } from 'svelte/server';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/tocador/Tocador.svelte', () => ({
+  getTocador: () => ({
+    atualizar: () => Promise.resolve(),
+    tocarLista: () => Promise.resolve(true),
+    faixaId: '',
+    tocando: false,
+  }),
+  setTocador: () => {},
+}));
 import type { CatalogDetailItem, CollectionFeedEntry } from '../lib/ipc/types';
-import {
+import Feed, {
   grupoDoFeed,
   mesDe,
   precisaDeLogin,
@@ -119,6 +130,33 @@ describe('fonte do feed', () => {
 
   it('não usa HTML cru nem simula dado além do mock do navegador', () => {
     expect(fonte).not.toContain('{@html}');
-    expect(fonte).toContain('Novidades de artistas');
+  });
+});
+
+describe('título da página', () => {
+  it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {
+    const { body } = render(Feed);
+
+    expect(body).toContain(
+      '<h1 id="feed-title" class="tl-visualmente-oculto" data-focus-key="route-feed" tabindex="-1">Feed</h1>',
+    );
+    expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).not.toContain('Seguindo');
+    expect(body).not.toContain('Novidades de artistas');
+    expect(body).not.toContain('class="abertura');
+    expect(body).not.toContain('class="sobretitulo');
+    expect(body).not.toContain('class="chamada');
+  });
+
+  it('mantém o convite de login sem sessão', () => {
+    const { body } = render(Feed);
+
+    expect(body).toContain('Entre para ver as novidades');
+    expect(body).toContain('href="#/auth"');
+  });
+
+  it('anuncia a contagem de não vistos só para leitor de tela', () => {
+    expect(fonte).toMatch(/<p class="tl-visualmente-oculto" aria-live="polite">/);
+    expect(fonte).not.toContain('class="contagem"');
   });
 });

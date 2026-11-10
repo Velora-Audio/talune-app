@@ -19,6 +19,7 @@
   } from '../../lib/fila/filaPainel.svelte';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { focoDentroDoPainel } from '../../lib/fila/focoPainel';
+  import { rolarAreaParaOTopo } from '../../lib/fila/posicionarFila';
   import { destinoFinalDaSoltura, fendaDaSoltura } from '../../lib/fila/reordenarFila';
   import { pedirNavegacao } from '../../lib/janela/navegacao';
   import { entradasDoMenu, rotaDoAlbum, rotaDoArtista } from './menuFaixa';
@@ -89,7 +90,9 @@
   $effect(() => {
     if (!fila.aguardandoPosicionamento || fila.carregando || fila.historicoCarregando) return;
     void tick().then(() => {
-      painel?.querySelector('[data-fila-atual]')?.scrollIntoView({ block: 'start' });
+      const area = painel?.querySelector<HTMLElement>('[data-fila-rolagem]');
+      const alvo = painel?.querySelector<HTMLElement>('[data-fila-atual]');
+      if (area && alvo) rolarAreaParaOTopo(area, alvo);
       fila.confirmarPosicionamento();
     });
   });
@@ -365,105 +368,107 @@
 {/snippet}
 
 {#if fila.aberta}
-  <aside
-    class="fila"
-    aria-label="Fila de reprodução"
-    data-arrastando={arrasto === null ? undefined : ''}
-    {@attach ancorar}
-  >
-    <header class="cabecalho">
-      <h2 class="titulo">Fila</h2>
-      <span class="contagem">{contagem}</span>
-      <button
-        type="button"
-        class="fechar"
-        data-focus-key="fila-fechar"
-        aria-label="Fechar fila"
-        onclick={() => fila.fechar()}
-      >
-        <Icone nome="fechar" tamanho="pequeno" />
-      </button>
-    </header>
+  <div class="coluna">
+    <aside
+      class="fila"
+      aria-label="Fila de reprodução"
+      data-arrastando={arrasto === null ? undefined : ''}
+      {@attach ancorar}
+    >
+      <header class="cabecalho">
+        <h2 class="titulo">Fila</h2>
+        <span class="contagem">{contagem}</span>
+        <button
+          type="button"
+          class="fechar"
+          data-focus-key="fila-fechar"
+          aria-label="Fechar fila"
+          onclick={() => fila.fechar()}
+        >
+          <Icone nome="fechar" tamanho="pequeno" />
+        </button>
+      </header>
 
-    {#if origem !== null}
-      <div class="origem">
-        <p class="origem-rotulo">Tocando de</p>
-        <p class="origem-nome">{origem}</p>
-      </div>
-    {/if}
-
-    <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{anuncio}</p>
-    <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{fila.aviso}</p>
-    {#if fila.proximas.length > 0}
-      <p class="tl-visualmente-oculto" id={idAjuda}>
-        Para reordenar uma faixa de A seguir, use Alt com seta para cima ou para baixo, arraste
-        com o mouse ou abra Mais ações.
-      </p>
-    {/if}
-
-    <div class="conteudo" data-fila-rolagem onscroll={aoRolar}>
-      {#if fila.erro !== null}
-        <p class="erro" role="alert">{fila.erro}</p>
+      {#if origem !== null}
+        <div class="origem">
+          <p class="origem-rotulo">Tocando de</p>
+          <p class="origem-nome">{origem}</p>
+        </div>
       {/if}
 
-      {#if fila.erroHistorico !== null}
-        <p class="erro" role="alert">{fila.erroHistorico}</p>
+      <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{anuncio}</p>
+      <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{fila.aviso}</p>
+      {#if fila.proximas.length > 0}
+        <p class="tl-visualmente-oculto" id={idAjuda}>
+          Para reordenar uma faixa de A seguir, use Alt com seta para cima ou para baixo, arraste
+          com o mouse ou abra Mais ações.
+        </p>
       {/if}
 
-      {#if (fila.carregando || fila.historicoCarregando) && itens.length === 0 && fila.historico.length === 0}
-        <p class="nota" role="status">Carregando fila…</p>
-      {:else if itens.length === 0 && fila.historico.length === 0}
-        <Vazio
-          titulo="Fila vazia"
-          corpo="Toque uma faixa para montar a fila."
-          glifo="fila"
-        />
-      {:else}
-        {#if fila.historico.length > 0}
-          <section class="secao" aria-labelledby={idHistorico}>
-            <h3 class="secao-titulo" id={idHistorico}>Histórico</h3>
-            <ol class="lista">
-              {#each fila.historico as entrada (entrada.chave)}
-                {@render linha(entrada, 'historico')}
-              {/each}
-            </ol>
-          </section>
+      <div class="conteudo" data-fila-rolagem onscroll={aoRolar}>
+        {#if fila.erro !== null}
+          <p class="erro" role="alert">{fila.erro}</p>
         {/if}
-        <div class="trecho-ativo">
-          {#if fila.atual !== null}
-            <section class="secao" aria-labelledby={idAtual} data-fila-atual>
-              <h3 class="secao-titulo" id={idAtual}>Tocando agora</h3>
+
+        {#if fila.erroHistorico !== null}
+          <p class="erro" role="alert">{fila.erroHistorico}</p>
+        {/if}
+
+        {#if (fila.carregando || fila.historicoCarregando) && itens.length === 0 && fila.historico.length === 0}
+          <p class="nota" role="status">Carregando fila…</p>
+        {:else if itens.length === 0 && fila.historico.length === 0}
+          <Vazio
+            titulo="Fila vazia"
+            corpo="Toque uma faixa para montar a fila."
+            glifo="fila"
+          />
+        {:else}
+          {#if fila.historico.length > 0}
+            <section class="secao" aria-labelledby={idHistorico}>
+              <h3 class="secao-titulo" id={idHistorico}>Histórico</h3>
               <ol class="lista">
-                {@render linha(fila.atual, 'atual')}
-              </ol>
-            </section>
-          {/if}
-          {#if fila.proximas.length > 0}
-            <section class="secao" aria-labelledby={idProximas}>
-              <h3 class="secao-titulo" id={idProximas}>A seguir</h3>
-              <ol class="lista">
-                {#each fila.proximas as entrada (entrada.chave)}
-                  {@render linha(entrada, 'proxima')}
+                {#each fila.historico as entrada (entrada.chave)}
+                  {@render linha(entrada, 'historico')}
                 {/each}
               </ol>
             </section>
           {/if}
-        </div>
-      {/if}
-    </div>
+          <div class="trecho-ativo">
+            {#if fila.atual !== null}
+              <section class="secao" aria-labelledby={idAtual} data-fila-atual>
+                <h3 class="secao-titulo" id={idAtual}>Tocando agora</h3>
+                <ol class="lista">
+                  {@render linha(fila.atual, 'atual')}
+                </ol>
+              </section>
+            {/if}
+            {#if fila.proximas.length > 0}
+              <section class="secao" aria-labelledby={idProximas}>
+                <h3 class="secao-titulo" id={idProximas}>A seguir</h3>
+                <ol class="lista">
+                  {#each fila.proximas as entrada (entrada.chave)}
+                    {@render linha(entrada, 'proxima')}
+                  {/each}
+                </ol>
+              </section>
+            {/if}
+          </div>
+        {/if}
+      </div>
 
-    <footer class="rodape">
-      {#if itens.length > 0}
-        <Botao
-          variante="secundario"
-          desabilitado={fila.ocupada}
-          aoClicar={() => fila.pedirLimpeza()}
-        >
-          Limpar fila
-        </Botao>
-      {/if}
-    </footer>
-  </aside>
+      <footer class="rodape">
+        {#if itens.length > 0}
+          <Botao
+            variante="secundario"
+            desabilitado={fila.ocupada}
+            aoClicar={() => fila.pedirLimpeza()}
+          >
+            Limpar fila
+          </Botao>
+        {/if}
+      </footer>
+    </aside>
+  </div>
 {/if}
 
 {#if menu !== null}
@@ -496,17 +501,26 @@
 {/if}
 
 <style>
-  .fila {
+  .coluna {
     grid-column: 3;
     grid-row: var(--fila-linha, 1);
-    align-self: stretch;
+    display: block grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding-block-start: var(--recuo-topo-fila, 0);
+    overflow: clip;
+  }
+
+  .fila {
     display: block flex;
     flex-direction: column;
     inline-size: var(--tl-size-queue-panel);
-    min-inline-size: 0;
+    min-block-size: 0;
     background-color: var(--tl-color-surface);
     color: var(--tl-color-text-primary);
     overflow: hidden;
+    contain: layout style;
   }
 
   .cabecalho {
@@ -613,6 +627,7 @@
     align-items: center;
     border-radius: var(--tl-radius-md);
     color: var(--tl-color-text-secondary);
+    contain: layout style;
 
     &:hover {
       background-color: var(--tl-color-overlay-hover);
@@ -775,7 +790,7 @@
         var(--reprodutor-altura, var(--tl-size-player-bar)) + var(--tl-space-md)
       );
       inset-inline-end: var(--tl-space-lg);
-      z-index: var(--tl-z-overlay);
+      z-index: var(--tl-z-sticky);
       inline-size: min(var(--tl-size-queue-panel), calc(100vi - var(--tl-space-xxl)));
       border-radius: var(--tl-radius-lg);
       background-color: color-mix(
@@ -801,23 +816,12 @@
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
         color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
-
-    @media (width < 64rem) { /* token-pendente: mesmo limiar do painel sobreposto */
-      .fila {
-        animation-name: abrir-fila-sobreposta;
-      }
-    }
   }
 
   @keyframes abrir-fila {
     from {
-      inline-size: 0;
-    }
-  }
-
-  @keyframes abrir-fila-sobreposta {
-    from {
-      translate: 100% 0;
+      transform: translateX(100%);
+      opacity: 0;
     }
   }
 </style>

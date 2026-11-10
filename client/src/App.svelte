@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Router, { push } from 'svelte-spa-router';
   import BarraTitulo from './components/janela/BarraTitulo.svelte';
   import BarraNav from './components/nav/BarraNav.svelte';
@@ -13,8 +13,10 @@
     clientInfo,
     libraryList,
     libraryPlaylists,
+
     libraryStats,
     muteSet,
+
     onLink,
     onQueueStatus,
     playerSeek,
@@ -34,7 +36,11 @@
     queueUnshuffle,
     repeatSet,
   } from './lib/ipc/commands';
+
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
+  import { colecaoSync } from './lib/colecaoSync.svelte';
+  import { salvos } from './lib/salvos.svelte';
+  import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
   import { plataforma } from './lib/janela/plataforma.svelte';
   import { observarAlturaReprodutor } from './lib/janela/reprodutorAltura';
@@ -100,13 +106,18 @@
   let contagens = $state<ContagensColecao | null>(null);
   let playlists = $state<ItemPlaylist[]>([]);
 
+
   $effect(() => {
     if (!logada) {
       contagens = null;
       playlists = [];
+      untrack(() => tocadosRecentemente.parar());
+      colecaoSync.reiniciar();
+      untrack(() => salvos.esquecer());
       return;
     }
     let ativo = true;
+    untrack(() => tocadosRecentemente.iniciar());
     libraryStats()
       .then((stats) => {
         if (ativo) contagens = stats;
@@ -125,6 +136,7 @@
       .catch(() => undefined);
     return () => {
       ativo = false;
+      untrack(() => tocadosRecentemente.parar());
     };
   });
 
@@ -199,7 +211,7 @@
     <div class="arrasto-topo" data-tauri-drag-region aria-hidden="true"></div>
   {/if}
   <div class="coluna-trilho">
-    <Sidebar {logada} {contagens} {playlists} />
+    <Sidebar {logada} {contagens} {playlists} recentes={tocadosRecentemente.itens} />
   </div>
   <div class="conteudo">
     <BarraNav {logada} {nome} rotulo="Navegação" />
@@ -240,6 +252,7 @@
 
   .casca[data-so='macos'] {
     --topo-painel-fila: var(--tl-space-xxl);
+    --recuo-topo-fila: var(--tl-space-xxl);
     --semaforos-fim: calc(
       var(--tl-space-lg) + var(--tl-space-sm) - var(--tl-space-xxs) + var(--tl-space-xxxl) +
         var(--tl-space-md)
@@ -288,7 +301,7 @@
   .reprodutor {
     position: sticky;
     inset-block-end: 0;
-    z-index: var(--tl-z-sticky);
+    z-index: var(--tl-z-overlay);
     grid-column: 1 / -1;
     grid-row: 1;
     align-self: end;

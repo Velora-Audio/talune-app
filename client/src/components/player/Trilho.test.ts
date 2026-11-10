@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
+import Trilho from "./Trilho.svelte";
 
 const fonte = readFileSync(new URL("./Trilho.svelte", import.meta.url), "utf8");
 const css = fonte.slice(fonte.indexOf("<style>"));
@@ -40,11 +42,11 @@ describe("Trilho", () => {
     expect(fonte).toContain("aoSoltar?.(fracaoDoEvento(evento, elemento))");
   });
 
-  it("converte o clique pela largura via helper puro", () => {
+  it("converte o clique pela largura da via via helper puro", () => {
     expect(fonte).toContain(
       "fracaoDeClienteX(caixa.width, evento.clientX - caixa.left)",
     );
-    expect(fonte).toContain("elemento.getBoundingClientRect()");
+    expect(fonte).toContain("(via ?? elemento).getBoundingClientRect()");
     expect(fonte).toContain("elemento.focus({ preventScroll: true })");
   });
 
@@ -86,13 +88,12 @@ describe("Trilho", () => {
     expect(css).toContain("block-size: var(--tl-space-xs)");
     expect(css).toContain("background: var(--tl-color-surface-overlay)");
     expect(css).toContain(
-      "background: var(--trilho-cor, var(--tl-color-accent))",
+      "background: var(--trilho-cor, var(--tl-accent-efetivo))",
     );
     expect(css).toContain("inline-size: var(--tl-space-md)");
     expect(css).toContain(
-      "box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--trilho-cor, var(--tl-color-accent)) 18%, transparent)",
+      "box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--trilho-cor, var(--tl-accent-efetivo)) 18%, transparent)",
     );
-    expect(css).toContain("calc(var(--trilho-fracao) * 100%)");
   });
 
   it("alvo de toque com 24px sem mudar o visual", () => {
@@ -131,12 +132,114 @@ describe("orientação do Trilho", () => {
     expect(css).toContain("inline-size: var(--tl-space-lg)");
     expect(css).toContain("inline-size: var(--tl-space-xs);");
     expect(css).toContain("block-size: 100%;");
-    expect(css).toContain("block-size: calc(var(--trilho-fracao) * 100%);");
-    expect(css).toContain(
-      "inset-block-start: calc((1 - var(--trilho-fracao)) * 100%);",
-    );
     expect(css).toContain("inset-inline-start: 50%;");
   });
+});
+
+function regra(seletor: string): string {
+  const inicio = css.indexOf(`\n  ${seletor} {`);
+  expect(inicio).toBeGreaterThan(-1);
+  return css.slice(inicio, css.indexOf("}", inicio));
+}
+
+function declaracao(seletor: string, propriedade: string): string {
+  const achado = regra(seletor).match(
+    new RegExp(`\\s${propriedade}:\\s*([^;]+);`),
+  );
+  expect(achado).not.toBeNull();
+  return achado![1]!;
+}
+
+function avaliar(
+  expressao: string,
+  fracao: number,
+  comprimento: number,
+): number {
+  const texto = expressao
+    .replace(/var\(--trilho-fracao\)/g, String(fracao))
+    .replace(/calc\(/g, "(")
+    .replace(/100%/g, String(comprimento));
+  expect(texto).toMatch(/^[\d\s.+\-*/()]+$/);
+  return Function(`return ${texto}`)() as number;
+}
+
+const COMPRIMENTO_VIA = 104;
+const FRACOES = [0, 0.5, 1];
+
+function renderizar(orientacao: "horizontal" | "vertical"): string {
+  return render(Trilho, {
+    props: {
+      fracao: 0.5,
+      rotulo: "Nível do volume",
+      valorTexto: "Volume 50%",
+      valorAgora: 50,
+      valorMaximo: 100,
+      foco: "teste",
+      orientacao,
+      aoArrastar: () => {},
+    },
+  }).body;
+}
+
+describe("geometria do Trilho", () => {
+  it.each(["horizontal", "vertical"] as const)(
+    "%s: polegar e preenchimento vivem na mesma caixa da via",
+    (orientacao) => {
+      expect(renderizar(orientacao)).toMatch(
+        /<span class="via[^"]*"[^>]*>\s*<span class="preenchimento[^"]*"><\/span>\s*<span class="polegar[^"]*"[^>]*><\/span>\s*<\/span>/,
+      );
+    },
+  );
+
+  it("a via é a caixa de referência e não recorta o polegar", () => {
+    const via = regra(".via");
+    expect(via).toContain("position: relative");
+    expect(via).not.toContain("overflow");
+  });
+
+  it("o clique é medido na via, sem o padding do alvo de toque", () => {
+    expect(fonte).toContain("bind:this={via}");
+    expect(fonte).toContain("(via ?? elemento).getBoundingClientRect()");
+  });
+
+  it.each(FRACOES)(
+    "horizontal: o centro do polegar coincide com a ponta do preenchimento em %s",
+    (fracao) => {
+      const ponta = avaliar(
+        declaracao(".preenchimento", "inline-size"),
+        fracao,
+        COMPRIMENTO_VIA,
+      );
+      const centro = avaliar(
+        declaracao(".polegar", "inset-inline-start"),
+        fracao,
+        COMPRIMENTO_VIA,
+      );
+      expect(declaracao(".polegar", "transform")).toBe(
+        "translate(-50%, -50%)",
+      );
+      expect(centro).toBeCloseTo(ponta, 6);
+      expect(ponta).toBeCloseTo(fracao * COMPRIMENTO_VIA, 6);
+    },
+  );
+
+  it.each(FRACOES)(
+    "vertical: o centro do polegar coincide com a ponta do preenchimento em %s",
+    (fracao) => {
+      const ponta = avaliar(
+        declaracao(".trilho[data-orientacao='vertical'] .preenchimento", "block-size"),
+        fracao,
+        COMPRIMENTO_VIA,
+      );
+      const topoDoCentro = avaliar(
+        declaracao(".trilho[data-orientacao='vertical'] .polegar", "inset-block-start"),
+        fracao,
+        COMPRIMENTO_VIA,
+      );
+      expect(COMPRIMENTO_VIA - topoDoCentro).toBeCloseTo(ponta, 6);
+      expect(ponta).toBeCloseTo(fracao * COMPRIMENTO_VIA, 6);
+    },
+  );
 });
 
 describe("sliders do tocador", () => {

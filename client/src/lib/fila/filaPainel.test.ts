@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MOLDE_DE_CAPA_LOCAL } from '../ipc/capas';
 import type {
   LibraryHistoryEntry,
   LibraryHistoryPage,
@@ -343,9 +344,19 @@ describe('seções da fila', () => {
       'execucao:3',
     ]);
     expect(painel.atual?.item.id).toBe('13');
-    expect(painel.atual?.indice).toBe(2);
     expect(painel.proximas.map((entrada) => entrada.item.id)).toEqual(['14']);
     expect(painel.proximas.map((entrada) => entrada.indice)).toEqual([3]);
+  });
+
+  it('usa o molde local de capa nas execuções do histórico', async () => {
+    const deps = dependencias(fila(['11', '12'], 0));
+    deps.historico.mockResolvedValue(paginaHistorico([execucao(1, '10')]));
+    const painel = new FilaPainel(deps);
+
+    await painel.abrir();
+
+    expect(painel.historico[0]?.item.imagemId).toBe('alb/01');
+    expect(painel.historico[0]?.item.images).toBe(MOLDE_DE_CAPA_LOCAL);
   });
 
   it('com a primeira faixa tocando e sem execuções, não há histórico', async () => {

@@ -212,6 +212,16 @@ export class Tocador {
     this.agendarVolume();
   }
 
+  confirmarVolume(): void {
+    if (this.#volumePendente === null) return;
+    const pendente = this.#volumePendente;
+    this.#volumePendente = null;
+    this.#cancelarVolume?.();
+    this.#cancelarVolume = null;
+    this.#volumeUltimoEnvio = this.deps.agoraMs();
+    void this.enviarVolume(pendente);
+  }
+
   async alternarMudo(): Promise<void> {
     await this.enviarMudo(!this.mudo);
   }

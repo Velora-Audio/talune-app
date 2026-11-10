@@ -26,6 +26,8 @@ import type {
   LibraryRecentAlbumsParams,
   LibraryResults,
   LibraryRecentDay,
+  LibrarySaveKind,
+  LibrarySaveResult,
   LibraryStats,
   LibrarySync,
   PlaybackQuality,
@@ -38,6 +40,7 @@ import type {
 } from './types';
 import {
   LIBRARY_HISTORY_CHANGED_EVENT,
+  LIBRARY_RECENTS_CHANGED_EVENT,
   LINK_EVENT,
   QUEUE_CHANGED_EVENT,
   QUEUE_STATUS_EVENT,
@@ -142,8 +145,8 @@ export function libraryPlaylists(): Promise<LibraryItem[]> {
   );
 }
 
-export function libraryRecents(): Promise<LibraryRecentDay[]> {
-  return invoke<LibraryRecentDay[]>('library_recents', { dayLimit: 1, entryLimit: 10 });
+export function libraryRecents(dayLimit = 1, entryLimit = 10): Promise<LibraryRecentDay[]> {
+  return invoke<LibraryRecentDay[]>('library_recents', { dayLimit, entryLimit });
 }
 
 export function libraryStats(): Promise<LibraryStats> {
@@ -152,6 +155,14 @@ export function libraryStats(): Promise<LibraryStats> {
 
 export function librarySync(mode = 'full'): Promise<LibrarySync> {
   return invoke<LibrarySync>('library_sync', { mode });
+}
+
+export function librarySave(kind: LibrarySaveKind, id: string): Promise<LibrarySaveResult> {
+  return invoke<LibrarySaveResult>('library_save', { kind, id });
+}
+
+export function libraryRemove(kind: LibrarySaveKind, id: string): Promise<LibrarySaveResult> {
+  return invoke<LibrarySaveResult>('library_remove', { kind, id });
 }
 
 export async function libraryList(): Promise<LibraryResults> {
@@ -280,6 +291,10 @@ export function onQueueChanged(handler: (changed: QueueChanged) => void): Promis
 
 export function onLibraryHistoryChanged(handler: () => void): Promise<UnlistenFn> {
   return listen<Record<string, never>>(LIBRARY_HISTORY_CHANGED_EVENT, () => handler());
+}
+
+export function onLibraryRecentsChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen<Record<string, never>>(LIBRARY_RECENTS_CHANGED_EVENT, () => handler());
 }
 
 export function onLink(handler: (rota: string) => void): Promise<UnlistenFn> {

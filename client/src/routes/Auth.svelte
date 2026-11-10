@@ -272,7 +272,7 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="auth-title">
-  <h1 id="auth-title" data-focus-key="route-auth" tabindex="-1">Login</h1>
+  <h1 id="auth-title" class="tl-visualmente-oculto" data-focus-key="route-auth" tabindex="-1">Login</h1>
 
   <div class="cartao" aria-busy={ocupada}>
     {#if exibicao === 'logado'}

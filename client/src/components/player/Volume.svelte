@@ -5,6 +5,10 @@
     return Number.isFinite(larguraContainer) && larguraContainer >= LARGURA_MINIMA_VOLUME_HORIZONTAL;
   }
 
+  export function saidaFechaPainel(evento: Pick<PointerEvent, 'pointerType' | 'buttons'>): boolean {
+    return evento.pointerType !== 'touch' && evento.buttons === 0;
+  }
+
   export function animarPainel(elemento: HTMLElement | null, abrindo: boolean): void {
     if (!(typeof elemento?.animate === 'function')) return;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -49,10 +53,11 @@
     mudo: boolean;
     erro: string | null;
     aoDefinir: (nivel: number) => void;
+    aoSoltar: () => void;
     aoAlternarMudo: () => void;
   }
 
-  let { nivel, travado, motivoTrava = null, conhecido, mudo, erro, aoDefinir, aoAlternarMudo }: Propriedades = $props();
+  let { nivel, travado, motivoTrava = null, conhecido, mudo, erro, aoDefinir, aoSoltar, aoAlternarMudo }: Propriedades = $props();
 
   let aberto = $state(false);
   let raiz = $state<HTMLDivElement | null>(null);
@@ -62,11 +67,10 @@
 
   const motivo = $derived(motivoVolumeBloqueado(conhecido, travado, motivoTrava));
   const bloqueado = $derived(motivo !== null);
-  const dica = $derived(motivo ?? dicaVolume(nivel, travado));
   const exibido = $derived(mudo && !travado ? 0 : nivel);
+  const dica = $derived(motivo ?? dicaVolume(exibido, travado));
   const nome = $derived(nomeDoIcone(tipoIconeVolume(exibido, travado)));
   const numero = $derived(conhecido ? String(Math.round(exibido * 100)) : '—');
-  const porcentagem = $derived(conhecido ? `${numero}%` : '—');
   const descricao = $derived(erro ? 'volume-erro' : motivo ? 'volume-motivo' : null);
   const horizontal = $derived(cabeVolumeHorizontal(larguraPai));
 
@@ -82,18 +86,20 @@
       if (conhecido) aoAlternarMudo();
       return;
     }
+    if (aberto) {
+      aoAlternarMudo();
+      return;
+    }
     void alternarPainel();
   }
 
   async function alternarPainel(): Promise<void> {
     if (aberto) {
       fechar(false);
-      animarPainel(painel, false);
       return;
     }
     aberto = true;
     await tick();
-    animarPainel(painel, true);
     focarDentro();
   }
 
@@ -113,24 +119,21 @@
   }
 
   function aoApontarFora(evento: PointerEvent): void {
-    if (aberto && foraDaRaiz(evento.target)) {
-      fechar(false);
-      animarPainel(painel, false);
-    }
+    if (aberto && foraDaRaiz(evento.target)) fechar(false);
   }
 
   function aoFocarFora(evento: FocusEvent): void {
-    if (aberto && foraDaRaiz(evento.target)) {
-      fechar(false);
-      animarPainel(painel, false);
-    }
+    if (aberto && foraDaRaiz(evento.target)) fechar(false);
+  }
+
+  function aoSairDoPonteiro(evento: PointerEvent): void {
+    if (aberto && saidaFechaPainel(evento)) fechar(false);
   }
 
   function aoTeclar(evento: KeyboardEvent): void {
     if (!aberto || evento.key !== 'Escape' || evento.defaultPrevented) return;
     evento.preventDefault();
     fechar(!foraDaRaiz(document.activeElement));
-    animarPainel(painel, false);
   }
 
   function medirPai(no: HTMLDivElement): () => void {
@@ -152,6 +155,10 @@
   class="volume"
   bind:this={raiz}
   {@attach medirPai}
+  {@attach (elemento) => {
+    elemento.addEventListener('pointerleave', aoSairDoPonteiro);
+    return () => elemento.removeEventListener('pointerleave', aoSairDoPonteiro);
+  }}
 >
   <button
     type="button"
@@ -181,7 +188,7 @@
       fracao={exibido}
       rotulo="Nível do volume"
       valorTexto={dica}
-      valorAgora={Math.round(nivel * 100)}
+      valorAgora={Math.round(exibido * 100)}
       valorMaximo={100}
       foco="tocador-volume-inline"
       desabilitado={bloqueado}
@@ -189,6 +196,7 @@
       aoTecla={(tecla, fracao) => nivelPorTecla(fracao, tecla, bloqueado)}
       aoRoda={(deltaY, fracao) => nivelPorRoda(fracao, deltaY, bloqueado)}
       aoArrastar={aoDefinir}
+      aoSoltar={aoSoltar}
     />
     <span class="numero" aria-hidden="true">{numero}</span>
   </div>
@@ -198,18 +206,19 @@
     role="group"
     aria-label="Controle de volume"
     tabindex="-1"
-    hidden={!aberto || horizontal}
+    hidden={horizontal}
+    data-aberto={aberto}
     bind:this={painel}
   >
     {#if motivo}
       <p id="volume-motivo" class="motivo">{motivo}</p>
     {/if}
-    <span class="porcentagem" aria-hidden="true">{porcentagem}</span>
+
     <Trilho
       fracao={exibido}
       rotulo="Nível do volume"
       valorTexto={dica}
-      valorAgora={Math.round(nivel * 100)}
+      valorAgora={Math.round(exibido * 100)}
       valorMaximo={100}
       foco="tocador-volume"
       orientacao="vertical"
@@ -218,19 +227,8 @@
       aoTecla={(tecla, fracao) => nivelPorTecla(fracao, tecla, bloqueado)}
       aoRoda={(deltaY, fracao) => nivelPorRoda(fracao, deltaY, bloqueado)}
       aoArrastar={aoDefinir}
+      aoSoltar={aoSoltar}
     />
-    <button
-      type="button"
-      class="mudo"
-      aria-label={mudo ? 'Restaurar som' : 'Silenciar'}
-      aria-pressed={mudo}
-      data-focus-key="tocador-mudo"
-      disabled={!conhecido}
-      title={mudo ? 'Restaurar som' : 'Silenciar'}
-      onclick={() => aoAlternarMudo()}
-    >
-      <Icone nome={mudo ? 'volume-mudo' : 'volume-alto'} preenchido />
-    </button>
     {#if erro}
       <p id="volume-erro" class="erro" role="alert">{erro}</p>
     {/if}
@@ -314,6 +312,25 @@
     background-color: var(--tl-color-surface-overlay);
     color: var(--tl-color-text-primary);
     box-shadow: var(--tl-elevation-2);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(var(--tl-space-sm));
+    pointer-events: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      block-size: var(--tl-space-sm);
+    }
+
+    &[data-aberto='true'] {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      pointer-events: auto;
+    }
 
     &[hidden] {
       display: none;
@@ -323,47 +340,6 @@
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: var(--tl-size-focus-offset);
     }
-  }
-
-  .mudo {
-    display: block grid;
-    place-items: center;
-    inline-size: var(--tl-size-player-action);
-    block-size: var(--tl-size-player-action);
-    border-radius: var(--tl-radius-md);
-    color: var(--tl-color-text-secondary);
-
-    &[aria-pressed='true'] {
-      color: var(--tl-color-text-primary);
-    }
-
-    &:hover:not(:disabled) {
-      background: var(--tl-color-overlay-hover);
-      color: var(--tl-color-text-primary);
-    }
-
-    &:active:not(:disabled) {
-      background: var(--tl-color-overlay-pressed);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: var(--tl-size-focus-offset);
-    }
-
-    &:disabled {
-      opacity: var(--tl-opacity-disabled);
-      cursor: not-allowed;
-    }
-  }
-
-  .porcentagem {
-    inline-size: var(--tl-space-xxl);
-    color: var(--tl-color-text-secondary);
-    font-family: var(--tl-font-mono);
-    font-size: var(--tl-type-caption-size);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
   }
 
   .motivo {
@@ -376,5 +352,21 @@
     color: var(--tl-color-danger);
     font-size: var(--tl-type-caption-size);
     text-wrap: pretty;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .painel {
+      transition:
+        opacity var(--tl-motion-fast) var(--tl-motion-easing-exit),
+        transform var(--tl-motion-fast) var(--tl-motion-easing-exit),
+        visibility var(--tl-motion-fast) var(--tl-motion-easing-exit);
+
+      &[data-aberto='true'] {
+        transition:
+          opacity var(--tl-motion-fast) var(--tl-motion-easing-standard),
+          transform var(--tl-motion-fast) var(--tl-motion-easing-standard),
+          visibility var(--tl-motion-fast) var(--tl-motion-easing-standard);
+      }
+    }
   }
 </style>

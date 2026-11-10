@@ -10,6 +10,7 @@
     pressionado?: boolean;
     expandido?: boolean;
     destaque?: boolean;
+    acento?: boolean;
     aoAcionar: () => void;
   }
 
@@ -22,13 +23,14 @@
     pressionado,
     expandido,
     destaque = false,
+    acento = false,
     aoAcionar,
   }: Propriedades = $props();
 </script>
 
 <button
   type="button"
-  class={['botao-icone', destaque && 'botao-tocar']}
+  class={['botao-icone', destaque && 'botao-tocar', acento && 'botao-acento']}
   data-focus-key={foco}
   aria-label={rotulo}
   aria-pressed={pressionado}
@@ -82,6 +84,11 @@
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
         color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
+  }
+
+  .botao-acento,
+  .botao-acento[aria-pressed='true'] {
+    color: var(--tl-accent-efetivo);
   }
 
   .botao-tocar {

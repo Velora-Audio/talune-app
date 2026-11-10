@@ -86,15 +86,13 @@ Pendências de contrato, com o dono de cada uma:
 - sem cabeçalho editorial: a página vai direto ao conteúdo e o `h1` fica só
   para leitor de tela (`tl-visualmente-oculto`), mantendo o foco da rota em
   `data-focus-key="route-explore"`;
-- fileira única de pílulas com o título de cada seção devolvida pelo core, como
-  navegação/âncora dentro da página, com `scrollIntoView` e `auto` quando o
-  sistema pede menos movimento; sem gênero, humor ou década até o contrato
-  permitir;
-- um `Trilho` por seção, na ordem do core, **sem `h2` nem subtítulo por
-  seção** (`tituloVisivel={false}`): o título da seção aparece só na pílula e
-  como nome acessível do trilho, e o conteúdo (pílulas e cartões) vem em
-  seguida, com `Cartao` para álbum, artista, playlist e faixa e estado de
-  carregando/erro/vazio com `Esqueleto`, `Falha` e `Vazio`;
+- sem fileira de pílulas: a página desenha direto os trilhos, sem
+  navegação/âncora; sem gênero, humor ou década até o contrato permitir;
+- um `Trilho` por seção, na ordem do core, com `h2` e subtítulo visíveis
+  vindos do core (`titulo={secao.title}`, `subtitulo={secao.subtitle}`) e as
+  setas do trilho; o subtítulo só aparece quando o core o manda. Os cartões
+  vêm em seguida, com `Cartao` para álbum, artista, playlist e faixa e estado
+  de carregando/erro/vazio com `Esqueleto`, `Falha` e `Vazio`;
 - vídeo com moldura 16:9, glifo de vídeo e selo "Vídeo", sem capa inventada e
   sem ação de abrir ou tocar: `catalog.video` não está no shell nesta etapa e a
   reprodução de vídeo não está no contrato do cliente;
@@ -114,11 +112,12 @@ origem da coleção); vídeo não toca.
   remontagem.
 - `src/lib/ipc/navegador/respostas.test.ts`: página do mock do navegador com
   `new_releases`, `top_hits` e `videos`.
-- `src/routes/explore.test.ts`: título só para leitor de tela e foco da rota,
-  ausência de cabeçalho editorial, ordem das seções, filtro de seção
-  vazia/travada, convite, pílulas sem duplicar título em `h2`, vídeo 16:9 sem
-  link, esqueleto, erro, vazio, ausência de "Ver tudo", helper de item e
-  tripwires de HTML cru e de rede.
+- `src/routes/explore.test.ts`: título da página só para leitor de tela e foco
+  da rota, ausência de cabeçalho editorial, ordem das seções, filtro de seção
+  vazia/travada, convite, ausência da fileira de pílulas (sem `nav`, sem
+  âncora), `h2` e subtítulo por seção com os textos do core, setas por trilho,
+  vídeo 16:9 sem link, esqueleto, erro, vazio, ausência de "Ver tudo", helper
+  de item e tripwires de HTML cru e de rede.
 - `src/components/comum/VerTudo.test.ts` e `Trilho.test.ts`: ver tudo como link
   com nome acessível, sem padding/borda, sublinhado só no hover; passo de um
   cartão (largura do cartão mais a folga) e deslocamento travado nas bordas.
@@ -153,9 +152,9 @@ Sem rede real: o shell usa fake e a UI usa `mockIPC` no navegador.
 Decisões do dono sobre a tela e sobre os trilhos em geral:
 
 - saem o cabeçalho editorial (sobretítulo, título visível e texto
-  introdutório) e os `h2`/subtítulos de cada seção; ficam uma única fileira de
-  pílulas como navegação/âncora e os cartões logo abaixo, sem repetir o título
-  da seção;
+  introdutório); ficam uma única fileira de pílulas como navegação/âncora e
+  os trilhos logo abaixo (a retirada dos `h2`/subtítulos de seção desta revisão
+  foi revertida na revisão seguinte, seção 10);
 - "ver tudo" vira link (`VerTudo`), menor que as setas do trilho, sem padding
   nem borda, com sublinhado só no hover e nome acessível por seção; Home manda
   `#/search` quando o core devolve `next_cursor` e o Detalhe manda a rota da
@@ -166,3 +165,31 @@ Decisões do dono sobre a tela e sobre os trilhos em geral:
   pelo resize da janela; o deslocamento trava nas bordas, nos dois sentidos, e
   a rolagem suave continua só sem `prefers-reduced-motion: reduce`;
 - setas e "ver tudo" mantêm rótulo acessível e foco visível por token.
+
+## 10. Revisão de 2026-11-10 (headings das seções)
+
+O dono classificou como bug a retirada de todos os headings visíveis do
+Explorar. A regra vigente passa a ser:
+
+- a **página** não tem título nem subtítulo visíveis: o `h1` "Explorar" fica só
+  para leitor de tela, com `data-focus-key="route-explore"`;
+- cada **seção** volta a ter `h2` e subtítulo visíveis, com o `title` e o
+  `subtitle` que o core manda, sem renomear nem inventar texto; o `Trilho` desenha
+  os dois (a propriedade `tituloVisivel` continua existindo para quem não quer
+  heading, como os carrosséis da hub da Coleção);
+ficam como estavam as setas por trilho e a ausência de "Ver tudo"
+  (pendência de contrato, seção 3, item 3); o trilho só desenha o link quando
+  recebe um destino real. A fileira de pílulas sai na seção 11.
+
+ ## 11. Revisão de 2026-11-11: sem pílulas
+
+ A fileira de pílulas-âncora ("nesta página") sai da página. Ficam os trilhos
+ com `h2` e subtítulo do core, setas por trilho e "ver tudo" quando o contrato
+ permitir (hoje o Explorar segue sem "ver tudo", seção 3, item 3). Sem âncora,
+ sem `id` de seção e sem `scrollIntoView`: a página desenha direto as seções na
+ ordem do core. Testes em `explore.test.ts` travam a ausência do `nav` e das
+ pílulas e a permanência dos trilhos.
+
+O mesmo corte vale para as demais páginas do shell: título e subtítulo da
+página nunca aparecem, `h1` só para leitor de tela com `data-focus-key`; os
+headings de seção dentro da página são conteúdo e permanecem.

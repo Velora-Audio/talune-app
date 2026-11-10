@@ -118,13 +118,66 @@ cor específica escolhida, a herança funcionava. A causa do azul está em
 - Nenhuma transição nova. As transições desses controles já usam
   `--tl-motion-*` e são condicionadas a `prefers-reduced-motion: no-preference`.
 
+### Preferências de Ajustes (2026-11-10)
+
+Decisão do dono: dois interruptores em Ajustes › Aparência, sem campo no
+wire. São preferências locais deste aparelho, no mesmo molde de
+`efeitos`/`modoTocador`: `localStorage` por `PreferenciaLocal`
+(`src/lib/configuracoes/preferenciaLocal.svelte.ts`), ligadas por padrão, sem
+comando Tauri e sem tocar Rust.
+
+- "Accent do sistema" (`aparencia.accent`, chave `talune.accent-do-sistema`):
+  `accent.ts` guarda a última cor publicada pelo shell e escreve
+  `--tl-accent-sistema` só com o interruptor ligado. Desligar remove a variável
+  na hora e o app volta ao teal do design; ligar reaplica a última cor sem
+  esperar novo foco. Vale para tudo que consome `--tl-accent-efetivo`.
+- "Selo de qualidade" (`aparencia.selo`, chave `talune.selo-qualidade`):
+  `SeloQualidade` não renderiza nada com o interruptor desligado, o que cobre a
+  barra, a pill e as opções da `FolhaQualidade`.
+
+Limite: o botão do selo é a entrada da `FolhaQualidade` no tocador, então com o
+selo escondido a qualidade só muda em Ajustes › Áudio.
+
+### Player e selo de qualidade (2026-11-10)
+
+Decisão do dono: o accent do sistema vale também na barra do player e no selo de
+qualidade, sob o mesmo interruptor "Accent do sistema".
+
+- `Trilho` preenche com `var(--trilho-cor, var(--tl-accent-efetivo))`, tanto o
+  preenchimento quanto o halo do polegar. Sem tier, ou com tier desconhecido, a
+  barra de progresso e o volume ficam no accent efetivo.
+- O tier `lossless` troca `--tl-color-quality-lossless` por
+  `--tl-accent-efetivo` em `PlayerBar` e `PlayerPill` (`--trilho-cor`) e em
+  `SeloQualidade` (`--selo-cor`). O token do design é o mesmo teal do accent, então
+  com o interruptor desligado, no modo automático ou fora do macOS/Windows o
+  resultado é idêntico ao anterior.
+- `FolhaQualidade`: a opção marcada usa `--tl-accent-efetivo-tint` no fundo, o
+  accent efetivo a 50% na borda e no ícone de marca.
+- `lossy` (neutro), `hi_res` (dourado) e `hi_res_192` (dourado com `danger`) não
+  mudam: a cor identifica o tier. Se todos os tiers seguissem o accent, a cor
+  deixaria de distinguir qualidade. O texto do selo continua carregando o rótulo.
+- Contraste: nenhuma regra nova na UI. O shell só publica a cor do sistema
+  quando ela passa 3:1 contra `#303036`, a superfície mais clara do app; o fundo
+  do player (`--tl-color-surface` misturado com `--tl-color-background`) é mais
+  escuro que isso, então o accent publicado é sempre legível nele. Abaixo do
+  limiar o shell não publica e o player cai no teal.
+- "Selo de qualidade" continua independente: desligado, `SeloQualidade` não
+  renderiza e a barra do player por tier segue pintada pelo trilho.
+- `Controles`, `Progresso`, `Volume` e `BotaoIcone` não declaravam teal; eles
+  herdam `--trilho-cor` pelo `Trilho` ou `currentColor`, e não precisaram mudar.
+
 ## Fora de escopo
 
 - Troca de accent ao vivo com a janela em foco: a reemissão acontece no próximo
   foco da janela principal, quando o usuário volta dos Ajustes do Sistema.
 - Demais superfícies com accent (`MenuContexto`, herói, faixa em reprodução,
-  barra do player por tier): seguem no token do design. Migrar é trocar uma
-  declaração por `var(--tl-accent-efetivo)`.
+  `PainelFila`, `LinhaFaixa`, `FolhaEmbaralhar`, controles de Ajustes e rotas):
+  seguem no token do design. Migrar é trocar uma declaração por
+  `var(--tl-accent-efetivo)`.
+- Cores de tier fora do tocador (cabeçalho de álbum, linha de faixa, ícone
+  Master): seguem nos tokens `--tl-color-quality-*`.
+- Tiers `lossy`, `hi_res` e `hi_res_192` seguem a cor própria; só `lossless`
+  acompanha o accent.
 - A cor de foco (`--tl-color-focus`) e `--tl-color-accent-tint` globais não
   acompanham o sistema; só o controle selecionado usa o tint derivado.
 - Linux e navegador seguem sem accent do sistema: `accent_do_sistema()` devolve
@@ -148,5 +201,16 @@ cor específica escolhida, a herança funcionava. A causa do azul está em
   fallback quando o IPC falha.
 - `src/styles/theme.test.ts`: variáveis derivadas, token do design intacto e os
   três controles usando `--tl-accent-efetivo`.
+- `src/lib/configuracoes/preferenciaLocal.test.ts`: padrão, leitura, gravação,
+  ausência de armazém e falha de escrita.
+- `accent.test.ts`: interruptor desligado ignora leitura inicial e reemissão;
+  desligar remove a variável e ligar devolve a última cor.
+- `SeloQualidade.test.ts`: preferência desligada não renderiza selo nem botão;
+  `lossless` usa `--tl-accent-efetivo`.
+- `theme.test.ts`, player: `PlayerBar`, `PlayerPill` e `SeloQualidade` com
+  `lossless` no accent efetivo e os demais tiers intactos; `Trilho` e
+  `FolhaQualidade` no accent efetivo; `Controles`, `Progresso`, `Volume` e
+  `BotaoIcone` sem teal fixo.
+- `settings.test.ts`: os dois interruptores, estado marcado e busca.
 - `capabilities/main.json` e `commands.rs`: `allow-accent-sistema` na lista
   fechada, conferida por `capability_grants_exactly_the_declared_commands`.

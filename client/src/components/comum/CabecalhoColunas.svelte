@@ -1,9 +1,29 @@
+<script lang="ts">
+  interface Propriedades {
+    album?: boolean;
+    favorito?: boolean;
+    menu?: boolean;
+  }
+
+  let { album = true, favorito = false, menu = false }: Propriedades = $props();
+</script>
+
 <div class="cabecalho-colunas">
   <span class="espaco-numero" aria-hidden="true"></span>
   <span class="coluna">Música</span>
   <span class="coluna">Artista</span>
-  <span class="coluna coluna-album">Álbum</span>
-  <span class="coluna duracao">Duração</span>
+  {#if album}
+    <span class="coluna coluna-album">Álbum</span>
+  {/if}
+  <span class="grupo-acoes">
+    {#if favorito}
+      <span class="espaco-acao" aria-hidden="true"></span>
+    {/if}
+    <span class="duracao">Duração</span>
+    {#if menu}
+      <span class="espaco-acao" aria-hidden="true"></span>
+    {/if}
+  </span>
 </div>
 
 <style>
@@ -38,6 +58,18 @@
     .coluna-album {
       display: block flow;
     }
+  }
+
+  .grupo-acoes {
+    display: block flex;
+    flex: none;
+    align-items: center;
+    gap: var(--tl-space-xs);
+  }
+
+  .espaco-acao {
+    flex: none;
+    inline-size: var(--tl-size-player-action);
   }
 
   .duracao {

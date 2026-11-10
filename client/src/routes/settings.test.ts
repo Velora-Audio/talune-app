@@ -16,6 +16,7 @@ import { idsVisiveis } from '../lib/configuracoes/busca';
 import { efeitos } from '../lib/janela/efeitos.svelte';
 import { plataforma } from '../lib/janela/plataforma.svelte';
 import { modoTocador } from '../lib/ipc/modoTocador.svelte';
+import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
 import Settings, { ITENS_CONFIGURACAO, secaoDaRota } from './Settings.svelte';
 
 const fonte = readFileSync(new URL('./Settings.svelte', import.meta.url), 'utf8');
@@ -24,9 +25,55 @@ afterEach(() => {
   efeitos.definir(true);
   modoTocador.definir('compacta');
   plataforma.material = null;
+  accentDoSistema.definir(true);
+  seloDeQualidade.definir(true);
 });
 
 describe('tela de configurações', () => {
+  it('oferece os interruptores de accent do sistema e de selo de qualidade', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="aparencia.accent"');
+    expect(body).toContain('id="aparencia.selo"');
+    expect(body).toContain('Accent do sistema');
+    expect(body).toContain('Selo de qualidade');
+    expect(body).toContain('Desligado mantém sempre o teal do Talune.');
+    expect(body).toContain('Desligado esconde o selo.');
+  });
+
+  it('mantém o h1 só para leitor de tela, com o foco da rota', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain(
+      '<h1 id="settings-title" class="tl-visualmente-oculto" data-focus-key="route-settings" tabindex="-1">Configurações</h1>',
+    );
+    expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).not.toContain('titulo-pagina');
+  });
+
+  it('os dois interruptores nascem ligados e refletem a preferência', () => {
+    const ligados = render(Settings).body.match(/aria-checked="true"/g)?.length ?? 0;
+
+    accentDoSistema.definir(false);
+    seloDeQualidade.definir(false);
+    const desligados = render(Settings).body.match(/aria-checked="true"/g)?.length ?? 0;
+
+    expect(ligados - desligados).toBe(2);
+  });
+
+  it('liga os interruptores às preferências locais', () => {
+    expect(fonte).toContain('marcado={accentDoSistema.ligado}');
+    expect(fonte).toContain('marcado={seloDeQualidade.ligado}');
+    expect(fonte).toContain('definirAccentDoSistema(ligado)');
+    expect(fonte).toContain('definirSeloDeQualidade(visivel)');
+  });
+
+  it('a busca encontra accent e selo', () => {
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'accent').has('aparencia.accent')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'destaque').has('aparencia.accent')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'selo').has('aparencia.selo')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'tier').has('aparencia.selo')).toBe(true);
+  });
   it('mantém a identidade estável das seções do contrato', () => {
     const { body } = render(Settings);
 

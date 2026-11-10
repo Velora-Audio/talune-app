@@ -8,6 +8,7 @@ import Sidebar, {
   precisaEntrar,
   type ItemPlaylist,
 } from './Sidebar.svelte';
+import type { ItemRecente } from '../lib/ipc/recentes';
 
 const { roteador } = vi.hoisted(() => ({ roteador: { location: '/' } }));
 
@@ -471,6 +472,16 @@ describe('Sidebar com playlists', () => {
     expect(body).toContain('Para ler no trem');
   });
 
+  it('com imagem, o glifo fica sob a capa para a falha', () => {
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+    const inicio = body.indexOf('href="#/detail/madrugada?tipo=playlist"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('playlist-capa');
+    expect(linha).toContain('bx-list-music');
+    expect(linha.indexOf('bx-list-music')).toBeLessThan(linha.indexOf('playlist-capa'));
+  });
+
   it('colapsada, a playlist mantém só a capa com nome acessível', () => {
     barraLateral.recolhida = true;
 
@@ -493,6 +504,89 @@ describe('Sidebar com playlists', () => {
 
     expect(body).not.toContain('Sessão da madrugada');
     expect(body).toContain('aria-label="Entrar para ver suas playlists"');
+  });
+});
+
+const recentes: ItemRecente[] = [
+  {
+    id: 'album:10',
+    tipo: 'album',
+    rotulo: 'Maré de Vidro',
+    subtipo: 'Álbum',
+    rota: '/detail/10?tipo=album',
+    imageId: 'alb/10',
+  },
+  {
+    id: 'playlist:p1',
+    tipo: 'playlist',
+    rotulo: 'Sessão da noite',
+    subtipo: null,
+    rota: '/detail/p1?tipo=playlist',
+    imageId: null,
+  },
+];
+
+describe('Sidebar com tocados recentemente', () => {
+  it('fica abaixo da Coleção e acima das Playlists, com título de grupo', () => {
+    const { body } = render(Sidebar, {
+      props: { logada: true, contagens: null, playlists, recentes },
+    });
+
+    expect(body).toContain('>Tocados recentemente<');
+    expect(body.indexOf('>Coleção<')).toBeLessThan(body.indexOf('>Tocados recentemente<'));
+    expect(body.indexOf('>Tocados recentemente<')).toBeLessThan(body.indexOf('>Playlists<'));
+  });
+
+  it('com imagem, o glifo fica sob a capa para a falha', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+    const inicio = body.indexOf('href="#/detail/10?tipo=album"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('playlist-capa');
+    expect(linha).toContain('bx-album-covers');
+    expect(linha.indexOf('bx-album-covers')).toBeLessThan(linha.indexOf('playlist-capa'));
+  });
+
+  it('cada linha mostra capa, título e subtipo do core', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+
+    expect(body).toContain('image%2F160%2Falb%2F10');
+    expect(body).toContain('Maré de Vidro');
+    expect(body).toContain('class="playlist-subtipo');
+    expect(body).toContain('>Álbum<');
+    expect(body).toContain('href="#/detail/10?tipo=album"');
+  });
+
+  it('sem imagem cai no glifo do tipo e sem subtipo não desenha a linha', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes: [recentes[1]!] } });
+
+    expect(classe(body, 'playlist-capa')).toBe(0);
+    expect(classe(body, 'playlist-subtipo')).toBe(0);
+    expect(body).toContain('bx-list-music');
+  });
+
+  it('sem sessão a seção some, mesmo com dados', () => {
+    const { body } = render(Sidebar, { props: { logada: false, recentes } });
+
+    expect(body).not.toContain('Tocados recentemente');
+  });
+
+  it('sem itens a seção some e a barra não quebra', () => {
+    const { body } = render(Sidebar, { props: { logada: true } });
+
+    expect(body).not.toContain('Tocados recentemente');
+    expect(body).toContain('>Coleção<');
+  });
+
+  it('colapsada, mantém só a capa com nome acessível', () => {
+    barraLateral.recolhida = true;
+
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+    const inicio = body.indexOf('href="#/detail/10?tipo=album"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('aria-label="Maré de Vidro, Álbum"');
+    expect(linha).toContain('title="Maré de Vidro"');
   });
 });
 

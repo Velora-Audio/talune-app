@@ -10,9 +10,13 @@ import {
   libraryPlaylists,
   libraryQuery,
   libraryRecentAlbums,
+  libraryRecents,
+  libraryRemove,
+  librarySave,
   libraryStats,
   librarySync,
   onLibraryHistoryChanged,
+  onLibraryRecentsChanged,
   queuePlayList,
 } from './commands';
 
@@ -46,6 +50,19 @@ describe('wrappers da biblioteca', () => {
       offset: 0,
       sort: null,
     });
+  });
+
+  it('salva e remove 1:1 com o tipo e o id, devolvendo o estado do core', async () => {
+    invoke.mockResolvedValueOnce({ kind: 'track', id: '7', saved: true });
+    invoke.mockResolvedValueOnce({ kind: 'track', id: '7', saved: false });
+
+    const salvo = await librarySave('track', '7');
+    const removido = await libraryRemove('track', '7');
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'library_save', { kind: 'track', id: '7' });
+    expect(invoke).toHaveBeenNthCalledWith(2, 'library_remove', { kind: 'track', id: '7' });
+    expect(salvo.saved).toBe(true);
+    expect(removido.saved).toBe(false);
   });
 
   it('pagina o histórico por cursor sem interpretar o valor opaco', async () => {
@@ -87,6 +104,28 @@ describe('wrappers da biblioteca', () => {
     callback?.({ payload: {} });
 
     expect(listen).toHaveBeenCalledWith('talune://library-history-changed', expect.any(Function));
+    expect(aoMudar).toHaveBeenCalledTimes(1);
+  });
+
+  it('recentes mantêm o padrão de um dia e aceita limites explícitos', async () => {
+    invoke.mockResolvedValue([]);
+
+    await libraryRecents();
+    await libraryRecents(7, 12);
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'library_recents', { dayLimit: 1, entryLimit: 10 });
+    expect(invoke).toHaveBeenNthCalledWith(2, 'library_recents', { dayLimit: 7, entryLimit: 12 });
+  });
+
+  it('assina a mudança dos recentes sem interpretar o payload', async () => {
+    listen.mockResolvedValue(vi.fn());
+    const aoMudar = vi.fn();
+
+    await onLibraryRecentsChanged(aoMudar);
+    const callback = listen.mock.calls[0]?.[1] as ((evento: { payload: unknown }) => void) | undefined;
+    callback?.({ payload: {} });
+
+    expect(listen).toHaveBeenCalledWith('talune://library-recents-changed', expect.any(Function));
     expect(aoMudar).toHaveBeenCalledTimes(1);
   });
 

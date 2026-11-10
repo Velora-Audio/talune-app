@@ -475,6 +475,24 @@ describe('largura de leitura e capas', () => {
   });
 });
 
+describe('capa do herói do último ouvido', () => {
+  const heroiDoHistorico = fonte.slice(
+    fonte.indexOf('{#if ultimoOuvido}'),
+    fonte.indexOf('{:else if destaque}'),
+  );
+
+  it('usa o molde local, porque a capa vem da biblioteca e não da página do catálogo', () => {
+    expect(heroiDoHistorico).toContain('images={imagens ?? MOLDE_DE_CAPA_LOCAL}');
+    expect(fonte).toContain("import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';");
+  });
+
+  it('o herói do destaque do catálogo segue com o molde da página', () => {
+    const heroiDoDestaque = fonte.slice(fonte.indexOf('{:else if destaque}'), fonte.indexOf('{#each trilhos'));
+
+    expect(heroiDoDestaque).toContain('images={imagens}');
+  });
+});
+
 describe('tripwires da tela', () => {
   it('consome o comando tipado e não monta HTML cru', () => {
     expect(fonte).toContain("from '../lib/ipc/commands'");

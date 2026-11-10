@@ -46,6 +46,42 @@ describe('RecentesAlbum', () => {
     expect(colecao.temMais).toBe(false);
   });
 
+  it('recarregar mantendo não esvazia a grade enquanto a consulta não volta', async () => {
+    let liberar: (pagina: { items: LibraryRecentAlbumEntry[]; total: number }) => void = () => {};
+    const listar = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [entrada('2')], total: 1 })
+      .mockReturnValueOnce(
+        new Promise((resolver) => {
+          liberar = resolver;
+        }),
+      );
+    const colecao = new RecentesAlbum({ listar });
+    await colecao.carregarPrimeira();
+
+    const recarga = colecao.carregarPrimeira(true);
+    expect(colecao.entradas.map((item) => item.album.id)).toEqual(['2']);
+
+    liberar({ items: [entrada('3'), entrada('2')], total: 2 });
+    await recarga;
+    expect(colecao.entradas.map((item) => item.album.id)).toEqual(['3', '2']);
+  });
+
+  it('falha ao recarregar mantendo preserva a grade local e não acusa erro', async () => {
+    const listar = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [entrada('2')], total: 1 })
+      .mockRejectedValueOnce(new Error('rede caiu'));
+    const colecao = new RecentesAlbum({ listar });
+    await colecao.carregarPrimeira();
+
+    await colecao.carregarPrimeira(true);
+
+    expect(colecao.entradas).toHaveLength(1);
+    expect(colecao.erro).toBeNull();
+    expect(colecao.carregando).toBe(false);
+  });
+
   it('reutiliza a entrada em memória sem nova consulta', async () => {
     const listar = vi.fn().mockResolvedValue({ items: [entrada('2')], total: 1 });
     const colecao = new RecentesAlbum({ listar });

@@ -12,6 +12,7 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
   setTocador: () => undefined,
 }));
 
+import { colecaoSync } from '../lib/colecaoSync.svelte';
 import { recentesAlbum } from '../lib/recentesAlbum.svelte';
 import type { ItemTrilho } from '../components/comum/Trilho.svelte';
 import Library, {
@@ -25,6 +26,8 @@ import Library, {
   itemDaBiblioteca,
   LIMITE_CARROSSEL,
   ORDENACOES,
+  ORDENACOES_POR_KIND,
+  ordenacoesDe,
   rotuloTotal,
 } from './Library.svelte';
 
@@ -91,6 +94,7 @@ function repousarHub(): void {
 beforeEach(() => {
   invoke.mockReset();
   repousarHub();
+  colecaoSync.reiniciar();
 });
 
 describe('definição da coleção', () => {
@@ -122,6 +126,83 @@ describe('ordenação da coleção', () => {
       'release',
       'artist',
     ]);
+  });
+});
+
+describe('ordens por tipo, como o TIDAL e a referência', () => {
+  it('álbuns: adição, A–Z, artista e lançamento, nessa ordem', () => {
+    expect(ordenacoesDe('albums').map((opcao) => opcao.id)).toEqual([
+      'added',
+      'alphabetical',
+      'artist',
+      'release',
+    ]);
+  });
+
+  it('artistas e playlists só oferecem adição e A–Z; faixas somam artista', () => {
+    expect(ordenacoesDe('artists').map((opcao) => opcao.id)).toEqual(['added', 'alphabetical']);
+    expect(ordenacoesDe('playlists').map((opcao) => opcao.id)).toEqual(['added', 'alphabetical']);
+    expect(ordenacoesDe('tracks').map((opcao) => opcao.id)).toEqual([
+      'added',
+      'alphabetical',
+      'artist',
+    ]);
+  });
+
+  it('só oferece sorts que o library.query aceita, sem inventar atualizado nem mais ouvido', () => {
+    const aceitos = ORDENACOES.map((opcao) => opcao.id);
+    for (const ids of Object.values(ORDENACOES_POR_KIND)) {
+      for (const id of ids) expect(aceitos).toContain(id);
+    }
+    const rotulos = Object.keys(ORDENACOES_POR_KIND).flatMap((kind) =>
+      ordenacoesDe(kind as keyof typeof ORDENACOES_POR_KIND).map((opcao) => opcao.rotulo),
+    );
+    expect(rotulos.join(' ')).not.toMatch(/atualiza|ouvid|tocad/i);
+  });
+
+  it('coleção em construção não tem ordem', () => {
+    expect(ordenacoesDe(null)).toEqual([]);
+  });
+
+  it('a lista renderiza só as opções do tipo', () => {
+    const artistas = render(Library, { props: { params: { colecao: 'artistas' } } }).body;
+
+    expect(artistas).toContain('Data de adição');
+    expect(artistas).toContain('A–Z');
+    expect(artistas).not.toContain('Lançamento');
+
+    const albuns = render(Library, { props: { params: { colecao: 'albuns' } } }).body;
+    expect(albuns).toContain('Lançamento');
+  });
+
+  it('trocar de coleção cai em Data de adição quando a ordem escolhida não existe no tipo', () => {
+    expect(fonte).toContain('ordenacaoEfetiva');
+    expect(fonte).toContain(": 'added'");
+  });
+});
+
+describe('capas da coleção', () => {
+  it('hub, grade e lista passam o molde local de capa estática', () => {
+    expect(fonte.match(/images=\{MOLDE_DE_CAPA_LOCAL\}/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(fonte).not.toContain('videoCoverId');
+    expect(fonte).not.toContain('urlDoVideoDaCapa');
+  });
+
+  it('a grade de artistas desenha a foto pelo molde e cai nas iniciais sem imagem', () => {
+    invoke.mockReset();
+    estadoHub.artists.itens = [
+      trilho({ id: 'a1', titulo: 'Íris Cobalto', tipo: 'artist', imagemId: 'art/1' }),
+      trilho({ id: 'a2', titulo: 'Maré Viva', tipo: 'artist', imagemId: null }),
+    ];
+    estadoHub.albums.itens = [trilho()];
+    recentesAlbum.entradas = [entrada()];
+    recentesAlbum.total = 1;
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('image%2F320%2Fart%2F1');
+    expect(body).toContain('image%2F320%2Falb%2F1');
+    expect(body).toMatch(/class="iniciais[ "][^>]*>MV</);
   });
 });
 
@@ -215,6 +296,21 @@ describe('hub da coleção em carrosséis', () => {
     expect(fonte).toContain("href=\"#/library/mixes\"");
   });
 
+  it('sincroniza ao abrir e nunca repete sozinho em falha', () => {
+    expect(fonte).toContain('colecaoSync.garantir()');
+    expect(fonte).toContain('prepararHub');
+    expect(fonte).toContain('untrack');
+    expect(fonte).not.toContain('!recentesAlbum.carregando');
+  });
+
+  it('mostra progresso com cancelar e convites honestos na hub', () => {
+    expect(fonte).toContain('Sincronizando sua coleção…');
+    expect(fonte).toContain('colecaoSync.cancelar()');
+    expect(fonte).toContain('Entre para sincronizar sua coleção');
+    expect(fonte).toContain('Coleção vazia');
+    expect(fonte).toContain("href=\"#/explore\"");
+  });
+
   it('a hub não simula item nem usa HTML cru', () => {
     expect(fonte).not.toContain('{@html}');
     expect(fonte).not.toContain('dados falsos');
@@ -237,7 +333,37 @@ describe('hub da coleção em carrosséis', () => {
     expect(body).toContain('href="#/library/mixes"');
     expect(body).toContain('>Ver tudo<');
     expect(body).not.toContain('grade-atalhos');
-    expect(body).not.toContain('class="descricao"');
+    expect(body).not.toContain('class="descricao');
+  });
+});
+
+describe('listagem da coleção', () => {
+  it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain(
+      '<h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">Álbuns</h1>',
+    );
+    expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).not.toContain('Álbuns salvos na sua biblioteca.');
+    expect(body).not.toContain('class="descricao');
+    expect(body).not.toContain('class="titulos');
+  });
+
+  it('mantém ordem e atualização nas coleções com consulta', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain('Ordem');
+    expect(body).toContain('Atualizar');
+    expect(body).not.toContain('Sincronizar');
+  });
+
+  it('explica a coleção em construção pelo estado vazio, não por subtítulo', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'videos' } } });
+
+    expect(body).toContain('Em construção');
+    expect(body).toContain('Vídeos ainda não têm método no contrato da biblioteca.');
+    expect(body.match(/Vídeos ainda não têm método no contrato da biblioteca\./g)).toHaveLength(1);
   });
 });
 
@@ -289,6 +415,169 @@ describe('carga dos carrosséis', () => {
   });
 });
 
+describe('estados de sincronização da hub', () => {
+  it('mostra progresso com cancelar enquanto sincroniza', () => {
+    colecaoSync.estado = 'sincronizando';
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('Sincronizando sua coleção…');
+    expect(body).toContain('Cancelar');
+    expect(body).toContain('role="status"');
+  });
+
+  it('pede login quando o sync falha sem sessão e a hub está vazia', () => {
+    colecaoSync.estado = 'falha';
+    colecaoSync.exigeLogin = true;
+    colecaoSync.erro = 'sessão necessária';
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+  });
+
+  it('mostra erro com retry quando o sync falha e a hub está vazia', () => {
+    colecaoSync.estado = 'falha';
+    colecaoSync.erro = 'rede caiu';
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('rede caiu');
+    expect(body).toContain('Tentar de novo');
+  });
+
+  it('convida para o Explorar quando a coleção sincronizada está vazia', () => {
+    colecaoSync.estado = 'sincronizado';
+    colecaoSync.resposta = { tracks: 0, albums: 0, artists: 0, playlists: 0 };
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('Coleção vazia');
+    expect(body).toContain('Sua coleção está vazia');
+    expect(body).toContain('href="#/explore"');
+    expect(body).toContain('href="#/library/mixes"');
+  });
+
+  it('não mostra vazio de conta nova antes do primeiro sync', () => {
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).not.toContain('Coleção vazia');
+  });
+});
+
+describe('estados de sincronização da listagem', () => {
+  it('mostra vazio honesto depois do sync com zero itens', () => {
+    colecaoSync.estado = 'sincronizado';
+    colecaoSync.resposta = { tracks: 0, albums: 0, artists: 0, playlists: 0 };
+
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain('Nada por aqui');
+    expect(body).toContain('Sua coleção está vazia');
+  });
+
+  it('pede login quando o sync falha sem sessão', () => {
+    colecaoSync.estado = 'falha';
+    colecaoSync.exigeLogin = true;
+    colecaoSync.erro = 'sessão necessária';
+
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+  });
+
+  it('mostra erro do sync com retry quando a lista está vazia', () => {
+    colecaoSync.estado = 'falha';
+    colecaoSync.erro = 'rede caiu';
+
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain('rede caiu');
+    expect(body).toContain('Tentar de novo');
+  });
+});
+
+describe('tabela de Músicas', () => {
+  it('usa o cabeçalho de colunas das playlists, com espaço para coração e reticências', () => {
+    expect(fonte).toContain('<CabecalhoColunas album={false} favorito menu />');
+    expect(fonte).toContain('colunas');
+    expect(fonte).toContain('mostrarAlbum={false}');
+  });
+
+  it('o coração vem do saved da biblioteca e clica no core, sem estado local', () => {
+    expect(fonte).toContain("salvos.estado('track', faixa.id, faixa.saved)");
+    expect(fonte).toContain("salvos.alternar('track', id, faixa.saved)");
+    expect(fonte).toContain('aoAbrirMenu={abrirMenu}');
+    expect(fonte).not.toContain('favorita={true}');
+  });
+
+  it('não simula álbum nem data de adição que o library.query não devolve', () => {
+    expect(fonte).not.toContain('Data de adição</');
+    expect(fonte).not.toContain('addedAt');
+    expect(fonte).not.toContain('albumTitle');
+  });
+
+  it('menu de contexto com tocar e destinos, fechado por padrão', () => {
+    expect(fonte).toContain('entradasDoMenuFaixa(aberto.faixa)');
+    expect(fonte).toContain('destinoDaAcaoDoMenu');
+    const { body } = render(Library, { props: { params: { colecao: 'faixas' } } });
+    expect(body).not.toContain('data-menu-contexto');
+  });
+});
+
+describe('banco local primeiro', () => {
+  it('a hub lê do SQLite antes de esperar o sync e só recarrega se o sync terminou', () => {
+    const hub = fonte.slice(fonte.indexOf('async function prepararHub'));
+
+    expect(hub.indexOf('recentesAlbum.carregarPrimeira()')).toBeLessThan(
+      hub.indexOf('colecaoSync.garantir()'),
+    );
+    expect(hub).toContain('carregarHub(true)');
+    expect(hub).toContain('recentesAlbum.carregarPrimeira(true)');
+  });
+
+  it('a listagem carrega a primeira página local antes de aguardar o sync', () => {
+    const lista = fonte.slice(fonte.indexOf('async function prepararLista'));
+
+    expect(lista.indexOf('await carregarPrimeira(kind, sort)')).toBeLessThan(
+      lista.indexOf('colecaoSync.garantir()'),
+    );
+    expect(lista).toContain('carregarPrimeira(kind, sort, true)');
+  });
+});
+
+describe('botão Atualizar', () => {
+  it('fica visível e secundário, nunca primário', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toMatch(/data-variante="secundario">(?:<!---->)?\s*Atualizar/);
+    expect(fonte).toContain('variante="secundario"');
+    expect(fonte).not.toContain('variante="primario"');
+  });
+});
+
+describe('recarga silenciosa dos carrosséis', () => {
+  it('com itens locais, a falha do refresh pós-sync não troca o carrossel por erro', async () => {
+    estadoHub.albums.itens = [trilho()];
+    invoke.mockRejectedValue(new Error('rede caiu'));
+
+    await carregarGrupoHub('albums', true);
+
+    expect(estadoHub.albums.erro).toBeNull();
+    expect(estadoHub.albums.itens).toHaveLength(1);
+  });
+
+  it('sem itens locais, a falha continua aparecendo', async () => {
+    invoke.mockRejectedValue(new Error('rede caiu'));
+
+    await carregarGrupoHub('albums', true);
+
+    expect(estadoHub.albums.erro).toBe('rede caiu');
+  });
+});
+
 describe('tela da coleção', () => {
   it('consulta por kind, sort e offset e carrega a próxima página', () => {
     expect(fonte).toContain('libraryQuery({ kind, limit: LIMITE, offset: 0, sort })');
@@ -297,10 +586,12 @@ describe('tela da coleção', () => {
     expect(fonte).toContain('Carregar mais');
   });
 
-  it('sincroniza e mostra as estatísticas devolvidas', () => {
-    expect(fonte).toContain("librarySync('full')");
+  it('atualiza pelo estado de sincronização e mostra as estatísticas devolvidas', () => {
+    expect(fonte).toContain('colecaoSync.atualizar()');
     expect(fonte).toContain('descreverEstatisticas');
+    expect(fonte).toContain('colecaoSync.resposta');
     expect(fonte).toContain('role="status"');
+    expect(fonte).not.toContain('erroSincronizacao');
   });
 
   it('tocar faixa da coleção envia a origem da biblioteca', () => {
@@ -314,6 +605,8 @@ describe('tela da coleção', () => {
     expect(fonte).toContain('Falha');
     expect(fonte).toContain('Nada por aqui');
     expect(fonte).toContain('Em construção');
+    expect(fonte).toContain('Sua coleção está vazia');
+    expect(fonte).not.toContain('acaoRotulo="Sincronizar"');
   });
 
   it('não usa HTML cru nem comentário novo', () => {

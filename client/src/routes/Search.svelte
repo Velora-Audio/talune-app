@@ -2,6 +2,15 @@
   import { catalogSearch } from '../lib/ipc/commands';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogResults, SearchScope } from '../lib/ipc/types';
+  import {
+    ESCOPOS_BUSCA,
+    estadoEscopoBusca,
+    rotuloDoEscopo,
+    type OpcaoEscopoBusca,
+  } from '../lib/busca/escopoBusca.svelte';
+
+  export { ESCOPOS_BUSCA, estadoEscopoBusca, rotuloDoEscopo };
+  export type { OpcaoEscopoBusca };
 
   export type FiltroBusca = 'tudo' | 'artists' | 'albums' | 'playlists' | 'tracks';
 
@@ -19,16 +28,6 @@
     { id: 'tracks', rotulo: 'Faixas', vazio: 'Nenhuma faixa encontrada' },
   ];
 
-  export interface OpcaoEscopoBusca {
-    id: SearchScope;
-    rotulo: string;
-  }
-
-  export const ESCOPOS_BUSCA: readonly OpcaoEscopoBusca[] = [
-    { id: 'catalog', rotulo: 'Tudo' },
-    { id: 'library', rotulo: 'Minha biblioteca' },
-  ];
-
   export interface EstadoBusca {
     carregando: boolean;
     erro: string | null;
@@ -42,8 +41,6 @@
     offline: false,
     resultados: null,
   });
-  export const estadoEscopoBusca = $state({ atual: 'catalog' as SearchScope });
-
   let pedidoAtual = 0;
 
   export function filtroDoTipo(valor: string | null): FiltroBusca {
@@ -67,10 +64,6 @@
     if (filtro !== 'tudo') parametros.set('tipo', filtro);
     const consulta = parametros.toString();
     return consulta === '' ? '/search' : `/search?${consulta}`;
-  }
-
-  export function rotuloDoEscopo(escopo: SearchScope): string {
-    return ESCOPOS_BUSCA.find((opcao) => opcao.id === escopo)?.rotulo ?? 'Tudo';
   }
 
   export function descreverErroBusca(erro: unknown): string {
@@ -294,12 +287,7 @@
 </script>
 
 <section class="rota" aria-labelledby="search-title">
-  <header class="cabecalho">
-    <h1 id="search-title" data-focus-key="route-search" tabindex="-1">Busca</h1>
-    {#if termo.trim() !== ''}
-      <p class="chamada">Resultados para “{termo.trim()}”</p>
-    {/if}
-  </header>
+  <h1 id="search-title" class="tl-visualmente-oculto" data-focus-key="route-search" tabindex="-1">Busca</h1>
 
   <div class="controles">
     <div
@@ -416,20 +404,6 @@
     min-inline-size: 0;
     max-inline-size: var(--tl-size-content-max);
     margin-inline: auto;
-  }
-
-  .cabecalho {
-    display: block grid;
-    gap: var(--tl-space-sm);
-    min-inline-size: 0;
-  }
-
-  .chamada {
-    max-inline-size: 60ch;
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
   }
 
   .controles {

@@ -36,6 +36,15 @@ describe('falha do contrato', () => {
     expect(engineIndisponivel({ code: 'engine_timeout', message: 'lento' })).toBe(false);
   });
 
+  it('troca método sem suporte no engine por orientação honesta', () => {
+    expect(
+      mensagemDoErro({ code: 'unsupported_method', message: 'unknown method' }, 'padrão'),
+    ).toBe('Este recurso precisa de um engine mais novo. Atualize o app e tente de novo.');
+    expect(mensagemDoErro({ code: 'internal', message: 'rede caiu' }, 'padrão')).toBe(
+      'rede caiu',
+    );
+  });
+
   it('reconhece engine indisponível pelo texto que o shell já exibiu', () => {
     expect(engineIndisponivel(null, 'engine_unavailable: taluned-win não está rodando')).toBe(
       true,

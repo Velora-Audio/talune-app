@@ -1,15 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { invoke, listen } = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn() }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen }));
 
+import { accentDoSistema } from '../configuracoes/preferenciaLocal.svelte';
 import {
   aplicarAccent,
   carregarAccent,
   ligarAccentSistema,
   onAccent,
+  reaplicarAccent,
   VARIAVEL_ACCENT,
 } from './accent';
 
@@ -39,6 +41,10 @@ describe('accent do sistema na raiz do documento', () => {
     invoke.mockReset();
     listen.mockReset();
     listen.mockResolvedValue(() => undefined);
+  });
+
+  afterEach(() => {
+    accentDoSistema.definir(true);
   });
 
   it('escreve a cor do shell na variável do documento', () => {
@@ -118,6 +124,45 @@ describe('accent do sistema na raiz do documento', () => {
     tratadorDeAccent()({ payload: null });
 
     expect(raiz.propriedades.has(VARIAVEL_ACCENT)).toBe(false);
+  });
+
+  it('com o interruptor desligado a leitura inicial não escreve a variável', async () => {
+    const raiz = raizFalsa();
+    invoke.mockResolvedValue('#FF375F');
+    accentDoSistema.definir(false);
+
+    await carregarAccent(raiz);
+
+    expect(raiz.propriedades.has(VARIAVEL_ACCENT)).toBe(false);
+  });
+
+  it('com o interruptor desligado a reemissão do shell é ignorada', async () => {
+    const raiz = raizFalsa();
+    invoke.mockResolvedValue(null);
+    accentDoSistema.definir(false);
+
+    await ligarAccentSistema(raiz);
+    tratadorDeAccent()({ payload: '#BF5AF2' });
+
+    expect(raiz.propriedades.has(VARIAVEL_ACCENT)).toBe(false);
+  });
+
+  it('desligar remove a variável aplicada e ligar devolve a última cor do sistema', async () => {
+    const raiz = raizFalsa();
+    invoke.mockResolvedValue('#30D158');
+    await ligarAccentSistema(raiz);
+    expect(raiz.propriedades.get(VARIAVEL_ACCENT)).toBe('#30D158');
+
+    accentDoSistema.definir(false);
+    expect(reaplicarAccent(raiz)).toBe(false);
+    expect(raiz.propriedades.has(VARIAVEL_ACCENT)).toBe(false);
+
+    tratadorDeAccent()({ payload: '#BF5AF2' });
+    expect(raiz.propriedades.has(VARIAVEL_ACCENT)).toBe(false);
+
+    accentDoSistema.definir(true);
+    expect(reaplicarAccent(raiz)).toBe(true);
+    expect(raiz.propriedades.get(VARIAVEL_ACCENT)).toBe('#BF5AF2');
   });
 
   it('sem shell, cai no accent do design sem quebrar a partida', async () => {

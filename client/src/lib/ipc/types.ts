@@ -191,6 +191,15 @@ export interface LibraryItem {
   albumId: string | null;
   description?: string | null;
   videoCoverId?: string | null;
+  saved?: boolean | null;
+}
+
+export type LibrarySaveKind = 'artist' | 'album' | 'playlist' | 'track' | 'video';
+
+export interface LibrarySaveResult {
+  kind: LibrarySaveKind;
+  id: string;
+  saved: boolean;
 }
 
 export interface LibraryPage {
@@ -383,6 +392,7 @@ export interface EngineError {
 export const QUEUE_STATUS_EVENT = 'talune://queue-status';
 export const QUEUE_CHANGED_EVENT = 'talune://queue-changed';
 export const LIBRARY_HISTORY_CHANGED_EVENT = 'talune://library-history-changed';
+export const LIBRARY_RECENTS_CHANGED_EVENT = 'talune://library-recents-changed';
 export const LINK_EVENT = 'talune://link';
 export const READY_EVENT = 'talune://pronto';
 export const ACCENT_EVENT = 'talune://accent';

@@ -17,6 +17,8 @@ pub const COMMANDS: &[&str] = &[
     "library_recents",
     "library_stats",
     "library_sync",
+    "library_save",
+    "library_remove",
     "queue_status",
     "queue_play",
     "queue_play_list",

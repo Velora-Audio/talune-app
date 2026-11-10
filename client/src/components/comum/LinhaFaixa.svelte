@@ -51,7 +51,8 @@
     aoTocar: (id: string) => void;
     aoFavoritar?: ((id: string) => void) | null;
     aoAdicionar?: ((id: string) => void) | null;
-    aoAbrirMenu?: ((id: string) => void) | null;
+    aoAbrirMenu?: ((id: string, ancora: { x: number; y: number }) => void) | null;
+    mostrarAlbum?: boolean;
   }
 
   let {
@@ -77,6 +78,7 @@
     aoFavoritar = null,
     aoAdicionar = null,
     aoAbrirMenu = null,
+    mostrarAlbum = true,
   }: Propriedades = $props();
 
   const capaUrl = $derived(urlDaCapa(images, imagemId, 80));
@@ -89,6 +91,12 @@
   let temAdicionar = $derived(aoAdicionar !== null);
   let raiz: HTMLElement | undefined = $state(undefined);
   const aoClicarLinha = $derived(aoSelecionar ?? aoTocar);
+
+  function abrirMenu(evento: MouseEvent): void {
+    const alvo = evento.currentTarget;
+    const caixa = alvo instanceof HTMLElement ? alvo.getBoundingClientRect() : null;
+    aoAbrirMenu?.(id, { x: caixa?.left ?? evento.clientX, y: caixa?.bottom ?? evento.clientY });
+  }
 
   $effect(() => {
     if (destacada && raiz && typeof window !== 'undefined') {
@@ -182,7 +190,9 @@
           {artistaTexto}
         {/if}
       </span>
-      <span class="coluna-album">{albumTexto}</span>
+      {#if mostrarAlbum}
+        <span class="coluna-album">{albumTexto}</span>
+      {/if}
     {/if}
   </div>
 
@@ -219,7 +229,7 @@
         type="button"
         class="botao-acao menu"
         aria-label={`Mais ações para ${titulo}`}
-        onclick={() => aoAbrirMenu?.(id)}
+        onclick={abrirMenu}
       >
         <Icone nome="reticencias" tamanho="pequeno" />
       </button>

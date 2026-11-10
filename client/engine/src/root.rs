@@ -336,7 +336,7 @@ pub async fn run() -> anyhow::Result<()> {
         Dispatcher::new(player.clone())
             .with_login(LoginManager::new(auth.clone()))
             .with_catalog(Catalog::new(auth))
-            .with_api(client, ""),
+            .with_session_api(client),
     ));
     let options = server_options(&dispatcher);
     let sid = current_user_sid().context("descobrir SID do usuário")?;

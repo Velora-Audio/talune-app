@@ -160,7 +160,7 @@ describe('LinhaFaixa', () => {
     const origem = fonte();
 
     expect(origem).toContain('onclick={() => aoTocar(id)}');
-    expect(origem).toContain('aoAbrirMenu?.(id)');
+    expect(origem).toContain('aoAbrirMenu?.(id, {');
     expect(origem).toContain("from '../Icone.svelte'");
     expect(origem).not.toContain('{@html}');
   });
@@ -232,6 +232,22 @@ describe('LinhaFaixa colunas', () => {
     expect(body).toContain('href="#/detail/art-9?tipo=artist"');
     const botao = body.slice(body.indexOf('tocar-info'), body.indexOf('</button>', body.indexOf('tocar-info')));
     expect(botao).not.toContain('href=');
+  });
+
+  it('sem a coluna de álbum, a linha não a desenha mesmo em colunas', () => {
+    const { body } = render(LinhaFaixa, { props: { ...base, colunas: true, mostrarAlbum: false } });
+
+    expect(body).toContain('coluna-artista');
+    expect(body).not.toContain('coluna-album');
+  });
+
+  it('coração preenchido e clicável quando a biblioteca marca a faixa como salva', () => {
+    const { body } = render(LinhaFaixa, {
+      props: { ...base, colunas: true, favorita: true, aoFavoritar: () => undefined },
+    });
+
+    expect(body).toContain('aria-label="Remover dos favoritos"');
+    expect(body).not.toMatch(/botao-favorito[^>]*disabled/);
   });
 
   it('sem artistId o artista fica texto', () => {

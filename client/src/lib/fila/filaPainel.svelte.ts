@@ -8,6 +8,7 @@ import type {
   QueueView,
   TrackRef,
 } from '../ipc/types';
+import { MOLDE_DE_CAPA_LOCAL } from '../ipc/capas';
 import { moverNasProximas, removerDaFila, type PlanoDeFila } from './reordenarFila';
 
 export interface ItemFila {
@@ -148,7 +149,7 @@ function entradaDaExecucao(execucao: LibraryHistoryEntry): EntradaFila {
       album: texto(execucao.album),
       albumId: texto(execucao.albumId),
       imagemId: texto(execucao.imageId),
-      images: null,
+      images: MOLDE_DE_CAPA_LOCAL,
       duracaoMs: execucao.durationMs,
     },
     indice: -1,

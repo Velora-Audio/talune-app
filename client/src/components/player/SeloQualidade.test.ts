@@ -1,12 +1,37 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { seloDeQualidade } from '../../lib/configuracoes/preferenciaLocal.svelte';
 import SeloQualidade from './SeloQualidade.svelte';
 
 const fonte = readFileSync(new URL('./SeloQualidade.svelte', import.meta.url), 'utf8');
 const css = fonte.slice(fonte.indexOf('<style>'));
 
+afterEach(() => {
+  seloDeQualidade.definir(true);
+});
+
 describe('SeloQualidade', () => {
+  it('com a preferência desligada não renderiza o selo estático', () => {
+    seloDeQualidade.definir(false);
+
+    const { body } = render(SeloQualidade, { props: { rotulo: 'Lossless', tier: 'lossless' } });
+
+    expect(body).not.toContain('selo-qualidade');
+    expect(body).not.toContain('Lossless');
+  });
+
+  it('com a preferência desligada não renderiza o botão do player', () => {
+    seloDeQualidade.definir(false);
+
+    const { body } = render(SeloQualidade, {
+      props: { rotulo: 'Lossless', tier: 'lossless', aoAbrir: () => {} },
+    });
+
+    expect(body).not.toContain('<button');
+    expect(body).not.toContain('data-tier');
+  });
+
   it('sem rótulo, não ocupa espaço na barra', () => {
     const { body } = render(SeloQualidade, { props: { rotulo: null, tier: null } });
 
@@ -87,7 +112,7 @@ describe('SeloQualidade', () => {
     expect(css).toContain('color-mix(in oklab');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(css).toContain('--selo-cor: var(--tl-color-quality-low)');
-    expect(css).toContain('--selo-cor: var(--tl-color-quality-lossless)');
+    expect(css).toContain('--selo-cor: var(--tl-accent-efetivo)');
     expect(css).toContain('--selo-cor: var(--tl-color-quality-hi-res)');
   });
 

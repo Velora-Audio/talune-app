@@ -24,6 +24,48 @@ function regra(css: string, seletor: string, desde = 0): string {
   return css.slice(inicio, fim + 4);
 }
 
+function corpoBalanceado(css: string, abertura: number): string {
+  let profundidade = 0;
+  for (let posicao = abertura; posicao < css.length; posicao += 1) {
+    if (css[posicao] === '{') profundidade += 1;
+    if (css[posicao] === '}') {
+      profundidade -= 1;
+      if (profundidade === 0) return css.slice(abertura + 1, posicao);
+    }
+  }
+  return '';
+}
+
+function quadrosDasAnimacoes(css: string): string[] {
+  return [...css.matchAll(/@keyframes\s+[\w-]+\s*\{/g)].map((achado) =>
+    corpoBalanceado(css, achado.index + achado[0].length - 1),
+  );
+}
+
+function propriedadesAnimadas(css: string): string[] {
+  const propriedades = new Set<string>();
+  for (const corpo of quadrosDasAnimacoes(css)) {
+    for (const declaracao of corpo.matchAll(/([a-z-]+)\s*:/g)) propriedades.add(declaracao[1] ?? '');
+  }
+  return [...propriedades].sort();
+}
+
+function seletoresQueAnimam(css: string): string[] {
+  return [...css.matchAll(/([^{}]+)\{[^{}]*\banimation(?:-name)?\s*:/g)].map((achado) =>
+    (achado[1] ?? '').trim(),
+  );
+}
+
+function propriedadesEmTransicao(css: string): string[] {
+  const propriedades = new Set<string>();
+  for (const transicao of css.matchAll(/transition\s*:([^;]+);/g)) {
+    for (const segmento of (transicao[1] ?? '').split(',')) {
+      propriedades.add(segmento.trim().split(/\s+/)[0] ?? '');
+    }
+  }
+  return [...propriedades].sort();
+}
+
 const status: QueueStatus = {
   trackId: '',
   positionMs: 0,
@@ -113,7 +155,7 @@ function painelAberto(indice = 1, faixas: ItemFila[] = itens): FilaPainel {
 }
 
 describe('PainelFila', () => {
-  it('abre como aside ancorado, sem diálogo modal, com cabeçalho, contagem e origem', () => {
+  it('abre como sobreposição fixa, sem diálogo modal, com cabeçalho, contagem e origem', () => {
     const { body } = render(PainelFila, { props: { fila: painelAberto() } });
 
     expect(body).toMatch(/<aside[^>]*aria-label="Fila de reprodução"/);
@@ -261,25 +303,68 @@ describe('PainelFila', () => {
     expect(body).not.toContain('Limpar fila');
   });
 
-  it('o painel não tem borda própria, nem ancorado nem sobreposto', () => {
+  it('é aside ancorado: só ocupa a terceira coluna do grid enquanto aberto, na largura do token', () => {
     const css = estilo();
-    const ancorado = regra(css, '  .fila');
-    const sobreposto = regra(css, '    .fila', css.indexOf('@media (width < 64rem)'));
+    const origem = fonte();
+    const coluna = regra(css, '  .coluna');
+    const base = regra(css, '  .fila');
 
-    expect(ancorado).toContain('inline-size: var(--tl-size-queue-panel)');
-    expect(ancorado).not.toMatch(/\bborder/);
-    expect(sobreposto).toContain('position: fixed');
-    expect(sobreposto).not.toMatch(/\bborder(?!-radius)/);
+    expect(origem.indexOf('{#if fila.aberta}')).toBeLessThan(origem.indexOf('<div class="coluna">'));
+    expect(origem.indexOf('<div class="coluna">')).toBeLessThan(origem.indexOf('<aside'));
+    expect(coluna).toContain('grid-column: 3');
+    expect(coluna).toContain('grid-row: var(--fila-linha, 1)');
+    expect(base).toContain('inline-size: var(--tl-size-queue-panel)');
+    expect(base).not.toContain('position');
+    expect(base).not.toContain('z-index');
+    expect(base).not.toMatch(/\binset/);
+    expect(base).not.toMatch(/\bborder/);
   });
 
-  it('não reserva espaço para o player por variável: a linha do grid já termina antes dele', () => {
+  it('a coluna recorta a entrada com overflow clip, para o painel fora da caixa não ser rolável', () => {
+    const coluna = regra(estilo(), '  .coluna');
+
+    expect(coluna).toContain('overflow: clip');
+    expect(coluna).not.toMatch(/overflow(?:-[a-z]+)?:\s*(?:hidden|auto|scroll)/);
+    expect(coluna).toContain('min-inline-size: 0');
+    expect(coluna).toContain('grid-template-rows: minmax(0, 1fr)');
+  });
+
+  it('no macOS a coluna começa abaixo da faixa de arrasto, por variável da casca', () => {
+    expect(regra(estilo(), '  .coluna')).toContain(
+      'padding-block-start: var(--recuo-topo-fila, 0)',
+    );
+  });
+
+  it('o aside não rola ancestral: a posição inicial rola só a área da própria fila', () => {
+    const origem = fonte();
+
+    expect(origem).not.toContain('scrollIntoView');
+    expect(origem).toContain("from '../../lib/fila/posicionarFila'");
+    expect(origem).toContain('rolarAreaParaOTopo(area, alvo)');
+  });
+
+  it('só abaixo de 64rem o aside vira sobreposição fixa, acima do conteúdo e abaixo do reprodutor', () => {
+    const css = estilo();
+    const base = regra(css, '  .fila');
+    const estreito = regra(css, '    .fila', css.indexOf('@media (width < 64rem)'));
+
+    expect(base).not.toContain('fixed');
+    expect(estreito).toContain('position: fixed');
+    expect(estreito).toContain('inset-inline-end: var(--tl-space-lg)');
+    expect(estreito).toContain('z-index: var(--tl-z-sticky)');
+    expect(estreito).toContain('var(--reprodutor-altura, var(--tl-size-player-bar))');
+    expect(estreito).not.toMatch(/\bborder(?!-radius)/);
+  });
+
+  it('não reserva espaço para o player por variável no modo ancorado: a linha do grid já termina antes dele', () => {
     const css = estilo();
     const ancorado = regra(css, '  .fila');
-    const sobreposto = regra(css, '    .fila', css.indexOf('@media (width < 64rem)'));
+    const coluna = regra(css, '  .coluna');
 
     expect(css).not.toContain('--fila-recuo');
     expect(ancorado).not.toContain('margin-block-end');
-    expect(sobreposto).not.toContain('margin-block-end');
+    expect(ancorado).not.toContain('reprodutor-altura');
+    expect(coluna).not.toContain('reprodutor-altura');
   });
 
   it('ao abrir, rola a seção da faixa atual para o topo da área de rolagem', () => {
@@ -289,7 +374,8 @@ describe('PainelFila', () => {
     expect(origem).toContain('data-fila-atual');
     expect(origem).toContain('fila.aguardandoPosicionamento');
     expect(origem).toContain('fila.confirmarPosicionamento()');
-    expect(origem).toContain("scrollIntoView({ block: 'start' })");
+    expect(origem).toContain("querySelector<HTMLElement>('[data-fila-rolagem]')");
+    expect(origem).toContain("querySelector<HTMLElement>('[data-fila-atual]')");
   });
 
   it('carrega histórico mais antigo ao rolar para o topo, mantendo a posição visual', () => {
@@ -365,6 +451,51 @@ describe('PainelFila', () => {
     expect(css.indexOf('animation:')).toBeGreaterThan(semMovimento);
   });
 
+  it('a entrada anima só transform e opacity, nunca propriedade de layout', () => {
+    const css = estilo();
+
+    expect(propriedadesAnimadas(css)).toEqual(['opacity', 'transform']);
+    expect(css).not.toMatch(/(?<![\w-])inline-size:\s*0(?![\w.])/);
+  });
+
+  it('a entrada mantém o efeito: desliza da borda direita com fade', () => {
+    const [quadros] = quadrosDasAnimacoes(estilo());
+
+    expect(quadros).toContain('transform: translateX(100%)');
+    expect(quadros).toContain('opacity: 0');
+  });
+
+  it('largo e estreito compartilham uma só animação, em um só elemento', () => {
+    const css = estilo();
+
+    expect(quadrosDasAnimacoes(css)).toHaveLength(1);
+    expect(css).not.toContain('abrir-fila-sobreposta');
+    expect(seletoresQueAnimam(css)).toEqual(['.fila']);
+  });
+
+  it('a entrada só roda sem preferência por menos movimento', () => {
+    const css = estilo();
+    const semMovimento = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const usos = [...css.matchAll(/\banimation(?:-name)?\s*:/g)];
+
+    expect(usos.length).toBeGreaterThan(0);
+    for (const uso of usos) expect(uso.index).toBeGreaterThan(semMovimento);
+  });
+
+  it('sem blur, filtro nem will-change no painel, e as transições só tocam cor', () => {
+    const css = estilo();
+
+    expect(css).not.toMatch(/backdrop-filter|(?<![\w-])filter\s*:|will-change/);
+    expect(propriedadesEmTransicao(css)).toEqual(['background-color', 'color']);
+  });
+
+  it('contém layout e estilo do painel e de cada linha, sem invalidar o shell', () => {
+    const css = estilo();
+
+    expect(regra(css, '  .fila')).toContain('contain: layout style');
+    expect(regra(css, '  .item')).toContain('contain: layout style');
+  });
+
   it('reaproveita o menu de contexto existente para as ações da faixa', () => {
     const origem = fonte();
 
@@ -390,7 +521,6 @@ describe('PainelFila', () => {
     expect(origem).toContain('focoDentroDoPainel');
     expect(origem).toContain('aria-label="Fila de reprodução"');
     expect(origem).toContain('var(--tl-size-queue-panel)');
-    expect(origem).toContain('grid-column: 3');
     expect(origem).toContain('prefers-reduced-motion: no-preference');
   });
 });

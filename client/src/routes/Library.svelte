@@ -1,7 +1,8 @@
 <script module lang="ts">
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
-  import { libraryQuery, librarySync } from '../lib/ipc/commands';
+  import { libraryQuery } from '../lib/ipc/commands';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { colecaoSync } from '../lib/colecaoSync.svelte';
   import type { LibraryItem, LibraryKind, LibrarySort, LibrarySync } from '../lib/ipc/types';
 
   export type ModoColecao = 'grade' | 'lista' | 'wip';
@@ -20,11 +21,23 @@
   }
 
   export const ORDENACOES: readonly OrdenacaoBiblioteca[] = [
-    { id: 'added', rotulo: 'Adicionados' },
+    { id: 'added', rotulo: 'Data de adição' },
     { id: 'alphabetical', rotulo: 'A–Z' },
     { id: 'release', rotulo: 'Lançamento' },
     { id: 'artist', rotulo: 'Artista' },
   ];
+
+  export const ORDENACOES_POR_KIND: Record<KindCarrossel, readonly LibrarySort[]> = {
+    albums: ['added', 'alphabetical', 'artist', 'release'],
+    artists: ['added', 'alphabetical'],
+    tracks: ['added', 'alphabetical', 'artist'],
+    playlists: ['added', 'alphabetical'],
+  };
+
+  export function ordenacoesDe(kind: LibraryKind | null): readonly OrdenacaoBiblioteca[] {
+    const ids = kind === null ? [] : (ORDENACOES_POR_KIND[kind as KindCarrossel] ?? []);
+    return ids.flatMap((id) => ORDENACOES.filter((opcao) => opcao.id === id));
+  }
 
   const COLECOES: Record<string, DefinicaoColecao> = {
     albuns: {
@@ -158,7 +171,7 @@
     };
   }
 
-  export async function carregarGrupoHub(kind: KindCarrossel): Promise<void> {
+  export async function carregarGrupoHub(kind: KindCarrossel, manter = false): Promise<void> {
     const estado = estadoHub[kind];
     if (estado.carregando) return;
     estado.carregando = true;
@@ -168,28 +181,40 @@
       const pagina = await libraryQuery({ kind, limit: LIMITE_CARROSSEL, offset: 0, sort: 'added' });
       estado.itens = pagina.items.map(itemDaBiblioteca);
     } catch (falha) {
-      estado.erro = descreverErroBiblioteca(falha);
-      estado.offline = engineIndisponivel(falha, estado.erro);
+      if (!manter || estado.itens.length === 0) {
+        estado.erro = descreverErroBiblioteca(falha);
+        estado.offline = engineIndisponivel(falha, estado.erro);
+      }
     } finally {
       estado.carregando = false;
     }
   }
 
-  export async function carregarHub(): Promise<void> {
+  export async function carregarHub(manter = false): Promise<void> {
     const kinds = GRUPOS_HUB.flatMap((grupo) => (grupo.kind === null ? [] : [grupo.kind]));
-    await Promise.all(kinds.map((kind) => carregarGrupoHub(kind)));
+    await Promise.all(kinds.map((kind) => carregarGrupoHub(kind, manter)));
   }
 </script>
 
 <script lang="ts">
+  import { onMount, untrack } from 'svelte';
   import Botao from '../components/comum/Botao.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
   import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import CabecalhoColunas from '../components/comum/CabecalhoColunas.svelte';
   import Falha from '../components/comum/Falha.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
+  import MenuContexto from '../components/comum/MenuContexto.svelte';
   import Trilho from '../components/comum/Trilho.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import {
+    ACAO_TOCAR,
+    destinoDaAcaoDoMenu,
+    entradasDoMenuFaixa,
+  } from '../lib/colecaoMenu';
+  import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { recentesAlbum } from '../lib/recentesAlbum.svelte';
+  import { salvos } from '../lib/salvos.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import { itemDoRecente, rotaDoAlbumRecente } from './LibraryRecentes.svelte';
 
@@ -209,29 +234,41 @@
   let carregandoMais = $state(false);
   let erro = $state<string | null>(null);
   let offline = $state(false);
-  let sincronizando = $state(false);
-  let erroSincronizacao = $state<string | null>(null);
-  let sincronizado = $state<LibrarySync | null>(null);
+  let preparando = $state(false);
+  let preparandoLista = $state(false);
   let selecionada = $state<string | null>(null);
+  let menu = $state<{ faixa: LibraryItem; x: number; y: number } | null>(null);
   let pedidoAtual = 0;
 
+  const ordenacoesDisponiveis = $derived(ordenacoesDe(definicao?.kind ?? null));
+  const ordenacaoEfetiva = $derived(
+    ordenacoesDisponiveis.some((opcao) => opcao.id === ordenacao) ? ordenacao : 'added',
+  );
   const temMais = $derived(itens.length < total);
-  const estatisticas = $derived(sincronizado ? descreverEstatisticas(sincronizado) : '');
+  const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
+  const estatisticas = $derived(
+    colecaoSync.resposta ? descreverEstatisticas(colecaoSync.resposta) : '',
+  );
+  const hubVazia = $derived(
+    recentesAlbum.entradas.length === 0 &&
+    GRUPOS_HUB.every((grupo) => grupo.kind === null || estadoHub[grupo.kind].itens.length === 0),
+  );
   const itensRecentes = $derived(
     recentesAlbum.entradas.slice(0, LIMITE_CARROSSEL).map((entrada) => itemDoRecente(entrada.album)),
   );
 
+  onMount(() => {
+    if (ehHub) void prepararHub();
+  });
+
   $effect(() => {
     if (!ehHub) return;
-    if (recentesAlbum.entradas.length === 0 && !recentesAlbum.carregando) {
-      void recentesAlbum.carregarPrimeira();
-    }
-    void carregarHub();
+    untrack(() => void prepararHub());
   });
 
   $effect(() => {
     const colecao = definicao;
-    const ordem = ordenacao;
+    const ordem = ordenacaoEfetiva;
     if (colecao === null || colecao.kind === null) {
       pedidoAtual += 1;
       itens = [];
@@ -242,8 +279,63 @@
       offline = false;
       return;
     }
-    void carregarPrimeira(colecao.kind, ordem);
+    const kind = colecao.kind;
+    untrack(() => void prepararLista(kind, ordem));
   });
+
+  function sincronizacaoPendente(): boolean {
+    const estado = colecaoSync.estado;
+    return estado === 'desconhecido' || estado === 'sincronizando';
+  }
+
+  async function prepararHub(): Promise<void> {
+    if (preparando) return;
+    preparando = true;
+    try {
+      await Promise.all([recentesAlbum.carregarPrimeira(), carregarHub()]);
+      if (sincronizacaoPendente()) {
+        const resposta = await colecaoSync.garantir();
+        if (resposta !== null) {
+          await Promise.all([recentesAlbum.carregarPrimeira(true), carregarHub(true)]);
+        }
+      }
+    } finally {
+      preparando = false;
+    }
+  }
+
+  async function prepararLista(
+    kind: NonNullable<DefinicaoColecao['kind']>,
+    sort: (typeof ORDENACOES)[number]['id'],
+  ): Promise<void> {
+    preparandoLista = true;
+    try {
+      await carregarPrimeira(kind, sort);
+      if (sincronizacaoPendente()) {
+        const resposta = await colecaoSync.garantir();
+        if (resposta !== null) await carregarPrimeira(kind, sort, true);
+      }
+    } finally {
+      preparandoLista = false;
+    }
+  }
+
+  function abrirMenu(id: string, ancora: { x: number; y: number }): void {
+    const faixa = itens.find((candidata) => candidata.id === id);
+    if (faixa) menu = { faixa, ...ancora };
+  }
+
+  function acionarMenu(acao: string): void {
+    const aberto = menu;
+    menu = null;
+    if (!aberto) return;
+    if (acao === ACAO_TOCAR) {
+      void tocarFaixa(itens.findIndex((candidata) => candidata.id === aberto.faixa.id));
+      return;
+    }
+    const destino = destinoDaAcaoDoMenu(acao, aberto.faixa);
+    if (destino) location.hash = destino;
+  }
 
   function abrirRecente(id: string): void {
     const entrada = recentesAlbum.entradas.find((candidata) => candidata.album.id === id);
@@ -280,15 +372,18 @@
   async function carregarPrimeira(
     kind: NonNullable<DefinicaoColecao['kind']>,
     sort: (typeof ORDENACOES)[number]['id'],
+    manter = false,
   ): Promise<void> {
     const pedido = ++pedidoAtual;
     carregando = true;
     carregandoMais = false;
     erro = null;
     offline = false;
-    itens = [];
-    total = 0;
-    selecionada = null;
+    if (!manter) {
+      itens = [];
+      total = 0;
+      selecionada = null;
+    }
     try {
       const pagina = await libraryQuery({ kind, limit: LIMITE, offset: 0, sort });
       if (pedido !== pedidoAtual) return;
@@ -296,6 +391,7 @@
       total = pagina.total;
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
+      if (manter && itens.length > 0) return;
       erro = descreverErroBiblioteca(falha);
       offline = engineIndisponivel(falha, erro);
     } finally {
@@ -315,7 +411,7 @@
         kind,
         limit: LIMITE,
         offset: itens.length,
-        sort: ordenacao,
+        sort: ordenacaoEfetiva,
       });
       if (pedido !== pedidoAtual) return;
       const vistos = new Set(itens.map((item) => item.id));
@@ -332,19 +428,12 @@
   }
 
   async function sincronizar(): Promise<void> {
-    if (sincronizando) return;
-    sincronizando = true;
-    erroSincronizacao = null;
-    try {
-      sincronizado = await librarySync('full');
-      if (definicao?.kind) {
-        await carregarPrimeira(definicao.kind, ordenacao);
-      }
-    } catch (falha) {
-      erroSincronizacao = descreverErroBiblioteca(falha);
-    } finally {
-      sincronizando = false;
+    if (colecaoSync.estado === 'sincronizando') return;
+    await colecaoSync.atualizar();
+    if (definicao?.kind) {
+      await carregarPrimeira(definicao.kind, ordenacaoEfetiva, true);
     }
+    await Promise.all([recentesAlbum.carregarPrimeira(true), carregarHub(true)]);
   }
 
   function trocarOrdenacao(evento: Event): void {
@@ -386,8 +475,9 @@
   aoRecarregar: () => void,
   aoAbrirItem: (id: string) => void,
   aoTocarItem: ((item: ItemTrilho) => void) | null,
+  aguardando = false,
 )}
-  {#if carregando && itens.length === 0}
+  {#if (carregando || aguardando) && itens.length === 0}
     <Esqueleto variante="grade" rotulo={`Carregando ${titulo}…`} quantidade={4} />
   {:else if erro}
     <Falha mensagem={erro} offline={offline} aoTentarDeNovo={aoRecarregar} />
@@ -398,6 +488,7 @@
       titulo={titulo}
       tituloVisivel={false}
       itens={itens}
+      images={MOLDE_DE_CAPA_LOCAL}
       verTudo={rotaTudo}
       aoAbrirItem={aoAbrirItem}
       aoTocarItem={aoTocarItem}
@@ -409,6 +500,43 @@
   <section class="rota" aria-labelledby="library-title">
     <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">Coleção</h1>
 
+    {#if sincronizando}
+      <div class="sincronizacao" role="status">
+        <p>Sincronizando sua coleção…</p>
+        <Botao aoClicar={() => colecaoSync.cancelar()}>Cancelar</Botao>
+      </div>
+    {:else if colecaoSync.estado === 'falha' && hubVazia && colecaoSync.exigeLogin}
+      <article class="convite" aria-labelledby="library-convite">
+        <p class="convite-chamada">Só com sessão</p>
+        <div class="convite-corpo">
+          <h2 id="library-convite" class="convite-titulo">Entre para sincronizar sua coleção</h2>
+          <p class="convite-texto">
+            A Coleção mostra o que você salvou no TIDAL. Entre com a sua conta para sincronizar e ver
+            tudo aqui.
+          </p>
+          <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+        </div>
+      </article>
+    {:else if colecaoSync.estado === 'falha' && hubVazia}
+      <Falha
+        mensagem={colecaoSync.erro ?? 'A sincronização não terminou.'}
+        offline={colecaoSync.offline}
+        aoTentarDeNovo={() => void prepararHub()}
+      />
+    {:else if colecaoSync.estado === 'falha'}
+      <p class="erro" role="alert">{colecaoSync.erro ?? 'A sincronização não terminou.'}</p>
+    {/if}
+
+    {#if hubVazia && colecaoSync.sincronizada}
+      <Vazio
+        titulo="Coleção vazia"
+        corpo="Sua coleção está vazia. Salve faixas, álbuns e artistas para vê-los aqui."
+      />
+      <p class="nota-explorar">Procurando algo novo? <a href="#/explore">Descobrir no Explorar</a>.</p>
+      <nav class="mais-colecoes" aria-label="Mais coleções">
+        <a class="ver-colecoes" href="#/library/mixes">Mixes e rádios</a>
+      </nav>
+    {:else}
     <div class="carrosseis">
       {@render carrossel(
         'Adições recentes',
@@ -420,6 +548,7 @@
         () => void recentesAlbum.carregarPrimeira(),
         abrirRecente,
         null,
+        sincronizando || preparando,
       )}
       {@render carrossel(
         'Artistas',
@@ -431,6 +560,7 @@
         () => void carregarGrupoHub('artists'),
         abrirHub,
         null,
+        sincronizando || preparando,
       )}
       {@render carrossel(
         'Álbuns',
@@ -442,6 +572,7 @@
         () => void carregarGrupoHub('albums'),
         abrirHub,
         null,
+        sincronizando || preparando,
       )}
       {@render carrossel(
         'Músicas',
@@ -453,6 +584,7 @@
         () => void carregarGrupoHub('tracks'),
         abrirHub,
         (item) => void tocarHub(item),
+        sincronizando || preparando,
       )}
       {@render carrossel(
         'Playlists',
@@ -464,55 +596,53 @@
         () => void carregarGrupoHub('playlists'),
         abrirHub,
         null,
+        sincronizando || preparando,
       )}
 
       <nav class="mais-colecoes" aria-label="Mais coleções">
         <a class="ver-colecoes" href="#/library/mixes">Mixes e rádios</a>
       </nav>
     </div>
+    {/if}
   </section>
 {:else}
   <section class="rota" aria-labelledby="library-title">
-  <header class="cabecalho">
-    <div class="titulos">
-      <h1 id="library-title" data-focus-key="route-library" tabindex="-1">{definicao.rotulo}</h1>
-      {#if definicao.descricao}
-        <p class="descricao">{definicao.descricao}</p>
-      {/if}
-    </div>
+  <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">{definicao.rotulo}</h1>
 
-    {#if definicao.kind}
-      <div class="controles">
-        <label class="ordenacao">
-          <span class="ordenacao-rotulo">Ordem</span>
-          <select class="ordenacao-selecao" value={ordenacao} onchange={trocarOrdenacao}>
-            {#each ORDENACOES as opcao (opcao.id)}
-              <option value={opcao.id}>{opcao.rotulo}</option>
-            {/each}
-          </select>
-        </label>
-        <Botao
-          variante="primario"
-          desabilitado={sincronizando}
-          aoClicar={() => void sincronizar()}
-        >
-          {sincronizando ? 'Sincronizando…' : 'Sincronizar'}
-        </Botao>
-      </div>
-    {/if}
-  </header>
+  {#if definicao.kind}
+    <div class="controles">
+      <label class="ordenacao">
+        <span class="ordenacao-rotulo">Ordem</span>
+        <select class="ordenacao-selecao" value={ordenacaoEfetiva} onchange={trocarOrdenacao}>
+          {#each ordenacoesDisponiveis as opcao (opcao.id)}
+            <option value={opcao.id}>{opcao.rotulo}</option>
+          {/each}
+        </select>
+      </label>
+      <Botao variante="secundario" desabilitado={sincronizando} aoClicar={() => void sincronizar()}>
+        {sincronizando ? 'Atualizando…' : 'Atualizar'}
+      </Botao>
+    </div>
+  {/if}
 
   {#if estatisticas}
     <p class="estatisticas" role="status">{estatisticas}</p>
   {/if}
 
-  {#if erroSincronizacao}
-    <p class="erro" role="alert">{erroSincronizacao}</p>
+  {#if colecaoSync.estado === 'falha' && itens.length > 0}
+    <p class="erro" role="alert">{colecaoSync.erro ?? 'A sincronização não terminou.'}</p>
+  {/if}
+
+  {#if sincronizando && itens.length === 0}
+    <div class="sincronizacao" role="status">
+      <p>Sincronizando sua coleção…</p>
+      <Botao aoClicar={() => colecaoSync.cancelar()}>Cancelar</Botao>
+    </div>
   {/if}
 
   {#if definicao.modo === 'wip'}
     <Vazio titulo="Em construção" corpo={definicao.descricao} glifo="aviso" />
-  {:else if carregando && itens.length === 0}
+  {:else if (preparandoLista || carregando || sincronizando) && itens.length === 0}
     <Esqueleto
       variante={definicao.modo === 'lista' ? 'lista' : 'grade'}
       rotulo="Carregando…"
@@ -523,20 +653,43 @@
       mensagem={erro}
       offline={offline}
       aoTentarDeNovo={() => {
-        if (definicao.kind !== null) void carregarPrimeira(definicao.kind, ordenacao);
+        if (definicao.kind !== null) void carregarPrimeira(definicao.kind, ordenacaoEfetiva);
       }}
     />
   {:else if itens.length === 0}
-    <Vazio
-      titulo="Nada por aqui"
-      corpo="A biblioteca não devolveu itens para esta coleção."
-      acaoRotulo="Sincronizar"
-      aoAcao={() => void sincronizar()}
-    />
+    {#if colecaoSync.exigeLogin}
+      <article class="convite" aria-labelledby="library-convite-lista">
+        <p class="convite-chamada">Só com sessão</p>
+        <div class="convite-corpo">
+          <h2 id="library-convite-lista" class="convite-titulo">Entre para sincronizar sua coleção</h2>
+          <p class="convite-texto">
+            A Coleção mostra o que você salvou no TIDAL. Entre com a sua conta para sincronizar e ver
+            tudo aqui.
+          </p>
+          <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+        </div>
+      </article>
+    {:else if colecaoSync.estado === 'falha'}
+      <Falha
+        mensagem={colecaoSync.erro ?? 'A sincronização não terminou.'}
+        offline={colecaoSync.offline}
+        aoTentarDeNovo={() => void sincronizar()}
+      />
+    {:else}
+      <Vazio
+        titulo="Nada por aqui"
+        corpo="Sua coleção está vazia. Salve faixas, álbuns e artistas para vê-los aqui."
+      />
+    {/if}
   {:else}
     <p class="total">{rotuloTotal(total)}</p>
 
+    {#if salvos.erro}
+      <p class="erro" role="alert">{salvos.erro}</p>
+    {/if}
+
     {#if definicao.modo === 'lista'}
+      <CabecalhoColunas album={false} favorito menu />
       <div class="lista-faixas">
         {#each itens as faixa, indice (faixa.id)}
           <LinhaFaixa
@@ -545,9 +698,15 @@
             numero={indice + 1}
             artista={faixa.subtitle}
             imagemId={faixa.imageId}
+            images={MOLDE_DE_CAPA_LOCAL}
             duracaoMs={faixa.durationMs}
             artistaId={faixa.artistId}
             explicito={faixa.explicit}
+            colunas
+            mostrarAlbum={false}
+            favorita={salvos.estado('track', faixa.id, faixa.saved)}
+            aoFavoritar={(id) => void salvos.alternar('track', id, faixa.saved)}
+            aoAbrirMenu={abrirMenu}
             tocando={tocador.faixaId === faixa.id && tocador.tocando}
             selecionada={selecionada === faixa.id}
             aoSelecionar={(id) => {
@@ -557,6 +716,22 @@
           />
         {/each}
       </div>
+
+      {#if menu !== null}
+        {@const aberto = menu}
+        <MenuContexto
+          rotulo={`Ações para ${aberto.faixa.title}`}
+          titulo={aberto.faixa.title}
+          subtitulo={aberto.faixa.subtitle}
+          itens={entradasDoMenuFaixa(aberto.faixa)}
+          x={aberto.x}
+          y={aberto.y}
+          aoAcionar={acionarMenu}
+          aoFechar={() => {
+            menu = null;
+          }}
+        />
+      {/if}
     {:else}
       <div class="grade">
         {#each itens as item (item.id)}
@@ -564,6 +739,7 @@
             titulo={item.title}
             subtitulo={item.subtitle}
             imagemId={item.imageId}
+            images={MOLDE_DE_CAPA_LOCAL}
             tipo={item.type}
             tier={item.qualityTier}
             artistaId={item.artistId}
@@ -599,32 +775,11 @@
     margin-inline: auto;
   }
 
-  .cabecalho {
-    display: block flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--tl-space-md);
-    min-inline-size: 0;
-  }
-
-  .titulos {
-    display: block grid;
-    gap: var(--tl-space-xs);
-    min-inline-size: 0;
-  }
-
-  .descricao {
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
-  }
-
   .controles {
     display: block flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--tl-space-sm);
   }
 
@@ -665,6 +820,105 @@
   .erro {
     color: var(--tl-color-danger);
     font-size: var(--tl-type-caption-size);
+  }
+
+  .sincronizacao {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding-block: var(--tl-space-md);
+    padding-inline: var(--tl-space-lg);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface);
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+  }
+
+  .convite {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
+
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
+  }
+
+  .nota-explorar {
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .nota-explorar a {
+    color: var(--tl-color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: var(--tl-space-xxs);
+
+    &:hover {
+      color: var(--tl-color-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
   }
 
   .grade {
@@ -711,6 +965,10 @@
 
   @media (pointer: coarse) {
     .ordenacao-selecao {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+
+    .convite-acao {
       min-block-size: var(--tl-size-control-height-mobile);
     }
   }

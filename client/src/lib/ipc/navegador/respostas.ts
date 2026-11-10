@@ -391,6 +391,16 @@ const RESPOSTAS: Record<string, Resposta> = {
   library_recents: () => DIAS_RECENTES,
   library_stats: () => ESTATISTICAS,
   library_sync: () => SINCRONIZACAO,
+  library_save: (parametros) => ({
+    kind: texto(parametros.kind),
+    id: texto(parametros.id),
+    saved: true,
+  }),
+  library_remove: (parametros) => ({
+    kind: texto(parametros.kind),
+    id: texto(parametros.id),
+    saved: false,
+  }),
   cover_animated_get: () => ({ animated: capaAnimada.animated }),
   cover_animated_set: (parametros) => {
     capaAnimada.animated = parametros.animated === true;

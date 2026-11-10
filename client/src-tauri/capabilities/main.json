@@ -24,6 +24,8 @@
     "allow-library-recents",
     "allow-library-stats",
     "allow-library-sync",
+    "allow-library-save",
+    "allow-library-remove",
     "allow-queue-status",
     "allow-queue-play",
     "allow-queue-play-list",

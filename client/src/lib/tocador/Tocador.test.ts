@@ -213,7 +213,7 @@ describe('Tocador', () => {
       artistaId: null,
       albumId: null,
       artistas: [],
-      capa: 'talune-cover://localhost/image%2F160%2Fab-cd',
+      capa: 'talune-cover://localhost/image%2F160%2Fab%2Fcd',
       qualidades: [],
     });
     tocador.assinarEventos();
@@ -253,7 +253,7 @@ describe('Tocador', () => {
     expect(tocador.faixaId).toBe('12');
     expect(tocador.foto?.idFaixa).toBe('12');
     expect(tocador.foto?.titulo).toBe('Título 12');
-    expect(tocador.foto?.capa).toBe('talune-cover://localhost/image%2F160%2Fab-cd');
+    expect(tocador.foto?.capa).toBe('talune-cover://localhost/image%2F160%2Fab%2Fcd');
     expect(tocador.duracaoMs).toBe(300_000);
     expect(tocador.posicaoMs).toBe(0);
     expect(tocador.exibicaoMs).toBe(0);
@@ -389,6 +389,35 @@ describe('Tocador', () => {
     timers.at(-1)?.acao();
     await Promise.resolve();
     expect(volumes).toEqual([0.2, 0.7]);
+  });
+
+  it('soltar o trilho envia o pendente na hora, sem esperar a janela', async () => {
+    const agora = { ms: 5_000 };
+    const { tocador, volumes, timers } = bancada(agora);
+    await tocador.atualizar();
+    await tocador.definirVolume(0.2);
+    agora.ms = 5_020;
+    await tocador.definirVolume(0.7);
+    expect(volumes).toEqual([0.2]);
+
+    tocador.confirmarVolume();
+    await Promise.resolve();
+
+    expect(volumes).toEqual([0.2, 0.7]);
+    expect(timers).toEqual([]);
+    expect(tocador.volume).toBe(0.7);
+  });
+
+  it('confirmar sem pendente não envia nada', async () => {
+    const { tocador, volumes } = bancada();
+    await tocador.atualizar();
+    await tocador.definirVolume(0.4);
+    expect(volumes).toEqual([0.4]);
+
+    tocador.confirmarVolume();
+    await Promise.resolve();
+
+    expect(volumes).toEqual([0.4]);
   });
 
   it('volume travado não envia', async () => {

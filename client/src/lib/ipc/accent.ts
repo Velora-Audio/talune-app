@@ -1,8 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { accentDoSistema } from '../configuracoes/preferenciaLocal.svelte';
 import { ACCENT_EVENT } from './types';
 
 export const VARIAVEL_ACCENT = '--tl-accent-sistema';
+
+let ultimoDoSistema: string | null = null;
 
 export interface RaizDeEstilo {
   setProperty(nome: string, valor: string): void;
@@ -18,9 +21,18 @@ export function aplicarAccent(raiz: RaizDeEstilo, valor: string | null): boolean
   return true;
 }
 
+function registrarAccent(raiz: RaizDeEstilo, valor: string | null): boolean {
+  ultimoDoSistema = valor;
+  return reaplicarAccent(raiz);
+}
+
+export function reaplicarAccent(raiz: RaizDeEstilo): boolean {
+  return aplicarAccent(raiz, accentDoSistema.ligado ? ultimoDoSistema : null);
+}
+
 export async function carregarAccent(raiz: RaizDeEstilo): Promise<boolean> {
   const valor = await invoke<string | null>('accent_sistema');
-  return aplicarAccent(raiz, valor);
+  return registrarAccent(raiz, valor);
 }
 
 export function onAccent(handler: (valor: string | null) => void): Promise<UnlistenFn> {
@@ -29,9 +41,9 @@ export function onAccent(handler: (valor: string | null) => void): Promise<Unlis
 
 export async function ligarAccentSistema(raiz: RaizDeEstilo): Promise<void> {
   try {
-    await onAccent((valor) => aplicarAccent(raiz, valor));
+    await onAccent((valor) => registrarAccent(raiz, valor));
     await carregarAccent(raiz);
   } catch {
-    aplicarAccent(raiz, null);
+    registrarAccent(raiz, null);
   }
 }

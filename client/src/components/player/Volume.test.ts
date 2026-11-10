@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import Volume, { animarPainel, cabeVolumeHorizontal, LARGURA_MINIMA_VOLUME_HORIZONTAL } from './Volume.svelte';
+import Volume, {
+  animarPainel,
+  cabeVolumeHorizontal,
+  LARGURA_MINIMA_VOLUME_HORIZONTAL,
+  saidaFechaPainel,
+} from './Volume.svelte';
 
 const fonte = readFileSync(new URL('./Volume.svelte', import.meta.url), 'utf8');
+const estilo = fonte.slice(fonte.indexOf('<style>'));
 
 function propriedades(parcial: Record<string, unknown> = {}) {
   return {
@@ -13,6 +19,7 @@ function propriedades(parcial: Record<string, unknown> = {}) {
     mudo: false,
     erro: null,
     aoDefinir: () => {},
+    aoSoltar: () => {},
     aoAlternarMudo: () => {},
     ...parcial,
   };
@@ -25,32 +32,39 @@ describe('Volume', () => {
     expect(body).toMatch(/aria-label="Volume"[^>]*aria-expanded="false"/);
     expect(body).toContain('aria-controls="volume-painel"');
     expect(body).toContain('data-focus-key="tocador-volume-abrir"');
-    expect(body).toMatch(/id="volume-painel"[^>]*hidden/);
+    expect(body).toMatch(/id="volume-painel"[^>]*data-aberto="false"/);
+    expect(body).not.toMatch(/id="volume-painel"[^>]*hidden/);
   });
 
-  it('painel tem o trilho com porcentagem e o botão de silenciar', () => {
+  it('painel tem só o trilho, sem leitura numérica visível nem botão de silenciar', () => {
     const { body } = render(Volume, { props: propriedades() });
+    const painel = body.slice(body.indexOf('id="volume-painel"'));
 
+    expect(painel).not.toContain('porcentagem');
+    expect(painel).not.toMatch(/>\s*50%\s*</);
+    expect(painel).not.toMatch(/>\s*—\s*</);
+    expect(fonte).not.toContain('porcentagem');
     expect(body).toContain('role="slider"');
     expect(body).toContain('aria-valuetext="Volume 50%"');
     expect(body).toContain('data-focus-key="tocador-volume"');
-    expect(body).toContain('aria-label="Silenciar"');
-    expect(body).toContain('aria-pressed="false"');
+    expect(body).not.toContain('tocador-mudo');
+    expect(body).not.toContain('aria-label="Silenciar"');
+    expect(body).not.toContain('aria-label="Restaurar som"');
+    expect(body).not.toContain('aria-pressed');
   });
 
-  it('mudo troca só o ícone e o rótulo, sem cor de destaque', () => {
+  it('mudo troca o glifo do ícone e zera o trilho, sem cor de destaque', () => {
     const { body } = render(Volume, { props: propriedades({ nivel: 0, mudo: true }) });
 
-    expect(body).toContain('aria-label="Restaurar som"');
-    expect(body).toContain('aria-pressed="true"');
+    expect(body).toContain('bx-volume-mute');
+    expect(body).toContain('aria-valuetext="Mudo"');
     expect(fonte).not.toContain('--tl-color-accent');
   });
 
-  it('volume desconhecido mostra o motivo e trava os controles do painel', () => {
+  it('volume desconhecido mostra o motivo e trava o trilho do painel', () => {
     const { body } = render(Volume, { props: propriedades({ conhecido: false }) });
 
     expect(body).toContain('Volume ainda não chegou do engine');
-    expect(body).toMatch(/aria-label="Silenciar"[^>]*disabled/);
     expect(body).toMatch(/role="slider"[^>]*aria-disabled="true"/);
     expect(body).not.toMatch(/aria-label="Volume"[^>]*disabled/);
   });
@@ -115,8 +129,6 @@ describe('Volume', () => {
     expect(quadros[1]?.[1]).toEqual({ duration: 150, easing: 'cubic-bezier(0.4, 0, 1, 1)' });
     expect(fonte).toContain('prefers-reduced-motion: reduce');
     expect(fonte).toContain("typeof elemento?.animate === 'function'");
-    expect(fonte).toContain('animarPainel(painel, true)');
-    expect(fonte).toContain('animarPainel(painel, false)');
     animarPainel(null, true);
     animarPainel({} as HTMLElement, true);
   });
@@ -128,33 +140,67 @@ describe('Volume', () => {
     expect(fonte).toContain('gatilho?.focus()');
   });
 
+  it('sair do popup com o ponteiro fecha; toque e botão apertado não', () => {
+    expect(saidaFechaPainel({ pointerType: 'mouse', buttons: 0 })).toBe(true);
+    expect(saidaFechaPainel({ pointerType: 'pen', buttons: 0 })).toBe(true);
+    expect(saidaFechaPainel({ pointerType: 'touch', buttons: 0 })).toBe(false);
+    expect(saidaFechaPainel({ pointerType: 'mouse', buttons: 1 })).toBe(false);
+    expect(fonte).toContain("addEventListener('pointerleave', aoSairDoPonteiro)");
+    expect(fonte).toContain("removeEventListener('pointerleave', aoSairDoPonteiro)");
+    expect(fonte).toMatch(/function aoSairDoPonteiro\(evento: PointerEvent\): void \{\s*if \(aberto && saidaFechaPainel\(evento\)\) fechar\(false\);/);
+  });
+
+  it('a folga entre o ícone e o painel faz parte do painel, sem fechar ao atravessar', () => {
+    expect(estilo).toMatch(/&::before \{[^}]*inset-block-start: 100%;[^}]*block-size: var\(--tl-space-sm\);/);
+  });
+
+  it('o painel anima só opacidade e transform, com tokens, e sem movimento quando reduzido', () => {
+    const bloco = estilo.slice(estilo.indexOf('@media (prefers-reduced-motion: no-preference)'));
+    const propriedades = [...bloco.matchAll(/^\s+(\S+) var\(--tl-motion-fast\)/gm)].map((achado) => achado[1]);
+
+    expect(estilo).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(new Set(propriedades)).toEqual(new Set(['opacity', 'transform', 'visibility']));
+    expect(bloco).toContain('var(--tl-motion-easing-standard)');
+    expect(bloco).toContain('var(--tl-motion-easing-exit)');
+    expect(bloco).not.toMatch(/transition:\s*all/);
+    expect(bloco).not.toMatch(/(inline-size|block-size|width|height|margin|padding|inset|display)\s+var\(--tl-motion/);
+    expect(estilo).toContain("&[data-aberto='true']");
+
+    expect(fonte).not.toContain('animarPainel(painel');
+  });
+
   it('não há duplo clique nem atraso no ícone', () => {
     expect(fonte).not.toContain('ondblclick');
     expect(fonte).not.toContain('INTERVALO_DUPLO_CLIQUE_MS');
     expect(fonte).not.toContain('setTimeout');
   });
 
-  it('clique no ícone abre o painel na hora; no modo horizontal alterna o mudo', () => {
+  it('clique no ícone abre o painel na hora; aberto ou no modo horizontal, alterna o mudo', () => {
     expect(fonte).toContain('if (horizontal)');
     expect(fonte).toContain('void alternarPainel()');
+    expect(fonte).toContain('if (aberto)');
+    expect(fonte).toContain('aoAlternarMudo()');
   });
 
-  it('o mudo do painel é um ícone sem palavra, com aria-label e pressed', () => {
+  it('popup não tem botão de mudo; mutar é no ícone do player', () => {
     const painel = fonte.slice(fonte.indexOf('id="volume-painel"'));
-    expect(painel).toContain('<Icone');
-    expect(painel).not.toContain('>\n      {mudo ?');
-    const { body } = render(Volume, { props: propriedades() });
-    expect(body).not.toMatch(/>\s*Silenciar\s*</);
-    expect(body).toContain('aria-label="Silenciar"');
-    const silenciado = render(Volume, { props: propriedades({ mudo: true }) }).body;
-    expect(silenciado).not.toMatch(/>\s*Restaurar som\s*</);
-    expect(silenciado).toContain('aria-label="Restaurar som"');
+    expect(painel).toContain('<Trilho');
+    expect(painel).not.toContain('<button');
+    expect(painel).not.toContain('<Icone');
+    expect(painel).not.toContain('tocador-mudo');
+    expect(fonte).not.toContain('data-focus-key="tocador-mudo"');
   });
 
   it('painel compacto continua fechando no modo horizontal', () => {
-    expect(fonte).toContain('hidden={!aberto || horizontal}');
+    expect(fonte).toContain('hidden={horizontal}');
+    expect(fonte).toContain('data-aberto={aberto}');
     expect(fonte).toContain('max-inline-size: calc(var(--tl-space-4xl) * 2)');
     expect(fonte).not.toContain('inline-size: calc(var(--tl-space-4xl) * 3)');
+  });
+
+  it('o gesto aplica durante o arraste e assenta o valor no soltar', () => {
+    expect(fonte).toContain('aoArrastar={aoDefinir}');
+    expect(fonte.match(/aoSoltar={aoSoltar}/g)).toHaveLength(2);
   });
 
   it('mudo mostra o ícone mudo e leva o trilho visual a zero', () => {
@@ -167,6 +213,24 @@ describe('Volume', () => {
     expect(baixo).toContain('bx-volume-low');
     const cheio = render(Volume, { props: propriedades({ nivel: 0.5 }) }).body;
     expect(cheio).toContain('bx-volume-full');
+  });
+
+  it('mudo com nível guardado expõe ao leitor de tela o mesmo valor que o trilho desenha', () => {
+    const { body } = render(Volume, { props: propriedades({ nivel: 0.4, mudo: true }) });
+
+    expect(body).toContain('aria-valuenow="0"');
+    expect(body).toContain('aria-valuetext="Mudo"');
+    expect(body).toContain('--trilho-fracao: 0');
+    expect(body).toContain('>0</span>');
+  });
+
+  it.each([0, 0.5, 1])('nível %s alimenta trilho, valor numérico e slider com o mesmo número', (nivel) => {
+    const { body } = render(Volume, { props: propriedades({ nivel }) });
+    const percentual = String(Math.round(nivel * 100));
+
+    expect(body).toContain(`aria-valuenow="${percentual}"`);
+    expect(body).toContain(`>${percentual}</span>`);
+    expect(body).toContain(`--trilho-fracao: ${nivel}`);
   });
 
   it('desenha os glifos de volume preenchidos (bxf), inclusive o travado', () => {

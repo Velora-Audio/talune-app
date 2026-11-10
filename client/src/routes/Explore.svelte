@@ -51,9 +51,6 @@
     return secao.items.some((item) => item.type === 'video');
   }
 
-  export function idDaSecao(id: string): string {
-    return `explorar-${id}`;
-  }
 
   export async function carregarExplorar(): Promise<void> {
     const pedido = ++pedidoAtual;
@@ -147,14 +144,6 @@
     }
   }
 
-  function irParaSecao(id: string): void {
-    const alvo = document.getElementById(idDaSecao(id));
-    if (!alvo) return;
-    const reduzido =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    alvo.scrollIntoView({ behavior: reduzido ? 'auto' : 'smooth', block: 'start' });
-  }
 
   let geracaoDeCapas = recargaDeCapas.geracao;
 
@@ -224,28 +213,12 @@
       aoAcao={recarregarExplorar}
     />
   {:else}
-    {#if secoes.length > 0}
-      <nav class="indice" aria-label="Seções do Explorar">
-        <p class="indice-rotulo">Nesta página</p>
-
-        <ul class="indice-lista">
-          {#each secoes as secao (secao.id)}
-            <li>
-              <button class="pilula" type="button" onclick={() => irParaSecao(secao.id)}>
-                {secao.title}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      </nav>
-    {/if}
-
     <div class="secoes">
       {#each secoes as secao (secao.id)}
-        <div id={idDaSecao(secao.id)} class="secao">
+        <div class="secao">
           <Trilho
             titulo={secao.title}
-            tituloVisivel={false}
+            subtitulo={secao.subtitle}
             itens={itensDe(secao)}
             aoAbrirItem={abrirItem}
             cartao={cartao}
@@ -293,52 +266,6 @@
     margin-inline: auto;
   }
 
-  .indice {
-    display: block grid;
-    gap: var(--tl-space-sm);
-    min-inline-size: 0;
-  }
-
-  .indice-rotulo {
-    color: var(--tl-color-text-muted);
-    font-size: var(--tl-type-label-size);
-    font-weight: var(--tl-type-label-weight);
-    letter-spacing: var(--tl-type-label-tracking);
-    line-height: var(--tl-type-label-line-height);
-    text-transform: var(--tl-type-label-transform);
-  }
-
-  .indice-lista {
-    display: block flex;
-    flex-wrap: wrap;
-    gap: var(--tl-space-xs);
-    min-inline-size: 0;
-  }
-
-  .pilula {
-    display: inline flex;
-    align-items: center;
-    min-block-size: var(--tl-size-control-height-desktop);
-    padding-inline: var(--tl-space-md);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-pill);
-    background-color: var(--tl-color-surface);
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:hover {
-      background-color: var(--tl-color-surface-overlay);
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-      color: var(--tl-color-text-primary);
-    }
-  }
 
   .secoes {
     display: block grid;
@@ -350,7 +277,6 @@
     display: block grid;
     gap: var(--tl-space-sm);
     min-inline-size: 0;
-    scroll-margin-block-start: var(--tl-space-xl);
   }
 
   .nota-video {
@@ -499,14 +425,12 @@
   }
 
   @media (pointer: coarse) {
-    .pilula,
     .convite-acao {
       min-block-size: var(--tl-size-control-height-mobile);
     }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .pilula,
     .convite-acao {
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),

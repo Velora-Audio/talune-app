@@ -346,6 +346,8 @@ pub fn run() {
             commands::library_recents,
             commands::library_stats,
             commands::library_sync,
+            commands::library_save,
+            commands::library_remove,
             commands::queue_status,
             commands::queue_play,
             commands::queue_play_list,

@@ -7,6 +7,7 @@
   import { tierConhecido } from '../../lib/tocador/qualidades';
   import { rotuloRepeticao } from '../../lib/tocador/repeticao';
   import BotaoIcone from './BotaoIcone.svelte';
+  import BotaoSalvarFaixa from './BotaoSalvarFaixa.svelte';
   import { estadoCaixa } from './estadoCaixa';
   import FaixaAtual from './FaixaAtual.svelte';
   import FolhaQualidade from './FolhaQualidade.svelte';
@@ -111,6 +112,7 @@
     </div>
   </div>
   <div class="direita">
+    <BotaoSalvarFaixa />
     <div class="volume-slot">
       <Volume
         nivel={tocador.volume}
@@ -120,6 +122,7 @@
         mudo={tocador.mudo}
         erro={tocador.erroVolume}
         aoDefinir={(nivel) => void tocador.definirVolume(nivel)}
+        aoSoltar={() => tocador.confirmarVolume()}
         aoAlternarMudo={() => void tocador.alternarMudo()}
       />
     </div>
@@ -183,7 +186,7 @@
   }
 
   .pill[data-tier='lossless'] {
-    --trilho-cor: var(--tl-color-quality-lossless);
+    --trilho-cor: var(--tl-accent-efetivo);
   }
 
   .pill[data-tier='hi_res'] {

@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { definirModoTocador, definirTransparencia } from './aparencia';
+import {
+  definirAccentDoSistema,
+  definirModoTocador,
+  definirSeloDeQualidade,
+  definirTransparencia,
+} from './aparencia';
+import { accentDoSistema, seloDeQualidade } from './preferenciaLocal.svelte';
+import { VARIAVEL_ACCENT } from '../ipc/accent';
 import { efeitos } from '../janela/efeitos.svelte';
 import { plataforma } from '../janela/plataforma.svelte';
 import { modoTocador } from '../ipc/modoTocador.svelte';
@@ -15,9 +22,43 @@ afterEach(() => {
   efeitos.definir(true);
   modoTocador.definir('compacta');
   plataforma.material = null;
+  accentDoSistema.definir(true);
+  seloDeQualidade.definir(true);
 });
 
 describe('aparência', () => {
+  it('desligar o accent do sistema remove a variável do documento', () => {
+    const propriedades = new Map<string, string>([[VARIAVEL_ACCENT, '#30D158']]);
+    vi.stubGlobal('document', {
+      documentElement: {
+        style: {
+          setProperty: (nome: string, valor: string) => propriedades.set(nome, valor),
+          removeProperty: (nome: string) => propriedades.delete(nome),
+        },
+      },
+    });
+
+    definirAccentDoSistema(false);
+
+    expect(accentDoSistema.ligado).toBe(false);
+    expect(propriedades.has(VARIAVEL_ACCENT)).toBe(false);
+  });
+
+  it('liga e desliga o accent sem documento', () => {
+    definirAccentDoSistema(false);
+    expect(accentDoSistema.ligado).toBe(false);
+
+    definirAccentDoSistema(true);
+    expect(accentDoSistema.ligado).toBe(true);
+  });
+
+  it('mostra e esconde o selo de qualidade', () => {
+    definirSeloDeQualidade(false);
+    expect(seloDeQualidade.ligado).toBe(false);
+
+    definirSeloDeQualidade(true);
+    expect(seloDeQualidade.ligado).toBe(true);
+  });
   it('desliga a transparência e remove o material do documento', () => {
     const dataset = documentoFalso();
     plataforma.material = 'mica';

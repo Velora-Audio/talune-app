@@ -272,20 +272,13 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="feed-title">
-  <header class="abertura">
-    <p class="sobretitulo">Seguindo</p>
-    <h1 id="feed-title" data-focus-key="route-feed" tabindex="-1">Feed</h1>
-    <p class="chamada">
-      Novidades de artistas, álbuns e mixes que você já segue. O que você ainda não conhece fica
-      no Explorar.
-    </p>
+  <h1 id="feed-title" class="tl-visualmente-oculto" data-focus-key="route-feed" tabindex="-1">Feed</h1>
 
-    {#if naoVistos > 0}
-      <p class="contagem" aria-live="polite">
-        {naoVistos === 1 ? '1 novidade não vista' : `${naoVistos} novidades não vistas`}
-      </p>
-    {/if}
-  </header>
+  {#if naoVistos > 0}
+    <p class="tl-visualmente-oculto" aria-live="polite">
+      {naoVistos === 1 ? '1 novidade não vista' : `${naoVistos} novidades não vistas`}
+    </p>
+  {/if}
 
   {#if !logada || exigeLogin}
     <article class="convite" aria-labelledby="feed-convite">
@@ -339,36 +332,6 @@
     min-inline-size: 0;
     max-inline-size: var(--tl-size-content-max);
     margin-inline: auto;
-  }
-
-  .abertura {
-    display: block grid;
-    gap: var(--tl-space-xs);
-    min-inline-size: 0;
-  }
-
-  .sobretitulo {
-    color: var(--tl-color-accent);
-    font-size: var(--tl-type-label-size);
-    font-weight: var(--tl-type-label-weight);
-    letter-spacing: var(--tl-type-label-tracking);
-    line-height: var(--tl-type-label-line-height);
-    text-transform: var(--tl-type-label-transform);
-  }
-
-  .chamada {
-    max-inline-size: 64ch;
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-size);
-    line-height: var(--tl-type-body-line-height);
-    text-wrap: pretty;
-  }
-
-  .contagem {
-    color: var(--tl-color-accent);
-    font-size: var(--tl-type-body-small-size);
-    font-weight: var(--tl-type-weight-semibold);
-    line-height: var(--tl-type-body-small-line-height);
   }
 
   .secoes {

@@ -35,13 +35,42 @@
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import { colecaoSync } from '../lib/colecaoSync.svelte';
+  import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { recentesAlbum, RecentesAlbum } from '../lib/recentesAlbum.svelte';
 
   let { colecao = recentesAlbum }: { colecao?: RecentesAlbum } = $props();
 
+  let preparando = $state(false);
+  const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
+
   onMount(() => {
-    if (colecao.entradas.length === 0 && !colecao.carregando) void colecao.carregarPrimeira();
+    void preparar();
   });
+
+  async function preparar(): Promise<void> {
+    if (preparando) return;
+    preparando = true;
+    try {
+      if (colecao.entradas.length === 0 && !colecao.carregando) {
+        await colecao.carregarPrimeira();
+      }
+      const estado = colecaoSync.estado;
+      if (estado === 'desconhecido' || estado === 'sincronizando') {
+        const resposta = await colecaoSync.garantir();
+        if (resposta !== null) await colecao.carregarPrimeira(true);
+      }
+    } finally {
+      preparando = false;
+    }
+  }
+
+  async function tentarSincronizar(): Promise<void> {
+    await colecaoSync.atualizar();
+    if (colecao.entradas.length === 0 && !colecao.carregando) {
+      await colecao.carregarPrimeira();
+    }
+  }
 
   function abrir(entrada: LibraryRecentAlbumEntry): void {
     location.hash = `#${rotaDoAlbumRecente(entrada)}`;
@@ -49,18 +78,33 @@
 </script>
 
 <section class="rota" aria-labelledby="recentes-title">
-  <header class="cabecalho">
-    <div class="titulos">
-      <h1 id="recentes-title" data-focus-key="route-library-recentes" tabindex="-1">
-        Adições recentes
-      </h1>
-      <p class="descricao">Álbuns salvos e álbuns com faixas curtidas, na ordem devolvida pelo core.</p>
+  <h1 id="recentes-title" class="tl-visualmente-oculto" data-focus-key="route-library-recentes" tabindex="-1">Adições recentes</h1>
+
+
+  {#if sincronizando && colecao.entradas.length === 0}
+    <div class="sincronizacao" role="status">
+      <p>Sincronizando sua coleção…</p>
+      <Botao aoClicar={() => colecaoSync.cancelar()}>Cancelar</Botao>
     </div>
+  {:else if colecaoSync.estado === 'falha' && colecao.entradas.length === 0 && colecaoSync.exigeLogin}
+    <article class="convite" aria-labelledby="recentes-convite">
+      <p class="convite-chamada">Só com sessão</p>
+      <div class="convite-corpo">
+        <h2 id="recentes-convite" class="convite-titulo">Entre para sincronizar sua coleção</h2>
+        <p class="convite-texto">
+          Adições recentes mostra os álbuns salvos e as faixas curtidas da sua conta TIDAL. Entre
+          para sincronizar e ver tudo aqui.
+        </p>
+        <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+      </div>
+    </article>
+  {/if}
 
-    <a class="ver-colecoes" href="#/library">Ver todas as coleções</a>
-  </header>
+  {#if colecaoSync.estado === 'falha' && colecao.entradas.length > 0}
+    <p class="erro" role="alert">{colecaoSync.erro ?? 'A sincronização não terminou.'}</p>
+  {/if}
 
-  {#if colecao.carregando && colecao.entradas.length === 0}
+  {#if (colecao.carregando || preparando) && colecao.entradas.length === 0}
     <Esqueleto variante="grade" rotulo="Carregando álbuns…" quantidade={8} />
   {:else if colecao.erro}
     <Falha
@@ -69,10 +113,18 @@
       aoTentarDeNovo={() => void colecao.carregarPrimeira()}
     />
   {:else if colecao.entradas.length === 0}
-    <Vazio
-      titulo="Nenhum álbum recente"
-      corpo="Álbuns salvos e faixas curtidas aparecem aqui quando o core os devolver."
-    />
+    {#if colecaoSync.estado === 'falha'}
+      <Falha
+        mensagem={colecaoSync.erro ?? 'A sincronização não terminou.'}
+        offline={colecaoSync.offline}
+        aoTentarDeNovo={() => void tentarSincronizar()}
+      />
+    {:else}
+      <Vazio
+        titulo="Nenhum álbum recente"
+        corpo="Você ainda não salvou álbuns nem curtiu faixas. O que você salvar aparece aqui."
+      />
+    {/if}
   {:else}
     <div class="grade" aria-label="Álbuns adicionados recentemente">
       {#each colecao.entradas as entrada (entrada.album.id)}
@@ -81,6 +133,7 @@
             titulo={entrada.album.title}
             subtitulo={entrada.album.subtitle}
             imagemId={entrada.album.imageId}
+            images={MOLDE_DE_CAPA_LOCAL}
             tipo="album"
             tier={entrada.album.qualityTier}
             artistaId={entrada.album.artistId}
@@ -116,36 +169,92 @@
     margin-inline: auto;
   }
 
-  .cabecalho {
+
+  .sincronizacao {
     display: block flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--tl-space-md);
+    gap: var(--tl-space-sm);
     min-inline-size: 0;
+    padding-block: var(--tl-space-md);
+    padding-inline: var(--tl-space-lg);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface);
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
   }
 
-  .titulos {
+  .erro {
+    color: var(--tl-color-danger);
+    font-size: var(--tl-type-caption-size);
+  }
+
+  .convite {
     display: block grid;
-    gap: var(--tl-space-xs);
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
     min-inline-size: 0;
   }
 
-  .descricao {
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-body-small-size);
     line-height: var(--tl-type-body-small-line-height);
     text-wrap: pretty;
   }
 
-  .ver-colecoes {
-    color: var(--tl-color-accent);
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
     font-size: var(--tl-type-body-small-size);
-    font-weight: var(--tl-type-weight-medium);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
 
-    &:hover,
-    &:focus-visible {
-      color: var(--tl-color-accent-bright);
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
+  }
+
+  @media (pointer: coarse) {
+    .convite-acao {
+      min-block-size: var(--tl-size-control-height-mobile);
     }
   }
 

@@ -7,6 +7,7 @@
     queuePlay,
     queueTrack,
   } from '../lib/ipc/commands';
+  import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { itemDoUltimoOuvido } from '../lib/ipc/recentes';
   import { derivarRegiao, idiomaDoNavegador } from '../lib/ipc/regiao';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
@@ -367,7 +368,7 @@
             subtitulo={ultimoOuvido.subtitulo}
             tipo={ultimoOuvido.tipo}
             imagemId={ultimoOuvido.imagemId}
-            images={imagens}
+            images={imagens ?? MOLDE_DE_CAPA_LOCAL}
             aoContinuar={() => void tocarCartao(ultimoOuvido!)}
             aoVerDetalhe={() => abrirItem(ultimoOuvido!.id, ultimoOuvido!.tipo, ultimoOuvido!.albumId ?? null)}
           />

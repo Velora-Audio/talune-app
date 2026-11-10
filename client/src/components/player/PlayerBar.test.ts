@@ -105,17 +105,16 @@ describe('PlayerBar', () => {
 
   it('ordena a zona como o TIDAL: faixa, coração e reticências', () => {
     const zona = fonte.slice(fonte.indexOf('<div class="zona">'), fonte.indexOf('<div class="centro">'));
-    const ordem = ['<FaixaAtual', 'nome="favorito"', 'nome="reticencias"'];
+    const ordem = ['<FaixaAtual', '<BotaoSalvarFaixa', 'nome="reticencias"'];
     const posicoes = ordem.map((trecho) => zona.indexOf(trecho));
 
     expect(posicoes.every((posicao) => posicao !== -1)).toBe(true);
     expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
   });
 
-  it('coração volta desabilitado, sem inventar estado', () => {
-    expect(fonte).toContain('nome="favorito"');
-    expect(fonte).toContain('foco="tocador-favorito"');
-    expect(fonte).toContain('Favoritar chega com o contrato novo');
+  it('o coração salva a faixa atual pelo botão compartilhado, sem placeholder desabilitado', () => {
+    expect(fonte).toContain('<BotaoSalvarFaixa />');
+    expect(fonte).not.toContain('Favoritar chega com o contrato novo');
   });
 
   it('reticências abrem o lugar do menu de ações, ainda desabilitado', () => {

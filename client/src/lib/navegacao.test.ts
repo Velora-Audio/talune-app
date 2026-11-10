@@ -66,6 +66,14 @@ describe('secoesVisiveis', () => {
     expect(explorar?.rota).toBe('/explore');
   });
 
+  it('leva Feed para a rota propria, com e sem sessao', () => {
+    for (const logada of [false, true]) {
+      const feed = secoesVisiveis(logada).principal.find((item) => item.rotulo === 'Feed');
+
+      expect(feed?.rota).toBe('/feed');
+    }
+  });
+
   it('oferece entrar so quando deslogada', () => {
     const rotas = (logada: boolean) => secoesVisiveis(logada).rodape.map((d) => d.rota);
 

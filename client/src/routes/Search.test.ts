@@ -139,6 +139,21 @@ function limpar(): void {
 beforeEach(limpar);
 afterEach(limpar);
 
+describe('título da página', () => {
+  it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {
+    semearCompleto();
+
+    const body = corpo();
+
+    expect(body).toContain(
+      '<h1 id="search-title" class="tl-visualmente-oculto" data-focus-key="route-search" tabindex="-1">Busca</h1>',
+    );
+    expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).not.toContain('Resultados para');
+    expect(body).not.toContain('class="chamada');
+  });
+});
+
 describe('busca vazia, carregando e erro', () => {
   it('convida a buscar quando não há termo', () => {
     const body = corpo();

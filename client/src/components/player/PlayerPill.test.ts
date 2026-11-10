@@ -51,8 +51,14 @@ describe('PlayerPill', () => {
     expect(direita).toContain('aoAcionar={() => filaPainel.alternar()}');
   });
 
-  it('campo ausente esconde: sem favoritar, reticências, letra nem dispositivo placeholders', () => {
-    expect(marcacao).not.toContain('tocador-favorito');
+  it('o coração abre o lado direito e salva a faixa atual', () => {
+    const direita = marcacao.slice(marcacao.indexOf('class="direita"'));
+
+    expect(direita.indexOf('<BotaoSalvarFaixa')).toBeGreaterThan(-1);
+    expect(direita.indexOf('<BotaoSalvarFaixa')).toBeLessThan(direita.indexOf('<Volume'));
+  });
+
+  it('campo ausente esconde: sem reticências, letra nem dispositivo placeholders', () => {
     expect(marcacao).not.toContain('tocador-acoes');
     expect(marcacao).not.toContain('tocador-letra');
     expect(marcacao).not.toContain('tocador-dispositivo');

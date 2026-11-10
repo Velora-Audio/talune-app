@@ -1,12 +1,23 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import { push, router } from 'svelte-spa-router';
+  import {
+    alternarEscopo,
+    estadoEscopoBusca,
+    proximoEscopo,
+    rotuloDoEscopo,
+  } from '../../lib/busca/escopoBusca.svelte';
 
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
 
   let focado = $state(false);
   let rascunho = $state('');
   const texto = $derived(focado ? rascunho : termo);
+  const escopoAtual = $derived(estadoEscopoBusca.atual);
+  const rotuloEscopo = $derived(rotuloDoEscopo(escopoAtual));
+  const dicaEscopo = $derived(
+    `Escopo da busca: ${rotuloEscopo}. Mudar para ${rotuloDoEscopo(proximoEscopo(escopoAtual))}`,
+  );
 
   function destinoBusca(texto: string): string {
     const limpo = texto.trim();
@@ -55,7 +66,13 @@
 {/snippet}
 
 {#snippet escopo()}
-  <span class="escopo">Tudo</span>
+  <button
+    type="button"
+    class="escopo"
+    aria-label={dicaEscopo}
+    title={dicaEscopo}
+    onclick={alternarEscopo}
+  >{rotuloEscopo}</button>
 {/snippet}
 
 <form class="campo" role="search" onsubmit={irParaBusca}>
@@ -136,8 +153,22 @@
 
   .escopo {
     padding-inline: var(--tl-space-sm) var(--tl-space-xs);
+    border-block: 0;
+    border-inline-end: 0;
     border-inline-start: var(--tl-size-hairline) solid var(--tl-color-border);
+    background: transparent;
+    font: inherit;
     letter-spacing: var(--tl-type-label-tracking);
     text-transform: uppercase;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
   }
 </style>

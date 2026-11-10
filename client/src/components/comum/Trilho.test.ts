@@ -180,6 +180,14 @@ describe('Trilho', () => {
     expect(link).toContain('text-decoration: underline');
   });
 
+  it('repassa o molde de capa aos cartões: sem molde não há imagem, com molde há', () => {
+    expect(corpo()).not.toContain('<img');
+
+    const comMolde = corpo({ images: { url: '', sizes: [160, 320] } });
+    expect(comMolde).toContain('<img');
+    expect(comMolde).toContain('image%2F320%2Fcapa%2Fb');
+  });
+
   it('monta o destino da faixa dentro do álbum', () => {
     expect(destinoFaixaNoAlbum('alb-1', 'trk-9')).toBe('#/detail/alb-1?tipo=album&faixa=trk-9');
   });

@@ -32,14 +32,18 @@ com data, selo de visto e total de não vistos.
 
 ### UI
 
-- `/feed` deixa de ser placeholder. Cabeçalho com a fronteira do Explorar,
-  contagem de não vistos com `aria-live` e link para `/explore`.
+- `/feed` deixa de ser placeholder. Sem título nem subtítulo visíveis: o `h1`
+  "Feed" fica só para leitor de tela, com `data-focus-key="route-feed"`, como nas
+  demais páginas do shell. A contagem de não vistos é anunciada em `aria-live`
+  só para leitor de tela, e o link para `/explore` fica no rodapé.
 - Grupos por mês na ordem fixa `Este mês`, `Mês passado`, `Anteriores`, cada um
   com um `Trilho` de cartões `Cartao` de álbum ou playlist. O agrupamento é de
   tela e parte da data `YYYY-MM-DD` do core; data inválida cai em "Anteriores"
   sem quebrar a página. Grupo vazio não aparece.
-- Cada entrada não vista tem o selo "Novo" sobre a capa; o total do cabeçalho
-  vem de `unseenTotal`, não da contagem da página.
+- Cada entrada não vista tem o selo "Novo" sobre a capa; o total anunciado
+  vem de `unseenTotal`, não da contagem da página. Os títulos dos grupos
+  (`Este mês`, `Mês passado`, `Anteriores`) são headings de seção e continuam
+  visíveis.
 - Abrir usa o detalhe existente: álbum/single/EP vão para
   `#/detail/<id>?tipo=album`; mix vai para `?tipo=playlist`. Tocar busca as
   faixas por `catalogAlbum`/`catalogPlaylist` e usa a fila existente com origem
@@ -66,8 +70,9 @@ com data, selo de visto e total de não vistos.
 - `respostas.test.ts`: feed no formato do contrato, datas válidas, selo e total.
 - `Feed.test.ts`: corte de data, grupos tolerantes com virada de ano, ordem do
   core, grupo vazio omitido, rotas de álbum/mix/faixa, `unauthorized` como
-  convite, total de não vistos, fonte com `collectionFeed`/estados e sem HTML
-  cru.
+  convite, total de não vistos, `h1` só para leitor de tela sem sobretítulo
+  nem chamada, contagem só para leitor de tela, fonte com
+  `collectionFeed`/estados e sem HTML cru.
 
 ## 4. Fora de escopo
 

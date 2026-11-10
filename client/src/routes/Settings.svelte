@@ -11,7 +11,11 @@
     { id: 'conta', titulo: 'Conta', itens: ['conta'] },
     { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida'] },
     { id: 'capas', titulo: 'Capas', itens: ['capas.animadas'] },
-    { id: 'aparencia', titulo: 'Aparência', itens: ['aparencia.transparencia', 'aparencia.tocador'] },
+    {
+      id: 'aparencia',
+      titulo: 'Aparência',
+      itens: ['aparencia.transparencia', 'aparencia.accent', 'aparencia.selo', 'aparencia.tocador'],
+    },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
   ];
 
@@ -50,6 +54,20 @@
       descricao: 'Aplica o material da plataforma (Mica no Windows, Liquid Glass no Apple). Desligado deixa o fundo sólido.',
       secao: 'Aparência',
       palavras: ['transparência', 'mica', 'vidro', 'liquid glass', 'material', 'fundo', 'janela', 'player'],
+    },
+    {
+      id: 'aparencia.accent',
+      titulo: 'Accent do sistema',
+      descricao: 'Usa a cor de destaque do sistema nos controles selecionados. Desligado mantém sempre o teal do Talune.',
+      secao: 'Aparência',
+      palavras: ['accent', 'cor', 'destaque', 'sistema', 'teal', 'realce', 'tema'],
+    },
+    {
+      id: 'aparencia.selo',
+      titulo: 'Selo de qualidade',
+      descricao: 'Mostra o selo de qualidade do áudio no tocador. Desligado esconde o selo.',
+      secao: 'Aparência',
+      palavras: ['selo', 'qualidade', 'tier', 'lossless', 'hi-res', 'resolução', 'tocador', 'player'],
     },
     {
       id: 'aparencia.tocador',
@@ -94,7 +112,13 @@
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
   import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
-  import { definirModoTocador, definirTransparencia } from '../lib/configuracoes/aparencia';
+  import {
+    definirAccentDoSistema,
+    definirModoTocador,
+    definirSeloDeQualidade,
+    definirTransparencia,
+  } from '../lib/configuracoes/aparencia';
+  import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
   import { idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
   import { saidaAudio } from '../lib/configuracoes/saida.svelte';
   import { textoFallbackSaida } from '../lib/configuracoes/saida';
@@ -202,6 +226,14 @@
     definirTransparencia(ligada);
   }
 
+  function alternarAccentDoSistema(ligado: boolean): void {
+    definirAccentDoSistema(ligado);
+  }
+
+  function alternarSeloDeQualidade(visivel: boolean): void {
+    definirSeloDeQualidade(visivel);
+  }
+
   function escolherModoTocador(valor: string): void {
     definirModoTocador(valor);
   }
@@ -216,7 +248,7 @@
 </script>
 
 <section class="pagina" aria-labelledby="settings-title">
-  <h1 class="titulo-pagina" id="settings-title" data-focus-key="route-settings" tabindex="-1">Configurações</h1>
+  <h1 id="settings-title" class="tl-visualmente-oculto" data-focus-key="route-settings" tabindex="-1">Configurações</h1>
 
   <div class="barra-busca">
     <SettingsSearch bind:valor={termo} />
@@ -375,6 +407,34 @@
               </SettingRow>
             {/if}
 
+            {#if visivel('aparencia.accent')}
+              <SettingRow
+                id="aparencia.accent"
+                titulo="Accent do sistema"
+                descricao="Usa a cor de destaque do sistema nos controles selecionados. Desligado mantém sempre o teal do Talune."
+              >
+                <SettingToggle
+                  rotulo="Accent do sistema"
+                  marcado={accentDoSistema.ligado}
+                  aoAlternar={alternarAccentDoSistema}
+                />
+              </SettingRow>
+            {/if}
+
+            {#if visivel('aparencia.selo')}
+              <SettingRow
+                id="aparencia.selo"
+                titulo="Selo de qualidade"
+                descricao="Mostra o selo de qualidade do áudio no tocador. Desligado esconde o selo."
+              >
+                <SettingToggle
+                  rotulo="Selo de qualidade"
+                  marcado={seloDeQualidade.ligado}
+                  aoAlternar={alternarSeloDeQualidade}
+                />
+              </SettingRow>
+            {/if}
+
             {#if visivel('aparencia.tocador')}
               <SettingRow
                 id="aparencia.tocador"
@@ -420,14 +480,6 @@
     max-inline-size: var(--tl-size-content-max);
   }
 
-  .titulo-pagina {
-    color: var(--tl-color-text-primary);
-    font-size: var(--tl-type-size-title);
-    font-weight: var(--tl-type-weight-bold);
-    line-height: var(--tl-type-title-line-height);
-    letter-spacing: var(--tl-type-title-tracking);
-    text-wrap: balance;
-  }
 
   .barra-busca {
     position: sticky;

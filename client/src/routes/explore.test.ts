@@ -22,7 +22,6 @@ import { routes } from '../lib/router/routes';
 import Explore, {
   LIMITE_EXPLORAR,
   estadoExplorar,
-  idDaSecao,
   itemDoTrilho,
   secoesDeDescoberta,
   temVideo,
@@ -195,8 +194,8 @@ describe('seções do core', () => {
   });
 });
 
-describe('índice de pílulas', () => {
-  it('usa o título de cada seção do core como atalho na página', () => {
+describe('sem índice de pílulas', () => {
+  it('não ancora seções: ficam os trilhos, sem fileira de atalhos', () => {
     estadoExplorar.pagina = pagina({
       sections: [
         secao(),
@@ -206,14 +205,15 @@ describe('índice de pílulas', () => {
 
     const body = corpo();
 
-    expect(body).toContain('Nesta página');
-    expect(body).toContain('aria-label="Seções do Explorar"');
-    expect(body.match(/class="pilula/g)).toHaveLength(2);
-    expect(body).toContain(`id="${idDaSecao('explore.new')}"`);
-    expect(body).toContain(`id="${idDaSecao('explore.videos')}"`);
+    expect(body).not.toContain('Nesta página');
+    expect(body).not.toContain('aria-label="Seções do Explorar"');
+    expect(body).not.toMatch(/class="pilula/);
+    expect(body).not.toContain('<nav');
+    expect(body).toContain('Novidades');
+    expect(body).toContain('Vídeos');
   });
 
-  it('não repete o título da seção em heading e subtítulo', () => {
+  it('mostra h2 e subtítulo de cada seção, com os textos que o core mandou', () => {
     estadoExplorar.pagina = pagina({
       sections: [
         secao({ subtitle: 'Lançamentos da semana' }),
@@ -223,16 +223,38 @@ describe('índice de pílulas', () => {
 
     const body = corpo();
 
-    expect(body).not.toMatch(/<h2/);
-    expect(body).not.toContain('Lançamentos da semana');
+    expect(body.match(/<h2 class="titulo/g)).toHaveLength(2);
+    expect(body).toMatch(/<h2 class="titulo[^"]*">Novidades<\/h2>/);
+    expect(body).toMatch(/<h2 class="titulo[^"]*">Vídeos<\/h2>/);
+    expect(body).toMatch(/<p class="subtitulo[^"]*">Lançamentos da semana<\/p>/);
+    expect(body.match(/<p class="subtitulo/g)).toHaveLength(1);
     expect(body.match(/class="trilho /g)).toHaveLength(2);
   });
 
-  it('rola até a seção sem animação quando o sistema pede menos movimento', () => {
-    expect(fonte).toContain('scrollIntoView');
-    expect(fonte).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
-    expect(fonte).toContain("behavior: reduzido ? 'auto' : 'smooth'");
+  it('não usa id de âncora nas seções e mantém um único h1', () => {
+    estadoExplorar.pagina = pagina({
+      sections: [
+        secao(),
+        secao({ id: 'explore.videos', kind: 'videos', title: 'Vídeos', items: [video()] }),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).not.toContain('id="explorar-');
+    expect(body.match(/<nav/g)).toBeNull();
+    expect(body.match(/<h1/g)).toHaveLength(1);
   });
+
+  it('desenha as setas de cada trilho com o nome da seção', () => {
+    estadoExplorar.pagina = pagina();
+
+    const body = corpo();
+
+    expect(body).toContain('Anterior: Novidades');
+    expect(body).toContain('Próximo: Novidades');
+  });
+
 });
 
 describe('vídeos', () => {
@@ -375,8 +397,10 @@ describe('tripwires da tela', () => {
     expect(corpo()).toContain('data-focus-key="route-explore"');
   });
 
-  it('desenha as seções sem cabeçalho próprio', () => {
-    expect(fonte).toContain('tituloVisivel={false}');
+  it('desenha o heading e o subtítulo de cada seção pelo trilho', () => {
+    expect(fonte).not.toContain('tituloVisivel');
+    expect(fonte).toContain('titulo={secao.title}');
+    expect(fonte).toContain('subtitulo={secao.subtitle}');
   });
 });
 

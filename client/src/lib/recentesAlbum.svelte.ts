@@ -26,14 +26,16 @@ export class RecentesAlbum {
 
   constructor(private readonly deps: DependenciasRecentesAlbum) {}
 
-  async carregarPrimeira(): Promise<void> {
+  async carregarPrimeira(manter = false): Promise<void> {
     const pedido = ++this.#pedido;
     this.carregando = true;
     this.carregandoMais = false;
     this.erro = null;
     this.offline = false;
-    this.entradas = [];
-    this.total = 0;
+    if (!manter) {
+      this.entradas = [];
+      this.total = 0;
+    }
     try {
       const pagina = await this.deps.listar({ limit: LIMITE_GRADE, offset: 0 });
       if (pedido !== this.#pedido) return;
@@ -41,6 +43,7 @@ export class RecentesAlbum {
       this.total = pagina.total;
     } catch (falha) {
       if (pedido !== this.#pedido) return;
+      if (manter && this.entradas.length > 0) return;
       this.erro = mensagemDoErro(falha, 'A biblioteca não respondeu à consulta.');
       this.offline = engineIndisponivel(falha, this.erro);
     } finally {

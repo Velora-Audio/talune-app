@@ -112,9 +112,47 @@ describe('urlDaCapa', () => {
   });
 });
 
+describe('urlDaCapa de mix com o molde local', () => {
+  it('monta a URL do ticket sem depender do molde do catálogo', () => {
+    expect(urlDaCapa(MOLDE_DE_CAPA_LOCAL, 't:00112233445566778899aabbccddeeff', 640)).toBe(
+      local('image/640/t:00112233445566778899aabbccddeeff'),
+    );
+  });
+
+  it('monta a URL do id público de mix sem depender do molde do catálogo', () => {
+    expect(urlDaCapa(MOLDE_DE_CAPA_LOCAL, 'ab12/cd34/ef56', 640)).toBe(
+      local('image/640/ab12/cd34/ef56'),
+    );
+  });
+});
+
+describe('urlDaCapa com id cru da biblioteca', () => {
+  it('troca o traço do TIDAL pela barra do esquema local', () => {
+    expect(urlDaCapa(template(), 'aa-bb-cc', 160)).toBe(local('image/160/aa/bb/cc'));
+  });
+
+  it('normaliza com o molde local da barra', () => {
+    expect(urlDaCapa(MOLDE_DE_CAPA_LOCAL, 'pl-1', 160)).toBe(local('image/160/pl/1'));
+  });
+
+  it('mantém o ticket de mix sem trocar nada', () => {
+    const ticket = 't:00112233445566778899aabbccddeeff';
+
+    expect(urlDaCapa(template(), ticket, 160)).toBe(local(`image/160/${ticket}`));
+  });
+
+  it('recusa o id com traço que carrega outra URL', () => {
+    expect(urlDaCapa(template(), 'https://atacante.example/a-b', 160)).toBeNull();
+  });
+});
+
 describe('urlDoVideoDaCapa', () => {
   it('monta a URL local do vídeo só com o id', () => {
     expect(urlDoVideoDaCapa('aa/bb/cc')).toBe(local('video/aa/bb/cc'));
+  });
+
+  it('troca o traço do TIDAL pela barra do esquema local', () => {
+    expect(urlDoVideoDaCapa('11-22-33-44-55')).toBe(local('video/11/22/33/44/55'));
   });
 
   it('pede ao Tauri a origem do esquema quando ele existe', () => {
