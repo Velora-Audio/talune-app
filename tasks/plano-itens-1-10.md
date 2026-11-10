@@ -50,6 +50,59 @@ registrada na spec `2026-11-10-explorar-hub-de-descoberta.md`).
   (auto-sync, vídeos salvos, fila offline, cache-first, pede-wire-1.23)
   + marcas em library.md. Achados: auto-sync bloqueado (banco único
   por máquina, sem user id no root); save de mix contradiz sync.
+- [x] Headings: Explorar volta com h2/sub (era bug ter tirado tudo);
+  Feed e demais páginas sem título/sub visíveis (h1 invisível).
+  (agente caiu no fim; finalizei: CHANGELOG fundido + 1263 testes)
+- [x] Volume: aplica durante o gesto (throttle 75 ms); popup só com o
+  trilho; clique no ícone com popup aberto = mudo. (Meta/Muse;
+  Luciana falhou 2x com "Claude turn failed")
+- [x] Coleção funciona (Meta/Muse, lendo specs): Feed tinha rota — era
+  dado do engine real (msg amigável p/ unsupported_method); loading
+  eterno era retry em loop no $effect; vazio era falta de sync →
+  primeiro sync automático ao abrir a Coleção + botão "Atualizar".
+  (1293 testes)
+- [x] Hero capa do mix (molde local p/ item do histórico) + popup de
+  volume (fecha ao sair, sem %, CSS opacity/transform). (1302 testes)
+- [x] Coleção visual+ação (Luciana): fotos de artista e capas (molde
+  local, estática), tabela de Músicas como playlists, ♥ salva de
+  verdade (`library_save/remove` no shell) + ♥ na pill, sorts por tipo
+  como a ref, sem "Ver todas as coleções", "Tocados recentes" na
+  sidebar, Atualizar secundário, banco-primeiro sem esvaziar. (1367)
+  Gaps: coluna Álbum e data por faixa (SQLite tem, contrato não
+  devolve); ♥ inicial sem `saved`.
+- [x] Filtro da busca (Meta/Muse): selo Tudo era `<span>` morto — virou
+  botão que alterna escopo e refaz a busca; limit 20/sort/filters seguem
+  pendência de contrato. Volume instantâneo: `aoSoltar` descarrega o
+  pendente (`confirmarVolume`); throttle 75 ms mantido (IPC round-trip).
+  (1414 testes)
+- [x] Biblioteca sem capa (Meta/Muse, core+cliente): core normaliza
+  traço→barra no mapeamento (`cover_image_id`, vale p/ query,
+  recentAlbums e busca library); cliente dá capa ao Histórico da fila.
+  Gaps: sync descarta capa-URL; validar em runtime. (1405 testes)
+- [x] Capas da sidebar (Meta/Muse): `imageId` da biblioteca vem com
+  traço cru e o esquema só aceita barra — `urlDaCapa` normaliza
+  (espelha o contrato); recents abaixo da Coleção/acima das Playlists;
+  glifo sob a capa na falha. (1404 testes)
+- [x] Recentes hidratam no play: toque no `started` (ordena sem contar;
+  `play_count`/history/scrobble seguem 30s) + evento; sidebar assina e
+  refaz sozinha. Tradeoff: pular faixas deixa origem no topo com conta
+  baixa (documentado). (cliente 1421 + core verde)
+- [x] Trilho do volume: polegar dentro da via (mesma caixa do fill);
+  0/50/100 conferem nos dois eixos. (Meta/Muse, 1397 testes)
+- [x] Fila aside de volta (coluna + overflow clip + scrollTop escopado,
+  sem scrollIntoView) + popup do player acima da fila (tokens de
+  camada). (1383 testes)
+- [x] Fila sem glitch (overlay fixo, sem mover coluna) + Explorar sem
+  "nesta página" + Home só pessoal (`for_you` sem `pages/home`, no
+  core). (cliente 1302 + core 741, tudo verde)
+- [x] Sync 404 (`users//favorites`): id vinha "" do root; agora core
+  resolve `uid` do token (`with_session_api`), vazio = `unauthorized`
+  sem rede + validação do trecho da URL. (core 449 testes ok)
+- [ ] Pendências do lote: commits deste lote; Feed em runtime (página
+  existe, gates verdes — confirmar o que "não funciona" contra o
+  engine real); Antigravity (indisponível na tentativa); auto-sync +
+  botão rebaixado (só recomendado); accent nos 4 tiers?; rótulo
+  "Mixes e rádios".
 - [x] Coleção em carrosséis: 5 trilhos sem título visível
   (aria-label + "Ver tudo em …"), ver-mais → `/library/:grupo/tudo`,
   ordem de adicionado, Mixes linkado. (Meta/Muse)

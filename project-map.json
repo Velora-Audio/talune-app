@@ -1688,6 +1688,14 @@
                   "impl": "V1Client"
                 },
                 {
+                  "name": "V1Client::session_user_id",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 274,
+                  "signature": "pub fn session_user_id(&self) -> Option<String>",
+                  "impl": "V1Client"
+                },
+                {
                   "name": "V1Client::with_openapi_base_url",
                   "kind": "method",
                   "visibility": "public",
