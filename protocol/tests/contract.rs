@@ -269,6 +269,8 @@ fn hello_capabilities_are_stable() {
             "cache_covers",
             "library.write",
             "collection.extras",
+            "collection.mixes",
+            "collection.feed",
             "scrobble"
         ])
     );
@@ -764,15 +766,15 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_19() {
+fn protocol_version_is_1_22() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 19);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 22);
 }
 
 #[test]
 fn method_and_event_lists_are_stable() {
-    assert_eq!(methods::ALL.len(), 58);
-    assert_eq!(events::ALL.len(), 13);
+    assert_eq!(methods::ALL.len(), 62);
+    assert_eq!(events::ALL.len(), 14);
 }
 
 #[test]

@@ -23,4 +23,6 @@ Svelte 5 + Tauri 2 nos cinco alvos).
 - [Spec de origem da fila, tier de qualidade e volume forçado (v1.11)](specs/2026-11-02-playback-source-quality.md): `source`, `quality_tier`, `quality_label` e `volume.set { force }`.
 - [Spec de troca de qualidade ao vivo (v1.12)](specs/2026-11-02-quality-set.md): `quality.set`.
 - [Spec de profile do usuário no login (v1.14)](specs/2026-11-06-auth-user-profile.md): `AuthState.profile?` com `UserProfile` tudo opcional, sem mudar o fluxo de auth.
+- [Spec de mixes e rádios (v1.21)](specs/2026-11-09-v1-21.md): `collection.mixes`, `limit`/`cursor` opcionais e capability `collection.mixes`, sem rádio inventado.
+- [Spec do Feed de novidades (v1.22)](specs/2026-11-10-v1-22.md): `collection.feed`, `limit` opcional, selo de visto e total de não vistos, só para quem o usuário segue.
 - [Skills](skills.md).

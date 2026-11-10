@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 19;
+pub const PROTOCOL_MINOR: u16 = 22;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +289,8 @@ pub mod capabilities {
     pub const CACHE_COVERS: &str = "cache_covers";
     pub const LIBRARY_WRITE: &str = "library.write";
     pub const COLLECTION_EXTRAS: &str = "collection.extras";
+    pub const COLLECTION_MIXES: &str = "collection.mixes";
+    pub const COLLECTION_FEED: &str = "collection.feed";
     pub const SCROBBLE: &str = "scrobble";
 
     pub const ALL: &[&str] = &[
@@ -309,6 +311,8 @@ pub mod capabilities {
         CACHE_COVERS,
         LIBRARY_WRITE,
         COLLECTION_EXTRAS,
+        COLLECTION_MIXES,
+        COLLECTION_FEED,
         SCROBBLE,
     ];
 }
@@ -348,6 +352,8 @@ pub mod methods {
     pub const LIBRARY_REMOVE: &str = "library.remove";
     pub const LIBRARY_RECENTS: &str = "library.recents";
     pub const LIBRARY_RECENTS_REMOVE: &str = "library.recentsRemove";
+    pub const LIBRARY_HISTORY: &str = "library.history";
+    pub const LIBRARY_RECENT_ALBUMS: &str = "library.recentAlbums";
     pub const AUTH_STATUS: &str = "auth.status";
     pub const AUTH_LOGIN: &str = "auth.login";
     pub const AUTH_COMPLETE: &str = "auth.complete";
@@ -364,6 +370,8 @@ pub mod methods {
     pub const COLLECTION_SAVE_LATER_ADD: &str = "collection.saveLaterAdd";
     pub const COLLECTION_SAVE_LATER_REMOVE: &str = "collection.saveLaterRemove";
     pub const COLLECTION_PURCHASES: &str = "collection.purchases";
+    pub const COLLECTION_MIXES: &str = "collection.mixes";
+    pub const COLLECTION_FEED: &str = "collection.feed";
     pub const CATALOG_EXPLORE: &str = "catalog.explore";
     pub const CATALOG_VIDEO: &str = "catalog.video";
     pub const SCROBBLE_STATUS: &str = "scrobble.status";
@@ -408,6 +416,8 @@ pub mod methods {
         LIBRARY_REMOVE,
         LIBRARY_RECENTS,
         LIBRARY_RECENTS_REMOVE,
+        LIBRARY_HISTORY,
+        LIBRARY_RECENT_ALBUMS,
         AUTH_STATUS,
         AUTH_LOGIN,
         AUTH_COMPLETE,
@@ -424,6 +434,8 @@ pub mod methods {
         COLLECTION_SAVE_LATER_ADD,
         COLLECTION_SAVE_LATER_REMOVE,
         COLLECTION_PURCHASES,
+        COLLECTION_MIXES,
+        COLLECTION_FEED,
         CATALOG_EXPLORE,
         CATALOG_VIDEO,
         SCROBBLE_STATUS,
@@ -448,6 +460,7 @@ pub mod events {
     pub const PLAYBACK_DENIED: &str = "playback.denied";
     pub const AUTH_CHANGED: &str = "auth.changed";
     pub const LIBRARY_RECENTS_CHANGED: &str = "library.recentsChanged";
+    pub const LIBRARY_HISTORY_CHANGED: &str = "library.historyChanged";
     pub const ERROR: &str = "error";
 
     pub const ALL: &[&str] = &[
@@ -463,6 +476,7 @@ pub mod events {
         PLAYBACK_DENIED,
         AUTH_CHANGED,
         LIBRARY_RECENTS_CHANGED,
+        LIBRARY_HISTORY_CHANGED,
         ERROR,
     ];
 }
@@ -818,6 +832,7 @@ pub mod section_kinds {
     pub const ARTISTS: &str = "artists";
     pub const PLAYLISTS: &str = "playlists";
     pub const RECENTLY_PLAYED: &str = "recently_played";
+    pub const MIX_LIST: &str = "mix_list";
     pub const LATEST_RELEASE: &str = "latest_release";
     pub const VIDEOS: &str = "videos";
     pub const SIMILAR_VIDEOS: &str = "similar_videos";
@@ -1368,6 +1383,94 @@ pub mod payloads {
     }
 
     #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryHistoryParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cursor: Option<String>,
+    }
+
+    impl LibraryHistoryParams {
+        pub fn limit(&self) -> u32 {
+            self.limit.unwrap_or(crate::library_limits::DEFAULT)
+        }
+
+        pub fn is_valid(&self) -> bool {
+            let cursor_valid = match self.cursor.as_deref() {
+                Some(cursor) => {
+                    !cursor.is_empty() && cursor.len() <= crate::catalog_limits::MAX_CURSOR_LEN
+                }
+                None => true,
+            };
+            cursor_valid
+                && (crate::library_limits::MIN..=crate::library_limits::MAX).contains(&self.limit())
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct HistoryEntry {
+        pub play_id: u64,
+        pub track_id: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub artist: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub album: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub album_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub image_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub duration_ms: Option<u64>,
+        pub played_at: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryHistoryResult {
+        pub items: Vec<HistoryEntry>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub next_cursor: Option<String>,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryRecentAlbumsParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub offset: Option<u32>,
+    }
+
+    impl LibraryRecentAlbumsParams {
+        pub fn limit(&self) -> u32 {
+            self.limit.unwrap_or(crate::library_limits::DEFAULT)
+        }
+
+        pub fn offset(&self) -> u32 {
+            self.offset.unwrap_or(0)
+        }
+
+        pub fn is_valid(&self) -> bool {
+            (crate::library_limits::MIN..=crate::library_limits::MAX).contains(&self.limit())
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct RecentAlbumEntry {
+        pub album: CatalogItem,
+        pub album_saved: bool,
+        pub added_at: u64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub tracks: Vec<CatalogItem>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct LibraryRecentAlbumsResult {
+        pub items: Vec<RecentAlbumEntry>,
+        pub total: u64,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub struct SaveLaterListParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub limit: Option<u32>,
@@ -1379,6 +1482,33 @@ pub mod payloads {
         pub fn limit(&self) -> u32 {
             self.limit.unwrap_or(crate::catalog_limits::DEFAULT)
         }
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CollectionFeedParams {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32>,
+    }
+
+    impl CollectionFeedParams {
+        pub fn limit(&self) -> u32 {
+            self.limit.unwrap_or(crate::catalog_limits::DEFAULT)
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CollectionFeedEntry {
+        pub occurred_at: String,
+        pub seen: bool,
+        pub item: CatalogItem,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CollectionFeedResult {
+        pub entries: Vec<CollectionFeedEntry>,
+        pub unseen_total: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub images: Option<ImageTemplate>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

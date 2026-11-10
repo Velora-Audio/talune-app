@@ -96,6 +96,8 @@
         "library.remove",
         "library.recents",
         "library.recentsRemove",
+        "library.history",
+        "library.recentAlbums",
         "auth.status",
         "auth.login",
         "auth.complete",
@@ -112,6 +114,8 @@
         "collection.saveLaterAdd",
         "collection.saveLaterRemove",
         "collection.purchases",
+        "collection.mixes",
+        "collection.feed",
         "catalog.explore",
         "catalog.video",
         "scrobble.status",
@@ -734,6 +738,38 @@
           "if": {
             "properties": {
               "method": {
+                "const": "library.history"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryHistoryParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recentAlbums"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryRecentAlbumsParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
                 "const": "auth.status"
               }
             }
@@ -982,6 +1018,38 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.mixes"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/saveLaterListParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.feed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/collectionFeedParams"
               }
             }
           }
@@ -1896,6 +1964,44 @@
             ],
             "properties": {
               "method": {
+                "const": "library.history"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryHistoryResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.recentAlbums"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryRecentAlbumsResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
                 "const": "auth.status"
               }
             }
@@ -2152,6 +2258,44 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/collectionPurchasesResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.mixes"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/catalogPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.feed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/collectionFeedResult"
               }
             }
           }
@@ -2531,6 +2675,22 @@
             "properties": {
               "method": {
                 "const": "library.recentsChanged"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.historyChanged"
               }
             }
           },
@@ -3720,6 +3880,69 @@
       },
       "additionalProperties": true
     },
+    "collectionFeedParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionFeedEntry": {
+      "type": "object",
+      "required": [
+        "occurred_at",
+        "seen",
+        "item"
+      ],
+      "properties": {
+        "occurred_at": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "seen": {
+          "type": "boolean"
+        },
+        "item": {
+          "$ref": "#/$defs/catalogItem"
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionFeedResult": {
+      "type": "object",
+      "required": [
+        "entries",
+        "unseen_total"
+      ],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collectionFeedEntry"
+          }
+        },
+        "unseen_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "images": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/imageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
     "saveLaterPage": {
       "type": "object",
       "required": [
@@ -3908,6 +4131,152 @@
           "items": {
             "$ref": "#/$defs/recentsDay"
           }
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryHistoryParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "Opaco; o cliente só reenvia o next_cursor recebido."
+        }
+      },
+      "additionalProperties": true
+    },
+    "historyEntry": {
+      "type": "object",
+      "required": [
+        "play_id",
+        "track_id",
+        "played_at"
+      ],
+      "properties": {
+        "play_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "track_id": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "album": {
+          "type": "string"
+        },
+        "album_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image_id": {
+          "type": "string",
+          "not": {
+            "pattern": "://"
+          },
+          "description": "Identificador de capa resolvido por image.get; nunca URL."
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "played_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryHistoryResult": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/historyEntry"
+          }
+        },
+        "next_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentAlbumsParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "recentAlbumEntry": {
+      "type": "object",
+      "required": [
+        "album",
+        "album_saved",
+        "added_at"
+      ],
+      "properties": {
+        "album": {
+          "$ref": "#/$defs/catalogItem"
+        },
+        "album_saved": {
+          "type": "boolean"
+        },
+        "added_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          },
+          "description": "Faixas curtidas do álbum; omitido quando album_saved é true."
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentAlbumsResult": {
+      "type": "object",
+      "required": [
+        "items",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recentAlbumEntry"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": true

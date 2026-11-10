@@ -4,6 +4,28 @@ Data: 2026-11-09.
 
 ## Feito
 
+- Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo, decisão do
+  dono em 2026-11-10. Entra `collection.feed { limit? }` sob a capability
+  `collection.feed`: `CollectionFeedResult` com `entries` de `occurred_at`,
+  `seen` e `CatalogItem` de lançamento ou mix, mais `unseen_total`. Atividade
+  desconhecida ou sem parse é pulada, lista vazia não é erro e sem sessão o
+  método responde `unauthorized`. Sem cursor porque a origem não expõe página.
+  62 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e
+  `tests/collection_feed.rs`. Tag `v1.22.0` só o dono cria. Spec em
+  `docs/specs/2026-11-10-v1-22.md`.
+- Protocolo v1.21 (`PROTOCOL_MINOR` = 21, crate 0.19.0), aditivo, pedido do
+  dono em 2026-11-09. Entra `collection.mixes { limit?, cursor? }` sob a
+  capability `collection.mixes`: `CatalogPage` com seções `mix_list` dos mixes
+  pessoais e favoritos do usuário, item `playlist`/`mix` e capa em ticket.
+  Rádio não entra porque a fonte não tem rádio salvo. 61 métodos, 14 eventos,
+  schema, fixtures, `FakeDaemon` e `tests/collection_mixes.rs`. Tag `v1.21.0` só
+  o dono cria. Spec em `docs/specs/2026-11-09-v1-21.md`.
+- Protocolo v1.20 (`PROTOCOL_MINOR` = 20, crate 0.18.0), aditivo, aprovado pelo
+  dono em 2026-11-09. Entram `library.history` (histórico por execução, cursor
+  opaco), `library.recentAlbums` (lista única de álbuns salvos ou com faixa
+  curtida, `album_saved` e `tracks?`) e o evento `library.historyChanged`, sob a
+  capability `library`. 60 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e
+  testes. Tag `v1.20.0` só o dono cria. Spec em `docs/specs/2026-11-09-v1-20.md`.
 - Protocolo v1.19 (`PROTOCOL_MINOR` = 19, crate 0.17.0), aditivo, pacote único
   aprovado pelo dono em 2026-11-09. Entram `cache.*` com `scope` (`audio`,
   `covers`) e `cover.cache_budget_mb`; `cover.quality` depreciada devolve e

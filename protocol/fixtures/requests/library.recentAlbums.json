@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "library.recentAlbums",
+  "params": {
+    "limit": 50,
+    "offset": 0
+  }
+}

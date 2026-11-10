@@ -1,4 +1,7 @@
-use crate::payloads::{CatalogItem, CatalogPage, CatalogSection, ImageTemplate, Quality};
+use crate::payloads::{
+    CatalogItem, CatalogPage, CatalogSection, CollectionFeedEntry, CollectionFeedResult,
+    ImageTemplate, Quality,
+};
 use crate::{audiences, catalog_feeds, item_types, section_kinds, section_layouts};
 
 pub(super) const POPULAR_CURSOR: &str = "cur-popular-1";
@@ -304,6 +307,61 @@ pub(super) fn more(logged_in: bool, cursor: &str) -> Option<CatalogPage> {
             300,
         )
     })
+}
+
+fn mix_item(id: &str, title: &str) -> CatalogItem {
+    CatalogItem {
+        subtitle: Some("Artista Alfa, Artista Beta".into()),
+        image_id: Some("t:00112233445566778899aabbccddeeff".into()),
+        subtype: Some("mix".into()),
+        ..CatalogItem::new(item_types::PLAYLIST, id, title)
+    }
+}
+
+pub(super) fn mixes(cursor: Option<&str>) -> Option<CatalogPage> {
+    let (items, next_cursor) = match cursor {
+        None => (vec![mix_item("mix-0001", "Meu Mix 1")], Some("cur-mixes-2")),
+        Some("cur-mixes-2") => (vec![mix_item("mix-0002", "Meu Mix 2")], None),
+        Some(_) => return None,
+    };
+    let mut section = grid(CatalogSection::new(
+        "mod-my-mixes",
+        section_kinds::MIX_LIST,
+        "Seus mixes",
+        items,
+    ));
+    section.next_cursor = next_cursor.map(str::to_owned);
+    section.total = Some(2);
+    Some(page(vec![section], None, audiences::USER, 300))
+}
+
+pub(super) fn feed(limit: u32) -> CollectionFeedResult {
+    let single = CatalogItem {
+        subtype: Some("single".into()),
+        ..album_two()
+    };
+    let entries = vec![
+        CollectionFeedEntry {
+            occurred_at: "2026-11-01".into(),
+            seen: false,
+            item: album_one(),
+        },
+        CollectionFeedEntry {
+            occurred_at: "2026-10-20".into(),
+            seen: true,
+            item: single,
+        },
+        CollectionFeedEntry {
+            occurred_at: "2026-10-01".into(),
+            seen: false,
+            item: mix_item("mix-0001", "Meu Mix 1"),
+        },
+    ];
+    CollectionFeedResult {
+        entries: entries.into_iter().take(limit as usize).collect(),
+        unseen_total: 2,
+        images: None,
+    }
 }
 
 pub(super) fn artist_page(logged_in: bool, id: &str, saved: bool) -> Option<CatalogPage> {

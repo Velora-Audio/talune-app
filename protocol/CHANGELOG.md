@@ -11,6 +11,45 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ### Added
 
+- Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo: novidades
+  de quem o usuário segue. Spec em `docs/specs/2026-11-10-v1-22.md`.
+  - `collection.feed { limit? }` → `CollectionFeedResult { entries,
+    unseen_total, images? }`; cada `CollectionFeedEntry` traz `occurred_at`
+    (`YYYY-MM-DD`), `seen` e um `CatalogItem` de lançamento (`album` com
+    `subtype` `album`/`single`/`ep`/`compilation`) ou de mix (`playlist` com
+    `subtype: "mix"` e capa em ticket `t:`). `limit` 1–100, padrão 20.
+    Atividade de tipo desconhecido ou sem parse é pulada; lista vazia não é
+    erro; sem sessão: `unauthorized`.
+  - Params `CollectionFeedParams` sem cursor: a origem não devolve token de
+    página. Capability `collection.feed`. 62 métodos, 14 eventos; schema,
+    fixtures, `FakeDaemon` e `tests/collection_feed.rs`.
+- Protocolo v1.21 (`PROTOCOL_MINOR` = 21, crate 0.19.0), aditivo: mixes e
+  rádios do usuário numa chamada. Spec em `docs/specs/2026-11-09-v1-21.md`.
+  - `collection.mixes { limit?, cursor? }` → `CatalogPage` com seções
+    `mix_list`; item `playlist` com `subtype: "mix"` e `image_id` opaco (ticket
+    `t:` quando a origem assina a URL). `limit` 1–100, padrão 20; `cursor`
+    opaco devolvido em `CatalogSection.next_cursor`. Sem sessão: `unauthorized`.
+  - Capability `collection.mixes`. Rádio não é inventado: a página do TIDAL
+    entrega mixes pessoais e favoritos, não rádios salvos.
+  - Params reaproveitam `SaveLaterListParams` e o resultado reaproveita
+    `CatalogPage`; sem tipo novo. 61 métodos, 14 eventos; schema, fixtures,
+    `FakeDaemon` e `tests/collection_mixes.rs`.
+- Protocolo v1.20 (`PROTOCOL_MINOR` = 20, crate 0.18.0), aditivo: histórico de
+  reprodução e adições recentes por álbum. Spec em
+  `docs/specs/2026-11-09-v1-20.md`.
+  - `library.history { limit?, cursor? }` → `{ items, next_cursor? }`, com
+    `HistoryEntry` (`play_id`, `track_id`, `title?`, `artist?`, `album?`,
+    `album_id?`, `image_id?`, `duration_ms?`, `played_at`), uma linha por
+    execução elegível, mais nova primeiro, cursor opaco.
+  - `library.recentAlbums { limit?, offset? }` → `{ items, total }`, com
+    `RecentAlbumEntry` (`album`, `album_saved`, `added_at`, `tracks?`): álbum
+    salvo ou com faixa curtida, ordenado pela adição mais recente; `tracks` só
+    quando o álbum não está salvo.
+  - Evento `library.historyChanged {}`.
+  - Tipos `LibraryHistoryParams`, `LibraryHistoryResult`,
+    `LibraryRecentAlbumsParams` e `LibraryRecentAlbumsResult`. Capability
+    `library`. 60 métodos, 14 eventos; schema, fixtures, `FakeDaemon` e
+    `tests/history_recent_albums.rs`.
 - Protocolo v1.19 (`PROTOCOL_MINOR` = 19, crate 0.17.0), aditivo: capas
   máximas, cache de capas, enriquecimento de artista, créditos, recentes,
   coleção extra, feeds guest, Explorar, vídeo e Last.fm.
