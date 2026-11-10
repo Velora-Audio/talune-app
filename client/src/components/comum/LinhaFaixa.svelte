@@ -85,7 +85,7 @@
   let albumTexto = $derived(album?.trim() ?? '');
   let duracaoTexto = $derived(formatarDuracao(duracaoMs));
   let temMenu = $derived(aoAbrirMenu !== null);
-  let temFavoritar = $derived(aoFavoritar !== null);
+  let temFavoritar = $derived(aoFavoritar !== null || favorita);
   let temAdicionar = $derived(aoAdicionar !== null);
   let raiz: HTMLElement | undefined = $state(undefined);
   const aoClicarLinha = $derived(aoSelecionar ?? aoTocar);
@@ -202,7 +202,8 @@
       <button
         type="button"
         class={['botao-acao', 'botao-favorito', favorita && 'ativo']}
-        aria-label={favorita ? 'Remover dos favoritos' : 'Favoritar faixa'}
+        aria-label={aoFavoritar === null ? 'Faixa curtida' : favorita ? 'Remover dos favoritos' : 'Favoritar faixa'}
+        disabled={aoFavoritar === null}
         onclick={() => aoFavoritar?.(id)}
       >
         <Icone nome="favorito" tamanho="pequeno" preenchido={favorita} />

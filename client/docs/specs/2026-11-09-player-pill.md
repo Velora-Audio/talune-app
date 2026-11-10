@@ -58,3 +58,10 @@ Transporte é `group` "Transporte"; progresso e volume seguem `slider` via `Tril
 ## 10. Fora de escopo
 
 Contrato, core, áudio nativo, tokens finais, habilitar favoritar/letra/dispositivo, atalhos globais, mobile/TV.
+
+## 11. Posição no grid do shell
+
+- `compacta` (barra no rodapé): linha própria da casca, na largura inteira, abaixo do trilho, do conteúdo e do painel da fila (linha 2; linha 3 quando a barra de título do Windows ocupa a linha 1). Trilho, conteúdo e fila terminam no topo da barra porque a linha do grid termina ali. Nenhuma margem, padding ou variável (`--fila-recuo`, reserva no trilho, no conteúdo ou no `main`) compensa a altura da barra.
+- `completa` (pill): continua na linha e na coluna do conteúdo, `sticky` embaixo, sobrepondo o fim do conteúdo, que reserva o espaço no `main`. O trilho vai até o inferior.
+- A altura medida do reprodutor (`--reprodutor-altura`, `ResizeObserver`) continua escrita na casca, mas serve só ao painel da fila sobreposto (abaixo de `64rem`), que não pertence ao grid.
+- Verificado em Chrome headless (Vite + `mockIPC`), 1280 e 900 px, nas duas variantes e com a linha de janela customizada simulada por `data-janela`: a fila ancorada termina no topo da barra; a sobreposta termina acima dela.

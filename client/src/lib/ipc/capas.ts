@@ -3,6 +3,11 @@ import type { CatalogImageTemplate } from './types';
 
 export const ESQUEMA_DE_CAPAS = 'talune-cover';
 
+export const MOLDE_DE_CAPA_LOCAL: CatalogImageTemplate = {
+  url: '',
+  sizes: [80, 160, 320, 480, 640, 750, 1080, 1280],
+};
+
 function urlLocal(caminho: string): string {
   try {
     return convertFileSrc(caminho, ESQUEMA_DE_CAPAS);

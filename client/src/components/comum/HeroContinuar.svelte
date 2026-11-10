@@ -1,5 +1,7 @@
 <script lang="ts">
+  import Icone, { type NomeGlifo } from '../Icone.svelte';
   import Botao from './Botao.svelte';
+  import type { TipoCartao } from './Cartao.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
@@ -9,6 +11,7 @@
     titulo: string;
     subtitulo?: string | null;
     meta?: string | null;
+    tipo?: TipoCartao | null;
     imagemId?: string | null;
     images?: CatalogImageTemplate | null;
     posicaoMs?: number | null;
@@ -21,6 +24,7 @@
     titulo,
     subtitulo = null,
     meta = null,
+    tipo = null,
     imagemId = null,
     images = null,
     posicaoMs = null,
@@ -30,6 +34,16 @@
   }: Propriedades = $props();
 
   const TAMANHO_CAPA = 640;
+
+  const GLIFOS_DA_CAPA: Record<TipoCartao, NomeGlifo> = {
+    album: 'album',
+    artist: 'artista',
+    playlist: 'lista-musica',
+    track: 'musica',
+    video: 'video',
+  };
+
+  const glifoDaCapa = $derived(tipo ? GLIFOS_DA_CAPA[tipo] : 'musica');
 
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
 
@@ -57,11 +71,12 @@
 </script>
 
 <article class="heroi">
-  {#if capaUrl}
-    <div class="capa" aria-hidden="true">
+  <div class="capa" data-tipo={tipo ?? undefined} aria-hidden="true">
+    <span class="capa-glifo"><Icone nome={glifoDaCapa} tamanho="grande" /></span>
+    {#if capaUrl}
       <img class="capa-imagem" src={capaUrl} alt="" {@attach falhaDeCapa(capaUrl)} />
-    </div>
-  {/if}
+    {/if}
+  </div>
 
   <div class="corpo">
     <p class="chamada">Continuar ouvindo</p>
@@ -110,26 +125,34 @@
 <style>
   .heroi {
     display: block grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--tl-space-sm);
+    grid-template-columns: minmax(0, calc(var(--tl-space-xxxl) * 4)) minmax(0, 1fr);
+    align-items: end;
+    gap: var(--tl-space-xl);
     min-inline-size: 0;
     padding: var(--tl-space-xl);
     border: var(--tl-size-hairline) solid var(--tl-color-border);
     border-radius: var(--tl-radius-xl);
     background-color: var(--tl-color-surface);
-
-    &:has(> .capa) {
-      grid-template-columns: minmax(0, calc(var(--tl-space-xxxl) * 4)) minmax(0, 1fr);
-      align-items: end;
-      gap: var(--tl-space-xl);
-    }
   }
 
   .capa {
+    display: block grid;
+    place-items: center;
     aspect-ratio: 1;
     border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-muted);
     box-shadow: var(--tl-elevation-3);
     overflow: hidden;
+
+    &[data-tipo='artist'] {
+      border-radius: var(--tl-radius-pill);
+    }
+  }
+
+  .capa-glifo,
+  .capa-imagem {
+    grid-area: 1 / 1;
   }
 
   .capa-imagem {

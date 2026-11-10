@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Icone from '../Icone.svelte';
   import Botao from '../comum/Botao.svelte';
   import Dialogo from '../comum/Dialogo.svelte';
+  import MenuContexto from '../comum/MenuContexto.svelte';
   import Vazio from '../comum/Vazio.svelte';
-  import { formatarDuracao, formatarNumero } from '../comum/LinhaFaixa.svelte';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { deveAlternarFila } from '../../lib/fila/atalhoFila';
@@ -13,21 +13,62 @@
     rotuloContagem,
     rotuloOrigem,
     tituloDoItem,
+    type EntradaFila,
     type FilaPainel,
     type ItemFila,
   } from '../../lib/fila/filaPainel.svelte';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { focoDentroDoPainel } from '../../lib/fila/focoPainel';
+  import { destinoFinalDaSoltura, fendaDaSoltura } from '../../lib/fila/reordenarFila';
+  import { pedirNavegacao } from '../../lib/janela/navegacao';
+  import { entradasDoMenu, rotaDoAlbum, rotaDoArtista } from './menuFaixa';
 
   interface Propriedades {
     fila?: FilaPainel;
   }
 
+  type SecaoFila = 'historico' | 'atual' | 'proxima';
+
+  interface ArrastoEmCurso {
+    de: number;
+    antesDe: number;
+    indiceAtual: number;
+  }
+
+  interface CandidatoAArrasto {
+    de: number;
+    ponteiro: number;
+    x: number;
+    y: number;
+    cancelado: boolean;
+  }
+
+  interface MenuAberto {
+    entrada: EntradaFila;
+    secao: SecaoFila;
+    indiceAtual: number;
+    x: number;
+    y: number;
+  }
+
   let { fila = filaPainel }: Propriedades = $props();
 
   const TAMANHO_CAPA = 80;
+  const LIMIAR_ARRASTO = 4;
+  const MARGEM_ROLAGEM = 32;
+  const PASSO_ROLAGEM = 16;
+
+  const idBase = $props.id();
+  const idAjuda = `${idBase}-ajuda`;
+  const idHistorico = `${idBase}-historico`;
+  const idAtual = `${idBase}-atual`;
+  const idProximas = `${idBase}-proximas`;
 
   let painel = $state<HTMLElement | null>(null);
+  let arrasto = $state<ArrastoEmCurso | null>(null);
+  let menu = $state<MenuAberto | null>(null);
+  let candidato: CandidatoAArrasto | null = null;
+  let cliqueSuprimido = false;
 
   const itens = $derived(fila.itens);
   const atual = $derived(itens[fila.indice] ?? null);
@@ -45,6 +86,14 @@
     void fila.iniciar();
   });
 
+  $effect(() => {
+    if (!fila.aguardandoPosicionamento || fila.carregando || fila.historicoCarregando) return;
+    void tick().then(() => {
+      painel?.querySelector('[data-fila-atual]')?.scrollIntoView({ block: 'start' });
+      fila.confirmarPosicionamento();
+    });
+  });
+
   function rotuloTocar(item: ItemFila): string {
     const artista = item.artista ?? '';
     const titulo = tituloDoItem(item);
@@ -58,8 +107,168 @@
     };
   }
 
+  function focarLinha(indice: number): void {
+    painel?.querySelector<HTMLElement>(`[data-fila-indice="${indice}"]`)?.focus();
+  }
+
+  async function moverEFocar(de: number, para: number): Promise<void> {
+    if (!(await fila.mover(de, para))) return;
+    await tick();
+    focarLinha(para);
+  }
+
+  async function removerEFocar(indice: number): Promise<void> {
+    if (!(await fila.remover(indice))) return;
+    await tick();
+    focarLinha(Math.min(indice, fila.itens.length - 1));
+  }
+
+  function aoTocar(entrada: EntradaFila, secao: SecaoFila): void {
+    if (cliqueSuprimido) return;
+    if (secao === 'historico' && entrada.playId !== undefined) {
+      void fila.tocarHistorico(entrada.playId);
+      return;
+    }
+    void fila.tocar(entrada.indice);
+  }
+
+  async function aoRolar(evento: Event): Promise<void> {
+    const area = evento.currentTarget;
+    if (!(area instanceof HTMLElement)) return;
+    if (area.scrollTop > 0 || !fila.historicoTemMais || fila.historicoCarregandoMais) return;
+    const alturaAnterior = area.scrollHeight;
+    if (!(await fila.carregarMaisHistorico())) return;
+    await tick();
+    area.scrollTop += area.scrollHeight - alturaAnterior;
+  }
+
+  function suprimirProximoClique(): void {
+    cliqueSuprimido = true;
+    setTimeout(() => {
+      cliqueSuprimido = false;
+    }, 0);
+  }
+
+  function centrosDasProximas(): number[] {
+    const linhas = painel?.querySelectorAll<HTMLElement>('[data-fila-proxima]') ?? [];
+    return Array.from(linhas, (linha) => {
+      const caixa = linha.getBoundingClientRect();
+      return caixa.top + caixa.height / 2;
+    });
+  }
+
+  function rolarNaBorda(y: number): void {
+    const area = painel?.querySelector<HTMLElement>('[data-fila-rolagem]');
+    if (!area) return;
+    const caixa = area.getBoundingClientRect();
+    if (y < caixa.top + MARGEM_ROLAGEM) area.scrollTop -= PASSO_ROLAGEM;
+    else if (y > caixa.bottom - MARGEM_ROLAGEM) area.scrollTop += PASSO_ROLAGEM;
+  }
+
+  function aoPressionar(evento: PointerEvent, de: number): void {
+    const alvo = evento.currentTarget;
+    if (!(alvo instanceof HTMLElement)) return;
+    if (evento.button !== 0 || evento.pointerType === 'touch' || fila.ocupada) return;
+    candidato = {
+      de,
+      ponteiro: evento.pointerId,
+      x: evento.clientX,
+      y: evento.clientY,
+      cancelado: false,
+    };
+    alvo.setPointerCapture(evento.pointerId);
+  }
+
+  function aoMover(evento: PointerEvent): void {
+    if (candidato === null || candidato.cancelado || evento.pointerId !== candidato.ponteiro) {
+      return;
+    }
+    const distancia = Math.hypot(evento.clientX - candidato.x, evento.clientY - candidato.y);
+    if (arrasto === null && distancia < LIMIAR_ARRASTO) return;
+    arrasto = {
+      de: candidato.de,
+      antesDe: fila.indice + 1 + fendaDaSoltura(evento.clientY, centrosDasProximas()),
+      indiceAtual: arrasto?.indiceAtual ?? fila.indice,
+    };
+    rolarNaBorda(evento.clientY);
+  }
+
+  function aoSoltar(evento: PointerEvent): void {
+    if (candidato === null || evento.pointerId !== candidato.ponteiro) return;
+    const concluido = arrasto;
+    const cancelado = candidato.cancelado;
+    encerrarArrasto();
+    if (concluido !== null || cancelado) suprimirProximoClique();
+    if (concluido === null || fila.indice !== concluido.indiceAtual) return;
+    void moverEFocar(concluido.de, destinoFinalDaSoltura(concluido.de, concluido.antesDe));
+  }
+
+  function encerrarArrasto(): void {
+    candidato = null;
+    arrasto = null;
+  }
+
+  function cancelarArrasto(): void {
+    arrasto = null;
+    if (candidato !== null) candidato = { ...candidato, cancelado: true };
+  }
+
+  function posicaoDaSoltura(entrada: EntradaFila): 'antes' | 'depois' | undefined {
+    if (arrasto === null) return undefined;
+    if (destinoFinalDaSoltura(arrasto.de, arrasto.antesDe) === arrasto.de) return undefined;
+    if (arrasto.antesDe === entrada.indice) return 'antes';
+    const ultima = itens.length - 1;
+    if (arrasto.antesDe > ultima && entrada.indice === ultima) return 'depois';
+    return undefined;
+  }
+
+  function aoTeclarLinha(evento: KeyboardEvent, entrada: EntradaFila): void {
+    if (!evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+    const passo = evento.key === 'ArrowUp' ? -1 : evento.key === 'ArrowDown' ? 1 : 0;
+    if (passo === 0) return;
+    evento.preventDefault();
+    void moverEFocar(entrada.indice, entrada.indice + passo);
+  }
+
+  function abrirMenu(evento: MouseEvent, entrada: EntradaFila, secao: SecaoFila): void {
+    const alvo = evento.currentTarget;
+    if (!(alvo instanceof HTMLElement)) return;
+    const caixa = alvo.getBoundingClientRect();
+    menu = { entrada, secao, indiceAtual: fila.indice, x: caixa.left, y: caixa.bottom };
+  }
+
+  function entradaContinuaValida(aberto: MenuAberto): boolean {
+    if (aberto.secao === 'historico') {
+      return fila.historico.some((entrada) => entrada.chave === aberto.entrada.chave);
+    }
+    return (
+      fila.indice === aberto.indiceAtual &&
+      fila.itens[aberto.entrada.indice]?.id === aberto.entrada.item.id
+    );
+  }
+
+  function acionar(id: string, aberto: MenuAberto): void {
+    if (!entradaContinuaValida(aberto)) return;
+    const { entrada } = aberto;
+    if (id === 'tocar') aoTocar(entrada, aberto.secao);
+    else if (id === 'mover-cima') void moverEFocar(entrada.indice, entrada.indice - 1);
+    else if (id === 'mover-baixo') void moverEFocar(entrada.indice, entrada.indice + 1);
+    else if (id === 'remover') void removerEFocar(entrada.indice);
+    else if (id === 'abrir-album') irPara(rotaDoAlbum(entrada.item));
+    else if (id === 'abrir-artista') irPara(rotaDoArtista(entrada.item));
+  }
+
+  function irPara(rota: string | null): void {
+    if (rota !== null) pedirNavegacao(rota);
+  }
+
   function aoTeclar(evento: KeyboardEvent): void {
     if (fila.confirmandoLimpeza) return;
+    if (arrasto !== null && evento.key === 'Escape') {
+      evento.preventDefault();
+      cancelarArrasto();
+      return;
+    }
     if (!fila.aberta) {
       if (deveAlternarFila(evento)) {
         evento.preventDefault();
@@ -82,8 +291,86 @@
 
 <svelte:window onkeydown={aoTeclar} />
 
+{#snippet linha(entrada: EntradaFila, secao: SecaoFila)}
+  {@const item = entrada.item}
+  {@const capa = urlDaCapa(item.images, item.imagemId, TAMANHO_CAPA)}
+  {@const acoes = entradasDoMenu(entrada, { indiceAtual: fila.indice, total: itens.length }, secao === 'historico' ? 'historico' : undefined)}
+  {@const reordenavel = secao === 'proxima'}
+  <li
+    class="item"
+    aria-current={secao === 'atual' ? 'true' : undefined}
+    data-fila-proxima={reordenavel ? '' : undefined}
+    data-arrastada={arrasto?.de === entrada.indice ? '' : undefined}
+    data-soltura={posicaoDaSoltura(entrada)}
+  >
+    <button
+      type="button"
+      class="tocar"
+      aria-label={rotuloTocar(item)}
+      aria-disabled={fila.ocupada ? 'true' : undefined}
+      aria-keyshortcuts={reordenavel ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+      aria-describedby={reordenavel ? idAjuda : undefined}
+      data-fila-indice={entrada.indice}
+      onclick={() => aoTocar(entrada, secao)}
+      onkeydown={reordenavel ? (evento) => aoTeclarLinha(evento, entrada) : undefined}
+      onpointerdown={reordenavel ? (evento) => aoPressionar(evento, entrada.indice) : undefined}
+      onpointermove={reordenavel ? aoMover : undefined}
+      onpointerup={reordenavel ? aoSoltar : undefined}
+      onpointercancel={reordenavel ? encerrarArrasto : undefined}
+    >
+      <span class="capa" aria-hidden="true">
+        {#if capa}
+          <img
+            class="capa-imagem"
+            src={capa}
+            alt=""
+            loading="lazy"
+            draggable="false"
+            {@attach falhaDeCapa(capa)}
+          />
+        {:else}
+          <Icone nome="musica" tamanho="pequeno" />
+        {/if}
+      </span>
+      <span class="texto">
+        <span class="faixa-titulo">{tituloDoItem(item)}</span>
+        {#if item.artista !== null}
+          <span class="faixa-artista">{item.artista}</span>
+        {/if}
+      </span>
+    </button>
+    {#if acoes.length > 0}
+      <button
+        type="button"
+        class="acoes"
+        aria-label={`Mais ações para ${tituloDoItem(item)}`}
+        aria-haspopup="menu"
+        aria-expanded={menu?.entrada.chave === entrada.chave}
+        onclick={(evento) => abrirMenu(evento, entrada, secao)}
+      >
+        <Icone nome="reticencias-arredondadas" tamanho="pequeno" />
+      </button>
+    {/if}
+    {#if item.albumId !== null}
+      <a
+        class="album"
+        href={`#/detail/${encodeURIComponent(item.albumId)}?tipo=album&faixa=${encodeURIComponent(item.id)}`}
+        aria-label={`Abrir álbum de ${tituloDoItem(item)}`}
+        title="Abrir álbum"
+      >
+        <Icone nome="chevron" tamanho="pequeno" />
+      </a>
+    {/if}
+  </li>
+{/snippet}
+
 {#if fila.aberta}
-  <aside class="fila" aria-label="Fila de reprodução" {@attach ancorar}>
+  <aside
+    class="fila"
+    aria-label="Fila de reprodução"
+    data-arrastando={arrasto === null ? undefined : ''}
+    {@attach ancorar}
+  >
     <header class="cabecalho">
       <h2 class="titulo">Fila</h2>
       <span class="contagem">{contagem}</span>
@@ -106,70 +393,62 @@
     {/if}
 
     <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{anuncio}</p>
+    <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{fila.aviso}</p>
+    {#if fila.proximas.length > 0}
+      <p class="tl-visualmente-oculto" id={idAjuda}>
+        Para reordenar uma faixa de A seguir, use Alt com seta para cima ou para baixo, arraste
+        com o mouse ou abra Mais ações.
+      </p>
+    {/if}
 
-    <div class="conteudo">
+    <div class="conteudo" data-fila-rolagem onscroll={aoRolar}>
       {#if fila.erro !== null}
         <p class="erro" role="alert">{fila.erro}</p>
       {/if}
 
-      {#if fila.carregando && itens.length === 0}
+      {#if fila.erroHistorico !== null}
+        <p class="erro" role="alert">{fila.erroHistorico}</p>
+      {/if}
+
+      {#if (fila.carregando || fila.historicoCarregando) && itens.length === 0 && fila.historico.length === 0}
         <p class="nota" role="status">Carregando fila…</p>
-      {:else if itens.length === 0}
+      {:else if itens.length === 0 && fila.historico.length === 0}
         <Vazio
           titulo="Fila vazia"
           corpo="Toque uma faixa para montar a fila."
           glifo="fila"
         />
       {:else}
-        <ol class="lista">
-          {#each itens as item, indice (`${item.id}-${indice}`)}
-            {@const capa = urlDaCapa(item.images, item.imagemId, TAMANHO_CAPA)}
-            {@const duracao = formatarDuracao(item.duracaoMs)}
-            <li class="item" aria-current={indice === fila.indice ? 'true' : undefined}>
-              <button
-                type="button"
-                class="tocar"
-                aria-label={rotuloTocar(item)}
-                disabled={fila.ocupada}
-                onclick={() => void fila.tocar(indice)}
-              >
-                <span class="posicao" aria-hidden="true">{formatarNumero(indice + 1)}</span>
-                <span class="capa" aria-hidden="true">
-                  {#if capa}
-                    <img
-                      class="capa-imagem"
-                      src={capa}
-                      alt=""
-                      loading="lazy"
-                      {@attach falhaDeCapa(capa)}
-                    />
-                  {:else}
-                    <Icone nome="musica" tamanho="pequeno" />
-                  {/if}
-                </span>
-                <span class="texto">
-                  <span class="faixa-titulo">{tituloDoItem(item)}</span>
-                  {#if item.artista !== null}
-                    <span class="faixa-artista">{item.artista}</span>
-                  {/if}
-                </span>
-                {#if duracao !== null}
-                  <span class="duracao">{duracao}</span>
-                {/if}
-              </button>
-              {#if item.albumId !== null}
-                <a
-                  class="album"
-                  href={`#/detail/${encodeURIComponent(item.albumId)}?tipo=album&faixa=${encodeURIComponent(item.id)}`}
-                  aria-label={`Abrir álbum de ${tituloDoItem(item)}`}
-                  title="Abrir álbum"
-                >
-                  <Icone nome="chevron" tamanho="pequeno" />
-                </a>
-              {/if}
-            </li>
-          {/each}
-        </ol>
+        {#if fila.historico.length > 0}
+          <section class="secao" aria-labelledby={idHistorico}>
+            <h3 class="secao-titulo" id={idHistorico}>Histórico</h3>
+            <ol class="lista">
+              {#each fila.historico as entrada (entrada.chave)}
+                {@render linha(entrada, 'historico')}
+              {/each}
+            </ol>
+          </section>
+        {/if}
+        <div class="trecho-ativo">
+          {#if fila.atual !== null}
+            <section class="secao" aria-labelledby={idAtual} data-fila-atual>
+              <h3 class="secao-titulo" id={idAtual}>Tocando agora</h3>
+              <ol class="lista">
+                {@render linha(fila.atual, 'atual')}
+              </ol>
+            </section>
+          {/if}
+          {#if fila.proximas.length > 0}
+            <section class="secao" aria-labelledby={idProximas}>
+              <h3 class="secao-titulo" id={idProximas}>A seguir</h3>
+              <ol class="lista">
+                {#each fila.proximas as entrada (entrada.chave)}
+                  {@render linha(entrada, 'proxima')}
+                {/each}
+              </ol>
+            </section>
+          {/if}
+        </div>
       {/if}
     </div>
 
@@ -185,6 +464,22 @@
       {/if}
     </footer>
   </aside>
+{/if}
+
+{#if menu !== null}
+  {@const aberto = menu}
+  <MenuContexto
+    rotulo={`Ações para ${tituloDoItem(aberto.entrada.item)}`}
+    titulo={tituloDoItem(aberto.entrada.item)}
+    subtitulo={aberto.entrada.item.artista}
+    itens={entradasDoMenu(aberto.entrada, { indiceAtual: fila.indice, total: itens.length }, aberto.secao === 'historico' ? 'historico' : undefined)}
+    x={aberto.x}
+    y={aberto.y}
+    aoAcionar={(id) => acionar(id, aberto)}
+    aoFechar={() => {
+      menu = null;
+    }}
+  />
 {/if}
 
 {#if fila.confirmandoLimpeza}
@@ -209,8 +504,6 @@
     flex-direction: column;
     inline-size: var(--tl-size-queue-panel);
     min-inline-size: 0;
-    margin-block-end: var(--fila-recuo, 0);
-    border-inline-start: var(--tl-size-hairline) solid var(--tl-color-border);
     background-color: var(--tl-color-surface);
     color: var(--tl-color-text-primary);
     overflow: hidden;
@@ -265,7 +558,8 @@
     border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
   }
 
-  .origem-rotulo {
+  .origem-rotulo,
+  .secao-titulo {
     color: var(--tl-color-text-muted);
     font-size: var(--tl-type-label-size);
     font-weight: var(--tl-type-label-weight);
@@ -285,10 +579,25 @@
   .conteudo {
     flex: 1 1 auto;
     min-block-size: 0;
-    padding-block: var(--tl-space-sm);
+    padding-block: var(--tl-space-none) var(--tl-space-sm);
     padding-inline: var(--tl-space-sm);
     overflow: auto;
     overscroll-behavior: contain;
+    container-type: size;
+  }
+
+  .trecho-ativo {
+    min-block-size: 100cqb;
+  }
+
+  .secao {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+  }
+
+  .secao-titulo {
+    padding-inline: var(--tl-space-sm);
+    padding-block: var(--tl-space-md) var(--tl-space-xs);
   }
 
   .lista {
@@ -298,8 +607,9 @@
   }
 
   .item {
+    position: relative;
     display: block grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     border-radius: var(--tl-radius-md);
     color: var(--tl-color-text-secondary);
@@ -314,11 +624,42 @@
       box-shadow: inset var(--tl-size-hairline) 0 0 var(--tl-color-accent);
       color: var(--tl-color-text-primary);
     }
+
+    &[data-arrastada] {
+      opacity: var(--tl-opacity-muted);
+    }
+
+    &[data-soltura]::before {
+      content: '';
+      position: absolute;
+      inset-inline: var(--tl-space-sm);
+      block-size: var(--tl-size-focus-ring);
+      border-radius: var(--tl-radius-pill);
+      background-color: var(--tl-color-accent);
+      pointer-events: none;
+    }
+
+    &[data-soltura='antes']::before {
+      inset-block-start: calc((var(--tl-space-xxs) + var(--tl-size-focus-ring)) / -2);
+    }
+
+    &[data-soltura='depois']::before {
+      inset-block-end: calc((var(--tl-space-xxs) + var(--tl-size-focus-ring)) / -2);
+    }
+
+    &[data-fila-proxima] .tocar {
+      cursor: grab;
+    }
+  }
+
+  .fila[data-arrastando] .tocar {
+    cursor: grabbing;
+    user-select: none;
   }
 
   .tocar {
     display: block grid;
-    grid-template-columns: auto var(--tl-size-cover-row) minmax(0, 1fr) auto;
+    grid-template-columns: var(--tl-size-cover-row) minmax(0, 1fr);
     align-items: center;
     gap: var(--tl-space-sm);
     inline-size: 100%;
@@ -334,19 +675,10 @@
       outline-offset: calc(var(--tl-size-focus-offset) * -1);
     }
 
-    &:disabled {
+    &[aria-disabled='true'] {
       cursor: progress;
       opacity: var(--tl-opacity-disabled);
     }
-  }
-
-  .posicao {
-    min-inline-size: var(--tl-space-xl);
-    color: var(--tl-color-text-muted);
-    font-family: var(--tl-font-mono);
-    font-size: var(--tl-type-caption-size);
-    font-variant-numeric: tabular-nums;
-    text-align: end;
   }
 
   .capa {
@@ -389,19 +721,10 @@
     white-space: nowrap;
   }
 
-  .duracao {
-    min-inline-size: var(--tl-space-xl);
-    color: var(--tl-color-text-muted);
-    font-family: var(--tl-font-mono);
-    font-size: var(--tl-type-caption-size);
-    font-variant-numeric: tabular-nums;
-    text-align: end;
-  }
-
-  .album {
+  .album,
+  .acoes {
     display: inline grid;
     place-items: center;
-    margin-inline-end: var(--tl-space-xxs);
     inline-size: var(--tl-size-player-action);
     block-size: var(--tl-size-player-action);
     border-radius: var(--tl-radius-md);
@@ -416,6 +739,10 @@
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: calc(var(--tl-size-focus-offset) * -1);
     }
+  }
+
+  .album {
+    margin-inline-end: var(--tl-space-xxs);
   }
 
   .nota {
@@ -450,8 +777,6 @@
       inset-inline-end: var(--tl-space-lg);
       z-index: var(--tl-z-overlay);
       inline-size: min(var(--tl-size-queue-panel), calc(100vi - var(--tl-space-xxl)));
-      margin-block-end: 0;
-      border: var(--tl-size-hairline) solid var(--tl-color-border);
       border-radius: var(--tl-radius-lg);
       background-color: color-mix(
         in oklab,
@@ -470,7 +795,8 @@
     .item,
     .fechar,
     .tocar,
-    .album {
+    .album,
+    .acoes {
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
         color var(--tl-motion-fast) var(--tl-motion-easing-standard);

@@ -1,10 +1,20 @@
 <script module lang="ts">
-  import { catalogAlbum, catalogArtist, catalogHome, queuePlay, queueTrack } from '../lib/ipc/commands';
+  import {
+    catalogAlbum,
+    catalogArtist,
+    catalogHome,
+    libraryRecents,
+    queuePlay,
+    queueTrack,
+  } from '../lib/ipc/commands';
+  import { itemDoUltimoOuvido } from '../lib/ipc/recentes';
+  import { derivarRegiao, idiomaDoNavegador } from '../lib/ipc/regiao';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
+  import { destinoDaSecaoHome } from '../lib/verTudo';
 
   export interface EstadoHome {
     carregando: boolean;
@@ -12,11 +22,6 @@
     pagina: CatalogHomePage | null;
     erro: string | null;
     offline: boolean;
-  }
-
-  export interface Regiao {
-    country: string | null;
-    locale: string | null;
   }
 
   export interface AbaHome {
@@ -63,19 +68,7 @@
   let cacheAudiencia: string | null = null;
   let cache: Partial<Record<FeedHome, CatalogHomePage>> = {};
 
-  export function derivarRegiao(idioma: string): Regiao {
-    const locale = idioma.trim();
-    if (locale.length === 0) {
-      return { country: null, locale: null };
-    }
-    const partes = locale.split('-');
-    const regiao = partes.slice(1).find((parte) => /^([A-Za-z]{2}|\d{3})$/.test(parte));
-    return { country: regiao ? regiao.toUpperCase() : null, locale };
-  }
-
-  function idiomaDoNavegador(): string {
-    return typeof navigator === 'undefined' ? '' : navigator.language;
-  }
+  export { derivarRegiao };
 
   function audienciaDaSessao(): string {
     return sessaoAuth.logada ? 'user' : 'guest';
@@ -208,6 +201,26 @@
 
   const tocador = getTocador();
 
+  let ultimoOuvido = $state<ItemTrilho | null>(null);
+
+  $effect(() => {
+    if (!logada) {
+      ultimoOuvido = null;
+      return;
+    }
+    let ativo = true;
+    libraryRecents()
+      .then((dias) => {
+        if (ativo) ultimoOuvido = itemDoUltimoOuvido(dias);
+      })
+      .catch(() => {
+        if (ativo) ultimoOuvido = null;
+      });
+    return () => {
+      ativo = false;
+    };
+  });
+
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
     return secao.items.map(itemDoTrilho);
   }
@@ -219,10 +232,6 @@
     }
     const query = itemTipo ? `?tipo=${itemTipo}` : '';
     location.hash = `#/detail/${itemId}${query}`;
-  }
-
-  function abrirSecao(): void {
-    location.hash = '#/search';
   }
 
   function navegarAbas(evento: KeyboardEvent): void {
@@ -352,10 +361,21 @@
       />
     {:else}
       <div class="secoes">
-        {#if destaque}
+        {#if ultimoOuvido}
+          <HeroContinuar
+            titulo={ultimoOuvido.titulo}
+            subtitulo={ultimoOuvido.subtitulo}
+            tipo={ultimoOuvido.tipo}
+            imagemId={ultimoOuvido.imagemId}
+            images={imagens}
+            aoContinuar={() => void tocarCartao(ultimoOuvido!)}
+            aoVerDetalhe={() => abrirItem(ultimoOuvido!.id, ultimoOuvido!.tipo, ultimoOuvido!.albumId ?? null)}
+          />
+        {:else if destaque}
           <HeroContinuar
             titulo={destaque.title}
             subtitulo={destaque.subtitle}
+            tipo={destaque.type}
             imagemId={destaque.imageId}
             images={imagens}
             aoContinuar={() => void tocarCartao(itemDoTrilho(destaque), secaoDoDestaque?.title ?? '')}
@@ -368,7 +388,7 @@
             titulo={secao.title}
             subtitulo={secao.subtitle}
             itens={itensDe(secao)}
-            verTudo={secao.nextCursor ? abrirSecao : null}
+            verTudo={destinoDaSecaoHome(secao)}
             aoAbrirItem={abrirItem}
             aoTocarItem={(item) => void tocarCartao(item, secao.title)}
             cartao={cartao}

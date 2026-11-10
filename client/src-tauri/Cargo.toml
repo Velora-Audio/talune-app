@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-talune-protocol = { path = "../../talune-protocol", version = "0.17.0" }
+talune-protocol = { path = "../../talune-protocol", version = "0.20.0" }
 tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl"] }
 tauri-plugin-clipboard-manager = "2.5.0"
 tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros", "rt"] }
@@ -30,6 +30,7 @@ tauri-plugin-window-state = "2"
 [target.'cfg(windows)'.dependencies]
 talune-engine-pipe = { path = "../../talune-core/crates/talune-engine-pipe" }
 windows = { version = "0.62", features = [
+  "UI_ViewManagement",
   "Win32_Foundation",
   "Win32_Security",
   "Win32_System_JobObjects",
@@ -37,7 +38,8 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3.2", features = ["NSColor", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", features = ["NSColor", "NSColorSpace", "NSWindow"] }
+objc2-foundation = { version = "0.3.2", features = ["NSString", "NSUserDefaults"] }
 taluned-win = { path = "../engine" }
 
 [dev-dependencies]

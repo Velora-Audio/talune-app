@@ -6,12 +6,13 @@
   import PlayerBar from './components/player/PlayerBar.svelte';
   import PlayerFlutuante from './components/player/PlayerFlutuante.svelte';
   import PainelFila from './components/fila/PainelFila.svelte';
-  import Sidebar from './components/Sidebar.svelte';
+  import Sidebar, { type ItemPlaylist } from './components/Sidebar.svelte';
   import {
     authStatus,
     avisarPronto,
     clientInfo,
     libraryList,
+    libraryPlaylists,
     libraryStats,
     muteSet,
     onLink,
@@ -97,16 +98,29 @@
   let flutuante = $derived(ehFlutuante(variante));
   let custom = $derived(plataforma.emTauri && plataforma.sistema === 'windows');
   let contagens = $state<ContagensColecao | null>(null);
+  let playlists = $state<ItemPlaylist[]>([]);
 
   $effect(() => {
     if (!logada) {
       contagens = null;
+      playlists = [];
       return;
     }
     let ativo = true;
     libraryStats()
       .then((stats) => {
         if (ativo) contagens = stats;
+      })
+      .catch(() => undefined);
+    libraryPlaylists()
+      .then((itens) => {
+        if (!ativo) return;
+        playlists = itens.map((item) => ({
+          id: item.id,
+          rotulo: item.title,
+          rota: `/detail/${encodeURIComponent(item.id)}?tipo=playlist`,
+          imageId: item.imageId,
+        }));
       })
       .catch(() => undefined);
     return () => {
@@ -185,7 +199,7 @@
     <div class="arrasto-topo" data-tauri-drag-region aria-hidden="true"></div>
   {/if}
   <div class="coluna-trilho">
-    <Sidebar {logada} {contagens} />
+    <Sidebar {logada} {contagens} {playlists} />
   </div>
   <div class="conteudo">
     <BarraNav {logada} {nome} rotulo="Navegação" />
@@ -216,11 +230,6 @@
     block-size: 100dvb;
     overflow: hidden;
     --fila-linha: 1;
-    --fila-recuo: 0;
-  }
-
-  .casca[data-variante='compacta'] {
-    --fila-recuo: var(--reprodutor-altura, var(--tl-size-player-bar));
   }
 
   .casca[data-janela='custom'] {
@@ -256,9 +265,6 @@
     overflow: hidden;
   }
 
-  .casca[data-variante='compacta'] .coluna-trilho {
-    padding-block-end: var(--reprodutor-altura, var(--tl-size-player-bar));
-  }
 
   .conteudo {
     grid-column: 2;
@@ -303,12 +309,8 @@
     padding-block-end: calc(var(--tl-size-mini-player) + var(--tl-space-xl) + var(--tl-space-lg));
   }
 
-  .casca[data-variante='compacta'] .conteudo {
-    margin-block-end: var(--reprodutor-altura, var(--tl-size-player-bar));
-  }
-
-  .casca[data-variante='compacta'] main {
-    padding-block-end: var(--tl-space-xl);
+  .casca[data-variante='compacta'] .reprodutor {
+    grid-row: 2;
   }
 
   .casca[data-janela='custom'] .coluna-trilho,
@@ -316,9 +318,8 @@
     grid-row: 2;
   }
 
-  .casca[data-janela='custom'] .reprodutor {
-    grid-row: 2;
-    align-self: end;
+  .casca[data-janela='custom'][data-variante='compacta'] .reprodutor {
+    grid-row: 3;
   }
 
   .casca[data-janela='custom'][data-variante='completa'] .reprodutor {

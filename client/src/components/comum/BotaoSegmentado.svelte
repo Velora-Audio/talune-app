@@ -77,8 +77,8 @@
     }
 
     &[aria-selected='true'] {
-      background-color: var(--tl-color-accent-tint);
-      color: var(--tl-color-accent);
+      background-color: var(--tl-accent-efetivo-tint);
+      color: var(--tl-accent-efetivo);
     }
   }
 

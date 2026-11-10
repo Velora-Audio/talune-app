@@ -12,6 +12,12 @@ describe('Icone', () => {
     expect(fonte).toContain("'reticencias'");
   });
 
+  it('registra as reticências arredondadas sem trocar o glifo das reticências', () => {
+    expect(fonte).toContain("'reticencias-arredondadas'");
+    expect(fonte).toContain("'reticencias-arredondadas': 'bx-dots-horizontal-rounded'");
+    expect(fonte).toContain("reticencias: 'bx-dots-horizontal'");
+  });
+
   it('guarda um glifo para cada sentido do recolher', () => {
     expect(fonte).toContain("recolher: 'bx-arrow-from-left'");
     expect(fonte).toContain("expandir: 'bx-arrow-from-right'");
@@ -35,7 +41,12 @@ describe('Icone', () => {
 
   it('usa a fonte do Boxicons sem importar componente por ícone', () => {
     expect(fonte).not.toContain('@boxicons/svelte');
-    expect(fonte).toContain("preenchido ? 'bxf' : 'bx'");
+    expect(fonte).toContain("cheio ? 'bxf' : 'bx'");
+  });
+
+  it('play usa sempre a versão cheia do glifo', () => {
+    expect(fonte).toContain("SEMPRE_PREENCHIDOS: ReadonlySet<string> = new Set(['tocar'])");
+    expect(fonte).toContain('preenchido || SEMPRE_PREENCHIDOS.has(nome)');
   });
 
   it('usa vetor próprio só para explícito; o resto é classe da fonte', () => {

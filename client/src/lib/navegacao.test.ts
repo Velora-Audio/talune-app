@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLECAO_PADRAO, dividirColecao, secoesVisiveis } from './navegacao';
+import { COLECAO, secoesVisiveis } from './navegacao';
 
 describe('secoesVisiveis', () => {
   it('mostra principal e colecao quando logada', () => {
@@ -9,63 +9,42 @@ describe('secoesVisiveis', () => {
     expect(secoes.colecao.length).toBeGreaterThan(0);
   });
 
-  it('a colecao segue a ordem do dono e leva cada area para sua rota', () => {
+  it('a colecao da barra segue a ordem do dono e leva cada area para sua rota', () => {
     const colecao = secoesVisiveis(true).colecao;
 
     expect(colecao.map((item) => item.rotulo)).toEqual([
-      'Mixes e rádios',
-      'Playlists',
-      'Álbuns',
-      'Faixas',
-      'Vídeos',
+      'Adições recentes',
       'Artistas',
-      'Compras',
-      'Salvar para depois',
-      'Baixados',
-    ]);
-    expect(colecao.find((item) => item.rotulo === 'Álbuns')?.rota).toBe('/library/albuns');
-  });
-
-  it('a colecao padrao mostra as quatro primeiras areas na ordem do dono', () => {
-    expect(COLECAO_PADRAO).toEqual(['mixes', 'playlists', 'albuns', 'faixas']);
-
-    const { visiveis } = dividirColecao(secoesVisiveis(true).colecao);
-
-    expect(visiveis.map((item) => item.rotulo)).toEqual([
-      'Mixes e rádios',
-      'Playlists',
       'Álbuns',
-      'Faixas',
+      'Músicas',
+    ]);
+    expect(colecao.map((item) => item.rota)).toEqual([
+      '/library/recentes',
+      '/library/artistas',
+      '/library/albuns',
+      '/library/faixas',
     ]);
   });
 
-  it('as areas restantes ficam no grupo oculto', () => {
-    const { ocultos } = dividirColecao(secoesVisiveis(true).colecao);
+  it('a colecao da barra nao carrega o restante da biblioteca', () => {
+    const ids = COLECAO.map((item) => item.id);
 
-    expect(ocultos.map((item) => item.rotulo)).toEqual([
-      'Vídeos',
-      'Artistas',
-      'Compras',
-      'Salvar para depois',
-      'Baixados',
-    ]);
+    expect(ids).not.toContain('mixes');
+    expect(ids).not.toContain('playlists');
+    expect(ids).not.toContain('videos');
+    expect(ids).not.toContain('compras');
+    expect(ids).not.toContain('salvar');
+    expect(ids).not.toContain('baixados');
   });
 
   it('cada area leva o icone pedido pelo dono', () => {
-    const icones = Object.fromEntries(
-      secoesVisiveis(true).colecao.map((item) => [item.id, item.icone]),
-    );
+    const icones = Object.fromEntries(COLECAO.map((item) => [item.id, item.icone]));
 
     expect(icones).toEqual({
-      mixes: 'radio',
-      playlists: 'lista-musica',
+      recentes: 'recentes',
+      artistas: 'artista',
       albuns: 'album',
       faixas: 'musica',
-      videos: 'video',
-      artistas: 'artista',
-      compras: 'compras',
-      salvar: 'salvar',
-      baixados: 'baixados',
     });
   });
 
@@ -113,13 +92,13 @@ describe('secoesVisiveis', () => {
 
     expect(contagem('Álbuns')).toBe(224);
     expect(contagem('Artistas')).toBe(261);
-    expect(contagem('Faixas')).toBe(213);
-    expect(contagem('Playlists')).toBe(11);
-    expect(contagem('Baixados')).toBe(4);
-    expect(contagem('Mixes e rádios')).toBeNull();
+    expect(contagem('Músicas')).toBe(213);
+    expect(contagem('Adições recentes')).toBeNull();
   });
 
   it('sem estatistica nao inventa contagem', () => {
     expect(secoesVisiveis(true).colecao.every((item) => item.contagem == null)).toBe(true);
   });
 });
+
+

@@ -42,6 +42,14 @@ cargo build --release
 reescreve o lock SHA-256. Requer o repositório irmão no disco ou a variável
 `TALUNE_DESIGN_DIR`.
 
+### Dev no navegador
+
+`npm run dev` sobe só o Vite em `http://localhost:1420`. Fora do shell Tauri,
+`src/lib/ipc/navegador/ativar.ts` instala `mockIPC` de `@tauri-apps/api/mocks`
+apenas em `import.meta.env.DEV`, com dados de teste e eventos simulados; use o
+DevTools do Chrome para inspecionar a UI. O build de produção não inclui o mock.
+Capas usam o esquema `talune-cover://` e caem no placeholder no navegador.
+
 ## Estrutura
 
 ```text

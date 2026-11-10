@@ -75,7 +75,7 @@ describe('app', () => {
     expect(regra('.reprodutor')).toContain('inset-block-end: 0');
   });
 
-  it('reprodutor ocupa a largura inteira sobre o fim do conteúdo, sem sair do rodapé', () => {
+  it('reprodutor ocupa a largura inteira e fica no rodapé; a pill é que sobrepõe o conteúdo', () => {
     expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
     expect(regra('.reprodutor')).toContain('grid-row: 1');
     expect(regra('.reprodutor')).toContain('align-self: end');
@@ -239,22 +239,34 @@ describe('app', () => {
     );
   });
 
-  it('a barra compacta reserva o mesmo espaço, pois agora também sobrepõe', () => {
-    const conteudo = regra(".casca[data-variante='compacta'] .conteudo");
-
-    expect(conteudo).toContain(
-      'margin-block-end: var(--reprodutor-altura, var(--tl-size-player-bar))',
+  it('a barra compacta tem linha própria no grid, abaixo do trilho, do conteúdo e da fila', () => {
+    expect(regra('.casca')).toContain('grid-template-rows: minmax(0, 1fr) auto');
+    expect(regra(".casca[data-janela='custom']")).toContain(
+      'grid-template-rows: auto minmax(0, 1fr) auto',
     );
-    expect(regra(".casca[data-variante='compacta'] main")).toContain(
-      'padding-block-end: var(--tl-space-xl)',
+    expect(regra(".casca[data-variante='compacta'] .reprodutor")).toContain('grid-row: 2');
+    expect(regra(".casca[data-janela='custom'][data-variante='compacta'] .reprodutor")).toContain(
+      'grid-row: 3',
     );
   });
 
-  it('trilho reserva embaixo a altura medida do reprodutor, com o token de fallback', () => {
+  it('nada reserva espaço para a barra compacta por margem, padding ou variável da fila', () => {
+    expect(css).not.toContain("[data-variante='compacta'] .conteudo");
+    expect(css).not.toContain("[data-variante='compacta'] .coluna-trilho");
+    expect(css).not.toContain("[data-variante='compacta'] main");
+    expect(css).not.toContain('--fila-recuo');
+  });
+
+  it('a altura medida do reprodutor segue exposta para a pill e para a fila sobreposta', () => {
     expect(fonte).toContain('{@attach observarAlturaReprodutor}');
-    expect(regra(".casca[data-variante='compacta'] .coluna-trilho")).toContain(
-      'padding-block-end: var(--reprodutor-altura, var(--tl-size-player-bar))',
-    );
+  });
+
+  it('a fila fica na linha do conteúdo, e a barra compacta numa linha abaixo dela', () => {
+    const fila = readFileSync(new URL('./components/fila/PainelFila.svelte', import.meta.url), 'utf8');
+
+    expect(fila).toContain('grid-row: var(--fila-linha, 1)');
+    expect(regra('.casca')).toContain('--fila-linha: 1');
+    expect(regra(".casca[data-janela='custom']")).toContain('--fila-linha: 2');
   });
 
   it('na pill o trilho vai até o inferior, sem reserva', () => {
@@ -266,9 +278,9 @@ describe('app', () => {
     expect(render(App).body).toMatch(/class="casca[^"]*"[^>]*data-variante="compacta"/);
   });
 
-  it('a barra compacta segue ocupando o rodapé inteiro, sobre o fim do conteúdo', () => {
+  it('a barra compacta segue ocupando a largura inteira, agora na linha de baixo', () => {
     expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
-    expect(regra('.reprodutor')).toContain('grid-row: 1');
     expect(regra('.reprodutor')).toContain('align-self: end');
+    expect(regra(".casca[data-variante='compacta'] .reprodutor")).not.toContain('grid-column');
   });
 });

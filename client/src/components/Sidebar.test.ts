@@ -1,14 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BarraLateral, barraLateral } from '../lib/barraLateral.svelte';
-import { ColecaoExpandida, colecaoExpandida } from '../lib/colecaoExpandida.svelte';
 import Sidebar, {
   contagemVisivel,
-  grupoDeExtrasAberto,
   itemVisivel,
   precisaEntrar,
-  type ItemColecao,
   type ItemPlaylist,
 } from './Sidebar.svelte';
 
@@ -43,47 +40,22 @@ function classe(body: string, nome: string): number {
   ).length;
 }
 
-function grupoOculto(body: string): string {
-  const marcador = body.indexOf('grupo grupo-extra');
-  if (marcador === -1) return '';
-  const inicio = body.lastIndexOf('<ul', marcador);
-  return body.slice(inicio, body.indexOf('</ul>', marcador));
-}
-
-function idDoGrupo(body: string): string {
-  return /<ul id="([^"]+)"/.exec(grupoOculto(body))?.[1] ?? '';
-}
-
-function grupoOcultoEstaFechado(body: string): boolean {
-  const grupo = grupoOculto(body);
-  const abertura = grupo.slice(0, grupo.indexOf('>') + 1);
-  return /\shidden(?=[\s=>])/.test(abertura);
-}
-
-function etiquetasDoGrupo(body: string): string[] {
-  return [...grupoOculto(body).matchAll(/<a[^>]*aria-label="([^"]+)"/g)].map(
-    (achado) => achado[1] ?? '',
-  );
-}
-
 beforeEach(() => {
   roteador.location = '/';
-  colecaoExpandida.expandida = false;
   barraLateral.recolhida = false;
 });
-
-
-const colecao: ItemColecao[] = [
-  { id: 'albuns', rotulo: 'Álbuns', rota: '/library/albuns', contagem: 612 },
-  { id: 'artistas', rotulo: 'Artistas', rota: '/library/artistas' },
-];
 
 const playlists: ItemPlaylist[] = [
   {
     id: 'madrugada',
     rotulo: 'Sessão da madrugada',
-    rota: '/playlists/madrugada',
-    meta: '48 faixas',
+    rota: '/detail/madrugada?tipo=playlist',
+    imageId: 'pl/madrugada',
+  },
+  {
+    id: 'trem',
+    rotulo: 'Para ler no trem',
+    rota: '/detail/trem?tipo=playlist',
   },
 ];
 
@@ -109,9 +81,12 @@ describe('Sidebar', () => {
     expect(regra('.rodape')).toContain('margin-block-start: auto');
   });
 
-  it('lista a coleção direto, sem accordion', () => {
+  it('lista a coleção direto, sem accordion nem botão de mais opções', () => {
     expect(fonte).not.toContain('<details');
     expect(fonte).not.toContain('<summary');
+    expect(fonte).not.toContain('mais-opcoes');
+    expect(fonte).not.toContain('Ver mais opções');
+    expect(fonte).not.toContain('colecaoExpandida');
     expect(fonte).toContain('class="titulo-grupo"');
   });
 
@@ -162,7 +137,7 @@ describe('Sidebar', () => {
 
     expect(bloco).toContain('href="#/"');
     expect(bloco).toContain("aria-current={rotaAtual('/')}");
-    expect(bloco).toContain('title={barraLateral.recolhida ? \'Música\'');
+    expect(bloco).toContain("title={barraLateral.recolhida ? 'Música'");
   });
 
   it('o toggle troca de glifo: seta para cada lado, sem giro', () => {
@@ -223,7 +198,6 @@ describe('Sidebar', () => {
     );
   });
 
-
   it('no macOS o trilho usa o padding do Tidal: 16 nas laterais, semáforos a 22', () => {
     expect(regra(".trilho[data-so='macos']")).toContain('padding-inline: var(--tl-space-lg)');
     expect(regra(".trilho[data-so='macos'] .cabecalho")).toContain(
@@ -265,6 +239,20 @@ describe('Sidebar', () => {
   it('o trilho não pinta fundo próprio: funde com a página', () => {
     expect(regra('.trilho')).not.toContain('background');
     expect(regra('.trilho')).toContain('border-inline-end');
+  });
+
+  it('a capa da playlist é quadrada, recortada e cai no placeholder sem imagem', () => {
+    expect(regra('.playlist-arte')).toContain('inline-size: var(--tl-size-cover-row)');
+    expect(regra('.playlist-arte')).toContain('block-size: var(--tl-size-cover-row)');
+    expect(regra('.playlist-capa')).toContain('object-fit: cover');
+  });
+
+  it('recolhida, a playlist fica só com a capa centralizada', () => {
+    const recolhida = css.slice(css.indexOf(".trilho[data-recolhida='true'] {"));
+
+    expect(recolhida).toContain('.playlist');
+    expect(recolhida).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(recolhida).toContain('justify-items: center');
   });
 });
 
@@ -386,51 +374,46 @@ describe('Sidebar sem as props novas', () => {
     expect(body).toContain('Música');
     expect(body).toContain('Explorar');
     expect(body).toContain('aria-label="Principal"');
-    expect(body).not.toContain('Suas playlists');
+    expect(body).not.toContain('aria-label="Playlists"');
     expect(body).not.toContain('class="contagem');
   });
 
-  it('logada, a coleção lista as nove areas na ordem do dono', () => {
+  it('logada, a coleção lista só as quatro areas da barra, na ordem do dono', () => {
     const { body } = render(Sidebar, { props: { logada: true } });
 
     expect(body).toContain('Coleção');
+    expect(body).toContain('>Adições recentes<');
+    expect(body).toContain('>Artistas<');
     expect(body).toContain('>Álbuns<');
-    expect(body).toContain('aria-label="Álbuns"');
-    expect(body).toContain('>Mixes e rádios<');
-    expect(body).toContain('>Salvar para depois<');
-    expect(body).toContain('>Baixados<');
+    expect(body).toContain('>Músicas<');
+    expect(body).not.toContain('>Mixes e rádios<');
+    expect(body).not.toContain('>Vídeos<');
+    expect(body).not.toContain('>Compras<');
+    expect(body).not.toContain('>Salvar para depois<');
+    expect(body).not.toContain('>Baixados<');
     expect(body).not.toContain('>Biblioteca<');
     expect(body).not.toContain('class="contagem');
 
-    const ordem = [
-      'Mixes e rádios',
-      'Playlists',
-      'Álbuns',
-      'Faixas',
-      'Vídeos',
-      'Artistas',
-      'Compras',
-      'Salvar para depois',
-      'Baixados',
-    ];
+    const ordem = ['Adições recentes', 'Artistas', 'Álbuns', 'Músicas'];
     const posicoes = ordem.map((rotulo) => body.indexOf(`>${rotulo}<`));
     expect(posicoes).toEqual([...posicoes].sort((a, b) => a - b));
   });
+
+  it('o título Coleção leva para a hub', () => {
+    const { body } = render(Sidebar, { props: { logada: true } });
+    const href = body.indexOf('href="#/library"');
+    const inicio = body.lastIndexOf('<a', href);
+    const titulo = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(titulo).toContain('aria-label="Ver todas as coleções"');
+    expect(titulo).toMatch(/class="titulo-grupo/);
+    expect(titulo).toContain('>Coleção');
+  });
 });
 
-describe('Sidebar com coleção e contagens', () => {
-  it('desenha a coleção fixa e ainda aceita itens extras', () => {
-    const semItens = render(Sidebar, { props: { logada: true } });
-    expect(semItens.body).toContain('>Álbuns<');
-    expect(semItens.body).toContain('Artistas');
-
-    const { body } = render(Sidebar, { props: { logada: true, itensColecao: colecao } });
-
-    expect(body).toContain('aria-label="Coleção"');
-    expect(classe(body, 'item')).toBeGreaterThan(classe(semItens.body, 'item'));
-  });
-
-  it('contagem do contrato aparece no item da coleção', () => {
+describe('Sidebar com contagens', () => {
+  it('contagem do contrato aparece nos itens da coleção', () => {
     const { body } = render(Sidebar, {
       props: {
         logada: true,
@@ -438,230 +421,66 @@ describe('Sidebar com coleção e contagens', () => {
       },
     });
 
+    expect(classe(body, 'contagem')).toBe(3);
     expect(body).toContain('224');
     expect(body).toContain('261');
     expect(body).toContain('213');
-    expect(body).toContain('11');
-    expect(body).toContain('4');
   });
 
   it('contagem só nasce com número, inclusive zero', () => {
     const { body } = render(Sidebar, {
       props: {
         logada: true,
-        itensColecao: [
-          { id: 'albuns', rotulo: 'Álbuns', rota: '/library/albuns', contagem: 612 },
-          { id: 'artistas', rotulo: 'Artistas', rota: '/library/artistas' },
-          { id: 'faixas', rotulo: 'Faixas', rota: '/library/faixas', contagem: 0 },
-        ],
+        contagens: { tracks: 0, albums: 0, artists: 0, playlists: 0, downloads: 0 },
       },
     });
 
-    expect(classe(body, 'contagem')).toBe(2);
-    expect(body).toContain('612');
+    expect(classe(body, 'contagem')).toBe(3);
     expect(body).toContain('>0<');
-  });
-
-  it('item com requires_session não vira lista simulada', () => {
-    const itens: ItemColecao[] = [
-      { id: 'albuns', rotulo: 'Álbuns', rota: '/library/albuns', contagem: 612 },
-      { id: 'baixados', rotulo: 'Baixados', rota: '/library/baixados', requiresSession: true },
-    ];
-
-    const deslogada = render(Sidebar, { props: { logada: false, itensColecao: itens } });
-    expect(deslogada.body).not.toContain('Baixados');
-    expect(deslogada.body).toContain('aria-label="Entrar para ver a coleção"');
-
-    const logada = render(Sidebar, { props: { logada: true, itensColecao: itens } });
-    expect(logada.body).toContain('Baixados');
-    expect(logada.body).not.toContain('Entrar para ver a coleção');
-  });
-});
-
-describe('Coleção compacta', () => {
-  it('mostra por padrão as quatro áreas principais, na ordem do dono', () => {
-    const { body } = render(Sidebar, { props: { logada: true } });
-    const botao = body.indexOf('mais-opcoes');
-    const visiveis = ['Mixes e rádios', 'Playlists', 'Álbuns', 'Faixas'];
-
-    expect(botao).toBeGreaterThan(-1);
-    for (const rotulo of visiveis) {
-      const posicao = body.indexOf(`>${rotulo}<`);
-      expect(posicao).toBeGreaterThan(-1);
-      expect(posicao).toBeLessThan(botao);
-    }
-  });
-
-  it('deixa as cinco áreas restantes no grupo recolhido', () => {
-    const { body } = render(Sidebar, { props: { logada: true } });
-
-    expect(grupoOcultoEstaFechado(body)).toBe(true);
-    expect(etiquetasDoGrupo(body)).toEqual([
-      'Vídeos',
-      'Artistas',
-      'Compras',
-      'Salvar para depois',
-      'Baixados',
-    ]);
-    expect(body.indexOf('href="#/library/videos"')).toBeGreaterThan(body.indexOf('mais-opcoes'));
-  });
-
-  it('o botão anuncia o estado e aponta para o grupo que controla', () => {
-    const { body } = render(Sidebar, { props: { logada: true } });
-    const inicio = body.indexOf('mais-opcoes');
-    const botao = body.slice(inicio, body.indexOf('</button>', inicio));
-
-    expect(botao).toContain('aria-expanded="false"');
-    expect(botao).toContain(`aria-controls="${idDoGrupo(body)}"`);
-    expect(botao).toContain('aria-label="Ver mais opções"');
-    expect(botao).toContain('>Ver mais opções<');
-  });
-
-  it('o grupo usa id único e o botão aponta para ele', () => {
-    const body = render(Sidebar, { props: { logada: true } }).body;
-
-    expect(idDoGrupo(body)).not.toBe('');
-    expect(idDoGrupo(body)).not.toBe('colecao-mais');
-    expect(fonte).toContain('const idExtras = $props.id()');
-  });
-
-  it('"Ver menos" recolhe mesmo com uma rota oculta ativa', () => {
-    expect(grupoDeExtrasAberto(false, true, true)).toBe(false);
-    expect(fonte).toContain('recolhidaAuto = !abrir');
-  });
-
-  it('navegar para outra rota oculta reabre o grupo', () => {
-    expect(grupoDeExtrasAberto(false, true, false)).toBe(true);
-    expect(fonte).toContain('if (router.location) recolhidaAuto = false');
-  });
-
-  it('expandida, mostra as nove áreas e troca o rótulo para Ver menos', () => {
-    colecaoExpandida.expandida = true;
-
-    const { body } = render(Sidebar, { props: { logada: true } });
-    const inicio = body.indexOf('mais-opcoes');
-    const botao = body.slice(inicio, body.indexOf('</button>', inicio));
-
-    expect(grupoOcultoEstaFechado(body)).toBe(false);
-    expect(etiquetasDoGrupo(body)).toHaveLength(5);
-    expect(botao).toContain('aria-expanded="true"');
-    expect(botao).toContain('aria-label="Ver menos"');
-    expect(botao).toContain('>Ver menos<');
-  });
-
-  it('a rota oculta ativa abre o grupo sem gravar a preferência', () => {
-    roteador.location = '/library/baixados';
-
-    const { body } = render(Sidebar, { props: { logada: true } });
-    const inicio = body.indexOf('href="#/library/baixados"');
-    const item = body.slice(inicio, body.indexOf('</a>', inicio));
-
-    expect(grupoOcultoEstaFechado(body)).toBe(false);
-    expect(item).toContain('aria-current="page"');
-    expect(colecaoExpandida.expandida).toBe(false);
-  });
-
-  it('não abre o grupo quando a rota ativa é uma das visíveis', () => {
-    roteador.location = '/library/faixas';
-
-    const { body } = render(Sidebar, { props: { logada: true } });
-
-    expect(grupoOcultoEstaFechado(body)).toBe(true);
-  });
-
-  it('recolhida, o botão continua com rótulo acessível e só o ícone visível', () => {
-    barraLateral.recolhida = true;
-
-    const { body } = render(Sidebar, { props: { logada: true } });
-    const inicio = body.indexOf('mais-opcoes');
-    const botao = body.slice(inicio, body.indexOf('</button>', inicio));
-
-    expect(botao).toContain('aria-label="Ver mais opções"');
-    expect(botao).toContain('title="Ver mais opções"');
-    expect(botao).toMatch(/class="rotulo\b/);
-    expect(regra('.mais-opcoes')).toContain('inline-size: 100%');
-  });
-
-  it('o grupo extra some com display none quando escondido', () => {
-    expect(regra('.grupo-extra')).toContain('margin-block-start');
-    expect(css).toMatch(/\.grupo-extra\s*\{[^}]*&\[hidden\]\s*\{\s*display: none;/);
-  });
-});
-
-describe('estado da coleção expandida', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('recolhe por padrão quando não há preferência gravada', () => {
-    expect(new ColecaoExpandida().expandida).toBe(false);
-  });
-
-  it('grava a escolha em talune.colecao-expandida', () => {
-    const dados = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (chave: string) => dados.get(chave) ?? null,
-      setItem: (chave: string, valor: string) => {
-        dados.set(chave, valor);
-      },
-    });
-    const colecao = new ColecaoExpandida();
-
-    colecao.alternar();
-
-    expect(colecao.expandida).toBe(true);
-    expect(dados.get('talune.colecao-expandida')).toBe('true');
-
-    colecao.alternar();
-
-    expect(colecao.expandida).toBe(false);
-    expect(dados.get('talune.colecao-expandida')).toBe('false');
-  });
-
-  it('restaura a preferência gravada', () => {
-    vi.stubGlobal('localStorage', { getItem: () => 'true', setItem: () => {} });
-
-    expect(new ColecaoExpandida().expandida).toBe(true);
-  });
-
-  it('descarta valor desconhecido e recolhe', () => {
-    vi.stubGlobal('localStorage', { getItem: () => 'talvez', setItem: () => {} });
-
-    expect(new ColecaoExpandida().expandida).toBe(false);
-  });
-
-  it('sem armazenamento, expande em memória', () => {
-    vi.stubGlobal('localStorage', undefined);
-    const colecao = new ColecaoExpandida();
-
-    colecao.alternar();
-
-    expect(colecao.expandida).toBe(true);
   });
 });
 
 describe('Sidebar com playlists', () => {
   it('só desenha playlists quando recebe as linhas', () => {
     const semPlaylists = render(Sidebar, { props: { logada: true } });
-    expect(semPlaylists.body).not.toContain('Suas playlists');
+    expect(semPlaylists.body).not.toContain('aria-label="Playlists"');
 
     const { body } = render(Sidebar, { props: { logada: true, playlists } });
 
-    expect(body).toContain('Suas playlists');
+    expect(body).toContain('>Playlists<');
     expect(body).toContain('Sessão da madrugada');
-    expect(body).toContain('48 faixas');
+    expect(body).toContain('Para ler no trem');
   });
 
-  it('metadado ausente não deixa linha órfã', () => {
+  it('cada playlist mostra a capa quadrada e o nome, sem metadado', () => {
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+
+    expect(classe(body, 'playlist-capa')).toBe(1);
+    expect(body).toContain('image%2F160%2Fpl%2Fmadrugada');
+    expect(body).toContain('Sessão da madrugada');
+    expect(classe(body, 'playlist-meta')).toBe(0);
+  });
+
+  it('playlist sem imagem cai no placeholder, sem inventar URL', () => {
     const { body } = render(Sidebar, {
-      props: {
-        logada: true,
-        playlists: [{ id: 'trem', rotulo: 'Para ler no trem', rota: '/playlists/trem' }],
-      },
+      props: { logada: true, playlists: [playlists[1]!] },
     });
 
+    expect(classe(body, 'playlist-capa')).toBe(0);
+    expect(body).toContain('bx-list-music');
     expect(body).toContain('Para ler no trem');
-    expect(classe(body, 'playlist-meta')).toBe(0);
+  });
+
+  it('colapsada, a playlist mantém só a capa com nome acessível', () => {
+    barraLateral.recolhida = true;
+
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+    const inicio = body.indexOf('href="#/detail/madrugada?tipo=playlist"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('aria-label="Sessão da madrugada"');
+    expect(linha).toContain('title="Sessão da madrugada"');
+    expect(linha).toMatch(/class="playlist-arte/);
   });
 
   it('playlist com requires_session vira convite Entrar', () => {

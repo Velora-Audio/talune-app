@@ -168,4 +168,16 @@ describe('Volume', () => {
     const cheio = render(Volume, { props: propriedades({ nivel: 0.5 }) }).body;
     expect(cheio).toContain('bx-volume-full');
   });
+
+  it('desenha os glifos de volume preenchidos (bxf), inclusive o travado', () => {
+    const mudo = render(Volume, { props: propriedades({ nivel: 0.8, mudo: true }) }).body;
+    const baixo = render(Volume, { props: propriedades({ nivel: 0.3 }) }).body;
+    const cheio = render(Volume, { props: propriedades({ nivel: 0.5 }) }).body;
+
+    expect(mudo).toContain('class="bxf bx-volume-mute ');
+    expect(baixo).toContain('class="bxf bx-volume-low ');
+    expect(cheio).toContain('class="bxf bx-volume-full ');
+    expect(cheio).not.toMatch(/class="bx bx-/);
+    expect(fonte).not.toMatch(/<Icone (?![^>]*preenchido)/);
+  });
 });

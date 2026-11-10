@@ -38,7 +38,7 @@
   title={desabilitado ? motivo : undefined}
   onclick={() => aoAcionar()}
 >
-  <Icone {nome} tamanho={destaque ? 'grande' : 'padrao'} />
+  <Icone {nome} preenchido tamanho={destaque ? 'grande' : 'padrao'} />
 </button>
 
 <style>

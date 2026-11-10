@@ -4,7 +4,7 @@
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
-  export type TipoCartao = 'artist' | 'album' | 'playlist' | 'track';
+  export type TipoCartao = 'artist' | 'album' | 'playlist' | 'track' | 'video';
 
   interface Propriedades {
     titulo: string;

@@ -1,6 +1,8 @@
 <script module lang="ts">
-  import type { LibraryKind, LibrarySort, LibrarySync } from '../lib/ipc/types';
+  import type { ItemTrilho } from '../components/comum/Trilho.svelte';
+  import { libraryQuery, librarySync } from '../lib/ipc/commands';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import type { LibraryItem, LibraryKind, LibrarySort, LibrarySync } from '../lib/ipc/types';
 
   export type ModoColecao = 'grade' | 'lista' | 'wip';
 
@@ -53,13 +55,6 @@
       kind: 'playlists',
       modo: 'grade',
     },
-    mixes: {
-      id: 'mixes',
-      rotulo: 'Mixes e rádios',
-      descricao: 'Mixes e rádios ainda não têm método no contrato da biblioteca.',
-      kind: null,
-      modo: 'wip',
-    },
     videos: {
       id: 'videos',
       rotulo: 'Vídeos',
@@ -105,6 +100,85 @@
   export function descreverEstatisticas(stats: LibrarySync): string {
     return `Sincronizado: ${stats.tracks} faixas · ${stats.albums} álbuns · ${stats.artists} artistas · ${stats.playlists} playlists`;
   }
+
+  export type KindCarrossel = 'artists' | 'albums' | 'tracks' | 'playlists';
+
+  export type IdGrupoHub = 'recentes' | 'artistas' | 'albuns' | 'faixas' | 'playlists';
+
+  export interface GrupoHub {
+    id: IdGrupoHub;
+    titulo: string;
+    rotaTudo: string;
+    kind: KindCarrossel | null;
+  }
+
+  export const GRUPOS_HUB: readonly GrupoHub[] = [
+    { id: 'recentes', titulo: 'Adições recentes', rotaTudo: '#/library/recentes', kind: null },
+    { id: 'artistas', titulo: 'Artistas', rotaTudo: '#/library/artistas/tudo', kind: 'artists' },
+    { id: 'albuns', titulo: 'Álbuns', rotaTudo: '#/library/albuns/tudo', kind: 'albums' },
+    { id: 'faixas', titulo: 'Músicas', rotaTudo: '#/library/faixas/tudo', kind: 'tracks' },
+    { id: 'playlists', titulo: 'Playlists', rotaTudo: '#/library/playlists/tudo', kind: 'playlists' },
+  ];
+
+  export const LIMITE_CARROSSEL = 10;
+
+  export interface EstadoCarrossel {
+    itens: ItemTrilho[];
+    carregando: boolean;
+    erro: string | null;
+    offline: boolean;
+  }
+
+  function carrosselVazio(): EstadoCarrossel {
+    return { itens: [], carregando: false, erro: null, offline: false };
+  }
+
+  export const estadoHub = $state<Record<KindCarrossel, EstadoCarrossel>>({
+    artists: carrosselVazio(),
+    albums: carrosselVazio(),
+    tracks: carrosselVazio(),
+    playlists: carrosselVazio(),
+  });
+
+  export function rotaTudoDe(id: IdGrupoHub): string {
+    return GRUPOS_HUB.find((grupo) => grupo.id === id)?.rotaTudo ?? '#/library';
+  }
+
+  export function itemDaBiblioteca(item: LibraryItem): ItemTrilho {
+    return {
+      id: item.id,
+      titulo: item.title,
+      subtitulo: item.subtitle,
+      imagemId: item.imageId,
+      tipo: item.type,
+      tier: item.qualityTier,
+      artistaId: item.artistId,
+      albumId: item.albumId,
+      explicito: item.explicit,
+    };
+  }
+
+  export async function carregarGrupoHub(kind: KindCarrossel): Promise<void> {
+    const estado = estadoHub[kind];
+    if (estado.carregando) return;
+    estado.carregando = true;
+    estado.erro = null;
+    estado.offline = false;
+    try {
+      const pagina = await libraryQuery({ kind, limit: LIMITE_CARROSSEL, offset: 0, sort: 'added' });
+      estado.itens = pagina.items.map(itemDaBiblioteca);
+    } catch (falha) {
+      estado.erro = descreverErroBiblioteca(falha);
+      estado.offline = engineIndisponivel(falha, estado.erro);
+    } finally {
+      estado.carregando = false;
+    }
+  }
+
+  export async function carregarHub(): Promise<void> {
+    const kinds = GRUPOS_HUB.flatMap((grupo) => (grupo.kind === null ? [] : [grupo.kind]));
+    await Promise.all(kinds.map((kind) => carregarGrupoHub(kind)));
+  }
 </script>
 
 <script lang="ts">
@@ -113,17 +187,20 @@
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import Falha from '../components/comum/Falha.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
+  import Trilho from '../components/comum/Trilho.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
-  import { libraryQuery, librarySync } from '../lib/ipc/commands';
-  import type { LibraryItem } from '../lib/ipc/types';
+  import { recentesAlbum } from '../lib/recentesAlbum.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { itemDoRecente, rotaDoAlbumRecente } from './LibraryRecentes.svelte';
 
   let { params }: { params?: { colecao?: string } } = $props();
 
   const tocador = getTocador();
   const LIMITE = 50;
 
-  const definicao = $derived(definirColecao(params?.colecao));
+  const slug = $derived(params?.colecao?.trim() ?? '');
+  const definicao = $derived(slug === '' ? null : definirColecao(slug));
+  const ehHub = $derived(definicao === null);
 
   let ordenacao = $state('added' as (typeof ORDENACOES)[number]['id']);
   let itens = $state<LibraryItem[]>([]);
@@ -140,11 +217,22 @@
 
   const temMais = $derived(itens.length < total);
   const estatisticas = $derived(sincronizado ? descreverEstatisticas(sincronizado) : '');
+  const itensRecentes = $derived(
+    recentesAlbum.entradas.slice(0, LIMITE_CARROSSEL).map((entrada) => itemDoRecente(entrada.album)),
+  );
+
+  $effect(() => {
+    if (!ehHub) return;
+    if (recentesAlbum.entradas.length === 0 && !recentesAlbum.carregando) {
+      void recentesAlbum.carregarPrimeira();
+    }
+    void carregarHub();
+  });
 
   $effect(() => {
     const colecao = definicao;
     const ordem = ordenacao;
-    if (colecao.kind === null) {
+    if (colecao === null || colecao.kind === null) {
       pedidoAtual += 1;
       itens = [];
       total = 0;
@@ -156,6 +244,38 @@
     }
     void carregarPrimeira(colecao.kind, ordem);
   });
+
+  function abrirRecente(id: string): void {
+    const entrada = recentesAlbum.entradas.find((candidata) => candidata.album.id === id);
+    location.hash = `#${entrada ? rotaDoAlbumRecente(entrada) : `/detail/${encodeURIComponent(id)}?tipo=album`}`;
+  }
+
+  function abrirHub(id: string): void {
+    const achado = GRUPOS_HUB.flatMap((grupo) =>
+      grupo.kind === null ? [] : estadoHub[grupo.kind].itens,
+    ).find((candidato) => candidato.id === id);
+    if (!achado) return;
+    if (achado.tipo === 'track' && achado.albumId) {
+      location.hash = `#/detail/${encodeURIComponent(achado.albumId)}?tipo=album&faixa=${encodeURIComponent(id)}`;
+      return;
+    }
+    location.hash = `#/detail/${encodeURIComponent(id)}?tipo=${achado.tipo}`;
+  }
+
+  async function tocarHub(item: ItemTrilho): Promise<void> {
+    const faixas = estadoHub.tracks.itens;
+    const indice = faixas.findIndex((faixa) => faixa.id === item.id);
+    if (indice < 0) return;
+    if (item.id === tocador.faixaId) {
+      await tocador.alternarReproducao();
+      return;
+    }
+    await tocador.tocarLista(
+      faixas.map((faixa) => faixa.id),
+      indice,
+      { kind: 'library', title: 'Músicas' },
+    );
+  }
 
   async function carregarPrimeira(
     kind: NonNullable<DefinicaoColecao['kind']>,
@@ -184,7 +304,7 @@
   }
 
   async function carregarMais(): Promise<void> {
-    const kind = definicao.kind;
+    const kind = definicao?.kind ?? null;
     if (kind === null || carregandoMais || !temMais) return;
     const pedido = pedidoAtual;
     carregandoMais = true;
@@ -217,7 +337,7 @@
     erroSincronizacao = null;
     try {
       sincronizado = await librarySync('full');
-      if (definicao.kind !== null) {
+      if (definicao?.kind) {
         await carregarPrimeira(definicao.kind, ordenacao);
       }
     } catch (falha) {
@@ -256,7 +376,103 @@
   }
 </script>
 
-<section class="rota" aria-labelledby="library-title">
+{#snippet carrossel(
+  titulo: string,
+  rotaTudo: string,
+  itens: ItemTrilho[],
+  carregando: boolean,
+  erro: string | null,
+  offline: boolean,
+  aoRecarregar: () => void,
+  aoAbrirItem: (id: string) => void,
+  aoTocarItem: ((item: ItemTrilho) => void) | null,
+)}
+  {#if carregando && itens.length === 0}
+    <Esqueleto variante="grade" rotulo={`Carregando ${titulo}…`} quantidade={4} />
+  {:else if erro}
+    <Falha mensagem={erro} offline={offline} aoTentarDeNovo={aoRecarregar} />
+  {:else if itens.length === 0}
+    <Vazio titulo={`Nada em ${titulo}`} corpo="A biblioteca não devolveu itens para este grupo." />
+  {:else}
+    <Trilho
+      titulo={titulo}
+      tituloVisivel={false}
+      itens={itens}
+      verTudo={rotaTudo}
+      aoAbrirItem={aoAbrirItem}
+      aoTocarItem={aoTocarItem}
+    />
+  {/if}
+{/snippet}
+
+{#if definicao === null}
+  <section class="rota" aria-labelledby="library-title">
+    <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">Coleção</h1>
+
+    <div class="carrosseis">
+      {@render carrossel(
+        'Adições recentes',
+        rotaTudoDe('recentes'),
+        itensRecentes,
+        recentesAlbum.carregando,
+        recentesAlbum.erro,
+        recentesAlbum.offline,
+        () => void recentesAlbum.carregarPrimeira(),
+        abrirRecente,
+        null,
+      )}
+      {@render carrossel(
+        'Artistas',
+        rotaTudoDe('artistas'),
+        estadoHub.artists.itens,
+        estadoHub.artists.carregando,
+        estadoHub.artists.erro,
+        estadoHub.artists.offline,
+        () => void carregarGrupoHub('artists'),
+        abrirHub,
+        null,
+      )}
+      {@render carrossel(
+        'Álbuns',
+        rotaTudoDe('albuns'),
+        estadoHub.albums.itens,
+        estadoHub.albums.carregando,
+        estadoHub.albums.erro,
+        estadoHub.albums.offline,
+        () => void carregarGrupoHub('albums'),
+        abrirHub,
+        null,
+      )}
+      {@render carrossel(
+        'Músicas',
+        rotaTudoDe('faixas'),
+        estadoHub.tracks.itens,
+        estadoHub.tracks.carregando,
+        estadoHub.tracks.erro,
+        estadoHub.tracks.offline,
+        () => void carregarGrupoHub('tracks'),
+        abrirHub,
+        (item) => void tocarHub(item),
+      )}
+      {@render carrossel(
+        'Playlists',
+        rotaTudoDe('playlists'),
+        estadoHub.playlists.itens,
+        estadoHub.playlists.carregando,
+        estadoHub.playlists.erro,
+        estadoHub.playlists.offline,
+        () => void carregarGrupoHub('playlists'),
+        abrirHub,
+        null,
+      )}
+
+      <nav class="mais-colecoes" aria-label="Mais coleções">
+        <a class="ver-colecoes" href="#/library/mixes">Mixes e rádios</a>
+      </nav>
+    </div>
+  </section>
+{:else}
+  <section class="rota" aria-labelledby="library-title">
   <header class="cabecalho">
     <div class="titulos">
       <h1 id="library-title" data-focus-key="route-library" tabindex="-1">{definicao.rotulo}</h1>
@@ -372,6 +588,7 @@
     {/if}
   {/if}
 </section>
+{/if}
 
 <style>
   .rota {
@@ -456,6 +673,28 @@
     gap: var(--tl-space-md);
     inline-size: 100%;
     min-inline-size: 0;
+  }
+
+  .carrosseis {
+    display: block grid;
+    gap: var(--tl-space-xxl);
+    min-inline-size: 0;
+  }
+
+  .mais-colecoes {
+    display: block flex;
+    justify-content: start;
+  }
+
+  .ver-colecoes {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-medium);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--tl-color-accent-bright);
+    }
   }
 
   .lista-faixas {

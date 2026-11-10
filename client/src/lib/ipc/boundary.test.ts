@@ -9,6 +9,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
 import {
+  catalogExplore,
   catalogHome,
   coverAnimatedGet,
   coverAnimatedSet,
@@ -85,6 +86,46 @@ describe('webview secret boundary', () => {
     for (const needle of forbidden.slice(0, -1)) {
       expect(dto).not.toContain(needle);
     }
+  });
+});
+
+describe('wrapper de catalog.explore', () => {
+  beforeEach(() => {
+    invoke.mockReset();
+    invoke.mockResolvedValue({ sections: [], audience: 'guest', country: 'BR', locale: 'pt-BR', images: null });
+  });
+
+  it('sem parâmetros envia só nulos e deixa o core decidir', async () => {
+    await catalogExplore();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('catalog_explore', {
+      limit: null,
+      country: null,
+      locale: null,
+    });
+  });
+
+  it('repassa limite e região do navegador como campos do comando', async () => {
+    await catalogExplore({ limit: 20, country: 'BR', locale: 'pt-BR' });
+
+    expect(invoke).toHaveBeenCalledWith('catalog_explore', {
+      limit: 20,
+      country: 'BR',
+      locale: 'pt-BR',
+    });
+  });
+
+  it('devolve a página tipada do core sem remontar campo', async () => {
+    const pagina = await catalogExplore({ limit: 20 });
+
+    expect(pagina).toEqual({
+      sections: [],
+      audience: 'guest',
+      country: 'BR',
+      locale: 'pt-BR',
+      images: null,
+    });
   });
 });
 

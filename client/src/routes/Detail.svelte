@@ -44,6 +44,7 @@
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import VerTudo from '../components/comum/VerTudo.svelte';
   import {
     SECAO_LANCAMENTO_RECENTE,
     anoDoLancamento,
@@ -265,12 +266,9 @@
     if (faixa.albumId) abrirItem(faixa.albumId, 'album');
   }
 
-  function verTudoDaSecao(secaoId: string): (() => void) | null {
+  function verTudoDaSecao(secaoId: string): string | null {
     if (!ehArtista || !ehSecaoDeDiscografia(secaoId)) return null;
-    const artistaId = itemPrincipal?.id ?? rotaId;
-    return () => {
-      location.hash = rotaDaSecao(artistaId, secaoId);
-    };
+    return rotaDaSecao(itemPrincipal?.id ?? rotaId, secaoId);
   }
 
   async function compartilhar(): Promise<void> {
@@ -374,15 +372,11 @@
                 <div class="faixas-topo">
                   <h2 class="subtitulo-secao">Músicas populares</h2>
                   {#if faixas.length > 5}
-                    <button
-                      type="button"
-                      class="botao-ver-todas"
-                      onclick={() => {
-                        location.hash = rotaDaSecao(itemPrincipal?.id ?? rotaId, 'top_tracks');
-                      }}
-                    >
-                      Ver todos
-                    </button>
+                    <VerTudo
+                      href={rotaDaSecao(itemPrincipal?.id ?? rotaId, 'top_tracks')}
+                      texto="Ver todos"
+                      rotulo="Ver todos os mais tocados"
+                    />
                   {/if}
                 </div>
 
@@ -511,25 +505,6 @@
     font-weight: var(--tl-type-subheading-weight);
     line-height: var(--tl-type-subheading-line-height);
     letter-spacing: var(--tl-type-subheading-tracking);
-  }
-
-  .botao-ver-todas {
-    padding-block: var(--tl-space-xxs);
-    padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid transparent;
-    border-radius: var(--tl-radius-sm);
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    font-weight: var(--tl-type-weight-semibold);
-
-    &:hover {
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-    }
   }
 
   .destaques-artista {

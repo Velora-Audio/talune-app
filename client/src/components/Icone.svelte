@@ -15,6 +15,7 @@
     | 'repetir-1'
     | 'favorito'
     | 'reticencias'
+    | 'reticencias-arredondadas'
     | 'letra'
     | 'fila'
     | 'dispositivo'
@@ -53,6 +54,7 @@
     compras: 'bx-shopping-bag-alt',
     salvar: 'bx-bookmark-alt',
     baixados: 'bx-arrow-to-bottom',
+    recentes: 'bx-history',
     explorar: 'bx-globe',
     feed: 'bx-bell',
     biblioteca: 'bx-music-library',
@@ -74,6 +76,7 @@
     repetir: 'bx-repeat',
     favorito: 'bx-heart',
     reticencias: 'bx-dots-horizontal',
+    'reticencias-arredondadas': 'bx-dots-horizontal-rounded',
     letra: 'bx-captions',
     fila: 'bx-queue',
     dispositivo: 'bx-speaker',
@@ -90,14 +93,18 @@
     confirmado: 'bx-check',
   };
 
+  const SEMPRE_PREENCHIDOS: ReadonlySet<string> = new Set(['tocar']);
+
   let { nome, tamanho = 'padrao', preenchido = false }: Propriedades = $props();
 
+  const cheio = $derived(preenchido || SEMPRE_PREENCHIDOS.has(nome));
+
   const classe = $derived(
-    nome === 'explicito' || nome === 'repetir-1' || nome === 'master' ? '' : `${preenchido ? 'bxf' : 'bx'} ${glifos[nome]}`
+    nome === 'explicito' || nome === 'repetir-1' || nome === 'master' ? '' : `${cheio ? 'bxf' : 'bx'} ${glifos[nome]}`
   );
 </script>
 
-<span class="icone" data-tamanho={tamanho} data-preenchido={preenchido ? '' : undefined} aria-hidden="true">
+<span class="icone" data-tamanho={tamanho} data-preenchido={cheio ? '' : undefined} aria-hidden="true">
   {#if nome === 'explicito'}
     <svg class="vetor" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><!--Boxicons v3.0.8 https://boxicons.com | License https://docs.boxicons.com/free--><path fill-rule="evenodd" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2M9 8h6v2H11v1h3v2H11v1h4v2H9Z"></path></svg>
   {:else if nome === 'master'}

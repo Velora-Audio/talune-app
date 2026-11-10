@@ -12,6 +12,7 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
 }));
 import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
 import { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
+
 import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
 import Home, {
   ABAS_HOME,
@@ -243,7 +244,30 @@ describe('trilho com paginação', () => {
       sections: [secao({ id: 'popular_artists', title: 'Artistas populares', nextCursor: 'cur-1' }), secao()],
     });
 
-    expect(corpo().match(/Ver tudo/g)).toHaveLength(1);
+    expect(corpo().match(/>Ver tudo<\/a>/g)).toHaveLength(1);
+  });
+
+  it('abre a listagem real da seção pelo cursor, nunca a busca', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'popular_artists', title: 'Artistas populares', nextCursor: 'cur-1' })],
+    });
+
+    const body = corpo();
+
+
+    expect(body).toContain('href="#/view-all?cursor=cur-1&amp;titulo=Artistas+populares"');
+    expect(body).not.toContain('href="#/search"');
+  });
+
+  it('leva a seção de mixes direto para a página de mixes e rádios', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'my_mixes', kind: 'mix_list', title: 'Seus mixes', nextCursor: 'cur-9' })],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('href="#/library/mixes"');
+    expect(body).not.toContain('view-all');
   });
 });
 
@@ -455,7 +479,8 @@ describe('tripwires da tela', () => {
   it('consome o comando tipado e não monta HTML cru', () => {
     expect(fonte).toContain("from '../lib/ipc/commands'");
     expect(fonte).toContain('catalogHome');
-    expect(fonte).toContain('navigator.language');
+    expect(fonte).toContain("from '../lib/ipc/regiao'");
+    expect(fonte).toContain('derivarRegiao');
     expect(fonte).not.toContain('{@html}');
     expect(fonte).not.toContain('invoke(');
   });

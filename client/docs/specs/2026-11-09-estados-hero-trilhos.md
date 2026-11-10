@@ -50,9 +50,10 @@ As quatro telas usam os mesmos componentes:
   gesto horizontal do trackpad usa a rolagem nativa do overflow. O trilho não
   prende a rolagem vertical.
 - Os botões anterior e próximo ficam acima do trilho, à direita do título da
-  seção, com o visual do controle segmentado das abas da Home. O estilo
-  compartilhado vive em `Segmentado.svelte` e `BotaoSegmentado.svelte`, usado
-  também pelas abas For you, Editorial e Uploads.
+  seção, dentro do grupo `Segmentado` das abas da Home. Cada seta é o
+  `SetaNavegacao.svelte`, o mesmo componente (ícone, tamanho e estilo) das setas
+  de voltar e avançar da barra de navegação (`BotaoHistorico`). As abas For
+  you, Editorial e Uploads continuam em `BotaoSegmentado.svelte`.
 - Os botões têm `aria-label` por trilho ("Anterior: <seção>" e
   "Próximo: <seção>"), `aria-controls` para a lista, `:focus-visible` e estado
   desabilitado nos extremos.

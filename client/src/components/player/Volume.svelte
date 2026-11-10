@@ -174,7 +174,7 @@
       return () => elemento.removeEventListener('wheel', roda);
     }}
   >
-    <Icone {nome} />
+    <Icone {nome} preenchido />
   </button>
   <div class="barra-horizontal" hidden={!horizontal}>
     <Trilho
@@ -229,7 +229,7 @@
       title={mudo ? 'Restaurar som' : 'Silenciar'}
       onclick={() => aoAlternarMudo()}
     >
-      <Icone nome={mudo ? 'volume-mudo' : 'volume-alto'} />
+      <Icone nome={mudo ? 'volume-mudo' : 'volume-alto'} preenchido />
     </button>
     {#if erro}
       <p id="volume-erro" class="erro" role="alert">{erro}</p>

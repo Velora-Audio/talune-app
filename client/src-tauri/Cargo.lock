@@ -720,7 +720,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.9",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2580,6 +2580,7 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags 2.13.2",
  "block2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
 ]
@@ -4145,6 +4146,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "objc2-app-kit",
+ "objc2-foundation",
  "serde",
  "serde_json",
  "talune-engine-pipe",
@@ -4233,7 +4235,7 @@ dependencies = [
 
 [[package]]
 name = "talune-protocol"
-version = "0.17.0"
+version = "0.20.0"
 dependencies = [
  "serde",
  "serde_json",

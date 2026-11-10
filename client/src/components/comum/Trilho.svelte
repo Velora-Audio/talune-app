@@ -46,13 +46,33 @@
     return itens.slice(comeco, comeco + tamanho);
   }
 
+  export function calcularPassoDoCartao(larguraCartao: number, folga: number): number {
+    if (!Number.isFinite(larguraCartao) || !Number.isFinite(folga) || larguraCartao <= 0) {
+      return 0;
+    }
+    return larguraCartao + Math.max(0, folga);
+  }
+
+  export function calcularDeslocamentoDoTrilho(
+    atual: number,
+    passo: number,
+    maximo: number,
+    direcao: -1 | 1,
+  ): number {
+    const limite = Math.max(0, Number.isFinite(maximo) ? maximo : 0);
+    const base = Math.min(Math.max(0, Number.isFinite(atual) ? atual : 0), limite);
+    const avanco = Number.isFinite(passo) ? Math.max(0, passo) : 0;
+    return Math.min(limite, Math.max(0, base + avanco * direcao));
+  }
+
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Cartao from './Cartao.svelte';
-  import BotaoSegmentado from './BotaoSegmentado.svelte';
+  import SetaNavegacao from './SetaNavegacao.svelte';
   import Segmentado from './Segmentado.svelte';
+  import VerTudo from './VerTudo.svelte';
 
   interface Propriedades {
     titulo: string;
@@ -60,7 +80,8 @@
     itens: ItemTrilho[];
     tamanhoPagina?: number | null;
     maximoItens?: number;
-    verTudo?: (() => void) | null;
+    tituloVisivel?: boolean;
+    verTudo?: string | null;
     aoAbrirItem: (id: string, tipo?: string, albumId?: string | null) => void;
     aoTocarItem?: ((item: ItemTrilho) => void) | null;
     cartao?: Snippet<[ItemTrilho]> | null;
@@ -72,6 +93,7 @@
     itens,
     tamanhoPagina = null,
     maximoItens = 50,
+    tituloVisivel = true,
     verTudo = null,
     aoAbrirItem,
     aoTocarItem = null,
@@ -84,6 +106,7 @@
   let rolagem = $state(0);
   let larguraVisivel = $state(0);
   let larguraTotal = $state(0);
+  let passo = $state(0);
   let containerLargura = $state(0);
   let viewportLargura = $state(typeof window !== 'undefined' ? window.innerWidth : 0);
 
@@ -113,6 +136,12 @@
     larguraVisivel = no.clientWidth;
     larguraTotal = no.scrollWidth;
     rolagem = no.scrollLeft;
+    const primeiro = no.firstElementChild as HTMLElement | null;
+    const folga =
+      typeof getComputedStyle === 'function'
+        ? Number.parseFloat(getComputedStyle(no).columnGap || '0') || 0
+        : 0;
+    passo = calcularPassoDoCartao(primeiro?.getBoundingClientRect().width ?? 0, folga);
   }
 
   function medirLargura(no: HTMLElement) {
@@ -144,7 +173,7 @@
     const no = janelaEl;
     if (!no) return;
     const maximo = Math.max(0, no.scrollWidth - no.clientWidth);
-    const left = Math.min(maximo, Math.max(0, no.scrollLeft + no.clientWidth * direcao));
+    const left = calcularDeslocamentoDoTrilho(no.scrollLeft, passo, maximo, direcao);
     no.scrollTo({ left, behavior: movimentoReduzido() ? 'auto' : 'smooth' });
   }
 
@@ -168,27 +197,29 @@
 {#if itens.length > 0}
   <section class="trilho" aria-label={titulo}>
     <div class="cabecalho">
-      <div class="rotulos">
-        <h2 class="titulo">{titulo}</h2>
+      {#if tituloVisivel}
+        <div class="rotulos">
+          <h2 class="titulo">{titulo}</h2>
 
-        {#if subtituloVisivel}
-          <p class="subtitulo">{subtitulo}</p>
-        {/if}
-      </div>
+          {#if subtituloVisivel}
+            <p class="subtitulo">{subtitulo}</p>
+          {/if}
+        </div>
+      {/if}
 
       <div class="controles">
         <Segmentado rotulo={`Navegação de ${titulo}`} papel="group">
-          <BotaoSegmentado
+          <SetaNavegacao
             rotulo={`Anterior: ${titulo}`}
-            icone="voltar"
+            sentido="voltar"
             controle={idLista}
             desabilitado={!podeVoltar}
             aoClicar={voltar}
           />
 
-          <BotaoSegmentado
+          <SetaNavegacao
             rotulo={`Próximo: ${titulo}`}
-            icone="avancar"
+            sentido="avancar"
             controle={idLista}
             desabilitado={!podeAvancar}
             aoClicar={avancar}
@@ -196,9 +227,7 @@
         </Segmentado>
 
         {#if verTudo}
-          <button class="ver-tudo" type="button" onclick={() => verTudo?.()}>
-            Ver tudo
-          </button>
+          <VerTudo href={verTudo} rotulo={`Ver tudo em ${titulo}`} />
         {/if}
       </div>
     </div>
@@ -261,6 +290,7 @@
     flex: none;
     align-items: center;
     gap: var(--tl-space-sm);
+    margin-inline-start: auto;
   }
 
   .titulo {
@@ -275,34 +305,6 @@
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-body-small-size);
     line-height: var(--tl-type-body-small-line-height);
-  }
-
-  .ver-tudo {
-    display: inline flex;
-    flex: none;
-    align-items: center;
-    gap: var(--tl-space-xs);
-    min-block-size: var(--tl-size-control-height-desktop);
-    padding-block: var(--tl-space-xxs);
-    padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-pill);
-    background-color: var(--tl-color-surface);
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    font-weight: var(--tl-type-weight-semibold);
-    cursor: pointer;
-
-    &:hover {
-      background-color: var(--tl-color-surface-overlay);
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-      color: var(--tl-color-text-primary);
-    }
   }
 
   .fileira {
@@ -330,13 +332,5 @@
     flex: 0 0 calc((100% - (var(--colunas) - 1) * var(--tl-space-md)) / var(--colunas));
     min-inline-size: 0;
     scroll-snap-align: start;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .ver-tudo {
-      transition:
-        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
-        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
-    }
   }
 </style>

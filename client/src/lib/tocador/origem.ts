@@ -1,4 +1,4 @@
-import type { QueueSource } from '../ipc/types';
+import type { CatalogItemType, QueueSource } from '../ipc/types';
 
 export interface LinhaOrigem {
   icone: '♪' | '◉';
@@ -8,10 +8,13 @@ export interface LinhaOrigem {
 export const ROTULO_ORIGEM = 'Tocando de';
 
 export function origemDaColecao(
-  tipo: 'album' | 'artist' | 'playlist',
+  tipo: CatalogItemType,
   id: string,
   titulo: string,
-): QueueSource {
+): QueueSource | null {
+  if (tipo !== 'album' && tipo !== 'artist' && tipo !== 'playlist') {
+    return null;
+  }
   return { kind: tipo, title: titulo, itemType: tipo, itemId: id };
 }
 

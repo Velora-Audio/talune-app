@@ -26,8 +26,10 @@ use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CoverAnimated, DeviceSummary, FallbackStatus, LibraryItem, LibraryPage, LibraryStats,
-    LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
+    CollectionFeedEntry, CollectionFeedPage, CoverAnimated, DeviceSummary, FallbackStatus,
+    LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry,
+    LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibraryStats, LibrarySync,
+    QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
 };
 
 #[cfg(windows)]
@@ -43,6 +45,7 @@ const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
 const EVENT_QUEUE_CHANGED: &str = "talune://queue-changed";
 const EVENT_LIBRARY_RECENTS_CHANGED: &str = "talune://library-recents-changed";
+const EVENT_LIBRARY_HISTORY_CHANGED: &str = "talune://library-history-changed";
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +127,8 @@ pub fn queue_changed_of(params: &Value) -> Option<QueueChanged> {
 pub fn library_event(method: &str, params: &Value) -> Option<(&'static str, Value)> {
     if method == talune_protocol::events::LIBRARY_RECENTS_CHANGED {
         Some((EVENT_LIBRARY_RECENTS_CHANGED, params.clone()))
+    } else if method == talune_protocol::events::LIBRARY_HISTORY_CHANGED {
+        Some((EVENT_LIBRARY_HISTORY_CHANGED, params.clone()))
     } else {
         None
     }
@@ -204,7 +209,9 @@ static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock:
 
 #[cfg(windows)]
 fn pipe_subscription() -> Subscription {
-    Subscription::only(["playback", "track", "position", "queue", "output"])
+    Subscription::only([
+        "playback", "track", "position", "queue", "output", "library",
+    ])
 }
 
 #[cfg(any(windows, target_os = "macos"))]
@@ -1081,6 +1088,73 @@ pub fn library_page_of(page: &Value) -> Result<LibraryPage, EngineError> {
     })
 }
 
+pub fn library_history_of(value: &Value) -> Result<LibraryHistoryPage, EngineError> {
+    let result: payloads::LibraryHistoryResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("library.history fora do contrato"))?;
+    Ok(LibraryHistoryPage {
+        items: result
+            .items
+            .into_iter()
+            .map(|entry| LibraryHistoryEntry {
+                play_id: entry.play_id,
+                track_id: entry.track_id.to_string(),
+                title: entry.title,
+                artist: entry.artist,
+                album: entry.album,
+                album_id: entry.album_id,
+                image_id: entry.image_id,
+                duration_ms: entry.duration_ms,
+                played_at: entry.played_at,
+            })
+            .collect(),
+        next_cursor: result.next_cursor,
+    })
+}
+
+pub fn library_recent_albums_of(value: &Value) -> Result<LibraryRecentAlbumsPage, EngineError> {
+    let result: payloads::LibraryRecentAlbumsResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("library.recentAlbums fora do contrato"))?;
+    Ok(LibraryRecentAlbumsPage {
+        items: result
+            .items
+            .into_iter()
+            .map(|entry| LibraryRecentAlbumEntry {
+                album: library_item(entry.album),
+                album_saved: entry.album_saved,
+                added_at: entry.added_at,
+                tracks: entry.tracks.into_iter().map(library_item).collect(),
+            })
+            .collect(),
+        total: result.total,
+    })
+}
+
+pub fn library_recents_of(value: &Value) -> Result<Vec<LibraryRecentDay>, EngineError> {
+    let result: payloads::LibraryRecentsResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("library.recents fora do contrato"))?;
+    Ok(result
+        .days
+        .into_iter()
+        .map(|day| LibraryRecentDay {
+            date: day.date,
+            entries: day
+                .entries
+                .into_iter()
+                .map(|entry| LibraryRecentEntry {
+                    kind: entry.kind,
+                    title: entry.title,
+                    subtitle: entry.subtitle,
+                    item_type: entry.item_type,
+                    item_id: entry.item_id,
+                    image_id: entry.image_id,
+                    play_count: entry.play_count,
+                    last_played_at: entry.last_played_at,
+                })
+                .collect(),
+        })
+        .collect())
+}
+
 fn library_item(item: payloads::CatalogItem) -> LibraryItem {
     LibraryItem {
         item_type: item.item_type,
@@ -1263,8 +1337,16 @@ pub fn catalog_home_params(
 }
 
 pub fn catalog_home_of(page: &Value) -> Result<CatalogHomePage, EngineError> {
+    catalog_page_of(page, "catalog.home")
+}
+
+pub fn catalog_explore_of(page: &Value) -> Result<CatalogHomePage, EngineError> {
+    catalog_page_of(page, "catalog.explore")
+}
+
+fn catalog_page_of(page: &Value, metodo: &str) -> Result<CatalogHomePage, EngineError> {
     let page: payloads::CatalogPage = serde_json::from_value(page.clone())
-        .map_err(|_| EngineError::protocol("catalog.home fora do contrato"))?;
+        .map_err(|_| EngineError::protocol(format!("{metodo} fora do contrato")))?;
 
     Ok(CatalogHomePage {
         sections: page
@@ -1277,6 +1359,14 @@ pub fn catalog_home_of(page: &Value) -> Result<CatalogHomePage, EngineError> {
         locale: page.locale,
         images: page.images.map(catalog_home_images),
     })
+}
+
+pub fn catalog_explore_params(
+    limit: Option<u32>,
+    country: Option<String>,
+    locale: Option<String>,
+) -> Result<Value, EngineError> {
+    catalog_home_params(None, limit, country, locale)
 }
 
 pub fn catalog_detail_params(id: String) -> Result<Value, EngineError> {
@@ -1337,6 +1427,85 @@ pub fn catalog_more_params(cursor: String, limit: Option<u32>) -> Result<Value, 
         params.insert(String::from("limit"), json!(limit));
     }
     Ok(Value::Object(params))
+}
+
+pub fn collection_mixes_params(
+    limit: Option<u32>,
+    cursor: Option<String>,
+) -> Result<Value, EngineError> {
+    let mut params = serde_json::Map::new();
+    if let Some(limit) = limit {
+        if !(CATALOG_HOME_LIMIT_MIN..=CATALOG_HOME_LIMIT_MAX).contains(&limit) {
+            return Err(EngineError::new(
+                "catalog_limit",
+                format!("limite fora da faixa {CATALOG_HOME_LIMIT_MIN}..{CATALOG_HOME_LIMIT_MAX}"),
+                false,
+            ));
+        }
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(cursor) = cursor {
+        let cursor = cursor.trim();
+        if cursor.is_empty() || cursor.len() > talune_protocol::catalog_limits::MAX_CURSOR_LEN {
+            return Err(EngineError::new(
+                "catalog_invalid_cursor",
+                "cursor inválido",
+                false,
+            ));
+        }
+        params.insert(String::from("cursor"), Value::String(cursor.to_owned()));
+    }
+    Ok(Value::Object(params))
+}
+
+pub fn collection_feed_params(limit: Option<u32>) -> Result<Value, EngineError> {
+    let mut params = serde_json::Map::new();
+    if let Some(limit) = limit {
+        if !(CATALOG_HOME_LIMIT_MIN..=CATALOG_HOME_LIMIT_MAX).contains(&limit) {
+            return Err(EngineError::new(
+                "catalog_limit",
+                format!("limite fora da faixa {CATALOG_HOME_LIMIT_MIN}..{CATALOG_HOME_LIMIT_MAX}"),
+                false,
+            ));
+        }
+        params.insert(String::from("limit"), json!(limit));
+    }
+    Ok(Value::Object(params))
+}
+
+pub fn collection_feed_of(page: &Value) -> Result<CollectionFeedPage, EngineError> {
+    let feed: payloads::CollectionFeedResult = serde_json::from_value(page.clone())
+        .map_err(|_| EngineError::protocol("collection.feed fora do contrato"))?;
+    Ok(CollectionFeedPage {
+        entries: feed
+            .entries
+            .into_iter()
+            .map(|entry| CollectionFeedEntry {
+                occurred_at: entry.occurred_at,
+                seen: entry.seen,
+                item: catalog_detail_item(entry.item),
+            })
+            .collect(),
+        unseen_total: feed.unseen_total,
+        images: feed.images.map(catalog_home_images),
+    })
+}
+
+pub fn collection_mixes_of(page: &Value) -> Result<CatalogDetailPage, EngineError> {
+    let page: payloads::CatalogPage = serde_json::from_value(page.clone())
+        .map_err(|_| EngineError::protocol("collection.mixes fora do contrato"))?;
+    Ok(CatalogDetailPage {
+        item: page.item.map(catalog_detail_item),
+        sections: page
+            .sections
+            .into_iter()
+            .map(catalog_detail_section)
+            .collect(),
+        audience: page.audience,
+        country: page.country,
+        locale: page.locale,
+        images: page.images.map(catalog_home_images),
+    })
 }
 
 pub fn catalog_detail_of(page: &Value) -> Result<CatalogDetailPage, EngineError> {
@@ -2038,6 +2207,115 @@ pub fn fake_catalog_more() -> CatalogDetailPage {
     }
 }
 
+pub fn fake_collection_mixes(cursor: Option<&str>) -> CatalogDetailPage {
+    let (id, titulo, proximo): (&str, &str, Option<String>) = match cursor {
+        None => ("mix-0001", "Meu Mix 1", Some(String::from("cur-mixes-2"))),
+        Some("cur-mixes-2") => ("mix-0002", "Meu Mix 2", None),
+        Some(_) => ("mix-0002", "Meu Mix 2", None),
+    };
+    let item = CatalogDetailItem {
+        video_cover_id: None,
+        item_type: String::from("playlist"),
+        id: id.to_owned(),
+        title: titulo.to_owned(),
+        subtitle: Some(String::from("Artista Alfa, Artista Beta")),
+        image_id: Some(String::from("t:00112233445566778899aabbccddeeff")),
+        quality: None,
+        quality_tier: None,
+        duration_ms: None,
+        track_number: None,
+        volume_number: None,
+        release_date: None,
+        item_count: None,
+        explicit: Some(false),
+        available: Some(true),
+        artist_id: None,
+        album_id: None,
+    };
+    let section = CatalogDetailSection {
+        id: String::from("mod-my-mixes"),
+        kind: String::from("mix_list"),
+        title: String::from("Seus mixes"),
+        subtitle: None,
+        layout: Some(String::from("grid")),
+        items: vec![item],
+        next_cursor: proximo,
+        total: Some(2),
+        requires_session: false,
+    };
+    CatalogDetailPage {
+        item: None,
+        sections: vec![section],
+        audience: Some(String::from("user")),
+        country: Some(String::from("BR")),
+        locale: Some(String::from("pt-BR")),
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![160, 320, 480, 640, 750, 1080],
+        }),
+    }
+}
+
+pub fn fake_collection_feed() -> CollectionFeedPage {
+    let release = CatalogDetailItem {
+        video_cover_id: None,
+        item_type: String::from("album"),
+        id: String::from("2002"),
+        title: String::from("Single Um"),
+        subtitle: Some(String::from("Artista Alfa")),
+        image_id: Some(String::from("alb/2002")),
+        quality: None,
+        quality_tier: None,
+        duration_ms: None,
+        track_number: None,
+        volume_number: None,
+        release_date: Some(String::from("2026-11-01")),
+        item_count: Some(1),
+        explicit: Some(false),
+        available: Some(true),
+        artist_id: Some(String::from("1001")),
+        album_id: None,
+    };
+    let mix = CatalogDetailItem {
+        video_cover_id: None,
+        item_type: String::from("playlist"),
+        id: String::from("mix-0001"),
+        title: String::from("Meu Mix 1"),
+        subtitle: Some(String::from("Artista Alfa, Artista Beta")),
+        image_id: Some(String::from("t:00112233445566778899aabbccddeeff")),
+        quality: None,
+        quality_tier: None,
+        duration_ms: None,
+        track_number: None,
+        volume_number: None,
+        release_date: None,
+        item_count: None,
+        explicit: Some(false),
+        available: Some(true),
+        artist_id: None,
+        album_id: None,
+    };
+    CollectionFeedPage {
+        entries: vec![
+            CollectionFeedEntry {
+                occurred_at: String::from("2026-11-01"),
+                seen: false,
+                item: release,
+            },
+            CollectionFeedEntry {
+                occurred_at: String::from("2026-10-01"),
+                seen: true,
+                item: mix,
+            },
+        ],
+        unseen_total: 1,
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![160, 320, 480, 640, 750, 1080],
+        }),
+    }
+}
+
 fn texto_presente(valor: Option<String>) -> Option<String> {
     valor
         .map(|texto| texto.trim().to_owned())
@@ -2184,6 +2462,95 @@ fn fake_for_you_home() -> CatalogHomePage {
             url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
             sizes: vec![80, 160, 320, 640, 1280],
         }),
+    }
+}
+
+pub fn fake_catalog_explore() -> CatalogHomePage {
+    CatalogHomePage {
+        sections: vec![
+            fake_home_section(
+                "fake_explore_new",
+                "new_releases",
+                "Novidades",
+                vec![
+                    fake_home_item(
+                        "album",
+                        "fake-album-03",
+                        "Fake Álbum Três",
+                        Some("Fake Artista Dois"),
+                        "alb/fake-03",
+                        Some("HI_RES_LOSSLESS"),
+                    ),
+                    fake_home_item(
+                        "album",
+                        "fake-album-04",
+                        "Fake Álbum Quatro",
+                        Some("Fake Artista Três"),
+                        "alb/fake-04",
+                        Some("LOSSLESS"),
+                    ),
+                ],
+            ),
+            fake_home_list_section(
+                "fake_explore_top",
+                "top_hits",
+                "Principais",
+                vec![
+                    fake_home_item(
+                        "track",
+                        "fake-track-01",
+                        "Fake Faixa Um",
+                        Some("Fake Artista Um"),
+                        "alb/fake-01",
+                        Some("LOSSLESS"),
+                    ),
+                    fake_home_item(
+                        "track",
+                        "fake-track-02",
+                        "Fake Faixa Dois",
+                        Some("Fake Artista Dois"),
+                        "alb/fake-02",
+                        None,
+                    ),
+                ],
+            ),
+            fake_home_section(
+                "fake_explore_videos",
+                "videos",
+                "Vídeos",
+                vec![CatalogHomeItem {
+                    item_type: String::from("video"),
+                    id: String::from("fake-video-01"),
+                    title: String::from("Fake Clipe Um"),
+                    subtitle: Some(String::from("Fake Artista Um")),
+                    image_id: None,
+                    quality: None,
+                    quality_tier: None,
+                    artist_id: Some(String::from("fake-art-01")),
+                    album_id: None,
+                    explicit: Some(false),
+                }],
+            ),
+        ],
+        audience: Some(String::from("guest")),
+        country: None,
+        locale: None,
+        images: Some(CatalogImageTemplate {
+            url: String::from("https://images.example/images/{id}/{size}x{size}.jpg"),
+            sizes: vec![80, 160, 320, 640, 1280],
+        }),
+    }
+}
+
+fn fake_home_list_section(
+    id: &str,
+    kind: &str,
+    title: &str,
+    items: Vec<CatalogHomeItem>,
+) -> CatalogHomeSection {
+    CatalogHomeSection {
+        layout: Some(String::from("list")),
+        ..fake_home_section(id, kind, title, items)
     }
 }
 
@@ -2530,6 +2897,137 @@ mod tests {
                 cover_animated_of(&wrong).unwrap_err().code,
                 "engine_protocol",
                 "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn library_recents_maps_days_and_entries_in_wire_order() {
+        let days = library_recents_of(&json!({
+            "days": [{
+                "date": "2026-11-09",
+                "entries": [{
+                    "kind": "album",
+                    "title": "Maré de Vidro",
+                    "subtitle": "Íris Cobalto",
+                    "item_type": "album",
+                    "item_id": "10",
+                    "image_id": "aa-bb",
+                    "play_count": 3,
+                    "last_played_at": 1_762_700_000
+                }]
+            }]
+        }))
+        .expect("recents");
+
+        assert_eq!(days.len(), 1);
+        assert_eq!(days[0].date, "2026-11-09");
+        let entry = &days[0].entries[0];
+        assert_eq!(entry.item_id.as_deref(), Some("10"));
+        assert_eq!(entry.image_id.as_deref(), Some("aa-bb"));
+        assert_eq!(entry.play_count, 3);
+    }
+
+    #[test]
+    fn library_recents_rejects_a_result_outside_the_contract() {
+        assert!(library_recents_of(&json!({"days": "x"})).is_err());
+    }
+
+    #[test]
+    fn library_history_maps_plays_in_wire_order_and_keeps_the_cursor() {
+        let page = library_history_of(&json!({
+            "items": [
+                {
+                    "play_id": 42,
+                    "track_id": 3001,
+                    "title": "Faixa Um",
+                    "artist": "Artista Alfa",
+                    "album": "Álbum Um",
+                    "album_id": "2001",
+                    "image_id": "alb/2001",
+                    "duration_ms": 215000,
+                    "played_at": 1760000000000u64
+                },
+                {
+                    "play_id": 41,
+                    "track_id": 3001,
+                    "played_at": 1759990000000u64
+                }
+            ],
+            "next_cursor": "1759990000000:41"
+        }))
+        .expect("history");
+
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(page.items[0].play_id, 42);
+        assert_eq!(page.items[0].track_id, "3001");
+        assert_eq!(page.items[0].title.as_deref(), Some("Faixa Um"));
+        assert_eq!(page.items[0].album_id.as_deref(), Some("2001"));
+        assert_eq!(page.items[0].played_at, 1760000000000);
+        assert_eq!(page.items[1].play_id, 41);
+        assert_eq!(page.items[1].title, None);
+        assert_eq!(page.next_cursor.as_deref(), Some("1759990000000:41"));
+    }
+
+    #[test]
+    fn library_history_rejects_a_result_outside_the_contract() {
+        for wrong in [
+            json!({"items": "x"}),
+            json!({"items": [{"play_id": 42, "track_id": 3001}]}),
+            json!({"items": [], "next_cursor": 42}),
+        ] {
+            assert_eq!(
+                library_history_of(&wrong).unwrap_err().code,
+                "engine_protocol"
+            );
+        }
+    }
+
+    #[test]
+    fn library_recent_albums_maps_saved_and_liked_entries_without_reordering() {
+        let page = library_recent_albums_of(&json!({
+            "items": [
+                {
+                    "album": {"type": "album", "id": "2002", "title": "Álbum Dois"},
+                    "album_saved": false,
+                    "added_at": 1760000000000u64,
+                    "tracks": [
+                        {"type": "track", "id": "3005", "title": "Faixa Cinco", "track_number": 5},
+                        {"type": "track", "id": "3002", "title": "Faixa Dois", "track_number": 2}
+                    ]
+                },
+                {
+                    "album": {"type": "album", "id": "2001", "title": "Álbum Um"},
+                    "album_saved": true,
+                    "added_at": 1759900000000u64
+                }
+            ],
+            "total": 2
+        }))
+        .expect("recent albums");
+
+        assert_eq!(page.total, 2);
+        assert_eq!(page.items[0].album.id, "2002");
+        assert!(!page.items[0].album_saved);
+        assert_eq!(page.items[0].tracks.len(), 2);
+        assert_eq!(page.items[0].tracks[0].id, "3005");
+        assert_eq!(page.items[0].tracks[1].id, "3002");
+        assert!(page.items[1].album_saved);
+        assert!(page.items[1].tracks.is_empty());
+        let saved = serde_json::to_value(&page.items[1]).expect("serialize saved");
+        assert!(saved.get("tracks").is_none());
+    }
+
+    #[test]
+    fn library_recent_albums_rejects_a_result_outside_the_contract() {
+        for wrong in [
+            json!({"items": "x", "total": 0}),
+            json!({"items": [{"album": {"type": "album"}, "album_saved": true, "added_at": 1}], "total": 1}),
+            json!({"items": [], "total": "x"}),
+        ] {
+            assert_eq!(
+                library_recent_albums_of(&wrong).unwrap_err().code,
+                "engine_protocol"
             );
         }
     }
@@ -3215,6 +3713,102 @@ mod tests {
     }
 
     #[test]
+    fn catalog_explore_maps_the_fixture() {
+        let page = catalog_explore_of(&fixture_result(include_str!(
+            "../../../talune-protocol/fixtures/responses/catalog.explore.json"
+        )))
+        .expect("catalog.explore");
+
+        assert_eq!(page.sections.len(), 2);
+        assert_eq!(page.sections[0].id, "explore.new");
+        assert_eq!(page.sections[0].kind, "new_releases");
+        assert_eq!(page.sections[0].title, "Novidades");
+        assert_eq!(page.sections[0].items[0].item_type, "album");
+        assert_eq!(page.sections[1].kind, "top_hits");
+        assert_eq!(page.audience.as_deref(), Some("guest"));
+        assert!(page.images.is_some());
+    }
+
+    #[test]
+    fn catalog_explore_params_send_only_what_was_asked() {
+        assert_eq!(
+            catalog_explore_params(None, None, None).expect("params"),
+            json!({})
+        );
+        assert_eq!(
+            catalog_explore_params(
+                Some(20),
+                Some(String::from(" BR ")),
+                Some(String::from("pt-BR"))
+            )
+            .expect("params"),
+            json!({"limit": 20, "country": "BR", "locale": "pt-BR"})
+        );
+        assert_eq!(
+            catalog_explore_params(None, Some(String::from("   ")), None).expect("params"),
+            json!({})
+        );
+    }
+
+    #[test]
+    fn catalog_explore_params_reject_limits_outside_one_to_a_hundred() {
+        for limit in [0, 101] {
+            let error = catalog_explore_params(Some(limit), None, None).expect_err("limite");
+            assert_eq!(error.code, "catalog_limit");
+            assert!(!error.retryable);
+        }
+    }
+
+    #[test]
+    fn fake_catalog_explore_serves_new_top_and_videos() {
+        let page = fake_catalog_explore();
+        let kinds: Vec<&str> = page
+            .sections
+            .iter()
+            .map(|secao| secao.kind.as_str())
+            .collect();
+
+        assert_eq!(kinds, vec!["new_releases", "top_hits", "videos"]);
+        assert_eq!(page.sections[1].layout.as_deref(), Some("list"));
+
+        let video = page
+            .sections
+            .iter()
+            .find(|secao| secao.kind == "videos")
+            .and_then(|secao| secao.items.first())
+            .expect("vídeo");
+        assert_eq!(video.item_type, "video");
+        assert!(video.image_id.is_none(), "thumbnail 16:9 não vira image_id");
+
+        for secao in &page.sections {
+            for item in &secao.items {
+                assert!(
+                    item.id.starts_with("fake-"),
+                    "id fictício marcado: {}",
+                    item.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn catalog_explore_dto_carries_no_secret() {
+        let page = fake_catalog_explore();
+        let encoded = serde_json::to_string(&page).expect("serializa");
+
+        for proibido in [
+            "signed",
+            "token",
+            "secret",
+            "email",
+            "device_code",
+            "verifier",
+        ] {
+            assert!(!encoded.contains(proibido), "DTO expõe {proibido}");
+        }
+    }
+
+    #[test]
     fn catalog_more_params_send_cursor_and_optional_limit() {
         assert_eq!(
             catalog_more_params(String::from(" cur-1 "), None).expect("params"),
@@ -3237,6 +3831,183 @@ mod tests {
                 catalog_more_params(String::from("cur-1"), Some(limit)).expect_err("limite");
             assert_eq!(error.code, "catalog_limit");
         }
+    }
+
+    #[test]
+    fn collection_mixes_params_send_limit_and_cursor_only_when_present() {
+        assert_eq!(
+            collection_mixes_params(None, None).expect("params"),
+            json!({})
+        );
+        assert_eq!(
+            collection_mixes_params(Some(20), None).expect("params"),
+            json!({"limit": 20})
+        );
+        assert_eq!(
+            collection_mixes_params(None, Some(String::from(" cur-mixes-2 "))).expect("params"),
+            json!({"cursor": "cur-mixes-2"})
+        );
+        assert_eq!(
+            collection_mixes_params(Some(10), Some(String::from("cur-mixes-2"))).expect("params"),
+            json!({"limit": 10, "cursor": "cur-mixes-2"})
+        );
+    }
+
+    #[test]
+    fn collection_mixes_params_reject_limit_and_cursor_outside_the_contract() {
+        for limit in [0, 101] {
+            let error = collection_mixes_params(Some(limit), None).expect_err("limite");
+            assert_eq!(error.code, "catalog_limit");
+            assert!(!error.retryable);
+        }
+        let error = collection_mixes_params(None, Some(String::from("   "))).expect_err("cursor");
+        assert_eq!(error.code, "catalog_invalid_cursor");
+        assert!(!error.retryable);
+        let longo = "c".repeat(talune_protocol::catalog_limits::MAX_CURSOR_LEN + 1);
+        let error = collection_mixes_params(None, Some(longo)).expect_err("cursor longo");
+        assert_eq!(error.code, "catalog_invalid_cursor");
+    }
+
+    #[test]
+    fn collection_mixes_maps_mix_list_sections_in_wire_order() {
+        let page = collection_mixes_of(&json!({
+            "sections": [{
+                "id": "mod-my-mixes",
+                "kind": "mix_list",
+                "title": "Seus mixes",
+                "layout": "grid",
+                "items": [{
+                    "type": "playlist",
+                    "id": "mix-0001",
+                    "title": "Meu Mix 1",
+                    "subtitle": "Artista Alfa, Artista Beta",
+                    "image_id": "t:00112233445566778899aabbccddeeff",
+                    "subtype": "mix"
+                }],
+                "next_cursor": "cur-mixes-2",
+                "total": 2
+            }],
+            "audience": "user",
+            "country": "BR",
+            "locale": "pt-BR"
+        }))
+        .expect("mixes");
+        assert_eq!(page.sections.len(), 1);
+        let section = &page.sections[0];
+        assert_eq!(section.kind, "mix_list");
+        assert_eq!(section.items.len(), 1);
+        assert_eq!(section.items[0].item_type, "playlist");
+        assert_eq!(section.items[0].id, "mix-0001");
+        assert_eq!(
+            section.items[0].image_id.as_deref(),
+            Some("t:00112233445566778899aabbccddeeff")
+        );
+        assert_eq!(section.next_cursor.as_deref(), Some("cur-mixes-2"));
+        assert_eq!(section.total, Some(2));
+        assert_eq!(page.audience.as_deref(), Some("user"));
+    }
+
+    #[test]
+    fn collection_mixes_rejects_a_result_outside_the_contract() {
+        assert!(collection_mixes_of(&json!({"sections": "x"})).is_err());
+        assert!(collection_mixes_of(&json!({
+            "sections": [{"id": "a", "kind": "mix_list", "title": 1, "items": []}]
+        }))
+        .is_err());
+    }
+
+    #[test]
+    fn fake_collection_mixes_paginates_like_the_wire_fixture() {
+        let primeira = fake_collection_mixes(None);
+        assert_eq!(primeira.sections.len(), 1);
+        assert_eq!(primeira.sections[0].kind, "mix_list");
+        assert_eq!(primeira.sections[0].items[0].id, "mix-0001");
+        assert_eq!(
+            primeira.sections[0].next_cursor.as_deref(),
+            Some("cur-mixes-2")
+        );
+        let segunda = fake_collection_mixes(Some("cur-mixes-2"));
+        assert_eq!(segunda.sections[0].items[0].id, "mix-0002");
+        assert!(segunda.sections[0].next_cursor.is_none());
+    }
+
+    #[test]
+    fn collection_feed_params_send_limit_only_when_present() {
+        assert_eq!(collection_feed_params(None).expect("params"), json!({}));
+        assert_eq!(
+            collection_feed_params(Some(50)).expect("params"),
+            json!({"limit": 50})
+        );
+        for limit in [0, 101] {
+            let error = collection_feed_params(Some(limit)).expect_err("limite");
+            assert_eq!(error.code, "catalog_limit");
+            assert!(!error.retryable);
+        }
+    }
+
+    #[test]
+    fn collection_feed_maps_entries_and_unseen_total_in_wire_order() {
+        let page = collection_feed_of(&json!({
+            "entries": [{
+                "occurred_at": "2026-11-01",
+                "seen": false,
+                "item": {
+                    "type": "album",
+                    "id": "561498456",
+                    "title": "Mad",
+                    "subtitle": "Pip Millett",
+                    "image_id": "alb/2001",
+                    "subtype": "single",
+                    "explicit": true,
+                    "artist_id": "9028244"
+                }
+            }, {
+                "occurred_at": "2026-10-01",
+                "seen": true,
+                "item": {
+                    "type": "playlist",
+                    "id": "mix-0001",
+                    "title": "Meu Mix 1",
+                    "image_id": "t:00112233445566778899aabbccddeeff",
+                    "subtype": "mix"
+                }
+            }],
+            "unseen_total": 1
+        }))
+        .expect("feed");
+        assert_eq!(page.unseen_total, 1);
+        assert_eq!(page.entries.len(), 2);
+        assert_eq!(page.entries[0].occurred_at, "2026-11-01");
+        assert!(!page.entries[0].seen);
+        assert_eq!(page.entries[0].item.item_type, "album");
+        assert_eq!(page.entries[0].item.id, "561498456");
+        assert_eq!(page.entries[0].item.artist_id.as_deref(), Some("9028244"));
+        assert_eq!(page.entries[1].item.item_type, "playlist");
+        assert_eq!(
+            page.entries[1].item.image_id.as_deref(),
+            Some("t:00112233445566778899aabbccddeeff")
+        );
+    }
+
+    #[test]
+    fn collection_feed_rejects_a_result_outside_the_contract() {
+        assert!(collection_feed_of(&json!({"entries": "x"})).is_err());
+        assert!(collection_feed_of(&json!({
+            "entries": [{"occurred_at": "2026-11-01", "seen": false, "item": {"title": "sem id"}}],
+            "unseen_total": 0
+        }))
+        .is_err());
+    }
+
+    #[test]
+    fn fake_collection_feed_matches_the_wire_fixture() {
+        let feed = fake_collection_feed();
+        assert_eq!(feed.unseen_total, 1);
+        assert_eq!(feed.entries.len(), 2);
+        assert_eq!(feed.entries[0].item.item_type, "album");
+        assert!(!feed.entries[0].seen);
+        assert_eq!(feed.entries[1].item.item_type, "playlist");
+        assert!(feed.entries[1].seen);
     }
 
     #[test]
@@ -3372,6 +4143,11 @@ mod tests {
 
         assert_eq!(event, "talune://library-recents-changed");
         assert_eq!(payload, json!({}));
+        let (history, history_payload) =
+            library_event(talune_protocol::events::LIBRARY_HISTORY_CHANGED, &json!({}))
+                .expect("history");
+        assert_eq!(history, "talune://library-history-changed");
+        assert_eq!(history_payload, json!({}));
         assert!(library_event(talune_protocol::events::TRACK_STARTED, &json!({})).is_none());
         assert!(library_event(talune_protocol::events::QUEUE_CHANGED, &json!({})).is_none());
     }

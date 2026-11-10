@@ -38,31 +38,25 @@ Comandos novos, cada um 1:1 com um método do wire:
 
 Sob "Coleção" na sidebar, na ordem pedida pelo dono:
 
-1. Mixes e rádios (`bx-radio`)
-2. Playlists (`bx-list-music`)
+1. Adições recentes (`bx-history`)
+2. Artistas (`bx-microphone-alt-2`)
 3. Álbuns (`bx-album-covers`)
-4. Faixas (`bx-music`)
-5. Vídeos (`bx-movie-play`)
-6. Artistas (`bx-microphone-alt-2`)
-7. Compras (`bx-shopping-bag-alt`)
-8. Salvar para depois (`bx-bookmark-alt`)
-9. Baixados (`bx-arrow-to-bottom`)
+4. Músicas (`bx-music`)
 
-Os nove itens continuam na mesma lista da sidebar, sem accordion. O padrão
-mostra Mixes e rádios, Playlists, Álbuns e Faixas. As outras cinco áreas ficam
-num grupo próprio atrás do botão "Ver mais opções", que alterna para
-"Ver menos". O botão usa `aria-expanded` e `aria-controls`, mantém foco visível
-e vira só ícone com `aria-label` quando a barra está recolhida.
+O título "Coleção" é um link para a hub em `/library`. As demais áreas —
+Mixes e rádios, Playlists, Vídeos, Compras, Salvar para depois e Baixados —
+ficam na hub, em grade de atalhos, com a contagem de `library.stats` quando
+houver. Não existe mais accordion, "Ver mais opções" nem a preferência
+`talune.colecao-expandida`. Ver
+`2026-11-09-colecao-hub-e-playlists-na-barra.md`.
 
-- A expansão é preferência local de aparência (ADR 0005) e fica em
-  `localStorage`, na chave `talune.colecao-expandida`, com o mesmo padrão de
-  `src/lib/barraLateral.svelte.ts`.
-- Rota ativa numa das cinco áreas ocultas abre o grupo sozinha para mostrar o
-  item com `aria-current="page"`, sem gravar a preferência. A próxima navegação
-  volta ao estado gravado.
-- Recolhida, a barra mantém o comportamento atual dos itens; o botão só perde o
-  rótulo visual.
-- As contagens de `library_stats` continuam nos itens que já as tinham.
+As playlists do usuário saem do grupo Coleção e ganham seção própria na barra,
+com capa quadrada e nome; recolhida, só a capa com nome acessível. A fonte é
+`library_query` com `kind: "playlists"`, `sort: "added"` e `limit: 100`.
+
+A página `/library/recentes` mostra uma seção por tipo (álbuns, artistas,
+faixas e playlists), cada uma com `sort: "added"` e limite pequeno. O cliente
+não mescla tipos porque `library.query` exige um único `kind`.
 
 Rotas em `/library/:colecao`. Álbuns, Artistas, Faixas e Playlists usam o
 contrato:
@@ -87,8 +81,8 @@ contrato:
   `source { kind: "library", title: "Músicas" }` no `play`, via
   `queue_play_list`.
 - Contagens da sidebar vêm de `library_stats`, por `kind` e por `downloads`.
-- O grupo de áreas ocultas tem teste de ordem, padrão visível, expandir e
-  recolher, persistência, abertura automática pela rota ativa e atributos ARIA.
+- A hub, a barra e as adições recentes têm testes de ordem, capa, contagem,
+  rota ativa, estado recolhido e atributos ARIA.
 
 ## 4. Em construção
 

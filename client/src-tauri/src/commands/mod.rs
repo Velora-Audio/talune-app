@@ -10,6 +10,7 @@ use tauri::{
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use url::Url;
 
+use super::accent::AccentPublicado;
 use super::engine::{self, EngineError};
 
 const JANELA_AUTH: &str = "talune-auth";
@@ -125,6 +126,44 @@ pub struct LibraryPage {
     pub total: u64,
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryHistoryEntry {
+    pub play_id: u64,
+    pub track_id: String,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_id: Option<String>,
+    pub image_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub played_at: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryHistoryPage {
+    pub items: Vec<LibraryHistoryEntry>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentAlbumEntry {
+    pub album: LibraryItem,
+    pub album_saved: bool,
+    pub added_at: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<LibraryItem>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentAlbumsPage {
+    pub items: Vec<LibraryRecentAlbumEntry>,
+    pub total: u64,
+}
+
 #[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryStats {
@@ -134,6 +173,26 @@ pub struct LibraryStats {
     pub playlists: u64,
     pub downloads: u64,
     pub history: u64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentEntry {
+    pub kind: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub item_type: Option<String>,
+    pub item_id: Option<String>,
+    pub image_id: Option<String>,
+    pub play_count: u32,
+    pub last_played_at: u64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentDay {
+    pub date: String,
+    pub entries: Vec<LibraryRecentEntry>,
 }
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -236,6 +295,22 @@ pub struct CatalogDetailPage {
     pub audience: Option<String>,
     pub country: Option<String>,
     pub locale: Option<String>,
+    pub images: Option<CatalogImageTemplate>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionFeedEntry {
+    pub occurred_at: String,
+    pub seen: bool,
+    pub item: CatalogDetailItem,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionFeedPage {
+    pub entries: Vec<CollectionFeedEntry>,
+    pub unseen_total: u32,
     pub images: Option<CatalogImageTemplate>,
 }
 
@@ -661,6 +736,12 @@ pub fn client_info(material: State<MaterialAplicado>) -> ClientInfo {
 }
 
 #[tauri::command]
+pub fn accent_sistema(publicado: State<Mutex<AccentPublicado>>) -> Option<String> {
+    let estado = publicado.lock().unwrap_or_else(|erro| erro.into_inner());
+    estado.valor()
+}
+
+#[tauri::command]
 pub fn trace_ui(kind: String, detail: Option<serde_json::Value>) {
     crate::trace::ui_event(&kind, detail.as_ref());
 }
@@ -1009,6 +1090,69 @@ pub async fn library_query(
 }
 
 #[tauri::command]
+pub async fn library_history(
+    limit: Option<u32>,
+    cursor: Option<String>,
+) -> Result<LibraryHistoryPage, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(LibraryHistoryPage {
+            items: Vec::new(),
+            next_cursor: None,
+        });
+    }
+    let mut params = serde_json::Map::new();
+    if let Some(limit) = limit {
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(cursor) = cursor {
+        params.insert(String::from("cursor"), json!(cursor));
+    }
+    let page = engine::request("library.history", serde_json::Value::Object(params)).await?;
+    engine::library_history_of(&page)
+}
+
+#[tauri::command]
+pub async fn library_recent_albums(
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<LibraryRecentAlbumsPage, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(LibraryRecentAlbumsPage {
+            items: Vec::new(),
+            total: 0,
+        });
+    }
+    let mut params = serde_json::Map::new();
+    if let Some(limit) = limit {
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(offset) = offset {
+        params.insert(String::from("offset"), json!(offset));
+    }
+    let page = engine::request("library.recentAlbums", serde_json::Value::Object(params)).await?;
+    engine::library_recent_albums_of(&page)
+}
+
+#[tauri::command]
+pub async fn library_recents(
+    day_limit: Option<u32>,
+    entry_limit: Option<u32>,
+) -> Result<Vec<LibraryRecentDay>, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(Vec::new());
+    }
+    let mut params = serde_json::Map::new();
+    if let Some(day_limit) = day_limit {
+        params.insert(String::from("day_limit"), json!(day_limit));
+    }
+    if let Some(entry_limit) = entry_limit {
+        params.insert(String::from("entry_limit"), json!(entry_limit));
+    }
+    let days = engine::request("library.recents", serde_json::Value::Object(params)).await?;
+    engine::library_recents_of(&days)
+}
+
+#[tauri::command]
 pub async fn library_stats() -> Result<LibraryStats, EngineError> {
     if engine::fake_enabled() {
         return Ok(engine::fake_library_stats());
@@ -1040,6 +1184,20 @@ pub async fn catalog_home(
     }
     let page = engine::request("catalog.home", params).await?;
     engine::catalog_home_of(&page)
+}
+
+#[tauri::command]
+pub async fn catalog_explore(
+    limit: Option<u32>,
+    country: Option<String>,
+    locale: Option<String>,
+) -> Result<CatalogHomePage, EngineError> {
+    let params = engine::catalog_explore_params(limit, country, locale)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_explore());
+    }
+    let page = engine::request(methods::CATALOG_EXPLORE, params).await?;
+    engine::catalog_explore_of(&page)
 }
 
 #[tauri::command]
@@ -1090,6 +1248,29 @@ pub async fn catalog_more(
     }
     let page = engine::request("catalog.more", params).await?;
     engine::catalog_detail_of(&page)
+}
+
+#[tauri::command]
+pub async fn collection_mixes(
+    limit: Option<u32>,
+    cursor: Option<String>,
+) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::collection_mixes_params(limit, cursor.clone())?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_collection_mixes(cursor.as_deref()));
+    }
+    let page = engine::request(methods::COLLECTION_MIXES, params).await?;
+    engine::collection_mixes_of(&page)
+}
+
+#[tauri::command]
+pub async fn collection_feed(limit: Option<u32>) -> Result<CollectionFeedPage, EngineError> {
+    let params = engine::collection_feed_params(limit)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_collection_feed());
+    }
+    let page = engine::request(methods::COLLECTION_FEED, params).await?;
+    engine::collection_feed_of(&page)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]

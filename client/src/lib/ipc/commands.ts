@@ -7,15 +7,25 @@ import type {
   AuthLoginParams,
   AuthStatus,
   CatalogDetailPage,
+  CatalogExploreParams,
   CatalogHomePage,
   CatalogHomeParams,
   CatalogResults,
   ClientInfo,
+  CollectionFeedPage,
+  CollectionFeedParams,
+  CollectionMixesParams,
   CoverAnimated,
   DeviceSummary,
+  LibraryHistoryPage,
+  LibraryHistoryParams,
+  LibraryItem,
   LibraryPage,
   LibraryQueryParams,
+  LibraryRecentAlbumsPage,
+  LibraryRecentAlbumsParams,
   LibraryResults,
+  LibraryRecentDay,
   LibraryStats,
   LibrarySync,
   PlaybackQuality,
@@ -26,7 +36,13 @@ import type {
   SearchScope,
   TrackRef,
 } from './types';
-import { LINK_EVENT, QUEUE_CHANGED_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
+import {
+  LIBRARY_HISTORY_CHANGED_EVENT,
+  LINK_EVENT,
+  QUEUE_CHANGED_EVENT,
+  QUEUE_STATUS_EVENT,
+  READY_EVENT,
+} from './types';
 import {
   COMANDO_RASTRO,
   rastroAtivo,
@@ -104,6 +120,32 @@ export function libraryQuery(params: LibraryQueryParams): Promise<LibraryPage> {
   });
 }
 
+export function libraryHistory(params?: LibraryHistoryParams): Promise<LibraryHistoryPage> {
+  return invoke<LibraryHistoryPage>('library_history', {
+    limit: params?.limit ?? null,
+    cursor: params?.cursor ?? null,
+  });
+}
+
+export function libraryRecentAlbums(
+  params?: LibraryRecentAlbumsParams,
+): Promise<LibraryRecentAlbumsPage> {
+  return invoke<LibraryRecentAlbumsPage>('library_recent_albums', {
+    limit: params?.limit ?? null,
+    offset: params?.offset ?? 0,
+  });
+}
+
+export function libraryPlaylists(): Promise<LibraryItem[]> {
+  return libraryQuery({ kind: 'playlists', limit: 100, offset: 0, sort: 'added' }).then(
+    (pagina) => pagina.items,
+  );
+}
+
+export function libraryRecents(): Promise<LibraryRecentDay[]> {
+  return invoke<LibraryRecentDay[]>('library_recents', { dayLimit: 1, entryLimit: 10 });
+}
+
 export function libraryStats(): Promise<LibraryStats> {
   return invoke<LibraryStats>('library_stats');
 }
@@ -139,6 +181,14 @@ export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage
   });
 }
 
+export function catalogExplore(params?: CatalogExploreParams): Promise<CatalogHomePage> {
+  return invoke<CatalogHomePage>('catalog_explore', {
+    limit: params?.limit ?? null,
+    country: params?.country ?? null,
+    locale: params?.locale ?? null,
+  });
+}
+
 export function catalogAlbum(id: string): Promise<CatalogDetailPage> {
   return invoke<CatalogDetailPage>('catalog_album', { id });
 }
@@ -153,6 +203,19 @@ export function catalogPlaylist(id: string): Promise<CatalogDetailPage> {
 
 export function catalogMore(cursor: string, limit?: number): Promise<CatalogDetailPage> {
   return invoke<CatalogDetailPage>('catalog_more', { cursor, limit: limit ?? null });
+}
+
+export function collectionMixes(params?: CollectionMixesParams): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('collection_mixes', {
+    limit: params?.limit ?? null,
+    cursor: params?.cursor ?? null,
+  });
+}
+
+export function collectionFeed(params?: CollectionFeedParams): Promise<CollectionFeedPage> {
+  return invoke<CollectionFeedPage>('collection_feed', {
+    limit: params?.limit ?? null,
+  });
 }
 
 export function coverAnimatedGet(): Promise<CoverAnimated> {
@@ -213,6 +276,10 @@ export function onQueueStatus(handler: (status: QueueStatus) => void): Promise<U
 
 export function onQueueChanged(handler: (changed: QueueChanged) => void): Promise<UnlistenFn> {
   return listen<QueueChanged>(QUEUE_CHANGED_EVENT, (event) => handler(event.payload));
+}
+
+export function onLibraryHistoryChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen<Record<string, never>>(LIBRARY_HISTORY_CHANGED_EVENT, () => handler());
 }
 
 export function onLink(handler: (rota: string) => void): Promise<UnlistenFn> {

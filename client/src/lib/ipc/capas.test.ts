@@ -4,7 +4,7 @@ const { convertFileSrc } = vi.hoisted(() => ({ convertFileSrc: vi.fn() }));
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc }));
 
-import { ESQUEMA_DE_CAPAS, urlDaCapa, urlDoVideoDaCapa } from './capas';
+import { ESQUEMA_DE_CAPAS, MOLDE_DE_CAPA_LOCAL, urlDaCapa, urlDoVideoDaCapa } from './capas';
 import type { CatalogImageTemplate } from './types';
 
 function template(extra: Partial<CatalogImageTemplate> = {}): CatalogImageTemplate {
@@ -82,6 +82,10 @@ describe('urlDaCapa', () => {
 
   it('devolve null sem template', () => {
     expect(urlDaCapa(null, 'art/1', 320)).toBeNull();
+  });
+
+  it('o molde local usa os tamanhos do esquema sem host externo', () => {
+    expect(urlDaCapa(MOLDE_DE_CAPA_LOCAL, 'pl/1', 160)).toBe(local('image/160/pl/1'));
   });
 
   it('devolve null sem id de imagem', () => {

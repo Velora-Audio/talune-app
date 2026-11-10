@@ -166,9 +166,9 @@
     }
 
     &[aria-selected='true'] {
-      border-color: color-mix(in oklab, var(--tl-color-accent) 50%, var(--tl-color-border));
-      background: var(--tl-color-accent-tint);
-      color: var(--tl-color-accent);
+      border-color: color-mix(in oklab, var(--tl-accent-efetivo) 50%, var(--tl-color-border));
+      background: var(--tl-accent-efetivo-tint);
+      color: var(--tl-accent-efetivo);
     }
   }
 
@@ -180,7 +180,7 @@
   }
 
   .aba[aria-selected='true'] .contagem {
-    color: color-mix(in oklab, var(--tl-color-accent) 70%, var(--tl-color-text-muted));
+    color: color-mix(in oklab, var(--tl-accent-efetivo) 70%, var(--tl-color-text-muted));
   }
 
   .ordem {

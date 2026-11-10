@@ -5,8 +5,12 @@ import Search from '../../routes/Search.svelte';
 import Explore from '../../routes/Explore.svelte';
 import Feed from '../../routes/Feed.svelte';
 import Library from '../../routes/Library.svelte';
+import LibraryRecentes from '../../routes/LibraryRecentes.svelte';
+import LibraryRecenteAlbum from '../../routes/LibraryRecenteAlbum.svelte';
+import Mixes from '../../routes/Mixes.svelte';
 import Detail from '../../routes/Detail.svelte';
 import ArtistSection from '../../routes/ArtistSection.svelte';
+import ViewAll from '../../routes/ViewAll.svelte';
 import Queue from '../../routes/Queue.svelte';
 import Settings from '../../routes/Settings.svelte';
 
@@ -17,9 +21,14 @@ export const routes: Record<string, Component> = {
   '/explore': Explore,
   '/feed': Feed,
   '/library': Library,
+  '/library/recentes': LibraryRecentes,
+  '/library/recentes/:albumId': LibraryRecenteAlbum,
+  '/library/mixes': Mixes,
+  '/library/:colecao/tudo': Library,
   '/library/:colecao': Library,
   '/detail/:id': Detail,
   '/artist/:id/:secao': ArtistSection,
+  '/view-all': ViewAll,
   '/queue': Queue,
   '/settings': Settings,
   '/settings/:secao': Settings,

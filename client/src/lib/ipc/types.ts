@@ -70,7 +70,7 @@ export interface CatalogResults {
 
 export type SearchScope = 'catalog' | 'library';
 
-export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track';
+export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track' | 'video';
 
 export interface CatalogImageTemplate {
   url: string;
@@ -159,6 +159,12 @@ export interface CatalogHomeParams {
   locale?: string | null;
 }
 
+export interface CatalogExploreParams {
+  limit?: number;
+  country?: string | null;
+  locale?: string | null;
+}
+
 export interface LibraryResults {
   tracks: TrackSummary[];
 }
@@ -190,6 +196,82 @@ export interface LibraryItem {
 export interface LibraryPage {
   items: LibraryItem[];
   total: number;
+}
+
+export interface LibraryHistoryEntry {
+  playId: number;
+  trackId: string;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  albumId: string | null;
+  imageId: string | null;
+  durationMs: number | null;
+  playedAt: number;
+}
+
+export interface LibraryHistoryPage {
+  items: LibraryHistoryEntry[];
+  nextCursor?: string | null;
+}
+
+export interface LibraryHistoryParams {
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface LibraryRecentAlbumEntry {
+  album: LibraryItem;
+  albumSaved: boolean;
+  addedAt: number;
+  tracks?: LibraryItem[];
+}
+
+export interface LibraryRecentAlbumsPage {
+  items: LibraryRecentAlbumEntry[];
+  total: number;
+}
+
+export interface LibraryRecentAlbumsParams {
+  limit?: number;
+  offset?: number;
+}
+
+export interface CollectionMixesParams {
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface CollectionFeedEntry {
+  occurredAt: string;
+  seen: boolean;
+  item: CatalogDetailItem;
+}
+
+export interface CollectionFeedPage {
+  entries: CollectionFeedEntry[];
+  unseenTotal: number;
+  images: CatalogImageTemplate | null;
+}
+
+export interface CollectionFeedParams {
+  limit?: number;
+}
+
+export interface LibraryRecentEntry {
+  kind: string;
+  title: string;
+  subtitle: string | null;
+  itemType: string | null;
+  itemId: string | null;
+  imageId: string | null;
+  playCount: number;
+  lastPlayedAt: number;
+}
+
+export interface LibraryRecentDay {
+  date: string;
+  entries: LibraryRecentEntry[];
 }
 
 export interface LibraryStats {
@@ -300,5 +382,7 @@ export interface EngineError {
 
 export const QUEUE_STATUS_EVENT = 'talune://queue-status';
 export const QUEUE_CHANGED_EVENT = 'talune://queue-changed';
+export const LIBRARY_HISTORY_CHANGED_EVENT = 'talune://library-history-changed';
 export const LINK_EVENT = 'talune://link';
 export const READY_EVENT = 'talune://pronto';
+export const ACCENT_EVENT = 'talune://accent';

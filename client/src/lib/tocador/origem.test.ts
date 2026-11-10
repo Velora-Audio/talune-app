@@ -38,6 +38,11 @@ describe('linhaDaOrigem', () => {
     });
   });
 
+  it('vídeo e faixa não viram origem de coleção', () => {
+    expect(origemDaColecao('video', 'vid-1', 'Clipe')).toBeNull();
+    expect(origemDaColecao('track', 'trk-1', 'Faixa')).toBeNull();
+  });
+
   it('sem origem não inventa linha', () => {
     expect(linhaDaOrigem(null)).toBeNull();
     expect(linhaDaOrigem(undefined)).toBeNull();

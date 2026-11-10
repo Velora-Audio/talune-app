@@ -129,6 +129,17 @@ describe('LinhaFaixa', () => {
     expect(tocando).toContain('data-tocando');
   });
 
+  it('mostra coração preenchido em faixa curtida mesmo sem ação de favoritar', () => {
+    const { body } = render(LinhaFaixa, {
+      props: { id: 'faixa-1', titulo: 'Fio de Luz', favorita: true, aoTocar: () => {} },
+    });
+
+    expect(body).toContain('botao-favorito');
+    expect(body).toContain('data-preenchido');
+    expect(body).toContain('aria-label="Faixa curtida"');
+    expect(body).toContain('disabled');
+  });
+
   it('reticências só nascem com callback de menu', () => {
     const semCallback = render(LinhaFaixa, {
       props: { id: 'faixa-1', titulo: 'Fio de Luz', aoTocar: () => {} },

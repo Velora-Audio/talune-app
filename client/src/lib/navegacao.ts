@@ -12,7 +12,8 @@ export type NomeIcone =
   | 'artista'
   | 'compras'
   | 'salvar'
-  | 'baixados';
+  | 'baixados'
+  | 'recentes';
 
 export interface Destino {
   rota: string;
@@ -26,10 +27,11 @@ export interface ItemColecao extends Destino {
 }
 
 export type IdColecao =
-  | 'mixes'
+  | 'recentes'
   | 'playlists'
   | 'albuns'
   | 'faixas'
+  | 'mixes'
   | 'videos'
   | 'artistas'
   | 'compras'
@@ -57,28 +59,12 @@ const PRINCIPAL: Destino[] = [
 ];
 
 export const COLECAO: readonly ItemColecao[] = [
-  { id: 'mixes', rota: '/library/mixes', rotulo: 'Mixes e rádios', icone: 'radio' },
-  { id: 'playlists', rota: '/library/playlists', rotulo: 'Playlists', icone: 'lista-musica' },
-  { id: 'albuns', rota: '/library/albuns', rotulo: 'Álbuns', icone: 'album' },
-  { id: 'faixas', rota: '/library/faixas', rotulo: 'Faixas', icone: 'musica' },
-  { id: 'videos', rota: '/library/videos', rotulo: 'Vídeos', icone: 'video' },
+  { id: 'recentes', rota: '/library/recentes', rotulo: 'Adições recentes', icone: 'recentes' },
   { id: 'artistas', rota: '/library/artistas', rotulo: 'Artistas', icone: 'artista' },
-  { id: 'compras', rota: '/library/compras', rotulo: 'Compras', icone: 'compras' },
-  { id: 'salvar', rota: '/library/salvar', rotulo: 'Salvar para depois', icone: 'salvar' },
-  { id: 'baixados', rota: '/library/baixados', rotulo: 'Baixados', icone: 'baixados' },
+  { id: 'albuns', rota: '/library/albuns', rotulo: 'Álbuns', icone: 'album' },
+  { id: 'faixas', rota: '/library/faixas', rotulo: 'Músicas', icone: 'musica' },
 ];
 
-export const COLECAO_PADRAO: readonly IdColecao[] = ['mixes', 'playlists', 'albuns', 'faixas'];
-
-export function dividirColecao(itens: readonly ItemColecao[]): {
-  visiveis: ItemColecao[];
-  ocultos: ItemColecao[];
-} {
-  return {
-    visiveis: itens.filter((item) => COLECAO_PADRAO.includes(item.id)),
-    ocultos: itens.filter((item) => !COLECAO_PADRAO.includes(item.id)),
-  };
-}
 
 const AJUSTES: Destino = { rota: '/settings', rotulo: 'Ajustes', icone: 'ajustes' };
 const ENTRAR: Destino = { rota: '/auth', rotulo: 'Entrar', icone: 'entrar' };
@@ -105,3 +91,5 @@ export function secoesVisiveis(
     rodape: logada ? [AJUSTES] : [ENTRAR, AJUSTES],
   };
 }
+
+
