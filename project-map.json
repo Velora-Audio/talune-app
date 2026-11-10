@@ -2365,7 +2365,9 @@
             "play_history",
             "queue_state",
             "labels",
-            "library_stats"
+            "library_stats",
+            "library_history",
+            "library_recent_albums"
           ],
           "does_not_own": [
             "http",
@@ -2391,7 +2393,7 @@
               "path": "crates/talune-library/src/lib.rs",
               "role": "SQLite local: favoritos, downloads, labels, histórico, fila e stats.",
               "status": "active",
-              "function_count": 54,
+              "function_count": 55,
               "functions": [
                 {
                   "name": "LibraryKind::parse",
@@ -2824,6 +2826,14 @@
                   "line": 1267,
                   "signature": "fn opening_a_directory_reports_a_typed_error()",
                   "impl": null
+                },
+                {
+                  "name": "Library::record_play_entry",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 874,
+                  "signature": "pub fn record_play_entry(&self, track_id: i64, completed: bool, seconds: f64, source: &str, origin: Option<&PlayOrigin>, track: Option<&PlayedTrack>) -> Result<PlayRecord>",
+                  "impl": "Library"
                 }
               ],
               "types": [
@@ -2886,17 +2896,132 @@
                   "kind": "struct",
                   "line": 203,
                   "signature": "pub struct Library"
+                },
+                {
+                  "name": "PlayRecord",
+                  "kind": "struct",
+                  "line": 343,
+                  "signature": "pub struct PlayRecord"
                 }
               ],
               "modules": [
                 {
                   "name": "search",
                   "line": 1
+                },
+                {
+                  "name": "history",
+                  "line": 1
+                },
+                {
+                  "name": "recent_albums",
+                  "line": 2
                 }
               ]
+            },
+            {
+              "path": "crates/talune-library/src/history.rs",
+              "role": "Leitura do histórico de reprodução por execução elegível, com cursor opaco (wire 1.20 library.history).",
+              "status": "active",
+              "functions": [
+                {
+                  "name": "Library::history",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 30,
+                  "signature": "pub fn history(&self, limit: u32, cursor: Option<&str>) -> Result<LibraryHistoryResult, QueryError>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::history_page",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 46,
+                  "signature": "fn history_page(&self, limit: u32, before: Option<HistoryPosition>) -> rusqlite::Result<LibraryHistoryResult>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "HistoryPosition::parse",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 14,
+                  "signature": "fn parse(cursor: &str) -> Option<Self>",
+                  "impl": "HistoryPosition"
+                },
+                {
+                  "name": "HistoryPosition::cursor",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 24,
+                  "signature": "fn cursor(self) -> String",
+                  "impl": "HistoryPosition"
+                },
+                {
+                  "name": "non_blank",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 112,
+                  "signature": "fn non_blank(value: Option<String>) -> Option<String>"
+                }
+              ],
+              "function_count": 5
+            },
+            {
+              "path": "crates/talune-library/src/recent_albums.rs",
+              "role": "Adições recentes agrupadas por álbum: álbum salvo ou com faixa curtida, ordenado pela adição mais recente (wire 1.20 library.recentAlbums).",
+              "status": "active",
+              "functions": [
+                {
+                  "name": "Library::recent_albums",
+                  "kind": "method",
+                  "visibility": "public",
+                  "line": 83,
+                  "signature": "pub fn recent_albums(&self, limit: u32, offset: u32) -> Result<LibraryRecentAlbumsResult, QueryError>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "Library::album_groups",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 112,
+                  "signature": "fn album_groups(&self) -> rusqlite::Result<HashMap<String, AlbumGroup>>",
+                  "impl": "Library"
+                },
+                {
+                  "name": "AlbumGroup::added_at",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 25,
+                  "signature": "fn added_at(&self) -> i64",
+                  "impl": "AlbumGroup"
+                },
+                {
+                  "name": "AlbumGroup::into_entry",
+                  "kind": "method",
+                  "visibility": "private",
+                  "line": 31,
+                  "signature": "fn into_entry(mut self, album_id: String) -> Option<RecentAlbumEntry>",
+                  "impl": "AlbumGroup"
+                },
+                {
+                  "name": "disc_order",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 66,
+                  "signature": "fn disc_order(left: &LikedTrack, right: &LikedTrack) -> Ordering"
+                },
+                {
+                  "name": "nulls_last",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 73,
+                  "signature": "fn nulls_last(left: Option<u32>, right: Option<u32>) -> Ordering"
+                }
+              ],
+              "function_count": 6
             }
           ],
-          "function_count": 54
+          "function_count": 66
         },
         {
           "name": "talune-playback",
@@ -4257,8 +4382,45 @@
             "playback_decode"
           ],
           "status": "active",
-          "files": [],
-          "function_count": 0
+          "files": [
+            {
+              "path": "crates/talune-engine-dispatch/src/library.rs",
+              "role": "Despacho de biblioteca: library.query, save/remove, recents, history e recentAlbums; validação de params e eventos de biblioteca.",
+              "status": "active",
+              "functions": [
+                {
+                  "name": "history",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 157,
+                  "signature": "pub fn history(path: &Path, params: &Value) -> Result<LibraryHistoryResult, ProtocolError>"
+                },
+                {
+                  "name": "recent_albums",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 168,
+                  "signature": "pub fn recent_albums(path: &Path, params: &Value) -> Result<LibraryRecentAlbumsResult, ProtocolError>"
+                },
+                {
+                  "name": "history_event",
+                  "kind": "function",
+                  "visibility": "public",
+                  "line": 344,
+                  "signature": "pub fn history_event() -> talune_protocol::Event"
+                },
+                {
+                  "name": "decode_or_default",
+                  "kind": "function",
+                  "visibility": "private",
+                  "line": 418,
+                  "signature": "fn decode_or_default<T: DeserializeOwned + Default>(params: &Value) -> Result<T, ProtocolError>"
+                }
+              ],
+              "function_count": 4
+            }
+          ],
+          "function_count": 4
         }
       ],
       "function_count": 424
@@ -7903,6 +8065,87 @@
         "talune-audio"
       ],
       "note": "Cálculo de duração total em frames a partir dos boxes moof/traf/trun em fMP4 no cache."
+    },
+    {
+      "capability": "library_history",
+      "owner": "talune-core/crates/talune-library/src/history.rs",
+      "symbols": [
+        "Library::history",
+        "Library::record_play_entry",
+        "library::history",
+        "library::history_event"
+      ],
+      "not_in": [
+        "app",
+        "ui",
+        "talune-client/src-tauri"
+      ],
+      "note": "Wire 1.20 library.history e evento library.historyChanged. Elegibilidade (completa ou 30 s) e cursor no core; o cliente só desenha."
+    },
+    {
+      "capability": "library_recent_albums",
+      "owner": "talune-core/crates/talune-library/src/recent_albums.rs",
+      "symbols": [
+        "Library::recent_albums",
+        "library::recent_albums"
+      ],
+      "not_in": [
+        "app",
+        "ui",
+        "talune-client/src-tauri"
+      ],
+      "note": "Wire 1.20 library.recentAlbums. Agrupamento por album_id, data de adição e album_saved no core; a UI não filtra faixas."
+    },
+    {
+      "capability": "collection_mixes",
+      "owner": "talune-core/crates/talune-api/src/catalog.rs",
+      "symbols": [
+        "Catalog::mixes",
+        "Catalog::mixes_inner",
+        "mix_sections",
+        "catalog::dispatch",
+        "catalog::advertised"
+      ],
+      "not_in": [
+        "app",
+        "ui",
+        "talune-client/src-tauri"
+      ],
+      "note": "Wire 1.21 collection.mixes. Fonte pages/my_collection_my_mixes, filtro mix_list, ticket de capa e cursor de catalog.more no core; o cliente só desenha as seções e não filtra a home."
+    },
+    {
+      "capability": "collection_feed",
+      "owner": "talune-core/crates/talune-api/src/catalog.rs",
+      "symbols": [
+        "Catalog::feed",
+        "Catalog::feed_inner",
+        "activity_feed",
+        "activity_entry",
+        "catalog::feed",
+        "catalog::advertised"
+      ],
+      "not_in": [
+        "app",
+        "ui",
+        "talune-client/src-tauri"
+      ],
+      "note": "Wire 1.22 collection.feed. Fonte v2 feed/activities, normalização tolerante de lançamento e mix, seen e unseen_total no core; o cliente só agrupa por mês e desenha."
+    },
+    {
+      "capability": "catalog_explore_ui",
+      "owner": "talune-client/src/routes/Explore.svelte",
+      "symbols": [
+        "catalogExplore",
+        "catalog_explore_params",
+        "catalog_explore_of",
+        "fake_catalog_explore",
+        "carregarExplorar"
+      ],
+      "not_in": [
+        "talune-audio",
+        "talune-protocol/src/lib.rs"
+      ],
+      "note": "Wire 1.19 catalog.explore exposto pelo shell e desenhado em /explore como hub de descoberta. Gêneros, humores, décadas, HiRes e \"Ver tudo\" seguem pendência de contrato; a UI não infere seção nem tier."
     }
   ],
   "audits": [

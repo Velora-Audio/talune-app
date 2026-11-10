@@ -234,7 +234,11 @@ Continua aberto:
 - `queue.shuffle` com `scope` (`tracks`/`favorites`/`albums`/`artists`/`playlists`)
   no despacho do core;
 - painel de fila, seletor de dispositivos e letra na barra do player;
-- tela completa de Biblioteca (listagem paginada por aba com filtros) e Explorar;
+- tela completa de Biblioteca (listagem paginada por aba com filtros);
+- Explorar além da hub de descoberta: pílulas de gênero, humor e década, seção
+  de HiRes/Masters e "Ver tudo" por seção dependem de incremento de contrato
+  (item de link de página, método de leitura de página com allowlist e seção de
+  tier no core);
 - `bit_perfect` comparando formato negociado em WASAPI shared/exclusive e
   validação em hardware macOS;
 - spikes de empacotamento e mobile/TV (S1, S3, S5, S8, S9, S10).

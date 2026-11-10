@@ -132,8 +132,8 @@ release.
 
 | Repo | Artefato | Hoje | Wire | Última tag | CHANGELOG | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
-| `talune-protocol` | crate | `0.17.0` | `1.19` | `v1.3.0` | `1.11.0` | onze releases sem tag; linhas fora de fase |
-| `talune-core` | workspace | `0.2.0` | `1.19` via `0.17.0` | `v0.2.0` | `0.1.0` | tag sem entrada |
+| `talune-protocol` | crate | `0.19.0` | `1.21` | `v1.3.0` | `1.11.0` | onze releases sem tag; linhas fora de fase |
+| `talune-core` | workspace | `0.2.0` | `1.21` via `0.19.0` | `v0.2.0` | `0.1.0` | tag sem entrada |
 | `talune-audio` | workspace | `0.1.0` | não fala | nenhuma | `[0.1.0]` | nunca lançado com tag |
 | `talune-design` | tokens | `meta.version` 3 | não fala | `v0.1.0` | `0.1.0` | sem versão de artefato |
 | `talune-client` | app | `0.1.0` | `1.19` via `0.17.0` | nenhuma | `[Unreleased]` | sem tag; shell + engine existem, UI placeholder |
