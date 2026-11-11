@@ -1,0 +1,200 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ORIGEM_MUSICAS,
+  listarTodasAsFaixas,
+  reproduzirColecaoCompleta,
+  reproduzirFaixas,
+  type ConsultarPagina,
+} from './colecaoTocar';
+import type { LibraryItem, LibraryPage } from './ipc/types';
+import type { LibraryKind, LibrarySort } from './ipc/types';
+
+function tocadorFalso() {
+  return {
+    tocarLista: vi.fn(async () => true),
+    tocarEmbaralhado: vi.fn(async () => true),
+  };
+}
+
+describe('reproduzir faixas da coleção', () => {
+  it('a origem é a biblioteca, com o título Músicas', () => {
+    expect(ORIGEM_MUSICAS).toEqual({ kind: 'library', title: 'Músicas' });
+  });
+
+  it('Reproduzir envia a lista na ordem recebida, do primeiro índice', async () => {
+    const tocador = tocadorFalso();
+
+    const ok = await reproduzirFaixas(tocador, ['c', 'a', 'b'], 'ordem');
+
+    expect(ok).toBe(true);
+    expect(tocador.tocarLista).toHaveBeenCalledWith(['c', 'a', 'b'], 0, ORIGEM_MUSICAS);
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+
+  it('Aleatório entrega a ordem original ao core e não sorteia na UI', async () => {
+    const tocador = tocadorFalso();
+
+    const ok = await reproduzirFaixas(tocador, ['c', 'a', 'b'], 'aleatorio');
+
+    expect(ok).toBe(true);
+    expect(tocador.tocarEmbaralhado).toHaveBeenCalledWith(['c', 'a', 'b'], ORIGEM_MUSICAS);
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+  });
+
+  it('sem faixas não chama o tocador', async () => {
+    const tocador = tocadorFalso();
+
+    expect(await reproduzirFaixas(tocador, [], 'ordem')).toBe(false);
+    expect(await reproduzirFaixas(tocador, [], 'aleatorio')).toBe(false);
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+
+  it('devolve a falha do tocador sem engolir', async () => {
+    const tocador = tocadorFalso();
+    tocador.tocarLista.mockResolvedValue(false);
+
+    expect(await reproduzirFaixas(tocador, ['a'], 'ordem')).toBe(false);
+  });
+});
+
+describe('base completa da coleção', () => {
+  function faixa(id: string): LibraryItem {
+    return {
+      type: 'track',
+      id,
+      title: `Faixa ${id}`,
+      subtitle: 'Artista',
+      imageId: null,
+      durationMs: 180_000,
+      explicit: false,
+      quality: 'LOSSLESS',
+      qualityTier: 'lossless',
+      releaseDate: null,
+      itemCount: null,
+      trackNumber: null,
+      volumeNumber: null,
+      artistId: 'artista-1',
+      albumId: 'album-1',
+    };
+  }
+
+  function consultarFalso(ids: string[], total?: number): ConsultarPagina {
+    return (async ({
+      limit,
+      offset,
+    }: {
+      kind: LibraryKind;
+      limit: number;
+      offset: number;
+      sort: LibrarySort;
+    }): Promise<LibraryPage> => ({
+      items: ids.slice(offset, offset + limit).map(faixa),
+      total: total ?? ids.length,
+    })) as ConsultarPagina;
+  }
+
+  it('pagina até o total, na ordem da listagem', async () => {
+    const consultar = consultarFalso(['a', 'b', 'c', 'd']);
+
+    const ids = await listarTodasAsFaixas(consultar, 'tracks', 'added', 2);
+
+    expect(ids).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('pede cada página com kind, limite, offset e sort', async () => {
+    const consultar = vi.fn(consultarFalso(['a', 'b', 'c']));
+
+    await listarTodasAsFaixas(consultar, 'tracks', 'artist', 2);
+
+    expect(consultar).toHaveBeenNthCalledWith(1, {
+      kind: 'tracks',
+      limit: 2,
+      offset: 0,
+      sort: 'artist',
+    });
+    expect(consultar).toHaveBeenNthCalledWith(2, {
+      kind: 'tracks',
+      limit: 2,
+      offset: 2,
+      sort: 'artist',
+    });
+  });
+
+  it('remove ids repetidos entre páginas sem perder a ordem', async () => {
+    const primeira: ConsultarPagina = (async (): Promise<LibraryPage> => ({
+      items: [faixa('a'), faixa('b')],
+      total: 3,
+    })) as ConsultarPagina;
+    const segunda: ConsultarPagina = (async (): Promise<LibraryPage> => ({
+      items: [faixa('b'), faixa('c')],
+      total: 3,
+    })) as ConsultarPagina;
+    const alternada = vi
+      .fn<ConsultarPagina>()
+      .mockImplementationOnce(primeira)
+      .mockImplementationOnce(segunda);
+
+    const ids = await listarTodasAsFaixas(alternada, 'tracks', 'added', 2);
+
+    expect(ids).toEqual(['a', 'b', 'c']);
+  });
+
+  it('para na página vazia mesmo com total maior', async () => {
+    const consultar = vi.fn(consultarFalso(['a'], 9));
+
+    const ids = await listarTodasAsFaixas(consultar, 'tracks', 'added', 2);
+
+    expect(ids).toEqual(['a']);
+    expect(consultar).toHaveBeenCalledTimes(2);
+  });
+
+  it('Aleatório da coleção entrega TODAS as favoritas ao core, sem sortear na UI', async () => {
+    const tocador = tocadorFalso();
+    const consultar = consultarFalso(['a', 'b', 'c']);
+
+    const ok = await reproduzirColecaoCompleta(tocador, consultar, 'tracks', 'added', 'aleatorio', 2);
+
+    expect(ok).toBe(true);
+    expect(tocador.tocarEmbaralhado).toHaveBeenCalledWith(['a', 'b', 'c'], ORIGEM_MUSICAS);
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+  });
+
+  it('Reproduzir da coleção toca a lista completa do índice 0', async () => {
+    const tocador = tocadorFalso();
+    const consultar = consultarFalso(['c', 'a', 'b']);
+
+    const ok = await reproduzirColecaoCompleta(tocador, consultar, 'tracks', 'added', 'ordem', 2);
+
+    expect(ok).toBe(true);
+    expect(tocador.tocarLista).toHaveBeenCalledWith(['c', 'a', 'b'], 0, ORIGEM_MUSICAS);
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+
+  it('coleção vazia não chama o tocador nos dois modos', async () => {
+    const tocador = tocadorFalso();
+    const consultar = consultarFalso([]);
+
+    expect(await reproduzirColecaoCompleta(tocador, consultar, 'tracks', 'added', 'ordem')).toBe(
+      false,
+    );
+    expect(await reproduzirColecaoCompleta(tocador, consultar, 'tracks', 'added', 'aleatorio')).toBe(
+      false,
+    );
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+
+  it('a falha da consulta chega a quem chamou', async () => {
+    const tocador = tocadorFalso();
+    const consultar = vi.fn(async () => {
+      throw new Error('engine fora do ar');
+    }) as unknown as ConsultarPagina;
+
+    await expect(
+      reproduzirColecaoCompleta(tocador, consultar, 'tracks', 'added', 'aleatorio'),
+    ).rejects.toThrow('engine fora do ar');
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+});

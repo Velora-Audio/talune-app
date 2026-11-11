@@ -249,4 +249,10 @@ describe('tela de adições recentes', () => {
     expect(fonte).not.toContain('{@html}');
     expect(fonte).not.toContain('fake');
   });
+
+  it('sem Reproduzir, Aleatório ou tocarEmbaralhado na tela', () => {
+    expect(fonte).not.toContain('Reproduzir');
+    expect(fonte).not.toContain('Aleatório');
+    expect(fonte).not.toContain('tocarEmbaralhado');
+  });
 });

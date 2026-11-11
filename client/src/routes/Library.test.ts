@@ -15,12 +15,13 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
 import { colecaoSync } from '../lib/colecaoSync.svelte';
 import { recentesAlbum } from '../lib/recentesAlbum.svelte';
 import type { ItemTrilho } from '../components/comum/Trilho.svelte';
+import type { ItemMenu } from '../components/comum/MenuContexto.svelte';
 import Library, {
   carregarGrupoHub,
   carregarHub,
   definirColecao,
   descreverErroBiblioteca,
-  descreverEstatisticas,
+  entradasDeOrdenacao,
   estadoHub,
   GRUPOS_HUB,
   itemDaBiblioteca,
@@ -101,7 +102,7 @@ describe('definição da coleção', () => {
   it('mapeia as quatro areas reais para o kind do contrato', () => {
     expect(definirColecao('albuns')).toMatchObject({ kind: 'albums', rotulo: 'Álbuns' });
     expect(definirColecao('artistas')).toMatchObject({ kind: 'artists', rotulo: 'Artistas' });
-    expect(definirColecao('faixas')).toMatchObject({ kind: 'tracks', rotulo: 'Faixas' });
+    expect(definirColecao('faixas')).toMatchObject({ kind: 'tracks', rotulo: 'Músicas' });
     expect(definirColecao('playlists')).toMatchObject({ kind: 'playlists', rotulo: 'Playlists' });
   });
 
@@ -164,20 +165,80 @@ describe('ordens por tipo, como o TIDAL e a referência', () => {
     expect(ordenacoesDe(null)).toEqual([]);
   });
 
-  it('a lista renderiza só as opções do tipo', () => {
-    const artistas = render(Library, { props: { params: { colecao: 'artistas' } } }).body;
+  it('a lista expõe só as opções do tipo no menu de reticências', () => {
+    for (const [colecao, rotulo] of [
+      ['artistas', 'Ordenar Artistas'],
+      ['albuns', 'Ordenar Álbuns'],
+    ] as const) {
+      const { body } = render(Library, { props: { params: { colecao } } });
 
-    expect(artistas).toContain('Data de adição');
-    expect(artistas).toContain('A–Z');
-    expect(artistas).not.toContain('Lançamento');
+      expect(body).toContain(`aria-label="${rotulo}"`);
+      expect(body).not.toContain('data-menu-contexto');
+    }
 
-    const albuns = render(Library, { props: { params: { colecao: 'albuns' } } }).body;
-    expect(albuns).toContain('Lançamento');
+    expect(
+      entradasDeOrdenacao('artists', 'added')
+        .filter((entrada): entrada is ItemMenu => entrada.tipo === 'item')
+        .map((entrada) => entrada.rotulo),
+    ).toEqual(['Data de adição', 'A–Z']);
+    expect(
+      entradasDeOrdenacao('albums', 'added')
+        .filter((entrada): entrada is ItemMenu => entrada.tipo === 'item')
+        .map((entrada) => entrada.rotulo),
+    ).toContain('Lançamento');
   });
 
   it('trocar de coleção cai em Data de adição quando a ordem escolhida não existe no tipo', () => {
     expect(fonte).toContain('ordenacaoEfetiva');
     expect(fonte).toContain(": 'added'");
+  });
+});
+
+describe('menu de ordenação', () => {
+  it('lista só as ordens do tipo, na ordem do dono, com a atual marcada', () => {
+    const entradas = entradasDeOrdenacao('albums', 'alphabetical');
+
+    expect(entradas.map((entrada) => entrada.id)).toEqual([
+      'added',
+      'alphabetical',
+      'artist',
+      'release',
+    ]);
+    expect(entradas.map((entrada) => entrada.tipo === 'item' && entrada.selecionado)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('artistas e playlists só têm adição e A–Z; músicas somam artista', () => {
+    expect(entradasDeOrdenacao('artists', 'added').map((entrada) => entrada.id)).toEqual([
+      'added',
+      'alphabetical',
+    ]);
+    expect(entradasDeOrdenacao('playlists', 'added').map((entrada) => entrada.id)).toEqual([
+      'added',
+      'alphabetical',
+    ]);
+    expect(entradasDeOrdenacao('tracks', 'added').map((entrada) => entrada.id)).toEqual([
+      'added',
+      'alphabetical',
+      'artist',
+    ]);
+  });
+
+  it('ordem fora do tipo cai em adição, como o core degrada sort desconhecido', () => {
+    const entradas = entradasDeOrdenacao('artists', 'release');
+
+    expect(entradas.map((entrada) => entrada.tipo === 'item' && entrada.selecionado)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('sem tipo não há entradas', () => {
+    expect(entradasDeOrdenacao(null, 'added')).toEqual([]);
   });
 });
 
@@ -213,13 +274,17 @@ describe('texto da coleção', () => {
     expect(rotuloTotal(224)).toBe('224 itens');
   });
 
-  it('mostra as estatísticas devolvidas pelo sync', () => {
-    expect(
-      descreverEstatisticas({ tracks: 213, albums: 224, artists: 261, playlists: 11 }),
-    ).toContain('213 faixas');
-    expect(
-      descreverEstatisticas({ tracks: 213, albums: 224, artists: 261, playlists: 11 }),
-    ).toContain('261 artistas');
+  it('não mostra a linha de estatísticas do sync em nenhuma tela', () => {
+    colecaoSync.estado = 'sincronizado';
+    colecaoSync.resposta = { tracks: 213, albums: 224, artists: 261, playlists: 11 };
+
+    for (const colecao of ['albuns', 'artistas', 'faixas', 'playlists']) {
+      const { body } = render(Library, { props: { params: { colecao } } });
+      expect(body).not.toContain('Sincronizado:');
+      expect(body).not.toContain('213 faixas');
+    }
+    expect(fonte).not.toContain('descreverEstatisticas');
+    expect(fonte).not.toContain('estatisticas');
   });
 
   it('usa a mensagem do erro do shell quando existe', () => {
@@ -270,9 +335,9 @@ describe('hub da coleção em carrosséis', () => {
     expect(fonte).toContain('data-focus-key="route-library"');
   });
 
-  it('cada grupo vira um trilho com setas e ver-mais, sem título nem subtítulo visíveis', () => {
+  it('cada grupo vira um trilho com setas, ver-mais e título visível', () => {
     expect(fonte).toContain('Trilho');
-    expect(fonte).toContain('tituloVisivel={false}');
+    expect(fonte).not.toContain('tituloVisivel={false}');
     expect(fonte).toContain('verTudo');
     expect(fonte).not.toContain('grade-atalhos');
   });
@@ -335,27 +400,120 @@ describe('hub da coleção em carrosséis', () => {
     expect(body).not.toContain('grade-atalhos');
     expect(body).not.toContain('class="descricao');
   });
+
+  it('cada grupo mostra o título em h2 visível, e o h1 da hub segue só para leitor de tela', () => {
+    estadoHub.artists.itens = [trilho({ id: 'art-1', titulo: 'Artista Um', tipo: 'artist' })];
+    estadoHub.albums.itens = [trilho()];
+    estadoHub.tracks.itens = [trilho({ id: 'faixa-1', titulo: 'Faixa Um', tipo: 'track' })];
+    estadoHub.playlists.itens = [trilho({ id: 'pl-1', titulo: 'Playlist Um', tipo: 'playlist' })];
+    recentesAlbum.entradas = [entrada()];
+    recentesAlbum.total = 1;
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    for (const titulo of ['Adições recentes', 'Artistas', 'Álbuns', 'Músicas', 'Playlists']) {
+      expect(body).toMatch(new RegExp(`<h2 class="titulo[ "][^>]*>${titulo}</h2>`));
+    }
+    expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).toContain('class="tl-visualmente-oculto"');
+  });
+
+  it('o título do grupo continua visível enquanto carrega, falha ou está vazio', () => {
+    const { body } = render(Library, { props: { params: {} } });
+
+    for (const titulo of ['Adições recentes', 'Artistas', 'Álbuns', 'Músicas', 'Playlists']) {
+      expect(body).toMatch(new RegExp(`<h2 class="titulo-grupo[^"]*"[^>]*>${titulo}</h2>`));
+    }
+  });
+
+  it('a hub não oferece ordenação: os carrosséis são sempre por adição', () => {
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).not.toContain('aria-haspopup="menu"');
+    expect(body).not.toContain('Ordenar');
+  });
+
+  it('a hub não oferece Reproduzir nem Aleatório, com os recentes na tela', () => {
+    recentesAlbum.entradas = [entrada()];
+    recentesAlbum.total = 1;
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('Adições recentes');
+    expect(body).not.toContain('Reproduzir');
+    expect(body).not.toContain('Aleatório');
+  });
+
+  it('a fonte da coleção só conhece a biblioteca, nunca os métodos do catálogo', () => {
+    expect(fonte).not.toContain('catalogAlbum');
+    expect(fonte).not.toContain('catalogPlaylist');
+    expect(fonte).not.toContain('catalogArtist');
+  });
 });
 
 describe('listagem da coleção', () => {
-  it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {
+  it('mostra o título da coleção em h1 visível, com o foco da rota', () => {
     const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
 
-    expect(body).toContain(
-      '<h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">Álbuns</h1>',
+    expect(body).toMatch(
+      /<h1 id="library-title" class="titulo-colecao[^"]*" data-focus-key="route-library" tabindex="-1">Álbuns<\/h1>/,
     );
     expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).not.toContain('tl-visualmente-oculto" data-focus-key');
     expect(body).not.toContain('Álbuns salvos na sua biblioteca.');
     expect(body).not.toContain('class="descricao');
-    expect(body).not.toContain('class="titulos');
   });
 
-  it('mantém ordem e atualização nas coleções com consulta', () => {
+  it('mantém atualização e troca o select de ordem pelo menu de reticências', () => {
     const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
 
-    expect(body).toContain('Ordem');
     expect(body).toContain('Atualizar');
     expect(body).not.toContain('Sincronizar');
+    expect(body).not.toContain('<select');
+    expect(body).not.toContain('ordenacao-selecao');
+    expect(body).toContain('aria-label="Ordenar Álbuns"');
+    expect(body).toContain('aria-haspopup="menu"');
+    expect(body).toContain('aria-expanded="false"');
+  });
+
+  it('coleção em construção não tem menu de ordenação nem Atualizar', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'videos' } } });
+
+    expect(body).not.toContain('aria-haspopup="menu"');
+    expect(body).not.toContain('Atualizar');
+  });
+
+  it('o menu de ordenação fica fechado por padrão e reaproveita o MenuContexto', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).not.toContain('data-menu-contexto');
+    expect(fonte).toContain('MenuContexto');
+    expect(fonte).toContain('entradasDeOrdenacao(');
+    expect(fonte).toContain('aoAcionar={escolherOrdenacao}');
+  });
+
+  it('Músicas ganha Reproduzir e Aleatório; as demais coleções não', () => {
+    const musicas = render(Library, { props: { params: { colecao: 'faixas' } } }).body;
+
+    expect(musicas).toContain('Reproduzir');
+    expect(musicas).toContain('Aleatório');
+    expect(musicas).toContain('disabled');
+
+    for (const colecao of ['albuns', 'artistas', 'playlists']) {
+      const { body } = render(Library, { props: { params: { colecao } } });
+      expect(body).not.toContain('Reproduzir');
+      expect(body).not.toContain('Aleatório');
+    }
+  });
+
+  it('Reproduzir e Aleatório passam a coleção inteira ao Tocador, sem sortear na UI', () => {
+    expect(fonte).toContain('reproduzirColecaoCompleta(');
+    expect(fonte).toContain('reproduzirColecaoCompleta(tocador, libraryQuery, kind, ordenacaoEfetiva, modo)');
+    expect(fonte).toContain("reproduzirColecao('ordem')");
+    expect(fonte).toContain("reproduzirColecao('aleatorio')");
+    expect(fonte).toContain('colecaoTocar');
+    expect(fonte).not.toContain('Math.random');
+    expect(fonte).not.toContain('.sort(');
   });
 
   it('explica a coleção em construção pelo estado vazio, não por subtítulo', () => {
@@ -554,7 +712,6 @@ describe('botão Atualizar', () => {
 
     expect(body).toMatch(/data-variante="secundario">(?:<!---->)?\s*Atualizar/);
     expect(fonte).toContain('variante="secundario"');
-    expect(fonte).not.toContain('variante="primario"');
   });
 });
 
@@ -588,15 +745,13 @@ describe('tela da coleção', () => {
 
   it('atualiza pelo estado de sincronização e mostra as estatísticas devolvidas', () => {
     expect(fonte).toContain('colecaoSync.atualizar()');
-    expect(fonte).toContain('descreverEstatisticas');
-    expect(fonte).toContain('colecaoSync.resposta');
     expect(fonte).toContain('role="status"');
     expect(fonte).not.toContain('erroSincronizacao');
   });
 
   it('tocar faixa da coleção envia a origem da biblioteca', () => {
-    expect(fonte).toContain("kind: 'library'");
-    expect(fonte).toContain("title: 'Músicas'");
+    expect(fonte).toContain('ORIGEM_MUSICAS');
+    expect(fonte).not.toContain("title: 'Músicas'");
   });
 
   it('trata carregando, erro e vazio sem simular item', () => {

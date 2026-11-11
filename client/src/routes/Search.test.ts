@@ -41,16 +41,14 @@ vi.mock('../lib/ipc/commands', () => ({
 
 import { push } from 'svelte-spa-router';
 import { catalogSearch } from '../lib/ipc/commands';
+import { ESCOPOS_BUSCA, rotuloDoEscopo } from '../lib/busca/escopoBusca.svelte';
 import Search, {
-  ESCOPOS_BUSCA,
   FILTROS_BUSCA,
   buscarCatalogo,
   descreverErroBusca,
   estadoBusca,
-  estadoEscopoBusca,
   filtroDoTipo,
   opcaoDoFiltro,
-  rotuloDoEscopo,
   urlDaBusca,
 } from './Search.svelte';
 import type { CatalogDetailItem, CatalogResults, TrackSummary } from '../lib/ipc/types';
@@ -131,7 +129,6 @@ function limpar(): void {
   estadoBusca.erro = null;
   estadoBusca.offline = false;
   estadoBusca.resultados = null;
-  estadoEscopoBusca.atual = 'catalog';
   vi.mocked(catalogSearch).mockReset();
   vi.mocked(push).mockReset();
 }
@@ -163,8 +160,8 @@ describe('busca vazia, carregando e erro', () => {
     expect(body).toContain('Filtros');
   });
 
-  it('convida a buscar na biblioteca quando o escopo é a biblioteca', () => {
-    estadoEscopoBusca.atual = 'library';
+  it('convida a buscar na biblioteca quando a querystring traz escopo=library', () => {
+    roteador.querystring = 'escopo=library';
 
     const body = corpo();
 
@@ -172,17 +169,27 @@ describe('busca vazia, carregando e erro', () => {
     expect(body).toContain('que esteja na sua biblioteca');
   });
 
-  it('mostra o controle de escopo como radiogroup com a opção ativa', () => {
+  it('mostra o controle de escopo como radiogroup "Buscar em" com a opção ativa', () => {
     const body = corpo();
 
-    expect(ESCOPOS_BUSCA.map((opcao) => opcao.rotulo)).toEqual(['Tudo', 'Minha biblioteca']);
+    expect(ESCOPOS_BUSCA.map((opcao) => opcao.rotulo)).toEqual(['Catálogo', 'Minha biblioteca']);
     expect(body).toContain('role="radiogroup"');
-    expect(body).toContain('aria-label="Escopo da busca"');
+    expect(body).toContain('aria-label="Buscar em"');
+    expect(body).not.toContain('aria-label="Escopo da busca"');
     expect(body).toContain('role="radio"');
-    expect(body).toContain('aria-checked="true"');
-    expect(body).toContain('aria-checked="false"');
+    expect(body).toMatch(/aria-checked="true"[^>]*>Catálogo</);
+    expect(body).toMatch(/aria-checked="false"[^>]*>Minha biblioteca</);
     expect(rotuloDoEscopo('library')).toBe('Minha biblioteca');
-    expect(rotuloDoEscopo('catalog')).toBe('Tudo');
+    expect(rotuloDoEscopo('catalog')).toBe('Catálogo');
+  });
+
+  it('lê o escopo da querystring e marca a opção da biblioteca', () => {
+    roteador.querystring = 'escopo=library';
+
+    const body = corpo();
+
+    expect(body).toMatch(/aria-checked="true"[^>]*>Minha biblioteca</);
+    expect(body).toMatch(/aria-checked="false"[^>]*>Catálogo</);
   });
 
   it('anuncia o carregamento em região viva', () => {
@@ -209,8 +216,7 @@ describe('busca vazia, carregando e erro', () => {
   });
 
   it('mostra erro próprio quando a biblioteca não responde', () => {
-    roteador.querystring = 'q=rock';
-    estadoEscopoBusca.atual = 'library';
+    roteador.querystring = 'q=rock&escopo=library';
     estadoBusca.erro = 'biblioteca ausente';
 
     const body = corpo();
@@ -244,8 +250,7 @@ describe('busca vazia, carregando e erro', () => {
   });
 
   it('mostra vazio próprio da biblioteca', () => {
-    roteador.querystring = 'q=zzz';
-    estadoEscopoBusca.atual = 'library';
+    roteador.querystring = 'q=zzz&escopo=library';
     estadoBusca.resultados = resultados();
 
     const body = corpo();
@@ -330,12 +335,14 @@ describe('filtragem por categoria', () => {
     expect(opcaoDoFiltro('artists').rotulo).toBe('Artistas');
   });
 
-  it('monta a querystring com q e tipo, sem repetir o filtro padrão', () => {
-    expect(urlDaBusca('rock', 'artists')).toBe('/search?q=rock&tipo=artists');
-    expect(urlDaBusca('  rock  ', 'tudo')).toBe('/search?q=rock');
-    expect(urlDaBusca('', 'albums')).toBe('/search?tipo=albums');
-    expect(urlDaBusca('', 'tudo')).toBe('/search');
-    expect(urlDaBusca('a b', 'tracks')).toBe('/search?q=a+b&tipo=tracks');
+  it('monta a querystring com q, tipo e escopo, sem repetir os padrões', () => {
+    expect(urlDaBusca('rock', 'artists', 'catalog')).toBe('/search?q=rock&tipo=artists');
+    expect(urlDaBusca('rock', 'tudo', 'library')).toBe('/search?q=rock&escopo=library');
+    expect(urlDaBusca('rock', 'tracks', 'library')).toBe('/search?q=rock&tipo=tracks&escopo=library');
+    expect(urlDaBusca('  rock  ', 'tudo', 'catalog')).toBe('/search?q=rock');
+    expect(urlDaBusca('', 'albums', 'catalog')).toBe('/search?tipo=albums');
+    expect(urlDaBusca('', 'tudo', 'catalog')).toBe('/search');
+    expect(urlDaBusca('a b', 'tracks', 'catalog')).toBe('/search?q=a+b&tipo=tracks');
   });
 
   it('mostra só artistas quando o filtro é artistas', () => {
@@ -424,6 +431,28 @@ describe('abertura de detalhe', () => {
     expect(fonte).toContain('catalogArtist');
     expect(fonte).toContain('catalogAlbum');
     expect(fonte).toContain('catalogPlaylist');
+  });
+});
+
+describe('escopo trocado na página', () => {
+  it('lê o escopo da querystring, nunca de estado compartilhado', () => {
+    expect(fonte).toContain("const escopo = $derived(escopoValido(new URLSearchParams(router.querystring ?? '').get('escopo')))");
+    expect(fonte).not.toContain('estadoEscopoBusca');
+  });
+
+  it('trocar o escopo zera os resultados antes do push e mantém q e tipo na URL', () => {
+    const inicio = fonte.indexOf('function trocarEscopo');
+    const bloco = fonte.slice(inicio, fonte.indexOf('function navegarEscopos'));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(bloco).toContain('estadoBusca.resultados = null');
+    expect(bloco.indexOf('estadoBusca.resultados = null')).toBeLessThan(bloco.indexOf('push('));
+    expect(bloco).toContain('urlDaBusca(termo, filtro, escolhido)');
+  });
+
+  it('a página não reexporta o estado que não existe mais', () => {
+    expect(fonte).not.toContain('export { ESCOPOS_BUSCA');
+    expect(fonte).not.toContain('estadoEscopoBusca');
   });
 });
 

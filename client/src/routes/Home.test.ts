@@ -406,6 +406,8 @@ describe('play no hover da capa', () => {
   it('trilho e cartão chamam tocarCartao no hover', () => {
     expect(fonte).toContain('tocarCartao');
     expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item, secao.title)}');
+    expect(fonte).toContain('item.tipo === \'playlist\'');
+    expect(fonte).toContain('catalogPlaylist(item.id)');
     expect(fonte).toContain('aoTocar={() => void tocarCartao(item)}');
     expect(fonte).toContain('queueTrack(item.id)');
     expect(fonte).toContain('tocador.tocarLista(ids, 0, origem)');

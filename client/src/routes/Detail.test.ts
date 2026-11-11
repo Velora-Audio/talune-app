@@ -165,4 +165,15 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toContain("salvos.codigo === 'unauthorized'");
     expect(fonte).toContain('#/auth');
   });
+
+  it('os dois cabeçalhos recebem o embaralhar e a fila sai com a origem da página', () => {
+    expect(fonte.match(/aoEmbaralhar=\{\(\) => embaralharFaixas\(faixas\)\}/g)).toHaveLength(2);
+
+    const inicio = fonte.indexOf('async function embaralharFaixas');
+    const bloco = fonte.slice(inicio, fonte.indexOf('function itensDe', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(bloco).toContain('tocador.tocarEmbaralhado(');
+    expect(bloco).toContain('origemDaPagina');
+  });
 });

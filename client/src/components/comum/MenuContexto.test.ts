@@ -117,6 +117,23 @@ describe('MenuContexto — itens', () => {
     expect(body).not.toContain('role="separator"');
   });
 
+  it('item com estado selecionado vira menuitemradio com aria-checked e marca visual', () => {
+    const body = corpo({
+      ...BASE,
+      itens: [
+        { tipo: 'item', id: 'added', rotulo: 'Data de adição', selecionado: true },
+        { tipo: 'item', id: 'alphabetical', rotulo: 'A–Z', selecionado: false },
+        { tipo: 'item', id: 'sair', rotulo: 'Sair' },
+      ],
+    });
+
+    expect(body.match(/role="menuitemradio"/g) ?? []).toHaveLength(2);
+    expect(body.match(/role="menuitem"/g) ?? []).toHaveLength(1);
+    expect(body.match(/aria-checked="true"/g) ?? []).toHaveLength(1);
+    expect(body.match(/aria-checked="false"/g) ?? []).toHaveLength(1);
+    expect(body.match(/class="marca[ "]/g) ?? []).toHaveLength(1);
+  });
+
   it('marca o item perigoso com data-danger', () => {
     const body = corpo();
 

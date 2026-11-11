@@ -15,6 +15,7 @@
     desabilitado?: boolean;
     motivo?: string | null;
     icone?: NomeGlifo | null;
+    selecionado?: boolean;
   }
 
   export type EntradaMenu = ItemMenu | SeparadorMenu;
@@ -353,7 +354,8 @@
       <button
         type="button"
         class="item"
-        role="menuitem"
+        role={entrada.selecionado === undefined ? 'menuitem' : 'menuitemradio'}
+        aria-checked={entrada.selecionado === undefined ? undefined : entrada.selecionado}
         data-id={entrada.id}
         data-danger={entrada.perigo ? 'true' : undefined}
         disabled={entrada.desabilitado}
@@ -372,6 +374,9 @@
         <span class="rotulo">{entrada.rotulo}</span>
         {#if entrada.atalho}
           <span class="atalho">{entrada.atalho}</span>
+        {/if}
+        {#if entrada.selecionado}
+          <span class="marca" aria-hidden="true"><Icone nome="confirmado" tamanho="pequeno" /></span>
         {/if}
       </button>
       {#if motivoVisivel}
@@ -496,6 +501,13 @@
     font-family: var(--tl-font-mono);
     font-size: var(--tl-type-caption-size);
     color: var(--tl-color-text-secondary);
+  }
+
+  .marca {
+    display: block grid;
+    place-items: center;
+    margin-inline-start: auto;
+    color: var(--tl-color-accent);
   }
 
   .separador {

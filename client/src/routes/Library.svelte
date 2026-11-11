@@ -1,9 +1,10 @@
 <script module lang="ts">
+  import type { EntradaMenu } from '../components/comum/MenuContexto.svelte';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { libraryQuery } from '../lib/ipc/commands';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
-  import type { LibraryItem, LibraryKind, LibrarySort, LibrarySync } from '../lib/ipc/types';
+  import type { LibraryItem, LibraryKind, LibrarySort } from '../lib/ipc/types';
 
   export type ModoColecao = 'grade' | 'lista' | 'wip';
 
@@ -39,6 +40,17 @@
     return ids.flatMap((id) => ORDENACOES.filter((opcao) => opcao.id === id));
   }
 
+  export function entradasDeOrdenacao(kind: LibraryKind | null, atual: LibrarySort): EntradaMenu[] {
+    const opcoes = ordenacoesDe(kind);
+    const efetiva = opcoes.some((opcao) => opcao.id === atual) ? atual : 'added';
+    return opcoes.map((opcao) => ({
+      tipo: 'item',
+      id: opcao.id,
+      rotulo: opcao.rotulo,
+      selecionado: opcao.id === efetiva,
+    }));
+  }
+
   const COLECOES: Record<string, DefinicaoColecao> = {
     albuns: {
       id: 'albuns',
@@ -56,7 +68,7 @@
     },
     faixas: {
       id: 'faixas',
-      rotulo: 'Faixas',
+      rotulo: 'Músicas',
       descricao: 'Faixas salvas na sua biblioteca.',
       kind: 'tracks',
       modo: 'lista',
@@ -110,9 +122,6 @@
     return total === 1 ? '1 item' : `${total} itens`;
   }
 
-  export function descreverEstatisticas(stats: LibrarySync): string {
-    return `Sincronizado: ${stats.tracks} faixas · ${stats.albums} álbuns · ${stats.artists} artistas · ${stats.playlists} playlists`;
-  }
 
   export type KindCarrossel = 'artists' | 'albums' | 'tracks' | 'playlists';
 
@@ -203,6 +212,7 @@
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import CabecalhoColunas from '../components/comum/CabecalhoColunas.svelte';
   import Falha from '../components/comum/Falha.svelte';
+  import Icone from '../components/Icone.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import MenuContexto from '../components/comum/MenuContexto.svelte';
   import Trilho from '../components/comum/Trilho.svelte';
@@ -212,6 +222,7 @@
     destinoDaAcaoDoMenu,
     entradasDoMenuFaixa,
   } from '../lib/colecaoMenu';
+  import { ORIGEM_MUSICAS, reproduzirColecaoCompleta, type ModoReproducao } from '../lib/colecaoTocar';
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { recentesAlbum } from '../lib/recentesAlbum.svelte';
   import { salvos } from '../lib/salvos.svelte';
@@ -227,7 +238,7 @@
   const definicao = $derived(slug === '' ? null : definirColecao(slug));
   const ehHub = $derived(definicao === null);
 
-  let ordenacao = $state('added' as (typeof ORDENACOES)[number]['id']);
+  let ordenacao = $state<LibrarySort>('added');
   let itens = $state<LibraryItem[]>([]);
   let total = $state(0);
   let carregando = $state(false);
@@ -238,6 +249,9 @@
   let preparandoLista = $state(false);
   let selecionada = $state<string | null>(null);
   let menu = $state<{ faixa: LibraryItem; x: number; y: number } | null>(null);
+  let menuOrdem = $state<{ x: number; y: number } | null>(null);
+  let preparandoFila = $state(false);
+  let erroFila = $state<string | null>(null);
   let pedidoAtual = 0;
 
   const ordenacoesDisponiveis = $derived(ordenacoesDe(definicao?.kind ?? null));
@@ -246,9 +260,7 @@
   );
   const temMais = $derived(itens.length < total);
   const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
-  const estatisticas = $derived(
-    colecaoSync.resposta ? descreverEstatisticas(colecaoSync.resposta) : '',
-  );
+
   const hubVazia = $derived(
     recentesAlbum.entradas.length === 0 &&
     GRUPOS_HUB.every((grupo) => grupo.kind === null || estadoHub[grupo.kind].itens.length === 0),
@@ -365,7 +377,7 @@
     await tocador.tocarLista(
       faixas.map((faixa) => faixa.id),
       indice,
-      { kind: 'library', title: 'Músicas' },
+      ORIGEM_MUSICAS,
     );
   }
 
@@ -436,10 +448,34 @@
     await Promise.all([recentesAlbum.carregarPrimeira(true), carregarHub(true)]);
   }
 
-  function trocarOrdenacao(evento: Event): void {
-    const elemento = evento.currentTarget;
-    if (!(elemento instanceof HTMLSelectElement)) return;
-    ordenacao = elemento.value as (typeof ORDENACOES)[number]['id'];
+  function abrirMenuOrdem(evento: MouseEvent): void {
+    if (menuOrdem !== null) {
+      menuOrdem = null;
+      return;
+    }
+    const caixa = evento.currentTarget instanceof HTMLElement
+      ? evento.currentTarget.getBoundingClientRect()
+      : null;
+    menuOrdem = { x: caixa?.left ?? evento.clientX, y: caixa?.bottom ?? evento.clientY };
+  }
+
+  function escolherOrdenacao(id: string): void {
+    const opcao = ordenacoesDisponiveis.find((candidata) => candidata.id === id);
+    if (opcao) ordenacao = opcao.id;
+  }
+
+  async function reproduzirColecao(modo: ModoReproducao): Promise<void> {
+    const kind = definicao?.kind ?? null;
+    if (kind === null || preparandoFila) return;
+    preparandoFila = true;
+    erroFila = null;
+    try {
+      await reproduzirColecaoCompleta(tocador, libraryQuery, kind, ordenacaoEfetiva, modo);
+    } catch (falha) {
+      erroFila = descreverErroBiblioteca(falha);
+    } finally {
+      preparandoFila = false;
+    }
   }
 
   function abrirItem(item: LibraryItem): void {
@@ -460,7 +496,7 @@
     await tocador.tocarLista(
       itens.map((item) => item.id),
       indice,
-      { kind: 'library', title: 'Músicas' },
+      ORIGEM_MUSICAS,
     );
   }
 </script>
@@ -478,15 +514,23 @@
   aguardando = false,
 )}
   {#if (carregando || aguardando) && itens.length === 0}
-    <Esqueleto variante="grade" rotulo={`Carregando ${titulo}…`} quantidade={4} />
+    <div class="grupo">
+      <h2 class="titulo-grupo">{titulo}</h2>
+      <Esqueleto variante="grade" rotulo={`Carregando ${titulo}…`} quantidade={4} />
+    </div>
   {:else if erro}
-    <Falha mensagem={erro} offline={offline} aoTentarDeNovo={aoRecarregar} />
+    <div class="grupo">
+      <h2 class="titulo-grupo">{titulo}</h2>
+      <Falha mensagem={erro} offline={offline} aoTentarDeNovo={aoRecarregar} />
+    </div>
   {:else if itens.length === 0}
-    <Vazio titulo={`Nada em ${titulo}`} corpo="A biblioteca não devolveu itens para este grupo." />
+    <div class="grupo">
+      <h2 class="titulo-grupo">{titulo}</h2>
+      <Vazio titulo={`Nada em ${titulo}`} corpo="A biblioteca não devolveu itens para este grupo." />
+    </div>
   {:else}
     <Trilho
       titulo={titulo}
-      tituloVisivel={false}
       itens={itens}
       images={MOLDE_DE_CAPA_LOCAL}
       verTudo={rotaTudo}
@@ -607,26 +651,62 @@
   </section>
 {:else}
   <section class="rota" aria-labelledby="library-title">
-  <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">{definicao.rotulo}</h1>
-
-  {#if definicao.kind}
-    <div class="controles">
-      <label class="ordenacao">
-        <span class="ordenacao-rotulo">Ordem</span>
-        <select class="ordenacao-selecao" value={ordenacaoEfetiva} onchange={trocarOrdenacao}>
-          {#each ordenacoesDisponiveis as opcao (opcao.id)}
-            <option value={opcao.id}>{opcao.rotulo}</option>
-          {/each}
-        </select>
-      </label>
-      <Botao variante="secundario" desabilitado={sincronizando} aoClicar={() => void sincronizar()}>
-        {sincronizando ? 'Atualizando…' : 'Atualizar'}
-      </Botao>
+  <header class="cabecalho-colecao">
+    <div class="titulos">
+      <h1 id="library-title" class="titulo-colecao" data-focus-key="route-library" tabindex="-1">{definicao.rotulo}</h1>
+      {#if definicao.kind && itens.length > 0}
+        <p class="total">{rotuloTotal(total)}</p>
+      {/if}
     </div>
-  {/if}
 
-  {#if estatisticas}
-    <p class="estatisticas" role="status">{estatisticas}</p>
+    {#if definicao.kind}
+      <div class="acoes">
+        {#if definicao.modo === 'lista'}
+          <Botao
+            variante="primario"
+            desabilitado={itens.length === 0 || preparandoFila}
+            aoClicar={() => void reproduzirColecao('ordem')}
+          >
+            Reproduzir
+          </Botao>
+          <Botao
+            variante="secundario"
+            desabilitado={itens.length === 0 || preparandoFila}
+            aoClicar={() => void reproduzirColecao('aleatorio')}
+          >
+            Aleatório
+          </Botao>
+        {/if}
+        <Botao variante="secundario" desabilitado={sincronizando} aoClicar={() => void sincronizar()}>
+          {sincronizando ? 'Atualizando…' : 'Atualizar'}
+        </Botao>
+        <button
+          type="button"
+          class="botao-ordem"
+          aria-label={`Ordenar ${definicao.rotulo}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOrdem !== null}
+          onclick={abrirMenuOrdem}
+        >
+          <Icone nome="reticencias" />
+        </button>
+      </div>
+    {/if}
+  </header>
+
+  {#if menuOrdem !== null && definicao.kind}
+    <MenuContexto
+      rotulo={`Ordenar ${definicao.rotulo}`}
+      titulo="Ordenar por"
+      subtitulo={definicao.rotulo}
+      itens={entradasDeOrdenacao(definicao.kind, ordenacaoEfetiva)}
+      x={menuOrdem.x}
+      y={menuOrdem.y}
+      aoAcionar={escolherOrdenacao}
+      aoFechar={() => {
+        menuOrdem = null;
+      }}
+    />
   {/if}
 
   {#if colecaoSync.estado === 'falha' && itens.length > 0}
@@ -682,10 +762,11 @@
       />
     {/if}
   {:else}
-    <p class="total">{rotuloTotal(total)}</p>
-
     {#if salvos.erro}
       <p class="erro" role="alert">{salvos.erro}</p>
+    {/if}
+    {#if erroFila}
+      <p class="erro" role="alert">{erroFila}</p>
     {/if}
 
     {#if definicao.modo === 'lista'}
@@ -775,46 +856,75 @@
     margin-inline: auto;
   }
 
-  .controles {
+  .cabecalho-colecao {
     display: block flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--tl-space-sm);
-  }
-
-  .ordenacao {
-    display: inline flex;
-    align-items: center;
-    gap: var(--tl-space-xs);
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--tl-space-md) var(--tl-space-lg);
     min-inline-size: 0;
   }
 
-  .ordenacao-rotulo {
-    color: var(--tl-color-text-muted);
-    font-size: var(--tl-type-label-size);
-    font-weight: var(--tl-type-label-weight);
-    letter-spacing: var(--tl-type-label-tracking);
-    text-transform: var(--tl-type-label-transform);
+  .titulos {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
   }
 
-  .ordenacao-selecao {
-    min-block-size: var(--tl-size-control-height-desktop);
-    max-inline-size: 100%;
-    padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-md);
-    background: var(--tl-color-surface-raised);
-    color: var(--tl-color-text-primary);
-    font-size: var(--tl-type-body-small-size);
+  .titulo-colecao,
+  .titulo-grupo {
+    font-size: var(--tl-type-heading-size);
+    font-weight: var(--tl-type-heading-weight);
+    line-height: var(--tl-type-heading-line-height);
+    letter-spacing: var(--tl-type-heading-tracking);
+    text-wrap: balance;
   }
 
-  .estatisticas,
+  .titulo-colecao:focus-visible {
+    outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+    outline-offset: var(--tl-size-focus-offset);
+    border-radius: var(--tl-radius-sm);
+  }
+
   .total {
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-body-small-size);
     line-height: var(--tl-type-body-small-line-height);
     text-wrap: pretty;
+  }
+
+  .acoes {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-sm);
+    margin-inline-start: auto;
+  }
+
+  .botao-ordem {
+    display: inline grid;
+    place-items: center;
+    inline-size: var(--tl-size-control-height-desktop);
+    block-size: var(--tl-size-control-height-desktop);
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-color-text-secondary);
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+  }
+
+  .grupo {
+    display: block grid;
+    gap: var(--tl-space-md);
+    min-inline-size: 0;
   }
 
   .erro {
@@ -963,9 +1073,18 @@
     padding-block-start: var(--tl-space-sm);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .botao-ordem {
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
+  }
+
   @media (pointer: coarse) {
-    .ordenacao-selecao {
-      min-block-size: var(--tl-size-control-height-mobile);
+    .botao-ordem {
+      inline-size: var(--tl-size-control-height-mobile);
+      block-size: var(--tl-size-control-height-mobile);
     }
 
     .convite-acao {

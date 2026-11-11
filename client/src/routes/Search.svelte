@@ -2,15 +2,6 @@
   import { catalogSearch } from '../lib/ipc/commands';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogResults, SearchScope } from '../lib/ipc/types';
-  import {
-    ESCOPOS_BUSCA,
-    estadoEscopoBusca,
-    rotuloDoEscopo,
-    type OpcaoEscopoBusca,
-  } from '../lib/busca/escopoBusca.svelte';
-
-  export { ESCOPOS_BUSCA, estadoEscopoBusca, rotuloDoEscopo };
-  export type { OpcaoEscopoBusca };
 
   export type FiltroBusca = 'tudo' | 'artists' | 'albums' | 'playlists' | 'tracks';
 
@@ -57,11 +48,12 @@
     );
   }
 
-  export function urlDaBusca(termo: string, filtro: FiltroBusca): string {
+  export function urlDaBusca(termo: string, filtro: FiltroBusca, escopo: SearchScope): string {
     const limpo = termo.trim();
     const parametros = new URLSearchParams();
     if (limpo !== '') parametros.set('q', limpo);
     if (filtro !== 'tudo') parametros.set('tipo', filtro);
+    if (escopo !== 'catalog') parametros.set('escopo', escopo);
     const consulta = parametros.toString();
     return consulta === '' ? '/search' : `/search?${consulta}`;
   }
@@ -110,6 +102,7 @@
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
+  import { ESCOPOS_BUSCA, escopoValido } from '../lib/busca/escopoBusca.svelte';
   import { origemDaBusca, origemDaColecao } from '../lib/tocador/origem';
   import type { CatalogDetailItem } from '../lib/ipc/types';
 
@@ -119,7 +112,7 @@
 
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
   const filtro = $derived(filtroDoTipo(new URLSearchParams(router.querystring ?? '').get('tipo')));
-  const escopo = $derived(estadoEscopoBusca.atual);
+  const escopo = $derived(escopoValido(new URLSearchParams(router.querystring ?? '').get('escopo')));
   const naBiblioteca = $derived(escopo === 'library');
   const resultados = $derived(estadoBusca.resultados);
   const imagens = $derived(resultados?.images ?? null);
@@ -179,13 +172,14 @@
   function trocarFiltro(id: string): void {
     const escolhido = filtroDoTipo(id);
     if (escolhido === filtro) return;
-    void push(urlDaBusca(termo, escolhido));
+    void push(urlDaBusca(termo, escolhido, escopo));
   }
 
   function trocarEscopo(id: string): void {
-    const escolhido: SearchScope = id === 'library' ? 'library' : 'catalog';
-    if (escolhido === estadoEscopoBusca.atual) return;
-    estadoEscopoBusca.atual = escolhido;
+    const escolhido = escopoValido(id);
+    if (escolhido === escopo) return;
+    estadoBusca.resultados = null;
+    void push(urlDaBusca(termo, filtro, escolhido));
   }
 
   function navegarEscopos(evento: KeyboardEvent): void {
@@ -293,7 +287,7 @@
     <div
       class="escopos"
       role="radiogroup"
-      aria-label="Escopo da busca"
+      aria-label="Buscar em"
       tabindex="-1"
       onkeydown={navegarEscopos}
     >

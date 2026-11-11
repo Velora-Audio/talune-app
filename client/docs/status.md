@@ -4,6 +4,10 @@ Data: 2026-11-11. Fase: 3 (shell) — scaffold criado e gate executado; wire 1.2
 
 ## Feito
 
+- Capa do mix em "Tocados recentemente" (2026-11-11, release/v1). O bug (Daily Mix com a capa da faixa 1) era do core, que gravava a capa da faixa em `recent_origins.image_id` para origem `playlist`; o core agora grava a capa da coleção (spec `talune-core/docs/specs/2026-11-11-capa-da-colecao-nos-recentes.md`). O cliente não muda: exibe o `imageId` de `library_recents` (id público ou ticket `t:`) e cai no glífo do tipo quando o core não manda (ticket expirado vira ausente no core). Trava nova em `src/lib/ipc/recentes.test.ts`: mix leva ticket, id público ou `null` intactos. Validar no app: tocar um mix e ver a capa do mix no topo dos recentes.
+- Escopo da busca só na página (2026-11-11, release/v1). O escopo `catalog`/`library` sai do estado compartilhado entre barra e página (`estadoEscopoBusca`, `alternarEscopo`, `proximoEscopo` removidos) e mora na querystring (`/search?q=…&tipo=…&escopo=library`, `catalog` omitido); radiogroup `aria-label="Buscar em"` com rótulos "Catálogo" / "Minha biblioteca"; trocar escopo é push mantendo `q` e `tipo`, refaz a busca com termo, só troca o convite sem termo e zera resultados antes (esqueleto); a barra fica campo, atalho e lupa, com placeholder dinâmico ("Buscar" / "Buscar na minha biblioteca") e Enter que preserva o escopo e descarta o tipo. Vermelho primeiro em `barra.test.ts`, `escopoBusca.test.ts` e `Search.test.ts`. Spec `2026-11-11-escopo-da-busca-so-na-pagina.md`. Gate: `npm run check` (0 erros, 0 avisos), `npm run test` (132 arquivos, 1531 testes), `npm run lint:css` (72 .svelte) e `npm run build` verdes. Não rodou: app Tauri em execução e Cargo (Rust não tocado).
+- Travas sem Reproduzir/Aleatório (2026-11-11, release/v1). Só testes, sem mudança de produção: hub da Coleção sem os botões (com Adições recentes na tela), fonte da Coleção sem `catalogAlbum`/`catalogPlaylist`/`catalogArtist`, `/library/recentes` sem `Reproduzir`/`Aleatório`/`tocarEmbaralhado` e detalhe com `aoEmbaralhar` nos dois cabeçalhos e fila por `tocarEmbaralhado` na origem da página. Vermelho provado com regressão temporária revertida em seguida. Grupos G1 a G3 registrados em `2026-11-11-escopo-do-shuffle.md` §9, nota no §5 de `2026-11-11-ordens-da-colecao.md`. Gate rodado junto com o item acima: check, test, lint:css e build verdes.
+- Ordens da Coleção por grupo, menu de reticências, Reproduzir/Aleatório e placeholder da pill (2026-11-11, release/v1). Cabeçalho da listagem com `h1` visível, total e ações, sem a linha de estatísticas do sync; `h2` do grupo segue visível na hub em todo estado. Menu de ordem por reticências com a atual marcada (`menuitemradio` via `selecionado` no `MenuContexto`); regra por grupo na spec `2026-11-11-ordens-da-colecao.md` (só sorts de `library_sorts`, ordem fora do tipo cai em `added` como o core). Músicas com Reproduzir/Aleatório por `reproduzirFaixas` (`tocarLista` do índice 0 / `tocarEmbaralhado`, origem Músicas, sem sortear na UI). Pill com placeholder até o metadado chegar (título apagado, barra no lugar do artista, `min-block-size: 1lh`, animação só sem `prefers-reduced-motion`). `colecaoTocar.ts` novo com teste trava (pendente = placeholder, nunca vazio). Gate: ver abaixo. Não rodou: app Tauri em execução e Cargo (Rust não tocado).
 - Pill sem álbum redundante: só artista na linha secundária, disco na origem.
 - Salvar playlist no detalhe (2026-11-11, release/v1). Faltava a UI: protocolo, core e shell resolvem uuid pela coleção v2. O cabeçalho chama library_save e library_remove via salvos, com convite de login no unauthorized. Spec em docs/specs/2026-11-11-salvar-playlist.md. Gate: check, test (131 arquivos, 1491 testes), lint:css e build verdes. Não rodou: app Tauri em execução e Cargo do src-tauri (Rust não tocado).
 
@@ -2585,4 +2589,28 @@ npm run test     ok, 62 files, 640 tests
 npm run lint:css ok, 43 .svelte
 cargo (Gate Rust em src-tauri) ok, 73 passed, 1 ignored
 ```
+
+## Shuffle da coleção com base completa + semântica de escopo (2026-11-11)
+
+- **Bug da base cortada:** Reproduzir e Aleatório em Músicas montavam a fila
+  com `itens` (só a página visível, `LIMITE` 50). `reproduzirColecaoCompleta`
+  (`src/lib/colecaoTocar.ts`) pagina `library.query` (kind `tracks`, mesmo
+  sort da listagem) até o `total`, com dedupe por id, e só então chama
+  `tocarLista` (índice 0) ou `tocarEmbaralhado` com origem `{ kind:
+  'library', title: 'Músicas' }`. Botões desabilitam durante a carga;
+  falha de paginação vira `erroFila` sem esvaziar a lista. Caminho escolhido:
+  paginação no cliente (completude do dado), ordem no core — respeita R1/R2 e
+  não mexe no teto de 100 do sorteio por escopo, que segue WIP. Testes novos
+  em `colecaoTocar.test.ts` (paginação até o total, dedupe, parada em página
+  vazia, Aleatório com itens fora da primeira tela, vazio e erro) e fiação
+  travada em `Library.test.ts`.
+- **Semântica de escopo:** em Coleção › Artista › Shuffle vale SÓ a minha
+  coleção (favoritas do artista, WIP com escopo ativo); na página do artista
+  no catálogo vale TUDO do artista (top tracks do catálogo). Tabela por
+  origem do botão, base de cada fila, regra no core e comunicação de escopo
+  só com dado do contrato em `docs/specs/2026-11-11-escopo-do-shuffle.md`,
+  com o `queue.shuffle` com escopo desenhado como WIP pós-1.23 (sem
+  implementar, sem bump). Trava no core: `play` com `shuffle: true`
+  preserva todas as faixas explícitas (150 entram, 150 saem embaralhadas),
+  então a fila explícita não tem teto.
 

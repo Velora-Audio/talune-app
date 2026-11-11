@@ -65,6 +65,72 @@ describe('FaixaAtual', () => {
     expect(body).not.toContain('<img');
   });
 
+  it('metadado pendente desenha o placeholder do artista, nunca uma linha vazia que encolhe', () => {
+    for (const lcd of [false, true]) {
+      const { body } = render(FaixaAtual, {
+        props: { trackId: '14234195', foto: null, origem: null, lcd },
+      });
+
+      expect(body).toContain('data-placeholder');
+      expect(body).toContain('origem-placeholder');
+      expect(body).toContain('titulo carregando');
+      expect(body).not.toContain('14234195');
+    }
+  });
+
+  it('o placeholder não é anunciado nem vira texto falso', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: null, origem: null },
+    });
+
+    expect(body).toMatch(/<p class="origem origem-placeholder[^"]*"[^>]*aria-hidden="true"/);
+    expect(body).not.toContain('title=""');
+  });
+
+  it('foto da faixa anterior conta como pendente e não mostra o artista antigo', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto({ idFaixa: '99', titulo: 'Faixa Velha', artista: 'Artista Velho' }),
+        origem: null,
+      },
+    });
+
+    expect(body).toContain('data-placeholder');
+    expect(body).not.toContain('Artista Velho');
+    expect(body).not.toContain('Faixa Velha');
+  });
+
+  it('com metadado entregue, o placeholder some e o artista aparece', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: null },
+    });
+
+    expect(body).not.toContain('data-placeholder');
+    expect(body).not.toContain('origem-placeholder');
+    expect(body).toContain('Vidro');
+  });
+
+  it('sem faixa não há placeholder, só o vazio neutro', () => {
+    const { body } = render(FaixaAtual, { props: { trackId: '', foto: null, origem: null } });
+
+    expect(body).not.toContain('data-placeholder');
+    expect(body).not.toContain('origem-placeholder');
+  });
+
+  it('o placeholder usa token, cor apagada e só pulsa sem preferência por menos movimento', () => {
+    const estilo = fonte.slice(fonte.indexOf('<style>'));
+    const base = estilo.slice(0, estilo.indexOf('@media (prefers-reduced-motion: no-preference)'));
+    const movimento = estilo.slice(estilo.indexOf('@media (prefers-reduced-motion: no-preference)'));
+
+    expect(base).not.toContain('animation');
+    expect(base).toContain('.origem-placeholder');
+    expect(base).toContain('min-block-size: 1lh');
+    expect(movimento).toContain('animation:');
+    expect(movimento).toContain('@keyframes');
+    expect(estilo).not.toMatch(/#[0-9a-f]{3,8}\b|\d+px/i);
+  });
+
   it('metadado sem título também não mostra o id', () => {
     const { body } = render(FaixaAtual, {
       props: { trackId: '14234195', foto: foto({ titulo: null, capa: null }), origem: null },

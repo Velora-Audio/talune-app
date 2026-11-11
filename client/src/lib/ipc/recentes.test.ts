@@ -47,6 +47,43 @@ describe('itensTocadosRecentemente', () => {
     ]);
   });
 
+  it('mix, que viaja como playlist, leva a capa da coleção do core sem trocar nem inferir', () => {
+    const itens = itensTocadosRecentemente([
+      {
+        date: '2026-11-09',
+        entries: [
+          entrada({
+            kind: 'playlist',
+            title: 'Daily Mix 1',
+            itemType: 'playlist',
+            itemId: 'mix-1',
+            imageId: 't:00112233445566778899aabbccddeeff',
+          }),
+          entrada({
+            kind: 'playlist',
+            title: 'Daily Mix 2',
+            itemType: 'playlist',
+            itemId: 'mix-2',
+            imageId: 'mix/capa',
+          }),
+          entrada({
+            kind: 'playlist',
+            title: 'Daily Mix 3',
+            itemType: 'playlist',
+            itemId: 'mix-3',
+            imageId: null,
+          }),
+        ],
+      },
+    ]);
+
+    expect(itens.map((item) => [item.id, item.rota, item.imageId])).toEqual([
+      ['playlist:mix-1', '/detail/mix-1?tipo=playlist', 't:00112233445566778899aabbccddeeff'],
+      ['playlist:mix-2', '/detail/mix-2?tipo=playlist', 'mix/capa'],
+      ['playlist:mix-3', '/detail/mix-3?tipo=playlist', null],
+    ]);
+  });
+
   it('limita a cinco, atravessando os dias na ordem do core', () => {
     const dia = (data: string, ids: string[]) => ({
       date: data,

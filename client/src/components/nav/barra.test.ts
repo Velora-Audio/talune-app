@@ -19,24 +19,34 @@ describe('barra de navegação', () => {
     expect(historico).not.toContain('history.forward()');
   });
 
-  it('busca é papel search, com atalho e escopo que alterna de verdade', () => {
+  it('busca é papel search, só campo, atalho e lupa, sem selo de escopo', () => {
     const busca = fonte('CampoBusca.svelte');
 
     expect(busca).toContain('role="search"');
     expect(busca).toContain('<kbd');
-    expect(busca).toContain('estadoEscopoBusca');
-    expect(busca).toContain('onclick={alternarEscopo}');
-    expect(busca).not.toContain('<span class="escopo">');
+    expect(busca).not.toContain('estadoEscopoBusca');
+    expect(busca).not.toContain('alternarEscopo');
+    expect(busca).not.toContain('proximoEscopo');
+    expect(busca).not.toContain('rotuloDoEscopo');
+    expect(busca).not.toContain('class="escopo"');
+    expect(busca).not.toContain('snippet escopo');
     expect(busca).not.toContain('search(');
   });
 
-  it('o botão de escopo mostra o rótulo atual e anuncia a troca', () => {
+  it('o placeholder segue o escopo da página', () => {
     const busca = fonte('CampoBusca.svelte');
 
-    expect(busca).toContain('type="button"');
-    expect(busca).toContain('aria-label={dicaEscopo}');
-    expect(busca).toContain('rotuloDoEscopo(proximoEscopo(escopoAtual))');
-    expect(busca).toContain('>{rotuloEscopo}</button>');
+    expect(busca).toContain("get('escopo')");
+    expect(busca).toContain("'Buscar na minha biblioteca'");
+    expect(busca).toContain('placeholder={placeholder}');
+  });
+
+  it('Enter preserva o escopo e descarta o tipo', () => {
+    const busca = fonte('CampoBusca.svelte');
+
+    expect(busca).toContain("void push(destinoBusca(texto))");
+    expect(busca).toContain("set('escopo', 'library')");
+    expect(busca).not.toContain("set('tipo'");
   });
 
   it('busca mantém texto local e só aplica no Enter, sem reescrever com foco', () => {

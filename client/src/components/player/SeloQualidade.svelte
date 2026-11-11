@@ -7,9 +7,10 @@
     tier?: string | null;
     aoAbrir?: (() => void) | null;
     aberto?: boolean | null;
+    carregando?: boolean;
   }
 
-  let { rotulo, tier = null, aoAbrir = null, aberto = null }: Propriedades = $props();
+  let { rotulo, tier = null, aoAbrir = null, aberto = null, carregando = false }: Propriedades = $props();
 
   const camada = $derived(tierConhecido(tier));
 </script>
@@ -35,6 +36,11 @@
       {rotulo}
     </span>
   {/if}
+{:else if carregando && seloDeQualidade.ligado}
+  <span class="selo-qualidade selo-reserva" aria-hidden="true">
+    <span class="ponto" aria-hidden="true"></span>
+    &nbsp;
+  </span>
 {/if}
 
 <style>
@@ -72,6 +78,16 @@
 
   .selo-qualidade[data-tier='hi_res_192'] {
     --selo-cor: color-mix(in oklab, var(--tl-color-quality-hi-res) 58%, var(--tl-color-danger));
+  }
+
+  .selo-qualidade.selo-reserva {
+    --selo-cor: var(--tl-color-text-muted);
+    min-inline-size: calc(var(--tl-space-xxxl) + var(--tl-space-md));
+    justify-content: center;
+    background-color: var(--tl-color-surface-overlay);
+    border-color: transparent;
+    color: transparent;
+    pointer-events: none;
   }
 
   button.selo-qualidade {
