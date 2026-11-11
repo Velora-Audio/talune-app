@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { itemDoUltimoOuvido, itensTocadosRecentemente, LIMITE_TOCADOS_NA_BARRA } from './recentes';
+import {
+  itemDoUltimoOuvido,
+  itensTocadosRecentemente,
+  LIMITE_TOCADOS_NA_BARRA,
+  ROTA_HISTORICO_COMPLETO,
+} from './recentes';
 import type { LibraryRecentEntry } from './types';
 
 function entrada(sobras: Partial<LibraryRecentEntry>): LibraryRecentEntry {
@@ -42,7 +47,7 @@ describe('itensTocadosRecentemente', () => {
     ]);
   });
 
-  it('limita a seis, atravessando os dias na ordem do core', () => {
+  it('limita a cinco, atravessando os dias na ordem do core', () => {
     const dia = (data: string, ids: string[]) => ({
       date: data,
       entries: ids.map((itemId) => entrada({ itemId })),
@@ -52,15 +57,18 @@ describe('itensTocadosRecentemente', () => {
       dia('2026-11-08', ['5', '6', '7', '8']),
     ]);
 
-    expect(LIMITE_TOCADOS_NA_BARRA).toBe(6);
+    expect(LIMITE_TOCADOS_NA_BARRA).toBe(5);
     expect(itens.map((item) => item.id)).toEqual([
       'album:1',
       'album:2',
       'album:3',
       'album:4',
       'album:5',
-      'album:6',
     ]);
+  });
+
+  it('o sexto lugar da barra é o atalho para o histórico completo', () => {
+    expect(ROTA_HISTORICO_COMPLETO).toBe('/library/historico');
   });
 
   it('pula o que não tem detalhe (faixa, mix sem tipo, sem id) e repetição', () => {

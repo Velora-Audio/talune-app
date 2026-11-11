@@ -13,6 +13,13 @@
       itemId: entrada.album.id,
     };
   }
+
+  export function rotuloDasFaixasCurtidas(quantidade: number, itemCount: number | null): string {
+    if (itemCount === null) {
+      return quantidade === 1 ? '1 faixa curtida' : `${quantidade} faixas curtidas`;
+    }
+    return `${quantidade} de ${itemCount} faixas curtidas`;
+  }
 </script>
 
 <script lang="ts">
@@ -124,6 +131,9 @@
       {#if faixas.length === 0}
         <Vazio titulo="Nenhuma faixa curtida" corpo="O core não devolveu faixas para esta entrada." />
       {:else}
+        <p class="resumo">
+          {rotuloDasFaixasCurtidas(faixas.length, item.itemCount)}
+        </p>
         <div class="lista-faixas" aria-label="Faixas curtidas deste álbum">
           {#each faixas as faixa, indice (faixa.id)}
             <LinhaFaixa
@@ -182,5 +192,12 @@
     display: block grid;
     gap: var(--tl-space-xxs);
     min-inline-size: 0;
+  }
+
+  .resumo {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-wrap: pretty;
   }
 </style>

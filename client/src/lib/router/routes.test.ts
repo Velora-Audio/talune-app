@@ -11,6 +11,7 @@ const required = [
   '/library/recentes',
   '/library/recentes/:albumId',
   '/library/mixes',
+  '/library/historico',
   '/library/:colecao/tudo',
   '/library/:colecao',
   '/detail/:id',
@@ -46,6 +47,9 @@ describe('route contract', () => {
       routePaths.indexOf('/library/mixes'),
     );
     expect(routePaths.indexOf('/library/mixes')).toBeLessThan(
+      routePaths.indexOf('/library/:colecao/tudo'),
+    );
+    expect(routePaths.indexOf('/library/historico')).toBeLessThan(
       routePaths.indexOf('/library/:colecao/tudo'),
     );
     expect(routePaths.indexOf('/library/:colecao/tudo')).toBeLessThan(

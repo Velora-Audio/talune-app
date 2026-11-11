@@ -490,17 +490,32 @@ export const DIAS_RECENTES: LibraryRecentDay[] = [
   },
 ];
 
-export const HISTORICO: LibraryHistoryEntry[] = FAIXAS.slice(0, 3).map((faixa, indice) => ({
-  playId: 103 - indice,
-  trackId: faixa.trackId,
-  title: faixa.title,
-  artist: faixa.artistName,
-  album: ALBUNS_POR_ID.get(faixa.albumId ?? '')?.title ?? null,
-  albumId: faixa.albumId ?? null,
-  imageId: faixa.imageId ?? null,
-  durationMs: faixa.durationMs,
-  playedAt: Date.UTC(2026, 10, 9, 18, 30 - indice * 5),
-}));
+function execucaoDoHistorico(
+  faixa: TrackSummary,
+  playId: number,
+  playedAt: number,
+  comAlbum = true,
+): LibraryHistoryEntry {
+  return {
+    playId,
+    trackId: faixa.trackId,
+    title: faixa.title,
+    artist: faixa.artistName,
+    album: comAlbum ? (ALBUNS_POR_ID.get(faixa.albumId ?? '')?.title ?? null) : null,
+    albumId: comAlbum ? (faixa.albumId ?? null) : null,
+    imageId: faixa.imageId ?? null,
+    durationMs: faixa.durationMs,
+    playedAt,
+  };
+}
+
+export const HISTORICO: LibraryHistoryEntry[] = [
+  ...FAIXAS.slice(0, 3).map((faixa, indice) =>
+    execucaoDoHistorico(faixa, 103 - indice, Date.UTC(2026, 10, 9, 18, 30 - indice * 5)),
+  ),
+  execucaoDoHistorico(FAIXAS[3]!, 100, Date.UTC(2026, 10, 9, 12, 10), false),
+  execucaoDoHistorico(FAIXAS[4]!, 99, Date.UTC(2026, 10, 8, 21, 40)),
+];
 
 export const ALBUNS_RECENTES: LibraryRecentAlbumEntry[] = [
   {

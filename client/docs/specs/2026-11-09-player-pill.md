@@ -52,7 +52,7 @@ Transporte é `group` "Transporte"; progresso e volume seguem `slider` via `Tril
 1. Modo padrão idêntico ao anterior à pill (`PlayerBar` restaurada; testes antigos verdes).
 2. Clique no ícone de volume abre o popup na hora; popup tem botão-ícone de mudo sem texto; horizontal alterna mudo no ícone.
 3. Selo visível com faixa tocando em todas as larguras; fila usa `queue`.
-4. LCD mostra artista — álbum só quando o álbum existe; origem da fila fica no `title` do LCD.
+4. LCD mostra artista — álbum só quando o álbum existe e, abaixo, a mesma linha de origem da fila da barra (`FaixaAtual`, `linhaDaOrigem`), sem lógica própria ([spec](2026-11-11-historico-completo-e-recentes-cinco-mais-um.md) §2).
 5. Gate: `check`, `test`, `build`, `lint:css` verdes; nenhum literal visual.
 
 ## 10. Fora de escopo

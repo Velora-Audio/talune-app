@@ -61,6 +61,9 @@
     aoReproduzir: () => void;
     aoEmbaralhar?: (() => void) | null;
     aoFavoritar?: (() => void) | null;
+    favoritado?: boolean;
+    favoritarDesabilitado?: boolean;
+    favoritarMotivo?: string | null;
     aoAbrirMenu?: (() => void) | null;
   }
 
@@ -79,6 +82,9 @@
     aoReproduzir,
     aoEmbaralhar = null,
     aoFavoritar = null,
+    favoritado = false,
+    favoritarDesabilitado = false,
+    favoritarMotivo = null,
     aoAbrirMenu = null,
   }: Propriedades = $props();
 
@@ -199,11 +205,14 @@
       {#if aoFavoritar}
         <button
           type="button"
-          class="botao-acao"
-          aria-label="Adicionar aos favoritos"
+          class={['botao-acao', favoritado && 'ativo']}
+          aria-label={favoritado ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+          aria-pressed={favoritado}
+          disabled={favoritarDesabilitado}
+          title={favoritarMotivo ?? undefined}
           onclick={aoFavoritar}
         >
-          <Icone nome="favorito" />
+          <Icone nome="favorito" preenchido={favoritado} />
         </button>
       {/if}
 
@@ -400,6 +409,10 @@
     &:focus-visible {
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+
+    &.ativo {
+      color: var(--tl-color-accent);
     }
   }
 

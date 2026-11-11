@@ -111,4 +111,35 @@ describe('estado salvo', () => {
     expect(salvos.estado('track', '6', false)).toBe(false);
     expect(salvos.erro).toBeNull();
   });
+
+  it('expõe o código do erro para a UI decidir entre convite e falha', async () => {
+    const salvar = vi.fn(() =>
+      Promise.reject({ code: 'unauthorized', message: 'sessão necessária', retryable: false }),
+    );
+    const salvos = new Salvos({ salvar, remover: vi.fn() });
+
+    expect(await salvos.alternar('playlist', 'uuid-1', false)).toBeNull();
+    expect(salvos.codigo).toBe('unauthorized');
+  });
+
+  it('limpa o código no sucesso e no esquecer', async () => {
+    const salvar = vi.fn(() =>
+      Promise.reject({ code: 'unauthorized', message: 'sessão necessária', retryable: false }),
+    );
+    const remover = vi.fn((tipo: LibrarySaveKind, id: string) =>
+      Promise.resolve(resultado(tipo, id, false)),
+    );
+    const salvos = new Salvos({ salvar, remover });
+
+    await salvos.alternar('playlist', 'uuid-1', false);
+    expect(salvos.codigo).toBe('unauthorized');
+
+    await salvos.alternar('playlist', 'uuid-1', true);
+    expect(salvos.codigo).toBeNull();
+
+    await salvos.alternar('playlist', 'uuid-2', false);
+    salvos.esquecer();
+    expect(salvos.codigo).toBeNull();
+    expect(salvos.erro).toBeNull();
+  });
 });

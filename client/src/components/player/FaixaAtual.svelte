@@ -74,7 +74,7 @@
     {:else if !vazio && linhaSecundaria}
       <p class="origem" title={linhaSecundaria}>{linhaSecundaria}{#if albumLcd && atual?.artista} — {albumLcd}{/if}</p>
     {/if}
-    {#if !lcd && !vazio && linhaOrigem}
+    {#if !vazio && linhaOrigem}
       {#if destinoOrigem}
         <a class={['fila-origem', 'fila-origem-link']} href={destinoOrigem} title={linhaOrigem.texto}>
           <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>

@@ -228,16 +228,64 @@ describe('FaixaAtual', () => {
     expect(body).toContain('href="#/search"');
   });
 
-  it('no LCD mostra artista e álbum na mesma linha e esconde a origem da fila', () => {
-    const origem = { kind: 'library', title: 'Músicas' } as never;
+  it('no LCD mostra artista e álbum na mesma linha', () => {
     const { body } = render(FaixaAtual, {
-      props: { trackId: '14234195', foto: foto(), origem, lcd: true },
+      props: { trackId: '14234195', foto: foto(), origem: null, lcd: true },
     });
 
     expect(body).toContain('data-lcd');
     expect(body).toContain('Vidro');
     expect(body).toContain('Maré de Vidro');
-    expect(body).not.toContain('class="fila-origem');
+  });
+
+  it('no LCD mostra a mesma linha de origem da barra, com ícone e texto acessível', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto(),
+        origem: { kind: 'library', title: 'Qualquer coisa' },
+        lcd: true,
+      },
+    });
+
+    expect(body).toContain('class="fila-origem ');
+    expect(body).toContain('aria-hidden="true">♪<');
+    expect(body).toContain('Tocando de:</span> Músicas');
+    expect(body).toContain('href="#/library"');
+  });
+
+  it('no LCD o álbum tocado vira link com disco, como na barra', () => {
+    const { body } = render(FaixaAtual, {
+      props: {
+        trackId: '14234195',
+        foto: foto(),
+        origem: { kind: 'album', title: 'Maré de Vidro', itemType: 'album', itemId: 'alb-7' },
+        lcd: true,
+      },
+    });
+
+    expect(body).toContain('aria-hidden="true">◉<');
+    expect(body).toContain('href="#/detail/alb-7?tipo=album"');
+  });
+
+  it('no LCD, busca mostra Busca e sem source não desenha a linha', () => {
+    const busca = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: { kind: 'search', title: 'Busca' }, lcd: true },
+    });
+    const semOrigem = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: null, lcd: true },
+    });
+
+    expect(busca.body).toContain('Tocando de:</span> Busca');
+    expect(semOrigem.body).not.toContain('fila-origem');
+  });
+
+  it('no LCD sem faixa tocando não desenha a origem', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '', foto: null, origem: { kind: 'library', title: 'Músicas' }, lcd: true },
+    });
+
+    expect(body).not.toContain('fila-origem');
   });
 
   it('no LCD esconde o álbum quando o core não entregou', () => {

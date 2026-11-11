@@ -7,6 +7,7 @@ import Feed from '../../routes/Feed.svelte';
 import Library from '../../routes/Library.svelte';
 import LibraryRecentes from '../../routes/LibraryRecentes.svelte';
 import LibraryRecenteAlbum from '../../routes/LibraryRecenteAlbum.svelte';
+import LibraryHistorico from '../../routes/LibraryHistorico.svelte';
 import Mixes from '../../routes/Mixes.svelte';
 import Detail from '../../routes/Detail.svelte';
 import ArtistSection from '../../routes/ArtistSection.svelte';
@@ -24,6 +25,7 @@ export const routes: Record<string, Component> = {
   '/library/recentes': LibraryRecentes,
   '/library/recentes/:albumId': LibraryRecenteAlbum,
   '/library/mixes': Mixes,
+  '/library/historico': LibraryHistorico,
   '/library/:colecao/tudo': Library,
   '/library/:colecao': Library,
   '/detail/:id': Detail,

@@ -31,7 +31,8 @@
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
-  import type { ItemRecente } from '../lib/ipc/recentes';
+  import { ROTA_HISTORICO_COMPLETO, type ItemRecente } from '../lib/ipc/recentes';
+  import { iniciaisDe } from '../lib/iniciais';
   import {
     secoesVisiveis,
     type ContagensColecao,
@@ -192,7 +193,11 @@
     title={barraLateral.recolhida ? item.rotulo : undefined}
   >
     <span class="playlist-arte" aria-hidden="true">
-      <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : item.tipo === 'artist' ? 'artista' : 'album'} tamanho="pequeno" />
+      {#if item.tipo === 'artist'}
+        <span class="playlist-iniciais">{iniciaisDe(item.rotulo)}</span>
+      {:else}
+        <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : 'album'} tamanho="pequeno" />
+      {/if}
       {#if capa}
         <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
       {/if}
@@ -273,6 +278,18 @@
           {#each recentes as item (item.id)}
             <li>{@render linhaRecente(item, capaDoRecente(item))}</li>
           {/each}
+          <li>
+            <a
+              class="item"
+              href={'#' + ROTA_HISTORICO_COMPLETO}
+              aria-current={rotaAtual(ROTA_HISTORICO_COMPLETO)}
+              aria-label="Ver histórico completo"
+              title={barraLateral.recolhida ? 'Ver histórico completo' : undefined}
+            >
+              <Icone nome="recentes" />
+              <span class="rotulo">Ver histórico completo</span>
+            </a>
+          </li>
         </ul>
       </div>
     {/if}
@@ -530,6 +547,11 @@
 
   .playlist-arte > * {
     grid-area: 1 / 1;
+  }
+
+  .playlist-iniciais {
+    font-size: var(--tl-type-caption-size);
+    font-weight: var(--tl-type-weight-semibold);
   }
 
   .playlist-capa {

@@ -1,0 +1,323 @@
+<script module lang="ts">
+  import type { LibraryHistoryEntry } from '../lib/ipc/types';
+
+  const FORMATADOR_DIA = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const FORMATADOR_HORA = new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  export function rotaDoAlbumHistorico(albumId: string): string {
+    return `/detail/${encodeURIComponent(albumId)}?tipo=album`;
+  }
+
+  export function rotaDaExecucao(entrada: LibraryHistoryEntry): string | null {
+    const albumId = entrada.albumId?.trim() ?? '';
+    if (albumId === '') return null;
+    return `${rotaDoAlbumHistorico(albumId)}&faixa=${encodeURIComponent(entrada.trackId)}`;
+  }
+
+  export function rotuloDoDia(dia: string): string {
+    const [ano, mes, numero] = dia.split('-').map(Number);
+    return FORMATADOR_DIA.format(new Date(ano ?? 0, (mes ?? 1) - 1, numero ?? 1));
+  }
+
+  export function horaDaExecucao(instanteMs: number): string {
+    return FORMATADOR_HORA.format(new Date(instanteMs));
+  }
+</script>
+
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Botao from '../components/comum/Botao.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
+  import Vazio from '../components/comum/Vazio.svelte';
+  import { historicoCompleto, HistoricoCompleto } from '../lib/historicoCompleto.svelte';
+  import { falhaDeCapa } from '../lib/ipc/capaFalha';
+  import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
+  import { agruparHistorico } from '../lib/ipc/historico';
+  import { iniciaisDe } from '../lib/iniciais';
+  import { formatarTempoMs } from '../lib/tocador/tempo';
+
+  let { historico = historicoCompleto }: { historico?: HistoricoCompleto } = $props();
+
+  const TAMANHO_CAPA = 160;
+
+  const dias = $derived(agruparHistorico(historico.entradas));
+  const semLinhas = $derived(historico.entradas.length === 0);
+
+  onMount(() => {
+    void historico.carregarPrimeira();
+  });
+
+  function capaDe(imageId: string | null): string | null {
+    return urlDaCapa(MOLDE_DE_CAPA_LOCAL, imageId, TAMANHO_CAPA);
+  }
+</script>
+
+{#snippet arte(imageId: string | null, nome: string | null)}
+  {@const capa = capaDe(imageId)}
+  <span class="arte" aria-hidden="true">
+    <span class="iniciais">{iniciaisDe(nome)}</span>
+    {#if capa}
+      <img class="capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet linha(entrada: LibraryHistoryEntry, comArte: boolean)}
+  {@const destino = rotaDaExecucao(entrada)}
+  {@const titulo = entrada.title ?? 'Faixa sem título'}
+  <div class="linha" data-com-arte={comArte ? '' : undefined}>
+    {#if comArte}
+      {@render arte(entrada.imageId, titulo)}
+    {/if}
+    <span class="texto">
+      {#if destino}
+        <a class="titulo titulo-link" href={'#' + destino}>{titulo}</a>
+      {:else}
+        <span class="titulo">{titulo}</span>
+      {/if}
+      {#if entrada.artist}
+        <span class="detalhe">{entrada.artist}</span>
+      {/if}
+    </span>
+    <time class="hora" datetime={new Date(entrada.playedAt).toISOString()}>
+      {horaDaExecucao(entrada.playedAt)}
+    </time>
+    {#if entrada.durationMs !== null}
+      <span class="duracao">{formatarTempoMs(entrada.durationMs)}</span>
+    {/if}
+  </div>
+{/snippet}
+
+<section class="rota" aria-labelledby="historico-title">
+  <h1 id="historico-title" class="tl-visualmente-oculto" data-focus-key="route-library-historico" tabindex="-1">Histórico</h1>
+
+  {#if historico.carregando && semLinhas}
+    <Esqueleto variante="lista" rotulo="Carregando histórico…" quantidade={8} />
+  {:else if historico.erro && semLinhas}
+    <Falha
+      mensagem={historico.erro}
+      offline={historico.offline}
+      aoTentarDeNovo={() => void historico.carregarPrimeira()}
+    />
+  {:else if semLinhas}
+    <Vazio
+      titulo="Nada ouvido ainda"
+      corpo="O que você tocar aparece aqui, separado por dia."
+      glifo="recentes"
+    />
+  {:else}
+    {#each dias as dia (dia.dia)}
+      <section class="dia" aria-labelledby={`historico-dia-${dia.dia}`}>
+        <h2 id={`historico-dia-${dia.dia}`} class="dia-titulo">
+          <time datetime={dia.dia}>{rotuloDoDia(dia.dia)}</time>
+        </h2>
+        <ul class="lista">
+          {#each dia.blocos as bloco (bloco.tipo === 'album' ? `album:${bloco.entradas[0]?.playId}` : `linha:${bloco.entrada.playId}`)}
+            {#if bloco.tipo === 'album'}
+              <li class="album">
+                <div class="album-cabecalho">
+                  {@render arte(bloco.imageId, bloco.album)}
+                  <a class="album-titulo" href={'#' + rotaDoAlbumHistorico(bloco.albumId)}>
+                    {bloco.album ?? 'Álbum sem título'}
+                  </a>
+                </div>
+                <ul class="faixas">
+                  {#each bloco.entradas as entrada (entrada.playId)}
+                    <li>{@render linha(entrada, false)}</li>
+                  {/each}
+                </ul>
+              </li>
+            {:else}
+              <li>{@render linha(bloco.entrada, true)}</li>
+            {/if}
+          {/each}
+        </ul>
+      </section>
+    {/each}
+
+    {#if historico.erroMais}
+      <Falha mensagem={historico.erroMais} aoTentarDeNovo={() => void historico.carregarMais()} />
+    {/if}
+
+    {#if historico.temMais}
+      <div class="mais">
+        <Botao desabilitado={historico.carregandoMais} aoClicar={() => void historico.carregarMais()}>
+          {historico.carregandoMais ? 'Carregando…' : 'Carregar mais'}
+        </Botao>
+      </div>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .rota {
+    display: block grid;
+    gap: var(--tl-space-xl);
+    min-inline-size: 0;
+    max-inline-size: var(--tl-size-content-max);
+    margin-inline: auto;
+  }
+
+  .dia {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .dia-titulo {
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-title-small-size);
+    line-height: var(--tl-type-title-small-line-height);
+    text-transform: capitalize;
+    text-wrap: pretty;
+  }
+
+  .lista,
+  .faixas {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .album {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+    padding-block: var(--tl-space-xs);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface);
+  }
+
+  .album-cabecalho {
+    display: block grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--tl-space-md);
+    padding-inline: var(--tl-space-sm);
+  }
+
+  .album-titulo {
+    overflow: hidden;
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-body-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+  }
+
+  .faixas {
+    padding-inline-start: calc(var(--tl-size-cover-row) + var(--tl-space-md) + var(--tl-space-sm));
+  }
+
+  .linha {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--tl-space-md);
+    min-block-size: var(--tl-size-track-row);
+    padding-inline: var(--tl-space-sm);
+    border-radius: var(--tl-radius-md);
+  }
+
+  .linha[data-com-arte] {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .texto {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .titulo {
+    overflow: hidden;
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .titulo-link {
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+  }
+
+  .detalhe {
+    overflow: hidden;
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hora,
+  .duracao {
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .arte {
+    display: block grid;
+    place-items: center;
+    overflow: hidden;
+    inline-size: var(--tl-size-cover-row);
+    block-size: var(--tl-size-cover-row);
+    border-radius: var(--tl-radius-art);
+    background-color: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-secondary);
+  }
+
+  .arte > * {
+    grid-area: 1 / 1;
+  }
+
+  .iniciais {
+    font-size: var(--tl-type-caption-size);
+    font-weight: var(--tl-type-weight-semibold);
+  }
+
+  .capa {
+    display: block flow;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .mais {
+    display: block flex;
+    justify-content: center;
+    padding-block-start: var(--tl-space-sm);
+  }
+</style>
