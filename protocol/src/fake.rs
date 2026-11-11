@@ -89,6 +89,7 @@ impl FakeDaemon {
                 output: None,
                 converted: None,
                 fallback: None,
+                saved: None,
             },
             queue: Vec::new(),
             original: Vec::new(),
@@ -138,6 +139,7 @@ impl FakeDaemon {
             methods::STATUS => {
                 let mut snapshot = self.status.clone();
                 snapshot.seq = Some(self.last_seq);
+                snapshot.saved = snapshot.track_id.and_then(|id| self.track_saved(id));
                 vec![ok(&method, id, to_value(&snapshot))]
             }
             methods::PLAY => self.play(id, request.params),
@@ -558,6 +560,13 @@ impl FakeDaemon {
             saved: save,
         };
         vec![ok(method, id, to_value(&result))]
+    }
+
+    fn track_saved(&self, track_id: i64) -> Option<bool> {
+        self.logged_in.then(|| {
+            self.saved
+                .contains(&format!("{}:{}", library_save_kinds::TRACK, track_id))
+        })
     }
 
     fn catalog_home(&self, id: u64, params: Value) -> Vec<Message> {
@@ -1074,6 +1083,7 @@ impl FakeDaemon {
             output: self.status.output.clone(),
             converted: self.status.converted,
             fallback: self.status.fallback.clone(),
+            saved: self.track_saved(track_id),
         };
         let event = self.event(events::TRACK_STARTED, to_value(&started));
         vec![response, event]

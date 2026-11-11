@@ -332,6 +332,7 @@ fn snapshot(buffering: Option<bool>) -> StatusSnapshot {
         output: None,
         converted: None,
         fallback: None,
+        saved: None,
     }
 }
 
@@ -525,6 +526,7 @@ fn status_snapshot_from_v1_2_engine_still_parses() {
     let line = r#"{"status":"Playing","track_id":42,"index":0,"position_ms":1500,"duration_ms":180000,"sample_rate":44100,"channels":2,"bits":16,"valid_bits":16,"device":null,"bit_perfect":false,"autoplay":true,"repeat":"off","volume":0.8,"error":null}"#;
     let snapshot: StatusSnapshot = serde_json::from_str(line).unwrap();
     assert_eq!(snapshot.buffering, None);
+    assert_eq!(snapshot.saved, None);
 }
 
 #[test]
@@ -540,9 +542,23 @@ fn track_started_keeps_flat_format_on_the_wire() {
         }
     );
     assert_eq!(started.mode.as_deref(), Some(output_modes::EXCLUSIVE));
+    assert_eq!(started.saved, Some(true));
     let encoded = Event::with_payload(events::TRACK_STARTED, &started).unwrap();
     assert_eq!(encoded.params["sample_rate"], 96_000);
     assert!(encoded.params.get("format").is_none());
+}
+
+#[test]
+fn saved_is_absent_on_the_wire_when_unknown() {
+    let bare = snapshot(None);
+    let value = serde_json::to_value(&bare).unwrap();
+    assert!(value.get("saved").is_none());
+    let mut marked = snapshot(None);
+    marked.saved = Some(true);
+    let value = serde_json::to_value(&marked).unwrap();
+    assert_eq!(value.get("saved"), Some(&json!(true)));
+    let back: StatusSnapshot = serde_json::from_value(value).unwrap();
+    assert_eq!(back.saved, Some(true));
 }
 
 #[test]
@@ -551,6 +567,7 @@ fn track_started_from_v1_0_engine_still_parses() {
     let started: TrackStarted = event(line).payload().unwrap();
     assert_eq!(started.mode, None);
     assert_eq!(started.device_id, None);
+    assert_eq!(started.saved, None);
 }
 
 #[test]
@@ -766,9 +783,9 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_22() {
+fn protocol_version_is_1_23() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 22);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 23);
 }
 
 #[test]
@@ -1266,6 +1283,7 @@ fn status_snapshot_parses_mute_quality_requested_and_lock() {
     assert_eq!(snapshot.quality_requested.as_deref(), Some("LOSSLESS"));
     assert_eq!(snapshot.volume_locked, Some(false));
     assert_eq!(snapshot.volume_lock_reason, None);
+    assert_eq!(snapshot.saved, Some(false));
 }
 
 #[test]

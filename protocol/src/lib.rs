@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 22;
+pub const PROTOCOL_MINOR: u16 = 23;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1954,6 +1954,8 @@ pub mod payloads {
         pub converted: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub fallback: Option<FallbackInfo>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub saved: Option<bool>,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2212,6 +2214,8 @@ pub mod payloads {
         pub converted: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub fallback: Option<FallbackInfo>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub saved: Option<bool>,
     }
 }
 

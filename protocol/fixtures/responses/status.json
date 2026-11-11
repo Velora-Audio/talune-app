@@ -23,6 +23,7 @@
     "volume_lock_reason": null,
     "error": null,
     "finished": [],
-    "seq": 1
+    "seq": 1,
+    "saved": false
   }
 }

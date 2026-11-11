@@ -3429,6 +3429,9 @@
         },
         "volume_forced": {
           "type": "boolean"
+        },
+        "saved": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true
@@ -4417,6 +4420,9 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallbackInfo"
+            },
+            "saved": {
+              "type": "boolean"
             }
           },
           "additionalProperties": true
