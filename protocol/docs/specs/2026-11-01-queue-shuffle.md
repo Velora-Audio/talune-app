@@ -29,8 +29,9 @@ queue.unshuffle
 - `pivot` ausente: a faixa atual do player. Sem faixa atual, a primeira faixa
   da fila, índice 0.
 - O pivot fica em primeiro e o índice devolvido é 0 nos dois métodos.
-- `queue.unshuffle` devolve a ordem original e índice 0, seguindo a regra do
-  core e do Qobuz.
+- `queue.unshuffle` devolve a ordem original e o índice da faixa atual nela
+  (a próxima a tocar é a seguinte na ordem; a atual não é cancelada).
+  Só quando a faixa atual não está na ordem original é que o índice é 0.
 - Fila vazia não é erro: `tracks: []`, `index: 0`, `seed` gerado ou informado,
   `shuffled: true`. `queue.unshuffle` devolve `tracks: []`, `seed: null`.
 - `queue.get` continua com `tracks` e `index`. `seed` e `shuffled` entram como
@@ -100,8 +101,9 @@ repetida ou perdida. `Queue::shuffle` passa a usar a mesma rotina interna.
   fila original.
 - `queue.shuffle` calcula a ordem a partir da original, chama `set_queue` com
   índice 0 e guarda seed e ordem.
-- `queue.unshuffle` restaura a original, chama `set_queue` com índice 0 e
-  limpa seed.
+- `queue.unshuffle` restaura a original, chama `set_queue` com o índice da
+  faixa atual e limpa seed. `set_queue` com a mesma faixa não reinicia
+  a reprodução, só reposiciona a fila.
 - `queue.get` lê a ordem atual do player e acrescenta `seed` e `shuffled`.
 
 ## 7. Testes
