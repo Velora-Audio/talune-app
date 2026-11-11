@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   anoDoLancamento,
   formatarDataLancamento,
-  lancamentoDoCore,
   mesclarItens,
   rotuloDoTotal,
+  secaoLancamento,
   tituloDaSecao,
 } from './discografia';
 import type { CatalogDetailItem, CatalogDetailSection } from './ipc/types';
@@ -90,7 +90,7 @@ describe('discografia do artista', () => {
       secao('albums', [item('al-2', '2026-11-01')]),
     ];
 
-    expect(lancamentoDoCore(secoes)?.id).toBe('al-1');
+    expect(secaoLancamento(secoes)?.id).toBe('al-1');
   });
 
   it('não destaca nada quando o core não emite latest_release', () => {
@@ -99,8 +99,8 @@ describe('discografia do artista', () => {
       secao('singles', [item('sg-1', '2026-10-20')]),
     ];
 
-    expect(lancamentoDoCore(secoes)).toBeNull();
-    expect(lancamentoDoCore([])).toBeNull();
+    expect(secaoLancamento(secoes)).toBeNull();
+    expect(secaoLancamento([])).toBeNull();
   });
 
   it('não mantém janela própria de lançamento recente no cliente', () => {

@@ -96,7 +96,7 @@ export function mesclarItens(
   return resultado;
 }
 
-export function lancamentoDoCore(
+export function secaoLancamento(
   secoes: readonly CatalogDetailSection[],
 ): CatalogDetailItem | null {
   const secao = secoes.find(

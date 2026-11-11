@@ -50,8 +50,8 @@
     anoDoLancamento,
     ehSecaoDeDiscografia,
     formatarDataLancamento,
-    lancamentoDoCore,
     rotaDaSecao,
+    secaoLancamento,
   } from '../lib/discografia';
   import LancamentoDestaque from '../components/artista/LancamentoDestaque.svelte';
   import FaixaPopular from '../components/artista/FaixaPopular.svelte';
@@ -111,7 +111,7 @@
     ehArtista && !faixaId ? faixas.slice(0, 5) : faixas,
   );
 
-  const lancamento = $derived(ehArtista ? lancamentoDoCore(secoes) : null);
+  const lancamento = $derived(ehArtista ? secaoLancamento(secoes) : null);
   const dataDoLancamento = $derived(formatarDataLancamento(lancamento?.releaseDate));
   const tipoDoLancamento = $derived(rotuloDoTipo(lancamento?.type));
 

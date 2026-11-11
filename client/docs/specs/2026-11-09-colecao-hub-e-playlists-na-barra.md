@@ -315,16 +315,28 @@ todo pedido com traço caía em 400 — com `imageId` presente, mas sem imagem.
 O molde não mudou: segue `MOLDE_DE_CAPA_LOCAL`, que já resolve ticket e id
 com barras.
 
-Decisão (só cliente, sem tocar protocolo nem core):
+Decisão original (cliente; a normalização dona migrou para o core na revisão
+abaixo):
 
-- `urlDaCapa` e `urlDoVideoDaCapa` normalizam traço para barra antes de
-  montar a URL, espelhando o contrato. Vale para playlists, recentes, hub e
-  listagem da Coleção, que passam pelo mesmo molde.
+- `urlDaCapa` e `urlDoVideoDaCapa` toleram traço virando barra na fronteira,
+  sem montar regra de negócio. Vale para playlists, recentes, hub e listagem
+  da Coleção, que passam pelo mesmo molde.
 - `linhaPlaylist` e `linhaRecente` desenham o glifo do tipo sob a imagem:
   com falha de carga o `img` some (`data-capa-falhou`) e o glifo aparece —
   sem imagem real, placeholder/iniciais, nunca quebrado.
 - "Tocados recentemente" fica abaixo do grupo Coleção e acima das Playlists
   (atualiza a seção 7.6).
+
+Revisão 2026-11-10 (review da release/v1) — exceção explícita: a normalização
+traço→barra é do core. `cover_image_id` em `talune-library` normaliza o cru do
+`cover_path`, valida id público por `image_limits::is_template_id` e preserva o
+ticket opaco `t:` por `image_limits::is_ticket`; `library.query`,
+`library.search` e `library.recentAlbums` já entregam `imageId` no molde do
+contrato, enquanto `library.recents` devolve o `image_id` gravado na origem. O
+`replace` de traço em `src/lib/ipc/capas.ts` cobre só esse caso de fronteira
+(id legado ou cru que chegue fora do molde) — não é regra de negócio, não
+valida nada e não deve ser replicado em outro ponto da UI; a tela exibe o id
+que o core devolve.
 
 ### 7.10 Tocados recentemente atualiza com o play (2026-11-10)
 

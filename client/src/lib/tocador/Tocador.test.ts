@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryResults, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import { INTERVALO_ENVIO_VOLUME_MS } from './maquinaVolume';
 import { PreferenciaVolume } from './preferenciaVolume.svelte';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
 
@@ -389,6 +390,40 @@ describe('Tocador', () => {
     timers.at(-1)?.acao();
     await Promise.resolve();
     expect(volumes).toEqual([0.2, 0.7]);
+  });
+
+  it('rajada de volume envia uma vez por janela de 75 ms e o último valor vence', async () => {
+    const agora = { ms: 5_000 };
+    const { tocador, deps, timers } = bancada(agora);
+    const envios: Array<{ nivel: number; em: number }> = [];
+    deps.volume = (nivel) => {
+      envios.push({ nivel, em: agora.ms });
+      return Promise.resolve(status({ volume: nivel }));
+    };
+    await tocador.atualizar();
+    await tocador.definirVolume(0.01);
+
+    for (let passo = 1; passo <= 40; passo += 1) {
+      agora.ms = 5_000 + passo * 5;
+      await tocador.definirVolume(passo / 100);
+      for (const timer of timers.filter((item) => item.em <= agora.ms)) timer.acao();
+    }
+    for (let ms = 5_205; ms <= 5_400; ms += 5) {
+      agora.ms = ms;
+      for (const timer of timers.filter((item) => item.em <= agora.ms)) timer.acao();
+    }
+    await Promise.resolve();
+
+    expect(envios[0]).toEqual({ nivel: 0.01, em: 5_000 });
+    for (const [indice, atual] of envios.entries()) {
+      if (indice === 0) continue;
+      const anterior = envios.at(indice - 1);
+      if (!anterior) continue;
+      expect(atual.em - anterior.em).toBeGreaterThanOrEqual(INTERVALO_ENVIO_VOLUME_MS);
+    }
+    expect(envios.length).toBeGreaterThanOrEqual(3);
+    expect(envios.length).toBeLessThanOrEqual(6);
+    expect(envios.at(-1)?.nivel).toBeCloseTo(0.4, 6);
   });
 
   it('soltar o trilho envia o pendente na hora, sem esperar a janela', async () => {

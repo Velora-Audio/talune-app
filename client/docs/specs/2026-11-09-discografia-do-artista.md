@@ -54,7 +54,7 @@ Seções atendidas: `top_tracks`, `albums`, `singles` e `compilations`.
 ## 3. Testes
 
 - Tabela de rotas inclui `/artist/:id/:secao` e mantém as anteriores.
-- `lancamentoDoCore` devolve o item da seção `latest_release` e nada quando a
+- `secaoLancamento` devolve o item da seção `latest_release` e nada quando a
   seção não existe; não há janela de 90 dias no cliente.
 - Página do artista usa a faixa de duas colunas, com populares em largura total
   sem lançamento e empilhamento por container query.

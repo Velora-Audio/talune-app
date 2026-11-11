@@ -43,6 +43,7 @@ describe('Volume', () => {
     expect(painel).not.toContain('porcentagem');
     expect(painel).not.toMatch(/>\s*50%\s*</);
     expect(painel).not.toMatch(/>\s*—\s*</);
+    expect(painel).toContain('aria-valuenow="50"');
     expect(fonte).not.toContain('porcentagem');
     expect(body).toContain('role="slider"');
     expect(body).toContain('aria-valuetext="Volume 50%"');

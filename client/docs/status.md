@@ -4,6 +4,18 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
 
 ## Feito
 
+- Ressalvas do review na release/v1 (2026-11-10). `lancamentoDoCore` vira
+  `secaoLancamento` em `src/lib/discografia.ts` (só seleciona a seção
+  `latest_release` do core, não infere campo), com usos em `Detail.svelte`,
+  testes e spec acompanhando. A spec da coleção (§7.9) registra a exceção: a
+  normalização traço→barra é do core (`cover_image_id`), e o `replace` em
+  `src/lib/ipc/capas.ts` é só tolerância de fronteira. O teste do `Volume`
+  trava `aria-valuenow` dentro do popup sem leitura numérica, e
+  `Tocador.test.ts` ganhou teste de tempestade do throttle de 75 ms (rajada de
+  40 eventos → um envio por janela, último valor vence). Gate: `npm run check`
+  (0 erros, 0 avisos), `npm run test` (128 arquivos, 1422 testes),
+  `npm run lint:css` e `npm run build` verdes. Não rodou: Cargo do `src-tauri`
+  (Rust não tocado) e o app Tauri em execução.
 - Tocados recentemente atualiza com o play (2026-11-10). A sidebar já assinava `talune://library-recents-changed` no `App.svelte` (coberta só por teste de texto do fonte); a lógica foi para `src/lib/tocadosRecentemente.svelte.ts` (`iniciar`/`parar`, dependências injetadas) e ganhou teste de comportamento em `tocadosRecentemente.test.ts`: lê 7 dias e 12 entradas, refaz a leitura a cada evento, mostra o item recém tocado no topo, esvazia e desfaz a assinatura sem sessão, ignora evento depois de parar, não deixa resposta antiga sobrescrever a nova e mantém a lista se a leitura falha. O core passou a publicar o evento no `track.started` (toque sem contar play; spec `recents-by-origin` §14 do core), então a origem sobe em segundos. Nenhuma contagem é derivada na UI. Gate: `npm run check`, `npm run test` (128 arquivos, 1421 testes), `npm run lint:css` e `npm run build` verdes. Não rodou: Cargo do `src-tauri` (Rust não tocado) e o app Tauri em execução (validar: tocar uma faixa e ver a origem no topo da sidebar em segundos).
 - Histórico da fila com capa e `image_id` da biblioteca no molde do contrato (2026-11-10). No cliente, as execuções de `library.history` passam `MOLDE_DE_CAPA_LOCAL` em `filaPainel.svelte.ts` — a página do histórico não carrega molde e a seção inteira ficava sem imagem. No core, `Library::query`, `Library::search` e `library.recentAlbums` normalizam o id cru do `cover_path` na leitura (traço vira barra, validado por `image_limits::is_template_id`), então a busca com escopo `library` devolve capa válida para `image.get` sem depender da UI; o banco segue guardando o cru. A normalização traço→barra continua em `urlDaCapa` como tolerância de fronteira, sem regra nova (a dona mora no core). Testes: `filaPainel.test.ts`, `capas.test.ts` e, no core, banco temporário sem rede (`query_normalizes_raw_cover_id_to_the_contract_shape`, `search_returns_the_cover_in_the_contract_shape`). Gap: sync descarta capa em forma de URL; validar com o dono em runtime.
 

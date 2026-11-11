@@ -134,7 +134,7 @@ describe('tela de detalhe (album e artista)', () => {
   });
 
   it('destaca o lançamento recente só pela seção latest_release do core', () => {
-    expect(fonte).toContain('lancamentoDoCore(secoes)');
+    expect(fonte).toContain('secaoLancamento(secoes)');
     expect(fonte).toContain('SECAO_LANCAMENTO_RECENTE');
     expect(fonte).not.toContain('lancamentoRecente');
     expect(fonte).not.toContain('estaNosUltimosDias');
