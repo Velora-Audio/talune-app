@@ -11,6 +11,7 @@
     "bit_perfect": true,
     "device": "DAC USB",
     "device_id": "usb-dac-uid",
-    "mode": "exclusive"
+    "mode": "exclusive",
+    "saved": true
   }
 }

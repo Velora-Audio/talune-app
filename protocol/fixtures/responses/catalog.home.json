@@ -94,6 +94,10 @@
     "locale": "pt-BR",
     "seed": "seed-0001",
     "ttl_seconds": 300,
+    "feeds": [
+      "for_you",
+      "editorial"
+    ],
     "images": {
       "url": "https://images.example/images/{id}/{size}x{size}.jpg",
       "sizes": [

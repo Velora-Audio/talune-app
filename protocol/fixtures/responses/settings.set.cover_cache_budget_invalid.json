@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "settings.set",
+  "error": {
+    "code": "invalid_request",
+    "message": "params inválido",
+    "retryable": false
+  }
+}

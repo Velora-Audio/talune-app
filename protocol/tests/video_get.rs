@@ -23,8 +23,8 @@ const SETTINGS_SET_INVALID: &str =
 const ALBUM: &str = include_str!("../fixtures/responses/catalog.album.video_cover.json");
 
 #[test]
-fn wire_is_1_18() {
-    assert_eq!(PROTOCOL_MINOR, 18);
+fn wire_is_1_19() {
+    assert_eq!(PROTOCOL_MINOR, 23);
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn cover_settings_names_are_closed() {
         cover_settings::QUALITIES,
         &["economy", "standard", "high", "maximum"]
     );
-    assert_eq!(cover_settings::DEFAULT_QUALITY, "standard");
+    assert_eq!(cover_settings::DEFAULT_QUALITY, "maximum");
     assert!(cover_settings::is_key("cover.quality"));
     assert!(!cover_settings::is_key("theme"));
     assert!(cover_settings::is_quality("high"));
@@ -236,7 +236,7 @@ mod fake {
             methods::SETTINGS_GET,
             json!({"key": "cover.quality"}),
         );
-        assert_eq!(response.result.unwrap()["value"], "standard");
+        assert_eq!(response.result.unwrap()["value"], "maximum");
         let response = call(
             &mut daemon,
             methods::SETTINGS_GET,

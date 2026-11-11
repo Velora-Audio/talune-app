@@ -79,8 +79,8 @@ macOS 13+, Android, iOS 16.4+ e Android TV.
   despacho e o root testarem o mesmo caso.
 - Diferença que só existe em um alvo é registrada como diferença na spec, não
   escondida no cliente.
-- `talune-windows`, `talune-apple` e `talune-android` estão arquivados. Servem
-  de referência e não recebem feature nem correção nova.
+- `talune-windows`, `talune-apple` e `talune-android` foram aposentados e não
+  fazem parte do workspace.
 
 ## Condições de parada
 

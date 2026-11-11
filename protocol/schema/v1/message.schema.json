@@ -92,6 +92,12 @@
         "library.stats",
         "library.sync",
         "library.query",
+        "library.save",
+        "library.remove",
+        "library.recents",
+        "library.recentsRemove",
+        "library.history",
+        "library.recentAlbums",
         "auth.status",
         "auth.login",
         "auth.complete",
@@ -103,6 +109,19 @@
         "catalog.album",
         "catalog.playlist",
         "catalog.more",
+        "catalog.albumCredits",
+        "collection.saveLater",
+        "collection.saveLaterAdd",
+        "collection.saveLaterRemove",
+        "collection.purchases",
+        "collection.mixes",
+        "collection.feed",
+        "catalog.explore",
+        "catalog.video",
+        "scrobble.status",
+        "scrobble.login",
+        "scrobble.complete",
+        "scrobble.logout",
         "image.get",
         "video.get"
       ],
@@ -566,7 +585,7 @@
           "then": {
             "properties": {
               "params": {
-                "$ref": "#/$defs/emptyParams"
+                "$ref": "#/$defs/cacheScopeParams"
               }
             }
           }
@@ -582,7 +601,7 @@
           "then": {
             "properties": {
               "params": {
-                "$ref": "#/$defs/emptyParams"
+                "$ref": "#/$defs/cacheScopeParams"
               }
             }
           }
@@ -598,7 +617,7 @@
           "then": {
             "properties": {
               "params": {
-                "$ref": "#/$defs/emptyParams"
+                "$ref": "#/$defs/cacheScopeParams"
               }
             }
           }
@@ -647,6 +666,102 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/libraryQueryParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.save"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.remove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recents"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryRecentsParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recentsRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryRecentsRemoveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.history"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryHistoryParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recentAlbums"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/libraryRecentAlbumsParams"
               }
             }
           }
@@ -823,6 +938,214 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/catalogMoreParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "catalog.albumCredits"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/catalogCreditsParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.saveLater"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/saveLaterListParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterAdd"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/librarySaveParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.purchases"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.mixes"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/saveLaterListParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "collection.feed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/collectionFeedParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "catalog.explore"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/catalogExploreParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "catalog.video"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/catalogDetailParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "scrobble.status"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "scrobble.login"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "scrobble.complete"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/scrobbleCompleteParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "scrobble.logout"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
               }
             }
           }
@@ -1565,6 +1888,120 @@
             ],
             "properties": {
               "method": {
+                "const": "library.save"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.remove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.recents"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryRecentsResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.recentsRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryRecentsRemoveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.history"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryHistoryResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "library.recentAlbums"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/libraryRecentAlbumsResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
                 "const": "auth.status"
               }
             }
@@ -1726,6 +2163,254 @@
             "properties": {
               "result": {
                 "$ref": "#/$defs/catalogPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "catalog.albumCredits"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/albumCredits"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.saveLater"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/saveLaterPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterAdd"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.saveLaterRemove"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/librarySaveResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.purchases"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/collectionPurchasesResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.mixes"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/catalogPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "collection.feed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/collectionFeedResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "catalog.explore"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/catalogPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "catalog.video"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/catalogPage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "scrobble.status"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/scrobbleStatus"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "scrobble.login"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/scrobbleChallenge"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "scrobble.complete"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/scrobbleStatus"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "scrobble.logout"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "type": "object",
+                "additionalProperties": true
               }
             }
           }
@@ -1981,6 +2666,38 @@
             "properties": {
               "params": {
                 "$ref": "#/$defs/authChanged"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.recentsChanged"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "library.historyChanged"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/emptyParams"
               }
             }
           }
@@ -2712,6 +3429,9 @@
         },
         "volume_forced": {
           "type": "boolean"
+        },
+        "saved": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true
@@ -2976,6 +3696,19 @@
       "type": "object",
       "additionalProperties": true
     },
+    "cacheScopeParams": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`audio` (padrão) ou `covers`. Código extensível; valor desconhecido responde `invalid_request`."
+        }
+      },
+      "additionalProperties": true
+    },
     "cacheStats": {
       "type": "object",
       "required": [
@@ -3089,7 +3822,7 @@
         "kind": {
           "type": "string",
           "minLength": 1,
-          "description": "albums, artists, tracks, playlists ou favorites; valor desconhecido devolve invalid_request."
+          "description": "albums, artists, tracks, playlists, favorites, mixes ou videos; valor desconhecido devolve invalid_request."
         },
         "limit": {
           "type": "integer",
@@ -3106,6 +3839,10 @@
           "type": "string",
           "minLength": 1,
           "description": "added, alphabetical, release ou artist; valor desconhecido degrada para added."
+        },
+        "downloaded": {
+          "type": "boolean",
+          "description": "Filtro local de baixados, sem rede."
         }
       },
       "additionalProperties": true
@@ -3126,6 +3863,464 @@
         "total": {
           "type": "integer",
           "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "saveLaterListParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionFeedParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionFeedEntry": {
+      "type": "object",
+      "required": [
+        "occurred_at",
+        "seen",
+        "item"
+      ],
+      "properties": {
+        "occurred_at": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "seen": {
+          "type": "boolean"
+        },
+        "item": {
+          "$ref": "#/$defs/catalogItem"
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionFeedResult": {
+      "type": "object",
+      "required": [
+        "entries",
+        "unseen_total"
+      ],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collectionFeedEntry"
+          }
+        },
+        "unseen_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "images": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/imageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "saveLaterPage": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": true
+    },
+    "collectionPurchasesResult": {
+      "type": "object",
+      "required": [
+        "albums",
+        "tracks",
+        "unreadable"
+      ],
+      "properties": {
+        "albums": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          }
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsParams": {
+      "type": "object",
+      "properties": {
+        "day_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "entry_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsRemoveParams": {
+      "type": "object",
+      "required": [
+        "kind",
+        "item_id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsRemoveResult": {
+      "type": "object",
+      "required": [
+        "removed"
+      ],
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "recentsEntry": {
+      "type": "object",
+      "required": [
+        "kind",
+        "title",
+        "play_count",
+        "last_played_at"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "image_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "not": {
+            "pattern": "://"
+          },
+          "description": "Identificador de capa resolvido por image.get; nunca URL."
+        },
+        "play_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_played_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "recentsDay": {
+      "type": "object",
+      "required": [
+        "date",
+        "entries"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recentsEntry"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentsResult": {
+      "type": "object",
+      "required": [
+        "days"
+      ],
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recentsDay"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryHistoryParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "Opaco; o cliente só reenvia o next_cursor recebido."
+        }
+      },
+      "additionalProperties": true
+    },
+    "historyEntry": {
+      "type": "object",
+      "required": [
+        "play_id",
+        "track_id",
+        "played_at"
+      ],
+      "properties": {
+        "play_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "track_id": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "album": {
+          "type": "string"
+        },
+        "album_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image_id": {
+          "type": "string",
+          "not": {
+            "pattern": "://"
+          },
+          "description": "Identificador de capa resolvido por image.get; nunca URL."
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "played_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryHistoryResult": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/historyEntry"
+          }
+        },
+        "next_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentAlbumsParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "recentAlbumEntry": {
+      "type": "object",
+      "required": [
+        "album",
+        "album_saved",
+        "added_at"
+      ],
+      "properties": {
+        "album": {
+          "$ref": "#/$defs/catalogItem"
+        },
+        "album_saved": {
+          "type": "boolean"
+        },
+        "added_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogItem"
+          },
+          "description": "Faixas curtidas do álbum; omitido quando album_saved é true."
+        }
+      },
+      "additionalProperties": true
+    },
+    "libraryRecentAlbumsResult": {
+      "type": "object",
+      "required": [
+        "items",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recentAlbumEntry"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "librarySaveParams": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "`artist`, `album`, `playlist`, `track` ou `video`; código extensível."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "librarySaveResult": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "saved"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "saved": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true
@@ -3225,6 +4420,9 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallbackInfo"
+            },
+            "saved": {
+              "type": "boolean"
             }
           },
           "additionalProperties": true
@@ -3791,6 +4989,13 @@
             "string",
             "null"
           ]
+        },
+        "saved": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Estado seguido/favoritado resolvido no core."
         }
       },
       "allOf": [
@@ -3985,6 +5190,14 @@
           ],
           "minimum": 0
         },
+        "feeds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Abas anunciadas pelo servidor; ausente significa só o feed atual."
+        },
         "images": {
           "anyOf": [
             {
@@ -3994,6 +5207,83 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "catalogExploreParams": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "scrobbleStatus": {
+      "type": "object",
+      "required": [
+        "connected"
+      ],
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "username": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "scrobbleChallenge": {
+      "type": "object",
+      "required": [
+        "login_id",
+        "verification_uri",
+        "expires_in"
+      ],
+      "properties": {
+        "login_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires_in": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "scrobbleCompleteParams": {
+      "type": "object",
+      "required": [
+        "login_id"
+      ],
+      "properties": {
+        "login_id": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -4074,6 +5364,127 @@
       },
       "additionalProperties": true
     },
+    "catalogCreditsParams": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "albumReview": {
+      "type": "object",
+      "required": [
+        "source",
+        "text"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "creditContributor": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artist_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "creditRole": {
+      "type": "object",
+      "required": [
+        "role",
+        "contributors"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contributors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creditContributor"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "trackCredits": {
+      "type": "object",
+      "required": [
+        "track_id",
+        "roles"
+      ],
+      "properties": {
+        "track_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creditRole"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "albumCredits": {
+      "type": "object",
+      "required": [
+        "roles",
+        "tracks"
+      ],
+      "properties": {
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/albumReview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creditRole"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trackCredits"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "imageGetParams": {
       "type": "object",
       "required": [
@@ -4098,7 +5509,7 @@
             1080,
             1280
           ],
-          "description": "Lado nominal em pixels; ausente vale 320. Ticket ignora o valor, a URL é fixa."
+          "description": "Lado nominal em pixels, aceito por compatibilidade na escada e ignorado: image.get usa sempre 1280."
         }
       },
       "additionalProperties": true
@@ -4114,7 +5525,7 @@
           "minLength": 1,
           "maxLength": 256,
           "pattern": "^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$",
-          "description": "UUID de molde emitido pelo core em CatalogItem.video_cover_id. O tamanho do clipe vem da preferência cover.quality, nunca do cliente."
+          "description": "UUID de molde emitido pelo core em CatalogItem.video_cover_id. video.get usa sempre o maior tamanho da escada."
         }
       },
       "additionalProperties": true

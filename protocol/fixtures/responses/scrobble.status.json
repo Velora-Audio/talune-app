@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "scrobble.status",
+  "result": {
+    "connected": true,
+    "username": "ouvinte42"
+  }
+}

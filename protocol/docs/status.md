@@ -1,9 +1,51 @@
 # Status do Protocolo
 
-Data: 2026-11-08.
+Data: 2026-11-11.
 
 ## Feito
 
+- Protocolo v1.23 (`PROTOCOL_MINOR` = 23, crate 0.21.0), aditivo, decisão do dono em 2026-11-11. `saved?` em `track.started` e no `status`, do espelho local: `true`/`false` quando o core sabe, ausente quando não sabe. Sem o campo a UI mantém o comportamento atual (R8); engine e cliente antigos seguem válidos. 62 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e testes. Tag `v1.23.0` só o dono cria. Spec em `docs/specs/2026-11-11-v1-23.md`.
+- `CollectionFeedParams::is_valid` (2026-11-10). O params do `collection.feed`
+  valida o limite 1–100 pelo próprio tipo, como `LibraryHistoryParams` e
+  `LibraryRecentAlbumsParams`; o `FakeDaemon` usa o método em vez do
+  `valid_limit` solto. `tests/collection_feed.rs` cobre o padrão, os limites 1
+  e 100 e a recusa de 0 e 101.
+- Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo, decisão do
+  dono em 2026-11-10. Entra `collection.feed { limit? }` sob a capability
+  `collection.feed`: `CollectionFeedResult` com `entries` de `occurred_at`,
+  `seen` e `CatalogItem` de lançamento ou mix, mais `unseen_total`. Atividade
+  desconhecida ou sem parse é pulada, lista vazia não é erro e sem sessão o
+  método responde `unauthorized`. Sem cursor porque a origem não expõe página.
+  62 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e
+  `tests/collection_feed.rs`. Tag `v1.22.0` só o dono cria. Spec em
+  `docs/specs/2026-11-10-v1-22.md`.
+- Protocolo v1.21 (`PROTOCOL_MINOR` = 21, crate 0.19.0), aditivo, pedido do
+  dono em 2026-11-09. Entra `collection.mixes { limit?, cursor? }` sob a
+  capability `collection.mixes`: `CatalogPage` com seções `mix_list` dos mixes
+  pessoais e favoritos do usuário, item `playlist`/`mix` e capa em ticket.
+  Rádio não entra porque a fonte não tem rádio salvo. 61 métodos, 14 eventos,
+  schema, fixtures, `FakeDaemon` e `tests/collection_mixes.rs`. Tag `v1.21.0` só
+  o dono cria. Spec em `docs/specs/2026-11-09-v1-21.md`.
+- Protocolo v1.20 (`PROTOCOL_MINOR` = 20, crate 0.18.0), aditivo, aprovado pelo
+  dono em 2026-11-09. Entram `library.history` (histórico por execução, cursor
+  opaco), `library.recentAlbums` (lista única de álbuns salvos ou com faixa
+  curtida, `album_saved` e `tracks?`) e o evento `library.historyChanged`, sob a
+  capability `library`. 60 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e
+  testes. Tag `v1.20.0` só o dono cria. Spec em `docs/specs/2026-11-09-v1-20.md`.
+- Protocolo v1.19 (`PROTOCOL_MINOR` = 19, crate 0.17.0), aditivo, pacote único
+  aprovado pelo dono em 2026-11-09. Entram `cache.*` com `scope` (`audio`,
+  `covers`) e `cover.cache_budget_mb`; `cover.quality` depreciada devolve e
+  aplica `maximum`, e `image.get`/`video.get` usam sempre 1280;
+  `CatalogItem.saved?`, seções `latest_release`, `videos` e `similar_videos`,
+  `library.save`/`library.remove` (capability `library.write`);
+  `catalog.albumCredits`; `library.recents` com `play_count`, `subtitle?` e
+  `image_id?`, `library.recentsRemove` e evento `library.recentsChanged`;
+  `library_kinds` `mixes`/`videos`, `LibraryQueryParams.downloaded?` e
+  `collection.saveLater*`/`collection.purchases` (capability
+  `collection.extras`); `CatalogPage.feeds?`; `catalog.explore`,
+  `catalog.video` e `scrobble.*` (capability `scrobble`). 58 métodos, 13 eventos,
+  schema, fixtures, `FakeDaemon` e testes. Tag `v1.19.0` só o dono cria. Spec em
+  `docs/specs/2026-11-09-v1-19.md`.
 - Protocolo v1.18 (`PROTOCOL_MINOR` = 18, crate 0.16.0), aditivo, bump MINOR
   aprovado pelo dono em 2026-11-08. `image.get` (capability `images`) e
   `video.get` (capability `videos`) entregam bytes de capa e de capa animada

@@ -1,17 +1,26 @@
 use serde_json::{json, Value};
 
 use crate::payloads::{
-    AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams, AuthLoginParams, AuthState,
-    CatalogDetailParams, CatalogHomeParams, CatalogMoreParams, DeviceInfo, FinishedTrack,
-    ImageGetParams, ImageGetResult, LibraryQueryParams, LibraryQueryResult, PlaybackState, Quality,
+    AlbumCredits, AlbumReview, AudioFormat, AuthChallenge, AuthChanged, AuthCompleteParams,
+    AuthLoginParams, AuthState, CacheClearResult, CachePruneResult, CacheScopeParams,
+    CacheStatsResult, CatalogCreditsParams, CatalogDetailParams, CatalogExploreParams,
+    CatalogHomeParams, CatalogItem, CatalogMoreParams, CollectionFeedParams, CollectionFeedResult,
+    CollectionPurchasesResult, CreditContributor, CreditRole, DeviceInfo, FinishedTrack,
+    HistoryEntry, ImageGetParams, ImageGetResult, LibraryHistoryParams, LibraryHistoryResult,
+    LibraryQueryParams, LibraryQueryResult, LibraryRecentAlbumsParams, LibraryRecentAlbumsResult,
+    LibraryRecentsParams, LibraryRecentsRemoveParams, LibraryRecentsRemoveResult,
+    LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult, PlaybackState, Quality,
     QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
-    RepeatSetParams, SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot,
-    TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
+    RecentAlbumEntry, RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams,
+    SaveLaterPage, ScrobbleChallenge, ScrobbleCompleteParams, ScrobbleStatus, SettingsGetParams,
+    SettingsSetParams, SettingsValue, StatusSnapshot, TrackCredits, TrackStarted, UserProfile,
+    VideoGetParams, VideoGetResult,
 };
 use crate::{
-    auth_flows, auth_states, capabilities, catalog_limits, cover_settings, error_codes, events,
-    image_limits, library_limits, methods, playback_states, quality_tiers, queue_scope_kinds,
-    repeat_modes, video_limits, Event, Hello, Message, Peer, ProtocolError, Request, Response,
+    auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
+    error_codes, events, image_limits, library_limits, library_save_kinds, methods,
+    playback_states, quality_tiers, queue_scope_kinds, repeat_modes, video_limits, Event, Hello,
+    Message, Peer, ProtocolError, Request, Response,
 };
 
 mod catalog;
@@ -31,8 +40,14 @@ pub struct FakeDaemon {
     logged_in: bool,
     pending_login: Option<AuthChallenge>,
     logins_started: u32,
-    cover_quality: String,
     cover_animated: bool,
+    cover_cache_budget_mb: u32,
+    saved: Vec<String>,
+    hidden_recents: Vec<String>,
+    scrobble_connected: bool,
+    scrobble_username: Option<String>,
+    pending_scrobble: Option<ScrobbleChallenge>,
+    scrobble_logins: u32,
 }
 
 impl Default for FakeDaemon {
@@ -74,6 +89,7 @@ impl FakeDaemon {
                 output: None,
                 converted: None,
                 fallback: None,
+                saved: None,
             },
             queue: Vec::new(),
             original: Vec::new(),
@@ -86,8 +102,14 @@ impl FakeDaemon {
             logged_in: false,
             pending_login: None,
             logins_started: 0,
-            cover_quality: cover_settings::DEFAULT_QUALITY.into(),
             cover_animated: cover_settings::DEFAULT_ANIMATED,
+            cover_cache_budget_mb: cover_settings::DEFAULT_CACHE_BUDGET_MB,
+            saved: Vec::new(),
+            hidden_recents: Vec::new(),
+            scrobble_connected: false,
+            scrobble_username: None,
+            pending_scrobble: None,
+            scrobble_logins: 0,
         }
     }
 
@@ -117,6 +139,7 @@ impl FakeDaemon {
             methods::STATUS => {
                 let mut snapshot = self.status.clone();
                 snapshot.seq = Some(self.last_seq);
+                snapshot.saved = snapshot.track_id.and_then(|id| self.track_saved(id));
                 vec![ok(&method, id, to_value(&snapshot))]
             }
             methods::PLAY => self.play(id, request.params),
@@ -175,27 +198,42 @@ impl FakeDaemon {
                 vec![response, event]
             }
             methods::QUALITY_SET => self.quality_set(id, request.params),
-            methods::CACHE_STATS => vec![ok(
-                &method,
-                id,
-                json!({
-                    "files": 0,
-                    "bytes": 0,
-                    "max_bytes": 0,
-                    "oldest": null,
-                    "newest": null
-                }),
-            )],
+            methods::CACHE_STATS => self.cache_stats(&method, id, request.params),
+            methods::CACHE_PRUNE => self.cache_prune(&method, id, request.params),
+            methods::CACHE_CLEAR => self.cache_clear(&method, id, request.params),
             methods::AUTH_STATUS => vec![ok(&method, id, to_value(&self.auth_state()))],
             methods::AUTH_LOGIN => self.auth_login(id, request.params),
             methods::AUTH_COMPLETE => self.auth_complete(id, request.params),
             methods::AUTH_LOGOUT => self.auth_logout(id),
             methods::LIBRARY_QUERY => self.library_query(id, request.params),
+            methods::LIBRARY_SAVE => self.library_save(&method, id, request.params, true),
+            methods::LIBRARY_REMOVE => self.library_save(&method, id, request.params, false),
+            methods::LIBRARY_RECENTS => self.library_recents(id, request.params),
+            methods::LIBRARY_RECENTS_REMOVE => self.library_recents_remove(id, request.params),
+            methods::LIBRARY_HISTORY => library_history(id, request.params),
+            methods::LIBRARY_RECENT_ALBUMS => library_recent_albums(id, request.params),
             methods::CATALOG_HOME => self.catalog_home(id, request.params),
             methods::CATALOG_ARTIST | methods::CATALOG_ALBUM | methods::CATALOG_PLAYLIST => {
                 self.catalog_detail(&method, id, request.params)
             }
             methods::CATALOG_MORE => self.catalog_more(id, request.params),
+            methods::CATALOG_ALBUM_CREDITS => self.catalog_album_credits(id, request.params),
+            methods::CATALOG_EXPLORE => self.catalog_explore(id, request.params),
+            methods::CATALOG_VIDEO => self.catalog_video(id, request.params),
+            methods::SCROBBLE_STATUS => vec![ok(&method, id, to_value(&self.scrobble_status()))],
+            methods::SCROBBLE_LOGIN => self.scrobble_login(id),
+            methods::SCROBBLE_COMPLETE => self.scrobble_complete(id, request.params),
+            methods::SCROBBLE_LOGOUT => self.scrobble_logout(id),
+            methods::COLLECTION_SAVE_LATER => self.collection_save_later(id, request.params),
+            methods::COLLECTION_SAVE_LATER_ADD => {
+                self.library_save(&method, id, request.params, true)
+            }
+            methods::COLLECTION_SAVE_LATER_REMOVE => {
+                self.library_save(&method, id, request.params, false)
+            }
+            methods::COLLECTION_PURCHASES => self.collection_purchases(id),
+            methods::COLLECTION_MIXES => self.collection_mixes(id, request.params),
+            methods::COLLECTION_FEED => self.collection_feed(id, request.params),
             methods::IMAGE_GET => image_get(id, request.params),
             methods::VIDEO_GET => video_get(id, request.params),
             methods::SETTINGS_GET => self.settings_get(id, request.params),
@@ -211,8 +249,9 @@ impl FakeDaemon {
 
     fn cover_setting(&self, key: &str) -> Option<Value> {
         match key {
-            cover_settings::KEY_QUALITY => Some(json!(self.cover_quality)),
+            cover_settings::KEY_QUALITY => Some(json!(cover_settings::MAXIMUM)),
             cover_settings::KEY_ANIMATED => Some(json!(self.cover_animated)),
+            cover_settings::KEY_CACHE_BUDGET_MB => Some(json!(self.cover_cache_budget_mb)),
             _ => None,
         }
     }
@@ -240,12 +279,21 @@ impl FakeDaemon {
         };
         match (params.key.as_str(), &params.value) {
             (cover_settings::KEY_QUALITY, Value::String(quality))
-                if cover_settings::is_quality(quality) =>
-            {
-                self.cover_quality = quality.clone();
-            }
+                if cover_settings::is_quality(quality) => {}
             (cover_settings::KEY_ANIMATED, Value::Bool(enabled)) => {
                 self.cover_animated = *enabled;
+            }
+            (cover_settings::KEY_CACHE_BUDGET_MB, Value::Number(value)) => {
+                let Some(value) = value.as_u64() else {
+                    return vec![invalid_params(methods::SETTINGS_SET, id)];
+                };
+                let Ok(value) = u32::try_from(value) else {
+                    return vec![invalid_params(methods::SETTINGS_SET, id)];
+                };
+                if !cover_settings::is_cache_budget_mb(value) {
+                    return vec![invalid_params(methods::SETTINGS_SET, id)];
+                }
+                self.cover_cache_budget_mb = value;
             }
             (key, _) if cover_settings::is_key(key) => {
                 return vec![invalid_params(methods::SETTINGS_SET, id)];
@@ -261,6 +309,60 @@ impl FakeDaemon {
                 value,
             }),
         )]
+    }
+
+    fn cache_scope(&self, method: &str, id: u64, params: Value) -> Result<String, Message> {
+        let Ok(parsed) = serde_json::from_value::<CacheScopeParams>(params) else {
+            return Err(invalid_params(method, id));
+        };
+        if !parsed.is_known_scope() {
+            return Err(invalid_params(method, id));
+        }
+        Ok(parsed.scope().to_owned())
+    }
+
+    fn cache_stats(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        let scope = match self.cache_scope(method, id, params) {
+            Ok(scope) => scope,
+            Err(message) => return vec![message],
+        };
+        let max_bytes = if scope == cache_scopes::COVERS {
+            u64::from(self.cover_cache_budget_mb) * 1024 * 1024
+        } else {
+            0
+        };
+        vec![ok(
+            method,
+            id,
+            to_value(&CacheStatsResult {
+                files: 0,
+                bytes: 0,
+                max_bytes,
+                oldest: None,
+                newest: None,
+            }),
+        )]
+    }
+
+    fn cache_prune(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        if let Err(message) = self.cache_scope(method, id, params) {
+            return vec![message];
+        }
+        vec![ok(
+            method,
+            id,
+            to_value(&CachePruneResult {
+                removed: 0,
+                freed_bytes: 0,
+            }),
+        )]
+    }
+
+    fn cache_clear(&self, method: &str, id: u64, params: Value) -> Vec<Message> {
+        if let Err(message) = self.cache_scope(method, id, params) {
+            return vec![message];
+        }
+        vec![ok(method, id, to_value(&CacheClearResult { removed: 0 }))]
     }
 
     pub fn complete_login(&mut self) -> Vec<Message> {
@@ -434,6 +536,39 @@ impl FakeDaemon {
         )]
     }
 
+    fn library_save(&mut self, method: &str, id: u64, params: Value, save: bool) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<LibrarySaveParams>(params) else {
+            return vec![invalid_params(method, id)];
+        };
+        if params.id.is_empty() || !params.is_known_kind() {
+            return vec![invalid_params(method, id)];
+        }
+        if !self.logged_in {
+            return vec![session_required(method, id)];
+        }
+        let key = format!("{}:{}", params.kind, params.id);
+        if save {
+            if !self.saved.contains(&key) {
+                self.saved.push(key);
+            }
+        } else {
+            self.saved.retain(|known| known != &key);
+        }
+        let result = LibrarySaveResult {
+            kind: params.kind,
+            id: params.id,
+            saved: save,
+        };
+        vec![ok(method, id, to_value(&result))]
+    }
+
+    fn track_saved(&self, track_id: i64) -> Option<bool> {
+        self.logged_in.then(|| {
+            self.saved
+                .contains(&format!("{}:{}", library_save_kinds::TRACK, track_id))
+        })
+    }
+
     fn catalog_home(&self, id: u64, params: Value) -> Vec<Message> {
         let params = if params.is_null() {
             CatalogHomeParams::default()
@@ -458,7 +593,12 @@ impl FakeDaemon {
             return vec![invalid_params(method, id)];
         }
         let page = match method {
-            methods::CATALOG_ARTIST => catalog::artist_page(self.logged_in, &params.id),
+            methods::CATALOG_ARTIST => catalog::artist_page(
+                self.logged_in,
+                &params.id,
+                self.saved
+                    .contains(&format!("{}:{}", library_save_kinds::ARTIST, params.id)),
+            ),
             methods::CATALOG_ALBUM => catalog::album_page(self.logged_in, &params.id),
             _ => match catalog::playlist_page(self.logged_in, &params.id) {
                 PlaylistLookup::Found(page) => Some(*page),
@@ -475,6 +615,317 @@ impl FakeDaemon {
                 "entidade inexistente",
             )],
         }
+    }
+
+    fn library_recents(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            LibraryRecentsParams::default()
+        } else {
+            match serde_json::from_value::<LibraryRecentsParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::LIBRARY_RECENTS, id)],
+            }
+        };
+        if !params.is_valid() {
+            return vec![invalid_params(methods::LIBRARY_RECENTS, id)];
+        }
+        let mut days = vec![
+            RecentsDay {
+                date: "2026-11-09".into(),
+                entries: vec![RecentsEntry {
+                    kind: "album".into(),
+                    title: "Álbum Um".into(),
+                    subtitle: Some("Álbum".into()),
+                    item_type: Some(crate::item_types::ALBUM.into()),
+                    item_id: Some("2001".into()),
+                    owner: Some("Artista Alfa".into()),
+                    image_id: Some("alb/2001".into()),
+                    play_count: 8,
+                    last_played_at: 1_760_000_000_000,
+                }],
+            },
+            RecentsDay {
+                date: "2026-11-08".into(),
+                entries: vec![RecentsEntry {
+                    kind: "playlist".into(),
+                    title: "Playlist Pública".into(),
+                    subtitle: Some("Playlist".into()),
+                    item_type: Some(crate::item_types::PLAYLIST.into()),
+                    item_id: Some("p-0001".into()),
+                    owner: Some("Editorial".into()),
+                    image_id: Some("pl/0001".into()),
+                    play_count: 3,
+                    last_played_at: 1_759_900_000_000,
+                }],
+            },
+        ];
+        for day in &mut days {
+            day.entries.retain(|entry| {
+                let key = recent_key(&entry.kind, entry.item_id.as_deref().unwrap_or_default());
+                !self.hidden_recents.contains(&key)
+            });
+        }
+        days.retain(|day| !day.entries.is_empty());
+        vec![ok(
+            methods::LIBRARY_RECENTS,
+            id,
+            to_value(&LibraryRecentsResult { days }),
+        )]
+    }
+
+    fn library_recents_remove(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<LibraryRecentsRemoveParams>(params) else {
+            return vec![invalid_params(methods::LIBRARY_RECENTS_REMOVE, id)];
+        };
+        if params.kind.is_empty() || params.item_id.is_empty() {
+            return vec![invalid_params(methods::LIBRARY_RECENTS_REMOVE, id)];
+        }
+        let key = recent_key(&params.kind, &params.item_id);
+        let removed = !self.hidden_recents.contains(&key);
+        if removed {
+            self.hidden_recents.push(key);
+        }
+        let response = ok(
+            methods::LIBRARY_RECENTS_REMOVE,
+            id,
+            to_value(&LibraryRecentsRemoveResult { removed }),
+        );
+        if removed {
+            vec![
+                response,
+                self.event(events::LIBRARY_RECENTS_CHANGED, json!({})),
+            ]
+        } else {
+            vec![response]
+        }
+    }
+
+    fn collection_save_later(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            SaveLaterListParams::default()
+        } else {
+            match serde_json::from_value::<SaveLaterListParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::COLLECTION_SAVE_LATER, id)],
+            }
+        };
+        if !valid_limit(params.limit)
+            || params.cursor.as_ref().is_some_and(|cursor| {
+                cursor.is_empty() || cursor.len() > catalog_limits::MAX_CURSOR_LEN
+            })
+        {
+            return vec![invalid_params(methods::COLLECTION_SAVE_LATER, id)];
+        }
+        let page = if params.cursor.as_deref() == Some("cur-save-later-2") {
+            SaveLaterPage {
+                items: vec![catalog::track_one()],
+                next_cursor: None,
+            }
+        } else {
+            SaveLaterPage {
+                items: vec![catalog::album_one()],
+                next_cursor: Some("cur-save-later-2".into()),
+            }
+        };
+        vec![ok(methods::COLLECTION_SAVE_LATER, id, to_value(&page))]
+    }
+
+    fn collection_purchases(&self, id: u64) -> Vec<Message> {
+        let result = CollectionPurchasesResult {
+            albums: vec![catalog::album_one()],
+            tracks: vec![catalog::track_one()],
+            unreadable: 1,
+        };
+        vec![ok(methods::COLLECTION_PURCHASES, id, to_value(&result))]
+    }
+
+    fn collection_mixes(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            SaveLaterListParams::default()
+        } else {
+            match serde_json::from_value::<SaveLaterListParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::COLLECTION_MIXES, id)],
+            }
+        };
+        if !valid_limit(params.limit)
+            || params.cursor.as_ref().is_some_and(|cursor| {
+                cursor.is_empty() || cursor.len() > catalog_limits::MAX_CURSOR_LEN
+            })
+        {
+            return vec![invalid_params(methods::COLLECTION_MIXES, id)];
+        }
+        if !self.logged_in {
+            return vec![session_required(methods::COLLECTION_MIXES, id)];
+        }
+        match catalog::mixes(params.cursor.as_deref()) {
+            Some(page) => vec![ok(methods::COLLECTION_MIXES, id, to_value(&page))],
+            None => vec![invalid_params(methods::COLLECTION_MIXES, id)],
+        }
+    }
+
+    fn collection_feed(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            CollectionFeedParams::default()
+        } else {
+            match serde_json::from_value::<CollectionFeedParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::COLLECTION_FEED, id)],
+            }
+        };
+        if !params.is_valid() {
+            return vec![invalid_params(methods::COLLECTION_FEED, id)];
+        }
+        if !self.logged_in {
+            return vec![session_required(methods::COLLECTION_FEED, id)];
+        }
+        let result: CollectionFeedResult = catalog::feed(params.limit());
+        vec![ok(methods::COLLECTION_FEED, id, to_value(&result))]
+    }
+
+    fn catalog_explore(&self, id: u64, params: Value) -> Vec<Message> {
+        let params = if params.is_null() {
+            CatalogExploreParams::default()
+        } else {
+            match serde_json::from_value::<CatalogExploreParams>(params) {
+                Ok(params) => params,
+                Err(_) => return vec![invalid_params(methods::CATALOG_EXPLORE, id)],
+            }
+        };
+        if !valid_limit(params.limit) {
+            return vec![invalid_params(methods::CATALOG_EXPLORE, id)];
+        }
+        let page = catalog::explore(self.logged_in, params.seed.as_deref());
+        vec![ok(methods::CATALOG_EXPLORE, id, to_value(&page))]
+    }
+
+    fn catalog_video(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogDetailParams>(params) else {
+            return vec![invalid_params(methods::CATALOG_VIDEO, id)];
+        };
+        if params.id.is_empty() || !valid_limit(params.limit) {
+            return vec![invalid_params(methods::CATALOG_VIDEO, id)];
+        }
+        match catalog::video_page(self.logged_in, &params.id) {
+            Some(page) => vec![ok(methods::CATALOG_VIDEO, id, to_value(&page))],
+            None => vec![error(
+                methods::CATALOG_VIDEO,
+                id,
+                error_codes::NOT_FOUND,
+                "entidade inexistente",
+            )],
+        }
+    }
+
+    fn scrobble_status(&self) -> ScrobbleStatus {
+        ScrobbleStatus {
+            connected: self.scrobble_connected,
+            username: self.scrobble_username.clone(),
+        }
+    }
+
+    fn scrobble_login(&mut self, id: u64) -> Vec<Message> {
+        if let Some(challenge) = &self.pending_scrobble {
+            return vec![ok(methods::SCROBBLE_LOGIN, id, to_value(challenge))];
+        }
+        self.scrobble_logins += 1;
+        let challenge = ScrobbleChallenge {
+            login_id: format!("scrobble-{:04}", self.scrobble_logins),
+            verification_uri: "https://lastfm.example/api/auth/?api_key=fixture-public-key&cb=http%3A%2F%2F127.0.0.1%3A8789%2Fcallback".into(),
+            expires_in: 300,
+        };
+        let response = ok(methods::SCROBBLE_LOGIN, id, to_value(&challenge));
+        self.pending_scrobble = Some(challenge);
+        vec![response]
+    }
+
+    fn scrobble_complete(&mut self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<ScrobbleCompleteParams>(params) else {
+            return vec![invalid_params(methods::SCROBBLE_COMPLETE, id)];
+        };
+        let matches = self
+            .pending_scrobble
+            .as_ref()
+            .is_some_and(|challenge| challenge.login_id == params.login_id);
+        if !matches {
+            return vec![error(
+                methods::SCROBBLE_COMPLETE,
+                id,
+                error_codes::INVALID_REQUEST,
+                "login pendente não encontrado",
+            )];
+        }
+        self.pending_scrobble = None;
+        self.scrobble_connected = true;
+        self.scrobble_username = Some("ouvinte42".into());
+        vec![ok(
+            methods::SCROBBLE_COMPLETE,
+            id,
+            to_value(&self.scrobble_status()),
+        )]
+    }
+
+    fn scrobble_logout(&mut self, id: u64) -> Vec<Message> {
+        self.scrobble_connected = false;
+        self.scrobble_username = None;
+        self.pending_scrobble = None;
+        vec![ok(methods::SCROBBLE_LOGOUT, id, json!({}))]
+    }
+
+    fn catalog_album_credits(&self, id: u64, params: Value) -> Vec<Message> {
+        let Ok(params) = serde_json::from_value::<CatalogCreditsParams>(params) else {
+            return vec![invalid_params(methods::CATALOG_ALBUM_CREDITS, id)];
+        };
+        if params.id.is_empty() {
+            return vec![invalid_params(methods::CATALOG_ALBUM_CREDITS, id)];
+        }
+        if params.id != "2001" {
+            return vec![error(
+                methods::CATALOG_ALBUM_CREDITS,
+                id,
+                error_codes::NOT_FOUND,
+                "entidade inexistente",
+            )];
+        }
+        let credits = AlbumCredits {
+            review: Some(AlbumReview {
+                source: "TiVo".into(),
+                text: "Review fictícia para testes do contrato.".into(),
+            }),
+            roles: vec![
+                CreditRole {
+                    role: "Producer".into(),
+                    contributors: vec![CreditContributor {
+                        name: "Produtor Um".into(),
+                        artist_id: Some("1001".into()),
+                    }],
+                },
+                CreditRole {
+                    role: "MixingEngineer".into(),
+                    contributors: vec![CreditContributor {
+                        name: "Mixer Dois".into(),
+                        artist_id: None,
+                    }],
+                },
+            ],
+            tracks: vec![
+                TrackCredits {
+                    track_id: 3001,
+                    roles: vec![CreditRole {
+                        role: "Composer".into(),
+                        contributors: vec![CreditContributor {
+                            name: "Compositor".into(),
+                            artist_id: Some("1002".into()),
+                        }],
+                    }],
+                },
+                TrackCredits {
+                    track_id: 3002,
+                    roles: Vec::new(),
+                },
+            ],
+        };
+        vec![ok(methods::CATALOG_ALBUM_CREDITS, id, to_value(&credits))]
     }
 
     fn catalog_more(&self, id: u64, params: Value) -> Vec<Message> {
@@ -632,6 +1083,7 @@ impl FakeDaemon {
             output: self.status.output.clone(),
             converted: self.status.converted,
             fallback: self.status.fallback.clone(),
+            saved: self.track_saved(track_id),
         };
         let event = self.event(events::TRACK_STARTED, to_value(&started));
         vec![response, event]
@@ -896,6 +1348,151 @@ fn fixture_profile() -> UserProfile {
     }
 }
 
+fn history_entries() -> Vec<HistoryEntry> {
+    vec![
+        HistoryEntry {
+            play_id: 42,
+            track_id: 3001,
+            title: Some("Faixa Um".into()),
+            artist: Some("Artista Alfa".into()),
+            album: Some("Álbum Um".into()),
+            album_id: Some("2001".into()),
+            image_id: Some("alb/2001".into()),
+            duration_ms: Some(215_000),
+            played_at: 1_760_000_000_000,
+        },
+        HistoryEntry {
+            play_id: 41,
+            track_id: 3009,
+            title: Some("Faixa Avulsa".into()),
+            artist: Some("Artista Gama".into()),
+            album: None,
+            album_id: None,
+            image_id: None,
+            duration_ms: None,
+            played_at: 1_759_990_000_000,
+        },
+    ]
+}
+
+fn history_cursor(entry: &HistoryEntry) -> String {
+    format!("{}:{}", entry.played_at, entry.play_id)
+}
+
+fn parse_history_cursor(cursor: &str) -> Option<(u64, u64)> {
+    let (played_at, play_id) = cursor.split_once(':')?;
+    Some((played_at.parse().ok()?, play_id.parse().ok()?))
+}
+
+fn library_history(id: u64, params: Value) -> Vec<Message> {
+    let params = if params.is_null() {
+        LibraryHistoryParams::default()
+    } else {
+        match serde_json::from_value::<LibraryHistoryParams>(params) {
+            Ok(params) => params,
+            Err(_) => return vec![invalid_params(methods::LIBRARY_HISTORY, id)],
+        }
+    };
+    if !params.is_valid() {
+        return vec![invalid_params(methods::LIBRARY_HISTORY, id)];
+    }
+    let before = match params.cursor.as_deref().map(parse_history_cursor) {
+        Some(Some(position)) => Some(position),
+        Some(None) => {
+            return vec![error(
+                methods::LIBRARY_HISTORY,
+                id,
+                error_codes::INVALID_REQUEST,
+                "cursor inválido",
+            )]
+        }
+        None => None,
+    };
+    let mut remaining: Vec<HistoryEntry> = history_entries()
+        .into_iter()
+        .filter(|entry| before.map_or(true, |position| (entry.played_at, entry.play_id) < position))
+        .collect();
+    let limit = params.limit() as usize;
+    let next_cursor = (remaining.len() > limit).then(|| history_cursor(&remaining[limit - 1]));
+    remaining.truncate(limit);
+    vec![ok(
+        methods::LIBRARY_HISTORY,
+        id,
+        to_value(&LibraryHistoryResult {
+            items: remaining,
+            next_cursor,
+        }),
+    )]
+}
+
+fn recent_album_entries() -> Vec<RecentAlbumEntry> {
+    let mut tracks_only = CatalogItem::new(crate::item_types::ALBUM, "2002", "Álbum Dois");
+    tracks_only.subtitle = Some("Artista Beta".into());
+    tracks_only.image_id = Some("alb/2002".into());
+    tracks_only.artist_id = Some("102".into());
+    tracks_only.saved = Some(false);
+    let mut liked = CatalogItem::new(crate::item_types::TRACK, "3005", "Faixa Cinco");
+    liked.subtitle = Some("Artista Beta".into());
+    liked.image_id = Some("alb/2002".into());
+    liked.duration_ms = Some(198_000);
+    liked.track_number = Some(5);
+    liked.volume_number = Some(1);
+    liked.artist_id = Some("102".into());
+    liked.album_id = Some("2002".into());
+    liked.saved = Some(true);
+    let mut saved = CatalogItem::new(crate::item_types::ALBUM, "2001", "Álbum Um");
+    saved.subtitle = Some("Artista Alfa".into());
+    saved.image_id = Some("alb/2001".into());
+    saved.artist_id = Some("101".into());
+    saved.release_date = Some("2024-05-10".into());
+    saved.item_count = Some(12);
+    saved.saved = Some(true);
+    vec![
+        RecentAlbumEntry {
+            album: tracks_only,
+            album_saved: false,
+            added_at: 1_760_000_000_000,
+            tracks: vec![liked],
+        },
+        RecentAlbumEntry {
+            album: saved,
+            album_saved: true,
+            added_at: 1_759_900_000_000,
+            tracks: Vec::new(),
+        },
+    ]
+}
+
+fn library_recent_albums(id: u64, params: Value) -> Vec<Message> {
+    let params = if params.is_null() {
+        LibraryRecentAlbumsParams::default()
+    } else {
+        match serde_json::from_value::<LibraryRecentAlbumsParams>(params) {
+            Ok(params) => params,
+            Err(_) => return vec![invalid_params(methods::LIBRARY_RECENT_ALBUMS, id)],
+        }
+    };
+    if !params.is_valid() {
+        return vec![invalid_params(methods::LIBRARY_RECENT_ALBUMS, id)];
+    }
+    let entries = recent_album_entries();
+    let total = entries.len() as u64;
+    let items = entries
+        .into_iter()
+        .skip(params.offset() as usize)
+        .take(params.limit() as usize)
+        .collect();
+    vec![ok(
+        methods::LIBRARY_RECENT_ALBUMS,
+        id,
+        to_value(&LibraryRecentAlbumsResult { items, total }),
+    )]
+}
+
+fn recent_key(kind: &str, item_id: &str) -> String {
+    format!("{kind}:{item_id}")
+}
+
 fn parse_source(params: &Value) -> Option<QueueSource> {
     params
         .get("source")
@@ -922,7 +1519,7 @@ fn image_get(id: u64, params: Value) -> Vec<Message> {
     };
     let known =
         image_limits::is_ticket(&params.image_id) || image_limits::is_template_id(&params.image_id);
-    if !known || !image_limits::is_size(params.size()) {
+    if !known || params.size.is_some_and(|size| !image_limits::is_size(size)) {
         return vec![invalid_params(methods::IMAGE_GET, id)];
     }
     vec![ok(

@@ -9,8 +9,92 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [Unreleased]
 
+As crates 0.18.0 (wire 1.20) e 0.19.0 (wire 1.21) foram intermediárias e não tagueadas; por decisão do dono, o squash delas é aceito e a tag da release será `v1.22.0`.
+
 ### Added
 
+- Protocolo v1.23 (`PROTOCOL_MINOR` = 23, crate 0.21.0), aditivo: a faixa atual informa se está salva. Spec em `docs/specs/2026-11-11-v1-23.md`.
+  - `saved?` em `track.started` e no `status`: `true` quando a faixa está na biblioteca, `false` quando não está, ausente quando o core não sabe (sem biblioteca ou sem marca no espelho). Engine antiga continua válida (campo ignorado) e cliente antigo ignora o campo (R8). 62 métodos, 14 eventos; schema, fixtures, `FakeDaemon` e `tests/contract.rs`. Tag `v1.23.0` só o dono cria.
+- Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo: novidades
+  de quem o usuário segue. Spec em `docs/specs/2026-11-10-v1-22.md`.
+  - `collection.feed { limit? }` → `CollectionFeedResult { entries,
+    unseen_total, images? }`; cada `CollectionFeedEntry` traz `occurred_at`
+    (`YYYY-MM-DD`), `seen` e um `CatalogItem` de lançamento (`album` com
+    `subtype` `album`/`single`/`ep`/`compilation`) ou de mix (`playlist` com
+    `subtype: "mix"` e capa em ticket `t:`). `limit` 1–100, padrão 20.
+    Atividade de tipo desconhecido ou sem parse é pulada; lista vazia não é
+    erro; sem sessão: `unauthorized`.
+  - Params `CollectionFeedParams` sem cursor: a origem não devolve token de
+    página, e `is_valid()` valida o limite 1–100 pelo tipo, como os params
+    irmãos. Capability `collection.feed`. 62 métodos, 14 eventos; schema,
+    fixtures, `FakeDaemon` e `tests/collection_feed.rs`.
+- Protocolo v1.21 (`PROTOCOL_MINOR` = 21, crate 0.19.0), aditivo: mixes e
+  rádios do usuário numa chamada. Spec em `docs/specs/2026-11-09-v1-21.md`.
+  - `collection.mixes { limit?, cursor? }` → `CatalogPage` com seções
+    `mix_list`; item `playlist` com `subtype: "mix"` e `image_id` opaco (ticket
+    `t:` quando a origem assina a URL). `limit` 1–100, padrão 20; `cursor`
+    opaco devolvido em `CatalogSection.next_cursor`. Sem sessão: `unauthorized`.
+  - Capability `collection.mixes`. Rádio não é inventado: a página do TIDAL
+    entrega mixes pessoais e favoritos, não rádios salvos.
+  - Params reaproveitam `SaveLaterListParams` e o resultado reaproveita
+    `CatalogPage`; sem tipo novo. 61 métodos, 14 eventos; schema, fixtures,
+    `FakeDaemon` e `tests/collection_mixes.rs`.
+- Protocolo v1.20 (`PROTOCOL_MINOR` = 20, crate 0.18.0), aditivo: histórico de
+  reprodução e adições recentes por álbum. Spec em
+  `docs/specs/2026-11-09-v1-20.md`.
+  - `library.history { limit?, cursor? }` → `{ items, next_cursor? }`, com
+    `HistoryEntry` (`play_id`, `track_id`, `title?`, `artist?`, `album?`,
+    `album_id?`, `image_id?`, `duration_ms?`, `played_at`), uma linha por
+    execução elegível, mais nova primeiro, cursor opaco.
+  - `library.recentAlbums { limit?, offset? }` → `{ items, total }`, com
+    `RecentAlbumEntry` (`album`, `album_saved`, `added_at`, `tracks?`): álbum
+    salvo ou com faixa curtida, ordenado pela adição mais recente; `tracks` só
+    quando o álbum não está salvo.
+  - Evento `library.historyChanged {}`.
+  - Tipos `LibraryHistoryParams`, `LibraryHistoryResult`,
+    `LibraryRecentAlbumsParams` e `LibraryRecentAlbumsResult`. Capability
+    `library`. 60 métodos, 14 eventos; schema, fixtures, `FakeDaemon` e
+    `tests/history_recent_albums.rs`.
+- Protocolo v1.19 (`PROTOCOL_MINOR` = 19, crate 0.17.0), aditivo: capas
+  máximas, cache de capas, enriquecimento de artista, créditos, recentes,
+  coleção extra, feeds guest, Explorar, vídeo e Last.fm.
+  - Capas: `cover.quality` depreciada. `settings.get` devolve sempre
+    `"maximum"`; `settings.set` aceita `economy`, `standard`, `high` e
+    `maximum`, aplica `maximum` e devolve `"maximum"`. `image.get` e
+    `video.get` usam sempre 1280. `cover_settings::DEFAULT_QUALITY` passa a
+    `maximum`.
+  - Cache de capas: `scope?` em `cache.stats`, `cache.prune` e `cache.clear`
+    (`audio` padrão, `covers`), chave `cover.cache_budget_mb`
+    (`256`, `1024`, `10240`, `30720`; padrão `1024`), capability
+    `cache_covers`. Tipos `CacheScopeParams`, `CacheStatsResult`,
+    `CachePruneResult` e `CacheClearResult`.
+  - Artista: `CatalogItem.saved?`, `section_kinds::LATEST_RELEASE` e
+    `section_kinds::VIDEOS`; `catalog.artist` emite `latest_release`,
+    `similar_artists` e `videos`. Métodos `library.save { kind, id }` e
+    `library.remove { kind, id }` com `{ kind, id, saved }`, capability
+    `library.write`, módulo `library_save_kinds` e `item_types::VIDEO`.
+  - Álbum: método `catalog.albumCredits { id }` com `AlbumCredits`
+    (`review?`, `roles`, `tracks`), `CreditRole`, `CreditContributor`,
+    `TrackCredits` e `AlbumReview`.
+  - Recentes: `library.recents` com `RecentsEntry` (`kind`, `title`,
+    `subtitle?`, `item_type?`, `item_id?`, `owner?`, `image_id?`,
+    `play_count`, `last_played_at`), `library.recentsRemove { kind, item_id }`
+    → `{ removed }` e evento `library.recentsChanged {}`. O agregado exclui
+    `search`, `library`, `section`, `unknown`, `mix`, `radio` e `video`.
+  - Coleção extra: `library_kinds` ganha `mixes` e `videos`;
+    `LibraryQueryParams.downloaded?`; `collection.saveLater`,
+    `collection.saveLaterAdd`, `collection.saveLaterRemove` e
+    `collection.purchases`, capability `collection.extras`.
+  - Feeds guest: `CatalogPage.feeds?`; `section_layouts::SHORTCUT` já existia;
+    `CatalogItem.subtype = "upload"`.
+  - Explorar e vídeo: `catalog.explore`, `catalog.video` e
+    `section_kinds::SIMILAR_VIDEOS`. Playback de vídeo e capas da Apple ficam
+    fora.
+  - Last.fm: `scrobble.status`, `scrobble.login`, `scrobble.complete` e
+    `scrobble.logout`, capability `scrobble`; a chave e a sessão nunca cruzam,
+    só `connected` e `username?`.
+  - Schema, fixtures, `FakeDaemon` e testes novos. Tag `v1.19.0` só o dono
+    cria. Spec em `docs/specs/2026-11-09-v1-19.md`.
 - Protocolo v1.18 (`PROTOCOL_MINOR` = 18, crate 0.16.0), aditivo: bytes de imagem e de capa animada do catálogo e preferências de capa.
   - Capa animada: método `video.get` (`VideoGetParams { video_id }`, `VideoGetResult { mime, data_base64 }`) e capability `videos`. O tamanho do clipe sai da preferência `cover.quality` no core, nunca do cliente. `video_limits`: escada de 80 a 1280, teto de 4 MiB e `is_video_id`. Fixtures `requests/video.get.json`, `responses/video.get.json`, `responses/video.get.not_found.json`; `FakeDaemon` atende `video.get`.
   - `CatalogItem.video_cover_id` (opcional): UUID de molde da capa animada do álbum. Fixture `responses/catalog.album.video_cover.json`.

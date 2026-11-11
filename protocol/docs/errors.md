@@ -53,6 +53,26 @@ sem `size`, para `video.get`; valor de `settings.set` de `cover.quality` ou
 
 `message` e `details` nunca carregam a URL de origem nem o token do ticket.
 
+## Capas, biblioteca, coleção e scrobble (v1.19)
+
+Nenhum código novo.
+
+| Situação | Código |
+| --- | --- |
+| `cache.*` com `scope` desconhecido | `invalid_request` |
+| `settings.set` de `cover.cache_budget_mb` fora da escada | `invalid_request` |
+| `library.save`/`library.remove` sem sessão, `library.recentsRemove` sem sessão | `unauthorized` |
+| `library.save`/`library.remove` com `kind` desconhecido ou `id` vazio; `library.recents*` com limite fora de 1 a 100 ou `item_id` vazio | `invalid_request` |
+| `catalog.albumCredits` com `id` vazio; `catalog.video` com `id` vazio | `invalid_request` |
+| álbum, vídeo ou origem inexistente | `not_found` |
+| `scrobble.complete` com `login_id` sem login pendente | `invalid_request` |
+| origem de scrobble sem sessão quando exigida | `unauthorized` |
+| limite do provedor de scrobble | `rate_limited` |
+| falha de rede ou resposta inesperada do scrobble | `internal`, com retry |
+
+O wire de scrobble nunca carrega chave de API, sessão do usuário, assinatura ou
+token. `verification_uri` é a URL pública de autorização.
+
 ## Regras
 
 - `message` é curta e sem dado sensível.
