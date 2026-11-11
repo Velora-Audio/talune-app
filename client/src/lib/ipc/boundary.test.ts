@@ -9,11 +9,10 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
 import {
+  catalogExplore,
   catalogHome,
   coverAnimatedGet,
   coverAnimatedSet,
-  coverQualityGet,
-  coverQualitySet,
 } from './commands';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -90,6 +89,46 @@ describe('webview secret boundary', () => {
   });
 });
 
+describe('wrapper de catalog.explore', () => {
+  beforeEach(() => {
+    invoke.mockReset();
+    invoke.mockResolvedValue({ sections: [], audience: 'guest', country: 'BR', locale: 'pt-BR', images: null });
+  });
+
+  it('sem parâmetros envia só nulos e deixa o core decidir', async () => {
+    await catalogExplore();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('catalog_explore', {
+      limit: null,
+      country: null,
+      locale: null,
+    });
+  });
+
+  it('repassa limite e região do navegador como campos do comando', async () => {
+    await catalogExplore({ limit: 20, country: 'BR', locale: 'pt-BR' });
+
+    expect(invoke).toHaveBeenCalledWith('catalog_explore', {
+      limit: 20,
+      country: 'BR',
+      locale: 'pt-BR',
+    });
+  });
+
+  it('devolve a página tipada do core sem remontar campo', async () => {
+    const pagina = await catalogExplore({ limit: 20 });
+
+    expect(pagina).toEqual({
+      sections: [],
+      audience: 'guest',
+      country: 'BR',
+      locale: 'pt-BR',
+      images: null,
+    });
+  });
+});
+
 describe('capas: fronteira de URL e de CSP', () => {
   const types = readFileSync(join(sourceRoot, 'lib', 'ipc', 'types.ts'), 'utf8');
   const csp: string = JSON.parse(
@@ -153,16 +192,6 @@ describe('wrappers das preferências de capa', () => {
     invoke.mockReset();
   });
 
-  it('lê e grava a qualidade como intenção 1:1, sem chave nem URL', async () => {
-    invoke.mockResolvedValue({ quality: 'high' });
-
-    await coverQualityGet();
-    await coverQualitySet('high');
-
-    expect(invoke).toHaveBeenNthCalledWith(1, 'cover_quality_get');
-    expect(invoke).toHaveBeenNthCalledWith(2, 'cover_quality_set', { quality: 'high' });
-  });
-
   it('lê e grava o interruptor como intenção 1:1', async () => {
     invoke.mockResolvedValue({ animated: false });
 
@@ -174,9 +203,9 @@ describe('wrappers das preferências de capa', () => {
   });
 
   it('devolve o DTO do core sem remontar campo', async () => {
-    invoke.mockResolvedValue({ quality: 'maximum' });
+    invoke.mockResolvedValue({ animated: true });
 
-    expect(await coverQualitySet('maximum')).toEqual({ quality: 'maximum' });
+    expect(await coverAnimatedSet(true)).toEqual({ animated: true });
   });
 });
 

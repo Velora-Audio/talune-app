@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { calcularColunasDinamicas, calcularInicioMaximo, fatiarJanela, type ItemTrilho } from './GradePaginada.svelte';
+import { render } from 'svelte/server';
+import GradePaginada, {
+  calcularColunasDinamicas,
+  calcularInicioMaximo,
+  fatiarJanela,
+  type ItemTrilho,
+} from './GradePaginada.svelte';
 
 describe('GradePaginada helpers', () => {
   const itensMock: ItemTrilho[] = Array.from({ length: 55 }, (_, i) => ({
@@ -52,5 +58,35 @@ describe('GradePaginada helpers', () => {
       'item-54',
       'item-55',
     ]);
+  });
+
+  it('ver tudo com destino vira link para a página da seção', () => {
+    const body = render(GradePaginada, {
+      props: {
+        titulo: 'Álbuns',
+        itens: itensMock.slice(0, 3),
+        aoAbrirItem: () => {},
+        verTudo: '#/artist/1/albums',
+      },
+    }).body;
+
+    expect(body).toContain('href="#/artist/1/albums"');
+    expect(body).toContain('>Ver todos</a>');
+    expect(body).toContain('aria-label="Ver todos em Álbuns"');
+  });
+
+  it('sem destino, ver todos expande a grade no lugar', () => {
+    const body = render(GradePaginada, {
+      props: {
+        titulo: 'Álbuns',
+        itens: itensMock.slice(0, 8),
+        aoAbrirItem: () => {},
+      },
+    }).body;
+
+    expect(body).toContain('<button');
+    expect(body).toContain('>Ver todos</button>');
+    expect(body).toContain('aria-expanded="false"');
+    expect(body).not.toContain('href="#/artist');
   });
 });

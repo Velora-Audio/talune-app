@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icone from '../Icone.svelte';
+  import SetaNavegacao from '../comum/SetaNavegacao.svelte';
 
   let historico = $state<string[]>([]);
   let indiceAtual = $state(0);
@@ -55,24 +55,8 @@
 </script>
 
 <div class="historico">
-  <button
-    type="button"
-    class="controle"
-    aria-label="Voltar"
-    disabled={!podeVoltar}
-    onclick={voltar}
-  >
-    <Icone nome="voltar" />
-  </button>
-  <button
-    type="button"
-    class="controle"
-    aria-label="Avançar"
-    disabled={!podeAvancar}
-    onclick={avancar}
-  >
-    <Icone nome="avancar" />
-  </button>
+  <SetaNavegacao sentido="voltar" rotulo="Voltar" desabilitado={!podeVoltar} aoClicar={voltar} />
+  <SetaNavegacao sentido="avancar" rotulo="Avançar" desabilitado={!podeAvancar} aoClicar={avancar} />
 </div>
 
 <style>
@@ -80,36 +64,5 @@
     display: block flex;
     align-items: center;
     gap: var(--tl-space-none);
-  }
-
-  .controle {
-    display: inline flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: calc(
-      var(--tl-size-explore-chip) - var(--tl-space-sm) - var(--tl-size-hairline) -
-        var(--tl-size-hairline)
-    );
-    block-size: calc(
-      var(--tl-size-explore-chip) - var(--tl-space-sm) - var(--tl-size-hairline) -
-        var(--tl-size-hairline)
-    );
-    border-radius: var(--tl-radius-pill);
-    color: var(--tl-color-text-secondary);
-    transition:
-      background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
-      color var(--tl-motion-fast) var(--tl-motion-easing-standard);
-
-    &:hover:not(:disabled) {
-      background-color: var(--tl-color-overlay-hover);
-      color: var(--tl-color-text-primary);
-    }
-
-    &:disabled {
-      color: var(--tl-color-disabled-text);
-      opacity: var(--tl-opacity-disabled);
-      cursor: default;
-      pointer-events: none;
-    }
   }
 </style>

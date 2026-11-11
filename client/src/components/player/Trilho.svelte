@@ -10,6 +10,7 @@
     PASSO_TRILHO_TECLA,
     type TeclaTrilho,
   } from '../../lib/tocador/trilho';
+  import { deltaRodaPx, ehGestoVertical } from '../../lib/tocador/roda';
 
   interface Propriedades {
     fracao: number;
@@ -54,9 +55,10 @@
   }: Propriedades = $props();
 
   let arrastando = $state(false);
+  let via: HTMLElement | null = $state(null);
 
   function fracaoDoEvento(evento: PointerEvent, elemento: HTMLElement): number {
-    const caixa = elemento.getBoundingClientRect();
+    const caixa = (via ?? elemento).getBoundingClientRect();
     if (orientacao === 'vertical') return fracaoDeClienteY(caixa.height, evento.clientY - caixa.top);
     return fracaoDeClienteX(caixa.width, evento.clientX - caixa.left);
   }
@@ -144,20 +146,18 @@
   onkeydown={teclar}
   {@attach (elemento) => {
     const roda = (evento: WheelEvent) => {
-      if (desabilitado) return;
+      if (desabilitado || !ehGestoVertical(evento.deltaX, evento.deltaY)) return;
       evento.preventDefault();
+      const delta = deltaRodaPx(evento.deltaY, evento.deltaMode);
       const proxima =
-        aoRoda === undefined
-          ? fracaoPorRoda(fracao, evento.deltaY, passoRoda)
-          : aoRoda(evento.deltaY, fracao);
+        aoRoda === undefined ? fracaoPorRoda(fracao, delta, passoRoda) : aoRoda(delta, fracao);
       propor(proxima);
     };
     elemento.addEventListener('wheel', roda, { passive: false });
     return () => elemento.removeEventListener('wheel', roda);
   }}
 >
-  <span class="via" aria-hidden="true"><span class="preenchimento"></span></span>
-  <span class="polegar" aria-hidden="true"></span>
+  <span class="via" bind:this={via} aria-hidden="true"><span class="preenchimento"></span><span class="polegar" aria-hidden="true"></span></span>
 </div>
 
 <style>
@@ -187,11 +187,11 @@
   }
 
   .via {
+    position: relative;
     inline-size: 100%;
     block-size: var(--tl-space-xs);
     border-radius: var(--tl-radius-pill);
     background: var(--tl-color-surface-overlay);
-    overflow: hidden;
   }
 
   .preenchimento {
@@ -199,7 +199,7 @@
     inline-size: calc(var(--trilho-fracao) * 100%);
     block-size: 100%;
     border-radius: inherit;
-    background: var(--trilho-cor, var(--tl-color-accent));
+    background: var(--trilho-cor, var(--tl-accent-efetivo));
   }
 
   .polegar {
@@ -210,7 +210,7 @@
     block-size: var(--tl-space-md);
     border-radius: var(--tl-radius-pill);
     background: var(--tl-color-text-primary);
-    box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--trilho-cor, var(--tl-color-accent)) 18%, transparent);
+    box-shadow: 0 0 0 var(--tl-space-xs) color-mix(in oklab, var(--trilho-cor, var(--tl-accent-efetivo)) 18%, transparent);
     opacity: 0;
     pointer-events: none;
     transform: translate(-50%, -50%);

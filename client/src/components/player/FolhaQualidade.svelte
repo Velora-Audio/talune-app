@@ -224,8 +224,8 @@
     }
 
     &[aria-checked='true'] {
-      border-color: var(--tl-color-quality-lossless-stroke);
-      background-color: var(--tl-color-accent-tint);
+      border-color: color-mix(in oklab, var(--tl-accent-efetivo) 50%, transparent);
+      background-color: var(--tl-accent-efetivo-tint);
       color: var(--tl-color-text-primary);
     }
 
@@ -242,7 +242,7 @@
   }
 
   .opcao-marca {
-    color: var(--tl-color-accent);
+    color: var(--tl-accent-efetivo);
     opacity: 0;
   }
 

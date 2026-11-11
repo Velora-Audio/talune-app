@@ -1,11 +1,9 @@
-import { coverAnimatedGet, coverAnimatedSet, coverQualityGet, coverQualitySet } from './commands';
+import { coverAnimatedGet, coverAnimatedSet } from './commands';
 import { descreverErroDePreferencia } from './capasAnimadas';
-import type { CoverQualityId } from './types';
 
 const CONSULTA_SEM_MOVIMENTO_REDUZIDO = '(prefers-reduced-motion: no-preference)';
 
 class PreferenciasDeCapa {
-  qualidade = $state<CoverQualityId | null>(null);
   animadas = $state<boolean | null>(null);
   movimentoLivre = $state(false);
   erro = $state<string | null>(null);
@@ -17,10 +15,10 @@ class PreferenciasDeCapa {
   }
 
   async #ler(): Promise<void> {
-    const [qualidade, animadas] = await Promise.allSettled([coverQualityGet(), coverAnimatedGet()]);
-    if (qualidade.status === 'fulfilled') this.qualidade = qualidade.value.quality;
-    if (animadas.status === 'fulfilled') this.animadas = animadas.value.animated;
-    if (qualidade.status === 'rejected' || animadas.status === 'rejected') {
+    try {
+      const salva = await coverAnimatedGet();
+      this.animadas = salva.animated;
+    } catch {
       this.#leitura = null;
     }
   }
@@ -34,18 +32,6 @@ class PreferenciasDeCapa {
     aplicar();
     consulta.addEventListener('change', aplicar);
     return () => consulta.removeEventListener('change', aplicar);
-  }
-
-  async definirQualidade(qualidade: CoverQualityId): Promise<boolean> {
-    this.erro = null;
-    try {
-      const salva = await coverQualitySet(qualidade);
-      this.qualidade = salva.quality;
-      return true;
-    } catch (erro) {
-      this.erro = descreverErroDePreferencia(erro);
-      return false;
-    }
   }
 
   async definirAnimadas(ligada: boolean): Promise<boolean> {

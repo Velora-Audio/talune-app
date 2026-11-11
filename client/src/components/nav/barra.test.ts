@@ -19,26 +19,39 @@ describe('barra de navegação', () => {
     expect(historico).not.toContain('history.forward()');
   });
 
-  it('busca é papel search, com atalho e escopo estático', () => {
+  it('busca é papel search, com atalho e escopo que alterna de verdade', () => {
     const busca = fonte('CampoBusca.svelte');
 
     expect(busca).toContain('role="search"');
     expect(busca).toContain('<kbd');
-    expect(busca).toContain('class="escopo"');
+    expect(busca).toContain('estadoEscopoBusca');
+    expect(busca).toContain('onclick={alternarEscopo}');
+    expect(busca).not.toContain('<span class="escopo">');
     expect(busca).not.toContain('search(');
   });
 
-  it('busca mantém texto local com debounce, Enter imediato e sem reescrever com foco', () => {
+  it('o botão de escopo mostra o rótulo atual e anuncia a troca', () => {
     const busca = fonte('CampoBusca.svelte');
 
-    expect(busca).toContain('criarBuscaAdiada');
-    expect(busca).toContain('busca.agendar(alvo.value)');
-    expect(busca).toContain('busca.aplicarJa(texto)');
+    expect(busca).toContain('type="button"');
+    expect(busca).toContain('aria-label={dicaEscopo}');
+    expect(busca).toContain('rotuloDoEscopo(proximoEscopo(escopoAtual))');
+    expect(busca).toContain('>{rotuloEscopo}</button>');
+  });
+
+  it('busca mantém texto local e só aplica no Enter, sem reescrever com foco', () => {
+    const busca = fonte('CampoBusca.svelte');
+
+    expect(busca).toContain('void push(destinoBusca(texto))');
+    expect(busca).toContain('rascunho = alvo.value');
     expect(busca).toContain('const texto = $derived(focado ? rascunho : termo)');
     expect(busca).toContain('data-focus-key="busca-campo"');
     expect(busca).toContain('if (focado) return;');
     expect(busca).toContain('value={texto}');
     expect(busca).not.toContain('value={termo}');
+    expect(busca).not.toContain('criarBuscaAdiada');
+    expect(busca).not.toContain('busca.agendar');
+    expect(busca).not.toContain('busca.descarregar');
   });
 
   it('conta mostra entrar ou avatar, sem nome inferido', () => {

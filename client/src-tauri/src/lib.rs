@@ -1,3 +1,4 @@
+mod accent;
 mod capas;
 mod commands;
 mod engine;
@@ -91,10 +92,11 @@ fn retangulo_inicial(area: Retangulo, fracao: f64) -> Retangulo {
 const LARGURA_MAXIMA_INICIAL: u32 = 1280;
 const ALTURA_MAXIMA_INICIAL: u32 = 800;
 
-fn retangulo_confortavel(area: Retangulo, fracao: f64) -> Retangulo {
+fn retangulo_confortavel(area: Retangulo, fracao: f64, escala: f64) -> Retangulo {
     let base = retangulo_inicial(area, fracao);
-    let largura = base.largura.min(LARGURA_MAXIMA_INICIAL);
-    let altura = base.altura.min(ALTURA_MAXIMA_INICIAL);
+    let em_pixels = |pontos: u32| (f64::from(pontos) * escala).round() as u32;
+    let largura = base.largura.min(em_pixels(LARGURA_MAXIMA_INICIAL));
+    let altura = base.altura.min(em_pixels(ALTURA_MAXIMA_INICIAL));
     Retangulo {
         x: area.x + ((area.largura - largura) / 2) as i32,
         y: area.y + ((area.altura - altura) / 2) as i32,
@@ -116,6 +118,7 @@ fn aplicar_tamanho_inicial(janela: &WebviewWindow) {
             altura: area.size.height,
         },
         FRACAO_AREA_UTIL,
+        monitor.scale_factor(),
     );
     let _ = janela.set_size(tauri::PhysicalSize::new(alvo.largura, alvo.altura));
     let _ = janela.set_position(tauri::PhysicalPosition::new(alvo.x, alvo.y));
@@ -183,6 +186,18 @@ fn ocultar_janela(janela: &tauri::Window) {
     let _ = janela.hide();
 }
 
+fn publicar_accent(app: &tauri::AppHandle) {
+    let publicado = app.state::<Mutex<accent::AccentPublicado>>();
+    let valor = {
+        let mut estado = publicado.lock().unwrap_or_else(|erro| erro.into_inner());
+        if !estado.atualizar(accent::accent_atual()) {
+            return;
+        }
+        estado.valor()
+    };
+    let _ = app.emit(accent::EVENTO, valor);
+}
+
 fn reexibir_janela(app: &tauri::AppHandle) {
     if let Some(janela) = app.get_webview_window(JANELA_PRINCIPAL) {
         let _ = janela.unminimize();
@@ -224,10 +239,12 @@ pub fn run() {
         )
         .manage(Mutex::new(commands::FakePlayer::default()))
         .manage(Mutex::new(EstadoLink::default()))
+        .manage(Mutex::new(accent::AccentPublicado::default()))
         .manage(commands::MaterialAplicado(Mutex::new(None)));
 
     let builder = builder.setup(|app| {
         let primeira_abertura = sem_estado_salvo(app);
+        publicar_accent(app.handle());
 
         #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
         if let Err(error) = app.deep_link().register_all() {
@@ -270,14 +287,18 @@ pub fn run() {
         #[cfg(target_os = "macos")]
         {
             if !engine::fake_enabled() {
-                if let Err(error) = engine::install_mac_engine() {
-                    eprintln!("talune-client: {}: {}", error.code, error.message);
+                match engine::install_mac_engine() {
+                    Ok(()) => engine::spawn_mac_bridge(app.handle().clone()),
+                    Err(error) => {
+                        eprintln!("talune-client: {}: {}", error.code, error.message)
+                    }
                 }
             }
         }
 
         #[cfg(windows)]
         {
+            engine::assign_windows_job();
             if !engine::fake_enabled() {
                 engine::ensure_event_loop(app.handle().clone());
             }
@@ -287,6 +308,12 @@ pub fn run() {
     });
 
     let builder = builder.on_window_event(|janela, evento| {
+        if let tauri::WindowEvent::Focused(true) = evento {
+            if janela.label() == JANELA_PRINCIPAL {
+                publicar_accent(janela.app_handle());
+            }
+        }
+
         #[cfg(target_os = "macos")]
         if let tauri::WindowEvent::CloseRequested { api, .. } = evento {
             if janela.label() == JANELA_PRINCIPAL {
@@ -302,6 +329,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             commands::client_info,
+            commands::accent_sistema,
             commands::auth_status,
             commands::auth_login,
             commands::auth_complete,
@@ -311,7 +339,15 @@ pub fn run() {
             commands::auth_logout,
             commands::catalog_search,
             commands::catalog_home,
-            commands::library_list,
+            commands::catalog_explore,
+            commands::library_query,
+            commands::library_history,
+            commands::library_recent_albums,
+            commands::library_recents,
+            commands::library_stats,
+            commands::library_sync,
+            commands::library_save,
+            commands::library_remove,
             commands::queue_status,
             commands::queue_play,
             commands::queue_play_list,
@@ -336,8 +372,9 @@ pub fn run() {
             commands::catalog_album,
             commands::catalog_artist,
             commands::catalog_playlist,
-            commands::cover_quality_get,
-            commands::cover_quality_set,
+            commands::catalog_more,
+            commands::collection_mixes,
+            commands::collection_feed,
             commands::cover_animated_get,
             commands::cover_animated_set,
             commands::trace_ui
@@ -367,7 +404,9 @@ pub fn run() {
 mod tests {
     use std::collections::BTreeSet;
 
-    use crate::{major_da_versao, retangulo_inicial, EstadoLink, Retangulo, COMMANDS};
+    use crate::{
+        major_da_versao, retangulo_confortavel, retangulo_inicial, EstadoLink, Retangulo, COMMANDS,
+    };
 
     const CAPABILITY: &str = include_str!("../capabilities/main.json");
     const WINDOW_CAPABILITY: &str = include_str!("../capabilities/window.json");
@@ -454,6 +493,54 @@ mod tests {
 
         assert_eq!(alvo.x, -1920 + 144);
         assert_eq!(alvo.largura, 1632);
+    }
+
+    #[test]
+    fn comfortable_window_caps_at_1280_by_800_points_on_a_1x_monitor() {
+        let alvo = retangulo_confortavel(
+            Retangulo {
+                x: 0,
+                y: 0,
+                largura: 2560,
+                altura: 1440,
+            },
+            0.85,
+            1.0,
+        );
+
+        assert_eq!(
+            alvo,
+            Retangulo {
+                x: 640,
+                y: 320,
+                largura: 1280,
+                altura: 800,
+            }
+        );
+    }
+
+    #[test]
+    fn comfortable_window_caps_in_points_not_pixels_on_a_retina_monitor() {
+        let alvo = retangulo_confortavel(
+            Retangulo {
+                x: 0,
+                y: 50,
+                largura: 2880,
+                altura: 1770,
+            },
+            0.85,
+            2.0,
+        );
+
+        assert_eq!(
+            alvo,
+            Retangulo {
+                x: 216,
+                y: 182,
+                largura: 2448,
+                altura: 1505,
+            }
+        );
     }
 
     #[test]

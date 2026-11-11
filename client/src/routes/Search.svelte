@@ -1,64 +1,89 @@
 <script module lang="ts">
   import { catalogSearch } from '../lib/ipc/commands';
-  import type { CatalogResults } from '../lib/ipc/types';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import type { CatalogResults, SearchScope } from '../lib/ipc/types';
+  import {
+    ESCOPOS_BUSCA,
+    estadoEscopoBusca,
+    rotuloDoEscopo,
+    type OpcaoEscopoBusca,
+  } from '../lib/busca/escopoBusca.svelte';
+
+  export { ESCOPOS_BUSCA, estadoEscopoBusca, rotuloDoEscopo };
+  export type { OpcaoEscopoBusca };
 
   export type FiltroBusca = 'tudo' | 'artists' | 'albums' | 'playlists' | 'tracks';
 
   export interface OpcaoFiltroBusca {
     id: FiltroBusca;
     rotulo: string;
+    vazio: string;
   }
 
   export const FILTROS_BUSCA: readonly OpcaoFiltroBusca[] = [
-    { id: 'tudo', rotulo: 'Tudo' },
-    { id: 'artists', rotulo: 'Artistas' },
-    { id: 'albums', rotulo: 'Álbuns' },
-    { id: 'playlists', rotulo: 'Playlists' },
-    { id: 'tracks', rotulo: 'Faixas' },
+    { id: 'tudo', rotulo: 'Tudo', vazio: 'Nenhum resultado encontrado' },
+    { id: 'artists', rotulo: 'Artistas', vazio: 'Nenhum artista encontrado' },
+    { id: 'albums', rotulo: 'Álbuns', vazio: 'Nenhum álbum encontrado' },
+    { id: 'playlists', rotulo: 'Playlists', vazio: 'Nenhuma playlist encontrada' },
+    { id: 'tracks', rotulo: 'Faixas', vazio: 'Nenhuma faixa encontrada' },
   ];
 
   export interface EstadoBusca {
     carregando: boolean;
     erro: string | null;
+    offline: boolean;
     resultados: CatalogResults | null;
   }
 
-  export const estadoBusca = $state<EstadoBusca>({ carregando: false, erro: null, resultados: null });
-  export const estadoFiltroBusca = $state({ atual: 'tudo' as FiltroBusca });
-
+  export const estadoBusca = $state<EstadoBusca>({
+    carregando: false,
+    erro: null,
+    offline: false,
+    resultados: null,
+  });
   let pedidoAtual = 0;
 
-  export function tiposDoFiltro(filtro: FiltroBusca): string[] | undefined {
-    if (filtro === 'artists') return ['artist'];
-    if (filtro === 'albums') return ['album'];
-    if (filtro === 'playlists') return ['playlist'];
-    if (filtro === 'tracks') return ['track'];
-    return undefined;
+  export function filtroDoTipo(valor: string | null): FiltroBusca {
+    return FILTROS_BUSCA.find((opcao) => opcao.id === valor)?.id ?? 'tudo';
+  }
+
+  export function opcaoDoFiltro(filtro: FiltroBusca): OpcaoFiltroBusca {
+    return (
+      FILTROS_BUSCA.find((opcao) => opcao.id === filtro) ?? {
+        id: 'tudo',
+        rotulo: 'Tudo',
+        vazio: 'Nenhum resultado encontrado',
+      }
+    );
+  }
+
+  export function urlDaBusca(termo: string, filtro: FiltroBusca): string {
+    const limpo = termo.trim();
+    const parametros = new URLSearchParams();
+    if (limpo !== '') parametros.set('q', limpo);
+    if (filtro !== 'tudo') parametros.set('tipo', filtro);
+    const consulta = parametros.toString();
+    return consulta === '' ? '/search' : `/search?${consulta}`;
   }
 
   export function descreverErroBusca(erro: unknown): string {
-    if (typeof erro === 'object' && erro !== null) {
-      const mensagem = (erro as { message?: unknown }).message;
-      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
-        return mensagem;
-      }
-    }
-    return 'O catálogo não respondeu à busca.';
+    return mensagemDoErro(erro, 'O catálogo não respondeu à busca.');
   }
 
-  export async function buscarCatalogo(termo: string, filtro: FiltroBusca): Promise<void> {
+  export async function buscarCatalogo(termo: string, escopo: SearchScope): Promise<void> {
     const pedido = ++pedidoAtual;
     if (termo.trim() === '') {
       estadoBusca.carregando = false;
       estadoBusca.erro = null;
+      estadoBusca.offline = false;
       estadoBusca.resultados = null;
       return;
     }
     estadoBusca.carregando = true;
     estadoBusca.erro = null;
+    estadoBusca.offline = false;
     try {
-      const tiposFiltro = tiposDoFiltro(filtro);
-      const resultados = await catalogSearch(termo, tiposFiltro);
+      const resultados = await catalogSearch(termo, escopo);
       if (pedido !== pedidoAtual) return;
       estadoBusca.resultados = resultados;
       estadoBusca.carregando = false;
@@ -66,13 +91,14 @@
       if (pedido !== pedidoAtual) return;
       estadoBusca.resultados = null;
       estadoBusca.erro = descreverErroBusca(erro);
+      estadoBusca.offline = engineIndisponivel(erro, estadoBusca.erro);
       estadoBusca.carregando = false;
     }
   }
 </script>
 
 <script lang="ts">
-  import { router } from 'svelte-spa-router';
+  import { push, router } from 'svelte-spa-router';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import GradePaginada, {
     destinoFaixaNoAlbum,
@@ -80,8 +106,11 @@
   } from '../components/comum/GradePaginada.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import Filtros from '../components/comum/Filtros.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
+  import { origemDaBusca, origemDaColecao } from '../lib/tocador/origem';
   import type { CatalogDetailItem } from '../lib/ipc/types';
 
   const tocador = getTocador();
@@ -89,14 +118,29 @@
   let selecionada: string | null = $state(null);
 
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
-  const filtro = $derived(estadoFiltroBusca.atual);
+  const filtro = $derived(filtroDoTipo(new URLSearchParams(router.querystring ?? '').get('tipo')));
+  const escopo = $derived(estadoEscopoBusca.atual);
+  const naBiblioteca = $derived(escopo === 'library');
   const resultados = $derived(estadoBusca.resultados);
   const imagens = $derived(resultados?.images ?? null);
   const artists = $derived(resultados?.artists ?? []);
   const albums = $derived(resultados?.albums ?? []);
   const playlists = $derived(resultados?.playlists ?? []);
   const tracks = $derived(resultados?.tracks ?? []);
-  const erroTexto = $derived(estadoBusca.erro ?? '');
+  const conviteTitulo = $derived(naBiblioteca ? 'Busque na sua biblioteca' : 'Busque no catálogo');
+  const conviteCorpo = $derived(
+    naBiblioteca
+      ? 'Digite o nome de um artista, álbum, playlist ou faixa que esteja na sua biblioteca.'
+      : 'Digite o nome de um artista, álbum, playlist ou faixa no campo de busca.',
+  );
+  const erroTitulo = $derived(
+    naBiblioteca ? 'Não foi possível buscar na sua biblioteca' : 'Não foi possível buscar',
+  );
+  const vazioCorpo = $derived(
+    naBiblioteca
+      ? `Nada na sua biblioteca para “${termo.trim()}”.`
+      : `Nada encontrado para “${termo.trim()}”.`,
+  );
 
   const mostrarArtistas = $derived(filtro === 'tudo' || filtro === 'artists');
   const mostrarAlbuns = $derived(filtro === 'tudo' || filtro === 'albums');
@@ -107,16 +151,66 @@
     artists.length > 0 || albums.length > 0 || playlists.length > 0 || tracks.length > 0,
   );
 
+  const contagens = $derived<Record<FiltroBusca, number>>({
+    tudo: artists.length + albums.length + playlists.length + tracks.length,
+    artists: artists.length,
+    albums: albums.length,
+    playlists: playlists.length,
+    tracks: tracks.length,
+  });
+
+  const opcaoFiltro = $derived(opcaoDoFiltro(filtro));
+
+  const categoriaVazia = $derived(filtro !== 'tudo' && contagens[filtro] === 0);
+
+  const categoriaVaziaCorpo = $derived(
+    `Nada encontrado para “${termo.trim()}” em ${opcaoFiltro.rotulo.toLowerCase()}.`,
+  );
+
   const chips = $derived(
     FILTROS_BUSCA.map((opcao) => ({
       id: opcao.id,
       rotulo: opcao.rotulo,
       ativo: opcao.id === filtro,
+      contagem: contagens[opcao.id],
     })),
   );
 
   function trocarFiltro(id: string): void {
-    estadoFiltroBusca.atual = id as FiltroBusca;
+    const escolhido = filtroDoTipo(id);
+    if (escolhido === filtro) return;
+    void push(urlDaBusca(termo, escolhido));
+  }
+
+  function trocarEscopo(id: string): void {
+    const escolhido: SearchScope = id === 'library' ? 'library' : 'catalog';
+    if (escolhido === estadoEscopoBusca.atual) return;
+    estadoEscopoBusca.atual = escolhido;
+  }
+
+  function navegarEscopos(evento: KeyboardEvent): void {
+    const teclas = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!teclas.includes(evento.key)) return;
+    const alvo = evento.target;
+    if (!(alvo instanceof HTMLElement) || alvo.getAttribute('role') !== 'radio') return;
+    const grupo = evento.currentTarget;
+    if (!(grupo instanceof HTMLElement)) return;
+    const opcoes = [...grupo.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const atual = opcoes.indexOf(alvo);
+    if (atual === -1 || opcoes.length === 0) return;
+    evento.preventDefault();
+    const avancar = evento.key === 'ArrowRight' || evento.key === 'ArrowDown';
+    const indice =
+      evento.key === 'Home'
+        ? 0
+        : evento.key === 'End'
+          ? opcoes.length - 1
+          : (atual + (avancar ? 1 : -1) + opcoes.length) % opcoes.length;
+    const opcao = ESCOPOS_BUSCA[indice];
+    const proxima = opcoes[indice];
+    if (!opcao || !proxima) return;
+    trocarEscopo(opcao.id);
+    proxima.focus();
   }
 
   function itensDe(itens: CatalogDetailItem[]): ItemTrilho[] {
@@ -143,6 +237,10 @@
 
   async function tocarItem(item: ItemTrilho): Promise<void> {
     try {
+      if (item.tipo === 'track') {
+        await tocador.tocarLista([item.id], 0, origemDaBusca());
+        return;
+      }
       const pagina =
         item.tipo === 'artist'
           ? await catalogArtist(item.id)
@@ -154,7 +252,8 @@
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
+      const origem = origemDaColecao(item.tipo, item.id, item.titulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
@@ -170,107 +269,132 @@
     await tocador.tocarLista(
       tracks.map((t) => t.trackId),
       indice,
+      origemDaBusca(),
     );
   }
 
   $effect(() => {
     const atual = termo;
-    const atualFiltro = filtro;
+    const atualEscopo = escopo;
     if (atual.trim() === '') {
       estadoBusca.carregando = false;
       estadoBusca.erro = null;
       estadoBusca.resultados = null;
       return;
     }
-    void buscarCatalogo(atual, atualFiltro);
+    void buscarCatalogo(atual, atualEscopo);
   });
 </script>
 
 <section class="rota" aria-labelledby="search-title">
-  <header class="cabecalho">
-    <h1 id="search-title" data-focus-key="route-search" tabindex="-1">Busca</h1>
-    {#if termo.trim() !== ''}
-      <p class="chamada">Resultados para “{termo.trim()}”</p>
-    {/if}
-  </header>
+  <h1 id="search-title" class="tl-visualmente-oculto" data-focus-key="route-search" tabindex="-1">Busca</h1>
 
-  <Filtros filtros={chips} aoAlternar={trocarFiltro} />
+  <div class="controles">
+    <div
+      class="escopos"
+      role="radiogroup"
+      aria-label="Escopo da busca"
+      tabindex="-1"
+      onkeydown={navegarEscopos}
+    >
+      {#each ESCOPOS_BUSCA as opcao (opcao.id)}
+        <button
+          class="escopo"
+          type="button"
+          role="radio"
+          aria-checked={opcao.id === escopo}
+          tabindex={opcao.id === escopo ? 0 : -1}
+          onclick={() => trocarEscopo(opcao.id)}
+        >{opcao.rotulo}</button>
+      {/each}
+    </div>
 
-  {#if termo.trim() === ''}
-    <Vazio
-      titulo="Busque no catálogo"
-      corpo="Digite o nome de um artista, álbum, playlist ou faixa no campo de busca."
+    <Filtros
+      filtros={chips}
+      aoAlternar={trocarFiltro}
+      idPrefixo="busca-aba"
+      painelId="busca-painel"
     />
-  {:else if estadoBusca.carregando && !temResultados}
-    <p class="carregando" role="status">Buscando por “{termo.trim()}”…</p>
-  {:else if estadoBusca.erro}
-    <div role="alert">
-      <Vazio
-        tom="erro"
-        titulo="Não foi possível buscar"
-        corpo={erroTexto}
-        acaoRotulo="Tentar de novo"
-        aoAcao={() => void buscarCatalogo(termo, filtro)}
+  </div>
+
+  <div
+    id="busca-painel"
+    class="painel"
+    role="tabpanel"
+    aria-labelledby={`busca-aba-${filtro}`}
+  >
+    {#if termo.trim() === ''}
+      <Vazio titulo={conviteTitulo} corpo={conviteCorpo} />
+    {:else if estadoBusca.carregando && !temResultados}
+      <Esqueleto variante="lista" rotulo={`Buscando por “${termo.trim()}”…`} quantidade={6} />
+    {:else if estadoBusca.erro}
+      <Falha
+        mensagem={estadoBusca.erro}
+        offline={estadoBusca.offline}
+        titulo={erroTitulo}
+        aoTentarDeNovo={() => void buscarCatalogo(termo, escopo)}
       />
-    </div>
-  {:else if !temResultados}
-    <Vazio titulo="Nenhum resultado encontrado" corpo={`Nada encontrado para "${termo.trim()}".`} />
-  {:else}
-    <div class="secoes">
-      {#if mostrarArtistas && artists.length > 0}
-        <GradePaginada
-          titulo="Artistas"
-          itens={itensDe(artists)}
-          images={imagens}
-          aoAbrirItem={abrirItem}
-          aoTocarItem={(item) => void tocarItem(item)}
-        />
-      {/if}
+    {:else if !temResultados}
+      <Vazio titulo="Nenhum resultado encontrado" corpo={vazioCorpo} />
+    {:else if categoriaVazia}
+      <Vazio titulo={opcaoFiltro.vazio} corpo={categoriaVaziaCorpo} />
+    {:else}
+      <div class="secoes">
+        {#if mostrarArtistas && artists.length > 0}
+          <GradePaginada
+            titulo="Artistas"
+            itens={itensDe(artists)}
+            images={imagens}
+            aoAbrirItem={abrirItem}
+            aoTocarItem={(item) => void tocarItem(item)}
+          />
+        {/if}
 
-      {#if mostrarAlbuns && albums.length > 0}
-        <GradePaginada
-          titulo="Álbuns"
-          itens={itensDe(albums)}
-          images={imagens}
-          aoAbrirItem={abrirItem}
-          aoTocarItem={(item) => void tocarItem(item)}
-        />
-      {/if}
+        {#if mostrarAlbuns && albums.length > 0}
+          <GradePaginada
+            titulo="Álbuns"
+            itens={itensDe(albums)}
+            images={imagens}
+            aoAbrirItem={abrirItem}
+            aoTocarItem={(item) => void tocarItem(item)}
+          />
+        {/if}
 
-      {#if mostrarPlaylists && playlists.length > 0}
-        <GradePaginada
-          titulo="Playlists"
-          itens={itensDe(playlists)}
-          images={imagens}
-          aoAbrirItem={abrirItem}
-          aoTocarItem={(item) => void tocarItem(item)}
-        />
-      {/if}
+        {#if mostrarPlaylists && playlists.length > 0}
+          <GradePaginada
+            titulo="Playlists"
+            itens={itensDe(playlists)}
+            images={imagens}
+            aoAbrirItem={abrirItem}
+            aoTocarItem={(item) => void tocarItem(item)}
+          />
+        {/if}
 
-      {#if mostrarFaixas && tracks.length > 0}
-        <section class="secao-faixas" aria-label="Faixas">
-          <h2 class="subtitulo-secao">Faixas</h2>
-          <div class="lista-faixas">
-            {#each tracks as faixa, indice (faixa.trackId)}
-              <LinhaFaixa
-                id={faixa.trackId}
-                titulo={faixa.title}
-                artista={faixa.artistName}
-                imagemId={faixa.imageId}
-                images={imagens}
-                duracaoMs={faixa.durationMs}
-                explicito={faixa.explicit}
-                tocando={tocador.faixaId === faixa.trackId && tocador.tocando}
-                selecionada={selecionada === faixa.trackId}
-                aoSelecionar={(id) => (selecionada = id)}
-                aoTocar={() => void tocarFaixaBusca(indice)}
-              />
-            {/each}
-          </div>
-        </section>
-      {/if}
-    </div>
-  {/if}
+        {#if mostrarFaixas && tracks.length > 0}
+          <section class="secao-faixas" aria-label="Faixas">
+            <h2 class="subtitulo-secao">Faixas</h2>
+            <div class="lista-faixas">
+              {#each tracks as faixa, indice (faixa.trackId)}
+                <LinhaFaixa
+                  id={faixa.trackId}
+                  titulo={faixa.title}
+                  artista={faixa.artistName}
+                  imagemId={faixa.imageId}
+                  images={imagens}
+                  duracaoMs={faixa.durationMs}
+                  explicito={faixa.explicit}
+                  tocando={tocador.faixaId === faixa.trackId && tocador.tocando}
+                  selecionada={selecionada === faixa.trackId}
+                  aoSelecionar={(id) => (selecionada = id)}
+                  aoTocar={() => void tocarFaixaBusca(indice)}
+                />
+              {/each}
+            </div>
+          </section>
+        {/if}
+      </div>
+    {/if}
+  </div>
 </section>
 
 <style>
@@ -282,18 +406,60 @@
     margin-inline: auto;
   }
 
-  .cabecalho {
-    display: block grid;
+  .controles {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--tl-space-sm);
     min-inline-size: 0;
   }
 
-  .chamada {
-    max-inline-size: 60ch;
+  .escopos {
+    display: inline flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+    padding: var(--tl-space-xxs);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-pill);
+    min-inline-size: 0;
+  }
+
+  .escopo {
+    display: inline flex;
+    align-items: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-pill);
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
+    font-weight: var(--tl-type-weight-medium);
+    white-space: nowrap;
+
+    &:hover {
+      background: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+
+    &[aria-checked='true'] {
+      background: var(--tl-color-accent-tint);
+      color: var(--tl-color-accent);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .escopo {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
+  .painel {
+    display: block grid;
+    min-inline-size: 0;
   }
 
   .secoes {
@@ -319,12 +485,5 @@
     display: block grid;
     gap: var(--tl-space-xxs);
     min-inline-size: 0;
-  }
-
-  .carregando {
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
   }
 </style>

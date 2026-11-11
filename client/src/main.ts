@@ -2,6 +2,8 @@ import './styles/index.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { traceUi } from './lib/ipc/commands';
+import { ligarAccentSistema } from './lib/ipc/accent';
+import { ativarModoNavegador } from './lib/ipc/navegador/ativar';
 import { instalarRastro } from './lib/ipc/rastro';
 import { plataforma } from './lib/janela/plataforma.svelte';
 
@@ -11,7 +13,12 @@ if (!target) {
   throw new Error('missing #app mount point');
 }
 
-export default plataforma.carregar().then(() => {
+async function iniciar(elemento: HTMLElement) {
+  await ativarModoNavegador();
+  await plataforma.carregar();
+  await ligarAccentSistema(document.documentElement.style);
   if (plataforma.rastro) instalarRastro(window, traceUi);
-  return mount(App, { target });
-});
+  return mount(App, { target: elemento });
+}
+
+export default iniciar(target);

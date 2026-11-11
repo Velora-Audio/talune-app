@@ -62,6 +62,12 @@ vitest: Tocador.test.ts, maquinaSeek/Volume, modoTocador, boundary.test.ts varre
 - Gate verde check/test/build+lint:css + fmt/clippy/test.
 - project-map.json so se mudar dono; CHANGELOG+status se mudar comportamento.
 
+## Volume durante o gesto (referência tidalfast, só comportamento)
+
+Referência lida em `labs/refs/CIoudGuy__tidalfast` (somente leitura, sem cópia): o `vertical_slider` de `player_utility.rs` emite `SliderEvent::Dragging(v)` a cada frame com o ponteiro pressionado (antes mesmo do limiar de arrasto) e `SliderEvent::Committed(v)` no soltar, no clique, na roda e no teclado; `player_bar.rs` responde com `PreviewVolume` durante (aplica barato e contínuo no alvo local, sem persistir; alvo remoto só no soltar) e `SetVolume` no commit (com persistência).
+
+O Talune traz o mesmo desenho com os meios daqui: o `Trilho` emite `aoArrastar` a cada `pointermove` (e ao pressionar) e `aoSoltar` no soltar; o `Volume` liga os dois em `definirVolume`/`confirmarVolume` no `Tocador`. `definirVolume` atualiza o visual na hora e envia `player_volume` → `volume.set` com coalescência de 75 ms (`INTERVALO_ENVIO_VOLUME_MS`: o primeiro movimento envia na hora, o resto guarda o último e descarrega na janela); `confirmarVolume` descarrega o pendente no soltar sem esperar a janela. O throttle existe porque cada envio é um invoke Tauri com round-trip de status (a referência usa canal in-process, por isso não precisa dele); 75 ms limita a ~13 envios/s sem atraso perceptível. Não há distinção por alvo como na referência porque não há alvo remoto: volume travado desabilita o controle em vez de adiar. Teclado, roda, `aria` do slider e `prefers-reduced-motion` (só o polegar anima) seguem inalterados.
+
 ## Open Questions
 
 1. QueueStatus achatado ou estendido com title/artist/album/imageId v1.13 nesta fatia?

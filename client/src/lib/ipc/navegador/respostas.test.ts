@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import { itemDoUltimoOuvido } from '../recentes';
+import type {
+  CatalogDetailPage,
+  CatalogHomePage,
+  CollectionFeedPage,
+  LibraryHistoryPage,
+  LibraryPage,
+  LibraryRecentAlbumsPage,
+  LibraryRecentDay,
+  QueueStatus,
+  QueueView,
+  TrackRef,
+} from '../types';
+import { responderComando } from './respostas';
+
+function capturar(acao: () => unknown): unknown {
+  try {
+    acao();
+  } catch (erro) {
+    return erro;
+  }
+  return null;
+}
+
+describe('respostas simuladas do modo navegador', () => {
+  it('recusa comando desconhecido no formato do shell', () => {
+    const erro = capturar(() => responderComando('comando_inexistente'));
+
+    expect(erro).toMatchObject({
+      code: 'comando_desconhecido',
+      retryable: false,
+    });
+    expect(typeof (erro as { message?: unknown }).message).toBe('string');
+  });
+
+  it('devolve dias de recentes no formato de LibraryRecentDay', () => {
+    const dias = responderComando('library_recents', {
+      dayLimit: 1,
+      entryLimit: 10,
+    }) as LibraryRecentDay[];
+
+    expect(dias.length).toBeGreaterThan(0);
+
+    for (const dia of dias) {
+      expect(dia.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(dia.entries.length).toBeGreaterThan(0);
+
+      for (const entrada of dia.entries) {
+        expect(typeof entrada.kind).toBe('string');
+        expect(typeof entrada.title).toBe('string');
+        expect(typeof entrada.playCount).toBe('number');
+        expect(typeof entrada.lastPlayedAt).toBe('number');
+      }
+    }
+
+    expect(itemDoUltimoOuvido(dias)).not.toBeNull();
+  });
+
+  it('devolve histórico por execução, mais novo primeiro e com cursor opaco', () => {
+    const pagina = responderComando('library_history', { limit: 1 }) as LibraryHistoryPage;
+
+    expect(pagina.items).toHaveLength(1);
+    expect(pagina.items[0]?.playId).not.toBe(pagina.items[0]?.trackId);
+    expect(pagina.nextCursor).toBe('navegador:1');
+
+    const anterior = responderComando('library_history', {
+      limit: 1,
+      cursor: pagina.nextCursor,
+    }) as LibraryHistoryPage;
+    expect(anterior.items[0]?.playId).toBeLessThan(pagina.items[0]?.playId ?? 0);
+  });
+
+  it('devolve um álbum salvo e um álbum só com duas faixas curtidas', () => {
+    const pagina = responderComando('library_recent_albums', {
+      limit: 50,
+      offset: 0,
+    }) as LibraryRecentAlbumsPage;
+
+    expect(pagina.items).toHaveLength(2);
+    expect(pagina.items[0]?.albumSaved).toBe(false);
+    expect(pagina.items[0]?.tracks).toHaveLength(2);
+    expect(pagina.items[0]?.tracks?.every((faixa) => faixa.type === 'track')).toBe(true);
+    expect(pagina.items[1]?.albumSaved).toBe(true);
+    expect(pagina.items[1]?.tracks).toBeUndefined();
+    expect(pagina.total).toBe(2);
+  });
+
+  it('devolve página de catalog_home que a Home consome', () => {
+    const pagina = responderComando('catalog_home', {
+      feed: 'for_you',
+      limit: 20,
+    }) as CatalogHomePage;
+
+    expect(pagina.audience).toBe('user');
+    expect(pagina.images?.sizes.length).toBeGreaterThan(0);
+    expect(pagina.sections.length).toBeGreaterThan(0);
+
+    const titulos = pagina.sections.map((secao) => secao.title);
+    expect(titulos).toContain('Álbuns em destaque');
+
+    const itens = pagina.sections.flatMap((secao) => secao.items);
+    expect(itens.length).toBeGreaterThan(0);
+
+    for (const item of itens) {
+      expect(['artist', 'album', 'playlist', 'track']).toContain(item.type);
+      expect(item.id.length).toBeGreaterThan(0);
+      expect(item.title.length).toBeGreaterThan(0);
+    }
+
+    const album = pagina.sections
+      .flatMap((secao) => secao.items)
+      .find((item) => item.type === 'album');
+    expect(album?.artistId).toBeTruthy();
+  });
+
+  it('devolve página de catalog_explore com novidades, principais e vídeos', () => {
+    const pagina = responderComando('catalog_explore', {
+      limit: 20,
+      country: 'BR',
+      locale: 'pt-BR',
+    }) as CatalogHomePage;
+
+    expect(pagina.sections.map((secao) => secao.kind)).toEqual([
+      'new_releases',
+      'top_hits',
+      'videos',
+    ]);
+    expect(pagina.images?.sizes.length).toBeGreaterThan(0);
+
+    const video = pagina.sections
+      .find((secao) => secao.kind === 'videos')
+      ?.items.find((item) => item.type === 'video');
+
+    expect(video?.imageId).toBeNull();
+    expect(video?.subtitle).toBeTruthy();
+  });
+
+  it('pagina a biblioteca com itens completos', () => {
+    const pagina = responderComando('library_query', {
+      kind: 'albums',
+      limit: 1,
+      offset: 1,
+      sort: 'added',
+    }) as LibraryPage;
+
+    expect(pagina.total).toBeGreaterThan(1);
+    expect(pagina.items).toHaveLength(1);
+
+    const [item] = pagina.items;
+    expect(item?.type).toBe('album');
+    expect(item?.id.length).toBeGreaterThan(0);
+    expect(item?.title.length).toBeGreaterThan(0);
+  });
+
+  it('devolve estado de fila plausível', () => {
+    const status = responderComando('queue_status') as QueueStatus;
+
+    expect(status.trackId.length).toBeGreaterThan(0);
+    expect(status.durationMs).toBeGreaterThan(0);
+    expect(typeof status.isPlaying).toBe('boolean');
+
+    const faixa = responderComando('queue_track', { trackId: status.trackId }) as TrackRef;
+    expect(faixa.trackId).toBe(status.trackId);
+    expect(faixa.images?.sizes.length).toBeGreaterThan(0);
+  });
+
+  it('queue_set devolve a ordem pedida e só reinicia quando a faixa atual muda', () => {
+    const original = responderComando('queue_get') as QueueView;
+    const [a, b, c, d, e] = original.trackIds;
+    const ordem = [a, b, d, c, e] as string[];
+    responderComando('queue_play_list', { trackIds: original.trackIds, index: 1, source: null });
+    responderComando('player_seek', { seconds: 42 });
+
+    const mantida = responderComando('queue_set', {
+      trackIds: ordem,
+      index: 1,
+      source: null,
+    }) as QueueStatus;
+    const vista = responderComando('queue_get') as QueueView;
+
+    expect(vista.trackIds).toEqual(ordem);
+    expect(vista.index).toBe(1);
+    expect(mantida.trackId).toBe(b);
+    expect(mantida.positionMs).toBe(42_000);
+
+    const trocada = responderComando('queue_set', {
+      trackIds: ordem,
+      index: 2,
+      source: null,
+    }) as QueueStatus;
+
+    expect(trocada.trackId).toBe(d);
+    expect(trocada.positionMs).toBe(0);
+
+    responderComando('queue_set', {
+      trackIds: original.trackIds,
+      index: original.index,
+      source: null,
+    });
+    responderComando('queue_pause');
+  });
+
+  it('devolve mixes no formato do contrato com paginacao por cursor', () => {
+    const primeira = responderComando('collection_mixes', { limit: 20 }) as CatalogDetailPage;
+
+    expect(primeira.sections).toHaveLength(1);
+    expect(primeira.sections[0]?.kind).toBe('mix_list');
+    expect(primeira.sections[0]?.items[0]?.type).toBe('playlist');
+    expect(primeira.sections[0]?.items[0]?.imageId).toMatch(/^t:[0-9a-f]{32}$/);
+    expect(primeira.sections[0]?.nextCursor).toBe('cur-mixes-2');
+
+    const segunda = responderComando('collection_mixes', {
+      cursor: primeira.sections[0]?.nextCursor,
+    }) as CatalogDetailPage;
+
+    expect(segunda.sections[0]?.items[0]?.id).not.toBe(
+      primeira.sections[0]?.items[0]?.id,
+    );
+    expect(segunda.sections[0]?.nextCursor).toBeNull();
+  });
+
+  it('devolve feed no formato do contrato com selo de nao visto', () => {
+    const feed = responderComando('collection_feed', { limit: 50 }) as CollectionFeedPage;
+
+    expect(feed.entries.length).toBeGreaterThan(0);
+    expect(feed.entries[0]?.occurredAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(feed.entries.some((entrada) => !entrada.seen)).toBe(true);
+    expect(feed.unseenTotal).toBe(feed.entries.filter((entrada) => !entrada.seen).length);
+    expect(feed.entries[0]?.item.type).toBe('album');
+  });
+
+  it('queue_play_list reinicia a faixa mesmo quando o índice é o mesmo', () => {
+    const original = responderComando('queue_get') as QueueView;
+    responderComando('queue_play_list', { trackIds: original.trackIds, index: 1, source: null });
+    responderComando('player_seek', { seconds: 30 });
+
+    const status = responderComando('queue_play_list', {
+      trackIds: original.trackIds,
+      index: 1,
+      source: null,
+    }) as QueueStatus;
+
+    expect(status.positionMs).toBe(0);
+
+    responderComando('queue_set', {
+      trackIds: original.trackIds,
+      index: original.index,
+      source: null,
+    });
+    responderComando('queue_pause');
+  });
+});

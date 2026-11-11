@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import type { PlaybackQuality } from '../../lib/ipc/types';
+  import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import { efeitos } from '../../lib/janela/efeitos.svelte';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
   import { tierConhecido } from '../../lib/tocador/qualidades';
   import BotaoIcone from './BotaoIcone.svelte';
+  import BotaoSalvarFaixa from './BotaoSalvarFaixa.svelte';
   import Controles from './Controles.svelte';
   import { estadoCaixa } from './estadoCaixa';
   import FaixaAtual from './FaixaAtual.svelte';
@@ -52,14 +54,7 @@
   <div class="zona">
     <FaixaAtual trackId={tocador.faixaId} foto={tocador.foto} origem={tocador.origem} />
     <div class="acoes-faixa">
-      <BotaoIcone
-        rotulo="Favoritar"
-        nome="favorito"
-        foco="tocador-favorito"
-        desabilitado
-        motivo="Favoritar chega com o contrato novo"
-        aoAcionar={() => {}}
-      />
+      <BotaoSalvarFaixa />
       <BotaoIcone
         rotulo="Mais ações"
         nome="reticencias"
@@ -109,9 +104,8 @@
       rotulo="Fila"
       nome="fila"
       foco="tocador-fila"
-      desabilitado
-      motivo="Painel de fila entra com o mock de fila"
-      aoAcionar={() => {}}
+      pressionado={filaPainel.aberta}
+      aoAcionar={() => filaPainel.alternar()}
     />
     <BotaoIcone
       rotulo="Dispositivo"
@@ -129,6 +123,7 @@
       mudo={tocador.mudo}
       erro={tocador.erroVolume}
       aoDefinir={(nivel) => void tocador.definirVolume(nivel)}
+      aoSoltar={() => tocador.confirmarVolume()}
       aoAlternarMudo={() => void tocador.alternarMudo()}
     />
     <div class="ancora-qualidade">
@@ -173,18 +168,12 @@
     margin-inline-start: var(--tl-space-sm);
   }
 
-  @container tocador (inline-size < 56rem) { /* token-pendente: limiar de container do selo de qualidade */
-    .ancora-qualidade {
-      display: none;
-    }
-  }
-
   .tocador[data-tier='lossy'] {
     --trilho-cor: var(--tl-color-quality-low);
   }
 
   .tocador[data-tier='lossless'] {
-    --trilho-cor: var(--tl-color-quality-lossless);
+    --trilho-cor: var(--tl-accent-efetivo);
   }
 
   .tocador[data-tier='hi_res'] {

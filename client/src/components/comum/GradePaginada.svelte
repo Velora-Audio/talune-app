@@ -13,6 +13,7 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import Cartao from './Cartao.svelte';
+  import VerTudo from './VerTudo.svelte';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
   interface Propriedades {
@@ -24,7 +25,7 @@
     images?: CatalogImageTemplate | null;
     aoAbrirItem: (id: string, tipo?: string, albumId?: string | null) => void;
     aoTocarItem?: ((item: ItemTrilho) => void) | null;
-    verTudo?: (() => void) | null;
+    verTudo?: string | null;
   }
 
   let {
@@ -80,7 +81,6 @@
 
   const podeVoltar = $derived(inicio > 0);
   const podeAvancar = $derived(inicio < inicioMaximo);
-  const temMaisQueUmaPagina = $derived(itens.length > colunas);
 
   $effect(() => {
     if (inicio > inicioMaximo) {
@@ -115,10 +115,6 @@
   }
 
   function alternarVerTodos(): void {
-    if (verTudo) {
-      verTudo();
-      return;
-    }
     expandido = !expandido;
     inicio = 0;
   }
@@ -159,14 +155,15 @@
           </div>
         {/if}
 
-        {#if temMaisQueUmaPagina}
-          <button
-            type="button"
-            class="botao-ver-todos"
-            onclick={alternarVerTodos}
-          >
-            {expandido ? 'Ver menos' : 'Ver todos'}
-          </button>
+        {#if verTudo}
+          <VerTudo href={verTudo} texto="Ver todos" rotulo={`Ver todos em ${titulo}`} />
+        {:else if itens.length > colunas}
+          <VerTudo
+            texto={expandido ? 'Ver menos' : 'Ver todos'}
+            rotulo={`Ver todos em ${titulo}`}
+            expandido={expandido}
+            aoClicar={alternarVerTodos}
+          />
         {/if}
       </div>
     </header>
@@ -305,28 +302,6 @@
     }
   }
 
-  .botao-ver-todos {
-    padding-block: var(--tl-space-xxs);
-    padding-inline: var(--tl-space-sm);
-    border: var(--tl-size-hairline) solid var(--tl-color-border);
-    border-radius: var(--tl-radius-pill);
-    background-color: var(--tl-color-surface);
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    font-weight: var(--tl-type-weight-semibold);
-    cursor: pointer;
-
-    &:hover {
-      background-color: var(--tl-color-surface-overlay);
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: calc(var(--tl-size-focus-offset) * -1);
-    }
-  }
-
   .slider-janela {
     inline-size: 100%;
     overflow: hidden;
@@ -359,8 +334,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .botao-redondo,
-    .botao-ver-todos {
+    .botao-redondo {
       transition:
         background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
         color var(--tl-motion-fast) var(--tl-motion-easing-standard),

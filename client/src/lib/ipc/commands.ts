@@ -7,21 +7,45 @@ import type {
   AuthLoginParams,
   AuthStatus,
   CatalogDetailPage,
+  CatalogExploreParams,
   CatalogHomePage,
   CatalogHomeParams,
   CatalogResults,
   ClientInfo,
+  CollectionFeedPage,
+  CollectionFeedParams,
+  CollectionMixesParams,
   CoverAnimated,
-  CoverQuality,
-  CoverQualityId,
   DeviceSummary,
+  LibraryHistoryPage,
+  LibraryHistoryParams,
+  LibraryItem,
+  LibraryPage,
+  LibraryQueryParams,
+  LibraryRecentAlbumsPage,
+  LibraryRecentAlbumsParams,
   LibraryResults,
+  LibraryRecentDay,
+  LibrarySaveKind,
+  LibrarySaveResult,
+  LibraryStats,
+  LibrarySync,
   PlaybackQuality,
+  QueueChanged,
+  QueueSource,
   QueueStatus,
   QueueView,
+  SearchScope,
   TrackRef,
 } from './types';
-import { LINK_EVENT, QUEUE_STATUS_EVENT, READY_EVENT } from './types';
+import {
+  LIBRARY_HISTORY_CHANGED_EVENT,
+  LIBRARY_RECENTS_CHANGED_EVENT,
+  LINK_EVENT,
+  QUEUE_CHANGED_EVENT,
+  QUEUE_STATUS_EVENT,
+  READY_EVENT,
+} from './types';
 import {
   COMANDO_RASTRO,
   rastroAtivo,
@@ -86,17 +110,90 @@ export function authLogout(): Promise<AuthStatus> {
   return invoke<AuthStatus>('auth_logout');
 }
 
-export function catalogSearch(query: string, types?: string[]): Promise<CatalogResults> {
-  return invoke<CatalogResults>('catalog_search', { query, types: types ?? null });
+export function catalogSearch(query: string, scope?: SearchScope): Promise<CatalogResults> {
+  return invoke<CatalogResults>('catalog_search', { query, scope: scope ?? null });
 }
 
-export function libraryList(): Promise<LibraryResults> {
-  return invoke<LibraryResults>('library_list');
+export function libraryQuery(params: LibraryQueryParams): Promise<LibraryPage> {
+  return invoke<LibraryPage>('library_query', {
+    kind: params.kind,
+    limit: params.limit ?? null,
+    offset: params.offset ?? 0,
+    sort: params.sort ?? null,
+  });
+}
+
+export function libraryHistory(params?: LibraryHistoryParams): Promise<LibraryHistoryPage> {
+  return invoke<LibraryHistoryPage>('library_history', {
+    limit: params?.limit ?? null,
+    cursor: params?.cursor ?? null,
+  });
+}
+
+export function libraryRecentAlbums(
+  params?: LibraryRecentAlbumsParams,
+): Promise<LibraryRecentAlbumsPage> {
+  return invoke<LibraryRecentAlbumsPage>('library_recent_albums', {
+    limit: params?.limit ?? null,
+    offset: params?.offset ?? 0,
+  });
+}
+
+export function libraryPlaylists(): Promise<LibraryItem[]> {
+  return libraryQuery({ kind: 'playlists', limit: 100, offset: 0, sort: 'added' }).then(
+    (pagina) => pagina.items,
+  );
+}
+
+export function libraryRecents(dayLimit = 1, entryLimit = 10): Promise<LibraryRecentDay[]> {
+  return invoke<LibraryRecentDay[]>('library_recents', { dayLimit, entryLimit });
+}
+
+export function libraryStats(): Promise<LibraryStats> {
+  return invoke<LibraryStats>('library_stats');
+}
+
+export function librarySync(mode = 'full'): Promise<LibrarySync> {
+  return invoke<LibrarySync>('library_sync', { mode });
+}
+
+export function librarySave(kind: LibrarySaveKind, id: string): Promise<LibrarySaveResult> {
+  return invoke<LibrarySaveResult>('library_save', { kind, id });
+}
+
+export function libraryRemove(kind: LibrarySaveKind, id: string): Promise<LibrarySaveResult> {
+  return invoke<LibrarySaveResult>('library_remove', { kind, id });
+}
+
+export async function libraryList(): Promise<LibraryResults> {
+  const page = await libraryQuery({ kind: 'tracks', limit: 100, offset: 0, sort: 'added' });
+  return {
+    tracks: page.items.map((item) => ({
+      trackId: item.id,
+      title: item.title,
+      artistName: item.subtitle ?? '',
+      durationMs: item.durationMs ?? 0,
+      imageId: item.imageId,
+      quality: item.quality,
+      qualityTier: item.qualityTier,
+      explicit: item.explicit,
+      artistId: item.artistId,
+      albumId: item.albumId,
+    })),
+  };
 }
 
 export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage> {
   return invoke<CatalogHomePage>('catalog_home', {
     feed: params?.feed ?? null,
+    limit: params?.limit ?? null,
+    country: params?.country ?? null,
+    locale: params?.locale ?? null,
+  });
+}
+
+export function catalogExplore(params?: CatalogExploreParams): Promise<CatalogHomePage> {
+  return invoke<CatalogHomePage>('catalog_explore', {
     limit: params?.limit ?? null,
     country: params?.country ?? null,
     locale: params?.locale ?? null,
@@ -115,12 +212,21 @@ export function catalogPlaylist(id: string): Promise<CatalogDetailPage> {
   return invoke<CatalogDetailPage>('catalog_playlist', { id });
 }
 
-export function coverQualityGet(): Promise<CoverQuality> {
-  return invoke<CoverQuality>('cover_quality_get');
+export function catalogMore(cursor: string, limit?: number): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('catalog_more', { cursor, limit: limit ?? null });
 }
 
-export function coverQualitySet(quality: CoverQualityId): Promise<CoverQuality> {
-  return invoke<CoverQuality>('cover_quality_set', { quality });
+export function collectionMixes(params?: CollectionMixesParams): Promise<CatalogDetailPage> {
+  return invoke<CatalogDetailPage>('collection_mixes', {
+    limit: params?.limit ?? null,
+    cursor: params?.cursor ?? null,
+  });
+}
+
+export function collectionFeed(params?: CollectionFeedParams): Promise<CollectionFeedPage> {
+  return invoke<CollectionFeedPage>('collection_feed', {
+    limit: params?.limit ?? null,
+  });
 }
 
 export function coverAnimatedGet(): Promise<CoverAnimated> {
@@ -135,16 +241,36 @@ export function queueStatus(): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_status');
 }
 
-export function queuePlay(trackId?: string): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_play', { trackId: trackId ?? null });
+export function queuePlay(
+  trackId?: string,
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play', {
+    trackId: trackId ?? null,
+    source: source ?? null,
+  });
 }
 
-export function queuePlayList(trackIds: string[], index: number): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_play_list', { trackIds, index });
+export function queuePlayList(
+  trackIds: string[],
+  index: number,
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_list', {
+    trackIds,
+    index,
+    source: source ?? null,
+  });
 }
 
-export function queuePlayShuffled(trackIds: string[]): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_play_shuffled', { trackIds });
+export function queuePlayShuffled(
+  trackIds: string[],
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_shuffled', {
+    trackIds,
+    source: source ?? null,
+  });
 }
 
 export function queuePause(): Promise<QueueStatus> {
@@ -157,6 +283,18 @@ export function queueNext(): Promise<QueueStatus> {
 
 export function onQueueStatus(handler: (status: QueueStatus) => void): Promise<UnlistenFn> {
   return listen<QueueStatus>(QUEUE_STATUS_EVENT, (event) => handler(event.payload));
+}
+
+export function onQueueChanged(handler: (changed: QueueChanged) => void): Promise<UnlistenFn> {
+  return listen<QueueChanged>(QUEUE_CHANGED_EVENT, (event) => handler(event.payload));
+}
+
+export function onLibraryHistoryChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen<Record<string, never>>(LIBRARY_HISTORY_CHANGED_EVENT, () => handler());
+}
+
+export function onLibraryRecentsChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen<Record<string, never>>(LIBRARY_RECENTS_CHANGED_EVENT, () => handler());
 }
 
 export function onLink(handler: (rota: string) => void): Promise<UnlistenFn> {
@@ -226,6 +364,10 @@ export function queueGet(): Promise<QueueView> {
   return invoke<QueueView>('queue_get');
 }
 
-export function queueSet(trackIds: string[], index: number): Promise<QueueStatus> {
-  return invoke<QueueStatus>('queue_set', { trackIds, index });
+export function queueSet(
+  trackIds: string[],
+  index: number,
+  source?: QueueSource | null,
+): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_set', { trackIds, index, source: source ?? null });
 }

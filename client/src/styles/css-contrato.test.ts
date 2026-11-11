@@ -61,6 +61,10 @@ describe('contrato de CSS de componente', () => {
 
     const comComment = '/* a referência usa 28px, aqui vai token */\ninline-size: var(--x)';
     expect(violacoesDeCss(comComment)).toEqual([]);
+
+    const comBlocoMultiLinha =
+      '/* primeira linha\n segunda linha */\ninline-size: 10px /* token-pendente: liberado pelo dono */';
+    expect(violacoesDeCss(comBlocoMultiLinha)).toEqual([]);
   });
 
   it('o catálogo de regras tem mensagem honesta', () => {

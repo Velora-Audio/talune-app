@@ -3,6 +3,11 @@ import type { CatalogImageTemplate } from './types';
 
 export const ESQUEMA_DE_CAPAS = 'talune-cover';
 
+export const MOLDE_DE_CAPA_LOCAL: CatalogImageTemplate = {
+  url: '',
+  sizes: [80, 160, 320, 480, 640, 750, 1080, 1280],
+};
+
 function urlLocal(caminho: string): string {
   try {
     return convertFileSrc(caminho, ESQUEMA_DE_CAPAS);
@@ -11,12 +16,12 @@ function urlLocal(caminho: string): string {
   }
 }
 
-function idLimpo(id: string | null | undefined): string | null {
+function idDoEsquema(id: string | null | undefined): string | null {
   const limpo = id?.trim() ?? '';
   if (limpo.length === 0 || limpo.includes('://')) {
     return null;
   }
-  return limpo;
+  return limpo.replace(/-/g, '/');
 }
 
 export function urlDaCapa(
@@ -24,7 +29,7 @@ export function urlDaCapa(
   imagemId: string | null,
   tamanho: number,
 ): string | null {
-  const id = idLimpo(imagemId);
+  const id = idDoEsquema(imagemId);
   if (!template || id === null) {
     return null;
   }
@@ -39,6 +44,6 @@ export function urlDaCapa(
 }
 
 export function urlDoVideoDaCapa(videoCoverId: string | null | undefined): string | null {
-  const id = idLimpo(videoCoverId);
+  const id = idDoEsquema(videoCoverId);
   return id === null ? null : urlLocal(`video/${id}`);
 }

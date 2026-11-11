@@ -1,15 +1,18 @@
 <script lang="ts">
+  import type { QueueSource } from '../../lib/ipc/types';
   import type { FotoFaixa } from '../../lib/tocador/Tocador.svelte';
+  import { destinoDaOrigem, linhaDaOrigem, ROTULO_ORIGEM } from '../../lib/tocador/origem';
   import Icone from '../Icone.svelte';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
 
   interface Propriedades {
     trackId: string;
     foto: FotoFaixa | null;
-    origem: string | null;
+    origem: QueueSource | null;
+    lcd?: boolean;
   }
 
-  let { trackId, foto, origem }: Propriedades = $props();
+  let { trackId, foto, origem, lcd = false }: Propriedades = $props();
 
   const vazio = $derived(trackId === '');
   const atual = $derived(foto !== null && foto.idFaixa === trackId ? foto : null);
@@ -19,7 +22,10 @@
     return atual.titulo ?? 'Título indisponível';
   });
   const tituloReal = $derived(atual?.titulo ?? null);
-  const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? origem);
+  const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? null);
+  const albumLcd = $derived(lcd ? (atual?.album ?? null) : null);
+  const linhaOrigem = $derived(linhaDaOrigem(origem));
+  const destinoOrigem = $derived(destinoDaOrigem(origem));
   const destinoFaixa = $derived(
     !vazio && atual?.albumId ? `#/detail/${encodeURIComponent(atual.albumId)}?tipo=album&faixa=${encodeURIComponent(trackId)}` : null,
   );
@@ -39,10 +45,12 @@
   });
 </script>
 
-<div class="agora">
+<div class="agora" data-lcd={lcd ? '' : undefined}>
   <div class="capa" aria-hidden="true">
     {#if atual?.capa}
-      <img class="capa-imagem" src={atual.capa} alt="" {@attach falhaDeCapa(atual.capa)} />
+      {#key atual.capa}
+        <img class="capa-imagem" src={atual.capa} alt="" {@attach falhaDeCapa(atual.capa)} />
+      {/key}
     {:else}
       <Icone nome="musica" />
     {/if}
@@ -61,10 +69,23 @@
       <p class="origem" title={linhaSecundaria}>
         {#each artistasLinkaveis as artista, indice (artista.destino)}
           {#if indice > 0}, {/if}<a class="origem-link" href={artista.destino}>{artista.nome}</a>
-        {/each}
+        {/each}{#if albumLcd} — {albumLcd}{/if}
       </p>
     {:else if !vazio && linhaSecundaria}
-      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}</p>
+      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}{#if albumLcd && atual?.artista} — {albumLcd}{/if}</p>
+    {/if}
+    {#if !lcd && !vazio && linhaOrigem}
+      {#if destinoOrigem}
+        <a class={['fila-origem', 'fila-origem-link']} href={destinoOrigem} title={linhaOrigem.texto}>
+          <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
+          <span class="tl-visualmente-oculto">{ROTULO_ORIGEM}:</span>{' '}{linhaOrigem.texto}
+        </a>
+      {:else}
+        <p class="fila-origem" title={linhaOrigem.texto}>
+          <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
+          <span class="tl-visualmente-oculto">{ROTULO_ORIGEM}:</span>{' '}{linhaOrigem.texto}
+        </p>
+      {/if}
     {/if}
   </div>
 </div>
@@ -87,6 +108,21 @@
     border-radius: var(--tl-radius-md);
     background: var(--tl-color-surface-raised);
     color: var(--tl-color-text-muted);
+  }
+
+  .agora[data-lcd] {
+    grid-template-columns: var(--tl-size-cover-row) minmax(0, 1fr);
+    gap: var(--tl-space-sm);
+  }
+
+  .agora[data-lcd] .capa {
+    inline-size: var(--tl-size-cover-row);
+    block-size: var(--tl-size-cover-row);
+    border-radius: var(--tl-radius-sm);
+  }
+
+  .agora[data-lcd] .faixa-texto {
+    gap: 0;
   }
 
   .capa-imagem {
@@ -137,5 +173,35 @@
     font-size: var(--tl-type-caption-size);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .fila-origem {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+    overflow: hidden;
+    max-inline-size: 100%;
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fila-origem-link {
+    border-radius: var(--tl-radius-sm);
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .fila-origem-icone {
+    flex: none;
   }
 </style>

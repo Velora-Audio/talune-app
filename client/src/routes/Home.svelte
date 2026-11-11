@@ -1,18 +1,28 @@
 <script module lang="ts">
-  import { catalogAlbum, catalogArtist, catalogHome, queuePlay, queueTrack } from '../lib/ipc/commands';
+  import {
+    catalogAlbum,
+    catalogArtist,
+    catalogHome,
+    libraryRecents,
+    queuePlay,
+    queueTrack,
+  } from '../lib/ipc/commands';
+  import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
+  import { itemDoUltimoOuvido } from '../lib/ipc/recentes';
+  import { derivarRegiao, idiomaDoNavegador } from '../lib/ipc/regiao';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
-  import type { CatalogHomePage, FeedHome } from '../lib/ipc/types';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
+  import type { ItemTrilho } from '../components/comum/Trilho.svelte';
+  import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
+  import { destinoDaSecaoHome } from '../lib/verTudo';
 
   export interface EstadoHome {
     carregando: boolean;
     aba: FeedHome;
     pagina: CatalogHomePage | null;
     erro: string | null;
-  }
-
-  export interface Regiao {
-    country: string | null;
-    locale: string | null;
+    offline: boolean;
   }
 
   export interface AbaHome {
@@ -34,42 +44,39 @@
     return FEEDS_SEM_FONTE.includes(feed);
   }
 
+  export function itemDoTrilho(item: CatalogHomeItem): ItemTrilho {
+    return {
+      id: item.id,
+      titulo: item.title,
+      subtitulo: item.subtitle,
+      imagemId: item.imageId,
+      tipo: item.type,
+      tier: item.qualityTier,
+      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      albumId: item.albumId ?? null,
+      explicito: item.explicit,
+    };
+  }
+
   export const estadoHome = $state<EstadoHome>({
     carregando: true,
     aba: 'for_you',
     pagina: null,
     erro: null,
+    offline: false,
   });
 
   let cacheAudiencia: string | null = null;
   let cache: Partial<Record<FeedHome, CatalogHomePage>> = {};
 
-  export function derivarRegiao(idioma: string): Regiao {
-    const locale = idioma.trim();
-    if (locale.length === 0) {
-      return { country: null, locale: null };
-    }
-    const partes = locale.split('-');
-    const regiao = partes.slice(1).find((parte) => /^([A-Za-z]{2}|\d{3})$/.test(parte));
-    return { country: regiao ? regiao.toUpperCase() : null, locale };
-  }
-
-  function idiomaDoNavegador(): string {
-    return typeof navigator === 'undefined' ? '' : navigator.language;
-  }
+  export { derivarRegiao };
 
   function audienciaDaSessao(): string {
     return sessaoAuth.logada ? 'user' : 'guest';
   }
 
   function descreverFalha(erro: unknown): string {
-    if (typeof erro === 'object' && erro !== null) {
-      const mensagem = (erro as { message?: unknown }).message;
-      if (typeof mensagem === 'string' && mensagem.trim().length > 0) {
-        return mensagem;
-      }
-    }
-    return 'O core não respondeu ao pedido da home.';
+    return mensagemDoErro(erro, 'O core não respondeu ao pedido da home.');
   }
 
   export function trocarAba(feed: FeedHome): void {
@@ -107,6 +114,7 @@
       if (feed === estadoHome.aba) {
         estadoHome.pagina = null;
         estadoHome.erro = null;
+        estadoHome.offline = false;
         estadoHome.carregando = false;
       }
       return;
@@ -125,6 +133,7 @@
       if (feed === estadoHome.aba) {
         estadoHome.pagina = pronto;
         estadoHome.erro = null;
+        estadoHome.offline = false;
         estadoHome.carregando = false;
       }
       return;
@@ -132,6 +141,7 @@
 
     estadoHome.carregando = true;
     estadoHome.erro = null;
+    estadoHome.offline = false;
     estadoHome.pagina = null;
 
     let pagina: CatalogHomePage;
@@ -143,6 +153,7 @@
       }
       estadoHome.pagina = null;
       estadoHome.erro = descreverFalha(erro);
+      estadoHome.offline = engineIndisponivel(erro, estadoHome.erro);
       estadoHome.carregando = false;
       return;
     }
@@ -158,11 +169,15 @@
 
 <script lang="ts">
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
+  import Segmentado from '../components/comum/Segmentado.svelte';
+  import BotaoSegmentado from '../components/comum/BotaoSegmentado.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
+  import Esqueleto from '../components/comum/Esqueleto.svelte';
+  import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
-  import Trilho, { type ItemTrilho, destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
+  import Trilho, { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
 
   const logada = $derived(sessaoAuth.logada);
@@ -181,19 +196,34 @@
     logada && pagina?.audience === 'user' ? (trilhos[0]?.items[0] ?? null) : null,
   );
 
+  const secaoDoDestaque = $derived(
+    destaque ? (trilhos.find((secao) => secao.items[0]?.id === destaque.id) ?? null) : null,
+  );
+
   const tocador = getTocador();
 
+  let ultimoOuvido = $state<ItemTrilho | null>(null);
+
+  $effect(() => {
+    if (!logada) {
+      ultimoOuvido = null;
+      return;
+    }
+    let ativo = true;
+    libraryRecents()
+      .then((dias) => {
+        if (ativo) ultimoOuvido = itemDoUltimoOuvido(dias);
+      })
+      .catch(() => {
+        if (ativo) ultimoOuvido = null;
+      });
+    return () => {
+      ativo = false;
+    };
+  });
+
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
-    return secao.items.map((item) => ({
-      id: item.id,
-      titulo: item.title,
-      subtitulo: item.subtitle,
-      imagemId: item.imageId,
-      tipo: item.type,
-      tier: item.qualityTier,
-      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
-      explicito: item.explicit,
-    }));
+    return secao.items.map(itemDoTrilho);
   }
 
   function abrirItem(itemId: string, itemTipo?: string, albumId?: string | null): void {
@@ -205,15 +235,42 @@
     location.hash = `#/detail/${itemId}${query}`;
   }
 
-  function abrirSecao(): void {
-    location.hash = '#/search';
+  function navegarAbas(evento: KeyboardEvent): void {
+    if (
+      evento.key !== 'ArrowLeft' &&
+      evento.key !== 'ArrowRight' &&
+      evento.key !== 'Home' &&
+      evento.key !== 'End'
+    ) {
+      return;
+    }
+    const alvo = evento.target;
+    if (!(alvo instanceof HTMLElement) || alvo.getAttribute('role') !== 'tab') return;
+    const lista = evento.currentTarget;
+    if (!(lista instanceof HTMLElement)) return;
+    const abas = [...lista.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const atual = abas.indexOf(alvo);
+    if (atual === -1 || abas.length === 0) return;
+    evento.preventDefault();
+    const indice =
+      evento.key === 'Home'
+        ? 0
+        : evento.key === 'End'
+          ? abas.length - 1
+          : (atual + (evento.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length;
+    const aba = ABAS_HOME[indice];
+    const proxima = abas[indice];
+    if (!aba || !proxima) return;
+    trocarAba(aba.id);
+    proxima.focus();
   }
 
-  async function tocarCartao(item: ItemTrilho): Promise<void> {
+  async function tocarCartao(item: ItemTrilho, secaoTitulo = ''): Promise<void> {
     try {
       if (item.tipo === 'track') {
         await queueTrack(item.id);
-        await queuePlay(item.id);
+        const origem = secaoTitulo.trim() === '' ? null : origemDaSecao(secaoTitulo);
+        await queuePlay(item.id, origem);
         await tocador.atualizar();
         return;
       }
@@ -224,7 +281,8 @@
         .filter((f) => f.type === 'track')
         .map((f) => f.id)
         .filter((id) => id.length > 0);
-      if (!(await tocador.tocarLista(ids, 0))) abrirItem(item.id, item.tipo, item.albumId ?? null);
+      const origem = origemDaColecao(item.tipo, item.id, item.titulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) abrirItem(item.id, item.tipo, item.albumId ?? null);
     } catch {
       abrirItem(item.id, item.tipo, item.albumId ?? null);
     }
@@ -264,64 +322,37 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="home-title">
-  <header class="cabecalho">
-    <h1 id="home-title" data-focus-key="route-home" tabindex="-1">Música</h1>
+  <h1 id="home-title" class="tl-visualmente-oculto" data-focus-key="route-home" tabindex="-1">Música</h1>
 
-    <p class="chamada">
-      {#if logada}
-        O que a sua sessão traz, feed por feed.
-      {:else}
-        Ouça em alta fidelidade. Entre para salvar, baixar e continuar de onde parou.
-      {/if}
-    </p>
-  </header>
-
-  <div class="abas" role="tablist" aria-label="Feeds da home">
+  <Segmentado rotulo="Feeds da home" aoTeclar={navegarAbas}>
     {#each ABAS_HOME as aba (aba.id)}
-      <button
-        class={['aba', { ativa: aba.id === abaAtiva }]}
-        type="button"
-        role="tab"
+      <BotaoSegmentado
         id={`home-aba-${aba.id}`}
-        aria-selected={aba.id === abaAtiva}
-        aria-controls="home-painel"
-        onclick={() => trocarAba(aba.id)}
-      >{aba.rotulo}</button>
+        texto={aba.rotulo}
+        rotulo={aba.rotulo}
+        papel="tab"
+        selecionado={aba.id === abaAtiva}
+        controle="home-painel"
+        indice={aba.id === abaAtiva ? 0 : -1}
+        aoClicar={() => trocarAba(aba.id)}
+      />
     {/each}
-  </div>
+  </Segmentado>
 
   <div id="home-painel" class="painel" role="tabpanel" aria-labelledby={`home-aba-${abaAtiva}`}>
     {#if estadoHome.carregando}
-      <div class="esqueleto">
-        <p class="tl-visualmente-oculto" role="status">Carregando a home</p>
-
-        {#each [0, 1] as bloco (bloco)}
-          <div class="esqueleto-trilho" aria-hidden="true">
-            <span class="esqueleto-titulo"></span>
-
-            <div class="esqueleto-fileira">
-              {#each [0, 1, 2, 3] as lugar (lugar)}
-                <span class="esqueleto-cartao"></span>
-              {/each}
-            </div>
-          </div>
-        {/each}
-      </div>
+      <Esqueleto variante="trilhos" rotulo="Carregando a home" />
     {:else if feedSemFonte(abaAtiva)}
       <Vazio
         titulo="Ainda não há uploads"
         corpo="Uploads chegam aqui quando o catálogo publicar a aba."
       />
     {:else if estadoHome.erro}
-      <div role="alert">
-        <Vazio
-          tom="erro"
-          titulo="A home não carregou"
-          corpo={estadoHome.erro}
-          acaoRotulo="Tentar de novo"
-          aoAcao={() => recarregarAba()}
-        />
-      </div>
+      <Falha
+        mensagem={estadoHome.erro}
+        offline={estadoHome.offline}
+        aoTentarDeNovo={() => recarregarAba()}
+      />
     {:else if secoes.length === 0}
       <Vazio
         titulo="Nada para mostrar ainda"
@@ -331,14 +362,25 @@
       />
     {:else}
       <div class="secoes">
-        {#if destaque}
+        {#if ultimoOuvido}
+          <HeroContinuar
+            titulo={ultimoOuvido.titulo}
+            subtitulo={ultimoOuvido.subtitulo}
+            tipo={ultimoOuvido.tipo}
+            imagemId={ultimoOuvido.imagemId}
+            images={imagens ?? MOLDE_DE_CAPA_LOCAL}
+            aoContinuar={() => void tocarCartao(ultimoOuvido!)}
+            aoVerDetalhe={() => abrirItem(ultimoOuvido!.id, ultimoOuvido!.tipo, ultimoOuvido!.albumId ?? null)}
+          />
+        {:else if destaque}
           <HeroContinuar
             titulo={destaque.title}
             subtitulo={destaque.subtitle}
+            tipo={destaque.type}
             imagemId={destaque.imageId}
             images={imagens}
-            aoContinuar={() => abrirItem(destaque.id, destaque.type)}
-            aoVerDetalhe={() => abrirItem(destaque.id, destaque.type)}
+            aoContinuar={() => void tocarCartao(itemDoTrilho(destaque), secaoDoDestaque?.title ?? '')}
+            aoVerDetalhe={() => abrirItem(destaque.id, destaque.type, destaque.albumId ?? null)}
           />
         {/if}
 
@@ -347,9 +389,9 @@
             titulo={secao.title}
             subtitulo={secao.subtitle}
             itens={itensDe(secao)}
-            verTudo={secao.nextCursor ? abrirSecao : null}
+            verTudo={destinoDaSecaoHome(secao)}
             aoAbrirItem={abrirItem}
-            aoTocarItem={(item) => void tocarCartao(item)}
+            aoTocarItem={(item) => void tocarCartao(item, secao.title)}
             cartao={cartao}
           />
         {/each}
@@ -384,52 +426,6 @@
     margin-inline: auto;
   }
 
-  .cabecalho {
-    display: block grid;
-    gap: var(--tl-space-sm);
-    min-inline-size: 0;
-  }
-
-  .chamada {
-    max-inline-size: 60ch;
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    line-height: var(--tl-type-body-small-line-height);
-    text-wrap: pretty;
-  }
-
-  .abas {
-    display: block flex;
-    gap: var(--tl-space-xs);
-    min-inline-size: 0;
-    border-block-end: var(--tl-size-hairline) solid var(--tl-color-border);
-  }
-
-  .aba {
-    display: inline flex;
-    align-items: center;
-    min-block-size: var(--tl-size-control-height-desktop);
-    padding-inline: var(--tl-space-md);
-    border-radius: var(--tl-radius-sm);
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-body-small-size);
-    font-weight: var(--tl-type-weight-medium);
-    line-height: var(--tl-type-body-small-line-height);
-
-    &:hover {
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      color: var(--tl-color-text-primary);
-    }
-
-    &.ativa {
-      color: var(--tl-color-text-primary);
-      box-shadow: inset 0 calc(var(--tl-size-hairline) * -1) 0 var(--tl-color-accent);
-    }
-  }
-
   .painel {
     display: block grid;
     min-inline-size: 0;
@@ -439,38 +435,6 @@
     display: block grid;
     gap: var(--tl-space-xxl);
     min-inline-size: 0;
-  }
-
-  .esqueleto {
-    display: block grid;
-    gap: var(--tl-space-xxl);
-    min-inline-size: 0;
-  }
-
-  .esqueleto-trilho {
-    display: block grid;
-    gap: var(--tl-space-md);
-    min-inline-size: 0;
-  }
-
-  .esqueleto-titulo {
-    inline-size: calc(var(--tl-space-xxxl) * 3);
-    block-size: var(--tl-space-lg);
-    border-radius: var(--tl-radius-sm);
-    background-color: var(--tl-color-surface-raised);
-  }
-
-  .esqueleto-fileira {
-    display: block flex;
-    gap: var(--tl-space-lg);
-    overflow: hidden;
-  }
-
-  .esqueleto-cartao {
-    flex: 0 0 calc(var(--tl-space-xxxl) * 4);
-    aspect-ratio: 1;
-    border-radius: var(--tl-radius-md);
-    background-color: var(--tl-color-surface-raised);
   }
 
   .convite {
@@ -538,17 +502,7 @@
     }
   }
 
-  @media (pointer: coarse) {
-    .aba {
-      min-block-size: var(--tl-size-control-height-mobile);
-    }
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    .aba {
-      transition: color var(--tl-motion-fast) var(--tl-motion-easing-standard);
-    }
-
     .convite-acao {
       transition: background-color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }

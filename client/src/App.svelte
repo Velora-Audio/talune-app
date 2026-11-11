@@ -1,17 +1,22 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Router, { push } from 'svelte-spa-router';
   import BarraTitulo from './components/janela/BarraTitulo.svelte';
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
   import PlayerFlutuante from './components/player/PlayerFlutuante.svelte';
-  import Sidebar from './components/Sidebar.svelte';
+  import PainelFila from './components/fila/PainelFila.svelte';
+  import Sidebar, { type ItemPlaylist } from './components/Sidebar.svelte';
   import {
     authStatus,
     avisarPronto,
     clientInfo,
     libraryList,
+    libraryPlaylists,
+
+    libraryStats,
     muteSet,
+
     onLink,
     onQueueStatus,
     playerSeek,
@@ -31,7 +36,11 @@
     queueUnshuffle,
     repeatSet,
   } from './lib/ipc/commands';
+
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
+  import { colecaoSync } from './lib/colecaoSync.svelte';
+  import { salvos } from './lib/salvos.svelte';
+  import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
   import { plataforma } from './lib/janela/plataforma.svelte';
   import { observarAlturaReprodutor } from './lib/janela/reprodutorAltura';
@@ -40,8 +49,16 @@
   import { rolarAoTopoSeMudouRota } from './lib/router/rolagem';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
+  import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco';
+  import type { ContagensColecao } from './lib/navegacao';
 
   let ultimaRota = '';
+
+  function alternarComEspaco(evento: KeyboardEvent): void {
+    if (!deveAlternarComEspaco(evento)) return;
+    evento.preventDefault();
+    void tocador.alternarReproducao();
+  }
 
   function aoCarregarRota(detalhe: { location: string }): void {
     restoreFocus();
@@ -71,7 +88,7 @@
     volume: playerVolume,
     mute: muteSet,
     shuffle: () => queueShuffle(),
-    playShuffled: (trackIds) => queuePlayShuffled(trackIds),
+    playShuffled: (trackIds, origem) => queuePlayShuffled(trackIds, origem),
     unshuffle: queueUnshuffle,
     repeat: repeatSet,
     biblioteca: libraryList,
@@ -86,6 +103,42 @@
   let variante = $derived(modoTocador.variante);
   let flutuante = $derived(ehFlutuante(variante));
   let custom = $derived(plataforma.emTauri && plataforma.sistema === 'windows');
+  let contagens = $state<ContagensColecao | null>(null);
+  let playlists = $state<ItemPlaylist[]>([]);
+
+
+  $effect(() => {
+    if (!logada) {
+      contagens = null;
+      playlists = [];
+      untrack(() => tocadosRecentemente.parar());
+      colecaoSync.reiniciar();
+      untrack(() => salvos.esquecer());
+      return;
+    }
+    let ativo = true;
+    untrack(() => tocadosRecentemente.iniciar());
+    libraryStats()
+      .then((stats) => {
+        if (ativo) contagens = stats;
+      })
+      .catch(() => undefined);
+    libraryPlaylists()
+      .then((itens) => {
+        if (!ativo) return;
+        playlists = itens.map((item) => ({
+          id: item.id,
+          rotulo: item.title,
+          rota: `/detail/${encodeURIComponent(item.id)}?tipo=playlist`,
+          imageId: item.imageId,
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+      untrack(() => tocadosRecentemente.parar());
+    };
+  });
 
   onMount(() => {
     authStatus()
@@ -136,6 +189,8 @@
   });
 </script>
 
+<svelte:window onkeydown={alternarComEspaco} />
+
 <div
   class="casca"
   data-janela={custom ? 'custom' : 'nativa'}
@@ -156,7 +211,7 @@
     <div class="arrasto-topo" data-tauri-drag-region aria-hidden="true"></div>
   {/if}
   <div class="coluna-trilho">
-    <Sidebar {logada} />
+    <Sidebar {logada} {contagens} {playlists} recentes={tocadosRecentemente.itens} />
   </div>
   <div class="conteudo">
     <BarraNav {logada} {nome} rotulo="Navegação" />
@@ -164,6 +219,7 @@
       <Router {routes} onRouteLoaded={aoCarregarRota} />
     </main>
   </div>
+  <PainelFila />
   <section
     class="reprodutor"
     data-variante={variante}
@@ -181,17 +237,22 @@
 <style>
   .casca {
     display: block grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto;
     block-size: 100dvb;
     overflow: hidden;
+    --fila-linha: 1;
   }
 
   .casca[data-janela='custom'] {
     grid-template-rows: auto minmax(0, 1fr) auto;
+    --topo-painel-fila: calc(var(--tl-size-top-bar) + var(--tl-space-sm));
+    --fila-linha: 2;
   }
 
   .casca[data-so='macos'] {
+    --topo-painel-fila: var(--tl-space-xxl);
+    --recuo-topo-fila: var(--tl-space-xxl);
     --semaforos-fim: calc(
       var(--tl-space-lg) + var(--tl-space-sm) - var(--tl-space-xxs) + var(--tl-space-xxxl) +
         var(--tl-space-md)
@@ -217,9 +278,6 @@
     overflow: hidden;
   }
 
-  .casca[data-variante='compacta'] .coluna-trilho {
-    padding-block-end: var(--reprodutor-altura, var(--tl-size-player-bar));
-  }
 
   .conteudo {
     grid-column: 2;
@@ -243,7 +301,7 @@
   .reprodutor {
     position: sticky;
     inset-block-end: 0;
-    z-index: var(--tl-z-sticky);
+    z-index: var(--tl-z-overlay);
     grid-column: 1 / -1;
     grid-row: 1;
     align-self: end;
@@ -261,15 +319,11 @@
   }
 
   .casca[data-variante='completa'] main {
-    padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl));
+    padding-block-end: calc(var(--tl-size-mini-player) + var(--tl-space-xl) + var(--tl-space-lg));
   }
 
-  .casca[data-variante='compacta'] .conteudo {
-    margin-block-end: var(--reprodutor-altura, var(--tl-size-player-bar));
-  }
-
-  .casca[data-variante='compacta'] main {
-    padding-block-end: var(--tl-space-xl);
+  .casca[data-variante='compacta'] .reprodutor {
+    grid-row: 2;
   }
 
   .casca[data-janela='custom'] .coluna-trilho,
@@ -277,9 +331,8 @@
     grid-row: 2;
   }
 
-  .casca[data-janela='custom'] .reprodutor {
-    grid-row: 2;
-    align-self: end;
+  .casca[data-janela='custom'][data-variante='compacta'] .reprodutor {
+    grid-row: 3;
   }
 
   .casca[data-janela='custom'][data-variante='completa'] .reprodutor {

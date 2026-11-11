@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seloDeQualidade } from '../../lib/configuracoes/preferenciaLocal.svelte';
   import { tierConhecido } from '../../lib/tocador/qualidades';
 
   interface Propriedades {
@@ -13,12 +14,13 @@
   const camada = $derived(tierConhecido(tier));
 </script>
 
-{#if rotulo}
+{#if rotulo && seloDeQualidade.ligado}
   {#if aoAbrir}
     <button
       type="button"
       class="selo-qualidade"
       data-tier={camada ?? undefined}
+      aria-label={`Qualidade do áudio: ${rotulo}`}
       aria-haspopup="dialog"
       aria-expanded={aberto ?? undefined}
       data-focus-key="tocador-qualidade"
@@ -61,7 +63,7 @@
   }
 
   .selo-qualidade[data-tier='lossless'] {
-    --selo-cor: var(--tl-color-quality-lossless);
+    --selo-cor: var(--tl-accent-efetivo);
   }
 
   .selo-qualidade[data-tier='hi_res'] {

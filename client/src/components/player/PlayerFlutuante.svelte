@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PlayerBar from './PlayerBar.svelte';
+  import PlayerPill from './PlayerPill.svelte';
 
   interface Propriedades {
     variante?: 'completa';
@@ -9,7 +9,7 @@
 </script>
 
 <div class="flutuante" data-variante={variante}>
-  <PlayerBar {variante} />
+  <PlayerPill />
 </div>
 
 <style>

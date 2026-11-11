@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use serde_json::Value;
@@ -249,6 +250,49 @@ struct ActiveSession {
     task: JoinHandle<std::io::Result<()>>,
 }
 
+const WATCHDOG_TICK: Duration = Duration::from_millis(250);
+const WATCHDOG_GRACE: Duration = Duration::from_secs(3);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Decision {
+    Continue,
+    Exit,
+}
+
+struct Watchdog {
+    armed: bool,
+    deadline: Option<Instant>,
+}
+
+impl Watchdog {
+    const fn new() -> Self {
+        Self {
+            armed: false,
+            deadline: None,
+        }
+    }
+
+    fn connected(&mut self) {
+        self.armed = true;
+        self.deadline = None;
+    }
+
+    fn on_tick(&mut self, sessions: usize, now: Instant) -> Decision {
+        if !self.armed || sessions > 0 {
+            self.deadline = None;
+            return Decision::Continue;
+        }
+        match self.deadline {
+            Some(deadline) if now >= deadline => Decision::Exit,
+            Some(_) => Decision::Continue,
+            None => {
+                self.deadline = Some(now + WATCHDOG_GRACE);
+                Decision::Continue
+            }
+        }
+    }
+}
+
 pub async fn run() -> anyhow::Result<()> {
     let vault =
         Arc::new(SecretVault::open().map_err(|_| anyhow::anyhow!("secret store unavailable"))?);
@@ -292,14 +336,17 @@ pub async fn run() -> anyhow::Result<()> {
         Dispatcher::new(player.clone())
             .with_login(LoginManager::new(auth.clone()))
             .with_catalog(Catalog::new(auth))
-            .with_api(client, ""),
+            .with_session_api(client),
     ));
     let options = server_options(&dispatcher);
     let sid = current_user_sid().context("descobrir SID do usuário")?;
     let name = pipe_name_for_sid(&sid);
     let mut server = create_pipe(&name, &sid, true).context("abrir named pipe")?;
     eprintln!("taluned-win ouvindo em {name}");
+    spawn_recents_observer(player.clone(), dispatcher.clone());
     let mut sessions: Vec<ActiveSession> = Vec::new();
+    let mut watchdog = Watchdog::new();
+    let mut tick = tokio::time::interval(WATCHDOG_TICK);
     loop {
         tokio::select! {
             connected = server.connect() => {
@@ -308,12 +355,20 @@ pub async fn run() -> anyhow::Result<()> {
                 let active = std::mem::replace(&mut server, next);
                 sessions.retain(|session| !session.handle.is_closed());
                 sessions.push(spawn_session(active, player.clone(), dispatcher.clone(), options.clone()));
+                watchdog.connected();
+            }
+            _ = tick.tick() => {
+                sessions.retain(|session| !session.handle.is_closed());
+                if watchdog.on_tick(sessions.len(), Instant::now()) == Decision::Exit {
+                    break;
+                }
             }
             _ = tokio::signal::ctrl_c() => {
                 break;
             }
         }
     }
+    player.stop();
     for session in &sessions {
         session.handle.shutdown("server_stopping", true);
     }
@@ -323,11 +378,17 @@ pub async fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn event_params(event: &talune_player::PlayerEvent) -> Option<(String, serde_json::Value)> {
-    event.to_event().ok().map(|wire| (wire.method, wire.params))
+fn event_params(
+    dispatcher: &Dispatcher,
+    event: &talune_player::PlayerEvent,
+) -> Option<(String, serde_json::Value)> {
+    dispatcher
+        .wire_event(event)
+        .ok()
+        .map(|wire| (wire.method, wire.params))
 }
 
-fn spawn_bridge(player: &Player, handle: &SessionHandle) {
+fn spawn_bridge(player: &Player, dispatcher: Arc<Dispatcher>, handle: &SessionHandle) {
     let mut events = player.subscribe();
     let handle = handle.clone();
     tokio::spawn(async move {
@@ -349,11 +410,52 @@ fn spawn_bridge(player: &Player, handle: &SessionHandle) {
             if !allowed {
                 continue;
             }
-            let Some((method, params)) = event_params(&event) else {
+            let Some((method, params)) = event_params(&dispatcher, &event) else {
                 continue;
             };
             if !handle.emit(method, params) {
                 break;
+            }
+        }
+    });
+}
+
+fn spawn_recents_observer(player: Arc<Player>, dispatcher: Arc<Dispatcher>) {
+    let mut events = player.subscribe();
+    tokio::spawn(async move {
+        loop {
+            let event = match events.recv().await {
+                Ok(event) => event,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+            };
+            if !matches!(
+                event,
+                talune_player::PlayerEvent::TrackStarted(_)
+                    | talune_player::PlayerEvent::TrackEnded(_)
+            ) {
+                continue;
+            }
+            let dispatcher = dispatcher.clone();
+            let _ =
+                tokio::task::spawn_blocking(move || dispatcher.observe_player_event(&event)).await;
+        }
+    });
+}
+
+fn spawn_library_bridge(dispatcher: &Dispatcher, handle: &SessionHandle) {
+    let mut events = dispatcher.subscribe_events();
+    let handle = handle.clone();
+    tokio::spawn(async move {
+        loop {
+            match events.recv().await {
+                Ok(event) => {
+                    if !handle.emit(event.method, event.params) {
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
             }
         }
     });
@@ -366,9 +468,70 @@ fn spawn_session(
     options: ServerOptions,
 ) -> ActiveSession {
     let (handle, commands) = channel();
-    spawn_bridge(&player, &handle);
+    spawn_bridge(&player, dispatcher.clone(), &handle);
+    spawn_library_bridge(&dispatcher, &handle);
     let source = EngineSnapshot::new(dispatcher.clone());
     let port = DispatchPort::new(dispatcher);
     let task = tokio::spawn(serve(pipe, source, port, commands, options));
     ActiveSession { handle, task }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stays_idle_until_the_first_connection() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+
+        assert_eq!(watchdog.on_tick(0, start), Decision::Continue);
+        assert_eq!(
+            watchdog.on_tick(0, start + WATCHDOG_GRACE + WATCHDOG_TICK),
+            Decision::Continue
+        );
+    }
+
+    #[test]
+    fn keeps_running_while_a_session_is_open() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+        watchdog.connected();
+
+        let elapsed = WATCHDOG_GRACE + WATCHDOG_TICK;
+        assert_eq!(watchdog.on_tick(1, start + elapsed), Decision::Continue);
+        assert_eq!(watchdog.deadline, None);
+    }
+
+    #[test]
+    fn exits_after_the_grace_without_sessions() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+        watchdog.connected();
+
+        assert_eq!(watchdog.on_tick(0, start), Decision::Continue);
+        assert_eq!(
+            watchdog.on_tick(0, start + WATCHDOG_GRACE / 2),
+            Decision::Continue
+        );
+        assert_eq!(watchdog.on_tick(0, start + WATCHDOG_GRACE), Decision::Exit);
+    }
+
+    #[test]
+    fn a_reconnection_resets_the_deadline() {
+        let mut watchdog = Watchdog::new();
+        let start = Instant::now();
+        watchdog.connected();
+
+        assert_eq!(watchdog.on_tick(0, start), Decision::Continue);
+        watchdog.connected();
+        assert_eq!(
+            watchdog.on_tick(0, start + WATCHDOG_GRACE),
+            Decision::Continue
+        );
+        assert_eq!(
+            watchdog.on_tick(0, start + 2 * WATCHDOG_GRACE),
+            Decision::Exit
+        );
+    }
 }

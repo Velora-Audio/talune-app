@@ -53,6 +53,17 @@ describe('app', () => {
     expect(body).toContain('flutuante');
   });
 
+  it('liga a barra de espaço ao play/pause só fora de controle interativo', () => {
+    expect(fonte).toContain("import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco'");
+    expect(fonte).toContain('<svelte:window onkeydown={alternarComEspaco} />');
+    expect(fonte).toContain('if (!deveAlternarComEspaco(evento)) return;');
+    expect(fonte).toContain('evento.preventDefault();');
+    expect(fonte).toContain('tocador.alternarReproducao()');
+    expect(fonte.indexOf('if (!deveAlternarComEspaco(evento)) return;')).toBeLessThan(
+      fonte.indexOf('evento.preventDefault();'),
+    );
+  });
+
   it('escolhe a variante a partir do modo do tocador', () => {
     expect(fonte).toContain('data-variante={variante}');
     expect(fonte).toContain('modoTocador.variante');
@@ -64,7 +75,7 @@ describe('app', () => {
     expect(regra('.reprodutor')).toContain('inset-block-end: 0');
   });
 
-  it('reprodutor ocupa a largura inteira sobre o fim do conteúdo, sem sair do rodapé', () => {
+  it('reprodutor ocupa a largura inteira e fica no rodapé; a pill é que sobrepõe o conteúdo', () => {
     expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
     expect(regra('.reprodutor')).toContain('grid-row: 1');
     expect(regra('.reprodutor')).toContain('align-self: end');
@@ -224,26 +235,50 @@ describe('app', () => {
     const principal = regra(".casca[data-variante='completa'] main");
 
     expect(principal).toContain(
-      'padding-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-xl))',
+      'padding-block-end: calc(var(--tl-size-mini-player) + var(--tl-space-xl) + var(--tl-space-lg))',
     );
   });
 
-  it('a barra compacta reserva o mesmo espaço, pois agora também sobrepõe', () => {
-    const conteudo = regra(".casca[data-variante='compacta'] .conteudo");
-
-    expect(conteudo).toContain(
-      'margin-block-end: var(--reprodutor-altura, var(--tl-size-player-bar))',
+  it('a barra compacta tem linha própria no grid, abaixo do trilho, do conteúdo e da fila', () => {
+    expect(regra('.casca')).toContain('grid-template-rows: minmax(0, 1fr) auto');
+    expect(regra(".casca[data-janela='custom']")).toContain(
+      'grid-template-rows: auto minmax(0, 1fr) auto',
     );
-    expect(regra(".casca[data-variante='compacta'] main")).toContain(
-      'padding-block-end: var(--tl-space-xl)',
+    expect(regra(".casca[data-variante='compacta'] .reprodutor")).toContain('grid-row: 2');
+    expect(regra(".casca[data-janela='custom'][data-variante='compacta'] .reprodutor")).toContain(
+      'grid-row: 3',
     );
   });
 
-  it('trilho reserva embaixo a altura medida do reprodutor, com o token de fallback', () => {
+  it('nada reserva espaço para a barra compacta por margem, padding ou variável da fila', () => {
+    expect(css).not.toContain("[data-variante='compacta'] .conteudo");
+    expect(css).not.toContain("[data-variante='compacta'] .coluna-trilho");
+    expect(css).not.toContain("[data-variante='compacta'] main");
+    expect(css).not.toContain('--fila-recuo');
+  });
+
+  it('a altura medida do reprodutor segue exposta para a pill e para a fila sobreposta', () => {
     expect(fonte).toContain('{@attach observarAlturaReprodutor}');
-    expect(regra(".casca[data-variante='compacta'] .coluna-trilho")).toContain(
-      'padding-block-end: var(--reprodutor-altura, var(--tl-size-player-bar))',
-    );
+  });
+
+  it('a fila é aside ancorado: terceira coluna em auto, que só tem largura quando há painel', () => {
+    const fila = readFileSync(new URL('./components/fila/PainelFila.svelte', import.meta.url), 'utf8');
+
+    expect(regra('.casca')).toContain('grid-template-columns: auto minmax(0, 1fr) auto;');
+    expect(fila).toContain('grid-column: 3');
+    expect(fila).toContain('grid-row: var(--fila-linha, 1)');
+  });
+
+  it('o aside da fila segue a linha do conteúdo: abaixo da barra de título no Windows, até o topo no macOS', () => {
+    expect(regra('.casca')).toContain('--fila-linha: 1');
+    expect(regra(".casca[data-janela='custom']")).toContain('--fila-linha: 2');
+    expect(regra(".casca[data-so='macos']")).toContain('--recuo-topo-fila: var(--tl-space-xxl)');
+    expect(regra(".casca[data-janela='custom']")).not.toContain('--recuo-topo-fila');
+  });
+
+  it('o reprodutor fica na camada overlay, acima da fila sobreposta, para o popup de volume nunca ficar atrás', () => {
+    expect(regra('.reprodutor')).toContain('z-index: var(--tl-z-overlay)');
+    expect(regra('.reprodutor')).not.toContain('--tl-z-sticky');
   });
 
   it('na pill o trilho vai até o inferior, sem reserva', () => {
@@ -255,9 +290,20 @@ describe('app', () => {
     expect(render(App).body).toMatch(/class="casca[^"]*"[^>]*data-variante="compacta"/);
   });
 
-  it('a barra compacta segue ocupando o rodapé inteiro, sobre o fim do conteúdo', () => {
+  it('carrega os tocados recentemente só com sessão, atualiza pelo evento e limpa ao sair', () => {
+    expect(fonte).toContain("import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte'");
+    expect(fonte).toContain('recentes={tocadosRecentemente.itens}');
+    const semSessao = fonte.slice(fonte.indexOf('if (!logada) {'), fonte.indexOf('let ativo = true;'));
+    expect(semSessao).toContain('tocadosRecentemente.parar()');
+    expect(semSessao).toContain('salvos.esquecer()');
+    const comSessao = fonte.slice(fonte.indexOf('let ativo = true;'), fonte.indexOf('libraryStats()'));
+    expect(comSessao).toContain('tocadosRecentemente.iniciar()');
+    expect(fonte.slice(fonte.indexOf('ativo = false;'))).toContain('tocadosRecentemente.parar()');
+  });
+
+  it('a barra compacta segue ocupando a largura inteira, agora na linha de baixo', () => {
     expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
-    expect(regra('.reprodutor')).toContain('grid-row: 1');
     expect(regra('.reprodutor')).toContain('align-self: end');
+    expect(regra(".casca[data-variante='compacta'] .reprodutor")).not.toContain('grid-column');
   });
 });

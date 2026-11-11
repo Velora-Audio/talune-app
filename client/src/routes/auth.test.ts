@@ -14,6 +14,15 @@ describe('tela de auth', () => {
     expect(body).not.toContain('Criar conta');
   });
 
+  it('mantém o h1 só para leitor de tela, com o foco da rota', () => {
+    const { body } = render(Auth);
+
+    expect(body).toContain(
+      '<h1 id="auth-title" class="tl-visualmente-oculto" data-focus-key="route-auth" tabindex="-1">Login</h1>',
+    );
+    expect(body.match(/<h1/g)).toHaveLength(1);
+  });
+
   it('oferece só o modo janela do app (device removido: sem direito no TIDAL)', () => {
     const { body } = render(Auth);
 

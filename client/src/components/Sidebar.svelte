@@ -1,20 +1,9 @@
 <script module lang="ts">
-  import type { NomeIcone } from '../lib/navegacao';
-
-  export interface ItemColecao {
-    id: string;
-    rotulo: string;
-    rota: string;
-    contagem?: number | null;
-    requiresSession?: boolean;
-    icone?: NomeIcone;
-  }
-
   export interface ItemPlaylist {
     id: string;
     rotulo: string;
     rota: string;
-    meta?: string | null;
+    imageId?: string | null;
     requiresSession?: boolean;
   }
 
@@ -40,26 +29,62 @@
   import Simbolo from './Simbolo.svelte';
   import { barraLateral } from '../lib/barraLateral.svelte';
   import { plataforma } from '../lib/janela/plataforma.svelte';
-  import { secoesVisiveis, type Destino } from '../lib/navegacao';
+  import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
+  import { falhaDeCapa } from '../lib/ipc/capaFalha';
+  import type { ItemRecente } from '../lib/ipc/recentes';
+  import {
+    secoesVisiveis,
+    type ContagensColecao,
+    type Destino,
+    type ItemColecao,
+  } from '../lib/navegacao';
 
   interface Propriedades {
     logada: boolean;
-    itensColecao?: ItemColecao[];
+    contagens?: ContagensColecao | null;
     playlists?: ItemPlaylist[];
+    recentes?: ItemRecente[];
   }
 
-  let { logada, itensColecao = [], playlists = [] }: Propriedades = $props();
+  let {
+    logada,
+    contagens = null,
+    playlists = [],
+    recentes = [],
+  }: Propriedades = $props();
 
-  const secoes = $derived(secoesVisiveis(logada));
-  const colecaoVisivel = $derived(itensColecao.filter((item) => itemVisivel(item, logada)));
-  const conviteColecao = $derived(precisaEntrar(itensColecao, logada));
+  const TAMANHO_CAPA_PLAYLIST = 160;
+
+  const secoes = $derived(secoesVisiveis(logada, contagens));
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
   const convitePlaylists = $derived(precisaEntrar(playlists, logada));
   let navegacao: HTMLElement | undefined = $state(undefined);
+  let rolagem = $state(false);
 
   $effect(() => {
     navegacao?.addEventListener('keydown', moverFoco);
     return () => navegacao?.removeEventListener('keydown', moverFoco);
+  });
+
+  function medirRolagem(): void {
+    const alvo = navegacao;
+    rolagem = alvo !== undefined && alvo.scrollHeight > alvo.clientHeight;
+  }
+
+  $effect(() => {
+    void logada;
+    void contagens;
+    void playlists.length;
+    void recentes.length;
+    void barraLateral.recolhida;
+    medirRolagem();
+    const alvo = navegacao;
+    if (alvo === undefined || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observador = new ResizeObserver(medirRolagem);
+    observador.observe(alvo);
+    return () => observador.disconnect();
   });
 
   function moverFoco(evento: KeyboardEvent): void {
@@ -98,6 +123,14 @@
   function rotaAtual(rota: string): 'page' | undefined {
     return router.location === rota ? 'page' : undefined;
   }
+
+  function capaDaPlaylist(item: ItemPlaylist): string | null {
+    return urlDaCapa(MOLDE_DE_CAPA_LOCAL, item.imageId ?? null, TAMANHO_CAPA_PLAYLIST);
+  }
+
+  function capaDoRecente(item: ItemRecente): string | null {
+    return urlDaCapa(MOLDE_DE_CAPA_LOCAL, item.imageId, TAMANHO_CAPA_PLAYLIST);
+  }
 </script>
 
 {#snippet destino(item: Destino)}
@@ -110,6 +143,9 @@
   >
     <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
+    {#if contagemVisivel(item.contagem)}
+      <span class="contagem">{item.contagem}</span>
+    {/if}
   </a>
 {/snippet}
 
@@ -121,7 +157,7 @@
     aria-label={item.rotulo}
     title={barraLateral.recolhida ? item.rotulo : undefined}
   >
-    <Icone nome={item.icone ?? 'biblioteca'} />
+    <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
     {#if contagemVisivel(item.contagem)}
       <span class="contagem">{item.contagem}</span>
@@ -129,13 +165,42 @@
   </a>
 {/snippet}
 
-{#snippet linhaPlaylist(item: ItemPlaylist)}
-  <a class="playlist" href={'#' + item.rota} aria-label={item.rotulo}>
-    <span class="playlist-arte" aria-hidden="true"><Icone nome="fila" /></span>
+{#snippet linhaPlaylist(item: ItemPlaylist, capa: string | null)}
+  <a
+    class="playlist"
+    href={'#' + item.rota}
+    aria-label={item.rotulo}
+    title={barraLateral.recolhida ? item.rotulo : undefined}
+  >
+    <span class="playlist-arte" aria-hidden="true">
+      <Icone nome="lista-musica" tamanho="pequeno" />
+      {#if capa}
+        <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
+      {/if}
+    </span>
     <span class="playlist-texto">
       <span class="playlist-titulo">{item.rotulo}</span>
-      {#if (item.meta?.trim().length ?? 0) > 0}
-        <span class="playlist-meta">{item.meta}</span>
+    </span>
+  </a>
+{/snippet}
+
+{#snippet linhaRecente(item: ItemRecente, capa: string | null)}
+  <a
+    class="playlist"
+    href={'#' + item.rota}
+    aria-label={item.subtipo ? `${item.rotulo}, ${item.subtipo}` : item.rotulo}
+    title={barraLateral.recolhida ? item.rotulo : undefined}
+  >
+    <span class="playlist-arte" aria-hidden="true">
+      <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : item.tipo === 'artist' ? 'artista' : 'album'} tamanho="pequeno" />
+      {#if capa}
+        <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
+      {/if}
+    </span>
+    <span class="playlist-texto">
+      <span class="playlist-titulo">{item.rotulo}</span>
+      {#if item.subtipo}
+        <span class="playlist-subtipo">{item.subtipo}</span>
       {/if}
     </span>
   </a>
@@ -175,25 +240,38 @@
     </button>
   </div>
 
-  <nav class="navegacao" aria-label="Principal" bind:this={navegacao}>
+  <nav class="navegacao" aria-label="Principal" bind:this={navegacao} data-rolagem={rolagem}>
     <ul class="grupo">
       {#each secoes.principal as item (item.rota)}
         <li>{@render destino(item)}</li>
       {/each}
     </ul>
 
-    {#if secoes.colecao.length > 0 || itensColecao.length > 0}
+    {#if secoes.colecao.length > 0}
       <div class="secao">
-        <p class="titulo-grupo">Coleção</p>
+        <a
+          class="titulo-grupo titulo-hub"
+          href="#/library"
+          aria-label="Ver todas as coleções"
+          aria-current={rotaAtual('/library')}
+          title={barraLateral.recolhida ? 'Ver todas as coleções' : undefined}
+        >
+          Coleção
+        </a>
         <ul class="grupo" aria-label="Coleção">
-          {#each secoes.colecao as item (item.rota)}
-            <li>{@render destino(item)}</li>
-          {/each}
-          {#if conviteColecao}
-            {@render convite('Entrar para ver a coleção')}
-          {/if}
-          {#each colecaoVisivel as item (item.id)}
+          {#each secoes.colecao as item (item.id)}
             <li>{@render itemColecao(item)}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
+    {#if logada && recentes.length > 0}
+      <div class="secao">
+        <p class="titulo-grupo">Tocados recentemente</p>
+        <ul class="grupo" aria-label="Tocados recentemente">
+          {#each recentes as item (item.id)}
+            <li>{@render linhaRecente(item, capaDoRecente(item))}</li>
           {/each}
         </ul>
       </div>
@@ -201,13 +279,14 @@
 
     {#if playlists.length > 0}
       <div class="secao">
-        <p class="titulo-grupo">Suas playlists</p>
-        <ul class="grupo" aria-label="Suas playlists">
+        <p class="titulo-grupo">Playlists</p>
+        <ul class="grupo" aria-label="Playlists">
           {#if convitePlaylists}
             {@render convite('Entrar para ver suas playlists')}
           {/if}
           {#each playlistsVisiveis as item (item.id)}
-            <li>{@render linhaPlaylist(item)}</li>
+            {@const capa = capaDaPlaylist(item)}
+            <li>{@render linhaPlaylist(item, capa)}</li>
           {/each}
         </ul>
       </div>
@@ -311,7 +390,16 @@
     min-block-size: 0;
     overflow-block: auto;
     overscroll-behavior-block: contain;
+  }
+
+  .navegacao[data-rolagem='true'] {
     scrollbar-gutter: stable;
+  }
+
+  @supports not (scrollbar-gutter: stable) {
+    .navegacao[data-rolagem='true'] {
+      padding-inline-end: var(--tl-space-sm);
+    }
   }
 
   .grupo {
@@ -325,6 +413,7 @@
   }
 
   .titulo-grupo {
+    display: block flow;
     padding-block: var(--tl-space-sm) var(--tl-space-xs);
     padding-inline: var(--tl-space-sm);
     color: var(--tl-color-text-muted);
@@ -333,6 +422,15 @@
     letter-spacing: var(--tl-type-label-tracking);
     line-height: var(--tl-type-label-line-height);
     text-transform: var(--tl-type-label-transform);
+  }
+
+  .titulo-hub {
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--tl-color-text-primary);
+    }
   }
 
   .item {
@@ -371,7 +469,7 @@
         inset-block: var(--tl-space-sm);
         inline-size: calc(var(--tl-size-hairline) * 2);
         border-radius: var(--tl-radius-pill);
-        background-color: var(--tl-color-accent);
+        background-color: var(--tl-accent-efetivo);
       }
     }
   }
@@ -393,7 +491,7 @@
   }
 
   .item[aria-current='page'] .contagem {
-    color: var(--tl-color-accent);
+    color: var(--tl-accent-efetivo);
   }
 
   .playlist {
@@ -422,11 +520,23 @@
   .playlist-arte {
     display: block grid;
     place-items: center;
-    inline-size: var(--tl-size-control-height-desktop);
-    block-size: var(--tl-size-control-height-desktop);
+    inline-size: var(--tl-size-cover-row);
+    block-size: var(--tl-size-cover-row);
     border-radius: var(--tl-radius-art);
     background-color: var(--tl-color-surface-raised);
     color: var(--tl-color-text-secondary);
+    overflow: hidden;
+  }
+
+  .playlist-arte > * {
+    grid-area: 1 / 1;
+  }
+
+  .playlist-capa {
+    display: block flow;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
   }
 
   .playlist-texto {
@@ -443,10 +553,13 @@
     line-height: var(--tl-type-body-small-line-height);
   }
 
-  .playlist-meta {
+  .playlist-subtipo {
+    overflow: hidden;
     color: var(--tl-color-text-muted);
-    font-size: var(--tl-type-size-micro);
-    line-height: var(--tl-type-label-line-height);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .rodape {
@@ -467,6 +580,12 @@
 
     .item {
       justify-content: center;
+    }
+
+    .playlist {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      padding-inline: 0;
     }
   }
 

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import HeroContinuar from './HeroContinuar.svelte';
+import { MOLDE_DE_CAPA_LOCAL } from '../../lib/ipc/capas';
 import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -86,6 +87,18 @@ describe('HeroContinuar', () => {
     expect(body).toContain('inline-size: 100%');
   });
 
+  it('mostra a capa do mix pelo ticket e pelo id público com o molde local', () => {
+    const ticket = corpo({
+      tipo: 'playlist',
+      imagemId: 't:00112233445566778899aabbccddeeff',
+      images: MOLDE_DE_CAPA_LOCAL,
+    });
+    const publico = corpo({ tipo: 'playlist', imagemId: 'ab12/cd34', images: MOLDE_DE_CAPA_LOCAL });
+
+    expect(ticket).toContain('src="talune-cover://localhost/image%2F640%2Ft%3A00112233445566778899aabbccddeeff"');
+    expect(publico).toContain('src="talune-cover://localhost/image%2F640%2Fab12%2Fcd34"');
+  });
+
   it('mostra a capa decorativa quando o template resolve a URL', () => {
     const body = corpo({ imagemId: 'alb/1', images: TEMPLATE });
 
@@ -96,7 +109,7 @@ describe('HeroContinuar', () => {
     expect(body).not.toContain('loading="lazy"');
   });
 
-  it('não desenha capa sem template, sem id ou com template inválido', () => {
+  it('não desenha imagem sem template, sem id ou com template inválido', () => {
     expect(corpo({ imagemId: 'alb/1' })).not.toContain('<img');
     expect(corpo({ images: TEMPLATE })).not.toContain('<img');
     expect(
@@ -105,6 +118,50 @@ describe('HeroContinuar', () => {
     expect(corpo({ imagemId: 'https://atacante.example/x.jpg', images: TEMPLATE })).not.toContain(
       '<img',
     );
+  });
+
+  it.each([
+    ['album', 'bx-album-covers'],
+    ['artist', 'bx-microphone-alt-2'],
+    ['playlist', 'bx-list-music'],
+    ['track', 'bx-music'],
+  ] as const)('sempre mantém o espaço da capa de %s, com o glifo do tipo quando não há imagem', (tipo, glifo) => {
+    const semImagem = corpo({ tipo, imagemId: null, images: null });
+    const semTemplate = corpo({ tipo, imagemId: 'x/1', images: null });
+    const semId = corpo({ tipo, imagemId: null, images: TEMPLATE });
+
+    for (const body of [semImagem, semTemplate, semId]) {
+      expect(body).toContain('class="capa');
+      expect(body).toContain(`data-tipo="${tipo}"`);
+      expect(body).toContain(glifo);
+      expect(body).not.toContain('<img');
+    }
+  });
+
+  it.each(['album', 'artist', 'playlist', 'track'] as const)(
+    'mostra a imagem de %s quando o item tem imagem e template',
+    (tipo) => {
+      const body = corpo({ tipo, imagemId: 'ab/cd', images: TEMPLATE });
+
+      expect(body).toContain('src="talune-cover://localhost/image%2F640%2Fab%2Fcd"');
+      expect(body).toContain(`data-tipo="${tipo}"`);
+    },
+  );
+
+  it('usa o glifo de música quando o tipo não é informado', () => {
+    const body = corpo({ imagemId: null, images: null });
+
+    expect(body).toContain('class="capa');
+    expect(body).toContain('bx-music');
+  });
+
+  it('mantém a capa visível quando a imagem falha, com o espaço e o glifo atrás dela', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('falhaDeCapa(');
+    expect(origem).not.toContain('{#if capaUrl}\n    <div class="capa"');
+    expect(origem).toMatch(/\{#if capaUrl\}\s*<img/);
+    expect(origem).toContain("from '../Icone.svelte'");
   });
 
   it('só oferece a ação secundária quando existe callback', () => {

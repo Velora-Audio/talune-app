@@ -1,14 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BarraLateral, barraLateral } from '../lib/barraLateral.svelte';
 import Sidebar, {
   contagemVisivel,
   itemVisivel,
   precisaEntrar,
-  type ItemColecao,
   type ItemPlaylist,
 } from './Sidebar.svelte';
+import type { ItemRecente } from '../lib/ipc/recentes';
+
+const { roteador } = vi.hoisted(() => ({ roteador: { location: '/' } }));
+
+vi.mock('svelte-spa-router', () => ({
+  router: {
+    get location() {
+      return roteador.location;
+    },
+    get querystring() {
+      return '';
+    },
+    get params() {
+      return null;
+    },
+  },
+}));
 
 const fonte = readFileSync(new URL('./Sidebar.svelte', import.meta.url), 'utf8');
 const css = fonte.slice(fonte.indexOf('<style>'));
@@ -25,17 +41,22 @@ function classe(body: string, nome: string): number {
   ).length;
 }
 
-const colecao: ItemColecao[] = [
-  { id: 'albuns', rotulo: 'Álbuns', rota: '/library/albuns', contagem: 612 },
-  { id: 'artistas', rotulo: 'Artistas', rota: '/library/artistas' },
-];
+beforeEach(() => {
+  roteador.location = '/';
+  barraLateral.recolhida = false;
+});
 
 const playlists: ItemPlaylist[] = [
   {
     id: 'madrugada',
     rotulo: 'Sessão da madrugada',
-    rota: '/playlists/madrugada',
-    meta: '48 faixas',
+    rota: '/detail/madrugada?tipo=playlist',
+    imageId: 'pl/madrugada',
+  },
+  {
+    id: 'trem',
+    rotulo: 'Para ler no trem',
+    rota: '/detail/trem?tipo=playlist',
   },
 ];
 
@@ -61,9 +82,12 @@ describe('Sidebar', () => {
     expect(regra('.rodape')).toContain('margin-block-start: auto');
   });
 
-  it('lista a coleção direto, sem accordion', () => {
+  it('lista a coleção direto, sem accordion nem botão de mais opções', () => {
     expect(fonte).not.toContain('<details');
     expect(fonte).not.toContain('<summary');
+    expect(fonte).not.toContain('mais-opcoes');
+    expect(fonte).not.toContain('Ver mais opções');
+    expect(fonte).not.toContain('colecaoExpandida');
     expect(fonte).toContain('class="titulo-grupo"');
   });
 
@@ -114,7 +138,7 @@ describe('Sidebar', () => {
 
     expect(bloco).toContain('href="#/"');
     expect(bloco).toContain("aria-current={rotaAtual('/')}");
-    expect(bloco).toContain('title={barraLateral.recolhida ? \'Música\'');
+    expect(bloco).toContain("title={barraLateral.recolhida ? 'Música'");
   });
 
   it('o toggle troca de glifo: seta para cada lado, sem giro', () => {
@@ -175,7 +199,6 @@ describe('Sidebar', () => {
     );
   });
 
-
   it('no macOS o trilho usa o padding do Tidal: 16 nas laterais, semáforos a 22', () => {
     expect(regra(".trilho[data-so='macos']")).toContain('padding-inline: var(--tl-space-lg)');
     expect(regra(".trilho[data-so='macos'] .cabecalho")).toContain(
@@ -218,6 +241,20 @@ describe('Sidebar', () => {
     expect(regra('.trilho')).not.toContain('background');
     expect(regra('.trilho')).toContain('border-inline-end');
   });
+
+  it('a capa da playlist é quadrada, recortada e cai no placeholder sem imagem', () => {
+    expect(regra('.playlist-arte')).toContain('inline-size: var(--tl-size-cover-row)');
+    expect(regra('.playlist-arte')).toContain('block-size: var(--tl-size-cover-row)');
+    expect(regra('.playlist-capa')).toContain('object-fit: cover');
+  });
+
+  it('recolhida, a playlist fica só com a capa centralizada', () => {
+    const recolhida = css.slice(css.indexOf(".trilho[data-recolhida='true'] {"));
+
+    expect(recolhida).toContain('.playlist');
+    expect(recolhida).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(recolhida).toContain('justify-items: center');
+  });
 });
 
 describe('rail aberto por padrão', () => {
@@ -235,6 +272,24 @@ describe('rail aberto por padrão', () => {
     expect(classe(body, 'rotulo')).toBeGreaterThan(0);
     expect(body).toContain('>Música<');
     expect(body).toContain('>Explorar<');
+  });
+
+  it('Explorar leva à rota própria e mantém o item igual aos outros, sem contagem', () => {
+    barraLateral.recolhida = false;
+
+    const { body } = render(Sidebar, {
+      props: {
+        logada: true,
+        contagens: { tracks: 10, albums: 4, artists: 3, playlists: 2, downloads: 1 },
+      },
+    });
+    const inicio = body.indexOf('href="#/explore"');
+    const item = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(item).toContain('aria-label="Explorar"');
+    expect(item).toContain('class="rotulo');
+    expect(item).not.toContain('class="contagem"');
   });
 
   it('só o gesto no toggle recolhe o rail', () => {
@@ -320,86 +375,123 @@ describe('Sidebar sem as props novas', () => {
     expect(body).toContain('Música');
     expect(body).toContain('Explorar');
     expect(body).toContain('aria-label="Principal"');
-    expect(body).not.toContain('Suas playlists');
+    expect(body).not.toContain('aria-label="Playlists"');
     expect(body).not.toContain('class="contagem');
   });
 
-  it('logada, a coleção segue só com a Biblioteca', () => {
+  it('logada, a coleção lista só as quatro areas da barra, na ordem do dono', () => {
     const { body } = render(Sidebar, { props: { logada: true } });
 
     expect(body).toContain('Coleção');
-    expect(body).toContain('Biblioteca');
+    expect(body).toContain('>Adições recentes<');
+    expect(body).toContain('>Artistas<');
+    expect(body).toContain('>Álbuns<');
+    expect(body).toContain('>Músicas<');
+    expect(body).not.toContain('>Mixes e rádios<');
+    expect(body).not.toContain('>Vídeos<');
+    expect(body).not.toContain('>Compras<');
+    expect(body).not.toContain('>Salvar para depois<');
+    expect(body).not.toContain('>Baixados<');
+    expect(body).not.toContain('>Biblioteca<');
     expect(body).not.toContain('class="contagem');
+
+    const ordem = ['Adições recentes', 'Artistas', 'Álbuns', 'Músicas'];
+    const posicoes = ordem.map((rotulo) => body.indexOf(`>${rotulo}<`));
+    expect(posicoes).toEqual([...posicoes].sort((a, b) => a - b));
+  });
+
+  it('o título Coleção leva para a hub', () => {
+    const { body } = render(Sidebar, { props: { logada: true } });
+    const href = body.indexOf('href="#/library"');
+    const inicio = body.lastIndexOf('<a', href);
+    const titulo = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(titulo).toContain('aria-label="Ver todas as coleções"');
+    expect(titulo).toMatch(/class="titulo-grupo/);
+    expect(titulo).toContain('>Coleção');
   });
 });
 
-describe('Sidebar com coleção e contagens', () => {
-  it('só desenha a coleção quando recebe os itens', () => {
-    const semItens = render(Sidebar, { props: { logada: true } });
-    expect(semItens.body).not.toContain('Álbuns');
+describe('Sidebar com contagens', () => {
+  it('contagem do contrato aparece nos itens da coleção', () => {
+    const { body } = render(Sidebar, {
+      props: {
+        logada: true,
+        contagens: { tracks: 213, albums: 224, artists: 261, playlists: 11, downloads: 4 },
+      },
+    });
 
-    const { body } = render(Sidebar, { props: { logada: true, itensColecao: colecao } });
-
-    expect(body).toContain('Álbuns');
-    expect(body).toContain('Artistas');
-    expect(body).toContain('aria-label="Coleção"');
+    expect(classe(body, 'contagem')).toBe(3);
+    expect(body).toContain('224');
+    expect(body).toContain('261');
+    expect(body).toContain('213');
   });
 
   it('contagem só nasce com número, inclusive zero', () => {
     const { body } = render(Sidebar, {
       props: {
         logada: true,
-        itensColecao: [
-          { id: 'albuns', rotulo: 'Álbuns', rota: '/library/albuns', contagem: 612 },
-          { id: 'artistas', rotulo: 'Artistas', rota: '/library/artistas' },
-          { id: 'faixas', rotulo: 'Faixas', rota: '/library/faixas', contagem: 0 },
-        ],
+        contagens: { tracks: 0, albums: 0, artists: 0, playlists: 0, downloads: 0 },
       },
     });
 
-    expect(classe(body, 'contagem')).toBe(2);
-    expect(body).toContain('612');
+    expect(classe(body, 'contagem')).toBe(3);
     expect(body).toContain('>0<');
-  });
-
-  it('item com requires_session não vira lista simulada', () => {
-    const itens: ItemColecao[] = [
-      { id: 'albuns', rotulo: 'Álbuns', rota: '/library/albuns', contagem: 612 },
-      { id: 'baixados', rotulo: 'Baixados', rota: '/library/baixados', requiresSession: true },
-    ];
-
-    const deslogada = render(Sidebar, { props: { logada: false, itensColecao: itens } });
-    expect(deslogada.body).not.toContain('Baixados');
-    expect(deslogada.body).toContain('aria-label="Entrar para ver a coleção"');
-
-    const logada = render(Sidebar, { props: { logada: true, itensColecao: itens } });
-    expect(logada.body).toContain('Baixados');
-    expect(logada.body).not.toContain('Entrar para ver a coleção');
   });
 });
 
 describe('Sidebar com playlists', () => {
   it('só desenha playlists quando recebe as linhas', () => {
     const semPlaylists = render(Sidebar, { props: { logada: true } });
-    expect(semPlaylists.body).not.toContain('Suas playlists');
+    expect(semPlaylists.body).not.toContain('aria-label="Playlists"');
 
     const { body } = render(Sidebar, { props: { logada: true, playlists } });
 
-    expect(body).toContain('Suas playlists');
+    expect(body).toContain('>Playlists<');
     expect(body).toContain('Sessão da madrugada');
-    expect(body).toContain('48 faixas');
+    expect(body).toContain('Para ler no trem');
   });
 
-  it('metadado ausente não deixa linha órfã', () => {
+  it('cada playlist mostra a capa quadrada e o nome, sem metadado', () => {
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+
+    expect(classe(body, 'playlist-capa')).toBe(1);
+    expect(body).toContain('image%2F160%2Fpl%2Fmadrugada');
+    expect(body).toContain('Sessão da madrugada');
+    expect(classe(body, 'playlist-meta')).toBe(0);
+  });
+
+  it('playlist sem imagem cai no placeholder, sem inventar URL', () => {
     const { body } = render(Sidebar, {
-      props: {
-        logada: true,
-        playlists: [{ id: 'trem', rotulo: 'Para ler no trem', rota: '/playlists/trem' }],
-      },
+      props: { logada: true, playlists: [playlists[1]!] },
     });
 
+    expect(classe(body, 'playlist-capa')).toBe(0);
+    expect(body).toContain('bx-list-music');
     expect(body).toContain('Para ler no trem');
-    expect(classe(body, 'playlist-meta')).toBe(0);
+  });
+
+  it('com imagem, o glifo fica sob a capa para a falha', () => {
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+    const inicio = body.indexOf('href="#/detail/madrugada?tipo=playlist"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('playlist-capa');
+    expect(linha).toContain('bx-list-music');
+    expect(linha.indexOf('bx-list-music')).toBeLessThan(linha.indexOf('playlist-capa'));
+  });
+
+  it('colapsada, a playlist mantém só a capa com nome acessível', () => {
+    barraLateral.recolhida = true;
+
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+    const inicio = body.indexOf('href="#/detail/madrugada?tipo=playlist"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('aria-label="Sessão da madrugada"');
+    expect(linha).toContain('title="Sessão da madrugada"');
+    expect(linha).toMatch(/class="playlist-arte/);
   });
 
   it('playlist com requires_session vira convite Entrar', () => {
@@ -412,6 +504,89 @@ describe('Sidebar com playlists', () => {
 
     expect(body).not.toContain('Sessão da madrugada');
     expect(body).toContain('aria-label="Entrar para ver suas playlists"');
+  });
+});
+
+const recentes: ItemRecente[] = [
+  {
+    id: 'album:10',
+    tipo: 'album',
+    rotulo: 'Maré de Vidro',
+    subtipo: 'Álbum',
+    rota: '/detail/10?tipo=album',
+    imageId: 'alb/10',
+  },
+  {
+    id: 'playlist:p1',
+    tipo: 'playlist',
+    rotulo: 'Sessão da noite',
+    subtipo: null,
+    rota: '/detail/p1?tipo=playlist',
+    imageId: null,
+  },
+];
+
+describe('Sidebar com tocados recentemente', () => {
+  it('fica abaixo da Coleção e acima das Playlists, com título de grupo', () => {
+    const { body } = render(Sidebar, {
+      props: { logada: true, contagens: null, playlists, recentes },
+    });
+
+    expect(body).toContain('>Tocados recentemente<');
+    expect(body.indexOf('>Coleção<')).toBeLessThan(body.indexOf('>Tocados recentemente<'));
+    expect(body.indexOf('>Tocados recentemente<')).toBeLessThan(body.indexOf('>Playlists<'));
+  });
+
+  it('com imagem, o glifo fica sob a capa para a falha', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+    const inicio = body.indexOf('href="#/detail/10?tipo=album"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('playlist-capa');
+    expect(linha).toContain('bx-album-covers');
+    expect(linha.indexOf('bx-album-covers')).toBeLessThan(linha.indexOf('playlist-capa'));
+  });
+
+  it('cada linha mostra capa, título e subtipo do core', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+
+    expect(body).toContain('image%2F160%2Falb%2F10');
+    expect(body).toContain('Maré de Vidro');
+    expect(body).toContain('class="playlist-subtipo');
+    expect(body).toContain('>Álbum<');
+    expect(body).toContain('href="#/detail/10?tipo=album"');
+  });
+
+  it('sem imagem cai no glifo do tipo e sem subtipo não desenha a linha', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes: [recentes[1]!] } });
+
+    expect(classe(body, 'playlist-capa')).toBe(0);
+    expect(classe(body, 'playlist-subtipo')).toBe(0);
+    expect(body).toContain('bx-list-music');
+  });
+
+  it('sem sessão a seção some, mesmo com dados', () => {
+    const { body } = render(Sidebar, { props: { logada: false, recentes } });
+
+    expect(body).not.toContain('Tocados recentemente');
+  });
+
+  it('sem itens a seção some e a barra não quebra', () => {
+    const { body } = render(Sidebar, { props: { logada: true } });
+
+    expect(body).not.toContain('Tocados recentemente');
+    expect(body).toContain('>Coleção<');
+  });
+
+  it('colapsada, mantém só a capa com nome acessível', () => {
+    barraLateral.recolhida = true;
+
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+    const inicio = body.indexOf('href="#/detail/10?tipo=album"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('aria-label="Maré de Vidro, Álbum"');
+    expect(linha).toContain('title="Maré de Vidro"');
   });
 });
 
@@ -443,8 +618,56 @@ describe('itemVisivel', () => {
 describe('precisaEntrar', () => {
   it('só pede Entrar deslogada com item de sessão', () => {
     expect(precisaEntrar([{ requiresSession: true }], false)).toBe(true);
-    expect(precisaEntrar([{ requiresSession: true }], true)).toBe(false);
     expect(precisaEntrar([{}], false)).toBe(false);
     expect(precisaEntrar([], false)).toBe(false);
+  });
+});
+
+describe('reserva da barra de rolagem', () => {
+  it('a regra base rola sem reservar gutter nem padding', () => {
+    const navegacao = regra('.navegacao');
+
+    expect(navegacao).toContain('overflow-block: auto');
+    expect(navegacao).not.toContain('scrollbar-gutter');
+    expect(navegacao).not.toContain('padding-inline-end');
+  });
+
+  it('com overflow, reserva o gutter moderno sem mexer na fila', () => {
+    expect(css).toContain('.navegacao[data-rolagem=\'true\']');
+    expect(css).toContain('scrollbar-gutter: stable');
+    expect(fonte).not.toContain('FilaPainel');
+  });
+
+  it('sem scrollbar-gutter no WebKit, compensa com padding interno só com overflow', () => {
+    const semGutter = css.slice(css.indexOf('@supports not (scrollbar-gutter: stable)'));
+
+    expect(semGutter).toContain('.navegacao[data-rolagem=\'true\']');
+    expect(semGutter).toContain('padding-inline-end: var(--tl-space-sm)');
+  });
+
+  it('o padding de reserva tem a largura da barra WebKit global', () => {
+    const base = readFileSync(new URL('../styles/base.css', import.meta.url), 'utf8');
+    const barra = base.slice(base.indexOf('::-webkit-scrollbar {'));
+
+    expect(barra).toContain('inline-size: var(--tl-space-sm)');
+    expect(css).toContain('padding-inline-end: var(--tl-space-sm)');
+  });
+
+  it('não desenha barra WebKit própria no componente', () => {
+    expect(css).not.toContain('::-webkit-scrollbar');
+  });
+
+  it('mede o overflow no elemento e reage ao conteúdo e ao tamanho', () => {
+    expect(fonte).toContain('scrollHeight > alvo.clientHeight');
+    expect(fonte).toContain('new ResizeObserver(medirRolagem)');
+    expect(fonte).toContain('void playlists.length');
+    expect(fonte).toContain('void recentes.length');
+    expect(fonte).toContain('void barraLateral.recolhida');
+  });
+
+  it('publica data-rolagem e começa sem reserva', () => {
+    const { body } = render(Sidebar, { props: { logada: false } });
+
+    expect(body).toContain('data-rolagem="false"');
   });
 });

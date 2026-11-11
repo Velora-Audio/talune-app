@@ -8,6 +8,12 @@ Dar ao shell duas áreas visuais distintas: a logada, com coleção e biblioteca
 deslogada, sem elas. O trilho lateral segue a anatomia do `nav.rail` da maquete
 merged, com a coleção em accordion e o hover da variante A.
 
+Atualização 2026-11-09: o accordion e o grupo expansível saíram. A barra mostra
+Adições recentes, Artistas, Álbuns e Músicas sob "Coleção", com o título ligado
+à hub em `/library`, e as playlists em seção própria com capa. A fonte vigente é
+`2026-11-09-colecao-hub-e-playlists-na-barra.md`; os itens abaixo ficam como
+histórico da primeira entrega.
+
 ## 2. Escopo
 
 Dentro:
@@ -36,7 +42,8 @@ Fora:
 
 - marca;
 - principal: Início, Explorar, Fila;
-- coleção em accordion aberto por padrão, com Biblioteca;
+- coleção com Adições recentes, Artistas, Álbuns e Músicas; playlists em seção
+  própria;
 - rodapé: Ajustes.
 
 ### Deslogada
@@ -60,15 +67,17 @@ O estado vem de `authStatus()`. Falha na chamada cai em deslogada.
   accent de `2px` à esquerda via `::before`.
 - Hover: fundo `overlay-hover` e texto primário. Sem contorno, sem barra accent.
 - Foco: anel global de `base.css`, sem override.
-- Accordion: `<details>` nativo, aberto por padrão, `<summary>` com ícone,
-  rótulo e chevron; painel recuado por `--tl-space-md`.
+- Accordion: removido em 2026-11-09; o título do grupo é link para `/library`.
+  O estado `colecaoExpandida` não existe mais.
 
 Ícones são de traço, desenhados no repositório, sem cópia da maquete.
 
 ## 5. Dados
 
 `secoesVisiveis(logada)` devolve `principal` e `colecao`. `principal` é igual nos
-dois estados. `colecao` tem só Biblioteca e fica vazia quando deslogada.
+dois estados. `colecao` tem Adições recentes, Artistas, Álbuns e Músicas e fica
+vazia quando deslogada. `colecoesDaHub(contagens)` devolve todos os atalhos da
+hub. As playlists vêm de `libraryPlaylists`, não de `secoesVisiveis`.
 
 Nenhuma contagem, playlist ou nome de dispositivo é inventado. Esses elementos
 entram quando o contrato do core os entregar.

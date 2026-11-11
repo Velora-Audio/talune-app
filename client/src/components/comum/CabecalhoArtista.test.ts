@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatarSeguidores } from './CabecalhoArtista.svelte';
+import { render } from 'svelte/server';
+import CabecalhoArtista, { formatarSeguidores } from './CabecalhoArtista.svelte';
+import type { CatalogImageTemplate } from '../../lib/ipc/types';
+
+const ESCADA_DE_ARTISTA: CatalogImageTemplate = {
+  url: 'https://resources.tidal.com/images/{id}/{size}x{size}.jpg',
+  sizes: [160, 320, 480, 750],
+};
 
 describe('CabecalhoArtista helpers', () => {
   it('formata contagem de seguidores de forma legível', () => {
@@ -9,5 +16,28 @@ describe('CabecalhoArtista helpers', () => {
     expect(formatarSeguidores(850)).toBe('850 ouvintes');
     expect(formatarSeguidores(0)).toBeNull();
     expect(formatarSeguidores(null)).toBeNull();
+  });
+});
+
+describe('CabecalhoArtista render', () => {
+  const base = { nome: 'Íris Cobalto', aoReproduzir: () => undefined };
+
+  it('pede a foto na maior escala da artista, nunca em 1280', () => {
+    const { body } = render(CabecalhoArtista, {
+      props: { ...base, imagemId: 'art/1', images: ESCADA_DE_ARTISTA },
+    });
+
+    expect(body).toContain('image%2F750%2Fart%2F1');
+    expect(body).not.toContain('1280');
+  });
+
+  it('sem imagem_id não inventa URL; mostra o espaço de capa', () => {
+    const { body } = render(CabecalhoArtista, {
+      props: { ...base, imagemId: null, images: ESCADA_DE_ARTISTA },
+    });
+
+    expect(body).not.toContain('<img');
+    expect(body).not.toContain('talune-cover');
+    expect(body).toContain('avatar');
   });
 });

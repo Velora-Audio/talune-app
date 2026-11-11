@@ -2,9 +2,10 @@
   import Icone from '../Icone.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
+  import { iniciaisDe } from '../../lib/iniciais';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
-  export type TipoCartao = 'artist' | 'album' | 'playlist' | 'track';
+  export type TipoCartao = 'artist' | 'album' | 'playlist' | 'track' | 'video';
 
   interface Propriedades {
     titulo: string;
@@ -40,6 +41,7 @@
 
   const subtituloVisivel = $derived((subtitulo?.trim().length ?? 0) > 0);
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
+  const iniciais = $derived(tipo === 'artist' ? iniciaisDe(titulo) : '');
   const temLinkArtista = $derived(tipo !== 'artist' && (Boolean(artistaId) || Boolean(aoAbrirArtista)));
 </script>
 
@@ -48,6 +50,8 @@
     <div class="capa" aria-hidden="true" data-imagem-id={imagemId ?? undefined}>
       {#if capaUrl}
         <img class="capa-imagem" src={capaUrl} alt="" loading="lazy" {@attach falhaDeCapa(capaUrl)} />
+      {:else if iniciais !== ''}
+        <span class="iniciais">{iniciais}</span>
       {:else}
         <Icone nome="musica" />
       {/if}
@@ -128,6 +132,14 @@
 
   .cartao[data-tipo='artist'] .capa {
     border-radius: var(--tl-radius-pill);
+  }
+
+  .iniciais {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-heading-size);
+    font-weight: var(--tl-type-heading-weight);
+    line-height: var(--tl-type-heading-line-height);
+    letter-spacing: var(--tl-type-heading-tracking);
   }
 
   .capa-imagem {

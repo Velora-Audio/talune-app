@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const comandos = vi.hoisted(() => ({
-  coverQualityGet: vi.fn(),
-  coverQualitySet: vi.fn(),
   coverAnimatedGet: vi.fn(),
   coverAnimatedSet: vi.fn(),
 }));
@@ -25,59 +23,32 @@ afterEach(() => {
 
 describe('preferenciasDeCapa', () => {
   it('começa sem verdade própria: o que o core não disse fica nulo', () => {
-    expect(preferenciasDeCapa.qualidade).toBeNull();
     expect(preferenciasDeCapa.animadas).toBeNull();
   });
 
-  it('carrega as duas preferências do core uma vez só', async () => {
-    comandos.coverQualityGet.mockResolvedValue({ quality: 'high' });
+  it('carrega a preferência de capa animada uma vez só', async () => {
     comandos.coverAnimatedGet.mockResolvedValue({ animated: false });
 
     await preferenciasDeCapa.carregar();
     await preferenciasDeCapa.carregar();
 
-    expect(preferenciasDeCapa.qualidade).toBe('high');
     expect(preferenciasDeCapa.animadas).toBe(false);
-    expect(comandos.coverQualityGet).toHaveBeenCalledTimes(1);
     expect(comandos.coverAnimatedGet).toHaveBeenCalledTimes(1);
   });
 
   it('sem resposta do core mantém nulo e permite tentar de novo', async () => {
-    comandos.coverQualityGet.mockRejectedValue({ code: 'engine_unavailable' });
     comandos.coverAnimatedGet.mockRejectedValue({ code: 'engine_unavailable' });
     await preferenciasDeCapa.carregar();
 
-    expect(preferenciasDeCapa.qualidade).toBeNull();
     expect(preferenciasDeCapa.animadas).toBeNull();
 
-    comandos.coverQualityGet.mockResolvedValue({ quality: 'standard' });
     comandos.coverAnimatedGet.mockResolvedValue({ animated: true });
     await preferenciasDeCapa.carregar();
 
-    expect(preferenciasDeCapa.qualidade).toBe('standard');
     expect(preferenciasDeCapa.animadas).toBe(true);
   });
 
-  it('só adota a qualidade que o core confirmou', async () => {
-    comandos.coverQualitySet.mockResolvedValue({ quality: 'maximum' });
-
-    expect(await preferenciasDeCapa.definirQualidade('maximum')).toBe(true);
-
-    expect(comandos.coverQualitySet).toHaveBeenCalledWith('maximum');
-    expect(preferenciasDeCapa.qualidade).toBe('maximum');
-  });
-
-  it('recusa do core vira erro visível e não muda o valor guardado', async () => {
-    preferenciasDeCapa.qualidade = 'standard';
-    comandos.coverQualitySet.mockRejectedValue({ message: 'valor inválido para cover.quality' });
-
-    expect(await preferenciasDeCapa.definirQualidade('economy')).toBe(false);
-
-    expect(preferenciasDeCapa.qualidade).toBe('standard');
-    expect(preferenciasDeCapa.erro).toBe('valor inválido para cover.quality');
-  });
-
-  it('o interruptor segue o mesmo caminho e limpa o erro anterior', async () => {
+  it('o interruptor segue o caminho do core e limpa o erro anterior', async () => {
     preferenciasDeCapa.erro = 'antigo';
     comandos.coverAnimatedSet.mockResolvedValue({ animated: false });
 

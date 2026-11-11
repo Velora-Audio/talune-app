@@ -75,7 +75,7 @@ impl MacEngine {
             Dispatcher::new(player.clone())
                 .with_login(LoginManager::new(auth.clone()))
                 .with_catalog(Catalog::new(auth))
-                .with_api(client, ""),
+                .with_session_api(client),
         ));
         Ok(Self { player, dispatcher })
     }

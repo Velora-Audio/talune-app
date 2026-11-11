@@ -40,6 +40,30 @@ describe('Cartao', () => {
     expect(body).toContain('data-tipo="album"');
   });
 
+  it('artista sem imagem mostra as iniciais e não o glifo de música', () => {
+    const semFoto = corpo({ tipo: 'artist', titulo: 'Íris Cobalto', imagemId: null });
+
+    expect(semFoto).toMatch(/class="iniciais[ "]/);
+    expect(semFoto).toContain('>ÍC<');
+    expect(semFoto).not.toContain('bx-music');
+  });
+
+  it('artista com imagem resolvida usa a imagem, sem iniciais', () => {
+    const comFoto = corpo({
+      tipo: 'artist',
+      titulo: 'Íris Cobalto',
+      imagemId: 'art/1',
+      images: { url: '', sizes: [80, 160, 320] },
+    });
+
+    expect(comFoto).toContain('capa-imagem');
+    expect(comFoto).not.toMatch(/class="iniciais[ "]/);
+  });
+
+  it('álbum sem imagem segue com o glifo, nunca com iniciais', () => {
+    expect(corpo({ tipo: 'album', imagemId: null })).not.toMatch(/class="iniciais[ "]/);
+  });
+
   it('omite o subtítulo quando ausente ou em branco', () => {
     expect(corpo({ subtitulo: null })).not.toContain('Íris Cobalto');
     expect(corpo({ subtitulo: '   ' })).not.toMatch(/class="subtitulo/);

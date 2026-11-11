@@ -4,12 +4,31 @@ import { createRawSnippet, type ComponentProps } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Trilho, { calcularInicioMaximo, destinoFaixaNoAlbum, fatiarJanela, type ItemTrilho } from './Trilho.svelte';
+import Trilho, {
+  calcularDeslocamentoDoTrilho,
+  calcularInicioMaximo,
+  calcularPassoDoCartao,
+  destinoFaixaNoAlbum,
+  fatiarJanela,
+  type ItemTrilho,
+} from './Trilho.svelte';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
 function fonte(): string {
   return readFileSync(join(aqui, 'Trilho.svelte'), 'utf8');
+}
+
+function fonteDaSeta(): string {
+  return readFileSync(join(aqui, 'SetaNavegacao.svelte'), 'utf8');
+}
+
+function fonteDoSegmentado(): string {
+  return readFileSync(join(aqui, 'Segmentado.svelte'), 'utf8');
+}
+
+function fonteDoVerTudo(): string {
+  return readFileSync(join(aqui, 'VerTudo.svelte'), 'utf8');
 }
 
 const ITENS: ItemTrilho[] = [
@@ -47,9 +66,33 @@ describe('Trilho', () => {
     );
   });
 
-  it('só mostra ver tudo quando existe callback', () => {
+  it('só mostra ver tudo quando existe destino', () => {
     expect(corpo()).not.toContain('Ver tudo');
-    expect(corpo({ verTudo: () => {} })).toContain('Ver tudo');
+    expect(corpo({ verTudo: '#/search' })).toContain('>Ver tudo</a>');
+  });
+
+  it('ver tudo é link com nome acessível pelo título da seção', () => {
+    const body = corpo({ verTudo: '#/search' });
+
+    expect(body).toContain('href="#/search"');
+    expect(body).toContain('aria-label="Ver tudo em Feito para você"');
+  });
+
+  it('esconde título e subtítulo sem perder a navegação por setas', () => {
+    const body = corpo({
+      tituloVisivel: false,
+      subtitulo: 'Selecionado para esta noite',
+      verTudo: '#/search',
+    });
+    const cabecalho = body.split('<ul')[0];
+
+    expect(cabecalho).not.toContain('<h2');
+    expect(cabecalho).not.toContain('class="subtitulo');
+    expect(cabecalho).not.toContain('class="rotulos');
+    expect(body).toContain('aria-label="Anterior: Feito para você"');
+    expect(body).toContain('aria-label="Próximo: Feito para você"');
+    expect(body).toContain('aria-label="Feito para você"');
+    expect(body).toContain('aria-label="Ver tudo em Feito para você"');
   });
 
   it('liga o play de cada item quando existe callback de tocar', () => {
@@ -90,6 +133,61 @@ describe('Trilho', () => {
     expect(fatiarJanela(ITENS, 99, 5)).toHaveLength(2);
   });
 
+  it('mede o passo como a largura de um cartão mais a folga', () => {
+    expect(calcularPassoDoCartao(180, 12)).toBe(192);
+    expect(calcularPassoDoCartao(180, 0)).toBe(180);
+    expect(calcularPassoDoCartao(180, -8)).toBe(180);
+    expect(calcularPassoDoCartao(0, 12)).toBe(0);
+    expect(calcularPassoDoCartao(Number.NaN, 12)).toBe(0);
+    expect(calcularPassoDoCartao(180, Number.NaN)).toBe(0);
+  });
+
+  it('avança e volta exatamente um cartão por clique', () => {
+    const passo = calcularPassoDoCartao(180, 12);
+
+    expect(calcularDeslocamentoDoTrilho(0, passo, 1000, 1)).toBe(192);
+    expect(calcularDeslocamentoDoTrilho(192, passo, 1000, 1)).toBe(384);
+    expect(calcularDeslocamentoDoTrilho(384, passo, 1000, -1)).toBe(192);
+    expect(calcularDeslocamentoDoTrilho(192, passo, 1000, -1)).toBe(0);
+  });
+
+  it('trava o deslocamento nas bordas do trilho', () => {
+    expect(calcularDeslocamentoDoTrilho(960, 192, 1000, 1)).toBe(1000);
+    expect(calcularDeslocamentoDoTrilho(0, 192, 1000, -1)).toBe(0);
+    expect(calcularDeslocamentoDoTrilho(1200, 192, 1000, 1)).toBe(1000);
+    expect(calcularDeslocamentoDoTrilho(500, 0, 1000, 1)).toBe(500);
+    expect(calcularDeslocamentoDoTrilho(500, 192, 0, 1)).toBe(0);
+    expect(calcularDeslocamentoDoTrilho(Number.NaN, 192, 1000, 1)).toBe(192);
+  });
+
+  it('mede o cartão no DOM e recalcula quando o trilho muda de largura', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('calcularPassoDoCartao');
+    expect(origem).toContain('calcularDeslocamentoDoTrilho');
+    expect(origem).toContain('getBoundingClientRect');
+    expect(origem).toContain('columnGap');
+    expect(origem).toContain('ResizeObserver');
+    expect(origem).not.toContain('clientWidth * direcao');
+  });
+
+  it('usa o link compartilhado de ver tudo', () => {
+    const origem = fonte();
+    const link = fonteDoVerTudo();
+
+    expect(origem).toContain("from './VerTudo.svelte'");
+    expect(origem).toContain('<VerTudo');
+    expect(link).toContain('text-decoration: underline');
+  });
+
+  it('repassa o molde de capa aos cartões: sem molde não há imagem, com molde há', () => {
+    expect(corpo()).not.toContain('<img');
+
+    const comMolde = corpo({ images: { url: '', sizes: [160, 320] } });
+    expect(comMolde).toContain('<img');
+    expect(comMolde).toContain('image%2F320%2Fcapa%2Fb');
+  });
+
   it('monta o destino da faixa dentro do álbum', () => {
     expect(destinoFaixaNoAlbum('alb-1', 'trk-9')).toBe('#/detail/alb-1?tipo=album&faixa=trk-9');
   });
@@ -102,5 +200,59 @@ describe('Trilho', () => {
     expect(origem).toContain('aoTocarItem');
     expect(origem).toContain('{@render cartao(item)}');
     expect(origem).not.toContain('{@html}');
+  });
+
+  it('põe os botões acima do trilho com rótulo, controle e foco', () => {
+    const origem = fonte();
+    const seta = fonteDaSeta();
+    const segmentado = fonteDoSegmentado();
+    const body = corpo();
+
+    expect(body).toContain('aria-label="Anterior: Feito para você"');
+    expect(body).toContain('aria-label="Próximo: Feito para você"');
+    expect(body).toContain('aria-controls="');
+    expect(body).toContain('role="group"');
+    expect(origem).toContain('<Segmentado rotulo={`Navegação de ${titulo}`} papel="group">');
+    expect(origem).toContain('aoClicar={voltar}');
+    expect(origem).toContain('aoClicar={avancar}');
+    expect(origem).toContain('<SetaNavegacao');
+    expect(origem).toContain('sentido="voltar"');
+    expect(origem).toContain('sentido="avancar"');
+    expect(body).toContain('bx-chevron-left');
+    expect(body).toContain('bx-chevron-right');
+    expect(seta).toContain(':focus-visible');
+    expect(segmentado).toContain('border-radius: var(--tl-radius-pill)');
+    expect(segmentado).toContain('background-color: var(--tl-color-surface-raised)');
+  });
+
+  it('deixa os botões desabilitados quando o trilho não rolou', () => {
+    const body = corpo();
+
+    expect(body.match(/aria-label="Anterior: Feito para você"[^>]*disabled/g)).toHaveLength(1);
+    expect(body.match(/aria-label="Próximo: Feito para você"[^>]*disabled/g)).toHaveLength(1);
+  });
+
+  it('não intercepta a roda nem sobrepõe setas na lista', () => {
+    const origem = fonte();
+    const css = origem.slice(origem.indexOf('<style>'));
+
+    expect(origem).not.toContain('onwheel');
+    expect(origem).not.toContain('deslocamentoDaRoda');
+    expect(origem).not.toContain('preventDefault');
+    expect(origem).not.toContain("addEventListener('wheel'");
+    expect(css).not.toContain('mandatory');
+    expect(css).not.toMatch(/(?<!over)scroll-behavior/);
+    expect(css).toContain('scroll-snap-type: inline proximity');
+    expect(css).not.toContain('.seta');
+    expect(css).not.toContain('position: absolute');
+  });
+
+  it('suaviza a rolagem só sem preferência por menos movimento', () => {
+    const origem = fonte();
+    const css = origem.slice(origem.indexOf('<style>'));
+
+    expect(origem).toContain("behavior: movimentoReduzido() ? 'auto' : 'smooth'");
+    expect(origem).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+    expect(css).not.toContain('scroll-behavior: smooth');
   });
 });

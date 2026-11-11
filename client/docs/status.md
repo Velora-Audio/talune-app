@@ -1,8 +1,506 @@
 # Status
 
-Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
+Data: 2026-11-11. Fase: 3 (shell) — scaffold criado e gate executado; wire 1.23 no shell e na UI do tocador.
 
 ## Feito
+
+- Barra de rolagem da sidebar não tampa o conteúdo (2026-11-11). Causa: a `.navegacao` é o único elemento com overflow da sidebar (cabeçalho e ajustes ficam fixos) e carregava `scrollbar-gutter: stable` incondicional, que o WebKit do WKWebView ignora — no macOS com overlay scrollbars a barra flutuava por cima de contagem, título e capa. Agora o `stable` liga só com overflow (`data-rolagem`, medido por `scrollHeight > clientHeight` com `ResizeObserver` e releitura a cada mudança de sessão, listas ou recolhimento), e onde não há `scrollbar-gutter` o `padding-inline-end` de `var(--tl-space-sm)` (a largura da barra WebKit global) compensa, também só com overflow. Sem rolagem não há gutter, sem barra própria no componente e sem transição em scroll; a fila não muda. Testes tripwire em `Sidebar.test.ts`. Spec de coleção-hub, seção 7.11. Gate: `npm run check` (0 erros), `npm run test` (128 arquivos, 1431 testes), `npm run lint:css` e `npm run build` verdes. Não rodou: app Tauri em execução no Mac (validar: abrir a sidebar com overflow e ver que nada é tapado pela barra) e Cargo (Rust não tocado).
+- Coração segue a faixa salva (2026-11-11, wire 1.23). `QueueStatus.saved?` do `status`/`track.started` vira `Tocador.salvaFaixa` e base do `BotaoSalvarFaixa` na pill e na barra; sem o campo (engine antiga) o botão mantém o comportamento atual. `dispatcher.wire_event` enriquece nas pontes do engine (macOS validada; `root.rs` do Windows só por revisão, sem compilador Windows aqui). Toggle continua 1:1 com `library_save`/`library_remove`. Spec em `docs/specs/2026-11-11-coracao-segue-faixa-salva.md`. Gate: `npm run check` (0 erros), `npm run test` (128 arquivos, 1424 testes), `npm run lint:css`, `npm run build`, `cargo fmt --check`, `clippy -D warnings`, `cargo test` (160) e `cargo build --release` verdes no `src-tauri`. Não rodou: app Tauri em execução (validar: tocar faixa da biblioteca e ver o ♥ filled) e compilação Windows do `engine`.
+- Ressalvas do review na release/v1 (2026-11-10). `lancamentoDoCore` vira
+  `secaoLancamento` em `src/lib/discografia.ts` (só seleciona a seção
+  `latest_release` do core, não infere campo), com usos em `Detail.svelte`,
+  testes e spec acompanhando. A spec da coleção (§7.9) registra a exceção: a
+  normalização traço→barra é do core (`cover_image_id`), e o `replace` em
+  `src/lib/ipc/capas.ts` é só tolerância de fronteira. O teste do `Volume`
+  trava `aria-valuenow` dentro do popup sem leitura numérica, e
+  `Tocador.test.ts` ganhou teste de tempestade do throttle de 75 ms (rajada de
+  40 eventos → um envio por janela, último valor vence). Gate: `npm run check`
+  (0 erros, 0 avisos), `npm run test` (128 arquivos, 1422 testes),
+  `npm run lint:css` e `npm run build` verdes. Não rodou: Cargo do `src-tauri`
+  (Rust não tocado) e o app Tauri em execução.
+- Tocados recentemente atualiza com o play (2026-11-10). A sidebar já assinava `talune://library-recents-changed` no `App.svelte` (coberta só por teste de texto do fonte); a lógica foi para `src/lib/tocadosRecentemente.svelte.ts` (`iniciar`/`parar`, dependências injetadas) e ganhou teste de comportamento em `tocadosRecentemente.test.ts`: lê 7 dias e 12 entradas, refaz a leitura a cada evento, mostra o item recém tocado no topo, esvazia e desfaz a assinatura sem sessão, ignora evento depois de parar, não deixa resposta antiga sobrescrever a nova e mantém a lista se a leitura falha. O core passou a publicar o evento no `track.started` (toque sem contar play; spec `recents-by-origin` §14 do core), então a origem sobe em segundos. Nenhuma contagem é derivada na UI. Gate: `npm run check`, `npm run test` (128 arquivos, 1421 testes), `npm run lint:css` e `npm run build` verdes. Não rodou: Cargo do `src-tauri` (Rust não tocado) e o app Tauri em execução (validar: tocar uma faixa e ver a origem no topo da sidebar em segundos).
+- Histórico da fila com capa e `image_id` da biblioteca no molde do contrato (2026-11-10). No cliente, as execuções de `library.history` passam `MOLDE_DE_CAPA_LOCAL` em `filaPainel.svelte.ts` — a página do histórico não carrega molde e a seção inteira ficava sem imagem. No core, `Library::query`, `Library::search` e `library.recentAlbums` normalizam o id cru do `cover_path` na leitura (traço vira barra, validado por `image_limits::is_template_id`), então a busca com escopo `library` devolve capa válida para `image.get` sem depender da UI; o banco segue guardando o cru. A normalização traço→barra continua em `urlDaCapa` como tolerância de fronteira, sem regra nova (a dona mora no core). Testes: `filaPainel.test.ts`, `capas.test.ts` e, no core, banco temporário sem rede (`query_normalizes_raw_cover_id_to_the_contract_shape`, `search_returns_the_cover_in_the_contract_shape`). Gap: sync descarta capa em forma de URL; validar com o dono em runtime.
+
+- Capas da sidebar e ordem dos recentes (2026-11-10). Causa contra o app real: `library_query` (playlists, hub da Coleção) e `library_recents` devolvem `imageId` com traço (`aa-bb-cc`, forma crua de `cover`/`squareImage`/`picture` gravada no SQLite sem normalização), e o esquema `talune-cover` só aceita ticket `t:` ou id com barras — todo pedido com traço caía em 400, então a sidebar ficava sem imagem nenhuma mesmo com `imageId` presente. `urlDaCapa`/`urlDoVideoDaCapa` normalizam traço para barra (espelha o `image_id_with_ratio` do contrato); o molde segue `MOLDE_DE_CAPA_LOCAL`. Segundo elo: com a imagem quebrada a linha ficava vazia — o glifo do tipo agora fica sob a capa e aparece na falha (sem imagem real: placeholder/iniciais, nunca quebrado). "Tocados recentemente" desce para abaixo do grupo Coleção e acima das Playlists. Testes em `capas.test.ts` e `Sidebar.test.ts`. Spec de coleção-hub, seção 7.9.
+- Fila de volta a aside ancorado, sem solavanco, e popup de volume acima dela (2026-11-10). Fila: terceira coluna do grid da casca só enquanto aberta, rota ao lado, acima do player; `div.coluna` com `overflow: clip` recorta a entrada (`transform`/`opacity`, sem animação com `reduce`) e não vira contêiner de rolagem. Causa do rail empurrado, lida no código: `scrollIntoView` da rolagem inicial rolava a `.casca` na horizontal com o painel em `translateX(100%)`; agora `rolarAreaParaOTopo` escreve só o `scrollTop` da área da fila. Decisão sobre reserva: só aberta (sempre reservada tira `21.875rem` da rota; coluna no `animationend` só muda o reflow de lugar). Abaixo de `64rem` o aside vira sobreposição fixa. No macOS a coluna começa abaixo da faixa de arrasto. Popup: o reprodutor sobe para `--tl-z-overlay` e a fila sobreposta desce para `--tl-z-sticky` (popup do player > fila > conteúdo), escala na spec e em `camadas.test.ts`. Testes em `PainelFila.test.ts`, `App.test.ts`, `posicionarFila.test.ts` e `camadas.test.ts`. Gate: `npm run check`, `npm run test` (126 arquivos, 1383 testes), `npm run lint:css` e `npm run build` verdes. Não rodou: app Tauri em execução (frame, rail e popup não foram observados; roteiro na seção 11 da spec) e Cargo (sem Rust tocado).
+- Coleção: capas, tabela de Músicas, ♥ real e barra (2026-11-10). Causa das capas ausentes: `Cartao`/`Trilho`/`LinhaFaixa` só desenham imagem com o molde `images`, que a Coleção não passava (`urlDaCapa(null, …)` → `null`); agora passa `MOLDE_DE_CAPA_LOCAL` (capa estática), e artista sem foto cai nas iniciais. Músicas vira tabela de colunas com ♥ de `saved` e reticências; Álbum e Data de adição ficam fora porque `library.query` não devolve título do álbum nem `added_at` por faixa (gap registrado na spec, seção 7.2). ♥ chama `library_save`/`library_remove` (novos, 1:1 com o wire, `allow-*` na capability) e o pill/barra ganham `BotaoSalvarFaixa`. Ordens por tipo conforme o `library.query`; "Ver todas as coleções" sai de Adições recentes; "Atualizar" explícito como secundário; "Tocados recentemente" na barra (até 6, só com sessão). Local-first: listas já vinham do SQLite e capas do cache de disco, mas a UI esperava o sync antes de consultar; agora consulta primeiro e recarrega depois. Gate: `npm run check`, `npm run test` (124 arquivos, 1367 testes), `npm run lint:css`, `npm run build`, `cargo fmt --check`, `clippy -D warnings`, `cargo test` (158) e `cargo build --release` verdes. Não rodou: app Tauri em execução, sync real contra o TIDAL, `engine/src/root.rs` (Windows).
+- Id do usuário no `library.sync` (2026-11-10). Causa do `404` em `users//favorites/tracks` e das contagens zeradas: `engine/src/root.rs` e `engine/src/mac.rs` chamavam `with_api(client, "")`. Os dois roots usam `with_session_api(client)` e o core lê o `uid` do token vivo; sem sessão, `library.sync` responde `unauthorized` antes da rede e a Coleção mostra o convite de login (`colecaoSync` já tratava o código). Sem mudança de UI nem de contrato. Gate Cargo (`fmt`, `clippy`, `test`, `build --release`) verde no `src-tauri`; `root.rs` (Windows) não compila neste Mac. Sync real contra o TIDAL fica com o dono. Spec no core: `2026-11-10-usuario-da-sessao-na-biblioteca.md`.
+- Fila sem solavanco, Explorar sem pílulas e Home logada sem genérico (2026-11-11). Fila: a casca volta a duas colunas e o painel vira sobreposição fixa nos dois modos, deslizando por cima com `transform`/`opacity` — abrir não refaz o layout da rota nem do rail; causa do solavanco era a coluna assumindo a largura final no primeiro frame. Explorar: sai a fileira de pílulas-âncora ("nesta página"); ficam trilhos com `h2`, subtítulo, setas e "ver tudo" quando o contrato permitir. Home: a `for_you` logada usa só fontes pessoais no core (`resolve_for_you_sections` com fetchers injetáveis nos testes), sem filtro por título na UI; as genéricas vinham de `pages/home` concatenada no `for_you`, não do editorial. Testes em `PainelFila.test.ts`, `App.test.ts`, `explore.test.ts` e, no core, `catalog.rs`. Specs do painel, do Explorar e da Home, rota, CHANGELOG e status atualizados. Sem conferência visual no app em execução.
+- Herói sem capa do mix e popup de volume (2026-11-10). Herói: o mix chega como `playlist` com ticket `t:` e a cadeia `library_recents` → `itemDoUltimoOuvido` → `urlDaCapa` já o aceitava; o herói do histórico dependia do molde `images` da página do catálogo e ficava sem capa quando ele era nulo, então a Home passa `imagens ?? MOLDE_DE_CAPA_LOCAL`. Volume: o popup fecha ao sair com o ponteiro (mouse e caneta, sem botão apertado; faixa invisível na folga do ícone), perde a porcentagem e anima só `opacity` e `transform` por CSS, sem movimento com `prefers-reduced-motion: reduce`; `animarPainel` segue exportada porque `FolhaQualidade` a usa. Testes em `Home.test.ts`, `HeroContinuar.test.ts`, `recentes.test.ts`, `capas.test.ts` e `Volume.test.ts`. Sem conferência visual no app em execução: o `image_id` real do mix e o `pointerleave` no WebView não foram observados.
+- Coleção com auto-sync e fim do loading eterno (2026-11-10). Causas contra o app real: (a) Feed tem rota, barra, menu, comando, fake e mock — nada ausente no registro; sem sessão ou com engine anterior à wire 1.22, mostrava convite ou falha crua, e `unsupported_method` agora orienta a atualizar o app. (b) A hub religava a carga em loop a cada falha (`$effect` relia o estado dos recentes): prepara uma vez por visita, retry só por grupo. (c) Sem auto-sync, o banco vazio devolvia zero itens: `src/lib/colecaoSync.svelte.ts` guarda o estado da sessão com single-flight e dispara `library_sync` ao abrir a Coleção, com progresso e Cancelar; vazio honesto só após sync ok, falha sem sessão vira convite de login. Botão Sincronizar vira Atualizar (secundário). Testes: `colecaoSync.test.ts` (13), `Library.test.ts`, `LibraryRecentes.test.ts`, `falha.test.ts` e `navegacao.test.ts` novos/atualizados. Gate: `npm run check`, `npm run test` (120 arquivos, 1293 testes), `npm run lint:css` e `npm run build` verdes. Cargo e app Tauri em execução não rodaram (ficam com o dono).
+- Volume em tempo real com popup só de trilho (2026-11-10). Descoberta: o valor já chegava ao core durante o gesto — `Trilho` chama `aoArrastar` no `pointerdown`/`pointermove`, `Tocador.definirVolume` atualiza o visual na hora e envia `player_volume` com throttle de 75 ms por tempo (`INTERVALO_ENVIO_VOLUME_MS`, último valor vence no flush), sem esperar soltar; throttle por tempo, não por pixel, para não inundar o IPC. Mudo segue via `mute_set`, e descer o trilho até zero muta pelo status do core, como antes. Mudança: sai o botão de silenciar de dentro do popup (só o trilho, com porcentagem, motivo e erro); clicar no ícone do player com o popup aberto alterna o mudo. Trilho segue com `role="slider"`, nome, `aria-valuetext`, teclado e foco visível. Testes em `Volume.test.ts`. Gate: `npm run check`, `npm run test` (119 arquivos, 1263 testes), `npm run lint:css` e `npm run build` verdes. Cargo e app Tauri em execução não rodaram.
+- Regra de título das páginas do shell (2026-11-10). Explorar volta a ter `h2`
+  e subtítulo do core em cada seção (a retirada total foi bug), mantendo `h1`
+  só para leitor de tela, fileira única de pílulas e setas por trilho; sem
+  "Ver tudo" até haver página de seção no contrato. Feed, Adições recentes,
+  listagem da Coleção, Busca, Auth e Ajustes passam a `h1` só para leitor de
+  tela com `data-focus-key`, sem sobretítulo, chamada, descrição nem "Resultados
+  para"; Home, Mixes, hub da Coleção, Ver tudo e Detalhe já estavam certos.
+  Testes em `explore.test.ts`, `Feed.test.ts`, `LibraryRecentes.test.ts`,
+  `Library.test.ts`, `Search.test.ts`, `auth.test.ts` e `settings.test.ts`. Sem
+  conferência visual no app em execução. Specs
+  [explorar](specs/2026-11-10-explorar-hub-de-descoberta.md) (seção 10) e
+  [feed](specs/2026-11-10-feed-novidades.md).
+- Animação de entrada do painel da fila corrigida (2026-11-10). A causa era
+  `inline-size` animado na coluna `auto` do grid do shell (layout da rota e das
+  linhas a cada frame). Agora só `transform: translateX(100%)` e `opacity`, uma
+  animação para os dois modos, nenhuma com `prefers-reduced-motion: reduce`, e
+  `contain: layout style` no `aside` e na linha. Testes em
+  `PainelFila.test.ts` travam as propriedades animadas e a ausência de blur.
+  Sem medida de frame: validar no Mac real (Web Inspector › Layout & Rendering,
+  Layers) conforme a seção 9 de
+  [specs/2026-11-09-painel-fila.md](specs/2026-11-09-painel-fila.md).
+- Interruptores "Accent do sistema" e "Selo de qualidade" em Ajustes ›
+  Aparência (2026-11-10). Preferências locais em `localStorage`
+  (`PreferenciaLocal`), ligadas por padrão, sem comando Tauri e sem Rust.
+  Accent desligado remove `--tl-accent-sistema` e volta ao teal; selo desligado
+  faz `SeloQualidade` não renderizar. Spec em
+  [specs/2026-11-09-accent-do-sistema.md](specs/2026-11-09-accent-do-sistema.md).
+  - Player e selo no accent do sistema (2026-11-10): `Trilho`, tier `lossless`
+    de `PlayerBar`, `PlayerPill` e `SeloQualidade`, e a opção marcada da
+    `FolhaQualidade` usam `--tl-accent-efetivo`; `lossy`, `hi_res` e
+    `hi_res_192` mantêm a cor do tier. O contraste segue no filtro 3:1 do
+    shell. Sem validação visual em Mac real.
+- Capa do herói, glifos preenchidos do tocador e "Ver tudo" da Home
+  (2026-11-10). Spec em
+  [specs/2026-11-10-heroi-capa-tocador-preenchido-e-ver-tudo.md](specs/2026-11-10-heroi-capa-tocador-preenchido-e-ver-tudo.md).
+  - `HeroContinuar` recebe `tipo` e sempre desenha o bloco da capa; sem
+    imagem, sem molde `images` ou com a imagem falhando, o glifo do tipo
+    (álbum, artista, playlist, faixa, vídeo) ocupa o lugar. A Home passa o tipo
+    do último ouvido e do destaque.
+  - `BotaoIcone` e `Volume` desenham glifo preenchido (`bxf`) em todos os
+    botões de transporte e ação; nenhum glifo ficou em outline (todos têm
+    variante na fonte preenchida, conferido por teste).
+  - "Ver tudo" da Home deixou de apontar para `#/search`: `/view-all` continua
+    a seção com `catalog_more` a partir dos itens já carregados, e a seção
+    `mix_list` vai direto a `/library/mixes`. A listagem não tem botão de
+    tocar.
+  - `/library/mixes` e `/view-all` sem título nem descrição visíveis; `h1`
+    invisível com `data-focus-key`.
+  - Gate: `npm run check`, `npm run test` (118 arquivos, 1211 testes),
+    `npm run lint:css` e `npm run build` verdes. Cargo e runtime no Tauri não
+    rodaram.
+- Explorar sem cabeçalho e trilhos de um cartão (2026-11-10, revisão da entrega
+  do mesmo dia). Spec em
+  [specs/2026-11-10-explorar-hub-de-descoberta.md](specs/2026-11-10-explorar-hub-de-descoberta.md).
+  - `/explore`: saem o sobretítulo, o `h1` visível, o texto introdutório e os
+    `h2`/subtítulos de cada seção; ficam uma única fileira de pílulas como
+    navegação/âncora e os cartões logo abaixo. O `h1` continua no DOM só para
+    leitor de tela, com `data-focus-key="route-explore"`.
+  - "Ver tudo" virou link no `VerTudo` compartilhado: sem padding nem borda,
+    sublinhado só no hover, menor que as setas e com nome acessível por seção.
+    Home aponta para `#/search` quando o core manda `next_cursor`; no Detalhe,
+    a discografia e "Ver todos" das mais tocadas apontam para a rota da seção.
+  - Setas dos trilhos andam exatamente um cartão por clique: passo medido no
+    DOM (largura do cartão mais `columnGap`), recalculado em resize, travado
+    nas bordas nos dois sentidos e `auto` em vez de `smooth` com
+    `prefers-reduced-motion: reduce`.
+  - Conferido por `svelte-check`, `vitest` (1162 testes), `lint:css` e
+    `vite build`; app Tauri em execução e página real do TIDAL não foram
+    validados nesta revisão.
+
+- Feed de novidades (2026-11-10). Spec em
+  [specs/2026-11-10-feed-novidades.md](specs/2026-11-10-feed-novidades.md).
+  - Shell: comando `collection_feed` (`limit`), 1:1 com `collection.feed`
+    (wire 1.22, crate 0.20.0), DTO `CollectionFeedPage` com `entries`,
+    `unseenTotal` e `images`, fake na forma da fixture e capability
+    `allow-collection-feed`.
+  - `/feed`: só novidades de quem o usuário segue, agrupadas em Este mês, Mês
+    passado e Anteriores, com selo "Novo" e contagem de não vistos; sem
+    sessão ou `unauthorized` vira convite de login. Cada mês é um `Trilho` de
+    `Cartao`, capas pelo molde do contrato, abrir/tocar usam o detalhe e a fila
+    existentes; `Esqueleto`/`Falha`/`Vazio` cobrem os estados.
+  - Mock do navegador com datas relativas ao mês atual. Conferido por
+    `svelte-check`, `vitest`, `lint:css`, `vite build`, `fmt`, `clippy` e
+    `cargo test`; app Tauri em execução e página real do TIDAL não foram
+    validados nesta etapa.
+- Explorar como hub de descoberta (2026-11-10). Spec em
+  [specs/2026-11-10-explorar-hub-de-descoberta.md](specs/2026-11-10-explorar-hub-de-descoberta.md).
+  - Shell: comando `catalog_explore` (`limit`, `country`, `locale`), 1:1 com
+    `catalog.explore`, DTO `CatalogHomePage`, fake com `new_releases`,
+    `top_hits` e `videos`, capability `allow-catalog-explore` e erro de
+    contrato com o nome do método. Sem bump de wire: a `1.19` já tinha o
+    método.
+  - `/explore`: cabeçalho editorial com a fronteira do Feed, pílulas com o
+    título de cada seção do core para rolar na página, um trilho por seção na
+    ordem do core e cartões de álbum, artista, playlist e faixa. Vídeo aparece
+    em moldura 16:9 com selo "Vídeo", sem capa inventada e sem ação, porque
+    `catalog.video` não está no shell e playback de vídeo segue fora do
+    contrato do cliente. Seção travada para visitante vira convite; com sessão,
+    entra na lista de trilhos.
+  - Pendência de contrato: gêneros, humores e décadas exigem tipo de item de
+    link de página e método de leitura de página com allowlist; HiRes/Masters
+    exige seção publicada pelo core; "Ver tudo" exige página de seção. Sem
+    link morto até lá.
+  - Mock do navegador com as três seções. Conferido por `svelte-check`,
+    `vitest`, `lint:css`, `vite build`, `fmt`, `clippy` e `cargo test`; app
+    Tauri em execução e página real do TIDAL não foram validados nesta etapa.
+
+- Accent do sistema (2026-11-10, revisão da entrega de 2026-11-09). Spec em
+  [specs/2026-11-09-accent-do-sistema.md](specs/2026-11-09-accent-do-sistema.md).
+  - Shell: `accent.rs` lê `NSColor.controlAccentColor` (sRGB), decide o modo
+    por `AppleAccentColor` nos `NSUserDefaults` e aplica o limiar de contraste
+    WCAG de 3:1 contra `#303036`. Sem a chave (Multicolor/automático) nada é
+    publicado e o app fica no teal; com cor específica a cor é herdada. O
+    comando `accent_sistema` (`Option<"#RRGGBB">`) e o evento
+    `talune://accent` seguem iguais, com reemissão no foco da janela principal
+    e leitura só na main thread; capability `allow-accent-sistema`.
+  - Windows: leitura real por `UISettings.GetColorValue(UIColorType::Accent)`
+    (`windows` 0.62, feature `UI_ViewManagement`), com o mesmo limiar e
+    fallback; `None` só quando a chamada WinRT falha.
+  - UI: `--tl-accent-sistema` na raiz do documento e `--tl-accent-efetivo`
+    derivado em `theme.css`, com fallback para `--tl-color-accent`; uma
+    reemissão `null` remove a variável. Trilho de navegação, `BotaoSegmentado`
+    e `Filtros` optam pela variável; `Icone` segue em `currentColor`.
+  - Causa do bug relatado: no Multicolor `controlAccentColor` devolve o
+    fallback `#007AFF` da cor de catálogo `System controlAccentColor`, que não
+    é o teal nem o azul atual do sistema (`#0091FF` no macOS 27).
+  - Validado nesta máquina (macOS 27.0.1, Multicolor): `AppleAccentColor`
+    ausente, `controlAccentColor` em `#007AFF`, `systemBlue` em `#0091FF` e
+    `accent_atual()` em `None`. Gate: `fmt`, `clippy`, `cargo test`,
+    `svelte-check`, `vitest`, `lint:css` e `vite build` verdes.
+  - Não validado: accent específico em Mac real, troca ao vivo com o app em
+    foco, build e leitura no Windows.
+- Wire 1.21: página de mixes (2026-11-09).
+  - Shell com `collection_mixes`, 1:1 com `collection.mixes` (`limit`, `cursor`), DTO `CatalogDetailPage` na ordem do core, fake na forma da fixture (seção `mix_list`, item `playlist` com capa em ticket `t:`, cursor `cur-mixes-2`) e capability `allow-collection-mixes`. Pins em `talune-protocol` 0.19.0; o `hello` confere só o `major`, sem ajuste para a minor 21.
+  - `/library/mixes` com grade de cartões playlist por seção, "Carregar mais" por cursor opaco com mescla sem duplicar, `Esqueleto`/`Falha`/`Vazio`, capa por `urlDaCapa` e detalhe/toque existentes (`#/detail/<id>?tipo=playlist`, `catalogPlaylist` + fila). A hub linka a página nova; `mixes` sai do WIP de `Library.svelte`; a barra segue com as quatro áreas. Mock do navegador no formato do contrato.
+  - Spec [mixes](specs/2026-11-09-mixes-pagina.md). Título "Mixes" até decisão do dono; sem seção de rádio.
+- Wire 1.20: histórico e adições por álbum (2026-11-09).
+  - Shell com `library_history` e `library_recent_albums`, DTOs validados pelo
+    contrato, fake vazio, capabilities e `talune://library-history-changed` no
+    pipe e na ponte do macOS. Locks em `talune-protocol` 0.18.0; o `hello` usa a
+    minor 20 de `ProtocolVersion::CURRENT`.
+  - Fila com execuções do core, da mais antiga para a mais recente, `playId`,
+    cursor ao rolar ao topo e recarga pelo evento. Atual e próximas seguem em
+    `queue.get`. Sem ação de artista no histórico porque a wire não devolve id.
+  - `/library/recentes` com uma grade de álbuns na ordem do core, selo de salvo
+    ou contagem de curtidas e paginação por offset. `/library/recentes/:albumId`
+    mostra o cabeçalho do catálogo e só as faixas curtidas da entrada, com
+    corações e origem tipada; acesso direto recupera a entrada pelo id.
+  - Specs [fila](specs/2026-11-09-painel-fila.md) e
+    [adições](specs/2026-11-09-colecao-hub-e-playlists-na-barra.md). Grade,
+    detalhe parcial e fila conferidos no Chrome headless com mock, sem exceções;
+    engine real e app Tauri não foram validados nesta etapa.
+- Painel da fila: histórico, reordenar e menu de ações (2026-11-09). Spec em
+  [specs/2026-11-09-painel-fila.md](specs/2026-11-09-painel-fila.md).
+  - Seções Histórico, Tocando agora e A seguir; ao abrir, a atual rola para o
+    topo. Sem borda, sem duração e sem número de posição. Botão
+    `bx-dots-horizontal-rounded` por linha abre o `MenuContexto` com tocar,
+    mover, remover e ir ao álbum/artista.
+  - Reordenar as próximas por arrasto (pointer events) ou Alt+↑/↓, com aviso
+    `aria-live`; envia `queue.set` (ordem nova, mesmo índice, origem) e
+    recarrega `queue.get`. A faixa atual não para de tocar, pois o core não
+    reinicia a faixa que já toca. Confirmar "Limpar fila" fecha o painel.
+  - Barra compacta do player em linha própria do grid; saem as compensações por
+    margem e padding ([specs/2026-11-09-player-pill.md](specs/2026-11-09-player-pill.md),
+    seção 11). Setas dos trilhos reaproveitam `SetaNavegacao`, igual à barra de
+    navegação.
+  - O histórico além da fila atual foi resolvido depois pela wire 1.20, descrita
+    na entrada acima. Pendem `queue.move`/`queue.remove`, porque `queue.set`
+    descarta a ordem original do unshuffle e não compara-e-troca.
+  - Não validado com o app Tauri em execução; arrasto, Alt+Seta, menu, rolagem e
+    layout foram vistos só no Chrome headless com `mockIPC`.
+- Coleção em hub e playlists na barra (2026-11-09). Spec em
+  [specs/2026-11-09-colecao-hub-e-playlists-na-barra.md](specs/2026-11-09-colecao-hub-e-playlists-na-barra.md).
+  - `/library` vira hub de atalhos para todas as coleções, com contagem de
+    `library.stats` quando existe; as áreas sem método continuam em "Em
+    construção".
+  - A seção "Coleção" da barra lista só Adições recentes, Artistas, Álbuns e
+    Músicas; o título leva à hub. O botão "Ver mais opções", o grupo expansível
+    e `colecaoExpandida` foram removidos.
+  - Playlists ganham seção própria com capa quadrada (`urlDaCapa` + `imageId`),
+    placeholder sem imagem e só a capa no modo recolhido, com nome acessível.
+  - `/library/recentes` começou com uma seção por tipo; na wire 1.20 passou à
+    grade única de álbuns descrita na entrada acima, sem consulta mista simulada.
+  - O molde de capa da biblioteca usa o esquema local `talune-cover`, porque
+    `library.query` não devolve `CatalogImageTemplate`; sem template no DTO, a
+    barra usa as medidas fixas do esquema e cai no placeholder sem `imageId`.
+
+- Modo navegador de desenvolvimento (2026-11-09). Spec em
+  [specs/2026-11-09-modo-navegador-dev.md](specs/2026-11-09-modo-navegador-dev.md).
+  - `npm run dev` + `http://localhost:1420` abre a UI no Chrome com `mockIPC`
+    (`@tauri-apps/api/mocks`) respondendo aos comandos com dados de teste e
+    `listen`/`emit` simulados.
+  - Ativa só em DEV e sem `window.__TAURI_INTERNALS__`; import dinâmico e
+    dados ficam fora do bundle de produção.
+  - Dados em `src/lib/ipc/navegador/{dados,respostas,fila}.ts`, derivados das
+    fixtures do protocolo e do fake do shell; sem token, JWT ou URL assinada.
+  - Limites: capas seguem o esquema `talune-cover://` e caem no placeholder;
+    eventos não são emitidos sozinhos; sem áudio real.
+- Herói com o último ouvido e janela em Retina (2026-11-09).
+  - `library_recents` no shell; o herói da Home lê o histórico do core e cai no
+    item do TIDAL quando está vazio. Spec `2026-11-09-hero-ultimo-ouvido.md`.
+  - Teto inicial da janela em pontos (1280×800), convertido pela escala.
+  - Pendente: atualizar o herói pelo evento `library-recents-changed`.
+- Revisão do player e layout (2026-11-09).
+  - Player padrão (`compacta`) restaurado ao estado anterior à pill; a pill
+    virou `PlayerPill`, mais baixa (cerca de 3,75rem), com transporte à
+    esquerda, LCD central e volume, fila e selo à direita. O ramo `completa`
+    da `PlayerBar` ficou sem uso e será removido numa limpeza.
+  - Volume: clique no ícone abre o popup na hora; dentro do popup o mudo é
+    só ícone. Duplo clique e atraso de 220 ms removidos.
+  - Roda e trackpad: passo de volume e seek proporcional ao delta e só em
+    gesto vertical; trilhos de cartões seguem nativos, com testes de guarda.
+  - Fila vira `<aside>` na terceira coluna do shell, sem foco preso; abaixo de
+    `64rem` vira sobreposição. Estado aberto em `talune.fila-aberta`.
+  - Artista: lançamento recente ao lado de Músicas populares, só quando o core
+    emite `latest_release` (último ano); regra de 90 dias do cliente removida.
+  - Pendente: no boot, pedir `status`/`queue.get` e exibir a faixa restaurada
+    pausada pelo core. A lista de execuções usa `library.history` desde a wire
+    1.20, na entrada mais recente acima.
+  - Tokens pendentes: largura máxima da pill, limiares `44rem`/`64rem`, capa
+    menor que `cover-row`, largura do slider horizontal de volume.
+
+- Player pill central (2026-11-09). Spec em
+  [specs/2026-11-09-player-pill.md](specs/2026-11-09-player-pill.md).
+  - `PlayerBar` variante `completa` vira pill de três zonas: transporte à
+    esquerda, LCD no centro (capa, título, artista, álbum e origem) e selo,
+    fila, volume e ações à direita. O progresso fino fica na borda inferior e
+    os tempos aparecem no hover ou foco do trilho.
+  - Três larguras por container query nomeada `tocador-pill`, sem tocar a barra
+    compacta: largo (`>= 56rem`, tudo visível), médio (`< 56rem`, saem ações de
+    faixa, letra e dispositivo) e estreito (`< 45rem`, mini-pill com LCD, tocar,
+    próxima e selo; fila e volume seguem no painel da fila, no atalho
+    Ctrl+Shift+F e nas telas dedicadas).
+  - Selo sempre presente com faixa nas três larguras, com nome acessível
+    "Qualidade do áudio: <rótulo>" e `aria-expanded` do painel. Fila expõe
+    `aria-expanded` além de `aria-pressed`.
+  - Escolhas para as perguntas abertas da spec, pela opção mais conservadora:
+    transporte à esquerda com ordem de DOM igual à ordem visual; tempos só no
+    hover/foco; mute por toque mantém o botão textual "Silenciar" dentro do
+    popup (o duplo clique no ícone continua alternando o mudo); sem tecla `M`
+    global — o teclado usa o botão do popup; selo da mini-pill fica à direita
+    do transporte, não sobre a capa; no médio cortam primeiro as ações de faixa,
+    letra e dispositivo; favoritar e reticências continuam na pill apenas no
+    largo.
+  - O `region` "Reprodutor" continua no `section` do `App`; a pill não duplica
+    o papel, só carrega estado (`data-variante`, `data-estado`, `data-tier`,
+    `aria-busy`).
+  - Regressões cobertas: testes de `src/components/player` e `src/lib/tocador`
+    seguem verdes, incluindo selo sempre visível, duplo clique no volume,
+    volume persistido e glifo `queue`.
+  - Gate: `npm run check` 0 erros/0 avisos, `npm run test` 955 testes,
+    `npm run build` ok, `npm run lint:css` limpo (61 `.svelte`).
+  - Pedidos ao `talune-design`, sem token inventado: largura máxima da pill e
+    respiro/altura/raio do progresso embutido; limiares de container da pill
+    (hoje `56rem` e `45rem` marcados `token-pendente`); largura do slider
+    horizontal de volume como `size`; alvo de toque da ação do transporte;
+    fundo/elevação da pill para contraste de selo e tempos; posição canônica do
+    selo na mini-pill; confirmação do glifo `queue` do Boxicons.
+- Barra do player, ícone da fila (2026-11-09, fix): o botão Fila usa o glifo
+  `bx-queue` do Boxicons.
+- Barra do player, volume (2026-11-09, fix): duplo clique no ícone alterna o
+  mudo, com janela de espera para o clique simples não duplicar; o painel
+  vertical perde o ícone de volume e mantém o botão textual de silenciar.
+- Barra do player, selo de qualidade (2026-11-09, fix): o selo não some mais
+  em barra estreita; evento parcial sem qualidade preserva o último selo da
+  mesma faixa e a faixa nova usa apenas o selo que o core mandar.
+- Barra do player, volume entre sessões (2026-11-09, fix): o último volume e o
+  mudo ficam em `talune.volume` (mesmo padrão de Aparência) e são reaplicados
+  uma vez quando o engine responde, sem tocar no volume travado.
+- Barra do player, hidratação de faixa (2026-11-09, fix): o evento parcial de
+  `talune://queue-status` com faixa nova atualiza faixa, capa, título, artista,
+  duração, posição e selo; campo ausente preserva o valor conhecido, inclusive
+  a trava de volume, e a capa remonta por URL para não herdar a imagem anterior.
+- Ponte de eventos no macOS (2026-11-09). Spec em
+  [specs/2026-11-09-ponte-eventos-macos.md](specs/2026-11-09-ponte-eventos-macos.md).
+  - O `setup` do shell sobe uma tarefa que assina `Player::subscribe` e
+    `Dispatcher::subscribe_events` e emite os mesmos eventos Tauri do caminho
+    Windows (`talune://queue-status`, `talune://queue-changed`), reutilizando
+    `merge_event`/`apply_event`/`forward_event`/`LAST_STATUS`; `Lagged` refaz o
+    `status`, `Closed` encerra o laço.
+  - `observe_player_event` passou a ter chamador em produção: no mac dentro da
+    tarefa da ponte e no root do Windows (`engine/src/root.rs`), sempre em
+    `spawn_blocking` por causa do SQLite síncrono. `library.recentsChanged`
+    vira `talune://library-recents-changed` com payload `{}`.
+  - `shutdown_engine` no mac chama `player.stop()` no `RunEvent::Exit`, então
+    `Cmd+Q` solta o device em vez de deixar o hog.
+  - O trace do shell no mac passa a cair em
+    `~/Library/Application Support/Talune/trace`, como o banco do engine, em
+    vez de `$TMPDIR`.
+  - Pendências: throttle de `position`, UI que assine o evento de Recentes e a
+    família `library` no sidecar do Windows (Fatia 0 do wire 1.19).
+
+- Capa do artista não carrega (2026-11-09, corrigido no core em `5cd1002`): a causa está no core,
+  não no cliente. A wire 1.19 fez `ImageGetParams::size()` devolver sempre
+  `image_limits::MAX_SIZE` (`talune-protocol/src/lib.rs:1405-1408`), e
+  `ImageService::get` usa esse valor (`talune-core/crates/talune-api/src/images.rs:466`),
+  montando `{id}/1280x1280.jpg` (`:476-482`) e ignorando o `size` pedido. A
+  escada do artista termina em 750 (`talune-core/crates/talune-api/src/catalog.rs:24`,
+  `[160, 320, 480, 750]`), então a origem responde 403 e o core converte para
+  `not_found`. Medido em 2026-11-09 com ids de artista reais: 480 e 750
+  respondem 200; 1080 e 1280 respondem 403. Um id de álbum responde 200 em
+  1280, por isso o fallback `selectedAlbumCoverFallback` às vezes carrega e a
+  foto própria do artista nunca carrega.
+  - O cliente está correto: `CabecalhoArtista.svelte:52` pede 1280,
+    `src/lib/ipc/capas.ts:32-38` escolhe o menor degrau que cobre o pedido na
+    escada da página (750) e o shell repassa `size` a `image.get`
+    (`src-tauri/src/capas.rs:264-270`). O core descarta o valor.
+  - Consequência visível: `capaFalha` esconde a imagem e `recargaDeCapas` pede
+    uma recarga da página; como a falha é determinística, a foto segue oculta.
+  - Corrigir no core: honrar `size` para id de molde ou cair para o maior degrau
+    da escada da imagem quando a origem recusar. Playlist tem o mesmo risco
+    (escada até 1080). Nenhum código deste repo muda; teste novo em
+    `CabecalhoArtista.test.ts` fixa que o cliente pede 750 e não inventa URL sem
+    `image_id` (R8).
+- Revisão da wire 1.19 (2026-11-09, fix): código morto de qualidade de capa
+  saiu do shell, da permissão e do IPC (`cover_quality_get`/`cover_quality_set`,
+  `CoverQuality`, `CoverQualityId`); `SettingSelect` saiu por não ter
+  consumidor. O `aria-controls` do grupo de extras da sidebar usa id único por
+  instância, e o teste cobre "Ver menos" e a reabertura ao navegar. O
+  `BotaoSegmentado` exige `rotulo` no tipo. O trilho usa
+  `scrollTo({ left, behavior })` derivado de `prefers-reduced-motion`.
+- Coleção compacta na sidebar (2026-11-09). Spec em
+  [specs/2026-11-09-colecao-biblioteca.md](specs/2026-11-09-colecao-biblioteca.md).
+  - A ordem passou a ser Mixes e rádios, Playlists, Álbuns, Faixas, Vídeos,
+    Artistas, Compras, Salvar para depois e Baixados, cada área com ícone
+    próprio do Boxicons.
+  - Mixes e rádios, Playlists, Álbuns e Faixas ficam visíveis por padrão. As
+    outras cinco abrem em "Ver mais opções"/"Ver menos" no próprio grupo, com
+    `aria-expanded`, `aria-controls`, foco visível e preferência local em
+    `localStorage` (`talune.colecao-expandida`).
+  - Rota ativa numa área oculta abre o grupo sozinha, sem gravar a preferência;
+    a navegação seguinte volta ao estado gravado. Recolhida, a barra mantém o
+    comportamento dos itens e o botão vira só ícone com `aria-label`.
+  - Contagens de `library.stats` continuam nos itens que já as tinham.
+
+- Estados, herói e trilhos (2026-11-09). Spec em
+  [specs/2026-11-09-estados-hero-trilhos.md](specs/2026-11-09-estados-hero-trilhos.md).
+  - `Esqueleto` reúne os esqueletos de Home, Detalhe, Busca e Coleção, com
+    shimmer só em `prefers-reduced-motion: no-preference`. `Falha` reúne erro
+    com "Tentar de novo" e o estado offline, que só aparece com o código
+    `engine_unavailable` devolvido pelo shell; `Vazio` segue como vazio.
+  - O herói "Continuar" usa o primeiro item real da primeira seção do feed e
+    envia play na ação principal; "Ver detalhe" abre a página do item. Sem item
+    real, o herói não aparece.
+  - O trilho da Home rola na horizontal pela rolagem nativa do overflow e não
+    intercepta roda nem trackpad. Os botões anterior e próximo ficam acima do
+    trilho, à direita do título, no controle segmentado compartilhado com as
+    abas For you, Editorial e Uploads; ficam desabilitados nos extremos e
+    paginam com `scrollTo({ left, behavior })`, com `smooth` só sem preferência
+    por menos movimento.
+- Configurações por hierarquia (2026-11-09). Spec em
+  [specs/2026-11-09-configuracoes.md](specs/2026-11-09-configuracoes.md).
+  - Componentes base em `src/components/configuracoes/`: `SettingsSection`,
+    `SettingRow`, `SettingToggle`, `SettingSegmented`, `SettingSlider`,
+    `DeviceList`, `DangerAction`, `SettingsSearch` e os estados vazio e
+    esqueleto, com `role`/`aria`, teclado itinerante e foco visível.
+  - A tela usa ids estáveis (`conta`, `audio.qualidade`, `audio.saida`,
+    `capas`, `capas.qualidade`, `capas.animadas`, `aparencia`,
+    `aparencia.transparencia`, `aparencia.tocador`, `sobre`, `sobre.versao`),
+    busca por id, título, descrição, seção e palavras, e deep link
+    `#/settings/<secao>`. `capas.armazenamento` não entra no DOM enquanto a wire
+    1.19 não for aprovada.
+  - Só entram controles do contrato: `auth.logout`, `quality.set`,
+    `devices.list`, `device.select`, `exclusive.set`, `cover.animated` e
+    `client_info`. Reprodução, janela, conteúdo, equalizador e armazenamento de
+    capas ficam ocultos (R8).
+  - Aparência entra como preferência local do cliente pelo ADR 0005:
+    interruptor de transparência ligado a `efeitos` (aplica ou remove
+    `data-material` pela plataforma) e segmentado do modo do tocador ligado a
+    `modoTocador` (`Pill flutuante` / `Barra no rodapé`). A escolha fica em
+    `localStorage`; sem material confirmado, a linha mostra nota e o interruptor
+    segue ativo.
+  - Áudio › Saída lista dispositivos com recarregar, seleciona por intenção,
+    liga o modo exclusivo e mostra a trava de volume (`volume_lock_reason`) e o
+    fallback (`output.fallback`). O shell passou a expor `mode`, `device_id` e
+    `fallback` no DTO da fila e assina a família `output`.
+- Capa em qualidade máxima (2026-11-09, fix): Configurações/Capas perde o
+  seletor de `cover.quality`; fica só o interruptor `capas.animadas`
+  (`cover.animated`). A UI e o store não chamam mais `cover_quality_get` nem
+  `cover_quality_set`, e `OPCOES_QUALIDADE_CAPA` saiu. Os dois comandos, o DTO
+  `CoverQuality` e as permissões saíram do shell e da capability; o core ainda
+  aceita a chave, depreciada na wire 1.19.
+- Regressão da reorganização de Configurações (2026-11-09, fix): a seção
+  Aparência volta com os dois controles reais que a branch
+  `feat/configuracoes-ia` classificou como sem contrato. Transparência
+  (`efeitos.ligado`/`efeitos.definir`, chave `talune.efeitos-transparencia`)
+  atualiza `data-material` por `plataforma.aplicarMaterial` e chega ao
+  `data-efeito` do `PlayerBar`; modo do tocador (`modoTocador`,
+  `VARIANTES_TOCADOR`, chave `talune.modo-tocador`) volta ao segmentado com
+  `Pill flutuante` e `Barra no rodapé`. Ambos são preferência local de
+  aparência, pelo ADR 0005, e entram na busca e no deep link
+  `#/settings/aparencia`.
+- Uploads do trilho (2026-11-08, fix): o item de faixa de "Spotlighted Uploads"
+  mantém o `album_id` do contrato no DTO do shell, no tipo do IPC e no mapeamento
+  do cartão. Abrir leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes
+  o id da faixa ia sem álbum para o detalhe, que caía no fallback
+  álbum→artista→playlist e mostrava "Não foi possível carregar a página".
+  Testes: `catalog_home_track_item_keeps_the_album_id` no shell e
+  `itemDoTrilho` no `Home.test.ts`.
+- Origem da fila na barra do player (2026-11-08, wire 1.18). Spec em
+  [specs/2026-11-08-origem-da-fila-na-barra.md](specs/2026-11-08-origem-da-fila-na-barra.md).
+  - Shell: `QueueStatus` e `QueueView` trocam `source_title` pelo `QueueSource`
+    tipado (`kind`, `title`, `itemType`, `itemId`); `queue_play`,
+    `queue_play_list`, `queue_play_shuffled` e `queue_set` aceitam `source` e
+    repassam 1:1 para `play`/`queue.set`.
+  - UI: `linhaDaOrigem` mapeia `kind` para `♪ Músicas`, `♪ Busca`, `◉ <título>`
+    ou `♪ <título>`; sem `source`, kind desconhecido ou título vazio não há
+    linha. A linha fica abaixo do artista, com glifo `aria-hidden`, texto
+    acessível `Tocando de:` e link para a página quando há `item_type` e
+    `item_id`.
+  - Intenção: Home (trilho e cartão), Detalhe (cabeçalho, faixas e seções),
+    Busca (lista e cartões) e Biblioteca (embaralhar) enviam a origem.
+- Discografia do artista (2026-11-09, wire 1.18). Spec em
+  [specs/2026-11-09-discografia-do-artista.md](specs/2026-11-09-discografia-do-artista.md).
+  - Rota `/artist/:id/:secao` e página `ArtistSection.svelte`: "Ver tudo" de
+    `top_tracks`, `albums`, `singles` e `compilations` navega para a página
+    dedicada, com título, contador de `total`, grade ou lista, `catalog.more`
+    por `next_cursor`, botão "Carregar mais" e `IntersectionObserver`.
+  - Comando `catalog_more` no shell e na capability, 1:1 com `catalog.more`;
+    `CatalogDetailSection` ganhou `total`.
+  - "Lançamento recente" destacava o primeiro item de `albums` ou `singles`
+    com `release_date` nos últimos 90 dias; substituído em 2026-11-09 pela
+    seção `latest_release` do core (R1).
+  - Seguir artista não existe no contrato: nenhum controle foi criado (R8).
+  - Não verificado: paginação e carregamento incremental no app em execução com
+    o core real.
+- Escopo da busca (2026-11-09): controle segmentado "Tudo" / "Minha biblioteca"
+  (`radiogroup`, roving tabindex e setas) envia `scope` 1:1 ao `search` do core;
+  `catalog_search` repassa o campo e o fake devolve só faixas no escopo
+  `library`. Convite, vazio e erro têm texto próprio por escopo.
+- Filtros da busca (2026-11-09): abas (`tablist`, roving tabindex, setas e
+  Home/End) com contagem por categoria, `aria-controls` para o painel e estado
+  vazio por categoria. O filtro vive em `?tipo=` e o clique só troca a
+  exibição; a busca já traz todas as categorias, sem nova ida ao core.
+- Coleção real na biblioteca (2026-11-09). Spec em
+  [specs/2026-11-09-colecao-biblioteca.md](specs/2026-11-09-colecao-biblioteca.md).
+  - Shell: `library_query` (`kind`, `limit?`, `offset?`, `sort?`), `library_stats`
+    e `library_sync` (`mode?`, padrão `full`), cada um 1:1 com o wire e com
+    `allow-*` na capability. DTOs `LibraryPage`, `LibraryItem`, `LibraryStats` e
+    `LibrarySync`, sem segredo nem URL. `queue_play_list` aceita o `QueueSource`
+    tipado e repassa `source` ao `play`.
+  - UI: `/library/:colecao` com Álbuns, Artistas (perfis seguidos), Faixas e
+    Playlists; paginação incremental por `offset`/`total`, ordenação pelos quatro
+    `sort` do contrato, estados de carregando/erro/vazio e "Sincronizar" com as
+    contagens devolvidas. Tocar faixa envia `source { kind: "library", title:
+    "Músicas" }`. Sidebar lista as nove áreas na ordem do dono e mostra as
+    contagens de `library_stats`.
+  - Em construção, sem dado simulado: Mixes e rádios, Vídeos, Compras, Salvar
+    para depois e Baixados.
+  - Fora da entrega: template de imagem em `library.query`, aba de favoritos,
+    faixas internas de playlist e filtros de download/qualidade/rótulo.
+- Painel da fila (2026-11-09). Spec em
+  [specs/2026-11-09-painel-fila.md](specs/2026-11-09-painel-fila.md).
+  - O botão Fila do player deixou de ser desabilitado e abre o painel lateral;
+    Ctrl+Shift+F alterna, e Esc, clique fora ou o botão de fechar encerram. O
+    foco volta ao gatilho, Tab fica preso no painel e a faixa atual é anunciada
+    por `aria-live`.
+  - A lista vem de `queue.get` e recarrega em `queue.changed` (evento novo
+    `talune://queue-changed` no shell, com `length` e `index`). O metadado de cada
+    id vem de `track`, com `durationMs` incluído no `TrackRef`.
+  - Cabeçalho mostra contagem e `QueueSource`; `QueueView` passou a carregar
+    `sourceKind`, `sourceItemType` e `sourceItemId`, sem token nem URL.
+  - Clicar numa faixa pula com `queue_play_list` (`play { tracks, index }`). O
+    link do álbum usa `?tipo=album&faixa=` com `albumId` e o id do item.
+  - "Limpar fila" chama `queue_set` com lista vazia depois do diálogo de
+    confirmação; "Salvar como playlist" não aparece porque o contrato não tem
+    método. Arrastar para reordenar ficou fora porque não há método de mover e
+    `queue.set` substitui a fila inteira.
+  - Verificado por `npm run check`, `npm run test`, `npm run build`,
+    `npm run lint:css`, `cargo fmt`, `cargo clippy` e `cargo test`. Não
+    verificado em app real: foco com teclado no WebView2, foco na janela nativa,
+    posição do painel em telas estreitas e áudio real.
 
 - Capas por esquema local e capa animada do álbum (2026-11-08, wire 1.18,
   `talune-protocol` 0.16.0). Spec em
@@ -16,10 +514,9 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     engine vira status sem corpo (`not_found` 404 inclui `ticket_expired`);
     4 pedidos simultâneos ao engine; último vídeo em memória para os pedidos de
     faixa do WebView; fake devolve PNG sintético e 404 para vídeo.
-  - Quatro comandos novos, 1:1 com `settings.get`/`settings.set` de
-    `cover.quality` e `cover.animated`: `cover_quality_get`,
-    `cover_quality_set`, `cover_animated_get`, `cover_animated_set`, com
-    `allow-*` na capability. `CatalogDetailItem` ganha `videoCoverId`.
+  - Dois comandos, 1:1 com `settings.get`/`settings.set` de `cover.animated`:
+    `cover_animated_get` e `cover_animated_set`, com `allow-*` na capability.
+    `CatalogDetailItem` ganha `videoCoverId`.
   - CSP: `img-src 'self' data: talune-cover://localhost
     http://talune-cover.localhost` e `media-src` com as mesmas duas origens;
     nada de host do TIDAL, `https:`, wildcard ou `blob:`.
@@ -39,6 +536,20 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
     sem resposta do core os controles ficam desabilitados.
   - Não verificado: rede real, `videoCover` real, reprodução do `<video>` no
     WebView2 e no WKWebView, `Range` com o WebView real, app em execução.
+- Ajustes de UI de rail, home, busca, player e configurações (2026-11-08):
+  - Configurações/Capas perde o seletor visual de cache (1/10/30 GB, slider e
+    "Limpar cache"), que não enviava intenção ao core; fica só o interruptor
+    real de capas animadas (R8).
+  - Home sem o título e o subtítulo visíveis no topo; as abas `For you`,
+    `Editorial` e `Uploads` viram tablist com roving tabindex, setas/Home/End,
+    `aria-selected` e foco visível por token.
+  - Campo de busca guarda o rascunho e só aplica no Enter; digitar não altera a
+    rota nem refaz a lista, então o `.conteudo` não clampa mais o `scrollTop`.
+  - Espaço alterna play/pause fora de input, textarea, select, contenteditable,
+    botão, link e role interativo, com `preventDefault` só quando age.
+  - Item `Biblioteca` da coleção vira `Álbuns` (rótulo e aria).
+  - Filtros de busca mandam `types` plurais de `search_types` do protocolo;
+    antes o core descartava as seções.
 - Ajustes de player e listas (2026-11-08, segundo lote):
   - Volume horizontal só a partir de 720px na lateral; mudo troca o ícone para
     `bx-volume-mute` e leva o trilho e o número a 0 só visualmente; abaixo de
@@ -132,6 +643,18 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   rota.
 - Skill local `talune-css` em `.agents/skills/talune-css/SKILL.md`, registrada
   no `skills-lock.json` com SHA-256 dos bytes do `SKILL.md`.
+- Hub `/library` em carrosséis (2026-11-10): a grade de atalhos sai e entram
+  cinco `Trilho` (Adições recentes por `library_recent_albums`; Artistas,
+  Álbuns, Músicas e Playlists por `library_query` com `sort: "added"` e
+  limite 10, em paralelo e com falha isolada por grupo), cada um com setas e
+  ver-mais do `VerTudo` e título só para leitor de tela; `h1` só para leitor
+  de tela, sem hero nem abas. O ver-mais abre `#/library/recentes` ou
+  `#/library/<grupo>/tudo` (rota nova `/library/:colecao/tudo`, mesma página
+  de `/library/:colecao`). Mixes e rádios viram link para `/library/mixes`;
+  Vídeos, Compras, Salvar para depois e Baixados ficam fora dos carrosséis,
+  sem dado simulado. `colecoesDaHub` e `COLECAO_HUB` saem de
+  `src/lib/navegacao.ts` com os testes que travavam a grade antiga.
+  Spec em [specs/2026-11-09-colecao-hub-e-playlists-na-barra.md](specs/2026-11-09-colecao-hub-e-playlists-na-barra.md).
 - Shell Tauri 2.12.5 com `frontendDist` em `../dist`, CSP declarada e
   capability por comando.
 - Comando `client_info`, único exposto, sem campo de segredo.
@@ -142,6 +665,8 @@ Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
   1024px, Windows e Store do SVG próprio. `icon.icns` entra em `bundle.icon`.
   O cargo não monitora `icons/`: depois de trocar ícone, `touch
   src-tauri/src/lib.rs` força a recompilação.
+- Filtro da barra e settle do volume (2026-11-11). Filtro: o selo "Tudo" ao lado do campo de busca era texto estático e nunca enviava intenção — trocar ali não filtrava nada. Agora é botão que alterna Tudo/Minha biblioteca no estado compartilhado `lib/busca/escopoBusca.svelte.ts`, o mesmo da página de Busca; na `/search` com termo, a troca refaz `catalog_search` com o `scope` do contrato (o shell já repassava `scope`/`types`, confirmado em `catalog_search`). Categorias seguem como filtro de exibição; shell fixa `limit: 20` e não expõe `sort`/`reverse`/`filters` (pendência registrada na rota, sem simulação). Volume: o gesto já enviava durante (`aoArrastar` por movimento + throttle de 75 ms), mas o soltar não assentava nada e o último valor pendente caía no temporizador — agora `Volume` liga `aoSoltar` em `confirmarVolume`, que descarrega o pendente na hora (espelha `Dragging`/`Committed` + `PreviewVolume`/`SetVolume` da referência tidalfast, só comportamento; comparação na spec de playback). Testes em `escopoBusca.test.ts`, `barra.test.ts`, `Tocador.test.ts` e `Volume.test.ts`. Gate: `npm run check`, `npm run test`, `npm run lint:css` e `npm run build` verdes. Não rodou: app Tauri em execução e Cargo (shell intacto).
+- Trilho do volume com bolinha e fill concordando (2026-11-10). Causa no código: o polegar era irmão da `.via` com containing block no `.trilho` (incluía o `padding-block` do alvo de toque) enquanto o preenchimento media 100% da via, então na orientação vertical os dois viajavam em caixas diferentes. Correção: polegar dentro da `.via`, via como caixa de referência sem recorte e clique medido na via; centro do polegar coincide com a ponta do preenchimento em 0%, 50% e 100%. Tempo real no gesto com throttle de 75 ms, `prefers-reduced-motion`, `role="slider"`, teclado e foco visível mantidos. Testes em `Trilho.test.ts` e `Volume.test.ts`.
 
 ## Gate
 
@@ -1996,6 +2521,31 @@ Pendências no core (fora deste repo):
   escopo da v1.12 ou de um pivot explícito decidido no core.
 - `queue.shuffle` lê a fila publicada pelo player, que só muda depois que o
   comando de `queue.set` é processado na thread do player.
+
+## Encerramento gracioso do engine no Windows (2026-11-08)
+
+- **Watchdog de sessões no engine:** o loop principal de `engine/src/root.rs`
+  observa a queda das sessões (`handle.is_closed()`); com zero sessões vivas
+  após a primeira conexão, o engine para o player e sai em até ~3,25 s
+  (`WATCHDOG_TICK` de 250 ms, `WATCHDOG_GRACE` de 3 s). `ctrl_c` também para
+  o player antes de encerrar. Spec:
+  [2026-11-08-encerramento-engine.md](specs/2026-11-08-encerramento-engine.md).
+- **Shell supervisiona o sidecar no Windows:** eventos `Lost` e `Offline` do
+  cliente do pipe chamam `talune_engine_pipe::try_start` (`TALUNE_NO_SPAWN=1`
+  continua desligando; `TALUNE_FAKE=1` também), então `npm run tauri dev` sem
+  o script subi o sidecar filho e `stop_and_shutdown` passa a ter filho real
+  para matar.
+- **Job Object com `KILL_ON_JOB_CLOSE`:** o shell se autodesigna a um Job
+  Object no `setup` (`engine::assign_windows_job`), garantindo que o sidecar
+  filho nunca sobreviva ao app, inclusive em crash. Dep esnova dep `windows`
+  `0.62` em `src-tauri` (MIT/Apache-2.0, já presente no produto via
+  `talune-audio`).
+
+```text
+npm run build   ok
+src-tauri fmt/clippy/test    ok, 92 passed, 1 ignored
+engine fmt/clippy/test       ok, 13 passed
+```
 
 ## Modal de qualidade na barra, volume responsivo WAAPI, links no player, repeat e busca (2026-11-08)
 

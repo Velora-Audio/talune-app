@@ -44,7 +44,7 @@ export interface DestinoMenu {
 
 export const ROTAS_MENU: DestinoMenu[] = [
   { rota: '/', rotulo: 'Música' },
-  { rota: '/search', rotulo: 'Explorar' },
+  { rota: '/explore', rotulo: 'Explorar' },
   { rota: '/feed', rotulo: 'Feed' },
   { rota: '/library', rotulo: 'Biblioteca' },
   { rota: '/settings', rotulo: 'Ajustes' },

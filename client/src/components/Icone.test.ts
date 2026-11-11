@@ -12,6 +12,12 @@ describe('Icone', () => {
     expect(fonte).toContain("'reticencias'");
   });
 
+  it('registra as reticências arredondadas sem trocar o glifo das reticências', () => {
+    expect(fonte).toContain("'reticencias-arredondadas'");
+    expect(fonte).toContain("'reticencias-arredondadas': 'bx-dots-horizontal-rounded'");
+    expect(fonte).toContain("reticencias: 'bx-dots-horizontal'");
+  });
+
   it('guarda um glifo para cada sentido do recolher', () => {
     expect(fonte).toContain("recolher: 'bx-arrow-from-left'");
     expect(fonte).toContain("expandir: 'bx-arrow-from-right'");
@@ -35,7 +41,12 @@ describe('Icone', () => {
 
   it('usa a fonte do Boxicons sem importar componente por ícone', () => {
     expect(fonte).not.toContain('@boxicons/svelte');
-    expect(fonte).toContain("preenchido ? 'bxf' : 'bx'");
+    expect(fonte).toContain("cheio ? 'bxf' : 'bx'");
+  });
+
+  it('play usa sempre a versão cheia do glifo', () => {
+    expect(fonte).toContain("SEMPRE_PREENCHIDOS: ReadonlySet<string> = new Set(['tocar'])");
+    expect(fonte).toContain('preenchido || SEMPRE_PREENCHIDOS.has(nome)');
   });
 
   it('usa vetor próprio só para explícito; o resto é classe da fonte', () => {
@@ -52,5 +63,21 @@ describe('Icone', () => {
     expect(fonte).toContain("ajustes: 'bx-cog'");
     expect(fonte).toContain("entrar: 'bx-enter'");
     expect(fonte).toContain("aviso: 'bx-alert-triangle'");
+  });
+
+  it('usa o glifo queue no botão da fila de reprodução', () => {
+    expect(fonte).toContain("fila: 'bx-queue'");
+  });
+
+  it('mapeia as nove áreas da coleção para glifos do Boxicons', () => {
+    expect(fonte).toContain("radio: 'bx-radio'");
+    expect(fonte).toContain("'lista-musica': 'bx-list-music'");
+    expect(fonte).toContain("album: 'bx-album-covers'");
+    expect(fonte).toContain("video: 'bx-movie-play'");
+    expect(fonte).toContain("artista: 'bx-microphone-alt-2'");
+    expect(fonte).toContain("compras: 'bx-shopping-bag-alt'");
+    expect(fonte).toContain("salvar: 'bx-bookmark-alt'");
+    expect(fonte).toContain("baixados: 'bx-arrow-to-bottom'");
+    expect(fonte).toContain("musica: 'bx-music'");
   });
 });

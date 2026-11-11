@@ -11,8 +11,17 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
   setTocador: () => {},
 }));
 import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+import { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
+
 import type { CatalogHomeItem, CatalogHomePage, CatalogImageTemplate, CatalogHomeSection } from '../lib/ipc/types';
-import Home, { ABAS_HOME, carregarHome, derivarRegiao, estadoHome, trocarAba } from './Home.svelte';
+import Home, {
+  ABAS_HOME,
+  carregarHome,
+  derivarRegiao,
+  estadoHome,
+  itemDoTrilho,
+  trocarAba,
+} from './Home.svelte';
 
 const fonte = readFileSync(new URL('./Home.svelte', import.meta.url), 'utf8');
 
@@ -78,6 +87,7 @@ function limpar(): void {
   estadoHome.aba = 'for_you';
   estadoHome.pagina = null;
   estadoHome.erro = null;
+  estadoHome.offline = false;
   sessaoAuth.encerrar();
 }
 
@@ -157,6 +167,31 @@ describe('home logada', () => {
     expect(corpo()).not.toContain('Entrar com TIDAL');
   });
 
+  it('usa o primeiro item do feed no herói e toca ao continuar', () => {
+    estadoHome.pagina = pagina({
+      audience: 'user',
+      sections: [
+        travada({
+          items: [item({ type: 'track', id: 'trk-1', title: 'Maré de Vidro', subtitle: 'Íris Cobalto' })],
+        }),
+      ],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('Continuar ouvindo');
+    expect(body).toContain('Maré de Vidro');
+    expect(fonte).toContain('secaoDoDestaque');
+    expect(fonte).toContain('tocarCartao(itemDoTrilho(destaque), secaoDoDestaque?.title');
+    expect(fonte).toContain('aoVerDetalhe={() => abrirItem(destaque.id');
+  });
+
+  it('não desenha o herói quando o feed não traz item', () => {
+    estadoHome.pagina = pagina({ audience: 'user', sections: [travada()] });
+
+    expect(corpo()).not.toContain('Continuar ouvindo');
+  });
+
   it('descarta seção travada vazia e não inventa herói com página de visitante', () => {
     estadoHome.pagina = pagina({ audience: 'guest', sections: [secao(), travada()] });
 
@@ -189,6 +224,7 @@ describe('home carregando, vazia e com falha', () => {
     expect(body).toContain('data-tom="erro"');
     expect(body).toContain('taluned-win não está rodando');
     expect(body).toContain('Tentar de novo');
+    expect(body).toContain('Engine indisponível');
   });
 
   it('não desenha seção quando a página volta vazia', () => {
@@ -208,7 +244,52 @@ describe('trilho com paginação', () => {
       sections: [secao({ id: 'popular_artists', title: 'Artistas populares', nextCursor: 'cur-1' }), secao()],
     });
 
-    expect(corpo().match(/Ver tudo/g)).toHaveLength(1);
+    expect(corpo().match(/>Ver tudo<\/a>/g)).toHaveLength(1);
+  });
+
+  it('abre a listagem real da seção pelo cursor, nunca a busca', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'popular_artists', title: 'Artistas populares', nextCursor: 'cur-1' })],
+    });
+
+    const body = corpo();
+
+
+    expect(body).toContain('href="#/view-all?cursor=cur-1&amp;titulo=Artistas+populares"');
+    expect(body).not.toContain('href="#/search"');
+  });
+
+  it('leva a seção de mixes direto para a página de mixes e rádios', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'my_mixes', kind: 'mix_list', title: 'Seus mixes', nextCursor: 'cur-9' })],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('href="#/library/mixes"');
+    expect(body).not.toContain('view-all');
+  });
+});
+
+describe('item de trilho', () => {
+  it('mantém o álbum da faixa para abrir a página do álbum com a faixa destacada', () => {
+    const trilho = itemDoTrilho({
+      type: 'track',
+      id: '568804359',
+      title: 'Wilderness Of Lovers',
+      subtitle: 'MOKOŠ',
+      imageId: '5e73bdd3/08b4/4ffe/97ca/193985106166',
+      quality: 'HI_RES_LOSSLESS',
+      qualityTier: 'hi_res',
+      artistId: '87947295',
+      albumId: '568804358',
+      explicit: false,
+    });
+
+    expect(trilho.albumId).toBe('568804358');
+    expect(destinoFaixaNoAlbum(trilho.albumId!, trilho.id)).toBe(
+      '#/detail/568804358?tipo=album&faixa=568804359',
+    );
   });
 });
 
@@ -222,6 +303,51 @@ describe('abas da home', () => {
     expect(body).toContain('>Editorial</button>');
     expect(body).toContain('>Uploads</button>');
     expect(body).toContain('aria-selected="true"');
+  });
+
+  it('usa tablist com um único tab no fluxo de teclado', () => {
+    const body = corpo();
+
+    expect(body).toContain('role="tablist"');
+    expect(body).toContain('aria-label="Feeds da home"');
+    expect(body.match(/role="tab"[^>]*tabindex="0"/g)).toHaveLength(1);
+    expect(body.match(/role="tab"[^>]*tabindex="-1"/g)).toHaveLength(2);
+    expect(fonte).toContain("evento.key !== 'ArrowLeft'");
+    expect(fonte).toContain("evento.key !== 'ArrowRight'");
+    expect(fonte).toContain("evento.key !== 'Home'");
+    expect(fonte).toContain("evento.key !== 'End'");
+    expect(fonte).toContain('evento.preventDefault()');
+    expect(fonte).toContain('proxima.focus()');
+  });
+
+  it('não repete título e chamada no topo dos feeds', () => {
+    const body = corpo();
+
+    expect(body).toContain('data-focus-key="route-home"');
+    expect(fonte).toContain('class="tl-visualmente-oculto"');
+    expect(body).not.toContain('O que a sua sessão traz, feed por feed.');
+    expect(body).not.toContain('Ouça em alta fidelidade.');
+  });
+
+  it('desenha o controle segmentado só com token e foco visível', () => {
+    const segmentado = readFileSync(
+      new URL('../components/comum/Segmentado.svelte', import.meta.url),
+      'utf8',
+    );
+    const botao = readFileSync(
+      new URL('../components/comum/BotaoSegmentado.svelte', import.meta.url),
+      'utf8',
+    );
+
+    expect(segmentado).toContain('border-radius: var(--tl-radius-pill)');
+    expect(segmentado).toContain('background-color: var(--tl-color-surface-raised)');
+    expect(botao).toContain('min-block-size: var(--tl-size-control-height-desktop)');
+    expect(botao).toContain('border-radius: var(--tl-radius-pill)');
+    expect(botao).toContain('&:focus-visible');
+    expect(botao).toContain('var(--tl-size-focus-ring)');
+    expect(botao).toContain("&[aria-selected='true']");
+    expect(botao).not.toContain('.aba.ativa');
+    expect(fonte).not.toContain('.aba {');
   });
 
   it('pinta o feed da aba escolhida sem misturar as seções das outras', () => {
@@ -279,10 +405,11 @@ describe('abas da home', () => {
 describe('play no hover da capa', () => {
   it('trilho e cartão chamam tocarCartao no hover', () => {
     expect(fonte).toContain('tocarCartao');
-    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item)}');
+    expect(fonte).toContain('aoTocarItem={(item) => void tocarCartao(item, secao.title)}');
     expect(fonte).toContain('aoTocar={() => void tocarCartao(item)}');
     expect(fonte).toContain('queueTrack(item.id)');
-    expect(fonte).toContain('tocador.tocarLista(ids, 0)');
+    expect(fonte).toContain('tocador.tocarLista(ids, 0, origem)');
+    expect(fonte).toContain('origemDaColecao(item.tipo, item.id, item.titulo)');
     expect(fonte).not.toContain('queuePlay(ids');
   });
 });
@@ -348,11 +475,30 @@ describe('largura de leitura e capas', () => {
   });
 });
 
+describe('capa do herói do último ouvido', () => {
+  const heroiDoHistorico = fonte.slice(
+    fonte.indexOf('{#if ultimoOuvido}'),
+    fonte.indexOf('{:else if destaque}'),
+  );
+
+  it('usa o molde local, porque a capa vem da biblioteca e não da página do catálogo', () => {
+    expect(heroiDoHistorico).toContain('images={imagens ?? MOLDE_DE_CAPA_LOCAL}');
+    expect(fonte).toContain("import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';");
+  });
+
+  it('o herói do destaque do catálogo segue com o molde da página', () => {
+    const heroiDoDestaque = fonte.slice(fonte.indexOf('{:else if destaque}'), fonte.indexOf('{#each trilhos'));
+
+    expect(heroiDoDestaque).toContain('images={imagens}');
+  });
+});
+
 describe('tripwires da tela', () => {
   it('consome o comando tipado e não monta HTML cru', () => {
     expect(fonte).toContain("from '../lib/ipc/commands'");
     expect(fonte).toContain('catalogHome');
-    expect(fonte).toContain('navigator.language');
+    expect(fonte).toContain("from '../lib/ipc/regiao'");
+    expect(fonte).toContain('derivarRegiao');
     expect(fonte).not.toContain('{@html}');
     expect(fonte).not.toContain('invoke(');
   });

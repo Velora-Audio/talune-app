@@ -1,15 +1,16 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use talune_protocol::{cover_settings, methods};
+use talune_protocol::{cover_settings, methods, payloads};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use url::Url;
 
+use super::accent::AccentPublicado;
 use super::engine::{self, EngineError};
 
 const JANELA_AUTH: &str = "talune-auth";
@@ -97,8 +98,119 @@ pub struct CatalogResults {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct LibraryResults {
-    pub tracks: Vec<TrackSummary>,
+pub struct LibraryItem {
+    #[serde(rename = "type")]
+    pub item_type: String,
+    pub id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub image_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub explicit: Option<bool>,
+    pub quality: Option<String>,
+    pub quality_tier: Option<String>,
+    pub release_date: Option<String>,
+    pub item_count: Option<u32>,
+    pub track_number: Option<u32>,
+    pub volume_number: Option<u32>,
+    pub artist_id: Option<String>,
+    pub album_id: Option<String>,
+    pub description: Option<String>,
+    pub video_cover_id: Option<String>,
+    pub saved: Option<bool>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibrarySaveResult {
+    pub kind: String,
+    pub id: String,
+    pub saved: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryPage {
+    pub items: Vec<LibraryItem>,
+    pub total: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryHistoryEntry {
+    pub play_id: u64,
+    pub track_id: String,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_id: Option<String>,
+    pub image_id: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub played_at: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryHistoryPage {
+    pub items: Vec<LibraryHistoryEntry>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentAlbumEntry {
+    pub album: LibraryItem,
+    pub album_saved: bool,
+    pub added_at: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<LibraryItem>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentAlbumsPage {
+    pub items: Vec<LibraryRecentAlbumEntry>,
+    pub total: u64,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryStats {
+    pub tracks: u64,
+    pub albums: u64,
+    pub artists: u64,
+    pub playlists: u64,
+    pub downloads: u64,
+    pub history: u64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentEntry {
+    pub kind: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub item_type: Option<String>,
+    pub item_id: Option<String>,
+    pub image_id: Option<String>,
+    pub play_count: u32,
+    pub last_played_at: u64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRecentDay {
+    pub date: String,
+    pub entries: Vec<LibraryRecentEntry>,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibrarySync {
+    pub tracks: u64,
+    pub albums: u64,
+    pub artists: u64,
+    pub playlists: u64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -113,6 +225,7 @@ pub struct CatalogHomeItem {
     pub quality: Option<String>,
     pub quality_tier: Option<String>,
     pub artist_id: Option<String>,
+    pub album_id: Option<String>,
     pub explicit: Option<bool>,
 }
 
@@ -179,6 +292,7 @@ pub struct CatalogDetailSection {
     pub layout: Option<String>,
     pub items: Vec<CatalogDetailItem>,
     pub next_cursor: Option<String>,
+    pub total: Option<u64>,
     pub requires_session: bool,
 }
 
@@ -191,6 +305,52 @@ pub struct CatalogDetailPage {
     pub country: Option<String>,
     pub locale: Option<String>,
     pub images: Option<CatalogImageTemplate>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionFeedEntry {
+    pub occurred_at: String,
+    pub seen: bool,
+    pub item: CatalogDetailItem,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionFeedPage {
+    pub entries: Vec<CollectionFeedEntry>,
+    pub unseen_total: u32,
+    pub images: Option<CatalogImageTemplate>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueSourceDto {
+    pub kind: String,
+    pub title: String,
+    #[serde(default)]
+    pub item_type: Option<String>,
+    #[serde(default)]
+    pub item_id: Option<String>,
+}
+
+impl QueueSourceDto {
+    fn para_wire(&self) -> payloads::QueueSource {
+        payloads::QueueSource {
+            kind: self.kind.clone(),
+            title: self.title.clone(),
+            item_type: self.item_type.clone(),
+            item_id: self.item_id.clone(),
+        }
+    }
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FallbackStatus {
+    pub requested_mode: String,
+    pub mode: String,
+    pub code: String,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -209,9 +369,13 @@ pub struct QueueStatus {
     pub repeat: Option<String>,
     pub quality_label: Option<String>,
     pub quality_tier: Option<String>,
-    pub source_title: Option<String>,
+    pub mode: Option<String>,
+    pub device_id: Option<String>,
+    pub fallback: Option<FallbackStatus>,
+    pub source: Option<QueueSourceDto>,
     pub error: Option<String>,
     pub buffering: Option<bool>,
+    pub saved: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -233,6 +397,7 @@ pub struct TrackRef {
     pub artists: Vec<TrackArtistDto>,
     pub image_id: Option<String>,
     pub images: Option<CatalogImageTemplate>,
+    pub duration_ms: Option<u64>,
     pub qualities: Vec<String>,
 }
 
@@ -242,7 +407,11 @@ pub struct QueueView {
     pub track_ids: Vec<String>,
     pub index: usize,
     pub shuffled: Option<bool>,
+    pub source: Option<QueueSourceDto>,
     pub source_title: Option<String>,
+    pub source_kind: Option<String>,
+    pub source_item_type: Option<String>,
+    pub source_item_id: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -265,6 +434,9 @@ pub struct FakePlayer {
     quality_label: Option<String>,
     quality_tier: Option<String>,
     repeat: Option<String>,
+    exclusive: bool,
+    device_id: Option<String>,
+    source: Option<QueueSourceDto>,
 }
 
 impl Default for FakePlayer {
@@ -281,6 +453,9 @@ impl Default for FakePlayer {
             quality_label: None,
             quality_tier: None,
             repeat: None,
+            exclusive: false,
+            device_id: Some(String::from("fake-device")),
+            source: None,
         }
     }
 }
@@ -377,9 +552,17 @@ fn fake_status(
         repeat: player.repeat.clone(),
         quality_label: player.quality_label.clone(),
         quality_tier: player.quality_tier.clone(),
-        source_title: None,
+        mode: Some(if player.exclusive {
+            String::from("exclusive")
+        } else {
+            String::from("shared")
+        }),
+        device_id: player.device_id.clone(),
+        fallback: None,
+        source: player.source.clone(),
         error: None,
         buffering: None,
+        saved: None,
     }
 }
 
@@ -492,11 +675,16 @@ fn fake_track_ref(track_id: &str) -> TrackRef {
         artists: Vec::new(),
         image_id,
         images,
+        duration_ms: fake_catalog()
+            .into_iter()
+            .find(|track| track.track_id == track_id)
+            .map(|track| track.duration_ms),
         qualities,
     }
 }
 
 fn fake_view(player: &FakePlayer) -> QueueView {
+    let source = player.source.clone();
     QueueView {
         track_ids: fake_catalog()
             .into_iter()
@@ -504,7 +692,11 @@ fn fake_view(player: &FakePlayer) -> QueueView {
             .collect(),
         index: player.index,
         shuffled: Some(player.shuffled),
-        source_title: None,
+        source: source.clone(),
+        source_title: source.as_ref().map(|origem| origem.title.clone()),
+        source_kind: source.as_ref().map(|origem| origem.kind.clone()),
+        source_item_type: source.as_ref().and_then(|origem| origem.item_type.clone()),
+        source_item_id: source.as_ref().and_then(|origem| origem.item_id.clone()),
     }
 }
 
@@ -552,6 +744,12 @@ fn montar_info(
 pub fn client_info(material: State<MaterialAplicado>) -> ClientInfo {
     let aplicado = material.0.lock().unwrap_or_else(|erro| erro.into_inner());
     montar_info(std::env::consts::OS, *aplicado, crate::trace::enabled())
+}
+
+#[tauri::command]
+pub fn accent_sistema(publicado: State<Mutex<AccentPublicado>>) -> Option<String> {
+    let estado = publicado.lock().unwrap_or_else(|erro| erro.into_inner());
+    estado.valor()
 }
 
 #[tauri::command]
@@ -812,14 +1010,22 @@ pub async fn auth_logout() -> Result<AuthStatus, EngineError> {
 #[tauri::command]
 pub async fn catalog_search(
     query: String,
+    scope: Option<String>,
     types: Option<Vec<String>>,
 ) -> Result<CatalogResults, EngineError> {
     if engine::fake_enabled() {
-        return Ok(engine::fake_catalog_search(&query, types.as_deref()));
+        return Ok(engine::fake_catalog_search(
+            &query,
+            scope.as_deref(),
+            types.as_deref(),
+        ));
     }
     let mut params = json!({"query": query, "limit": 20});
-    if let Some(types) = types.filter(|list| !list.is_empty()) {
-        if let Some(obj) = params.as_object_mut() {
+    if let Some(obj) = params.as_object_mut() {
+        if let Some(scope) = scope.as_deref().filter(|value| !value.is_empty()) {
+            obj.insert(String::from("scope"), json!(scope));
+        }
+        if let Some(types) = types.filter(|list| !list.is_empty()) {
             obj.insert(String::from("types"), json!(types));
         }
     }
@@ -827,19 +1033,195 @@ pub async fn catalog_search(
     Ok(engine::catalog_of(&results))
 }
 
+fn library_query_params(
+    kind: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    sort: Option<String>,
+) -> Result<serde_json::Value, EngineError> {
+    let kind = kind.trim();
+    if kind.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "kind é obrigatório",
+            false,
+        ));
+    }
+    let mut params = serde_json::Map::new();
+    params.insert(String::from("kind"), json!(kind));
+    if let Some(limit) = limit {
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(offset) = offset {
+        params.insert(String::from("offset"), json!(offset));
+    }
+    if let Some(sort) = sort
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    {
+        params.insert(String::from("sort"), json!(sort));
+    }
+    Ok(serde_json::Value::Object(params))
+}
+
+fn library_sync_params(mode: Option<String>) -> serde_json::Value {
+    let mode = mode
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| String::from("full"));
+    json!({ "mode": mode })
+}
+
 #[tauri::command]
-pub async fn library_list() -> Result<LibraryResults, EngineError> {
+pub async fn library_query(
+    kind: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    sort: Option<String>,
+) -> Result<LibraryPage, EngineError> {
+    let params = library_query_params(kind, limit, offset, sort)?;
     if engine::fake_enabled() {
-        return Ok(LibraryResults {
-            tracks: fake_catalog(),
+        let kind = params
+            .get("kind")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let limit = params
+            .get("limit")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(u64::from(talune_protocol::library_limits::DEFAULT))
+            as u32;
+        let offset = params
+            .get("offset")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0) as u32;
+        return Ok(engine::fake_library_page(kind, limit, offset));
+    }
+    let page = engine::request("library.query", params).await?;
+    engine::library_page_of(&page)
+}
+
+#[tauri::command]
+pub async fn library_history(
+    limit: Option<u32>,
+    cursor: Option<String>,
+) -> Result<LibraryHistoryPage, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(LibraryHistoryPage {
+            items: Vec::new(),
+            next_cursor: None,
         });
     }
-    let results = engine::request(
-        "library.query",
-        json!({"kind": "tracks", "limit": 50, "offset": 0}),
-    )
-    .await?;
-    Ok(engine::library_of(&results))
+    let mut params = serde_json::Map::new();
+    if let Some(limit) = limit {
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(cursor) = cursor {
+        params.insert(String::from("cursor"), json!(cursor));
+    }
+    let page = engine::request("library.history", serde_json::Value::Object(params)).await?;
+    engine::library_history_of(&page)
+}
+
+#[tauri::command]
+pub async fn library_recent_albums(
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<LibraryRecentAlbumsPage, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(LibraryRecentAlbumsPage {
+            items: Vec::new(),
+            total: 0,
+        });
+    }
+    let mut params = serde_json::Map::new();
+    if let Some(limit) = limit {
+        params.insert(String::from("limit"), json!(limit));
+    }
+    if let Some(offset) = offset {
+        params.insert(String::from("offset"), json!(offset));
+    }
+    let page = engine::request("library.recentAlbums", serde_json::Value::Object(params)).await?;
+    engine::library_recent_albums_of(&page)
+}
+
+#[tauri::command]
+pub async fn library_recents(
+    day_limit: Option<u32>,
+    entry_limit: Option<u32>,
+) -> Result<Vec<LibraryRecentDay>, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(Vec::new());
+    }
+    let mut params = serde_json::Map::new();
+    if let Some(day_limit) = day_limit {
+        params.insert(String::from("day_limit"), json!(day_limit));
+    }
+    if let Some(entry_limit) = entry_limit {
+        params.insert(String::from("entry_limit"), json!(entry_limit));
+    }
+    let days = engine::request("library.recents", serde_json::Value::Object(params)).await?;
+    engine::library_recents_of(&days)
+}
+
+#[tauri::command]
+pub async fn library_stats() -> Result<LibraryStats, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_library_stats());
+    }
+    let stats = engine::request("library.stats", json!({})).await?;
+    Ok(engine::library_stats_of(&stats))
+}
+
+fn library_write_params(kind: String, id: String) -> Result<serde_json::Value, EngineError> {
+    let kind = kind.trim();
+    let id = id.trim();
+    if kind.is_empty() || id.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "kind e id são obrigatórios",
+            false,
+        ));
+    }
+    Ok(json!({"kind": kind, "id": id}))
+}
+
+async fn library_write(
+    method: &str,
+    kind: String,
+    id: String,
+) -> Result<LibrarySaveResult, EngineError> {
+    let params = library_write_params(kind, id)?;
+    if engine::fake_enabled() {
+        let kind = params["kind"].as_str().unwrap_or_default();
+        let id = params["id"].as_str().unwrap_or_default();
+        return Ok(engine::fake_library_save_result(
+            kind,
+            id,
+            method == methods::LIBRARY_SAVE,
+        ));
+    }
+    let result = engine::request(method, params).await?;
+    engine::library_save_result_of(&result)
+}
+
+#[tauri::command]
+pub async fn library_save(kind: String, id: String) -> Result<LibrarySaveResult, EngineError> {
+    library_write(methods::LIBRARY_SAVE, kind, id).await
+}
+
+#[tauri::command]
+pub async fn library_remove(kind: String, id: String) -> Result<LibrarySaveResult, EngineError> {
+    library_write(methods::LIBRARY_REMOVE, kind, id).await
+}
+
+#[tauri::command]
+pub async fn library_sync(mode: Option<String>) -> Result<LibrarySync, EngineError> {
+    let params = library_sync_params(mode);
+    if engine::fake_enabled() {
+        return Ok(engine::fake_library_sync());
+    }
+    let sync = engine::request("library.sync", params).await?;
+    Ok(engine::library_sync_of(&sync))
 }
 
 #[tauri::command]
@@ -855,6 +1237,20 @@ pub async fn catalog_home(
     }
     let page = engine::request("catalog.home", params).await?;
     engine::catalog_home_of(&page)
+}
+
+#[tauri::command]
+pub async fn catalog_explore(
+    limit: Option<u32>,
+    country: Option<String>,
+    locale: Option<String>,
+) -> Result<CatalogHomePage, EngineError> {
+    let params = engine::catalog_explore_params(limit, country, locale)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_explore());
+    }
+    let page = engine::request(methods::CATALOG_EXPLORE, params).await?;
+    engine::catalog_explore_of(&page)
 }
 
 #[tauri::command]
@@ -894,10 +1290,40 @@ pub async fn catalog_playlist(id: String) -> Result<CatalogDetailPage, EngineErr
     engine::catalog_detail_of(&page)
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct CoverQuality {
-    pub quality: String,
+#[tauri::command]
+pub async fn catalog_more(
+    cursor: String,
+    limit: Option<u32>,
+) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::catalog_more_params(cursor, limit)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_more());
+    }
+    let page = engine::request("catalog.more", params).await?;
+    engine::catalog_detail_of(&page)
+}
+
+#[tauri::command]
+pub async fn collection_mixes(
+    limit: Option<u32>,
+    cursor: Option<String>,
+) -> Result<CatalogDetailPage, EngineError> {
+    let params = engine::collection_mixes_params(limit, cursor.clone())?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_collection_mixes(cursor.as_deref()));
+    }
+    let page = engine::request(methods::COLLECTION_MIXES, params).await?;
+    engine::collection_mixes_of(&page)
+}
+
+#[tauri::command]
+pub async fn collection_feed(limit: Option<u32>) -> Result<CollectionFeedPage, EngineError> {
+    let params = engine::collection_feed_params(limit)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_collection_feed());
+    }
+    let page = engine::request(methods::COLLECTION_FEED, params).await?;
+    engine::collection_feed_of(&page)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -906,50 +1332,7 @@ pub struct CoverAnimated {
     pub animated: bool,
 }
 
-static FAKE_COVER_QUALITY: Mutex<Option<String>> = Mutex::new(None);
 static FAKE_COVER_ANIMATED: Mutex<Option<bool>> = Mutex::new(None);
-
-#[tauri::command]
-pub async fn cover_quality_get() -> Result<CoverQuality, EngineError> {
-    if engine::fake_enabled() {
-        let guarda = FAKE_COVER_QUALITY
-            .lock()
-            .unwrap_or_else(|erro| erro.into_inner());
-        let quality = guarda
-            .clone()
-            .unwrap_or_else(|| cover_settings::DEFAULT_QUALITY.to_owned());
-        return Ok(CoverQuality { quality });
-    }
-    let result = engine::request(
-        methods::SETTINGS_GET,
-        json!({"key": cover_settings::KEY_QUALITY}),
-    )
-    .await?;
-    engine::cover_quality_of(&result)
-}
-
-#[tauri::command]
-pub async fn cover_quality_set(quality: String) -> Result<CoverQuality, EngineError> {
-    if engine::fake_enabled() {
-        if !cover_settings::is_quality(&quality) {
-            return Err(EngineError::new(
-                "invalid_request",
-                "valor inválido para cover.quality",
-                false,
-            ));
-        }
-        *FAKE_COVER_QUALITY
-            .lock()
-            .unwrap_or_else(|erro| erro.into_inner()) = Some(quality.clone());
-        return Ok(CoverQuality { quality });
-    }
-    let result = engine::request(
-        methods::SETTINGS_SET,
-        json!({"key": cover_settings::KEY_QUALITY, "value": quality}),
-    )
-    .await?;
-    engine::cover_quality_of(&result)
-}
 
 #[tauri::command]
 pub async fn cover_animated_get() -> Result<CoverAnimated, EngineError> {
@@ -998,6 +1381,7 @@ pub async fn queue_play(
     app: AppHandle,
     state: State<'_, Mutex<FakePlayer>>,
     track_id: Option<String>,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
@@ -1006,6 +1390,9 @@ pub async fn queue_play(
                 if let Some(pos) = fake_catalog().iter().position(|t| t.track_id == raw) {
                     player.index = pos;
                 }
+            }
+            if source.is_some() {
+                player.source = source.clone();
             }
             player.is_playing = true;
             player.sem_faixa = false;
@@ -1017,7 +1404,8 @@ pub async fn queue_play(
     match track_id {
         Some(raw) => {
             let id = parse_track_id(&raw)?;
-            engine::request("play", json!({"tracks": [id]})).await?;
+            let source = source.as_ref().map(QueueSourceDto::para_wire);
+            engine::request("play", json!({"tracks": [id], "source": source})).await?;
         }
         None => {
             engine::request("resume", json!({})).await?;
@@ -1032,11 +1420,15 @@ pub async fn queue_play_list(
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
     index: usize,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.index = index.min(fake_catalog().len().saturating_sub(1));
+            if source.is_some() {
+                player.source = source.clone();
+            }
             player.is_playing = true;
             player.sem_faixa = false;
             status_for(&player)?
@@ -1047,7 +1439,12 @@ pub async fn queue_play_list(
     let ids: Result<Vec<i64>, EngineError> =
         track_ids.iter().map(|id| parse_track_id(id)).collect();
     let ids = ids?;
-    engine::request("play", json!({"tracks": ids, "index": index})).await?;
+    let source = source.as_ref().map(QueueSourceDto::para_wire);
+    engine::request(
+        "play",
+        json!({"tracks": ids, "index": index, "source": source}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 
@@ -1056,12 +1453,16 @@ pub async fn queue_play_shuffled(
     app: AppHandle,
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.index = 0;
             player.shuffled = true;
+            if source.is_some() {
+                player.source = source.clone();
+            }
             player.is_playing = true;
             player.sem_faixa = false;
             status_for(&player)?
@@ -1072,7 +1473,12 @@ pub async fn queue_play_shuffled(
     let ids: Result<Vec<i64>, EngineError> =
         track_ids.iter().map(|id| parse_track_id(id)).collect();
     let ids = ids?;
-    engine::request("play", json!({"tracks": ids, "shuffle": true})).await?;
+    let source = source.as_ref().map(QueueSourceDto::para_wire);
+    engine::request(
+        "play",
+        json!({"tracks": ids, "shuffle": true, "source": source}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 
@@ -1345,10 +1751,11 @@ pub async fn exclusive_set(
     enabled: bool,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
-        let player = lock_player(&state)?;
-        let status = status_for(&player)?;
-        drop(player);
-        let _ = enabled;
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.exclusive = enabled;
+            status_for(&player)?
+        };
         emit_status(&app, &status)?;
         return Ok(status);
     }
@@ -1370,13 +1777,19 @@ pub async fn devices_list() -> Result<Vec<DeviceSummary>, EngineError> {
 }
 
 #[tauri::command]
-pub async fn device_select(app: AppHandle, device_id: String) -> Result<QueueStatus, EngineError> {
+pub async fn device_select(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    device_id: String,
+) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
-        return Err(EngineError::new(
-            "invalid_request",
-            "seleção de dispositivo indisponível no fake",
-            false,
-        ));
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.device_id = Some(device_id);
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
     }
     engine::request("device.select", json!({"device": device_id})).await?;
     refresh_and_emit(&app).await
@@ -1398,12 +1811,16 @@ pub async fn queue_set(
     state: State<'_, Mutex<FakePlayer>>,
     track_ids: Vec<String>,
     index: usize,
+    source: Option<QueueSourceDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.index = index;
             player.sem_faixa = track_ids.is_empty();
+            if source.is_some() {
+                player.source = source.clone();
+            }
             status_for(&player)?
         };
         emit_status(&app, &status)?;
@@ -1413,7 +1830,12 @@ pub async fn queue_set(
     for raw in &track_ids {
         tracks.push(parse_track_id(raw)?);
     }
-    engine::request("queue.set", json!({"tracks": tracks, "index": index})).await?;
+    let source = source.as_ref().map(QueueSourceDto::para_wire);
+    engine::request(
+        "queue.set",
+        json!({"tracks": tracks, "index": index, "source": source}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 
@@ -1613,6 +2035,100 @@ mod tests {
             "invalid_request"
         );
         assert_eq!(parse_track_id("abc").unwrap_err().code, "invalid_request");
+    }
+
+    #[test]
+    fn library_query_params_keep_only_the_present_fields() {
+        let minimo = library_query_params(String::from(" albums "), None, None, None).unwrap();
+
+        assert_eq!(minimo, json!({"kind": "albums"}));
+
+        let pagina = library_query_params(
+            String::from("tracks"),
+            Some(50),
+            Some(100),
+            Some(String::from(" release ")),
+        )
+        .unwrap();
+
+        assert_eq!(
+            pagina,
+            json!({"kind": "tracks", "limit": 50, "offset": 100, "sort": "release"})
+        );
+    }
+
+    #[test]
+    fn library_query_params_reject_empty_kind() {
+        assert_eq!(
+            library_query_params(String::from("  "), None, None, None)
+                .unwrap_err()
+                .code,
+            "invalid_request"
+        );
+    }
+
+    #[test]
+    fn library_write_params_trim_and_require_kind_and_id() {
+        assert_eq!(
+            library_write_params(String::from(" track "), String::from(" 7 ")).unwrap(),
+            json!({"kind": "track", "id": "7"})
+        );
+        for (kind, id) in [("", "1"), ("track", "  "), ("  ", "")] {
+            assert_eq!(
+                library_write_params(String::from(kind), String::from(id))
+                    .unwrap_err()
+                    .code,
+                "invalid_request"
+            );
+        }
+    }
+
+    #[test]
+    fn library_save_and_remove_use_the_wire_methods() {
+        assert_eq!(methods::LIBRARY_SAVE, "library.save");
+        assert_eq!(methods::LIBRARY_REMOVE, "library.remove");
+    }
+
+    #[test]
+    fn library_sync_defaults_to_full_mode() {
+        assert_eq!(library_sync_params(None), json!({"mode": "full"}));
+        assert_eq!(
+            library_sync_params(Some(String::from(" "))),
+            json!({"mode": "full"})
+        );
+        assert_eq!(
+            library_sync_params(Some(String::from("incremental"))),
+            json!({"mode": "incremental"})
+        );
+    }
+
+    #[test]
+    fn fake_library_page_slices_by_offset_and_keeps_total() {
+        let primeira = engine::fake_library_page("albums", 1, 0);
+        assert_eq!(primeira.items.len(), 1);
+        assert!(primeira.total > 1);
+        assert_eq!(primeira.items[0].item_type, "album");
+
+        let segunda = engine::fake_library_page("albums", 1, 1);
+        assert_eq!(segunda.total, primeira.total);
+        assert_ne!(segunda.items[0].id, primeira.items[0].id);
+
+        let vazia = engine::fake_library_page("future", 50, 0);
+        assert_eq!(vazia.total, 0);
+        assert!(vazia.items.is_empty());
+    }
+
+    #[test]
+    fn fake_library_stats_and_sync_share_the_counts() {
+        let stats = engine::fake_library_stats();
+        let sync = engine::fake_library_sync();
+
+        assert_eq!(stats.tracks, sync.tracks);
+        assert_eq!(stats.albums, sync.albums);
+        assert_eq!(stats.artists, sync.artists);
+        assert_eq!(stats.playlists, sync.playlists);
+        assert_eq!(stats.downloads, 0);
+        assert_eq!(stats.history, 0);
     }
 
     #[test]

@@ -7,21 +7,90 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
-- Favicon do navegador: `public/favicon.svg`, `favicon.ico` (16/32/48) e `apple-touch-icon.png` do brandkit, ligados por `<link>` no `index.html`. Antes a aba ficava sem ícone.
+- Coração segue a faixa salva (wire 1.23): `QueueStatus.saved?` do `status`/`track.started`, `Tocador.salvaFaixa` como base do `BotaoSalvarFaixa` (pill e barra) e `dispatcher.wire_event` nas pontes do engine. Sem o campo no wire (engine antiga), o botão mantém o comportamento atual. O toggle continua 1:1 com `library_save`/`library_remove`. Spec `2026-11-11-coracao-segue-faixa-salva.md`.
+- "Tocados recentemente" atualiza com o play: a carga e a assinatura de `talune://library-recents-changed` saem do `App.svelte` para `src/lib/tocadosRecentemente.svelte.ts`, que refaz `library_recents` a cada evento (o core agora avisa já no `track.started`, sem esperar 30 s), descarta resposta fora de ordem, desfaz a assinatura e esvazia a lista sem sessão, e mantém a lista se a leitura falha. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.10.
+- Coração que salva de verdade: comandos `library_save` e `library_remove` (1:1 com `library.save`/`library.remove`, `allow-library-save`/`allow-library-remove`), DTO `LibrarySaveResult`, fake e mock do navegador. `LibraryItem` expõe `saved`. A tabela de Músicas e o `BotaoSalvarFaixa` (pill e barra compacta) chamam o core e mostram só a resposta dele. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.
+- Seção "Tocados recentemente" na barra lateral, abaixo do Feed e só com sessão: até 6 itens de `library_recents` com capa, título e o subtipo do core, atualizada por `talune://library-recents-changed`.
+- Ordens da Coleção por tipo, como o TIDAL e a referência: Álbuns (adição, A–Z, artista, lançamento), Artistas e Playlists (adição, A–Z) e Faixas (adição, A–Z, artista). "Atualizada", tipo de mix e mais ouvido ficam como pendência de contrato.
+- Artista sem foto mostra as iniciais no `Cartao`.
+- "Tocados recentemente" fica abaixo do grupo Coleção e acima da seção Playlists (antes ficava logo abaixo do Feed).
 
-- Lacunas do player (wire 1.16):
-  - Comandos novos `mute_set` e `queue_play_list` no shell e nas capabilities.
-  - Mudo com toggle honesto via `mute_set`, sem armazenar volume anterior na UI e funcionando com saída travada.
-  - Tocar lista com uma chamada só (`queuePlayList` → `play { tracks, index }`).
-  - Repeat com três estados visuais (`Off`, `All`, `One`), ícone `repetir-1` para `One` e `aria-label` descritivo. Ciclo configurado pelo `hello.repeat_modes`.
-  - Configurações marca a qualidade pedida vinda de `quality_requested`.
-  - Opções de qualidade mapeadas a partir de `hello.qualities`.
-  - Trava de volume com motivo no popover (`exclusive`, `forced`).
-  - `parse_track_id` aceita apenas ID numérico.
-  - `apply_event` mescla `volume` e `muted` de `playback.state`.
+### Fixed
+
+- Barra de rolagem da sidebar não tampa o conteúdo: a `.navegacao` (único contêiner com overflow da sidebar) reserva `scrollbar-gutter: stable` só quando há overflow (`data-rolagem`, medido no elemento com `ResizeObserver`), e o WebKit sem `scrollbar-gutter` compensa com `padding-inline-end` de `var(--tl-space-sm)` — a mesma largura da barra WebKit global — também só com overflow. Sem rolagem, sem gutter e sem barra desenhada no componente. A fila não muda.
+- Trilho do volume com bolinha e preenchimento na mesma caixa da via: o polegar volta para dentro da `.via` (caixa de referência com `position: relative`, sem recorte), o clique passa a ser medido na via sem o `padding-block` do alvo de toque e o centro do polegar coincide com a ponta do preenchimento em 0%, 50% e 100%; no mudo, o leitor de tela recebe o mesmo valor que o trilho desenha.
+- Popup de volume ficava atrás da fila: o popup vive no contexto de empilhamento do reprodutor (`sticky`) e a fila sobreposta estava em `overlay` na casca. Agora popup do player > fila > conteúdo, sem `z-index` numérico.
+- Solavanco ao abrir a fila (rail empurrado e voltando): a rolagem inicial com `scrollIntoView` rolava a `.casca` na horizontal enquanto o painel estava fora da caixa; o recorte `overflow: clip` e a rolagem restrita à área da fila eliminam a causa.
+- Histórico da fila sem capa nenhuma: as execuções de `library.history` usam o molde local de capa estática (`MOLDE_DE_CAPA_LOCAL`) em `filaPainel.svelte.ts`. A página do histórico não carrega molde e `urlDaCapa` devolvia nulo para toda a seção. Nenhum molde novo: é o mesmo da Coleção.
+- Capas da biblioteca na barra lateral: `urlDaCapa` e `urlDoVideoDaCapa` normalizam o id cru do TIDAL (traço) para a barra do esquema `talune-cover`. `library_query` e `library_recents` devolvem `imageId` com traço (`cover`, `squareImage`, `picture` gravados crus no SQLite), e o esquema só aceita ticket `t:` ou id com barras — todo pedido com traço caía em 400 e a sidebar ficava sem imagem nenhuma. O molde não mudou (`MOLDE_DE_CAPA_LOCAL`); a normalização espelha o `image_id_with_ratio` do contrato. Com capa e falha de carga, o glifo do tipo fica sob a imagem e aparece no lugar dela (antes a caixa ficava vazia).
+- Coleção sem capas de artista nem de álbum: `Cartao`, `Trilho` e `LinhaFaixa` só desenham imagem com o molde `images`, que a Coleção nunca passava. Hub, listagem, Músicas e Adições recentes passam o molde local de capa estática; `Trilho` repassa `images`.
+- Músicas vira tabela de colunas como as playlists, com coração preenchido (`saved`) e reticências (Tocar, Ir para o álbum, Ir para o artista). Álbum e Data de adição ficam de fora: `library.query` não devolve o título do álbum nem a data da faixa (gap de contrato).
+- Coleção esperava a rede a cada abertura: hub, listagem e Adições recentes leem o SQLite primeiro e recarregam depois do sync de abertura sem esvaziar a tela.
+- Adições recentes perde o link "Ver todas as coleções". "Atualizar" fica explicitamente secundário.
+- Filtro de escopo morto na barra de navegação: o selo "Tudo" ao lado do campo era texto estático e nunca enviava intenção, então trocar ali não filtrava nada. Agora é botão que alterna Tudo/Minha biblioteca no mesmo estado da página de Busca (`lib/busca/escopoBusca.svelte.ts`); na `/search` com termo, a troca refaz `catalog_search` com o `scope` do contrato (o shell já repassava `scope`/`types`, confirmado no `catalog_search`). As abas de categoria seguem filtrando a exibição sem refazer a busca; o shell fixa `limit: 20` e não expõe `sort`/`reverse`/`filters` (pendência de contrato, sem simulação).
+- Volume só assentava no fim do gesto: o `Trilho` já emitia cada movimento, mas o `Volume` não ligava o soltar e o último valor pendente da coalescência de 75 ms caía no temporizador. Agora o soltar chama `confirmarVolume`, que descarrega o pendente na hora (espelha o `Dragging`/`Committed` + `PreviewVolume`/`SetVolume` da referência tidalfast, só comportamento, sem código copiado). Throttle de 75 ms mantido de propósito: cada envio é um invoke Tauri com round-trip de status. Spec `2026-11-08-playback-core-client.md` com a comparação.
 
 ### Changed
 
+- Review da release/v1: `lancamentoDoCore` vira `secaoLancamento` em `src/lib/discografia.ts`, porque só seleciona a seção `latest_release` do core e não infere campo; usos, testes e a spec da discografia acompanham. A spec da coleção (§7.9) registra a exceção explícita: a normalização traço→barra é do core (`cover_image_id`), e o `replace` em `src/lib/ipc/capas.ts` é só tolerância de fronteira, nunca regra de negócio. O throttle de volume de 75 ms ganhou teste de tempestade (rajada de 40 eventos → um envio por janela, último valor vence) e o slider do popup sem leitura numérica tem `aria-valuenow` travado por teste.
+- Camadas do shell: o reprodutor sobe para `--tl-z-overlay` e a fila sobreposta desce para `--tl-z-sticky`; escala documentada na spec do painel e travada por `camadas.test.ts`.
+- Painel da fila volta a ser aside ancorado: terceira coluna do grid da casca (`auto minmax(0, 1fr) auto`), só enquanto aberto, com a rota ao lado e acima do player; abaixo de `64rem` vira sobreposição fixa. A coluna recorta a entrada com `overflow: clip` e o painel desliza só com `transform`/`opacity`, sem animação com `prefers-reduced-motion: reduce`. A rolagem inicial para a faixa atual passa a escrever só o `scrollTop` da área da fila (`rolarAreaParaOTopo`), sem `scrollIntoView`. No macOS a coluna começa abaixo da faixa de arrasto. Spec `2026-11-09-painel-fila.md`, seção 11.
+- Explorar perde a fileira de pílulas-âncora ("nesta página"): a página desenha direto os trilhos na ordem do core, com `h2`, subtítulo, setas e "ver tudo" quando o contrato permitir. Sem `id` de âncora e sem `scrollIntoView`. Spec `2026-11-10-explorar-hub-de-descoberta.md`.
+- Home logada na aba `For you` traz só fontes pessoais (`pages/for_you`, com fallback em `pages/my_collection_my_mixes`): as seções genéricas da base (`pages/home`, como "New Tracks" e "New Albums") não chegam mais com sessão. Seleção de fonte no core, sem filtro por título na UI; página pessoal vazia pinta o vazio honesto. Specs `2026-11-07-home-abas.md` e, no core, `2026-11-07-home-feed.md`.
+- Explorar volta a mostrar o `h2` e o subtítulo de cada seção, com os textos do core (a retirada de todos os headings foi um erro). Seguem a fileira única de pílulas como âncora, o `h1` só para leitor de tela e as setas por trilho; "Ver tudo" continua ausente até o contrato ter página de seção. Spec `2026-11-10-explorar-hub-de-descoberta.md`.
+- Feed, Adições recentes, listagem de Coleção (`/library/:colecao`), Busca, Auth e Ajustes deixam de mostrar título e subtítulo da página (sobretítulo, chamada, descrição, "Resultados para"): o `h1` fica só para leitor de tela, com `data-focus-key`, como Home, Mixes, hub da Coleção e Ver tudo. A contagem de não vistos do Feed passa a ser só `aria-live`. Heading de seção continua visível.
+
+- Botões do tocador (`Controles`, `PlayerPill`, `PlayerBar`) e o volume usam glifo preenchido (`bxf`); nenhum ficou em outline.
+- `/library/mixes` e `/view-all` não mostram título nem descrição visíveis; o `h1` fica só para leitor de tela com `data-focus-key`.
+- "Ver tudo" vira link de texto no `VerTudo` compartilhado: menor que as setas
+  do trilho, sem padding nem borda, com sublinhado só no hover, foco visível e
+  nome acessível por seção ("Ver tudo em <seção>"). Home manda `#/search`
+  quando o core devolve `next_cursor`; no Detalhe, as seções da discografia e
+  "Ver todos" das mais tocadas passam a rota da seção em vez de callback.
+- Setas dos trilhos andam exatamente um cartão por clique: o passo passa a ser
+  a largura de um cartão mais a folga, medido no DOM (`getBoundingClientRect`
+  do primeiro item e `columnGap`) e recalculado em resize, com o deslocamento
+  travado nas bordas nos dois sentidos e `auto` em vez de `smooth` quando o
+  sistema pede menos movimento. Antes cada clique andava uma página inteira.
+- Painel da fila: sai a borda do painel (ancorado e sobreposto), saem a duração e o número de posição de cada linha, e confirmar "Limpar fila" fecha o painel direto (grava `talune.fila-aberta` como `false`) em vez de recarregar a lista vazia. `ItemFila` ganha `artistaId`; `definirFila` aceita a origem.
+- Shell: a barra do player compacta ganha linha própria no grid da casca (linha 2; linha 3 com a barra de título do Windows), e trilho, conteúdo e fila terminam no topo dela. Saem `--fila-recuo`, o padding do trilho, a margem do conteúdo e o padding do `main` que compensavam a altura da barra; a pill segue sobrepondo o conteúdo. A sobreposição da fila atrás da barra não reproduziu em Chrome headless antes da mudança (a margem já compensava a altura medida); a linha própria remove a dependência dessa medição. Spec `2026-11-09-player-pill.md`, seção 11.
+- Setas dos trilhos de cartões usam `SetaNavegacao`, o mesmo ícone, tamanho e estilo das setas da barra de navegação; `BotaoHistorico` deixa de ter CSS próprio de botão. O grupo `Segmentado` do trilho e `BotaoSegmentado` das abas da Home não mudam.
+- Modo navegador de dev: `queue_set` só zera a posição quando a faixa atual muda, como o core; `queue_play_list` e `queue_play_shuffled` continuam reiniciando.
+- A seção "Coleção" da barra lateral passa a listar só Adições recentes, Artistas, Álbuns e Músicas; o título vira link para a hub em `/library`. Saem o botão "Ver mais opções"/"Ver menos", o grupo expansível, `colecaoExpandida` e a preferência `talune.colecao-expandida`.
+- Player pill central: a variante `completa` do `PlayerBar` passa a ser uma
+  pill de três zonas, com transporte à esquerda, LCD (capa, título, artista,
+  álbum e origem) no centro e selo, fila, volume e ações à direita. O progresso
+  vira trilho fino na borda inferior, com tempos no hover/foco, e a pill
+  responde a três larguras por container query `tocador-pill` (largo, médio e
+  mini-pill), sem alterar a barra compacta. O selo de qualidade continua sempre
+  visível com faixa.
+- O trilho de cartões volta a paginar por botões: anterior e próximo ficam
+  acima do trilho, à direita do título, no mesmo controle segmentado das abas
+  For you, Editorial e Uploads (`Segmentado` e `BotaoSegmentado`, extraídos da
+  Home). As setas sobrepostas saem, e a roda/trackpad deixam de ser
+  convertidos em rolagem horizontal com `preventDefault`; fica a rolagem
+  nativa do overflow, com a paginação por `scrollTo({ left, behavior })` e
+  `smooth` só sem preferência por menos movimento. `deslocamentoDaRoda` e seu
+  teste saem.
+- Configurações/Capas perde o seletor de qualidade (`cover.quality`): a capa passa a usar sempre a qualidade máxima, estática e animada, e fica só o interruptor `capas.animadas` (`cover.animated`). A busca de Configurações não oferece mais a entrada. `cover_quality_get`, `cover_quality_set`, o DTO `CoverQuality` e a chave `CoverQualityId` saíram do shell, da capability e do IPC; o core ainda aceita `cover.quality`, depreciada na wire 1.19.
+- Sidebar: o `aria-controls` do grupo "Ver mais opções" usa id único por instância via `$props.id()`, e o teste cobre rota oculta ativa, "Ver menos" e a reabertura ao navegar para outra rota oculta.
+- `BotaoSegmentado` exige `rotulo` no tipo, para o botão nunca ficar sem nome acessível quando não tem `texto`.
+- Trilho: paginação por `scrollTo({ left, behavior })`, com `smooth` só sem `prefers-reduced-motion`; `rolagemMaxima`, `limitarRolagem`, `destinoDaPagina` e `podeRolar` saem junto com os testes.
+- `SettingSelect` sai por não ter consumidor; Configurações não usa mais o componente.
+- Filtros da busca viram abas com contagem por categoria, estado sem resultado
+  na categoria e `tipo` na querystring (`/search?q=...&tipo=artists`). O clique
+  não refaz a busca: as quatro categorias vêm na mesma resposta e a filtragem é
+  de exibição.
+- Busca ganha o escopo do contrato (`scope`): controle segmentado "Tudo" /
+  "Minha biblioteca" envia a intenção 1:1 ao `search` do core, com convite,
+  vazio e erro próprios por escopo. `catalog_search` repassa o campo e o fake
+  devolve só faixas no escopo `library`.
+- Configurações/Capas perde o controle visual de cache (presets de 1/10/30 GB, slider e limpar cache), que não enviava intenção ao core; fica só o interruptor de capas animadas (R8).
+- Home sem título/subtítulo visíveis no topo; abas de feed viram tablist acessível com roving tabindex e setas/Home/End.
+- Busca aplica o texto no Enter, não a cada pausa de digitação; digitar não altera a rota nem refaz a lista, evitando o clamp do `scrollTop`.
+- Espaço alterna play/pause fora de controles interativos, usando `Tocador.alternarReproducao`.
+- Item Biblioteca da coleção vira Álbuns.
+- Filtros de busca enviam `types` plurais do contrato (`tracks`, `albums`, `artists`, `playlists`).
 - Volume horizontal só a partir de 720px; mudo mostra `volume-mute` e zera o trilho visualmente.
 - Ícone Master (e explícito) em listas, cartões, trilhos e cabeçalho do álbum; removido do player.
 - Selo de qualidade do player com mais respiro e oculto em container estreito.
@@ -51,6 +120,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - Barra de progresso pinta o preenchimento pela faixa de qualidade que o core manda (`qualityTier`: `lossy`, `lossless`, `hi_res`) via `--trilho-cor`; sem tier ou com tier desconhecido, fica no acento. Antes o tier chegava ao `Tocador` mas só o selo o usava, e o selo some quando o core não manda `quality_label`.
 
 - Volume vira popover: o ícone abre um painel com o trilho (porcentagem em `aria-valuetext`) e o botão de silenciar; fecha com Escape, clique fora ou foco fora e devolve o foco ao ícone. Mudo troca só ícone e rótulo, sem cor de destaque. Volume desconhecido ou travado mostra o motivo no painel. O trilho antigo, solto no `flex` da lateral, tinha largura intrínseca zero e sumia.
+- Volume em tempo real no gesto: o trilho (popup e horizontal) aplica durante o arrasto via `player_volume`, com throttle de 75 ms por tempo (`INTERVALO_ENVIO_VOLUME_MS` no `Tocador`, último valor vence no flush) em vez de esperar soltar; alternar o mudo segue via `mute_set`, e zerar o trilho muta pelo status do core, como antes. O popup passa a ter só o trilho (sai o botão de silenciar de dentro); clicar no ícone do player com o popup aberto alterna o mudo.
 
 - Materiais nativos da janela consolidados: o shell confirma o material (`Effect::MicaDark` no Windows, `LiquidGlassRegular` no macOS 26+) e o entrega via campo `material` em `client_info`; a UI publica em `html[data-material]` no boot, sem `eval` e sem corrida. O fundo do documento e a barra de título abraçam o material; **player (barra e pill) segue sólido** — o degrau de acrílico ficou suspenso com diagnóstico de engine em `docs/audits/2026-11-07-auditoria-blur-do-player.md`.
 
@@ -83,9 +153,76 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - Glifos do toggle: `recolher` usa `ArrowLeftToLine` e `expandir` usa `ArrowRightFromLine`. O desenho do toggle ficou menor (16px), com a caixa de clique igual.
 
 - A `BarraNav` e o `main` rolam na mesma região (`.conteudo`): a barra fica grudada no topo, sem fundo preto, e o conteúdo passa por trás dos botões, como no Tidal.
-
 ### Added
 
+- Ajustes › Aparência ganha os interruptores "Accent do sistema" e "Selo de qualidade", preferências locais em `localStorage` (ligadas por padrão, sem comando nem wire). Desligar o accent remove `--tl-accent-sistema` e volta ao teal do Talune; desligar o selo esconde `SeloQualidade` no tocador. Spec `2026-11-09-accent-do-sistema.md`.
+- O accent do sistema passa a valer na barra e na pill do player: `Trilho` (progresso e volume sem tier), o tier `lossless` do trilho e do `SeloQualidade`, e a opção marcada da `FolhaQualidade` usam `--tl-accent-efetivo`. `lossy`, `hi_res` e `hi_res_192` mantêm a cor do tier. Sem regra de contraste nova: o shell já só publica cor com 3:1 ou mais, e abaixo disso o player fica no teal. Interruptor "Selo de qualidade" inalterado. Spec `2026-11-09-accent-do-sistema.md`.
+
+- Rota `/view-all` e "Ver tudo" da Home por `catalog_more`: cada seção com `next_cursor` abre a listagem real em grade de `Cartao`, partindo dos itens já carregados da seção e paginando por cursor com "Carregar mais"; a seção `mix_list` vai direto a `/library/mixes`. Spec `2026-11-10-heroi-capa-tocador-preenchido-e-ver-tudo.md`.
+- `HeroContinuar` recebe `tipo` e sempre mostra o espaço da capa, com o glifo do tipo (álbum, artista, playlist, faixa, vídeo) quando não há imagem ou ela falha.
+
+- `Ver tudo`: link/botão de texto compartilhado por trilhos e grades, com link
+  quando há destino e botão quando há ação, usado por Home, Explorar, Detalhe e
+  `GradePaginada`.
+- Hub `/library` em carrosséis: cinco `Trilho` (Adições recentes por `library_recent_albums`; Artistas, Álbuns, Músicas e Playlists por `library_query` com `sort: "added"` e limite 10), com título só para leitor de tela, setas de `SetaNavegacao` e ver-mais do `VerTudo`; `h1` só para leitor de tela, sem hero nem abas. O ver-mais abre `#/library/recentes` ou `#/library/<grupo>/tudo` (rota `/library/:colecao/tudo`, mesma página de `/library/:colecao`). Mixes e rádios viram link para `/library/mixes`; Vídeos, Compras, Salvar para depois e Baixados ficam fora dos carrosséis, sem dado simulado. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`.
+- Wire 1.22 no cliente: comando `collection_feed` (crate `talune-protocol`
+  0.20.0), 1:1 com `collection.feed`, e `/feed` deixa de ser placeholder. A
+  rota mostra só novidades de quem o usuário segue, agrupadas em Este mês, Mês
+  passado e Anteriores, com selo "Novo" por entrada e total de não vistos no
+  cabeçalho; sem sessão vira convite de login, não erro. Cartões reaproveitam
+  `Cartao`, capas pelo molde `images` do contrato e abrir/tocar passam pelo
+  detalhe e pela fila existentes. Spec `2026-11-10-feed-novidades.md`.
+- Explorar como hub de descoberta (2026-11-10). O shell expõe `catalog_explore` (`limit`, `country`, `locale`), 1:1 com `catalog.explore` (wire 1.19), com DTO `CatalogHomePage`, fake de três seções (`new_releases`, `top_hits`, `videos`), permissão `allow-catalog-explore` e erro de contrato próprio. `/explore` passa a ser a hub: cabeçalho com a fronteira do Feed, pílulas com o título de cada seção para rolar na página, um trilho por seção na ordem do core, cartões de álbum, artista, playlist e faixa, vídeo em moldura 16:9 sem capa inventada e sem ação, convite para o que exige sessão, e estados de carregando, erro e vazio. Gêneros, humores, décadas, HiRes/Masters e "Ver tudo" ficam como pendência de contrato, sem link morto. Spec `2026-11-10-explorar-hub-de-descoberta.md`.
+
+- Accent do sistema no macOS (2026-11-09). O shell lê `NSColor.controlAccentColor` no `setup` e no foco da janela principal, publica `talune://accent` e responde `accent_sistema` com `#RRGGBB`; a regra de contraste (WCAG, 3:1 contra o fundo mais claro do app) fica no Rust e cai para o accent do design quando a cor do sistema é ilegível. O modo é lido de `AppleAccentColor` nos `NSUserDefaults`: sem a chave (Multicolor/automático) nada é publicado e o app fica no teal; com cor específica, a cor é herdada. A UI escreve `--tl-accent-sistema` e o tema deriva `--tl-accent-efetivo`, usado no trilho de navegação, nas abas segmentadas e nos filtros; `--tl-color-accent` não muda de valor. No Windows a leitura passa a ser `UISettings.GetColorValue(UIColorType::Accent)` (feature `UI_ViewManagement`); Linux e navegador seguem no accent do design. Spec `2026-11-09-accent-do-sistema.md`.
+- Wire 1.21 no cliente: comando `collection_mixes` (crate `talune-protocol` 0.19.0), 1:1 com `collection.mixes`, e rota `/library/mixes` com grade de cartões playlist por seção `mix_list`, paginação por cursor com "Carregar mais", capas pelo esquema local e detalhe/toque existentes. A hub linka a página nova e a entrada `mixes` sai do "Em construção"; sem seção de rádio. Spec `2026-11-09-mixes-pagina.md`.
+- Wire 1.20 no cliente: comandos `library_history` e `library_recent_albums` (crate `talune-protocol` 0.18.0), evento `talune://library-history-changed` no Windows/macOS e mocks do navegador. A fila mostra o histórico por execução, da mais antiga para a mais recente, com cursor e recarga pelo evento. Adições recentes virou uma grade única de álbuns paginada por offset; álbuns salvos abrem o detalhe completo e álbuns só com faixas curtidas abrem `/library/recentes/:albumId`, com cabeçalho pelo catálogo, somente as faixas devolvidas, corações e reprodução com origem tipada. Specs `2026-11-09-painel-fila.md` e `2026-11-09-colecao-hub-e-playlists-na-barra.md`.
+- Painel da fila com histórico e reordenação (2026-11-09): três seções (Histórico, Tocando agora, A seguir) derivadas de `queue.get`, com a faixa atual rolada para o topo ao abrir; hoje o histórico é só o das faixas anteriores do snapshot, e a lista completa depende de método novo do core. Cada linha ganha um botão de ações (`bx-dots-horizontal-rounded`) que abre o `MenuContexto` com tocar, mover para cima/baixo, remover da fila, ir para o álbum e ir para o artista. As próximas reordenam por arrasto (pointer events, indicador de soltura, Esc cancela) ou por Alt+↑/↓ com aviso em região `aria-live`; a UI envia `queue.set` com a nova ordem, o mesmo índice e a origem, e recarrega `queue.get`. Spec `2026-11-09-painel-fila.md`.
+- `SetaNavegacao`: seta de voltar/avançar compartilhada pela barra de navegação e pelos trilhos, com foco visível e transição só sem `prefers-reduced-motion: reduce`.
+- `Icone` `reticencias-arredondadas` (`bx-dots-horizontal-rounded`); `reticencias` segue em `bx-dots-horizontal`.
+- Coleção em hub e playlists na barra (2026-11-09): `/library` vira hub em grade de atalhos para todas as coleções, com contagem de `library.stats` quando existe; Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados seguem no estado "Em construção". Nova rota `/library/recentes` mostra uma seção por tipo (álbuns, artistas, faixas e playlists), cada uma com `library_query` e `sort: "added"` e limite pequeno, sem mesclar tipos. Playlists ganham seção própria na barra com capa quadrada via `urlDaCapa` e `imageId`, placeholder sem imagem e só a capa quando recolhida; `libraryPlaylists` lê `library.query` com `kind: playlists`. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`.
+- Modo navegador de desenvolvimento: com `npm run dev` e sem `window.__TAURI_INTERNALS__`, o `mockIPC` de `@tauri-apps/api/mocks` responde aos comandos com dados de teste e eventos simulados, permitindo inspecionar a UI no Chrome. Ativa só em `import.meta.env.DEV`; o build de produção não inclui o mock. Spec `2026-11-09-modo-navegador-dev.md`.
+- Herói da Home com o último conteúdo ouvido: comando `library_recents` (1:1 com `library.recents`) e `itemDoUltimoOuvido`; sem histórico, cai no item do TIDAL. Spec `2026-11-09-hero-ultimo-ouvido.md`.
+- Tamanho inicial da janela: o teto de 1280×800 vale em pontos e é convertido pela escala do monitor, corrigindo a abertura estreita em Retina.
+- Ponte de eventos no macOS: tarefa no `setup` assina `Player::subscribe` e `Dispatcher::subscribe_events` e reemite `talune://queue-status`/`talune://queue-changed` pelo mesmo mapeamento do Windows, com `Lagged` refazendo o `status`; `library.recentsChanged` vira `talune://library-recents-changed`. Evento sem comando novo.
+- `observe_player_event` passou a rodar em produção no mac e no root do Windows, gravando Recentes ao fim de faixa em `spawn_blocking`.
+- Origem da fila na barra do player: `QueueStatus`/`QueueView` carregam o `QueueSource` tipado (`kind`, `title`, `item_type`, `item_id`) e exibem `♪ Músicas`, `♪ Busca`, `◉ <título>` ou `♪ <título>` abaixo do artista, com link para a página quando o item é tipado; `queue_play`, `queue_play_list`, `queue_play_shuffled` e `queue_set` recebem `source`, e Home, Detalhe, Busca e Biblioteca enviam a origem da intenção. Sem `source`, a linha não aparece.
+- Discografia do artista em página própria: "Ver tudo" de `top_tracks`, `albums`, `singles` e `compilations` navega para `#/artist/<id>/<secao>`, com total do core, `catalog_more` paginado por `next_cursor`, botão "Carregar mais" com `IntersectionObserver`, estados de esqueleto, erro com retry e vazio; "Lançamento recente" destaca o item de `albums` ou `singles` com `release_date` nos últimos 90 dias.
+- Comando `catalog_more` no shell e na capability, 1:1 com `catalog.more`, e campo `total` em `CatalogDetailSection`.
+- Coleção real na biblioteca:
+  - Comandos `library_query` (`kind`, `limit`, `offset`, `sort`), `library_stats` e `library_sync` (`mode`), 1:1 com o wire, com DTOs sem segredo e permissões na capability.
+  - Rotas `/library/:colecao` para Álbuns, Artistas (perfis seguidos), Faixas e Playlists, com paginação incremental, ordenação do contrato, estados de carregando/erro/vazio e "Sincronizar" com as estatísticas devolvidas.
+  - Sidebar lista as nove áreas da Coleção na ordem do dono, cada uma com ícone próprio, e mostra as contagens de `library.stats`. Mixes e rádios, Playlists, Álbuns e Faixas ficam visíveis; as outras cinco abrem em "Ver mais opções"/"Ver menos", com `aria-expanded`, `aria-controls` e preferência local em `talune.colecao-expandida`. Rota ativa numa área oculta abre o grupo sem gravar a preferência.
+  - Páginas "Em construção" para Mixes e rádios, Vídeos, Compras, Salvar para depois e Baixados, sem dado simulado.
+  - Tocar faixa da Coleção envia `source { kind: "library", title: "Músicas" }` ao `play`.
+
+- Painel lateral da fila: abre pelo botão Fila do player e por Ctrl+Shift+F; lista vinda de `queue.get`/`queue.changed`, com faixa atual destacada, metadado, link do álbum com `?faixa=`, origem, contagem, pular com `play { tracks, index }` e "Limpar fila" via `queue.set` vazio com diálogo de confirmação. "Salvar como playlist" fica oculto porque o contrato não tem método.
+- Evento `talune://queue-changed` no shell, com `length` e `index`, e `durationMs` no `TrackRef`; `QueueView` ganha `sourceKind`, `sourceItemType` e `sourceItemId`.
+- Favicon do navegador: `public/favicon.svg`, `favicon.ico` (16/32/48) e `apple-touch-icon.png` do brandkit, ligados por `<link>` no `index.html`. Antes a aba ficava sem ícone.
+
+- Lacunas do player (wire 1.16):
+  - Comandos novos `mute_set` e `queue_play_list` no shell e nas capabilities.
+  - Mudo com toggle honesto via `mute_set`, sem armazenar volume anterior na UI e funcionando com saída travada.
+  - Tocar lista com uma chamada só (`queuePlayList` → `play { tracks, index }`).
+  - Repeat com três estados visuais (`Off`, `All`, `One`), ícone `repetir-1` para `One` e `aria-label` descritivo. Ciclo configurado pelo `hello.repeat_modes`.
+  - Configurações marca a qualidade pedida vinda de `quality_requested`.
+  - Opções de qualidade mapeadas a partir de `hello.qualities`.
+  - Trava de volume com motivo no popover (`exclusive`, `forced`).
+  - `parse_track_id` aceita apenas ID numérico.
+  - `apply_event` mescla `volume` e `muted` de `playback.state`.
+
+### Fixed
+
+- Coleção sem dados por `404` em `users//favorites/tracks` (2026-11-10). O composition root chamava `with_api(client, "")` em `engine/src/root.rs` e `engine/src/mac.rs`, então o `library.sync` montava a URL sem o id do usuário. Os dois roots passam a usar `with_session_api(client)`: o core resolve o id pelo token vivo da sessão e, sem sessão, responde `unauthorized`, que a Coleção já mostra como convite de login. Correção e testes no `talune-core`, spec `2026-11-10-usuario-da-sessao-na-biblioteca.md`.
+- Herói da Home sem capa quando o último ouvido é um mix (2026-11-10). O mix viaja como `playlist` em `library.recents`, com `image_id` em ticket `t:`; `itemDoUltimoOuvido` e `urlDaCapa` já aceitavam esse formato e o id público. A capa se perdia porque o herói do histórico recebia só o molde `images` da página do catálogo, e `urlDaCapa` devolve `null` sem molde. Agora usa `images ?? MOLDE_DE_CAPA_LOCAL`, como a barra lateral; o herói do destaque do catálogo não muda. Testes em `Home.test.ts`, `HeroContinuar.test.ts`, `recentes.test.ts` e `capas.test.ts`.
+- Popup de volume (2026-11-10). Sair do popup com o ponteiro fecha (mouse e caneta, com nenhum botão apertado; toque não fecha), com uma faixa invisível cobrindo a folga até o ícone para não fechar ao atravessá-la; clicar no ícone com o popup aberto segue alternando o mudo. Sai a porcentagem de dentro do popup (o valor continua em `aria-valuetext` e na barra horizontal). A animação deixa de ser WAAPI sobre `hidden` (o fechamento nunca aparecia, porque o painel virava `display: none` antes) e passa a transição CSS só de `opacity` e `transform`, com `visibility` discreta para sair da ordem de foco, dentro de `prefers-reduced-motion: no-preference`. Testes em `Volume.test.ts`.
+- Coleção sincroniza sozinha ao abrir (2026-11-10). A hub e as listagens só sincronizavam pelo botão Sincronizar, então conta nova ou banco vazio mostrava vazio sem explicar. Agora `src/lib/colecaoSync.svelte.ts` guarda o estado da sessão (desconhecido, sincronizando, sincronizado, falha, com single-flight): ao abrir a Coleção sem sync anterior, roda `library_sync` com progresso e botão Cancelar, e só depois mostra vazio ou erro. Vazio honesto só depois de sync ok (Coleção vazia + convite para o Explorar); falha sem sessão vira convite de login, não erro vermelho. O botão da listagem passa a Atualizar em variante secundária e o vazio perde a ação de sync. `unsupported_method` do engine agora orienta a atualizar o app. Specs `2026-11-09-colecao-biblioteca.md` e `2026-11-09-colecao-hub-e-playlists-na-barra.md`.
+- Hub da Coleção com loading eterno (2026-11-10). O effect da hub relia o estado de carga dos recentes, então qualquer falha religava a carga em loop: retry infinito, esqueleto permanente e tempestade de IPC. Agora a hub prepara uma vez por visita, sem reler estado de carga no effect; retry só pelos botões por grupo, com erro honesto isolado por carrossel.
+- Feed verificado contra o relato de página ausente (2026-11-10). Rota, item da barra, menu Ir para, comando com capability, fake e mock existem e passam em teste; a página já renderiza convite sem sessão, erro com retry e vazio. No app real, sem sessão ou com engine anterior à wire 1.22 o Feed mostrava convite ou falha crua, e agora `unsupported_method` orienta a atualizar o app. Cobertura nova da barra com e sem sessão. Spec `2026-11-10-feed-novidades.md`.
+- Animação de abertura do painel da fila travava num Mac M4 Pro (2026-11-10). O `@keyframes abrir-fila` animava `inline-size` na coluna `auto` do grid do shell, forçando layout da rota e de todas as linhas a cada frame. A entrada agora usa só `transform: translateX(100%)` e `opacity`, uma animação para o modo ancorado e o sobreposto, sem animação com `prefers-reduced-motion: reduce`; o `aside` e cada linha ganham `contain: layout style`. Sem `backdrop-filter`, `filter` nem `will-change`, sem dependência nova. Testes travam as propriedades animadas. Medida de frame fica para o Mac real. Spec `2026-11-09-painel-fila.md`, seção 9.
+- "Ver tudo" da Home apontava para `#/search`; agora abre a listagem da seção (ou `/library/mixes` na seção de mixes).
+- O herói da Home perdia a capa quando o item não tinha imagem resolvível ou quando a imagem falhava; o espaço da capa agora é fixo.
+- Accent do sistema no modo automático do macOS (2026-11-10). Em Multicolor, `NSColor.controlAccentColor` devolve o fallback `#007AFF` da cor de catálogo `System controlAccentColor`, que não é o teal do Talune nem o azul atual do macOS (`#0091FF` no macOS 27); o app aplicava esse azul e parecia bug. O shell passou a detectar o modo pela ausência de `AppleAccentColor` nos `NSUserDefaults` e, no automático, remove `--tl-accent-sistema` para o tema cair em `--tl-color-accent`. Com cor específica nada muda: a cor continua sendo herdada, com o mesmo limiar de contraste de 3:1. Spec `2026-11-09-accent-do-sistema.md`.
 - Barra do tocador mostra capa, título e artista da faixa atual: `queue_track` devolve o `TrackDetail` do core no `TrackRef` (sem URL assinada; capa pelo template público) e o `Tocador` pede o metadado uma vez por troca de faixa. O id cru nunca vira título.
 - Botão de silenciar no volume (`aria-pressed`), que envia volume 0 e restaura o nível anterior; desabilitado com volume travado ou desconhecido.
 - Seção Reprodução nas Configurações com os tiers do wire (`LOW`, `HIGH`, `LOSSLESS`, `HI_RES_LOSSLESS`) em radio nativo; a escolha vai por `quality_set`.
@@ -258,6 +395,9 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- macOS: `Cmd+Q` chama `player.stop()` no `RunEvent::Exit`, liberando o device de áudio em vez de manter o hog. `remember_status` deixou de ser no-op no mac.
+- Configurações: a seção Aparência volta com os dois controles reais removidos pela reorganização. "Efeitos de transparência" alterna `efeitos.ligado`/`efeitos.definir` e aplica ou remove `data-material` por `plataforma.aplicarMaterial`, chegando ao `data-efeito` do `PlayerBar`; sem material confirmado, a linha mostra nota e o interruptor segue ativo. "Modo do tocador" volta ao segmentado com `VARIANTES_TOCADOR` (`Pill flutuante` / `Barra no rodapé`) ligado a `modoTocador`. Ambos são preferência local de aparência (ADR 0005), entram na busca e no deep link `#/settings/aparencia`.
+- Home: o trilho de faixas mantém o `album_id` do contrato no DTO do shell (`CatalogHomeItem`), no tipo do IPC e no mapeamento do cartão. Abrir um item de "Spotlighted Uploads" leva a `#/detail/<albumId>?tipo=album&faixa=<trackId>`; antes o id da faixa ia sem álbum e o detalhe caía no fallback álbum→artista→playlist, mostrando "Não foi possível carregar a página".
 - Shell guarda o último status do pipe (`remember_status`) em toda leitura de `status`; eventos de posição e estado deixam de mesclar sobre status vazio ou velho, o que fazia a barra mostrar o id, depois "Nada tocando", e o volume voltar sozinho.
 - `commands::exclusive_set` restaurado no `mod.rs`: havia sido removido
   enquanto seguia registrado em `lib.rs`, `COMMANDS` e capability, quebrando a
