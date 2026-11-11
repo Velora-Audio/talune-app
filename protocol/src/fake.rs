@@ -764,7 +764,7 @@ impl FakeDaemon {
                 Err(_) => return vec![invalid_params(methods::COLLECTION_FEED, id)],
             }
         };
-        if !valid_limit(params.limit) {
+        if !params.is_valid() {
             return vec![invalid_params(methods::COLLECTION_FEED, id)];
         }
         if !self.logged_in {

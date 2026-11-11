@@ -1,9 +1,14 @@
 # Status do Protocolo
 
-Data: 2026-11-09.
+Data: 2026-11-10.
 
 ## Feito
 
+- `CollectionFeedParams::is_valid` (2026-11-10). O params do `collection.feed`
+  valida o limite 1–100 pelo próprio tipo, como `LibraryHistoryParams` e
+  `LibraryRecentAlbumsParams`; o `FakeDaemon` usa o método em vez do
+  `valid_limit` solto. `tests/collection_feed.rs` cobre o padrão, os limites 1
+  e 100 e a recusa de 0 e 101.
 - Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo, decisão do
   dono em 2026-11-10. Entra `collection.feed { limit? }` sob a capability
   `collection.feed`: `CollectionFeedResult` com `entries` de `occurred_at`,

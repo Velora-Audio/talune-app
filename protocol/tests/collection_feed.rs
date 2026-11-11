@@ -38,6 +38,17 @@ fn feed_fixture_carries_release_and_mix_entries() {
 }
 
 #[test]
+fn feed_params_validate_the_limit() {
+    assert!(CollectionFeedParams::default().is_valid());
+    assert!(CollectionFeedParams { limit: Some(1) }.is_valid());
+    assert!(CollectionFeedParams { limit: Some(100) }.is_valid());
+    for limit in [0, 101] {
+        let params = CollectionFeedParams { limit: Some(limit) };
+        assert!(!params.is_valid(), "limite {limit}");
+    }
+}
+
+#[test]
 fn feed_capability_and_method_are_announced() {
     assert!(capabilities::ALL.contains(&capabilities::COLLECTION_FEED));
     assert!(methods::ALL.contains(&methods::COLLECTION_FEED));

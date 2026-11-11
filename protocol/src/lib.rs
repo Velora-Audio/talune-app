@@ -1494,6 +1494,10 @@ pub mod payloads {
         pub fn limit(&self) -> u32 {
             self.limit.unwrap_or(crate::catalog_limits::DEFAULT)
         }
+
+        pub fn is_valid(&self) -> bool {
+            (crate::catalog_limits::MIN..=crate::catalog_limits::MAX).contains(&self.limit())
+        }
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -9,6 +9,8 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [Unreleased]
 
+As crates 0.18.0 (wire 1.20) e 0.19.0 (wire 1.21) foram intermediárias e não tagueadas; por decisão do dono, o squash delas é aceito e a tag da release será `v1.22.0`.
+
 ### Added
 
 - Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo: novidades
@@ -21,7 +23,8 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
     Atividade de tipo desconhecido ou sem parse é pulada; lista vazia não é
     erro; sem sessão: `unauthorized`.
   - Params `CollectionFeedParams` sem cursor: a origem não devolve token de
-    página. Capability `collection.feed`. 62 métodos, 14 eventos; schema,
+    página, e `is_valid()` valida o limite 1–100 pelo tipo, como os params
+    irmãos. Capability `collection.feed`. 62 métodos, 14 eventos; schema,
     fixtures, `FakeDaemon` e `tests/collection_feed.rs`.
 - Protocolo v1.21 (`PROTOCOL_MINOR` = 21, crate 0.19.0), aditivo: mixes e
   rádios do usuário numa chamada. Spec em `docs/specs/2026-11-09-v1-21.md`.
