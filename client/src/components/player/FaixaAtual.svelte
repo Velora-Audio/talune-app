@@ -23,7 +23,6 @@
   });
   const tituloReal = $derived(atual?.titulo ?? null);
   const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? null);
-  const albumLcd = $derived(lcd ? (atual?.album ?? null) : null);
   const linhaOrigem = $derived(linhaDaOrigem(origem));
   const destinoOrigem = $derived(destinoDaOrigem(origem));
   const destinoFaixa = $derived(
@@ -69,10 +68,10 @@
       <p class="origem" title={linhaSecundaria}>
         {#each artistasLinkaveis as artista, indice (artista.destino)}
           {#if indice > 0}, {/if}<a class="origem-link" href={artista.destino}>{artista.nome}</a>
-        {/each}{#if albumLcd} — {albumLcd}{/if}
+        {/each}
       </p>
     {:else if !vazio && linhaSecundaria}
-      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}{#if albumLcd && atual?.artista} — {albumLcd}{/if}</p>
+      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}</p>
     {/if}
     {#if !vazio && linhaOrigem}
       {#if destinoOrigem}

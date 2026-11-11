@@ -27,6 +27,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- Pill do player não repete o álbum ao lado do artista; o disco aparece só na linha de origem.
 - Capas de "Tocados recentemente" sem imagem: além da normalização do traço, o `image_id` de `library.recents` nunca chegava porque o `track.started` saia sem metadado; o core agora completa o metadado pelo endpoint de faixa (ver `talune-core`). O cliente cai em glifo ou iniciais quando o core não manda `imageId`, nunca imagem quebrada. O mesmo elo deixava o histórico da fila sem título, artista, álbum e capa.
 - Barra de rolagem da sidebar não tampa o conteúdo: a `.navegacao` (único contêiner com overflow da sidebar) reserva `scrollbar-gutter: stable` só quando há overflow (`data-rolagem`, medido no elemento com `ResizeObserver`), e o WebKit sem `scrollbar-gutter` compensa com `padding-inline-end` de `var(--tl-space-sm)` — a mesma largura da barra WebKit global — também só com overflow. Sem rolagem, sem gutter e sem barra desenhada no componente. A fila não muda.
 - Trilho do volume com bolinha e preenchimento na mesma caixa da via: o polegar volta para dentro da `.via` (caixa de referência com `position: relative`, sem recorte), o clique passa a ser medido na via sem o `padding-block` do alvo de toque e o centro do polegar coincide com a ponta do preenchimento em 0%, 50% e 100%; no mudo, o leitor de tela recebe o mesmo valor que o trilho desenha.

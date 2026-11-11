@@ -228,14 +228,14 @@ describe('FaixaAtual', () => {
     expect(body).toContain('href="#/search"');
   });
 
-  it('no LCD mostra artista e álbum na mesma linha', () => {
+  it('no LCD mostra só o artista, sem repetir o álbum da origem', () => {
     const { body } = render(FaixaAtual, {
       props: { trackId: '14234195', foto: foto(), origem: null, lcd: true },
     });
 
     expect(body).toContain('data-lcd');
     expect(body).toContain('Vidro');
-    expect(body).toContain('Maré de Vidro');
+    expect(body).not.toContain('Maré de Vidro');
   });
 
   it('no LCD mostra a mesma linha de origem da barra, com ícone e texto acessível', () => {
