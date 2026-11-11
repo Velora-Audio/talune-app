@@ -70,9 +70,11 @@ Nenhum texto de botão promete número que o contrato não devolveu.
 
 ## 5. Transição e WIP pós-1.23
 
-O wire `queue.shuffle` com `scope` existe no protocolo mas o despacho ignora
-o campo e embaralha a fila atual; o `FakeDaemon` já resolve escopo. Ativar o
-escopo no despacho é WIP pós-1.23, sem implementar nesta fatia e sem bump:
+Ativação do escopo saiu do WIP em 2026-11-11: o contrato é a
+[`v1.24`](../../../talune-protocol/docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md)
+e o caminho do core está em
+[`2026-11-11-shuffle-por-contexto.md`](../../../talune-core/docs/specs/2026-11-11-shuffle-por-contexto.md).
+O texto abaixo fica como registro da transição.
 
 - Reuso do campo existente `QueueShuffleParams.scope`, sem sintaxe nova. O
   cliente só envia `scope` com `hello.protocol.minor` >= 12; abaixo disso
@@ -99,6 +101,11 @@ Transições abertas nesta spec:
   artista reflete o catálogo e não a coleção.
 
 ## 6. Teto de 100
+
+**Revisado em 2026-11-11:** o teto deixa de existir. `tracks` e `favorites`
+no escopo devolvem a coleção inteira, com limite de segurança de 20.000
+faixas. Ver `2026-11-11-shuffle-por-contexto.md` (core). O texto abaixo fica
+como histórico.
 
 O teto de 100 das specs de escopo continua valendo, com o alcance registrado
 aqui em vez de mudado no código escondido: ele vale para o sorteio por escopo
@@ -138,6 +145,17 @@ o catálogo.
 | G1 | hub `/library` (os cinco carrosséis, incluindo Adições recentes) | o carrossel é amostra de 10 por `added`, não a coleção completa; tocar continua por item, no cartão | `Library.test.ts`: hub renderizado sem "Reproduzir" nem "Aleatório", com os recentes na tela |
 | G2 | grade `/library/recentes` | a lista é de álbuns salvos e faixas curtidas por `library_recent_albums`; não há base de faixas para montar fila | `LibraryRecentes.test.ts`: fonte sem `Reproduzir`, `Aleatório` nem `tocarEmbaralhado` |
 | G3 | listagens `/library/:colecao` que não são Faixas (Álbuns, Artistas, Playlists, inclusive `/tudo`) | `library.query` desses kinds devolve itens, não lista de faixas; a única base completa de faixas é o kind `tracks` | `Library.test.ts`: `Músicas ganha Reproduzir e Aleatório; as demais coleções não` |
+
+Substituições em 2026-11-11:
+
+- **G2** é substituído por [`2026-11-11-recentes-tocavel.md`](2026-11-11-recentes-tocavel.md):
+  a grade ganha tocar e embaralhar por cartão. Continua sem botão de fila no
+  cabeçalho.
+- **G3** é substituído por [`2026-11-11-uxui-da-biblioteca.md`](2026-11-11-uxui-da-biblioteca.md):
+  Álbuns, Artistas e Playlists ganham `Aleatório` no cabeçalho, com escopo de
+  contêiner, e ação por cartão. Continuam sem `Reproduzir`, porque não há base
+  de faixas única para "tocar a lista".
+- **G1** continua: o hub não ganha botão de fila.
 
 Em G1 soma-se a trava de fonte: `Library.svelte` não conhece `catalogAlbum`,
 `catalogPlaylist` nem `catalogArtist`; a única origem de dado da Coleção é

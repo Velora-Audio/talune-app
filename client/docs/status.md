@@ -1560,6 +1560,15 @@ npm run lint:css  ok, 28 .svelte
 
 ## Pendências
 
+0. Planejado (sem implementação), decisão do dono em 2026-11-11: Coleção
+   vira superfície de escuta e de gestão. Mapa em
+   `../docs/specs/2026-11-11-mapa-gestao-biblioteca.md`; specs
+   `2026-11-11-recentes-tocavel.md` (tocar e embaralhar por cartão),
+   `2026-11-11-gestao-da-colecao.md` (filtros, seleção múltipla, remoção em
+   massa, desfazer) e `2026-11-11-uxui-da-biblioteca.md` (hierarquia, estados,
+   acessibilidade). Depende da wire 1.24: escopo em `play`/`queue.shuffle`,
+   `queue.append`, `sort` em `library.recentAlbums` e `kind` em `search`.
+   Substitui os grupos G2 e G3 de `2026-11-11-escopo-do-shuffle.md` §9.
 1. Fase 4: preencher as sete telas em fatias. Auth (L3+L4) concluída; seguem
    home, busca, biblioteca, detalhe, fila e settings.
 2. Commitar `Geist` e `Geist Mono` no `talune-design` e importar o `@font-face`

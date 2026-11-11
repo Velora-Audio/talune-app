@@ -420,3 +420,10 @@ Decisão:
   datetime>`, `data-selo`, e a fonte sem `.sort(`/`.filter(` sobre as
   entradas) e `LibraryRecenteAlbum.test.ts` ("2 de 12 faixas curtidas",
   "1 faixa curtida" e o fallback sem `itemCount`).
+
+**Revisado em 2026-11-11:** a regra "a UI não ordena, não agrupa e não filtra"
+e a trava `sem .sort()/.filter()` ficam superadas por
+[`2026-11-11-recentes-tocavel.md`](2026-11-11-recentes-tocavel.md): o core
+ordena por `sort` em `library.recentAlbums` e a UI agrupa por período e filtra
+por chip, sem reordenar item dentro do grupo. Selo, data e rota parcial
+continuam valendo.
