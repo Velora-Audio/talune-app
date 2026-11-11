@@ -211,6 +211,13 @@ Data: 2026-11-11.
 
 ## Pendências
 
+- Planejado (sem implementação), decisão do dono em 2026-11-11: wire 1.24
+  aditiva com `scope` em `play` e `queue.shuffle` (escolher contêiner e
+  embaralhar o conteúdo, sem teto de 100, `container` para fixar o item),
+  `queue.append`, `scope` no snapshot, `sort` em `library.recentAlbums` e
+  `kind` em `search`. Revisa a spec de 2026-11-02. Spec em
+  `docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md`; mapa em
+  `docs/specs/2026-11-11-mapa-gestao-biblioteca.md` da raiz.
 - As perguntas abertas da v1.13 seguem com o dono (seção 8 da spec unificada da barra do player):
   `next` manual em `One`, regra do `previous` de 3 s (efeito no core, fora
   deste repo), aperto do `track`, `bit_perfect` sem volume/tier, igualdade no

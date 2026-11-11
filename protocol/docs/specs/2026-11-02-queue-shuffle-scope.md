@@ -1,7 +1,10 @@
 # Spec — Sorteio por escopo em `queue.shuffle`
 
-Data: 2026-11-02. Status: **planejado, sem implementação.** Protocolo alvo:
-v1.12 (aditivo). Crate `0.10.0` quando entrar. O wire vigente continua o da
+Data: 2026-11-02. Status: **revisada em 2026-11-11.** O contrato vigente é
+[`2026-11-11-v1-24-shuffle-por-contexto.md`](2026-11-11-v1-24-shuffle-por-contexto.md):
+o conteúdo do contêiner sorteado passa a ser embaralhado, o teto de 100 cai,
+`play` ganha `scope` e entra `queue.append`. O texto abaixo fica como histórico
+da primeira proposta. Protocolo alvo original: v1.12 (aditivo). Crate `0.10.0` quando entrar. O wire vigente continua o da
 v1.11; esta spec só desenha o contrato.
 
 ## 1. Problema
