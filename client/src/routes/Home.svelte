@@ -3,6 +3,7 @@
     catalogAlbum,
     catalogArtist,
     catalogHome,
+    catalogPlaylist,
     libraryRecents,
     queuePlay,
     queueTrack,
@@ -275,7 +276,11 @@
         return;
       }
       const pagina =
-        item.tipo === 'artist' ? await catalogArtist(item.id) : await catalogAlbum(item.id);
+        item.tipo === 'artist'
+          ? await catalogArtist(item.id)
+          : item.tipo === 'playlist'
+            ? await catalogPlaylist(item.id)
+            : await catalogAlbum(item.id);
       const secaoFaixas = pagina.sections.find((s) => s.kind === 'tracks' || s.kind === 'top_tracks');
       const ids = (secaoFaixas?.items ?? [])
         .filter((f) => f.type === 'track')

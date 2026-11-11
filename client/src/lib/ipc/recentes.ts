@@ -11,7 +11,9 @@ function tipoTocavel(tipo: string | null): tipo is TipoTocavel {
 
 const TIPOS_ROTEAVEIS = ['album', 'artist', 'playlist'] as const;
 
-export const LIMITE_TOCADOS_NA_BARRA = 6;
+export const LIMITE_TOCADOS_NA_BARRA = 5;
+
+export const ROTA_HISTORICO_COMPLETO = '/library/historico';
 
 export interface ItemRecente {
   id: string;

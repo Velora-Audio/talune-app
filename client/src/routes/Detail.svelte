@@ -35,6 +35,7 @@
 <script lang="ts">
   import { router } from 'svelte-spa-router';
   import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
+  import { salvos } from '../lib/salvos.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import CabecalhoColunas from '../components/comum/CabecalhoColunas.svelte';
   import CabecalhoAlbum from '../components/comum/CabecalhoAlbum.svelte';
@@ -111,6 +112,28 @@
     ehArtista && !faixaId ? faixas.slice(0, 5) : faixas,
   );
 
+  const idDaPlaylist = $derived(
+    ehPlaylist ? (itemPrincipal?.id ?? (rotaTipo === 'playlist' ? rotaId : null)) : null,
+  );
+  const playlistSalva = $derived(
+    idDaPlaylist === null ? false : salvos.estado('playlist', idDaPlaylist, itemPrincipal?.saved ?? false),
+  );
+  const playlistPendente = $derived(
+    idDaPlaylist === null ? true : salvos.pendente('playlist', idDaPlaylist),
+  );
+  let tentativasSalvar = $state(0);
+  const exigeLoginSalvar = $derived(tentativasSalvar > 0 && salvos.codigo === 'unauthorized');
+  const falhaSalvar = $derived(
+    tentativasSalvar > 0 && !exigeLoginSalvar ? salvos.erro : null,
+  );
+  const motivoSalvar = $derived(playlistPendente ? 'Salvando…' : null);
+
+  async function alternarPlaylist(): Promise<void> {
+    if (idDaPlaylist === null) return;
+    tentativasSalvar += 1;
+    await salvos.alternar('playlist', idDaPlaylist, itemPrincipal?.saved ?? false);
+  }
+
   const lancamento = $derived(ehArtista ? secaoLancamento(secoes) : null);
   const dataDoLancamento = $derived(formatarDataLancamento(lancamento?.releaseDate));
   const tipoDoLancamento = $derived(rotuloDoTipo(lancamento?.type));
@@ -142,6 +165,7 @@
       estado.id = rotaId;
       estado.tipo = rotaTipo;
       selecionada = null;
+      tentativasSalvar = 0;
     }
 
     try {
@@ -349,7 +373,22 @@
           explicito={itemPrincipal?.explicit}
           aoReproduzir={() => reproduzirFaixas(faixas)}
           aoEmbaralhar={() => embaralharFaixas(faixas)}
+          aoFavoritar={ehPlaylist && idDaPlaylist !== null ? alternarPlaylist : null}
+          favoritado={ehPlaylist && playlistSalva}
+          favoritarDesabilitado={ehPlaylist && (playlistPendente || idDaPlaylist === null)}
+          favoritarMotivo={ehPlaylist ? motivoSalvar : null}
         />
+      {/if}
+
+      {#if ehPlaylist && idDaPlaylist !== null && (exigeLoginSalvar || falhaSalvar)}
+        <p class="aviso-salvar" role="alert">
+          {#if exigeLoginSalvar}
+            <span>Entre para salvar esta playlist.</span>
+            <a class="convite-salvar" href="#/auth">Entrar com TIDAL</a>
+          {:else}
+            <span>{falhaSalvar}</span>
+          {/if}
+        </p>
       {/if}
 
       {#if ehArtista && (lancamento || (secaoFaixas && faixas.length > 0))}
@@ -490,6 +529,18 @@
     display: block grid;
     gap: var(--tl-space-sm);
     min-inline-size: 0;
+  }
+
+  .aviso-salvar {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-sm);
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+  }
+
+  .convite-salvar {
+    color: var(--tl-color-accent);
   }
 
   .faixas-topo {

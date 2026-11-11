@@ -2,6 +2,12 @@
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
 
+  const FORMATADOR_DATA = new Intl.DateTimeFormat('pt-BR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
   export function itemDoRecente(item: LibraryItem): ItemTrilho {
     return {
       id: item.id,
@@ -25,6 +31,14 @@
     if (entrada.albumSaved) return 'Álbum salvo';
     const total = entrada.tracks?.length ?? 0;
     return total === 1 ? '1 faixa curtida' : `${total} faixas curtidas`;
+  }
+
+  export function dataDoAlbumRecente(entrada: LibraryRecentAlbumEntry): string {
+    return new Date(entrada.addedAt).toISOString();
+  }
+
+  export function textoDaData(iso: string): string {
+    return `Adicionado em ${FORMATADOR_DATA.format(new Date(iso))}`;
   }
 </script>
 
@@ -122,12 +136,13 @@
     {:else}
       <Vazio
         titulo="Nenhum álbum recente"
-        corpo="Você ainda não salvou álbuns nem curtiu faixas. O que você salvar aparece aqui."
+        corpo="Você ainda não salvou álbuns nem curtiu faixas. O que você salvar aparece aqui. Artistas seguidos ficam em Coleção › Artistas."
       />
     {/if}
   {:else}
     <div class="grade" aria-label="Álbuns adicionados recentemente">
       {#each colecao.entradas as entrada (entrada.album.id)}
+        {@const data = dataDoAlbumRecente(entrada)}
         <article class="recente">
           <Cartao
             titulo={entrada.album.title}
@@ -145,7 +160,12 @@
                 }
               : null}
           />
-          <p class="selo">{rotuloDoAlbumRecente(entrada)}</p>
+          <p class="selo" data-selo={entrada.albumSaved ? 'salvo' : 'curtidas'}>
+            {rotuloDoAlbumRecente(entrada)}
+          </p>
+          <p class="selo-data">
+            <time datetime={data}>{textoDaData(data)}</time>
+          </p>
         </article>
       {/each}
     </div>
@@ -274,6 +294,30 @@
   }
 
   .selo {
+    justify-self: start;
+    display: inline flex;
+    align-items: center;
+    padding-block: var(--tl-space-xxs);
+    padding-inline: var(--tl-space-xs);
+    border-radius: var(--tl-radius-pill);
+    font-size: var(--tl-type-size-micro);
+    font-weight: var(--tl-type-weight-semibold);
+    line-height: var(--tl-type-caption-line-height);
+    text-wrap: pretty;
+  }
+
+  .selo[data-selo='salvo'] {
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    background-color: var(--tl-color-surface);
+    color: var(--tl-color-text-secondary);
+  }
+
+  .selo[data-selo='curtidas'] {
+    background-color: var(--tl-color-accent);
+    color: var(--tl-color-background);
+  }
+
+  .selo-data {
     color: var(--tl-color-text-muted);
     font-size: var(--tl-type-caption-size);
     line-height: var(--tl-type-caption-line-height);

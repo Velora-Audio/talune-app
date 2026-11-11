@@ -374,3 +374,49 @@ overflow: sem rolagem não há gutter nem padding morto.
 - Sem barra desenhada no componente (finura e cor continuam globais, com
   tokens) e sem transição em scroll. A fila não muda.
 - Testes tripwire em `Sidebar.test.ts`.
+
+### 7.12 Selo e data das adições recentes (2026-11-11, release/v1)
+
+Skills: `svelte-core-bestpractices`, `svelte5-best-practices`,
+`test-driven-development`. Continuação da seção "Adições recentes"
+(que ainda diz "selo discreto").
+
+A grade de `/library/recentes` mostrava só um parágrafo neutro com o texto do
+core ("Álbum salvo" ou "N faixas curtidas"), sem dizer quando o álbum entrou
+na coleção e sem diferenciar visualmente os dois estados. A rota parcial
+`/library/recentes/:albumId` não dizia quantas das faixas do álbum foram
+curtidas.
+
+Decisão:
+
+- A grade continua única, na ordem do core, com o `Cartao` intacto e a página
+  sem título visível (`h1` só para leitor de tela). A UI não ordena, não agrupa
+  e não filtra as entradas.
+- O selo vira pílula sob o cartão, com duas variantes no atributo
+  `data-selo`:
+  - `salvo`: neutra, com superfície e borda;
+  - `curtidas`: accent, no molde do `.selo-novo` do Feed, mas estática (sem
+    posicionamento absoluto sobre a capa).
+- Os textos do selo não mudam: "Álbum salvo", "1 faixa curtida" e
+  "N faixas curtidas". O texto vem de `rotuloDoAlbumRecente`, que segue
+  usando `albumSaved` e a contagem de `tracks` da entrada.
+- Segunda linha: "Adicionado em 9 de nov. de 2025", dentro de `<time
+  datetime>`. O texto é pt-BR via `Intl` (dia, mês curto e ano) no fuso local;
+  o atributo `datetime` leva o ISO de `addedAt`. A data vem de `addedAt` da
+  entrada, sem data relativa e sem valor inventado.
+- Rota parcial: uma linha acima de `.lista-faixas` com "N de M faixas
+  curtidas", onde N é a contagem de faixas da entrada e M é o `itemCount` do
+  catálogo (`catalog_album`). Sem `itemCount` no catálogo, a linha cai para
+  "N faixas curtidas" ou "1 faixa curtida". A UI não deduz faixas de álbum
+  salvo.
+- Vazio honesto: título "Nenhum álbum recente" e corpo "Você ainda não salvou
+  álbuns nem curtiu faixas. O que você salvar aparece aqui. Artistas seguidos
+  ficam em Coleção › Artistas.".
+- Sem selo de "Artista seguido": não há dado de artista seguido na entrada, e
+  a UI não simula.
+- Estilo só com tokens `--tl-*`. `LinhaFaixa`, `CabecalhoAlbum` e `Vazio` da
+  rota parcial ficam intactos.
+- Testes: `LibraryRecentes.test.ts` (data em pt-BR por regex, selo, `<time
+  datetime>`, `data-selo`, e a fonte sem `.sort(`/`.filter(` sobre as
+  entradas) e `LibraryRecenteAlbum.test.ts` ("2 de 12 faixas curtidas",
+  "1 faixa curtida" e o fallback sem `itemCount`).

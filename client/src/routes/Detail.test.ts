@@ -153,4 +153,27 @@ describe('tela de detalhe (album e artista)', () => {
   it('não repete a seção latest_release nos trilhos adicionais', () => {
     expect(fonte).toContain('s.id !== SECAO_LANCAMENTO_RECENTE');
   });
+
+  it('playlist salva pelo coração do cabeçalho com otimismo do salvos', () => {
+    expect(fonte).toContain("salvos.alternar('playlist'");
+    expect(fonte).toContain('aoFavoritar={');
+    expect(fonte).toContain("salvos.estado('playlist'");
+    expect(fonte).toContain("salvos.pendente('playlist'");
+  });
+
+  it('salvar sem sessão vira convite de login, não falha crua', () => {
+    expect(fonte).toContain("salvos.codigo === 'unauthorized'");
+    expect(fonte).toContain('#/auth');
+  });
+
+  it('os dois cabeçalhos recebem o embaralhar e a fila sai com a origem da página', () => {
+    expect(fonte.match(/aoEmbaralhar=\{\(\) => embaralharFaixas\(faixas\)\}/g)).toHaveLength(2);
+
+    const inicio = fonte.indexOf('async function embaralharFaixas');
+    const bloco = fonte.slice(inicio, fonte.indexOf('function itensDe', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(bloco).toContain('tocador.tocarEmbaralhado(');
+    expect(bloco).toContain('origemDaPagina');
+  });
 });

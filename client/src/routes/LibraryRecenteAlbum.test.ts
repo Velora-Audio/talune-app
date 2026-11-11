@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
-import { faixasDoAlbumRecente, origemDoAlbumRecente } from './LibraryRecenteAlbum.svelte';
+import {
+  faixasDoAlbumRecente,
+  origemDoAlbumRecente,
+  rotuloDasFaixasCurtidas,
+} from './LibraryRecenteAlbum.svelte';
 
 const fonte = readFileSync(new URL('./LibraryRecenteAlbum.svelte', import.meta.url), 'utf8');
 
@@ -61,5 +65,24 @@ describe('detalhe de álbum só com faixas curtidas', () => {
     expect(fonte).toContain('origemDoAlbumRecente(atual)');
     expect(fonte).not.toContain('.filter(');
     expect(fonte).not.toContain('catalogPlaylist');
+  });
+});
+
+describe('resumo das faixas curtidas', () => {
+  it('conta as curtidas sobre o total do catálogo', () => {
+    expect(rotuloDasFaixasCurtidas(2, 12)).toBe('2 de 12 faixas curtidas');
+  });
+
+  it('fica só com a contagem quando o catálogo não devolve o total', () => {
+    expect(rotuloDasFaixasCurtidas(2, null)).toBe('2 faixas curtidas');
+  });
+
+  it('usa o singular quando é uma faixa só', () => {
+    expect(rotuloDasFaixasCurtidas(1, null)).toBe('1 faixa curtida');
+  });
+
+  it('mostra a linha acima da lista de faixas', () => {
+    expect(fonte).toContain('rotuloDasFaixasCurtidas(');
+    expect(fonte).toContain('item.itemCount');
   });
 });

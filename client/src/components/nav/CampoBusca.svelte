@@ -1,27 +1,23 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import { push, router } from 'svelte-spa-router';
-  import {
-    alternarEscopo,
-    estadoEscopoBusca,
-    proximoEscopo,
-    rotuloDoEscopo,
-  } from '../../lib/busca/escopoBusca.svelte';
+  import { escopoValido } from '../../lib/busca/escopoBusca.svelte';
 
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
+  const escopo = $derived(escopoValido(new URLSearchParams(router.querystring ?? '').get('escopo')));
+  const placeholder = $derived(escopo === 'library' ? 'Buscar na minha biblioteca' : 'Buscar');
 
   let focado = $state(false);
   let rascunho = $state('');
   const texto = $derived(focado ? rascunho : termo);
-  const escopoAtual = $derived(estadoEscopoBusca.atual);
-  const rotuloEscopo = $derived(rotuloDoEscopo(escopoAtual));
-  const dicaEscopo = $derived(
-    `Escopo da busca: ${rotuloEscopo}. Mudar para ${rotuloDoEscopo(proximoEscopo(escopoAtual))}`,
-  );
 
   function destinoBusca(texto: string): string {
     const limpo = texto.trim();
-    return limpo === '' ? '/search' : `/search?q=${encodeURIComponent(limpo)}`;
+    const parametros = new URLSearchParams();
+    if (limpo !== '') parametros.set('q', limpo);
+    if (escopo === 'library') parametros.set('escopo', 'library');
+    const consulta = parametros.toString();
+    return consulta === '' ? '/search' : `/search?${consulta}`;
   }
 
   function focar(evento: KeyboardEvent): void {
@@ -65,16 +61,6 @@
   <kbd class="atalho" aria-hidden="true">/</kbd>
 {/snippet}
 
-{#snippet escopo()}
-  <button
-    type="button"
-    class="escopo"
-    aria-label={dicaEscopo}
-    title={dicaEscopo}
-    onclick={alternarEscopo}
-  >{rotuloEscopo}</button>
-{/snippet}
-
 <form class="campo" role="search" onsubmit={irParaBusca}>
   <Icone nome="buscar" />
   <input
@@ -82,7 +68,7 @@
     data-focus-key="busca-campo"
     class="entrada"
     type="search"
-    placeholder="Buscar"
+    placeholder={placeholder}
     aria-label="Buscar"
     autocomplete="off"
     value={texto}
@@ -91,14 +77,13 @@
     onblur={aoDesfocar}
   />
   {@render atalho()}
-  {@render escopo()}
 </form>
 
 <style>
   .campo {
     container: campo-busca / inline-size;
     display: block grid;
-    grid-template-columns: calc(var(--tl-space-lg) + var(--tl-space-xxs)) minmax(0, 1fr) auto auto;
+    grid-template-columns: calc(var(--tl-space-lg) + var(--tl-space-xxs)) minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--tl-space-sm);
     min-inline-size: 0;
@@ -136,39 +121,14 @@
     }
   }
 
-  .atalho,
-  .escopo {
-    color: var(--tl-color-text-muted);
-    font-size: var(--tl-type-caption-size);
-    text-wrap: pretty;
-  }
-
   .atalho {
     padding-inline: var(--tl-space-xs);
     padding-block: var(--tl-size-hairline);
     border: var(--tl-size-hairline) solid var(--tl-color-border);
     border-radius: var(--tl-radius-sm);
     font-family: var(--tl-font-mono);
-  }
-
-  .escopo {
-    padding-inline: var(--tl-space-sm) var(--tl-space-xs);
-    border-block: 0;
-    border-inline-end: 0;
-    border-inline-start: var(--tl-size-hairline) solid var(--tl-color-border);
-    background: transparent;
-    font: inherit;
-    letter-spacing: var(--tl-type-label-tracking);
-    text-transform: uppercase;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--tl-color-text-primary);
-    }
-
-    &:focus-visible {
-      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
-      outline-offset: var(--tl-size-focus-offset);
-    }
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+    text-wrap: pretty;
   }
 </style>

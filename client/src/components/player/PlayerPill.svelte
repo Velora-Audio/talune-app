@@ -20,6 +20,9 @@
   const vazio = $derived(tocador.faixaId === '');
   const estado = $derived(estadoCaixa(tocador.faixaId));
   const tierSelo = $derived(tierConhecido(tocador.qualidadeTier));
+  const seloCarregando = $derived(
+    !vazio && tocador.qualidadeRotulo === null && tocador.foto?.idFaixa !== tocador.faixaId,
+  );
   const iconeRepetir = $derived(tocador.repeat === 'One' ? 'repetir-1' : 'repetir');
   const ativoRepetir = $derived(tocador.repeat !== null && tocador.repeat !== 'Off');
 </script>
@@ -137,6 +140,7 @@
     <div class="ancora-qualidade">
       <SeloQualidade
         rotulo={tocador.qualidadeRotulo}
+        carregando={seloCarregando}
         tier={tierSelo}
         aberto={folhaQualidadeAberta}
         aoAbrir={() => {

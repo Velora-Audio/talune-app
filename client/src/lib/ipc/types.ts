@@ -127,6 +127,7 @@ export interface CatalogDetailItem {
   artistId: string | null;
   albumId: string | null;
   videoCoverId?: string | null;
+  saved?: boolean | null;
 }
 
 export interface CatalogDetailSection {

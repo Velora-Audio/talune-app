@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { agruparHistorico } from '../historico';
 import { itemDoUltimoOuvido } from '../recentes';
 import type {
   CatalogDetailPage,
@@ -69,6 +70,27 @@ describe('respostas simuladas do modo navegador', () => {
       cursor: pagina.nextCursor,
     }) as LibraryHistoryPage;
     expect(anterior.items[0]?.playId).toBeLessThan(pagina.items[0]?.playId ?? 0);
+  });
+
+  it('o histórico simulado cobre álbum, faixa solta e dois dias, e acaba sem cursor', () => {
+    const entradas: LibraryHistoryPage['items'] = [];
+    let cursor: string | null = null;
+    do {
+      const pagina = responderComando('library_history', {
+        limit: 2,
+        cursor,
+      }) as LibraryHistoryPage;
+      entradas.push(...pagina.items);
+      cursor = pagina.nextCursor ?? null;
+    } while (cursor !== null);
+
+    const dias = agruparHistorico(entradas);
+    const tipos = dias.flatMap((dia) => dia.blocos.map((bloco) => bloco.tipo));
+
+    expect(new Set(entradas.map((entrada) => entrada.playId)).size).toBe(entradas.length);
+    expect(dias.length).toBeGreaterThanOrEqual(2);
+    expect(tipos).toContain('album');
+    expect(tipos).toContain('linha');
   });
 
   it('devolve um álbum salvo e um álbum só com duas faixas curtidas', () => {

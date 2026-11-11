@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { itemDoUltimoOuvido, itensTocadosRecentemente, LIMITE_TOCADOS_NA_BARRA } from './recentes';
+import {
+  itemDoUltimoOuvido,
+  itensTocadosRecentemente,
+  LIMITE_TOCADOS_NA_BARRA,
+  ROTA_HISTORICO_COMPLETO,
+} from './recentes';
 import type { LibraryRecentEntry } from './types';
 
 function entrada(sobras: Partial<LibraryRecentEntry>): LibraryRecentEntry {
@@ -42,7 +47,44 @@ describe('itensTocadosRecentemente', () => {
     ]);
   });
 
-  it('limita a seis, atravessando os dias na ordem do core', () => {
+  it('mix, que viaja como playlist, leva a capa da coleção do core sem trocar nem inferir', () => {
+    const itens = itensTocadosRecentemente([
+      {
+        date: '2026-11-09',
+        entries: [
+          entrada({
+            kind: 'playlist',
+            title: 'Daily Mix 1',
+            itemType: 'playlist',
+            itemId: 'mix-1',
+            imageId: 't:00112233445566778899aabbccddeeff',
+          }),
+          entrada({
+            kind: 'playlist',
+            title: 'Daily Mix 2',
+            itemType: 'playlist',
+            itemId: 'mix-2',
+            imageId: 'mix/capa',
+          }),
+          entrada({
+            kind: 'playlist',
+            title: 'Daily Mix 3',
+            itemType: 'playlist',
+            itemId: 'mix-3',
+            imageId: null,
+          }),
+        ],
+      },
+    ]);
+
+    expect(itens.map((item) => [item.id, item.rota, item.imageId])).toEqual([
+      ['playlist:mix-1', '/detail/mix-1?tipo=playlist', 't:00112233445566778899aabbccddeeff'],
+      ['playlist:mix-2', '/detail/mix-2?tipo=playlist', 'mix/capa'],
+      ['playlist:mix-3', '/detail/mix-3?tipo=playlist', null],
+    ]);
+  });
+
+  it('limita a cinco, atravessando os dias na ordem do core', () => {
     const dia = (data: string, ids: string[]) => ({
       date: data,
       entries: ids.map((itemId) => entrada({ itemId })),
@@ -52,15 +94,18 @@ describe('itensTocadosRecentemente', () => {
       dia('2026-11-08', ['5', '6', '7', '8']),
     ]);
 
-    expect(LIMITE_TOCADOS_NA_BARRA).toBe(6);
+    expect(LIMITE_TOCADOS_NA_BARRA).toBe(5);
     expect(itens.map((item) => item.id)).toEqual([
       'album:1',
       'album:2',
       'album:3',
       'album:4',
       'album:5',
-      'album:6',
     ]);
+  });
+
+  it('o sexto lugar da barra é o atalho para o histórico completo', () => {
+    expect(ROTA_HISTORICO_COMPLETO).toBe('/library/historico');
   });
 
   it('pula o que não tem detalhe (faixa, mix sem tipo, sem id) e repetição', () => {

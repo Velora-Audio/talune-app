@@ -5,9 +5,11 @@ import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
 import { colecaoSync } from '../lib/colecaoSync.svelte';
 import { RecentesAlbum } from '../lib/recentesAlbum.svelte';
 import LibraryRecentes, {
+  dataDoAlbumRecente,
   itemDoRecente,
   rotaDoAlbumRecente,
   rotuloDoAlbumRecente,
+  textoDaData,
 } from './LibraryRecentes.svelte';
 
 const fonte = readFileSync(new URL('./LibraryRecentes.svelte', import.meta.url), 'utf8');
@@ -85,6 +87,47 @@ describe('cartão de adição recente', () => {
         entrada(false, [item({ type: 'track', id: '1' }), item({ type: 'track', id: '2' })]),
       ),
     ).toBe('2 faixas curtidas');
+  });
+});
+
+describe('selo e data de adição', () => {
+  it('formata a data de adição em pt-BR, no fuso local', () => {
+    expect(textoDaData(dataDoAlbumRecente(entrada(true)))).toMatch(
+      /^Adicionado em \d{1,2} de \S+ de 2025$/,
+    );
+  });
+
+  it('marca a variante do selo pelo estado do álbum', () => {
+    const colecao = new RecentesAlbum({ listar: async () => ({ items: [], total: 0 }) });
+    colecao.entradas = [
+      entrada(true),
+      entrada(false, [item({ type: 'track', id: 'faixa-1' })]),
+    ];
+    colecao.total = 2;
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    expect(body).toContain('data-selo="salvo"');
+    expect(body).toContain('data-selo="curtidas"');
+    expect(body).toContain('Álbum salvo');
+    expect(body).toContain('1 faixa curtida');
+  });
+
+  it('escreve a data em um time com o ISO de addedAt', () => {
+    const colecao = new RecentesAlbum({ listar: async () => ({ items: [], total: 0 }) });
+    colecao.entradas = [entrada(true)];
+    colecao.total = 1;
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    const achado = body.match(/<time datetime="([^"]+)">([^<]+)<\/time>/);
+
+    expect(achado).not.toBeNull();
+    expect(achado?.[1]).toBe(new Date(1_760_000_000_000).toISOString());
+    expect(achado?.[2]).toMatch(/^Adicionado em \d{1,2} de \S+ de 2025$/);
+  });
+
+  it('não ordena, agrupa nem filtra as entradas', () => {
+    expect(fonte).not.toContain('.sort(');
+    expect(fonte).not.toContain('.filter(');
   });
 });
 
@@ -205,5 +248,11 @@ describe('tela de adições recentes', () => {
   it('não usa HTML cru nem dado simulado', () => {
     expect(fonte).not.toContain('{@html}');
     expect(fonte).not.toContain('fake');
+  });
+
+  it('sem Reproduzir, Aleatório ou tocarEmbaralhado na tela', () => {
+    expect(fonte).not.toContain('Reproduzir');
+    expect(fonte).not.toContain('Aleatório');
+    expect(fonte).not.toContain('tocarEmbaralhado');
   });
 });

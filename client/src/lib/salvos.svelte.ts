@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { libraryRemove, librarySave } from './ipc/commands';
-import { mensagemDoErro } from './ipc/falha';
+import { codigoDoErro, mensagemDoErro } from './ipc/falha';
 import type { LibrarySaveKind, LibrarySaveResult } from './ipc/types';
 
 interface DependenciasSalvos {
@@ -14,6 +14,7 @@ function chaveDe(tipo: LibrarySaveKind, id: string): string {
 
 export class Salvos {
   erro = $state<string | null>(null);
+  codigo = $state<string | null>(null);
 
   #respostas = new SvelteMap<string, boolean>();
   #pendentes = new SvelteSet<string>();
@@ -38,12 +39,14 @@ export class Salvos {
     const salvar = !this.estado(tipo, id, base);
     this.#pendentes.add(chave);
     this.erro = null;
+    this.codigo = null;
     try {
       const resultado = await (salvar ? this.deps.salvar(tipo, id) : this.deps.remover(tipo, id));
       this.#respostas.set(chave, resultado.saved);
       return resultado.saved;
     } catch (falha) {
       this.erro = mensagemDoErro(falha, 'A biblioteca não respondeu ao pedido.');
+      this.codigo = codigoDoErro(falha);
       return null;
     } finally {
       this.#pendentes.delete(chave);
@@ -54,6 +57,7 @@ export class Salvos {
     this.#respostas.clear();
     this.#pendentes.clear();
     this.erro = null;
+    this.codigo = null;
   }
 }
 

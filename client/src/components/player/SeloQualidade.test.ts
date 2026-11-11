@@ -32,11 +32,30 @@ describe('SeloQualidade', () => {
     expect(body).not.toContain('data-tier');
   });
 
-  it('sem rótulo, não ocupa espaço na barra', () => {
+  it('sem rótulo e sem carregar, não ocupa espaço na barra', () => {
     const { body } = render(SeloQualidade, { props: { rotulo: null, tier: null } });
 
     expect(body).not.toContain('selo-qualidade');
     expect(body).not.toContain('<span');
+  });
+
+  it('carregando sem rótulo, reserva o espaço com placeholder neutro', () => {
+    const { body } = render(SeloQualidade, {
+      props: { rotulo: null, tier: null, carregando: true },
+    });
+
+    expect(body).toContain('selo-reserva');
+    expect(body).toContain('aria-hidden="true"');
+    expect(body).not.toContain('<button');
+  });
+
+  it('com rótulo, carregando não troca o selo pelo placeholder', () => {
+    const { body } = render(SeloQualidade, {
+      props: { rotulo: 'Lossless', tier: 'lossless', carregando: true },
+    });
+
+    expect(body).toContain('Lossless');
+    expect(body).not.toContain('selo-reserva');
   });
 
   it('sem rótulo, nem o tier pinta selo', () => {

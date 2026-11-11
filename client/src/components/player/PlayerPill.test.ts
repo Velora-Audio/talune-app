@@ -38,6 +38,14 @@ describe('PlayerPill', () => {
     expect(lcd).toContain('embutido');
   });
 
+  it('o LCD repassa a origem da fila ao mesmo componente da barra, sem lógica própria', () => {
+    const lcd = marcacao.slice(marcacao.indexOf('class="lcd"'), marcacao.indexOf('class="direita"'));
+
+    expect(lcd).toContain('origem={tocador.origem}');
+    expect(fonte).not.toContain('linhaDaOrigem');
+    expect(fonte).not.toContain('destinoDaOrigem');
+  });
+
   it('o lado direito tem volume, fila e selo, nessa ordem', () => {
     const direita = marcacao.slice(marcacao.indexOf('class="direita"'));
 

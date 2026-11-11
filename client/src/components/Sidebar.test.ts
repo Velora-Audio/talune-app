@@ -565,6 +565,59 @@ describe('Sidebar com tocados recentemente', () => {
     expect(body).toContain('bx-list-music');
   });
 
+  it('sem imagem, artista cai nas iniciais e o glifo do tipo não aparece', () => {
+    const artista: ItemRecente = {
+      id: 'artist:7',
+      tipo: 'artist',
+      rotulo: 'Íris Cobalto',
+      subtipo: null,
+      rota: '/detail/7?tipo=artist',
+      imageId: null,
+    };
+    const { body } = render(Sidebar, { props: { logada: true, recentes: [artista] } });
+    const inicio = body.indexOf('href="#/detail/7?tipo=artist"');
+    const linha = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(linha).toContain('class="playlist-iniciais');
+    expect(linha).toContain('>ÍC<');
+    expect(linha).not.toContain('bx-microphone-alt-2');
+    expect(linha).not.toContain('playlist-capa');
+  });
+
+  it('o sexto item é o link Ver histórico completo, depois das linhas', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+    const inicio = body.indexOf('href="#/library/historico"');
+    const link = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(inicio).toBeGreaterThan(body.indexOf('href="#/detail/p1?tipo=playlist"'));
+    expect(link).toContain('Ver histórico completo');
+    expect(link).toContain('bx-history');
+    expect(link).toContain('aria-label="Ver histórico completo"');
+  });
+
+  it('o link do histórico marca a rota atual com aria-current', () => {
+    expect(fonte).toContain('rotaAtual(ROTA_HISTORICO_COMPLETO)');
+  });
+
+  it('colapsado, o link do histórico mantém nome acessível e title', () => {
+    barraLateral.recolhida = true;
+
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+    const inicio = body.indexOf('href="#/library/historico"');
+    const link = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(link).toContain('title="Ver histórico completo"');
+    expect(link).toContain('aria-label="Ver histórico completo"');
+  });
+
+  it('sem sessão ou sem itens, o link do histórico não aparece', () => {
+    const deslogada = render(Sidebar, { props: { logada: false, recentes } });
+    const vazia = render(Sidebar, { props: { logada: true } });
+
+    expect(deslogada.body).not.toContain('/library/historico');
+    expect(vazia.body).not.toContain('/library/historico');
+  });
+
   it('sem sessão a seção some, mesmo com dados', () => {
     const { body } = render(Sidebar, { props: { logada: false, recentes } });
 

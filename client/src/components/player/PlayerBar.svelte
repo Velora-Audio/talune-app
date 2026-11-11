@@ -27,6 +27,9 @@
   const vazio = $derived(tocador.faixaId === '');
   const estado = $derived(estadoCaixa(tocador.faixaId));
   const tierSelo = $derived(tierConhecido(tocador.qualidadeTier));
+  const seloCarregando = $derived(
+    !vazio && tocador.qualidadeRotulo === null && tocador.foto?.idFaixa !== tocador.faixaId,
+  );
 </script>
 
 <div
@@ -130,6 +133,7 @@
       <SeloQualidade
         rotulo={tocador.qualidadeRotulo}
         tier={tierSelo}
+        carregando={seloCarregando}
         aberto={folhaQualidadeAberta}
         aoAbrir={() => {
           folhaQualidadeAberta = !folhaQualidadeAberta;

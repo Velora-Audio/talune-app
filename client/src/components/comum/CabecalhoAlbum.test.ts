@@ -154,4 +154,26 @@ describe('CabecalhoAlbum capa animada', () => {
     expect(fonte).toContain('prefers-reduced-motion: no-preference');
     expect(fonte).not.toContain('prefers-reduced-motion: reduce');
   });
+
+  it('favoritar reflete salvo, pendente e motivo', () => {
+    const base = { titulo: 'Playlist', artista: 'Dona', aoReproduzir: () => undefined };
+    const salva = render(CabecalhoAlbum, {
+      props: { ...base, aoFavoritar: () => undefined, favoritado: true },
+    }).body;
+
+    expect(salva).toContain('aria-pressed="true"');
+    expect(salva).toContain('Remover dos favoritos');
+
+    const pendente = render(CabecalhoAlbum, {
+      props: { ...base, aoFavoritar: () => undefined, favoritarDesabilitado: true },
+    }).body;
+
+    expect(pendente).toContain('disabled');
+
+    const motivo = render(CabecalhoAlbum, {
+      props: { ...base, aoFavoritar: () => undefined, favoritarMotivo: 'Nada' },
+    }).body;
+
+    expect(motivo).toContain('title="Nada"');
+  });
 });

@@ -21,9 +21,9 @@
     if (atual === null) return 'Carregando…';
     return atual.titulo ?? 'Título indisponível';
   });
+  const pendente = $derived(!vazio && atual === null);
   const tituloReal = $derived(atual?.titulo ?? null);
   const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? null);
-  const albumLcd = $derived(lcd ? (atual?.album ?? null) : null);
   const linhaOrigem = $derived(linhaDaOrigem(origem));
   const destinoOrigem = $derived(destinoDaOrigem(origem));
   const destinoFaixa = $derived(
@@ -45,7 +45,11 @@
   });
 </script>
 
-<div class="agora" data-lcd={lcd ? '' : undefined}>
+<div
+  class="agora"
+  data-lcd={lcd ? '' : undefined}
+  data-placeholder={pendente ? '' : undefined}
+>
   <div class="capa" aria-hidden="true">
     {#if atual?.capa}
       {#key atual.capa}
@@ -61,7 +65,7 @@
         {titulo}
       </a>
     {:else}
-      <p class={['titulo', atual === null && !vazio && 'carregando']} title={tituloReal ?? undefined}>
+      <p class={['titulo', pendente && 'carregando']} title={tituloReal ?? undefined}>
         {titulo}
       </p>
     {/if}
@@ -69,12 +73,14 @@
       <p class="origem" title={linhaSecundaria}>
         {#each artistasLinkaveis as artista, indice (artista.destino)}
           {#if indice > 0}, {/if}<a class="origem-link" href={artista.destino}>{artista.nome}</a>
-        {/each}{#if albumLcd} — {albumLcd}{/if}
+        {/each}
       </p>
+    {:else if pendente}
+      <p class="origem origem-placeholder" aria-hidden="true"><span class="barra"></span></p>
     {:else if !vazio && linhaSecundaria}
-      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}{#if albumLcd && atual?.artista} — {albumLcd}{/if}</p>
+      <p class="origem" title={linhaSecundaria}>{linhaSecundaria}</p>
     {/if}
-    {#if !lcd && !vazio && linhaOrigem}
+    {#if !vazio && linhaOrigem}
       {#if destinoOrigem}
         <a class={['fila-origem', 'fila-origem-link']} href={destinoOrigem} title={linhaOrigem.texto}>
           <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
@@ -175,6 +181,22 @@
     white-space: nowrap;
   }
 
+  .origem-placeholder {
+    display: block flex;
+    align-items: center;
+    min-block-size: 1lh;
+  }
+
+  .barra {
+    display: block flow;
+    inline-size: calc(var(--tl-space-xxxl) * 2);
+    max-inline-size: 100%;
+    block-size: calc(var(--tl-type-caption-size) * 0.75);
+    border-radius: var(--tl-radius-sm);
+    background-color: var(--tl-color-text-muted);
+    opacity: var(--tl-opacity-disabled);
+  }
+
   .fila-origem {
     display: block flex;
     align-items: center;
@@ -203,5 +225,17 @@
 
   .fila-origem-icone {
     flex: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .barra {
+      animation: respirar calc(var(--tl-motion-backdrop) * 2) ease-in-out infinite alternate;
+    }
+
+    @keyframes respirar {
+      to {
+        opacity: var(--tl-opacity-muted);
+      }
+    }
   }
 </style>
