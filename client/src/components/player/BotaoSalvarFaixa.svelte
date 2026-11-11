@@ -5,7 +5,8 @@
 
   const tocador = getTocador();
   const vazio = $derived(tocador.faixaId === '');
-  const salva = $derived(salvos.estado('track', tocador.faixaId, null));
+  const base = $derived(tocador.salvaFaixa);
+  const salva = $derived(salvos.estado('track', tocador.faixaId, base));
   const pendente = $derived(salvos.pendente('track', tocador.faixaId));
 </script>
 
@@ -17,5 +18,5 @@
   acento={salva}
   desabilitado={vazio || pendente}
   motivo={vazio ? 'Nada tocando' : undefined}
-  aoAcionar={() => void salvos.alternar('track', tocador.faixaId, null)}
+  aoAcionar={() => void salvos.alternar('track', tocador.faixaId, base)}
 />

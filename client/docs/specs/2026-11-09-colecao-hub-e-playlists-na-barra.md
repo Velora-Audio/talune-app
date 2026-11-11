@@ -356,3 +356,21 @@ passou a tocar a origem e publicar o evento no `track.started` (spec
   lista como estava.
 - Testes: `tocadosRecentemente.test.ts` (comportamento) e o teste de fonte em
   `App.test.ts`.
+
+### 7.11 Reserva da barra de rolagem (2026-11-11, release/v1)
+
+Relato do dono: no macOS a barra de rolagem dos asides da sidebar (Coleção,
+Playlists, Tocados recentes) tampava o conteúdo. O único elemento com
+overflow é a `.navegacao` (testado: `.trilho` não rola, cabeçalho e ajustes
+ficam fixos), que já carregava `scrollbar-gutter: stable` — ignorado pelo
+WebKit do WKWebView, onde a barra overlay flutua por cima do conteúdo.
+
+- `scrollbar-gutter: stable` liga só com overflow, via `data-rolagem` medido
+  no elemento (`scrollHeight > clientHeight`, com `ResizeObserver` e
+  releitura a cada mudança de sessão, listas ou recolhimento).
+- Onde não há `scrollbar-gutter`, `padding-inline-end` de `var(--tl-space-sm)`
+  (a largura da barra WebKit global de `base.css`) compensa, também só com
+overflow: sem rolagem não há gutter nem padding morto.
+- Sem barra desenhada no componente (finura e cor continuam globais, com
+  tokens) e sem transição em scroll. A fila não muda.
+- Testes tripwire em `Sidebar.test.ts`.

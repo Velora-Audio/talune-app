@@ -1,9 +1,11 @@
 # Status
 
-Data: 2026-11-05. Fase: 3 (shell) — scaffold criado e gate executado.
+Data: 2026-11-11. Fase: 3 (shell) — scaffold criado e gate executado; wire 1.23 no shell e na UI do tocador.
 
 ## Feito
 
+- Barra de rolagem da sidebar não tampa o conteúdo (2026-11-11). Causa: a `.navegacao` é o único elemento com overflow da sidebar (cabeçalho e ajustes ficam fixos) e carregava `scrollbar-gutter: stable` incondicional, que o WebKit do WKWebView ignora — no macOS com overlay scrollbars a barra flutuava por cima de contagem, título e capa. Agora o `stable` liga só com overflow (`data-rolagem`, medido por `scrollHeight > clientHeight` com `ResizeObserver` e releitura a cada mudança de sessão, listas ou recolhimento), e onde não há `scrollbar-gutter` o `padding-inline-end` de `var(--tl-space-sm)` (a largura da barra WebKit global) compensa, também só com overflow. Sem rolagem não há gutter, sem barra própria no componente e sem transição em scroll; a fila não muda. Testes tripwire em `Sidebar.test.ts`. Spec de coleção-hub, seção 7.11. Gate: `npm run check` (0 erros), `npm run test` (128 arquivos, 1431 testes), `npm run lint:css` e `npm run build` verdes. Não rodou: app Tauri em execução no Mac (validar: abrir a sidebar com overflow e ver que nada é tapado pela barra) e Cargo (Rust não tocado).
+- Coração segue a faixa salva (2026-11-11, wire 1.23). `QueueStatus.saved?` do `status`/`track.started` vira `Tocador.salvaFaixa` e base do `BotaoSalvarFaixa` na pill e na barra; sem o campo (engine antiga) o botão mantém o comportamento atual. `dispatcher.wire_event` enriquece nas pontes do engine (macOS validada; `root.rs` do Windows só por revisão, sem compilador Windows aqui). Toggle continua 1:1 com `library_save`/`library_remove`. Spec em `docs/specs/2026-11-11-coracao-segue-faixa-salva.md`. Gate: `npm run check` (0 erros), `npm run test` (128 arquivos, 1424 testes), `npm run lint:css`, `npm run build`, `cargo fmt --check`, `clippy -D warnings`, `cargo test` (160) e `cargo build --release` verdes no `src-tauri`. Não rodou: app Tauri em execução (validar: tocar faixa da biblioteca e ver o ♥ filled) e compilação Windows do `engine`.
 - Ressalvas do review na release/v1 (2026-11-10). `lancamentoDoCore` vira
   `secaoLancamento` em `src/lib/discografia.ts` (só seleciona a seção
   `latest_release` do core, não infere campo), com usos em `Detail.svelte`,

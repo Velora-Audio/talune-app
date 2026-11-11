@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { tocador } = vi.hoisted(() => ({ tocador: { faixaId: '' } }));
+const { tocador } = vi.hoisted(() => ({
+  tocador: { faixaId: '', salvaFaixa: null as boolean | null },
+}));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ emit: vi.fn(), listen: vi.fn() }));
@@ -18,6 +20,7 @@ const fonte = readFileSync(new URL('./BotaoSalvarFaixa.svelte', import.meta.url)
 
 beforeEach(() => {
   tocador.faixaId = '';
+  tocador.salvaFaixa = null;
   salvos.esquecer();
 });
 
@@ -40,6 +43,17 @@ describe('BotaoSalvarFaixa', () => {
     expect(body).not.toContain('aria-pressed="true"');
   });
 
+  it('quando o core marcou a faixa como salva, mostra pressionado sem alternar', () => {
+    tocador.faixaId = '77';
+    tocador.salvaFaixa = true;
+
+    const { body } = render(BotaoSalvarFaixa);
+
+    expect(body).toContain('aria-label="Remover dos favoritos"');
+    expect(body).toContain('aria-pressed="true"');
+    expect(body).toContain('botao-acento');
+  });
+
   it('quando o core respondeu salvo, mostra pressionado e oferece remover', async () => {
     tocador.faixaId = '77';
     const { invoke } = await import('@tauri-apps/api/core');
@@ -54,7 +68,7 @@ describe('BotaoSalvarFaixa', () => {
   });
 
   it('o clique envia a faixa atual como track, sem estado local paralelo', () => {
-    expect(fonte).toContain("salvos.alternar('track', tocador.faixaId, null)");
+    expect(fonte).toContain("salvos.alternar('track', tocador.faixaId, base)");
     expect(fonte).toContain('foco="tocador-favorito"');
     expect(fonte).not.toContain('{@html}');
   });

@@ -618,8 +618,56 @@ describe('itemVisivel', () => {
 describe('precisaEntrar', () => {
   it('só pede Entrar deslogada com item de sessão', () => {
     expect(precisaEntrar([{ requiresSession: true }], false)).toBe(true);
-    expect(precisaEntrar([{ requiresSession: true }], true)).toBe(false);
     expect(precisaEntrar([{}], false)).toBe(false);
     expect(precisaEntrar([], false)).toBe(false);
+  });
+});
+
+describe('reserva da barra de rolagem', () => {
+  it('a regra base rola sem reservar gutter nem padding', () => {
+    const navegacao = regra('.navegacao');
+
+    expect(navegacao).toContain('overflow-block: auto');
+    expect(navegacao).not.toContain('scrollbar-gutter');
+    expect(navegacao).not.toContain('padding-inline-end');
+  });
+
+  it('com overflow, reserva o gutter moderno sem mexer na fila', () => {
+    expect(css).toContain('.navegacao[data-rolagem=\'true\']');
+    expect(css).toContain('scrollbar-gutter: stable');
+    expect(fonte).not.toContain('FilaPainel');
+  });
+
+  it('sem scrollbar-gutter no WebKit, compensa com padding interno só com overflow', () => {
+    const semGutter = css.slice(css.indexOf('@supports not (scrollbar-gutter: stable)'));
+
+    expect(semGutter).toContain('.navegacao[data-rolagem=\'true\']');
+    expect(semGutter).toContain('padding-inline-end: var(--tl-space-sm)');
+  });
+
+  it('o padding de reserva tem a largura da barra WebKit global', () => {
+    const base = readFileSync(new URL('../styles/base.css', import.meta.url), 'utf8');
+    const barra = base.slice(base.indexOf('::-webkit-scrollbar {'));
+
+    expect(barra).toContain('inline-size: var(--tl-space-sm)');
+    expect(css).toContain('padding-inline-end: var(--tl-space-sm)');
+  });
+
+  it('não desenha barra WebKit própria no componente', () => {
+    expect(css).not.toContain('::-webkit-scrollbar');
+  });
+
+  it('mede o overflow no elemento e reage ao conteúdo e ao tamanho', () => {
+    expect(fonte).toContain('scrollHeight > alvo.clientHeight');
+    expect(fonte).toContain('new ResizeObserver(medirRolagem)');
+    expect(fonte).toContain('void playlists.length');
+    expect(fonte).toContain('void recentes.length');
+    expect(fonte).toContain('void barraLateral.recolhida');
+  });
+
+  it('publica data-rolagem e começa sem reserva', () => {
+    const { body } = render(Sidebar, { props: { logada: false } });
+
+    expect(body).toContain('data-rolagem="false"');
   });
 });

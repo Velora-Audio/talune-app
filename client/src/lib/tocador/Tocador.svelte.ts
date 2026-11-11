@@ -100,6 +100,7 @@ export class Tocador {
   buffering = $state(false);
   relogioMs = $state(0);
   mudo = $state(false);
+  salvaFaixa = $state<boolean | null>(null);
 
   readonly armazemSeek: ArmazemSeek = criarArmazemSeek();
 
@@ -369,6 +370,10 @@ export class Tocador {
     else if (faixaNova) this.buffering = false;
     if (status.repeat !== undefined) this.repeat = status.repeat;
     if (status.source !== undefined) this.origem = status.source;
+    if (faixaNova) this.salvaFaixa = status.saved ?? null;
+    else if (status.saved !== undefined && status.saved !== null) {
+      this.salvaFaixa = status.saved;
+    }
     if (faixaNova) {
       this.qualidadeRotulo = status.qualityLabel ?? null;
       this.qualidadeTier = status.qualityTier ?? null;

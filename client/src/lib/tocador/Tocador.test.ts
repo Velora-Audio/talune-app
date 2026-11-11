@@ -741,6 +741,23 @@ describe('Tocador', () => {
     expect(tocador.qualidadeTier).toBe('lossless');
   });
 
+  it('faixa nova com saved marcado mostra o coração preenchido', async () => {
+    const { tocador, deps, emitir } = bancada();
+    deps.status = () => Promise.resolve(status({ saved: true }));
+    await tocador.atualizar();
+    expect(tocador.faixaId).toBe('11');
+    expect(tocador.salvaFaixa).toBe(true);
+
+    tocador.assinarEventos();
+    await esvaziar();
+
+    emitir(status({ trackId: '12', positionMs: 0, durationMs: 180_000, isPlaying: true }));
+    await esvaziar();
+
+    expect(tocador.faixaId).toBe('12');
+    expect(tocador.salvaFaixa).toBeNull();
+  });
+
   it('faixa nova sem qualidade não herda o selo da faixa anterior', async () => {
     const { tocador, deps, emitir } = bancada();
     deps.status = () =>

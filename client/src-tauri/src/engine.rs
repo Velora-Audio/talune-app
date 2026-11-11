@@ -175,7 +175,7 @@ pub fn spawn_mac_bridge(app: AppHandle) {
                             })
                             .await;
                         }
-                        if let Ok(wire) = event.to_event() {
+                        if let Ok(wire) = dispatcher.wire_event(&event) {
                             forward_event(&app, &wire.method, &wire.params);
                         }
                     }
@@ -430,6 +430,7 @@ pub fn queue_status_of(status: &Value) -> Result<QueueStatus, EngineError> {
         source: source_field(status, "source"),
         error: text_field(status, "error"),
         buffering: status.get("buffering").and_then(Value::as_bool),
+        saved: status.get("saved").and_then(Value::as_bool),
     })
 }
 
@@ -491,6 +492,7 @@ pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
         source,
         error: base.error.clone(),
         buffering,
+        saved: base.saved,
     }
 }
 
@@ -521,6 +523,7 @@ pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
         source: base.source.clone(),
         error: base.error.clone(),
         buffering: base.buffering,
+        saved: base.saved,
     }
 }
 
@@ -562,6 +565,7 @@ pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
         source: base.source.clone(),
         error: None,
         buffering: params.get("buffering").and_then(Value::as_bool),
+        saved: params.get("saved").and_then(Value::as_bool),
     }
 }
 
@@ -3362,6 +3366,64 @@ mod tests {
         assert_eq!(second.volume, Some(0.3));
         assert_eq!(second.volume_forced, Some(false));
         assert_eq!(second.position_ms, 3000);
+    }
+
+    #[test]
+    fn status_reads_saved_and_defaults_to_unknown() {
+        let marked = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "saved": true
+        }))
+        .expect("status");
+        assert_eq!(marked.saved, Some(true));
+
+        let unmarked = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000
+        }))
+        .expect("status");
+        assert_eq!(unmarked.saved, None);
+    }
+
+    #[test]
+    fn track_started_replaces_saved_and_other_events_keep_it() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "saved": true
+        }))
+        .expect("status");
+        let next = merge_event(
+            Some(&base),
+            talune_protocol::events::TRACK_STARTED,
+            &json!({"track_id": 8, "duration_ms": 200000, "saved": false}),
+        )
+        .expect("started");
+        assert_eq!(next.track_id, "8");
+        assert_eq!(next.saved, Some(false));
+
+        let aged = merge_event(
+            Some(&base),
+            talune_protocol::events::TRACK_STARTED,
+            &json!({"track_id": 9, "duration_ms": 200000}),
+        )
+        .expect("started");
+        assert_eq!(aged.saved, None);
+
+        let kept = merge_event(
+            Some(&base),
+            talune_protocol::events::POSITION,
+            &json!({"position_ms": 2000}),
+        )
+        .expect("position");
+        assert_eq!(kept.saved, Some(true));
     }
 
     #[test]

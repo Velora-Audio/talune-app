@@ -339,6 +339,7 @@ export interface QueueStatus {
   source: QueueSource | null;
   error: string | null;
   buffering: boolean | null;
+  saved?: boolean | null;
 }
 
 export interface TrackRef {

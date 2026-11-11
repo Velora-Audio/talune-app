@@ -7,6 +7,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Coração segue a faixa salva (wire 1.23): `QueueStatus.saved?` do `status`/`track.started`, `Tocador.salvaFaixa` como base do `BotaoSalvarFaixa` (pill e barra) e `dispatcher.wire_event` nas pontes do engine. Sem o campo no wire (engine antiga), o botão mantém o comportamento atual. O toggle continua 1:1 com `library_save`/`library_remove`. Spec `2026-11-11-coracao-segue-faixa-salva.md`.
 - "Tocados recentemente" atualiza com o play: a carga e a assinatura de `talune://library-recents-changed` saem do `App.svelte` para `src/lib/tocadosRecentemente.svelte.ts`, que refaz `library_recents` a cada evento (o core agora avisa já no `track.started`, sem esperar 30 s), descarta resposta fora de ordem, desfaz a assinatura e esvazia a lista sem sessão, e mantém a lista se a leitura falha. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.10.
 - Coração que salva de verdade: comandos `library_save` e `library_remove` (1:1 com `library.save`/`library.remove`, `allow-library-save`/`allow-library-remove`), DTO `LibrarySaveResult`, fake e mock do navegador. `LibraryItem` expõe `saved`. A tabela de Músicas e o `BotaoSalvarFaixa` (pill e barra compacta) chamam o core e mostram só a resposta dele. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.
 - Seção "Tocados recentemente" na barra lateral, abaixo do Feed e só com sessão: até 6 itens de `library_recents` com capa, título e o subtipo do core, atualizada por `talune://library-recents-changed`.
@@ -16,6 +17,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- Barra de rolagem da sidebar não tampa o conteúdo: a `.navegacao` (único contêiner com overflow da sidebar) reserva `scrollbar-gutter: stable` só quando há overflow (`data-rolagem`, medido no elemento com `ResizeObserver`), e o WebKit sem `scrollbar-gutter` compensa com `padding-inline-end` de `var(--tl-space-sm)` — a mesma largura da barra WebKit global — também só com overflow. Sem rolagem, sem gutter e sem barra desenhada no componente. A fila não muda.
 - Trilho do volume com bolinha e preenchimento na mesma caixa da via: o polegar volta para dentro da `.via` (caixa de referência com `position: relative`, sem recorte), o clique passa a ser medido na via sem o `padding-block` do alvo de toque e o centro do polegar coincide com a ponta do preenchimento em 0%, 50% e 100%; no mudo, o leitor de tela recebe o mesmo valor que o trilho desenha.
 - Popup de volume ficava atrás da fila: o popup vive no contexto de empilhamento do reprodutor (`sticky`) e a fila sobreposta estava em `overlay` na casca. Agora popup do player > fila > conteúdo, sem `z-index` numérico.
 - Solavanco ao abrir a fila (rail empurrado e voltando): a rolagem inicial com `scrollIntoView` rolava a `.casca` na horizontal enquanto o painel estava fora da caixa; o recorte `overflow: clip` e a rolagem restrita à área da fila eliminam a causa.

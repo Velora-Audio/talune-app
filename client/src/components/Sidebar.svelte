@@ -59,10 +59,32 @@
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
   const convitePlaylists = $derived(precisaEntrar(playlists, logada));
   let navegacao: HTMLElement | undefined = $state(undefined);
+  let rolagem = $state(false);
 
   $effect(() => {
     navegacao?.addEventListener('keydown', moverFoco);
     return () => navegacao?.removeEventListener('keydown', moverFoco);
+  });
+
+  function medirRolagem(): void {
+    const alvo = navegacao;
+    rolagem = alvo !== undefined && alvo.scrollHeight > alvo.clientHeight;
+  }
+
+  $effect(() => {
+    void logada;
+    void contagens;
+    void playlists.length;
+    void recentes.length;
+    void barraLateral.recolhida;
+    medirRolagem();
+    const alvo = navegacao;
+    if (alvo === undefined || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observador = new ResizeObserver(medirRolagem);
+    observador.observe(alvo);
+    return () => observador.disconnect();
   });
 
   function moverFoco(evento: KeyboardEvent): void {
@@ -218,7 +240,7 @@
     </button>
   </div>
 
-  <nav class="navegacao" aria-label="Principal" bind:this={navegacao}>
+  <nav class="navegacao" aria-label="Principal" bind:this={navegacao} data-rolagem={rolagem}>
     <ul class="grupo">
       {#each secoes.principal as item (item.rota)}
         <li>{@render destino(item)}</li>
@@ -368,7 +390,16 @@
     min-block-size: 0;
     overflow-block: auto;
     overscroll-behavior-block: contain;
+  }
+
+  .navegacao[data-rolagem='true'] {
     scrollbar-gutter: stable;
+  }
+
+  @supports not (scrollbar-gutter: stable) {
+    .navegacao[data-rolagem='true'] {
+      padding-inline-end: var(--tl-space-sm);
+    }
   }
 
   .grupo {

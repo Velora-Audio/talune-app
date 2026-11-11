@@ -375,6 +375,7 @@ pub struct QueueStatus {
     pub source: Option<QueueSourceDto>,
     pub error: Option<String>,
     pub buffering: Option<bool>,
+    pub saved: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -561,6 +562,7 @@ fn fake_status(
         source: player.source.clone(),
         error: None,
         buffering: None,
+        saved: None,
     }
 }
 

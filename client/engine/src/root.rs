@@ -378,11 +378,17 @@ pub async fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn event_params(event: &talune_player::PlayerEvent) -> Option<(String, serde_json::Value)> {
-    event.to_event().ok().map(|wire| (wire.method, wire.params))
+fn event_params(
+    dispatcher: &Dispatcher,
+    event: &talune_player::PlayerEvent,
+) -> Option<(String, serde_json::Value)> {
+    dispatcher
+        .wire_event(event)
+        .ok()
+        .map(|wire| (wire.method, wire.params))
 }
 
-fn spawn_bridge(player: &Player, handle: &SessionHandle) {
+fn spawn_bridge(player: &Player, dispatcher: Arc<Dispatcher>, handle: &SessionHandle) {
     let mut events = player.subscribe();
     let handle = handle.clone();
     tokio::spawn(async move {
@@ -404,7 +410,7 @@ fn spawn_bridge(player: &Player, handle: &SessionHandle) {
             if !allowed {
                 continue;
             }
-            let Some((method, params)) = event_params(&event) else {
+            let Some((method, params)) = event_params(&dispatcher, &event) else {
                 continue;
             };
             if !handle.emit(method, params) {
@@ -462,7 +468,7 @@ fn spawn_session(
     options: ServerOptions,
 ) -> ActiveSession {
     let (handle, commands) = channel();
-    spawn_bridge(&player, &handle);
+    spawn_bridge(&player, dispatcher.clone(), &handle);
     spawn_library_bridge(&dispatcher, &handle);
     let source = EngineSnapshot::new(dispatcher.clone());
     let port = DispatchPort::new(dispatcher);
