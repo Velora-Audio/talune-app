@@ -31,6 +31,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "npm run test falhou."
 }
 
+npm run build:sidecar
+if ($LASTEXITCODE -ne 0) {
+    throw "npm run build:sidecar falhou."
+}
+
 npx tauri build --bundles msi,nsis
 if ($LASTEXITCODE -ne 0) {
     throw "tauri build falhou."
