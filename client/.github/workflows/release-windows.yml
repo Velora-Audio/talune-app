@@ -1,0 +1,127 @@
+name: release-windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag do release no talune-app (MSI/NSIS sobem aqui)"
+        required: false
+        default: "v1.0.0"
+      protocol_ref:
+        description: "Ref do talune-protocol (main para dry-run)"
+        required: false
+        default: "main"
+      core_ref:
+        description: "Ref do talune-core (main para dry-run)"
+        required: false
+        default: "main"
+      audio_ref:
+        description: "Ref do talune-audio (main para dry-run)"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || 'v1.0.0' }}
+  PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || 'main' }}
+  CORE_REF: ${{ github.event.inputs.core_ref || 'main' }}
+  AUDIO_REF: ${{ github.event.inputs.audio_ref || 'main' }}
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: talune-client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: talune-client
+      - name: resolver refs irmãos
+        id: irmaos
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
+        run: |
+          for repo in talune-protocol talune-core talune-audio; do
+            out="${repo//-/_}"
+            if git ls-remote --heads --exit-code "https://x-access-token:${GH_TOKEN}@github.com/Velora-Audio/${repo}.git" "${{ github.ref_name }}" >/dev/null 2>&1; then
+              echo "${out}=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            else
+              echo "${out}=develop" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          ref: ${{ env.PROTOCOL_REF }}
+          path: talune-protocol
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          ref: ${{ env.CORE_REF }}
+          path: talune-core
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          ref: ${{ env.AUDIO_REF }}
+          path: talune-audio
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
+      - name: verificar main
+        run: |
+          if ($env:GITHUB_REF -ne "refs/heads/main") {
+            Write-Error "release só na main"
+            exit 1
+          }
+      - name: ferramentas de bundle
+        run: |
+          Get-Command candle.exe, light.exe, makensis.exe -ErrorAction Stop | Out-Null
+          candle.exe -h | Select-Object -First 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: talune-client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: talune-client/src-tauri
+      - name: install
+        run: npm ci
+      - name: check
+        run: npm run check
+      - name: test
+        run: npm run test
+      - name: engine test
+        working-directory: talune-client/engine
+        run: cargo test
+      - name: build
+        run: npx tauri build --bundles msi,nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talune-windows-${{ env.TAG }}
+          path: |
+            talune-client/src-tauri/target/release/bundle/msi/*.msi
+            talune-client/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+      - name: anexar no talune-app
+        env:
+          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+        run: |
+          $msi = Get-ChildItem src-tauri/target/release/bundle/msi -Filter *.msi | Select-Object -First 1
+          $nsis = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *-setup.exe | Select-Object -First 1
+          if (-not $msi -or -not $nsis) { throw "instaladores ausentes" }
+          gh release upload $env:TAG $msi.FullName $nsis.FullName --repo Velora-Audio/talune-app --clobber
