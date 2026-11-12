@@ -48,8 +48,13 @@ O Tauri 2 gera MSI (WiX) e NSIS no Windows; ambos já estão habilitados por
 npm ci
 npm run check
 npm run test
+npm run build:sidecar
 npx tauri build --bundles msi,nsis
 ```
+
+O `build:sidecar` compila o `taluned-win` e copia para `src-tauri/binaries/`
+(ignorado pelo git): sem ele o `tauri-build` falha com recurso ausente, em
+máquina nova e no CI.
 
 Saída, em `src-tauri/target/release/bundle` (ou em `$env:CARGO_TARGET_DIR/release/bundle`):
 

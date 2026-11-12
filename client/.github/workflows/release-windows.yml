@@ -108,6 +108,8 @@ jobs:
       - name: engine test
         working-directory: talune-client/engine
         run: cargo test
+      - name: sidecar
+        run: npm run build:sidecar
       - name: build
         run: npx tauri build --bundles msi,nsis
       - uses: actions/upload-artifact@v4
