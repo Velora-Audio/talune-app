@@ -174,11 +174,11 @@ dependencies = [
 
 [[package]]
 name = "talune-audio-interface"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "talune-audio-secret"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "windows",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "talune-audio-sidecar"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "serde",

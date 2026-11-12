@@ -134,15 +134,20 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
 | Branch | Papel | Origem | Destino |
 | --- | --- | --- | --- |
-| `main` | estável; só release e tag | `release/*` | tag |
-| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `main` via release |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` ou a branch que contém o trabalho documentado | PR para `develop` |
-| `release/x.y.z` | estabilização | `develop` | PR para `main` |
-| `hotfix/*` | correção urgente | `main` | PR para `main`, depois backmerge |
+| `main` | produção; única que roda CI | `staging`, `release/*` ou `hotfix/*` | tag |
+| `staging` | pré-release | `develop` ou `release/*` | `main` |
+| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `staging` |
+| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | `develop` |
+| `release/x.y.z` | estabilização | `develop` | `staging` e `main` |
+| `hotfix/*` | correção urgente | `main` | `main` e `develop` |
 
-- Nunca commit ou push direto em `main` ou `develop`.
+- CI roda só em push na `main`; `develop`, `staging`, `release/*`, `hotfix/*`, feature e PR não disparam pipeline. O gate local é a barreira antes do merge.
+- Nunca commit ou push direto em `main`; o merge vem de `staging` ou `release/*`.
 - Tag `vX.Y.Z` por repo, cobrindo as duas árvores Cargo, só com entrada
   `[X.Y.Z]` no `CHANGELOG.md`.
+- 1.0.0 do produto (decisão do dono em 2026-11-11): workspace e crates Apple
+  em 1.0.0, tag `v1.0.0`.
 - Só o dono cria tag.
 - Nunca reescreva tag publicada.
 - Não use `--no-verify`.
+- Fluxo, versão e tag: skill `talune-release-and-versioning` na raiz e ADR 0003.

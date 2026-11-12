@@ -7,6 +7,10 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-11
+
+Primeira release 1.0 do produto; tag `v1.0.0` (o dono cria).
+
 ### Fixed
 
 - Exclusivo recusado (`Busy`, `FormatUnsupported`) cai para shared com
