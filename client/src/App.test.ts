@@ -53,6 +53,19 @@ describe('app', () => {
     expect(body).toContain('flutuante');
   });
 
+  it('depois de concluir o login, vai sempre para a Música; abrir já logado não redireciona', () => {
+    expect(fonte).toContain("import { irAposLogin } from './lib/router/aposLogin'");
+    expect(fonte).toContain('const entradas = sessaoAuth.entradas;');
+    expect(fonte).toContain('if (entradas === 0) return;');
+    expect(fonte).toContain('irAposLogin((rota) => void push(rota))');
+    expect(fonte).not.toContain('router.location');
+  });
+
+  it('abre sem a tela de erro: a partida lê o status como leitura, não como entrada', () => {
+    expect(fonte).toContain('.then((estado) => sessaoAuth.aplicar(estado))');
+    expect(fonte).not.toContain('sessaoAuth.concluirLogin');
+  });
+
   it('liga a barra de espaço ao play/pause só fora de controle interativo', () => {
     expect(fonte).toContain("import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco'");
     expect(fonte).toContain('<svelte:window onkeydown={alternarComEspaco} />');

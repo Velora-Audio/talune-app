@@ -43,10 +43,14 @@ const CATALOG_HOME_LIMIT_MAX: u32 = 100;
 
 const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
+#[cfg(any(windows, target_os = "macos", test))]
 const EVENT_QUEUE_CHANGED: &str = "talune://queue-changed";
+#[cfg(any(windows, target_os = "macos", test))]
 const EVENT_LIBRARY_RECENTS_CHANGED: &str = "talune://library-recents-changed";
+#[cfg(any(windows, target_os = "macos", test))]
 const EVENT_LIBRARY_HISTORY_CHANGED: &str = "talune://library-history-changed";
 
+#[cfg(any(windows, target_os = "macos", test))]
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueChanged {
@@ -114,16 +118,19 @@ pub fn queue_event() -> &'static str {
     EVENT_QUEUE_STATUS
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn queue_changed_event() -> &'static str {
     EVENT_QUEUE_CHANGED
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn queue_changed_of(params: &Value) -> Option<QueueChanged> {
     let length = params.get("length")?.as_u64()? as usize;
     let index = params.get("index")?.as_u64()? as usize;
     Some(QueueChanged { length, index })
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn library_event(method: &str, params: &Value) -> Option<(&'static str, Value)> {
     if method == talune_protocol::events::LIBRARY_RECENTS_CHANGED {
         Some((EVENT_LIBRARY_RECENTS_CHANGED, params.clone()))
@@ -447,6 +454,7 @@ fn fallback_status(value: Option<&Value>) -> Option<FallbackStatus> {
     })
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
     let is_playing = params
         .get("status")
@@ -497,6 +505,7 @@ pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
     }
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
     QueueStatus {
         track_id: base.track_id.clone(),
@@ -528,6 +537,7 @@ pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
     }
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
     let track_id = params
         .get("track_id")
@@ -570,6 +580,7 @@ pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
     }
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<QueueStatus> {
     if method == talune_protocol::events::PLAYBACK_STATE {
         Some(apply_playback_state(base, params))
@@ -595,6 +606,7 @@ pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<Q
     }
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn merge_event(
     remembered: Option<&QueueStatus>,
     method: &str,
