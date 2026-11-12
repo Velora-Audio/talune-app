@@ -113,6 +113,19 @@ where
     let mut commands_open = true;
     loop {
         tokio::select! {
+            biased;
+            command = commands.recv(), if commands_open => match command {
+                Some(SessionCommand::Event { method, params }) => {
+                    connection.emit(&mut writer, &method, params).await?;
+                }
+                Some(SessionCommand::Shutdown { reason, retryable }) => {
+                    connection
+                        .emit_shutdown(&mut writer, &reason, retryable)
+                        .await?;
+                    return Ok(());
+                }
+                None => commands_open = false,
+            },
             incoming = reader.next_message() => match incoming {
                 Ok(Some(Message::Request(request))) => {
                     if connection
@@ -125,18 +138,6 @@ where
                 }
                 Ok(Some(_)) => {}
                 Ok(None) | Err(_) => return Ok(()),
-            },
-            command = commands.recv(), if commands_open => match command {
-                Some(SessionCommand::Event { method, params }) => {
-                    connection.emit(&mut writer, &method, params).await?;
-                }
-                Some(SessionCommand::Shutdown { reason, retryable }) => {
-                    connection
-                        .emit_shutdown(&mut writer, &reason, retryable)
-                        .await?;
-                    return Ok(());
-                }
-                None => commands_open = false,
             },
         }
     }
