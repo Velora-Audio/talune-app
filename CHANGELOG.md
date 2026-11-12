@@ -27,6 +27,8 @@
   `tauri-development`.
 - Pipeline de CI só em `push` na `main`; `develop`, `staging`, `release`,
   `hotfix` e PR não disparam CI. `branch-name.yml` sai dos repos de produto.
+  O release macOS só roda por `workflow_dispatch` na `main`; tag não dispara
+  build.
 
 ## [0.1.0] - 2026-10-27
 

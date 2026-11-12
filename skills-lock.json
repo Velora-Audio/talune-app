@@ -245,7 +245,7 @@
       "source": "./.agents/skills/talune-release-and-versioning",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "629075b79783b05f492976b98c258330234253ed0a0daf459bfd37ec242ae4ab"
+      "computedHash": "3cdb0aa61fa613db0b5dc28724a8ebd02e7a542b9d799a308c133af936af7473"
     },
     "tauri-development": {
       "source": "mindrally/skills",

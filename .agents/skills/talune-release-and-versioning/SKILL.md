@@ -81,8 +81,9 @@ Nunca comece pelo cliente quando a mudança é de contrato, core ou áudio.
 - `.github/workflows/ci.yml`: `on: push: branches: [main]`, sem
   `pull_request`, sem `develop`.
 - `branch-name.yml` não existe: nome de branch é regra local e desta skill.
-- O workflow de release macOS (`release-macos.yml`) só roda em tag `v*` ou
-  dispatch na `main`; a tag precisa estar contida na `main`.
+- O workflow de release macOS (`release-macos.yml`) só roda por
+  `workflow_dispatch` na `main`; tag não dispara build. O DMG sai como artifact
+  e o anexo ao release é manual.
 - Não conceda permissão ampla nem segredo novo sem revisão.
 - Não rode pipeline em branch de feature para testar; rode o gate local.
 
