@@ -37,7 +37,7 @@ pub fn ui_event(kind: &str, detail: Option<&Value>) {
     record("ui", fields);
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn pipe_event(method: &str, params: &Value) {
     if !enabled() {
         return;
