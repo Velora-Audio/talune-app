@@ -54,7 +54,7 @@
       imagemId: item.imageId,
       tipo: item.type,
       tier: item.qualityTier,
-      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      artistaId: item.artistId ?? null,
       albumId: item.albumId ?? null,
       explicito: item.explicit,
     };
@@ -190,6 +190,11 @@
   import Trilho, { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
 
+  const TEXTO_DO_CONVITE_GERAL =
+    'Entre com a sua conta TIDAL para carregar a sua música, as suas playlists e as recomendações feitas para você.';
+  const TEXTO_DO_CONVITE_DA_SECAO =
+    'Esta seção só chega com sessão. Entre com a sua conta TIDAL para ver o que o core preparou para você.';
+
   const logada = $derived(sessaoAuth.logada);
   const pagina = $derived(estadoHome.pagina);
   const secoes = $derived(pagina?.sections ?? []);
@@ -201,6 +206,8 @@
   );
 
   const convite = $derived(logada ? null : (secoes.find((secao) => secao.requiresSession) ?? null));
+
+  const conviteDeVisitante = $derived(!logada && convite === null && pagina?.audience === 'guest');
 
   const destaque = $derived(
     logada && pagina?.audience === 'user' ? (trilhos[0]?.items[0] ?? null) : null,
@@ -318,6 +325,20 @@
   });
 </script>
 
+{#snippet conviteDeLogin(chamada: string, titulo: string, texto: string)}
+  <article class="convite" aria-labelledby="home-convite">
+    <p class="convite-chamada">{chamada}</p>
+
+    <div class="convite-corpo">
+      <h2 id="home-convite" class="convite-titulo">{titulo}</h2>
+
+      <p class="convite-texto">{texto}</p>
+
+      <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+    </div>
+  </article>
+{/snippet}
+
 {#snippet cartao(item: ItemTrilho)}
   <Cartao
     titulo={item.titulo}
@@ -362,20 +383,7 @@
         corpo="Uploads chegam aqui quando o catálogo publicar a aba."
       />
     {:else if estadoHome.exigeLogin}
-      <article class="convite" aria-labelledby="home-convite">
-        <p class="convite-chamada">Música</p>
-
-        <div class="convite-corpo">
-          <h2 id="home-convite" class="convite-titulo">Entre para ouvir</h2>
-
-          <p class="convite-texto">
-            Entre com a sua conta TIDAL para carregar a sua música, as suas playlists e as
-            recomendações feitas para você.
-          </p>
-
-          <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
-        </div>
-      </article>
+      {@render conviteDeLogin('Música', 'Entre para ouvir', TEXTO_DO_CONVITE_GERAL)}
     {:else if estadoHome.erro}
       <Falha
         mensagem={estadoHome.erro}
@@ -426,20 +434,9 @@
         {/each}
 
         {#if convite}
-          <article class="convite" aria-labelledby="home-convite">
-            <p class="convite-chamada">{convite.title}</p>
-
-            <div class="convite-corpo">
-              <h2 id="home-convite" class="convite-titulo">Sua conta abre esta seção</h2>
-
-              <p class="convite-texto">
-                Esta seção só chega com sessão. Entre com a sua conta TIDAL para ver o que o core
-                preparou para você.
-              </p>
-
-              <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
-            </div>
-          </article>
+          {@render conviteDeLogin(convite.title, 'Sua conta abre esta seção', TEXTO_DO_CONVITE_DA_SECAO)}
+        {:else if conviteDeVisitante}
+          {@render conviteDeLogin('Música', 'Entre para ouvir', TEXTO_DO_CONVITE_GERAL)}
         {/if}
       </div>
     {/if}

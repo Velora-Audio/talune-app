@@ -145,18 +145,96 @@ describe('home sem sessão e sem credencial de visitante', () => {
   });
 });
 
+function paginaDeVisitanteDoCore(): CatalogHomePage {
+  const trilho = (
+    id: string,
+    titulo: string,
+    type: 'artist' | 'album' | 'playlist',
+    nomes: string[],
+  ): CatalogHomeSection =>
+    secao({
+      id,
+      kind: id,
+      title: titulo,
+      items: nomes.map((nome, indice) => ({
+        type,
+        id: `${id}-${indice}`,
+        title: nome,
+        subtitle: type === 'artist' ? null : 'Artista Alfa',
+        imageId: `${id}/${indice}`,
+        quality: null,
+        artistId: type === 'album' ? 'art-1001' : null,
+      })),
+    });
+
+  return pagina({
+    sections: [
+      trilho('popular_artists', 'Artistas populares', 'artist', ['Artista Alfa', 'Artista Beta']),
+      trilho('featured_albums', 'Álbuns em destaque', 'album', ['Álbum Um', 'Álbum Dois']),
+      trilho('featured_playlists', 'Playlists em destaque', 'playlist', ['Playlist Pública']),
+    ],
+    images: {
+      url: 'https://images.example/images/{id}/{size}x{size}.jpg',
+      sizes: [80, 160, 320, 640, 1280],
+    },
+  });
+}
+
 describe('home de visitante com credencial de serviço', () => {
-  it('mostra os trilhos públicos, sem convite e sem erro', async () => {
-    vi.mocked(catalogHome).mockResolvedValueOnce(pagina());
+  it('mostra os trilhos públicos do core sem erro', async () => {
+    vi.mocked(catalogHome).mockResolvedValueOnce(paginaDeVisitanteDoCore());
 
     await carregarHome('for_you');
 
     const body = corpo();
     expect(estadoHome.exigeLogin).toBe(false);
     expect(estadoHome.carregando).toBe(false);
+    expect(body).toContain('Artistas populares');
     expect(body).toContain('Álbuns em destaque');
-    expect(body).not.toContain('Entrar com TIDAL');
+    expect(body).toContain('Playlists em destaque');
+    expect(body.match(/class="trilho /g)).toHaveLength(3);
     expect(body).not.toContain('role="alert"');
+  });
+
+  it('oferece o convite de login junto dos trilhos, já que o core não manda seção travada', async () => {
+    vi.mocked(catalogHome).mockResolvedValueOnce(paginaDeVisitanteDoCore());
+
+    await carregarHome('for_you');
+
+    const body = corpo();
+    expect(body).toContain('Entre para ouvir');
+    expect(body).toContain('Entrar com TIDAL');
+    expect(body).toContain('href="#/auth"');
+    expect(body.match(/id="home-convite"/g)).toHaveLength(1);
+    expect(body).not.toContain('Continuar ouvindo');
+  });
+
+  it('com seção travada no core, o convite é um só, o da seção', async () => {
+    const base = paginaDeVisitanteDoCore();
+    vi.mocked(catalogHome).mockResolvedValueOnce({
+      ...base,
+      sections: [
+        ...base.sections,
+        secao({ id: 'made_for_you', kind: 'generic', title: 'Feito para você', items: [], requiresSession: true }),
+      ],
+    });
+
+    await carregarHome('for_you');
+
+    const body = corpo();
+    expect(body).toContain('Sua conta abre esta seção');
+    expect(body).not.toContain('Entre para ouvir');
+    expect(body.match(/id="home-convite"/g)).toHaveLength(1);
+    expect(body.match(/class="trilho /g)).toHaveLength(3);
+  });
+
+  it('sessão iniciada com página de visitante em trânsito não mostra convite', async () => {
+    sessaoAuth.aplicar({ signedIn: true, displayName: 'Ana Souza' });
+    vi.mocked(catalogHome).mockResolvedValueOnce(paginaDeVisitanteDoCore());
+
+    await carregarHome('for_you');
+
+    expect(corpo()).not.toContain('Entre para ouvir');
   });
 
   it('a aba Editorial também carrega para visitante', async () => {

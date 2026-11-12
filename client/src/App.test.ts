@@ -53,12 +53,12 @@ describe('app', () => {
     expect(body).toContain('flutuante');
   });
 
-  it('depois de concluir o login, sai de /auth para a Música e não mexe em rota de conteúdo', () => {
+  it('depois de concluir o login, vai sempre para a Música; abrir já logado não redireciona', () => {
     expect(fonte).toContain("import { irAposLogin } from './lib/router/aposLogin'");
-    expect(fonte).toContain("import Router, { push, router } from 'svelte-spa-router'");
     expect(fonte).toContain('const entradas = sessaoAuth.entradas;');
     expect(fonte).toContain('if (entradas === 0) return;');
-    expect(fonte).toContain('irAposLogin(router.location, (rota) => void push(rota))');
+    expect(fonte).toContain('irAposLogin((rota) => void push(rota))');
+    expect(fonte).not.toContain('router.location');
   });
 
   it('abre sem a tela de erro: a partida lê o status como leitura, não como entrada', () => {

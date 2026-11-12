@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import Router, { push, router } from 'svelte-spa-router';
+  import Router, { push } from 'svelte-spa-router';
   import BarraTitulo from './components/janela/BarraTitulo.svelte';
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
@@ -144,7 +144,7 @@
   $effect(() => {
     const entradas = sessaoAuth.entradas;
     if (entradas === 0) return;
-    untrack(() => irAposLogin(router.location, (rota) => void push(rota)));
+    untrack(() => irAposLogin((rota) => void push(rota)));
   });
 
   onMount(() => {
