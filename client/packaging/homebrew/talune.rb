@@ -2,12 +2,12 @@ cask "talune" do
   version "1.0.0"
   sha256 :no_check
 
-  url "https://github.com/Velora-Audio/talune-client/releases/download/v#{version}/Talune_#{version}_universal.dmg"
+  url "https://github.com/Velora-Audio/homebrew-talune/releases/download/v#{version}/Talune_#{version}_aarch64.dmg"
   name "Talune"
   desc "Desktop client for Talune"
   homepage "https://github.com/Velora-Audio/talune-client"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Talune.app"
 
@@ -20,8 +20,6 @@ cask "talune" do
   uninstall quit: "com.talune.client"
 
   zap trash: [
-    "~/Library/Application Support/Talune",
-    "~/Library/Caches/Talune",
     "~/Library/Application Support/com.talune.client",
     "~/Library/Caches/com.talune.client",
     "~/Library/HTTPStorages/com.talune.client",
