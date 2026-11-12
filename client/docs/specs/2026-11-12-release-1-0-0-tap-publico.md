@@ -7,6 +7,10 @@
 - Spec proposta: `2026-11-12-distribuicao-github-store-winget.md` (§6, opção 1)
 - Skill: `documentation-and-adrs` (registro do executado; sem ADR: nenhum
   desenho estrutural mudou)
+- Renomeação em 2026-11-12: `homebrew-talune` → `talune-app`. É o mesmo repo
+  (o release `v1.0.0` e o DMG seguiram com ele); agora é a casa pública de
+  todos os binários, e o tap usa URL explícita por estar fora do padrão
+  `homebrew-*`. Comandos abaixo já refletem o nome novo.
 
 ## 1. Contexto
 
@@ -44,7 +48,7 @@ GIT_EDITOR=true git tag v1.0.0 main
 git push origin v1.0.0
 gh release create v1.0.0 \
   "src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/Talune_1.0.0_aarch64.dmg" \
-  --repo Velora-Audio/homebrew-talune \
+  --repo Velora-Audio/talune-app \
   --title "Talune 1.0.0" \
   --notes "Instalador macOS (Apple Silicon, macOS Sonoma+). Build ad-hoc sem assinatura Apple: o cask remove a quarentena via xattr no postflight. SHA256 fe8fbd373b7f1a928fb9345a753a164d1300b5bcf07a44ba12b9a046cb157021."
 ```
@@ -57,14 +61,14 @@ extra da `develop` (`b4bf9bd`, só docs) não entra no binário. O DMG já gerad
 Verificação:
 
 ```bash
-gh release view v1.0.0 --repo Velora-Audio/homebrew-talune --json tagName,assets
+gh release view v1.0.0 --repo Velora-Audio/talune-app --json tagName,assets
 ```
 
 Asset `Talune_1.0.0_aarch64.dmg` com `state: uploaded` e digest igual ao do
 cask. Instalação sem token e sem login:
 
 ```bash
-brew tap velora-audio/talune
+brew tap velora-audio/talune-app https://github.com/Velora-Audio/talune-app
 brew install --cask talune
 ```
 
@@ -73,7 +77,7 @@ brew install --cask talune
 | Peça | Estado |
 | --- | --- |
 | Tag `v1.0.0` no `talune-client` | existe, em `f39fe81` |
-| Release `v1.0.0` no `homebrew-talune` | existe, com o DMG |
+| Release `v1.0.0` no `talune-app` | existe, com o DMG |
 | `Casks/talune.rb` | `version`, `sha256` e asset batem; audit limpo |
 | `tauri.conf.json` | `version: 1.0.0`, bate com cask e tag |
 | Gatekeeper | build ad-hoc; `postflight_steps` roda `xattr -dr com.apple.quarantine` (`must_succeed: false`); sem notarização, o primeiro start pode pedir Abrir mesmo assim |
@@ -101,10 +105,10 @@ brew install --cask talune
 3. Atualizar `version` e `sha256` em `Casks/talune.rb` no tap (nome do asset
    exatamente o gerado pelo Tauri).
 4. `git tag vX.Y.Z main && git push origin vX.Y.Z` no cliente.
-5. `gh release create vX.Y.Z <dmg> --repo Velora-Audio/homebrew-talune`
-   com o DMG anexado.
-6. `brew tap velora-audio/talune && brew install --cask talune` numa
-   máquina limpa para validar.
+4. `gh release create vX.Y.Z <dmg> --repo Velora-Audio/talune-app`
+   com o DMG anexado (MSI/NSIS/MSIX entram no mesmo release quando existirem).
+6. `brew tap velora-audio/talune-app https://github.com/Velora-Audio/talune-app
+   && brew install --cask talune` numa máquina limpa para validar.
 
 Só o dono cria tag e release (regra do workspace). Docs desta mudança vivem
 na `develop` e sobem no próximo ciclo; a tag 1.0.0 não as contém e o binário

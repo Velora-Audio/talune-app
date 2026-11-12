@@ -111,7 +111,8 @@ Apple Silicon, `aarch64-apple-darwin` gera um DMG menor e mais rápido.
 
 O cask usa a DSL estruturada de `postflight_steps` com `run` e o token
 `{{appdir}}`, que o Homebrew 7.0.13 carrega sem erro. O cask publicado vive no
-tap `Velora-Audio/homebrew-talune`; o `dist/homebrew/talune.rb` gerado pelo
+repo `Velora-Audio/talune-app`, a casa pública de todos os binários (DMG hoje,
+MSI/NSIS/MSIX quando forem gerados); o `dist/homebrew/talune.rb` gerado pelo
 script de build serve de base para atualizar versão e SHA-256.
 
 ### Cask local (recomendado para o amigo)
@@ -128,25 +129,28 @@ O cask só funciona enquanto o DMG estiver no caminho absoluto gravado na linha
 veio de outro Mac, edite a `url` para o caminho do arquivo no Mac do amigo ou
 use a instalação sem Homebrew abaixo.
 
-### Tap público
+### Repo público de binários (antes tap `homebrew-talune`)
 
-O tap `Velora-Audio/homebrew-talune` é público desde 2026-11-12 e tem
+O repo `Velora-Audio/talune-app` é público desde 2026-11-12 e tem
 `Casks/talune.rb` na versão 1.0.0 (aarch64, SHA-256 `fe8fbd37…`, igual ao DMG
-gerado localmente). `brew tap` e a leitura do cask não pedem token. O código do
+gerado localmente). Fora do padrão `homebrew-*`, o tap usa URL explícita;
+`brew tap`, `brew trust` e a leitura do cask não pedem token. O código do
 cliente continua privado.
 
 A `url` do cask aponta para o release `v1.0.0` do próprio
-`Velora-Audio/homebrew-talune` (público, sem código do produto), então o
+`Velora-Audio/talune-app` (público, sem código do produto), então o
 download é anônimo e dispensa token. Estado do download (spec
 `2026-11-12-release-1-0-0-tap-publico.md`): o release `v1.0.0` existe com o
 `Talune_1.0.0_aarch64.dmg` anexado e o digest bate com o `sha256` do cask.
 `brew install --cask talune` funciona em qualquer Mac Apple Silicon, sem
-token e sem login.
+token e sem login. MSI/NSIS/MSIX entram como assets do release deste mesmo
+repo quando forem gerados no Windows.
 
 Para publicar uma versão nova:
 
-1. Gere o DMG e copie o SHA-256 impresso pelo script.
-2. Atualize `version` e `sha256` em `Casks/talune.rb` no tap.
+1. Gere os instaladores e copie os SHA-256: DMG pelo script, MSI/NSIS/MSIX no
+   Windows. Anexe todos ao mesmo release do `talune-app`.
+2. Atualize `version` e `sha256` em `Casks/talune.rb` no repo.
 3. Confira a URL: o nome do asset precisa ser exatamente o que o Tauri gerou
    (`Talune_<versão>_universal.dmg`, `..._aarch64.dmg` ou `..._x64.dmg`). O
    `version` do cask e a tag do release precisam bater com o `version` do
@@ -154,7 +158,7 @@ Para publicar uma versão nova:
 4. Instale:
 
 ```bash
-brew tap velora-audio/talune
+brew tap velora-audio/talune-app https://github.com/Velora-Audio/talune-app
 brew install --cask talune
 ```
 
@@ -163,7 +167,8 @@ ad-hoc sem notarização pode ser bloqueado pelo Gatekeeper.
 
 O cask publicado usa `url` versionada (`.../download/v#{version}/...`), o
 `sha256` real do DMG e `depends_on macos: :sonoma`: `brew audit --cask
-velora-audio/talune/talune` passa limpo. O `scripts/build-mac.sh` já gera o
+velora-audio/talune-app/talune` passa limpo (tap com URL explícita pede
+`brew trust` antes). O `scripts/build-mac.sh` já gera o
 cask local com SHA real e a mesma forma de `depends_on`.
 
 ## Instalar sem Homebrew

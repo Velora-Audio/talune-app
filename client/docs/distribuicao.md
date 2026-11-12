@@ -32,7 +32,7 @@ src-tauri/target/<alvo>/release/bundle/dmg/Talune_<versão>_<arch>.dmg
 dist/homebrew/talune.rb
 ```
 
-O cask publicado vive no tap público `Velora-Audio/homebrew-talune`, com o SHA-256
+O cask publicado vive no repo público `Velora-Audio/talune-app`, com o SHA-256
 real do DMG 1.0.0. A `url` aponta para o release de `talune-client`, que é
 privado: para instalar sem token, o DMG precisa estar em uma URL pública. Estado
 e pendências em [distribuicao-macos.md](distribuicao-macos.md#tap-público).

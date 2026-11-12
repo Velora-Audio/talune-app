@@ -2,7 +2,7 @@ cask "talune" do
   version "1.0.0"
   sha256 :no_check
 
-  url "https://github.com/Velora-Audio/homebrew-talune/releases/download/v#{version}/Talune_#{version}_aarch64.dmg"
+  url "https://github.com/Velora-Audio/talune-app/releases/download/v#{version}/Talune_#{version}_aarch64.dmg"
   name "Talune"
   desc "Desktop client for Talune"
   homepage "https://github.com/Velora-Audio/talune-client"
