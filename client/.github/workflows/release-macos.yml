@@ -12,6 +12,18 @@ on:
           - universal-apple-darwin
           - aarch64-apple-darwin
           - x86_64-apple-darwin
+      protocol_ref:
+        description: "Ref do talune-protocol"
+        required: false
+        default: "v1.23.0"
+      core_ref:
+        description: "Ref do talune-core"
+        required: false
+        default: "v1.0.0"
+      audio_ref:
+        description: "Ref do talune-audio"
+        required: false
+        default: "v1.0.0"
   push:
     tags:
       - "v*"
@@ -25,6 +37,9 @@ concurrency:
 
 env:
   TARGET: ${{ github.event.inputs.target || 'universal-apple-darwin' }}
+  PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || 'v1.23.0' }}
+  CORE_REF: ${{ github.event.inputs.core_ref || 'v1.0.0' }}
+  AUDIO_REF: ${{ github.event.inputs.audio_ref || 'v1.0.0' }}
 
 jobs:
   macos:
@@ -39,18 +54,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-protocol
+          ref: ${{ env.PROTOCOL_REF }}
           path: talune-protocol
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-core
+          ref: ${{ env.CORE_REF }}
           path: talune-core
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-audio
+          ref: ${{ env.AUDIO_REF }}
           path: talune-audio
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - name: verificar main
         run: |
           case "$GITHUB_REF" in

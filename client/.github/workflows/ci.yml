@@ -47,18 +47,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-protocol
+          ref: main
           path: talune-protocol
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-core
+          ref: main
           path: talune-core
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-audio
+          ref: main
           path: talune-audio
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - name: system
         run: |
           sudo apt-get update
@@ -100,18 +106,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-protocol
+          ref: main
           path: talune-protocol
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-core
+          ref: main
           path: talune-core
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Velora-Audio/talune-audio
+          ref: main
           path: talune-audio
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
