@@ -52,7 +52,7 @@ fail() {
   exit 1
 }
 
-[ "$(uname -s)" = "Darwin" ] || fail "este script roda só no macOS; no Windows use .github/workflows/release-macos.yml"
+[ "$(uname -s)" = "Darwin" ] || fail "este script roda só no macOS; no Windows gere o instalador com o build Tauri para Windows (WiX/NSIS/MSIX)"
 
 command -v xcode-select >/dev/null 2>&1 || fail "instale as Command Line Tools: xcode-select --install"
 xcode-select -p >/dev/null 2>&1 || fail "instale as Command Line Tools: xcode-select --install"
