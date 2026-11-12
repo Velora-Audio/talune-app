@@ -24,12 +24,9 @@ on:
         description: "Ref do talune-audio (main para dry-run)"
         required: false
         default: "main"
-  push:
-    tags:
-      - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-macos-${{ github.ref }}
@@ -37,9 +34,9 @@ concurrency:
 
 env:
   TARGET: ${{ github.event.inputs.target || 'universal-apple-darwin' }}
-  PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || (github.event_name == 'push' && 'v1.23.0' || 'main') }}
-  CORE_REF: ${{ github.event.inputs.core_ref || github.ref_name }}
-  AUDIO_REF: ${{ github.event.inputs.audio_ref || github.ref_name }}
+  PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || 'main' }}
+  CORE_REF: ${{ github.event.inputs.core_ref || 'main' }}
+  AUDIO_REF: ${{ github.event.inputs.audio_ref || 'main' }}
 
 jobs:
   macos:
@@ -74,17 +71,10 @@ jobs:
           persist-credentials: false
       - name: verificar main
         run: |
-          case "$GITHUB_REF" in
-            refs/heads/main) ;;
-            refs/tags/v*)
-              git fetch --no-tags origin main
-              git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-              ;;
-            *)
-              echo "release só na main"
-              exit 1
-              ;;
-          esac
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "release só na main"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -114,8 +104,3 @@ jobs:
           name: talune-macos-${{ env.TARGET }}
           path: talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
           if-no-files-found: error
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
-          generate_release_notes: true

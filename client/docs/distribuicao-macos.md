@@ -91,14 +91,13 @@ checkout dos quatro repositórios e chama `npx tauri build`.
 
 - Manual: Actions → `release-macos` → Run workflow. Escolha
   `universal-apple-darwin`, `aarch64-apple-darwin` ou `x86_64-apple-darwin`.
-- Por tag: empurre uma tag `v*`; além do artifact, o DMG é anexado ao release.
+- Tag não dispara build: o workflow só roda por dispatch na `main`. O DMG sai
+  como artifact; o anexo ao release é manual.
 
 O secret necessário é `TALUNE_REPOS_TOKEN`, com leitura nos repositórios
 `talune-protocol`, `talune-core` e `talune-audio`. O mesmo secret já é usado
-pelo `ci.yml`. Por tag, os checkouts irmãos usam refs fixos: `v1.23.0` no
-protocol e a própria tag do client no core e no audio. No `workflow_dispatch`,
-os inputs `protocol_ref`, `core_ref` e `audio_ref` default para `main`, para
-validar o DMG antes de criar as tags.
+pelo `ci.yml`. Os checkouts irmãos default para `main`; os inputs
+`protocol_ref`, `core_ref` e `audio_ref` permitem pinar uma tag ou commit.
 
 Baixe o artifact `talune-macos-<alvo>` na página da execução e envie o `.dmg`
 para o Mac do seu amigo. Em repositório privado, o asset do release também é
