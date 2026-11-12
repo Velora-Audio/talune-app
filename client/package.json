@@ -16,6 +16,8 @@
     "lint:css": "stylelint \"src/styles/*.css\" && node scripts/lint-svelte-css.mjs",
     "sync:tokens": "node scripts/sync-tokens.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
+    "build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
+    "build:msix": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msix.ps1",
     "tauri": "cross-env CARGO_TARGET_DIR=C:/tleng/tauri-dev tauri",
     "dev:trace": "cross-env TALUNE_TRACE=1 npm run tauri dev"
   },
