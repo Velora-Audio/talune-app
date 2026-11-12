@@ -43,7 +43,7 @@ const CATALOG_HOME_LIMIT_MAX: u32 = 100;
 
 const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos"))]
 const EVENT_QUEUE_CHANGED: &str = "talune://queue-changed";
 #[cfg(any(windows, target_os = "macos", test))]
 const EVENT_LIBRARY_RECENTS_CHANGED: &str = "talune://library-recents-changed";
@@ -118,7 +118,7 @@ pub fn queue_event() -> &'static str {
     EVENT_QUEUE_STATUS
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn queue_changed_event() -> &'static str {
     EVENT_QUEUE_CHANGED
 }
