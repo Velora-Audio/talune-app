@@ -134,6 +134,7 @@ pub fn library_event(method: &str, params: &Value) -> Option<(&'static str, Valu
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn observes_play(method: &str) -> bool {
     method == talune_protocol::events::TRACK_STARTED
         || method == talune_protocol::events::TRACK_ENDED

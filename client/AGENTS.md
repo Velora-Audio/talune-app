@@ -175,18 +175,22 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
 | Branch | Papel | Origem | Destino |
 | --- | --- | --- | --- |
-| `main` | estável; só release e tag | `release/*` | tag |
-| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `main` via release |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | PR para `develop` |
-| `release/x.y.z` | estabilização | `develop` | PR para `main` |
-| `hotfix/*` | correção urgente | `main` | PR para `main`, depois backmerge em `develop` |
+| `main` | produção; única que roda CI | `staging`, `release/*` ou `hotfix/*` | tag |
+| `staging` | pré-release | `develop` ou `release/*` | `main` |
+| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `staging` |
+| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | `develop` |
+| `release/x.y.z` | estabilização | `develop` | `staging` e `main` |
+| `hotfix/*` | correção urgente | `main` | `main` e `develop` |
 
-- Nunca commit ou push direto em `main`.
+- CI roda só em `push` na `main`. `develop`, `staging`, `release/*`, `hotfix/*`, feature e PR não disparam pipeline.
+- O gate local é obrigatório antes do merge; sem CI em PR, o merge não tem segunda barreira.
 - Feature, fix e docs entram por squash em `develop`; um PR vira um commit.
 - Release entra em `main` por merge commit, seguida da tag `vX.Y.Z`.
 - Nunca mergear `develop` numa feature; rebase a feature em `develop`.
+- Nunca commit ou push direto em `main`; o merge vem de `staging` ou `release/*`.
 - Branch mergeada é apagada.
 - Não use `--no-verify`.
+- Fluxo, versão e tag: skill `talune-release-and-versioning` na raiz e ADR 0003.
 
 ## 12. Skills
 

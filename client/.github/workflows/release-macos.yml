@@ -51,6 +51,19 @@ jobs:
           repository: Velora-Audio/talune-audio
           path: talune-audio
           token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - name: verificar main
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/main) ;;
+            refs/tags/v*)
+              git fetch --no-tags origin main
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+              ;;
+            *)
+              echo "release só na main"
+              exit 1
+              ;;
+          esac
       - uses: actions/setup-node@v4
         with:
           node-version: 22

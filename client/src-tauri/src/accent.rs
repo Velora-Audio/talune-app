@@ -23,20 +23,24 @@ impl Cor {
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn cor_dos_componentes(vermelho: f64, verde: f64, azul: f64) -> Cor {
     Cor::nova(canal(vermelho), canal(verde), canal(azul))
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn canal(valor: f64) -> u8 {
     (valor.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModoDoAccent {
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Automatico,
     Especifico,
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn modo_pelos_defaults(escolha: Option<isize>) -> ModoDoAccent {
     if escolha.is_some() {
         ModoDoAccent::Especifico

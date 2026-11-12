@@ -5,6 +5,11 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-11
+
+Primeira release 1.0 do produto. Consome `talune-protocol` 1.0.0 (wire 1.23);
+tag `v1.0.0` (o dono cria).
+
 ### Added
 
 - Travas sem Reproduzir/Aleatório, sem mudança de produção: a hub da Coleção renderiza sem os botões mesmo com Adições recentes na tela, a fonte da Coleção não conhece `catalogAlbum`/`catalogPlaylist`/`catalogArtist`, a tela de Adições recentes não tem `Reproduzir`, `Aleatório` nem `tocarEmbaralhado`, e o detalhe mantém `aoEmbaralhar` nos dois cabeçalhos com a fila saindo por `tocarEmbaralhado` na origem da página (`Library.test.ts`, `LibraryRecentes.test.ts`, `Detail.test.ts`). Grupos G1 a G3 na spec `2026-11-11-escopo-do-shuffle.md` (§9) e nota no §5 de `2026-11-11-ordens-da-colecao.md`.

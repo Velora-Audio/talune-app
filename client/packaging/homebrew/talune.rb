@@ -1,5 +1,5 @@
 cask "talune" do
-  version "0.1.0"
+  version "1.0.0"
   sha256 :no_check
 
   url "https://github.com/Velora-Audio/talune-client/releases/download/v#{version}/Talune_#{version}_universal.dmg"
