@@ -95,9 +95,10 @@ checkout dos quatro repositórios e chama `npx tauri build`.
 
 O secret necessário é `TALUNE_REPOS_TOKEN`, com leitura nos repositórios
 `talune-protocol`, `talune-core` e `talune-audio`. O mesmo secret já é usado
-pelo `ci.yml`. Os checkouts irmãos usam refs fixos: `v1.23.0` no protocol e
-`v1.0.0` no core e no audio. No `workflow_dispatch`, os inputs `protocol_ref`,
-`core_ref` e `audio_ref` permitem trocar por `main` num dry-run antes das tags.
+pelo `ci.yml`. Por tag, os checkouts irmãos usam refs fixos: `v1.23.0` no
+protocol e a própria tag do client no core e no audio. No `workflow_dispatch`,
+os inputs `protocol_ref`, `core_ref` e `audio_ref` default para `main`, para
+validar o DMG antes de criar as tags.
 
 Baixe o artifact `talune-macos-<alvo>` na página da execução e envie o `.dmg`
 para o Mac do seu amigo. Em repositório privado, o asset do release também é

@@ -13,17 +13,17 @@ on:
           - aarch64-apple-darwin
           - x86_64-apple-darwin
       protocol_ref:
-        description: "Ref do talune-protocol"
+        description: "Ref do talune-protocol (main para dry-run)"
         required: false
-        default: "v1.23.0"
+        default: "main"
       core_ref:
-        description: "Ref do talune-core"
+        description: "Ref do talune-core (main para dry-run)"
         required: false
-        default: "v1.0.0"
+        default: "main"
       audio_ref:
-        description: "Ref do talune-audio"
+        description: "Ref do talune-audio (main para dry-run)"
         required: false
-        default: "v1.0.0"
+        default: "main"
   push:
     tags:
       - "v*"
@@ -37,9 +37,9 @@ concurrency:
 
 env:
   TARGET: ${{ github.event.inputs.target || 'universal-apple-darwin' }}
-  PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || 'v1.23.0' }}
-  CORE_REF: ${{ github.event.inputs.core_ref || 'v1.0.0' }}
-  AUDIO_REF: ${{ github.event.inputs.audio_ref || 'v1.0.0' }}
+  PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || (github.event_name == 'push' && 'v1.23.0' || 'main') }}
+  CORE_REF: ${{ github.event.inputs.core_ref || github.ref_name }}
+  AUDIO_REF: ${{ github.event.inputs.audio_ref || github.ref_name }}
 
 jobs:
   macos:
