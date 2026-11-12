@@ -12,7 +12,7 @@
   import { itemDoUltimoOuvido } from '../lib/ipc/recentes';
   import { derivarRegiao, idiomaDoNavegador } from '../lib/ipc/regiao';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
@@ -24,6 +24,7 @@
     pagina: CatalogHomePage | null;
     erro: string | null;
     offline: boolean;
+    exigeLogin: boolean;
   }
 
   export interface AbaHome {
@@ -65,6 +66,7 @@
     pagina: null,
     erro: null,
     offline: false,
+    exigeLogin: false,
   });
 
   let cacheAudiencia: string | null = null;
@@ -116,6 +118,7 @@
         estadoHome.pagina = null;
         estadoHome.erro = null;
         estadoHome.offline = false;
+        estadoHome.exigeLogin = false;
         estadoHome.carregando = false;
       }
       return;
@@ -135,6 +138,7 @@
         estadoHome.pagina = pronto;
         estadoHome.erro = null;
         estadoHome.offline = false;
+        estadoHome.exigeLogin = false;
         estadoHome.carregando = false;
       }
       return;
@@ -143,6 +147,7 @@
     estadoHome.carregando = true;
     estadoHome.erro = null;
     estadoHome.offline = false;
+    estadoHome.exigeLogin = false;
     estadoHome.pagina = null;
 
     let pagina: CatalogHomePage;
@@ -153,8 +158,12 @@
         return;
       }
       estadoHome.pagina = null;
-      estadoHome.erro = descreverFalha(erro);
-      estadoHome.offline = engineIndisponivel(erro, estadoHome.erro);
+      if (codigoDoErro(erro) === 'unauthorized') {
+        estadoHome.exigeLogin = true;
+      } else {
+        estadoHome.erro = descreverFalha(erro);
+        estadoHome.offline = engineIndisponivel(erro, estadoHome.erro);
+      }
       estadoHome.carregando = false;
       return;
     }
@@ -352,6 +361,21 @@
         titulo="Ainda não há uploads"
         corpo="Uploads chegam aqui quando o catálogo publicar a aba."
       />
+    {:else if estadoHome.exigeLogin}
+      <article class="convite" aria-labelledby="home-convite">
+        <p class="convite-chamada">Música</p>
+
+        <div class="convite-corpo">
+          <h2 id="home-convite" class="convite-titulo">Entre para ouvir</h2>
+
+          <p class="convite-texto">
+            Entre com a sua conta TIDAL para carregar a sua música, as suas playlists e as
+            recomendações feitas para você.
+          </p>
+
+          <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+        </div>
+      </article>
     {:else if estadoHome.erro}
       <Falha
         mensagem={estadoHome.erro}

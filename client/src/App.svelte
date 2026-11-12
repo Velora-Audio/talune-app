@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import Router, { push } from 'svelte-spa-router';
+  import Router, { push, router } from 'svelte-spa-router';
   import BarraTitulo from './components/janela/BarraTitulo.svelte';
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
@@ -46,6 +46,7 @@
   import { observarAlturaReprodutor } from './lib/janela/reprodutorAltura';
   import { EVENTO_IR_PARA, pedirNavegacao } from './lib/janela/navegacao';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
+  import { irAposLogin } from './lib/router/aposLogin';
   import { rolarAoTopoSeMudouRota } from './lib/router/rolagem';
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
@@ -138,6 +139,12 @@
       ativo = false;
       untrack(() => tocadosRecentemente.parar());
     };
+  });
+
+  $effect(() => {
+    const entradas = sessaoAuth.entradas;
+    if (entradas === 0) return;
+    untrack(() => irAposLogin(router.location, (rota) => void push(rota)));
   });
 
   onMount(() => {

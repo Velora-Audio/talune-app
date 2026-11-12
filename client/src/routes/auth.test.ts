@@ -44,6 +44,16 @@ describe('tela de auth', () => {
     expect(fonte).toContain('Completar login');
   });
 
+  it('os três caminhos que concluem o login registram a entrada; o status da abertura só lê', () => {
+    expect(fonte.match(/sessaoAuth\.concluirLogin\(atual\)/g)).toHaveLength(3);
+    expect(fonte.match(/sessaoAuth\.aplicar\(atual\)/g)).toHaveLength(1);
+    expect(fonte).toContain('estado = estadoInicial(atual);\n        sessaoAuth.aplicar(atual);');
+  });
+
+  it('falha ao ler o status na abertura cai no convite, nunca em erro', () => {
+    expect(fonte).toContain(".catch(() => {\n        if (ativo) estado = 'ocioso';");
+  });
+
   it('mantém a janela embutida como caminho primário e o cancelamento real', () => {
     expect(fonte).toContain('Abrir a janela de novo');
     expect(fonte).toContain('Aguardando autorização…');

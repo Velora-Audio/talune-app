@@ -10,9 +10,9 @@ contém catálogo, auth, fila, decode nem contrato: esses vivem em `talune-core`
 
 ## Estado
 
-Fase 3 do programa 0.1: scaffold. As sete rotas existem e estão vazias. Não há
-conexão com o core e nenhum dado de domínio é simulado. Veja
-[docs/status.md](docs/status.md).
+1.0.0 do produto (wire 1.23). O pacote desktop é Windows (MSI/NSIS/MSIX) e
+macOS (`.app`, `.dmg` e Homebrew). Android, iOS e Android TV ainda não têm build
+neste repositório. Veja [docs/status.md](docs/status.md).
 
 ## Stack
 
@@ -41,6 +41,62 @@ cargo build --release
 `npm run sync:tokens` atualiza `src/styles/` a partir do `talune-design` e
 reescreve o lock SHA-256. Requer o repositório irmão no disco ou a variável
 `TALUNE_DESIGN_DIR`.
+
+### Build macOS
+
+```bash
+chmod +x scripts/build-mac.sh
+./scripts/build-mac.sh
+```
+
+Gera `.app`, `.dmg` e o cask em `dist/homebrew/talune.rb`. Requer macOS com
+Xcode Command Line Tools. Passo a passo, CI e Homebrew em
+[docs/distribuicao-macos.md](docs/distribuicao-macos.md).
+
+## Instalação
+
+O pacote 1.0 é desktop: Windows e macOS. A matriz completa está em
+[docs/distribuicao.md](docs/distribuicao.md).
+
+### macOS — Homebrew
+
+Com o tap publicado:
+
+```bash
+brew tap velora-audio/talune
+brew install --cask talune
+```
+
+Sem tap, instale o cask local que o build gera com o SHA-256 real do DMG:
+
+```bash
+./scripts/build-mac.sh --universal
+brew install --cask ./dist/homebrew/talune.rb
+```
+
+O cask remove o atributo de quarentena (`xattr`), então um app sem notarização
+abre. O tap público exige o DMG em URL pública; release de repo privado não é
+baixável pelo Homebrew sem credencial.
+
+### macOS — DMG
+
+```bash
+hdiutil attach Talune_1.0.0_universal.dmg
+ditto "/Volumes/Talune/Talune.app" /Applications/Talune.app
+hdiutil detach "/Volumes/Talune"
+xattr -dr com.apple.quarantine /Applications/Talune.app
+open /Applications/Talune.app
+```
+
+Na primeira abertura o macOS ainda pode barrar o app ad-hoc (sem assinatura
+de Developer ID): abra `Ajustes → Privacidade e Segurança` e clique em
+**"Abrir mesmo assim"**. Depois disso abre normal.
+
+### Windows — MSI e NSIS
+
+Baixe `Talune_1.0.0_x64_en-US.msi` ou `Talune_1.0.0_x64-setup.exe` do release.
+O NSIS instala em silêncio com `/S`; o MSI com `/quiet`. O MSIX é opcional, exige
+Windows SDK e assinatura; veja [docs/distribuicao.md](docs/distribuicao.md).
 
 ### Dev no navegador
 

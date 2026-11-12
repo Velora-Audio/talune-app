@@ -5,6 +5,16 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Fixed
+
+- Primeiro login sem tela de erro: a Home trata `unauthorized` de `catalog_home` (sem sessão e sem credencial de serviço no core) como convite "Entre para ouvir" com `#/auth`, mantendo as abas; `engine_unavailable` e demais códigos seguem erro com tentar de novo. Spec `2026-11-12-login-convite-visitante-e-redirecionamento.md`.
+- Depois de concluir o login, a UI sai de `/auth` para a Música (`#/`) e não mexe em rota de conteúdo: `sessaoAuth.concluirLogin` soma `entradas` só com `signedIn` e o `App` navega por `irAposLogin`. Ler o status na abertura não redireciona.
+
+## [1.0.0] - 2026-11-11
+
+Primeira release 1.0 do produto. Consome `talune-protocol` 1.0.0 (wire 1.23);
+tag `v1.0.0` (o dono cria).
+
 ### Added
 
 - Travas sem Reproduzir/Aleatório, sem mudança de produção: a hub da Coleção renderiza sem os botões mesmo com Adições recentes na tela, a fonte da Coleção não conhece `catalogAlbum`/`catalogPlaylist`/`catalogArtist`, a tela de Adições recentes não tem `Reproduzir`, `Aleatório` nem `tocarEmbaralhado`, e o detalhe mantém `aoEmbaralhar` nos dois cabeçalhos com a fila saindo por `tocarEmbaralhado` na origem da página (`Library.test.ts`, `LibraryRecentes.test.ts`, `Detail.test.ts`). Grupos G1 a G3 na spec `2026-11-11-escopo-do-shuffle.md` (§9) e nota no §5 de `2026-11-11-ordens-da-colecao.md`.
@@ -17,6 +27,7 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 - Link "Ver histórico completo" como sexto lugar de "Tocados recentemente", com glifo `recentes`, `aria-current` e nome acessível quando recolhida.
 - Selo em pílula e data de adição em Adições recentes: o selo de cada álbum da grade de `/library/recentes` vira pílula sob a capa, com `data-selo="salvo"` neutro (superfície e borda) e `data-selo="curtidas"` em accent, no molde do `.selo-novo` do Feed mas estática; a segunda linha mostra "Adicionado em 9 de nov. de 2025" em `<time datetime>`, com `Intl` em pt-BR (dia, mês curto e ano) no fuso local e o ISO de `addedAt` no atributo, sem data relativa. Os textos do selo seguem os do core ("Álbum salvo", "1 faixa curtida", "N faixas curtidas"). A rota parcial `/library/recentes/:albumId` ganha a linha "N de M faixas curtidas" acima da lista, com `itemCount` do catálogo e fallback "N faixas curtidas" sem ele. A grade continua única e na ordem do core: a UI não ordena, agrupa nem filtra. O vazio honesto aponta Artistas seguidos para Coleção › Artistas. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.12.
 - Coração segue a faixa salva (wire 1.23): `QueueStatus.saved?` do `status`/`track.started`, `Tocador.salvaFaixa` como base do `BotaoSalvarFaixa` (pill e barra) e `dispatcher.wire_event` nas pontes do engine. Sem o campo no wire (engine antiga), o botão mantém o comportamento atual. O toggle continua 1:1 com `library_save`/`library_remove`. Spec `2026-11-11-coracao-segue-faixa-salva.md`.
+- Build e distribuição macOS: `scripts/build-mac.sh` compila nativo, por alvo ou universal, roda `check`/`test` e gera `dist/homebrew/talune.rb` com o SHA-256 do DMG; `.github/workflows/release-macos.yml` builda em `macos-14` por dispatch ou tag. `tauri.windows.conf.json` isola `externalBin`/`beforeBundleCommand`, então o bundle mac não leva `taluned-win` e `dev-talune.sh` não compila sidecar. Spec `2026-11-09-bundle-macos-sem-sidecar.md`; passo a passo em `docs/distribuicao-macos.md`.
 - "Tocados recentemente" atualiza com o play: a carga e a assinatura de `talune://library-recents-changed` saem do `App.svelte` para `src/lib/tocadosRecentemente.svelte.ts`, que refaz `library_recents` a cada evento (o core agora avisa já no `track.started`, sem esperar 30 s), descarta resposta fora de ordem, desfaz a assinatura e esvazia a lista sem sessão, e mantém a lista se a leitura falha. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.10.
 - Coração que salva de verdade: comandos `library_save` e `library_remove` (1:1 com `library.save`/`library.remove`, `allow-library-save`/`allow-library-remove`), DTO `LibrarySaveResult`, fake e mock do navegador. `LibraryItem` expõe `saved`. A tabela de Músicas e o `BotaoSalvarFaixa` (pill e barra compacta) chamam o core e mostram só a resposta dele. Spec `2026-11-09-colecao-hub-e-playlists-na-barra.md`, seção 7.
 - Seção "Tocados recentemente" na barra lateral, abaixo do Feed e só com sessão: até 6 itens de `library_recents` com capa, título e o subtipo do core, atualizada por `talune://library-recents-changed`.
