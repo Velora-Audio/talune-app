@@ -1,0 +1,87 @@
+name: release-macos
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Alvo macOS"
+        required: true
+        default: "universal-apple-darwin"
+        type: choice
+        options:
+          - universal-apple-darwin
+          - aarch64-apple-darwin
+          - x86_64-apple-darwin
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TARGET: ${{ github.event.inputs.target || 'universal-apple-darwin' }}
+
+jobs:
+  macos:
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: talune-client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: talune-client
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          path: talune-protocol
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          path: talune-core
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          path: talune-audio
+          token: ${{ secrets.TALUNE_REPOS_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: talune-client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            talune-client/src-tauri
+            talune-client/engine
+      - name: install
+        run: npm ci
+      - name: check
+        run: npm run check
+      - name: test
+        run: npm run test
+      - name: engine test
+        working-directory: talune-client/engine
+        run: cargo test
+      - name: build
+        run: npx tauri build --target "$TARGET"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talune-macos-${{ env.TARGET }}
+          path: talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
+          generate_release_notes: true

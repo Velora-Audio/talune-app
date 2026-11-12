@@ -42,6 +42,17 @@ cargo build --release
 reescreve o lock SHA-256. Requer o repositório irmão no disco ou a variável
 `TALUNE_DESIGN_DIR`.
 
+### Build macOS
+
+```bash
+chmod +x scripts/build-mac.sh
+./scripts/build-mac.sh
+```
+
+Gera `.app`, `.dmg` e o cask em `dist/homebrew/talune.rb`. Requer macOS com
+Xcode Command Line Tools. Passo a passo, CI e Homebrew em
+[docs/distribuicao-macos.md](docs/distribuicao-macos.md).
+
 ### Dev no navegador
 
 `npm run dev` sobe só o Vite em `http://localhost:1420`. Fora do shell Tauri,

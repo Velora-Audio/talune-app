@@ -3,6 +3,11 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+if (process.platform !== 'win32') {
+  process.stdout.write('taluned-win é Windows-only; sidecar não é gerado neste alvo.\n');
+  process.exit(0);
+}
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const engine = join(root, 'engine');
 const outDir = join(root, 'src-tauri', 'binaries');
