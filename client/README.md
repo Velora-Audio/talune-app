@@ -60,19 +60,19 @@ O pacote 1.0 é desktop: Windows e macOS. A matriz completa está em
 
 ### macOS — Homebrew
 
-O tap é público (`Velora-Audio/homebrew-talune`): clonar o tap e ler o cask não
-exigem token. O código do cliente continua privado.
+O repo de binários é público (`Velora-Audio/talune-app`, antes tap
+`homebrew-talune`): clonar o repo e ler o cask não exigem token. O código do
+cliente continua privado.
 
 ```bash
-brew trust velora-audio/talune  # só na primeira vez
-brew tap velora-audio/talune
+brew tap velora-audio/talune-app https://github.com/Velora-Audio/talune-app
 brew install --cask talune
 ```
 
-O cask só instala depois do release `v1.0.0` **no repo público do tap**
-(`Velora-Audio/homebrew-talune`) com o DMG anexado — o download dá 404
-antes disso, e é o único passo pendente. O código-fonte continua privado;
-só o instalador é público. Detalhes em "Tap público" em
+Fora do padrão `homebrew-*`, o tap usa URL explícita e pede `brew trust` na
+primeira vez. O cask só instala depois do release `vX.Y.Z` no repo público
+com os instaladores anexados. O código-fonte continua privado; só os
+instaladores são públicos. Detalhes em "Repo público de binários" em
 [docs/distribuicao-macos.md](docs/distribuicao-macos.md).
 
 Sem tap, instale o cask local que o build gera com o SHA-256 real do DMG:
