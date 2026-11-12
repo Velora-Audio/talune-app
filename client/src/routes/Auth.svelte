@@ -119,7 +119,7 @@
         loginId: desafio.loginId,
         callbackUrl: callbackUrl.trim(),
       });
-      sessaoAuth.aplicar(atual);
+      sessaoAuth.concluirLogin(atual);
       if (atual.signedIn) {
         estado = 'logado';
         desafio = null;
@@ -144,7 +144,7 @@
     mensagem = '';
     try {
       const atual = await authCompleteColado(desafio.loginId);
-      sessaoAuth.aplicar(atual);
+      sessaoAuth.concluirLogin(atual);
       if (atual.signedIn) {
         estado = 'logado';
         desafio = null;
@@ -175,7 +175,7 @@
         verificationUri: alvo.verificationUri,
         expiresIn: alvo.expiresIn,
       });
-      sessaoAuth.aplicar(atual);
+      sessaoAuth.concluirLogin(atual);
       if (atual.signedIn) {
         estado = 'logado';
         desafio = null;

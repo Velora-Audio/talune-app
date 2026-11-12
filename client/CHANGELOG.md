@@ -5,6 +5,11 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Fixed
+
+- Primeiro login sem tela de erro: a Home trata `unauthorized` de `catalog_home` (sem sessão e sem credencial de serviço no core) como convite "Entre para ouvir" com `#/auth`, mantendo as abas; `engine_unavailable` e demais códigos seguem erro com tentar de novo. Spec `2026-11-12-login-convite-visitante-e-redirecionamento.md`.
+- Depois de concluir o login, a UI sai de `/auth` para a Música (`#/`) e não mexe em rota de conteúdo: `sessaoAuth.concluirLogin` soma `entradas` só com `signedIn` e o `App` navega por `irAposLogin`. Ler o status na abertura não redireciona.
+
 ## [1.0.0] - 2026-11-11
 
 Primeira release 1.0 do produto. Consome `talune-protocol` 1.0.0 (wire 1.23);

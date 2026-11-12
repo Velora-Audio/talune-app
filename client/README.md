@@ -88,6 +88,10 @@ xattr -dr com.apple.quarantine /Applications/Talune.app
 open /Applications/Talune.app
 ```
 
+Na primeira abertura o macOS ainda pode barrar o app ad-hoc (sem assinatura
+de Developer ID): abra `Ajustes → Privacidade e Segurança` e clique em
+**"Abrir mesmo assim"**. Depois disso abre normal.
+
 ### Windows — MSI e NSIS
 
 Baixe `Talune_1.0.0_x64_en-US.msi` ou `Talune_1.0.0_x64-setup.exe` do release.
