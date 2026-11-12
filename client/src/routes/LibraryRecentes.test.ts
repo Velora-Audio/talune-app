@@ -231,8 +231,8 @@ describe('tela de adições recentes', () => {
     expect(fonte).toContain('colecaoSync.garantir()');
     expect(fonte).toContain('preparar()');
     expect(fonte).toContain('colecaoSync.cancelar()');
-    expect(fonte).toContain('Sincronizando sua coleção…');
-    expect(fonte).toContain('Entre para sincronizar sua coleção');
+    expect(fonte).toContain('biblioteca.sincronizando');
+    expect(fonte).toContain('entre-sincronizar');
   });
 
   it('usa uma única consulta de álbuns, sem seções por tipo', () => {

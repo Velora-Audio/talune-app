@@ -8,6 +8,7 @@
   import Vazio from '../components/comum/Vazio.svelte';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { catalogMore } from '../lib/ipc/commands';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogImageTemplate } from '../lib/ipc/types';
   import {
@@ -47,10 +48,11 @@
   let sentinela: HTMLElement | null = $state(null);
   let pedidoAtual = 0;
 
+  const dicio = $derived(dicionarioAtivo());
   const alvo = $derived(lerVerTudo(router.querystring));
 
   function descreverFalha(erro: unknown): string {
-    return mensagemDoErro(erro, 'Não foi possível carregar a listagem.');
+    return mensagemDoErro(erro, t(dicio, 'ver-tudo.falha'));
   }
 
   function abrir(item: ItemTrilho): void {
@@ -135,9 +137,9 @@
   <h1 id="ver-tudo-title" class="tl-visualmente-oculto" data-focus-key="route-view-all" tabindex="-1">{alvo.titulo}</h1>
 
   {#if alvo.cursor === null}
-    <Vazio titulo="Nada para listar" corpo="Esta listagem não tem um ponto de continuação." />
+    <Vazio titulo={t(dicio, 'ver-tudo.semCursor.titulo')} corpo={t(dicio, 'ver-tudo.semCursor.corpo')} />
   {:else if estado.carregando}
-    <Esqueleto variante="grade" rotulo="Carregando a listagem" quantidade={8} />
+    <Esqueleto variante="grade" rotulo={t(dicio, 'ver-tudo.esqueleto')} quantidade={8} />
   {:else if estado.erro}
     <Falha
       mensagem={estado.erro}
@@ -145,7 +147,7 @@
       aoTentarDeNovo={() => iniciar(alvo.cursor)}
     />
   {:else if estado.itens.length === 0}
-    <Vazio titulo="Nada por aqui" corpo="O core não devolveu itens para esta listagem." />
+    <Vazio titulo={t(dicio, 'nada-por-aqui')} corpo={t(dicio, 'ver-tudo.vazio.corpo')} />
   {:else}
     <div class="grade">
       {#each estado.itens as item (item.id)}
@@ -171,7 +173,7 @@
       {#if estado.erroMais}
         <div class="erro-mais" role="alert">
           <p class="erro-texto">{estado.erroMais}</p>
-          <Botao variante="secundario" aoClicar={() => void carregarMais()}>Tentar de novo</Botao>
+          <Botao variante="secundario" aoClicar={() => void carregarMais()}>{t(dicio, 'tentar-de-novo')}</Botao>
         </div>
       {:else}
         <Botao
@@ -179,7 +181,7 @@
           desabilitado={estado.carregandoMais}
           aoClicar={() => void carregarMais()}
         >
-          {estado.carregandoMais ? 'Carregando…' : 'Carregar mais'}
+          {estado.carregandoMais ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
         </Botao>
       {/if}
 

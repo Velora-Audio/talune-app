@@ -1,3 +1,6 @@
+import type { Dicionario } from './i18n/dicionario';
+import { t } from './i18n/dicionario';
+
 export type NomeIcone =
   | 'musica'
   | 'explorar'
@@ -52,6 +55,47 @@ export interface Secoes {
   rodape: Destino[];
 }
 
+function texto(dicio: Dicionario | undefined, chave: string, padrao: string): string {
+  return dicio ? t(dicio, chave) : padrao;
+}
+
+function principalLocalizado(dicio?: Dicionario): Destino[] {
+  return [
+    { rota: '/', rotulo: texto(dicio, 'rail.musica', 'Música'), icone: 'musica' },
+    { rota: '/explore', rotulo: texto(dicio, 'rail.explorar', 'Explorar'), icone: 'explorar' },
+    { rota: '/feed', rotulo: texto(dicio, 'rail.feed', 'Feed'), icone: 'feed' },
+  ];
+}
+
+function colecaoLocalizada(dicio?: Dicionario): ItemColecao[] {
+  return [
+    {
+      id: 'recentes',
+      rota: '/library/recentes',
+      rotulo: texto(dicio, 'rail.adicoes-recentes', 'Adições recentes'),
+      icone: 'recentes',
+    },
+    {
+      id: 'artistas',
+      rota: '/library/artistas',
+      rotulo: texto(dicio, 'rail.artistas', 'Artistas'),
+      icone: 'artista',
+    },
+    {
+      id: 'albuns',
+      rota: '/library/albuns',
+      rotulo: texto(dicio, 'rail.albuns', 'Álbuns'),
+      icone: 'album',
+    },
+    {
+      id: 'faixas',
+      rota: '/library/faixas',
+      rotulo: texto(dicio, 'rail.faixas', 'Músicas'),
+      icone: 'musica',
+    },
+  ];
+}
+
 const PRINCIPAL: Destino[] = [
   { rota: '/', rotulo: 'Música', icone: 'musica' },
   { rota: '/explore', rotulo: 'Explorar', icone: 'explorar' },
@@ -64,7 +108,6 @@ export const COLECAO: readonly ItemColecao[] = [
   { id: 'albuns', rota: '/library/albuns', rotulo: 'Álbuns', icone: 'album' },
   { id: 'faixas', rota: '/library/faixas', rotulo: 'Músicas', icone: 'musica' },
 ];
-
 
 const AJUSTES: Destino = { rota: '/settings', rotulo: 'Ajustes', icone: 'ajustes' };
 const ENTRAR: Destino = { rota: '/auth', rotulo: 'Entrar', icone: 'entrar' };
@@ -82,14 +125,21 @@ function contagemDe(id: IdColecao, contagens: ContagensColecao | null | undefine
 export function secoesVisiveis(
   logada: boolean,
   contagens: ContagensColecao | null = null,
+  dicio?: Dicionario,
 ): Secoes {
+  const principal = dicio ? principalLocalizado(dicio) : [...PRINCIPAL];
+  const base = dicio ? colecaoLocalizada(dicio) : [...COLECAO];
+  const ajustes = dicio
+    ? { rota: '/settings', rotulo: t(dicio, 'rail.ajustes'), icone: 'ajustes' as const }
+    : { ...AJUSTES };
+  const entrar = dicio
+    ? { rota: '/auth', rotulo: t(dicio, 'rail.entrar'), icone: 'entrar' as const }
+    : { ...ENTRAR };
   return {
-    principal: [...PRINCIPAL],
+    principal,
     colecao: logada
-      ? COLECAO.map((item) => ({ ...item, contagem: contagemDe(item.id, contagens) }))
+      ? base.map((item) => ({ ...item, contagem: contagemDe(item.id, contagens) }))
       : [],
-    rodape: logada ? [AJUSTES] : [ENTRAR, AJUSTES],
+    rodape: logada ? [ajustes] : [entrar, ajustes],
   };
 }
-
-

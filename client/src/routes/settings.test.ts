@@ -107,7 +107,7 @@ describe('tela de configurações', () => {
   it('filtra por id, título e descrição com busca normalizada', () => {
     expect(fonte).toContain('idsVisiveis(ITENS_CONFIGURACAO, termo)');
     expect(fonte).toContain('secaoTemItemVisivel(secao.itens, visiveis)');
-    expect(fonte).toContain('Nenhuma configuração encontrada');
+    expect(fonte).toContain('ajustes.vazio.titulo');
     expect(fonte).toContain('bind:valor={termo}');
   });
 
@@ -232,7 +232,7 @@ describe('tela de configurações', () => {
     expect(fonte).toContain("import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands'");
     expect(fonte).toContain('await authLogout()');
     expect(fonte).toContain('<DangerAction');
-    expect(fonte).toContain('titulo="Sair da conta?"');
+    expect(fonte).toContain('ajustes.sair.titulo');
   });
 
   it('lê a versão e as qualidades de client_info', () => {

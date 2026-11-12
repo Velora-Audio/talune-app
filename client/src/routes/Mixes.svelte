@@ -1,4 +1,6 @@
 <script module lang="ts">
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
   import { mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogDetailItem, CatalogDetailPage } from '../lib/ipc/types';
 
@@ -14,8 +16,12 @@
     return `/detail/${encodeURIComponent(id)}?tipo=playlist`;
   }
 
-  export function descreverErroMixes(erro: unknown): string {
-    return mensagemDoErro(erro, 'Não foi possível carregar os mixes.');
+  export function descreverErroMixes(
+    erro: unknown,
+    dicio?: Dicionario,
+    reserva = 'Não foi possível carregar os mixes.',
+  ): string {
+    return mensagemDoErro(erro, dicio ? t(dicio, 'mixes.falha') : reserva);
   }
 
   export function secoesDeMixes(pagina: CatalogDetailPage): SecaoMixes[] {
@@ -53,6 +59,7 @@
   const LIMITE = 20;
 
   const tocador = getTocador();
+  const dicio = $derived(dicionarioAtivo());
 
   let secoes = $state<SecaoMixes[]>([]);
   let imagens = $state<CatalogImageTemplate | null>(null);
@@ -82,7 +89,7 @@
       imagens = pagina.images;
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
-      erro = descreverErroMixes(falha);
+      erro = descreverErroMixes(falha, dicio);
       offline = engineIndisponivel(falha, erro);
     } finally {
       if (pedido === pedidoAtual) carregando = false;
@@ -109,7 +116,7 @@
       if (pagina.images) imagens = pagina.images;
     } catch (falha) {
       if (pedido === pedidoAtual) {
-        erroMais = { secao: secaoId, mensagem: descreverErroMixes(falha) };
+        erroMais = { secao: secaoId, mensagem: descreverErroMixes(falha, dicio) };
       }
     } finally {
       if (pedido === pedidoAtual) carregandoMais = null;
@@ -136,12 +143,12 @@
 </script>
 
 <section class="rota" aria-labelledby="mixes-title">
-  <h1 id="mixes-title" class="tl-visualmente-oculto" data-focus-key="route-library-mixes" tabindex="-1">Mixes</h1>
+  <h1 id="mixes-title" class="tl-visualmente-oculto" data-focus-key="route-library-mixes" tabindex="-1">{t(dicio, 'mixes.titulo')}</h1>
 
-  <a class="ver-colecoes" href="#/library">Ver todas as coleções</a>
+  <a class="ver-colecoes" href="#/library">{t(dicio, 'mixes.verColecoes')}</a>
 
   {#if carregando && secoes.length === 0}
-    <Esqueleto variante="grade" rotulo="Carregando mixes…" quantidade={8} />
+    <Esqueleto variante="grade" rotulo={t(dicio, 'mixes.esqueleto')} quantidade={8} />
   {:else if erro}
     <Falha
       mensagem={erro}
@@ -150,8 +157,8 @@
     />
   {:else if vazia}
     <Vazio
-      titulo="Nenhum mix por aqui"
-      corpo="Os mixes aparecem aqui quando o core os devolver."
+      titulo={t(dicio, 'mixes.vazio.titulo')}
+      corpo={t(dicio, 'mixes.vazio.corpo')}
     />
   {:else}
     {#each secoes as secao (secao.id)}
@@ -160,8 +167,8 @@
 
         {#if secao.itens.length === 0}
           <Vazio
-            titulo="Seção vazia"
-            corpo="O core não devolveu mixes para esta seção."
+            titulo={t(dicio, 'mixes.secao.vazia')}
+            corpo={t(dicio, 'mixes.secao.semMixes')}
           />
         {:else}
           <div class="grade" aria-label={secao.titulo}>
@@ -190,7 +197,7 @@
         {#if secao.cursor}
           <div class="mais">
             <Botao desabilitado={carregandoMais === secao.id} aoClicar={() => void carregarMais(secao.id)}>
-              {carregandoMais === secao.id ? 'Carregando…' : 'Carregar mais'}
+              {carregandoMais === secao.id ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
             </Botao>
           </div>
         {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import { iniciaisDe } from '../../lib/iniciais';
@@ -43,6 +44,7 @@
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
   const iniciais = $derived(tipo === 'artist' ? iniciaisDe(titulo) : '');
   const temLinkArtista = $derived(tipo !== 'artist' && (Boolean(artistaId) || Boolean(aoAbrirArtista)));
+  const dicio = $derived(dicionarioAtivo());
 </script>
 
 <div class="cartao" data-tipo={tipo} data-selo-fixo={seloExtremo ? '' : undefined}>
@@ -61,7 +63,7 @@
       <button
         class="tocar"
         type="button"
-        aria-label={`Reproduzir ${titulo}`}
+        aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo })}
         onclick={() => aoTocar?.()}
       >
         <Icone nome="tocar" />
@@ -74,7 +76,7 @@
       <button type="button" class="titulo-botao" onclick={aoAbrir}>
         <span class="titulo">{titulo}</span>
         {#if explicito}
-          <span class="selo-explicito" aria-label="Conteúdo explícito" title="Explícito">
+          <span class="selo-explicito" aria-label={t(dicio, 'comum.explicito')} title={t(dicio, 'comum.explicito-curto')}>
             <Icone nome="explicito" tamanho="pequeno" />
           </span>
         {/if}
@@ -103,7 +105,7 @@
     {/if}
   </div>
 
-  <button class="abrir" type="button" aria-label={`Abrir ${titulo}`} onclick={aoAbrir}></button>
+  <button class="abrir" type="button" aria-label={t(dicio, 'comum.abrir-titulo', { titulo })} onclick={aoAbrir}></button>
 </div>
 
 <style>

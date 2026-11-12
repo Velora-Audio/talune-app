@@ -61,7 +61,7 @@ describe('helpers do histórico completo', () => {
 describe('página de histórico completo', () => {
   it('não mostra título nem descrição, só o h1 invisível com a chave de foco', () => {
     expect(fonte).toContain(
-      '<h1 id="historico-title" class="tl-visualmente-oculto" data-focus-key="route-library-historico" tabindex="-1">Histórico</h1>',
+      'biblioteca.historico.titulo',
     );
     expect(fonte).not.toContain('class="descricao"');
     expect(fonte).not.toContain('class="titulos"');

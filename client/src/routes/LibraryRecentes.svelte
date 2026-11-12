@@ -1,12 +1,10 @@
 <script module lang="ts">
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { dicionarioAtivo, formatarNumero, idiomaAtual, t } from '../lib/i18n/index';
 
-  const FORMATADOR_DATA = new Intl.DateTimeFormat('pt-BR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const OPCOES_DATA = { day: 'numeric', month: 'short', year: 'numeric' } as const;
 
   export function itemDoRecente(item: LibraryItem): ItemTrilho {
     return {
@@ -27,18 +25,30 @@
     return entrada.albumSaved ? `/detail/${id}?tipo=album` : `/library/recentes/${id}`;
   }
 
-  export function rotuloDoAlbumRecente(entrada: LibraryRecentAlbumEntry): string {
-    if (entrada.albumSaved) return 'Álbum salvo';
+  export function rotuloDoAlbumRecente(
+    entrada: LibraryRecentAlbumEntry,
+    dicio?: Dicionario,
+    locale = 'pt-BR',
+  ): string {
+    if (!dicio) {
+      if (entrada.albumSaved) return 'Álbum salvo';
+      const total = entrada.tracks?.length ?? 0;
+      return total === 1 ? '1 faixa curtida' : `${total} faixas curtidas`;
+    }
+    if (entrada.albumSaved) return t(dicio, 'biblioteca.recentes.selo.salvo');
     const total = entrada.tracks?.length ?? 0;
-    return total === 1 ? '1 faixa curtida' : `${total} faixas curtidas`;
+    if (total === 1) return t(dicio, 'biblioteca.recentes.selo.uma');
+    return t(dicio, 'biblioteca.recentes.selo.outras', { total: formatarNumero(total, locale) });
   }
 
   export function dataDoAlbumRecente(entrada: LibraryRecentAlbumEntry): string {
     return new Date(entrada.addedAt).toISOString();
   }
 
-  export function textoDaData(iso: string): string {
-    return `Adicionado em ${FORMATADOR_DATA.format(new Date(iso))}`;
+  export function textoDaData(iso: string, dicio?: Dicionario, locale = 'pt-BR'): string {
+    const data = new Intl.DateTimeFormat(locale, OPCOES_DATA).format(new Date(iso));
+    if (!dicio) return `Adicionado em ${data}`;
+    return t(dicio, 'biblioteca.recentes.dataAdicao', { data });
   }
 </script>
 
@@ -54,6 +64,9 @@
   import { recentesAlbum, RecentesAlbum } from '../lib/recentesAlbum.svelte';
 
   let { colecao = recentesAlbum }: { colecao?: RecentesAlbum } = $props();
+
+  const dicio = $derived(dicionarioAtivo());
+  const idioma = $derived(idiomaAtual.atual);
 
   let preparando = $state(false);
   const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
@@ -92,34 +105,33 @@
 </script>
 
 <section class="rota" aria-labelledby="recentes-title">
-  <h1 id="recentes-title" class="tl-visualmente-oculto" data-focus-key="route-library-recentes" tabindex="-1">Adições recentes</h1>
+  <h1 id="recentes-title" class="tl-visualmente-oculto" data-focus-key="route-library-recentes" tabindex="-1">{t(dicio, 'biblioteca.grupo.recentes')}</h1>
 
 
   {#if sincronizando && colecao.entradas.length === 0}
     <div class="sincronizacao" role="status">
-      <p>Sincronizando sua coleção…</p>
-      <Botao aoClicar={() => colecaoSync.cancelar()}>Cancelar</Botao>
+      <p>{t(dicio, 'biblioteca.sincronizando')}</p>
+      <Botao aoClicar={() => colecaoSync.cancelar()}>{t(dicio, 'biblioteca.cancelar')}</Botao>
     </div>
   {:else if colecaoSync.estado === 'falha' && colecao.entradas.length === 0 && colecaoSync.exigeLogin}
     <article class="convite" aria-labelledby="recentes-convite">
-      <p class="convite-chamada">Só com sessão</p>
+      <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
       <div class="convite-corpo">
-        <h2 id="recentes-convite" class="convite-titulo">Entre para sincronizar sua coleção</h2>
+        <h2 id="recentes-convite" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
         <p class="convite-texto">
-          Adições recentes mostra os álbuns salvos e as faixas curtidas da sua conta TIDAL. Entre
-          para sincronizar e ver tudo aqui.
+          {t(dicio, 'biblioteca.recentes.convite.texto')}
         </p>
-        <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
       </div>
     </article>
   {/if}
 
   {#if colecaoSync.estado === 'falha' && colecao.entradas.length > 0}
-    <p class="erro" role="alert">{colecaoSync.erro ?? 'A sincronização não terminou.'}</p>
+    <p class="erro" role="alert">{colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}</p>
   {/if}
 
   {#if (colecao.carregando || preparando) && colecao.entradas.length === 0}
-    <Esqueleto variante="grade" rotulo="Carregando álbuns…" quantidade={8} />
+    <Esqueleto variante="grade" rotulo={t(dicio, 'biblioteca.recentes.esqueleto')} quantidade={8} />
   {:else if colecao.erro}
     <Falha
       mensagem={colecao.erro}
@@ -129,18 +141,18 @@
   {:else if colecao.entradas.length === 0}
     {#if colecaoSync.estado === 'falha'}
       <Falha
-        mensagem={colecaoSync.erro ?? 'A sincronização não terminou.'}
+        mensagem={colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}
         offline={colecaoSync.offline}
         aoTentarDeNovo={() => void tentarSincronizar()}
       />
     {:else}
       <Vazio
-        titulo="Nenhum álbum recente"
-        corpo="Você ainda não salvou álbuns nem curtiu faixas. O que você salvar aparece aqui. Artistas seguidos ficam em Coleção › Artistas."
+        titulo={t(dicio, 'biblioteca.recentes.vazio.titulo')}
+        corpo={t(dicio, 'biblioteca.recentes.vazio.corpo')}
       />
     {/if}
   {:else}
-    <div class="grade" aria-label="Álbuns adicionados recentemente">
+    <div class="grade" aria-label={t(dicio, 'biblioteca.recentes.lista.rotulo')}>
       {#each colecao.entradas as entrada (entrada.album.id)}
         {@const data = dataDoAlbumRecente(entrada)}
         <article class="recente">
@@ -161,10 +173,10 @@
               : null}
           />
           <p class="selo" data-selo={entrada.albumSaved ? 'salvo' : 'curtidas'}>
-            {rotuloDoAlbumRecente(entrada)}
+            {rotuloDoAlbumRecente(entrada, dicio, idioma)}
           </p>
           <p class="selo-data">
-            <time datetime={data}>{textoDaData(data)}</time>
+            <time datetime={data}>{textoDaData(data, dicio, idioma)}</time>
           </p>
         </article>
       {/each}
@@ -173,7 +185,7 @@
     {#if colecao.temMais}
       <div class="mais">
         <Botao desabilitado={colecao.carregandoMais} aoClicar={() => void colecao.carregarMais()}>
-          {colecao.carregandoMais ? 'Carregando…' : 'Carregar mais'}
+          {colecao.carregandoMais ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
         </Botao>
       </div>
     {/if}

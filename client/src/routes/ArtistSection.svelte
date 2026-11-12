@@ -1,5 +1,6 @@
 <script lang="ts">
   import { catalogArtist, catalogMore } from '../lib/ipc/commands';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
   import {
     SECAO_TOP_TRACKS,
     ehSecaoDeDiscografia,
@@ -35,6 +36,7 @@
   let { params }: { params?: { id?: string; secao?: string } } = $props();
 
   const tocador = getTocador();
+  const dicio = $derived(dicionarioAtivo());
 
   function estadoInicial(): EstadoDiscografia {
     return {
@@ -58,7 +60,7 @@
         return mensagem;
       }
     }
-    return 'Não foi possível carregar a discografia do artista.';
+    return t(dicio, 'discografia.falha');
   }
 
   let estado = $state<EstadoDiscografia>(estadoInicial());
@@ -75,7 +77,9 @@
   );
   const totalTexto = $derived(rotuloDoTotal(secaoId, estado.total));
   const voltarTexto = $derived(
-    estado.artista ? `Voltar para ${estado.artista}` : 'Voltar para o artista',
+    estado.artista
+      ? t(dicio, 'discografia.voltar.artista', { artista: estado.artista })
+      : t(dicio, 'voltar-artista'),
   );
 
   async function carregar(): Promise<void> {
@@ -83,7 +87,7 @@
       estado = {
         ...estadoInicial(),
         carregando: false,
-        erro: 'Identificador não fornecido.',
+        erro: t(dicio, 'discografia.semId'),
       };
       return;
     }
@@ -198,22 +202,22 @@
         {/each}
       </div>
     </div>
-    <p class="tl-visualmente-oculto" role="status">Carregando discografia</p>
+    <p class="tl-visualmente-oculto" role="status">{t(dicio, 'discografia.carregando')}</p>
   {:else if estado.erro}
     <div role="alert">
       <Vazio
         tom="erro"
-        titulo="Não foi possível carregar a discografia"
+        titulo={t(dicio, 'discografia.erro.titulo')}
         corpo={estado.erro}
-        acaoRotulo="Tentar de novo"
+        acaoRotulo={t(dicio, 'tentar-de-novo')}
         aoAcao={() => void carregar()}
       />
     </div>
   {:else if !secaoValida || !estado.secao}
     <Vazio
-      titulo="Seção não encontrada"
-      corpo="Esta seção da discografia não existe para o artista."
-      acaoRotulo="Voltar para o artista"
+      titulo={t(dicio, 'discografia.naoEncontrada')}
+      corpo={t(dicio, 'discografia.naoEncontrada.corpo')}
+      acaoRotulo={t(dicio, 'voltar-artista')}
       aoAcao={() => {
         location.hash = `#/detail/${rotaId}?tipo=artist`;
       }}
@@ -228,9 +232,9 @@
 
     {#if estado.itens.length === 0}
       <Vazio
-        titulo="Nada por aqui"
-        corpo="O artista ainda não tem itens nesta seção."
-        acaoRotulo="Voltar para o artista"
+        titulo={t(dicio, 'nada-por-aqui')}
+        corpo={t(dicio, 'discografia.vazio.corpo')}
+        acaoRotulo={t(dicio, 'voltar-artista')}
         aoAcao={() => {
           location.hash = `#/detail/${rotaId}?tipo=artist`;
         }}
@@ -284,7 +288,7 @@
           <div class="erro-mais" role="alert">
             <p class="erro-texto">{estado.erroMais}</p>
             <Botao variante="secundario" aoClicar={() => void carregarMais()}>
-              Tentar de novo
+              {t(dicio, 'tentar-de-novo')}
             </Botao>
           </div>
         {/if}
@@ -294,7 +298,7 @@
           desabilitado={estado.carregandoMais}
           aoClicar={() => void carregarMais()}
         >
-          {estado.carregandoMais ? 'Carregando…' : 'Carregar mais'}
+          {estado.carregandoMais ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
         </Botao>
 
         {#if estado.carregandoMais}
@@ -303,7 +307,7 @@
               <span class="esqueleto-cartao"></span>
             {/each}
           </div>
-          <p class="tl-visualmente-oculto" role="status">Carregando mais itens</p>
+          <p class="tl-visualmente-oculto" role="status">{t(dicio, 'discografia.maisItens')}</p>
         {/if}
 
         <span class="sentinela" bind:this={sentinela} aria-hidden="true"></span>

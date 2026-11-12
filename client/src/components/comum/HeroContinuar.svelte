@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icone, { type NomeGlifo } from '../Icone.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import Botao from './Botao.svelte';
   import type { TipoCartao } from './Cartao.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
@@ -34,6 +35,8 @@
   }: Propriedades = $props();
 
   const TAMANHO_CAPA = 640;
+
+  const dicio = $derived(dicionarioAtivo());
 
   const GLIFOS_DA_CAPA: Record<TipoCartao, NomeGlifo> = {
     album: 'album',
@@ -79,7 +82,7 @@
   </div>
 
   <div class="corpo">
-    <p class="chamada">Continuar ouvindo</p>
+    <p class="chamada">{t(dicio, 'comum.continuar-ouvindo')}</p>
 
     <h2 class="titulo">{titulo}</h2>
 
@@ -95,11 +98,11 @@
       <div
         class="progresso"
         role="progressbar"
-        aria-label={`Progresso de ${titulo}`}
+        aria-label={t(dicio, 'comum.progresso-de', { titulo })}
         aria-valuemin="0"
         aria-valuemax={duracaoTotal}
         aria-valuenow={posicaoAtual}
-        aria-valuetext={`${decorrido} de ${total}`}
+        aria-valuetext={t(dicio, 'comum.tempo-de', { a: decorrido, b: total })}
       >
         <span class="trilha">
           <span class="preenchimento" style:inline-size={preenchimento}></span>
@@ -113,10 +116,10 @@
     {/if}
 
     <div class="acoes">
-      <Botao variante="primario" aoClicar={aoContinuar}>Continuar</Botao>
+      <Botao variante="primario" aoClicar={aoContinuar}>{t(dicio, 'comum.continuar')}</Botao>
 
       {#if aoVerDetalhe}
-        <Botao aoClicar={() => aoVerDetalhe?.()}>Ver detalhe</Botao>
+        <Botao aoClicar={() => aoVerDetalhe?.()}>{t(dicio, 'comum.ver-detalhe')}</Botao>
       {/if}
     </div>
   </div>

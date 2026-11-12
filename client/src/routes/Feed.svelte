@@ -63,8 +63,8 @@
     return `#/detail/${encodeURIComponent(item.id)}?tipo=${tipo}`;
   }
 
-  export function descreverErroFeed(erro: unknown): string {
-    return mensagemDoErro(erro, 'Não foi possível carregar as novidades.');
+  export function descreverErroFeed(erro: unknown, fallback: string): string {
+    return mensagemDoErro(erro, fallback);
   }
 
   export function precisaDeLogin(erro: unknown): boolean {
@@ -94,8 +94,10 @@
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { dicionarioAtivo, formatarNumero, idiomaAtual, plural, t } from '../lib/i18n/index';
 
   const tocador = getTocador();
+  const dicio = $derived(dicionarioAtivo());
 
   const logada = $derived(sessaoAuth.logada);
 
@@ -107,7 +109,12 @@
   let pedidoAtual = 0;
   let ultimaSessao: boolean | null = null;
 
-  const secoes = $derived(secoesDoFeed(pagina?.entries ?? []));
+  const secoes = $derived(
+    secoesDoFeed(pagina?.entries ?? []).map((secao) => ({
+      ...secao,
+      titulo: t(dicio, `feed.grupo.${secao.id}`),
+    })),
+  );
   const porChave = $derived(
     new Map(
       (pagina?.entries ?? []).map((entrada) => [
@@ -117,6 +124,12 @@
     ),
   );
   const naoVistos = $derived(totalNaoVisto(pagina));
+  const naoVistosTexto = $derived.by(() => {
+    const forma = plural(naoVistos, 'um', 'outros', idiomaAtual.atual);
+    return t(dicio, `feed.nao-vistos.${forma}`, {
+      total: formatarNumero(naoVistos, idiomaAtual.atual),
+    });
+  });
   const vazia = $derived(
     logada && !exigeLogin && !carregando && erro === null && (pagina?.entries.length ?? 0) === 0,
   );
@@ -162,7 +175,7 @@
       if (precisaDeLogin(falha)) {
         exigeLogin = true;
       } else {
-        erro = descreverErroFeed(falha);
+        erro = descreverErroFeed(falha, t(dicio, 'feed.erro.nucleo'));
         offline = engineIndisponivel(falha, erro);
       }
     } finally {
@@ -252,7 +265,7 @@
 {#snippet cartaoFeed(item: ItemTrilho)}
   <div class="entrada" data-novo={ehNovo(item) ? '' : undefined}>
     {#if ehNovo(item)}
-      <span class="selo-novo">Novo</span>
+      <span class="selo-novo">{t(dicio, 'feed.selo.novo')}</span>
     {/if}
 
     <Cartao
@@ -272,38 +285,37 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="feed-title">
-  <h1 id="feed-title" class="tl-visualmente-oculto" data-focus-key="route-feed" tabindex="-1">Feed</h1>
+  <h1 id="feed-title" class="tl-visualmente-oculto" data-focus-key="route-feed" tabindex="-1">{t(dicio, 'feed.titulo')}</h1>
 
   {#if naoVistos > 0}
     <p class="tl-visualmente-oculto" aria-live="polite">
-      {naoVistos === 1 ? '1 novidade não vista' : `${naoVistos} novidades não vistas`}
+      {naoVistosTexto}
     </p>
   {/if}
 
   {#if !logada || exigeLogin}
     <article class="convite" aria-labelledby="feed-convite">
-      <p class="convite-chamada">Só para quem segue</p>
+      <p class="convite-chamada">{t(dicio, 'feed.convite.chamada')}</p>
 
       <div class="convite-corpo">
-        <h2 id="feed-convite" class="convite-titulo">Entre para ver as novidades</h2>
+        <h2 id="feed-convite" class="convite-titulo">{t(dicio, 'feed.convite.titulo')}</h2>
 
         <p class="convite-texto">
-          O Feed mostra lançamentos e mixes novos de quem você já segue. Entre com a sua conta TIDAL
-          para carregar a sua lista.
+          {t(dicio, 'feed.convite.texto')}
         </p>
 
-        <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
       </div>
     </article>
   {:else if carregando}
-    <Esqueleto variante="grade" rotulo="Carregando as novidades…" quantidade={8} />
+    <Esqueleto variante="grade" rotulo={t(dicio, 'feed.carregando')} quantidade={8} />
   {:else if erro}
     <Falha mensagem={erro} {offline} aoTentarDeNovo={() => void carregar()} />
   {:else if vazia}
     <Vazio
-      titulo="Nada novo por aqui"
-      corpo="O Feed mostra álbuns, singles e mixes novos de artistas que você segue."
-      acaoRotulo="Tentar de novo"
+      titulo={t(dicio, 'feed.vazio.titulo')}
+      corpo={t(dicio, 'feed.vazio.corpo')}
+      acaoRotulo={t(dicio, 'tentar-de-novo')}
       aoAcao={() => void carregar()}
     />
   {:else}
@@ -321,7 +333,7 @@
   {/if}
 
   <p class="nota-explorar">
-    Procurando algo novo? <a href="#/explore">Descobrir no Explorar</a>.
+    {t(dicio, 'feed.nota.chamada')} <a href="#/explore">{t(dicio, 'feed.nota.acao')}</a>.
   </p>
 </section>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { seloDeQualidade } from '../../lib/configuracoes/preferenciaLocal.svelte';
   import { tierConhecido } from '../../lib/tocador/qualidades';
 
@@ -13,6 +14,7 @@
   let { rotulo, tier = null, aoAbrir = null, aberto = null, carregando = false }: Propriedades = $props();
 
   const camada = $derived(tierConhecido(tier));
+  const dicio = $derived(dicionarioAtivo());
 </script>
 
 {#if rotulo && seloDeQualidade.ligado}
@@ -21,7 +23,7 @@
       type="button"
       class="selo-qualidade"
       data-tier={camada ?? undefined}
-      aria-label={`Qualidade do áudio: ${rotulo}`}
+      aria-label={t(dicio, 'player.qualidade.selo', { rotulo })}
       aria-haspopup="dialog"
       aria-expanded={aberto ?? undefined}
       data-focus-key="tocador-qualidade"

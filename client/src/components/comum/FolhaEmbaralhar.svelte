@@ -44,6 +44,7 @@
 </script>
 
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import Dialogo from './Dialogo.svelte';
 
   interface Propriedades {
@@ -66,6 +67,7 @@
 
   let escolhido = $state<string | null>(null);
 
+  const dicio = $derived(dicionarioAtivo());
   const selecionado = $derived(escolhido ?? escopoInicial(escopos, escopoAtual));
   const sementeVisivel = $derived((semente?.trim().length ?? 0) > 0);
 
@@ -98,9 +100,9 @@
 
 {#if aberta}
   <Dialogo
-    titulo="Embaralhar o quê?"
-    descricao="A escolha define o que entra na fila e o que fica de fora."
-    textoConfirmar="Embaralhar"
+    titulo={t(dicio, 'comum.embaralhar-titulo')}
+    descricao={t(dicio, 'comum.embaralhar-desc')}
+    textoConfirmar={t(dicio, 'comum.embaralhar')}
     tomConfirmar="primario"
     aoConfirmar={confirmar}
     aoCancelar={fechar}
@@ -108,7 +110,7 @@
     <div
       class="escopos"
       role="radiogroup"
-      aria-label="Escopo do embaralhamento"
+      aria-label={t(dicio, 'comum.escopo')}
       tabindex="-1"
       onkeydown={moverSelecao}
     >
@@ -128,8 +130,8 @@
 
     {#if sementeVisivel}
       <p class="semente">
-        <span class="semente-selo">Semente <span class="semente-valor">{semente}</span></span>
-        <span class="semente-nota">O mesmo seed reproduz a mesma ordem.</span>
+        <span class="semente-selo">{t(dicio, 'comum.semente')} <span class="semente-valor">{semente}</span></span>
+        <span class="semente-nota">{t(dicio, 'comum.semente-nota')}</span>
       </p>
     {/if}
   </Dialogo>

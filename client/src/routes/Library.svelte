@@ -1,6 +1,8 @@
 <script module lang="ts">
   import type { EntradaMenu } from '../components/comum/MenuContexto.svelte';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { dicionarioAtivo, formatarNumero, idiomaAtual, t } from '../lib/i18n/index';
   import { libraryQuery } from '../lib/ipc/commands';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
@@ -114,12 +116,14 @@
     return COLECOES[slug ?? 'albuns'] ?? COLECOES.albuns!;
   }
 
-  export function descreverErroBiblioteca(erro: unknown): string {
-    return mensagemDoErro(erro, 'A biblioteca não respondeu à consulta.');
+  export function descreverErroBiblioteca(erro: unknown, reserva?: string): string {
+    return mensagemDoErro(erro, reserva ?? 'A biblioteca não respondeu à consulta.');
   }
 
-  export function rotuloTotal(total: number): string {
-    return total === 1 ? '1 item' : `${total} itens`;
+  export function rotuloTotal(total: number, dicio?: Dicionario, locale = 'pt-BR'): string {
+    if (!dicio) return total === 1 ? '1 item' : `${total} itens`;
+    if (total === 1) return t(dicio, 'biblioteca.total.um');
+    return t(dicio, 'biblioteca.total.outros', { total: formatarNumero(total, locale) });
   }
 
 
@@ -232,6 +236,8 @@
   let { params }: { params?: { colecao?: string } } = $props();
 
   const tocador = getTocador();
+  const dicio = $derived(dicionarioAtivo());
+  const idioma = $derived(idiomaAtual.atual);
   const LIMITE = 50;
 
   const slug = $derived(params?.colecao?.trim() ?? '');
@@ -257,6 +263,17 @@
   const ordenacoesDisponiveis = $derived(ordenacoesDe(definicao?.kind ?? null));
   const ordenacaoEfetiva = $derived(
     ordenacoesDisponiveis.some((opcao) => opcao.id === ordenacao) ? ordenacao : 'added',
+  );
+  const rotuloColecao = $derived(
+    definicao === null ? null : t(dicio, `biblioteca.colecao.${definicao.id}`),
+  );
+  const descricaoColecao = $derived(
+    definicao === null ? null : t(dicio, `biblioteca.colecaoDescricao.${definicao.id}`),
+  );
+  const entradasOrdem = $derived(
+    entradasDeOrdenacao(definicao?.kind ?? null, ordenacaoEfetiva).map((opcao) =>
+      opcao.tipo === 'item' ? { ...opcao, rotulo: t(dicio, `biblioteca.ordem.${opcao.id}`) } : opcao,
+    ),
   );
   const temMais = $derived(itens.length < total);
   const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
@@ -404,7 +421,7 @@
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
       if (manter && itens.length > 0) return;
-      erro = descreverErroBiblioteca(falha);
+      erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
       offline = engineIndisponivel(falha, erro);
     } finally {
       if (pedido === pedidoAtual) carregando = false;
@@ -431,7 +448,7 @@
       total = pagina.total;
     } catch (falha) {
       if (pedido === pedidoAtual) {
-        erro = descreverErroBiblioteca(falha);
+        erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
         offline = engineIndisponivel(falha, erro);
       }
     } finally {
@@ -472,7 +489,7 @@
     try {
       await reproduzirColecaoCompleta(tocador, libraryQuery, kind, ordenacaoEfetiva, modo);
     } catch (falha) {
-      erroFila = descreverErroBiblioteca(falha);
+      erroFila = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
     } finally {
       preparandoFila = false;
     }
@@ -516,7 +533,7 @@
   {#if (carregando || aguardando) && itens.length === 0}
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
-      <Esqueleto variante="grade" rotulo={`Carregando ${titulo}…`} quantidade={4} />
+      <Esqueleto variante="grade" rotulo={t(dicio, 'biblioteca.carrossel.carregando', { titulo })} quantidade={4} />
     </div>
   {:else if erro}
     <div class="grupo">
@@ -526,7 +543,7 @@
   {:else if itens.length === 0}
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
-      <Vazio titulo={`Nada em ${titulo}`} corpo="A biblioteca não devolveu itens para este grupo." />
+      <Vazio titulo={t(dicio, 'biblioteca.carrossel.vazio', { titulo })} corpo={t(dicio, 'biblioteca.carrossel.semItens')} />
     </div>
   {:else}
     <Trilho
@@ -542,48 +559,47 @@
 
 {#if definicao === null}
   <section class="rota" aria-labelledby="library-title">
-    <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">Coleção</h1>
+    <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">{t(dicio, 'biblioteca.titulo')}</h1>
 
     {#if sincronizando}
       <div class="sincronizacao" role="status">
-        <p>Sincronizando sua coleção…</p>
-        <Botao aoClicar={() => colecaoSync.cancelar()}>Cancelar</Botao>
+        <p>{t(dicio, 'biblioteca.sincronizando')}</p>
+        <Botao aoClicar={() => colecaoSync.cancelar()}>{t(dicio, 'biblioteca.cancelar')}</Botao>
       </div>
     {:else if colecaoSync.estado === 'falha' && hubVazia && colecaoSync.exigeLogin}
       <article class="convite" aria-labelledby="library-convite">
-        <p class="convite-chamada">Só com sessão</p>
+        <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
         <div class="convite-corpo">
-          <h2 id="library-convite" class="convite-titulo">Entre para sincronizar sua coleção</h2>
+          <h2 id="library-convite" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
           <p class="convite-texto">
-            A Coleção mostra o que você salvou no TIDAL. Entre com a sua conta para sincronizar e ver
-            tudo aqui.
+            {t(dicio, 'biblioteca.convite.colecao')}
           </p>
-          <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+          <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
         </div>
       </article>
     {:else if colecaoSync.estado === 'falha' && hubVazia}
       <Falha
-        mensagem={colecaoSync.erro ?? 'A sincronização não terminou.'}
+        mensagem={colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}
         offline={colecaoSync.offline}
         aoTentarDeNovo={() => void prepararHub()}
       />
     {:else if colecaoSync.estado === 'falha'}
-      <p class="erro" role="alert">{colecaoSync.erro ?? 'A sincronização não terminou.'}</p>
+      <p class="erro" role="alert">{colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}</p>
     {/if}
 
     {#if hubVazia && colecaoSync.sincronizada}
       <Vazio
-        titulo="Coleção vazia"
-        corpo="Sua coleção está vazia. Salve faixas, álbuns e artistas para vê-los aqui."
+        titulo={t(dicio, 'biblioteca.vazia.titulo')}
+        corpo={t(dicio, 'biblioteca.vazia.corpo')}
       />
-      <p class="nota-explorar">Procurando algo novo? <a href="#/explore">Descobrir no Explorar</a>.</p>
-      <nav class="mais-colecoes" aria-label="Mais coleções">
-        <a class="ver-colecoes" href="#/library/mixes">Mixes e rádios</a>
+      <p class="nota-explorar">{t(dicio, 'biblioteca.explorar.convite')} <a href="#/explore">{t(dicio, 'biblioteca.explorar.link')}</a>.</p>
+      <nav class="mais-colecoes" aria-label={t(dicio, 'biblioteca.maisColecoes')}>
+        <a class="ver-colecoes" href="#/library/mixes">{t(dicio, 'biblioteca.mixes.link')}</a>
       </nav>
     {:else}
     <div class="carrosseis">
       {@render carrossel(
-        'Adições recentes',
+        t(dicio, 'biblioteca.grupo.recentes'),
         rotaTudoDe('recentes'),
         itensRecentes,
         recentesAlbum.carregando,
@@ -595,7 +611,7 @@
         sincronizando || preparando,
       )}
       {@render carrossel(
-        'Artistas',
+        t(dicio, 'biblioteca.grupo.artistas'),
         rotaTudoDe('artistas'),
         estadoHub.artists.itens,
         estadoHub.artists.carregando,
@@ -607,7 +623,7 @@
         sincronizando || preparando,
       )}
       {@render carrossel(
-        'Álbuns',
+        t(dicio, 'biblioteca.grupo.albuns'),
         rotaTudoDe('albuns'),
         estadoHub.albums.itens,
         estadoHub.albums.carregando,
@@ -619,7 +635,7 @@
         sincronizando || preparando,
       )}
       {@render carrossel(
-        'Músicas',
+        t(dicio, 'biblioteca.grupo.faixas'),
         rotaTudoDe('faixas'),
         estadoHub.tracks.itens,
         estadoHub.tracks.carregando,
@@ -631,7 +647,7 @@
         sincronizando || preparando,
       )}
       {@render carrossel(
-        'Playlists',
+        t(dicio, 'biblioteca.grupo.playlists'),
         rotaTudoDe('playlists'),
         estadoHub.playlists.itens,
         estadoHub.playlists.carregando,
@@ -643,8 +659,8 @@
         sincronizando || preparando,
       )}
 
-      <nav class="mais-colecoes" aria-label="Mais coleções">
-        <a class="ver-colecoes" href="#/library/mixes">Mixes e rádios</a>
+      <nav class="mais-colecoes" aria-label={t(dicio, 'biblioteca.maisColecoes')}>
+        <a class="ver-colecoes" href="#/library/mixes">{t(dicio, 'biblioteca.mixes.link')}</a>
       </nav>
     </div>
     {/if}
@@ -653,9 +669,9 @@
   <section class="rota" aria-labelledby="library-title">
   <header class="cabecalho-colecao">
     <div class="titulos">
-      <h1 id="library-title" class="titulo-colecao" data-focus-key="route-library" tabindex="-1">{definicao.rotulo}</h1>
+      <h1 id="library-title" class="titulo-colecao" data-focus-key="route-library" tabindex="-1">{rotuloColecao}</h1>
       {#if definicao.kind && itens.length > 0}
-        <p class="total">{rotuloTotal(total)}</p>
+        <p class="total">{rotuloTotal(total, dicio, idioma)}</p>
       {/if}
     </div>
 
@@ -667,23 +683,23 @@
             desabilitado={itens.length === 0 || preparandoFila}
             aoClicar={() => void reproduzirColecao('ordem')}
           >
-            Reproduzir
+            {t(dicio, 'biblioteca.reproduzir')}
           </Botao>
           <Botao
             variante="secundario"
             desabilitado={itens.length === 0 || preparandoFila}
             aoClicar={() => void reproduzirColecao('aleatorio')}
           >
-            Aleatório
+            {t(dicio, 'biblioteca.aleatorio')}
           </Botao>
         {/if}
         <Botao variante="secundario" desabilitado={sincronizando} aoClicar={() => void sincronizar()}>
-          {sincronizando ? 'Atualizando…' : 'Atualizar'}
+          {sincronizando ? t(dicio, 'biblioteca.atualizando') : t(dicio, 'biblioteca.atualizar')}
         </Botao>
         <button
           type="button"
           class="botao-ordem"
-          aria-label={`Ordenar ${definicao.rotulo}`}
+          aria-label={t(dicio, 'biblioteca.ordenar.rotulo', { colecao: rotuloColecao ?? '' })}
           aria-haspopup="menu"
           aria-expanded={menuOrdem !== null}
           onclick={abrirMenuOrdem}
@@ -696,10 +712,10 @@
 
   {#if menuOrdem !== null && definicao.kind}
     <MenuContexto
-      rotulo={`Ordenar ${definicao.rotulo}`}
-      titulo="Ordenar por"
-      subtitulo={definicao.rotulo}
-      itens={entradasDeOrdenacao(definicao.kind, ordenacaoEfetiva)}
+      rotulo={t(dicio, 'biblioteca.ordenar.rotulo', { colecao: rotuloColecao ?? '' })}
+      titulo={t(dicio, 'biblioteca.ordenar.titulo')}
+      subtitulo={rotuloColecao}
+      itens={entradasOrdem}
       x={menuOrdem.x}
       y={menuOrdem.y}
       aoAcionar={escolherOrdenacao}
@@ -710,22 +726,22 @@
   {/if}
 
   {#if colecaoSync.estado === 'falha' && itens.length > 0}
-    <p class="erro" role="alert">{colecaoSync.erro ?? 'A sincronização não terminou.'}</p>
+    <p class="erro" role="alert">{colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}</p>
   {/if}
 
   {#if sincronizando && itens.length === 0}
     <div class="sincronizacao" role="status">
-      <p>Sincronizando sua coleção…</p>
-      <Botao aoClicar={() => colecaoSync.cancelar()}>Cancelar</Botao>
+      <p>{t(dicio, 'biblioteca.sincronizando')}</p>
+      <Botao aoClicar={() => colecaoSync.cancelar()}>{t(dicio, 'biblioteca.cancelar')}</Botao>
     </div>
   {/if}
 
   {#if definicao.modo === 'wip'}
-    <Vazio titulo="Em construção" corpo={definicao.descricao} glifo="aviso" />
+    <Vazio titulo={t(dicio, 'biblioteca.emConstrucao')} corpo={descricaoColecao} glifo="aviso" />
   {:else if (preparandoLista || carregando || sincronizando) && itens.length === 0}
     <Esqueleto
       variante={definicao.modo === 'lista' ? 'lista' : 'grade'}
-      rotulo="Carregando…"
+      rotulo={t(dicio, 'carregando')}
       quantidade={6}
     />
   {:else if erro}
@@ -739,26 +755,25 @@
   {:else if itens.length === 0}
     {#if colecaoSync.exigeLogin}
       <article class="convite" aria-labelledby="library-convite-lista">
-        <p class="convite-chamada">Só com sessão</p>
+        <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
         <div class="convite-corpo">
-          <h2 id="library-convite-lista" class="convite-titulo">Entre para sincronizar sua coleção</h2>
+          <h2 id="library-convite-lista" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
           <p class="convite-texto">
-            A Coleção mostra o que você salvou no TIDAL. Entre com a sua conta para sincronizar e ver
-            tudo aqui.
+            {t(dicio, 'biblioteca.convite.colecao')}
           </p>
-          <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+          <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
         </div>
       </article>
     {:else if colecaoSync.estado === 'falha'}
       <Falha
-        mensagem={colecaoSync.erro ?? 'A sincronização não terminou.'}
+        mensagem={colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}
         offline={colecaoSync.offline}
         aoTentarDeNovo={() => void sincronizar()}
       />
     {:else}
       <Vazio
-        titulo="Nada por aqui"
-        corpo="Sua coleção está vazia. Salve faixas, álbuns e artistas para vê-los aqui."
+        titulo={t(dicio, 'nada-por-aqui')}
+        corpo={t(dicio, 'biblioteca.vazia.corpo')}
       />
     {/if}
   {:else}
@@ -801,7 +816,7 @@
       {#if menu !== null}
         {@const aberto = menu}
         <MenuContexto
-          rotulo={`Ações para ${aberto.faixa.title}`}
+          rotulo={t(dicio, 'biblioteca.acoes.faixa', { titulo: aberto.faixa.title })}
           titulo={aberto.faixa.title}
           subtitulo={aberto.faixa.subtitle}
           itens={entradasDoMenuFaixa(aberto.faixa)}
@@ -839,7 +854,7 @@
     {#if temMais}
       <div class="mais">
         <Botao desabilitado={carregandoMais} aoClicar={() => void carregarMais()}>
-          {carregandoMais ? 'Carregando…' : 'Carregar mais'}
+          {carregandoMais ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
         </Botao>
       </div>
     {/if}

@@ -1,8 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { alternarMaximizar, fechar, minimizar, observarMaximizada } from '../../lib/janela/controles';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   let maximizada = $state(false);
+  const dicio = $derived(dicionarioAtivo());
+  const rotuloMaximizar = $derived(
+    maximizada ? t(dicio, 'janela.restaurar') : t(dicio, 'janela.maximizar'),
+  );
 
   onMount(() => {
     let parar: (() => void) | null = null;
@@ -22,13 +26,13 @@
   });
 </script>
 
-<div class="controles" role="group" aria-label="Controles da janela">
+<div class="controles" role="group" aria-label={t(dicio, 'janela.controles')}>
   <button
     type="button"
     class="botao"
     data-focus-key="janela-minimizar"
-    aria-label="Minimizar"
-    title="Minimizar"
+    aria-label={t(dicio, 'janela.minimizar')}
+    title={t(dicio, 'janela.minimizar')}
     onclick={() => void minimizar()}
   >
     <span class="glifo" aria-hidden="true">&#xE921;</span>
@@ -37,8 +41,8 @@
     type="button"
     class="botao"
     data-focus-key="janela-maximizar"
-    aria-label={maximizada ? 'Restaurar' : 'Maximizar'}
-    title={maximizada ? 'Restaurar' : 'Maximizar'}
+    aria-label={rotuloMaximizar}
+    title={rotuloMaximizar}
     onclick={() => void alternarMaximizar()}
   >
     <span class="glifo" aria-hidden="true">{maximizada ? '\uE923' : '\uE922'}</span>
@@ -47,8 +51,8 @@
     type="button"
     class="botao fechar"
     data-focus-key="janela-fechar"
-    aria-label="Fechar"
-    title="Fechar"
+    aria-label={t(dicio, 'janela.fechar')}
+    title={t(dicio, 'janela.fechar')}
     onclick={() => void fechar()}
   >
     <span class="glifo" aria-hidden="true">&#xE8BB;</span>

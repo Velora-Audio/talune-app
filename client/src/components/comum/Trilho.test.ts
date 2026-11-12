@@ -212,7 +212,7 @@ describe('Trilho', () => {
     expect(body).toContain('aria-label="Próximo: Feito para você"');
     expect(body).toContain('aria-controls="');
     expect(body).toContain('role="group"');
-    expect(origem).toContain('<Segmentado rotulo={`Navegação de ${titulo}`} papel="group">');
+    expect(origem).toContain('<Segmentado rotulo={t(dicio, \'comum.navegacao-de\', { titulo })} papel="group">');
     expect(origem).toContain('aoClicar={voltar}');
     expect(origem).toContain('aoClicar={avancar}');
     expect(origem).toContain('<SetaNavegacao');
