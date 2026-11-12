@@ -137,12 +137,11 @@ cliente continua privado.
 
 A `url` do cask aponta para o release `v1.0.0` do próprio
 `Velora-Audio/homebrew-talune` (público, sem código do produto), então o
-download é anônimo e dispensa token. Estado do download:
-
-- O release `v1.0.0` ainda não existe: `brew fetch --cask velora-audio/talune`
-  termina em 404. É o único passo pendente, e só o dono cria tag/release.
-- Depois do release com o DMG anexado, `brew install --cask talune`
-  funciona em qualquer Mac, sem token e sem login.
+download é anônimo e dispensa token. Estado do download (spec
+`2026-11-12-release-1-0-0-tap-publico.md`): o release `v1.0.0` existe com o
+`Talune_1.0.0_aarch64.dmg` anexado e o digest bate com o `sha256` do cask.
+`brew install --cask talune` funciona em qualquer Mac Apple Silicon, sem
+token e sem login.
 
 Para publicar uma versão nova:
 
@@ -162,18 +161,10 @@ brew install --cask talune
 O `postflight_steps` remove o atributo de quarentena do app. Sem isso, um app
 ad-hoc sem notarização pode ser bloqueado pelo Gatekeeper.
 
-#### Pendências do cask no tap
-
-`brew audit --cask velora-audio/talune/talune` (Homebrew 7.0.13) falha hoje por
-dois motivos. Os dois foram corrigidos num clone local e o audit passou, mas a
-correção ainda não foi enviada ao tap:
-
-- `Use sha256 :no_check when URL is unversioned`: a `url` está com a versão
-  escrita à mão. Troque por
-  `.../download/v#{version}/Talune_#{version}_aarch64.dmg`.
-- Aviso de depreciação em `depends_on macos: ">= :sonoma"`: use
-  `depends_on macos: :sonoma`. O `scripts/build-mac.sh` gera o cask local com a
-  forma antiga e dispara o mesmo aviso.
+O cask publicado usa `url` versionada (`.../download/v#{version}/...`), o
+`sha256` real do DMG e `depends_on macos: :sonoma`: `brew audit --cask
+velora-audio/talune/talune` passa limpo. O `scripts/build-mac.sh` já gera o
+cask local com SHA real e a mesma forma de `depends_on`.
 
 ## Instalar sem Homebrew
 
