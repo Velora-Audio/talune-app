@@ -130,6 +130,12 @@ describe('home deslogada', () => {
     expect(corpo()).not.toContain('Minha Playlist');
   });
 
+  it('álbum sem artista não inventa artista fake', () => {
+    expect(fonte).not.toContain('fake-art-01');
+    expect(itemDoTrilho(item({ artistId: null })).artistaId).toBeNull();
+    expect(itemDoTrilho(item({ artistId: 'art-9' })).artistaId).toBe('art-9');
+  });
+
   it('não oferece herói de continuar sem sessão', () => {
     estadoHome.pagina = pagina({ sections: [secao(), travada()] });
 

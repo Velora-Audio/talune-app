@@ -106,6 +106,7 @@
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
   import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import type { ClientInfo, PlaybackQuality } from '../lib/ipc/types';
   import { VARIANTES_TOCADOR, modoTocador, type VarianteTocador } from '../lib/ipc/modoTocador.svelte';
@@ -207,6 +208,7 @@
       const estado = await authLogout();
       logada = estado.signedIn;
       nome = estado.displayName;
+      if (!estado.signedIn) sessaoAuth.encerrar();
     } catch {
       contaErro = 'Não foi possível sair. Tente novamente.';
     } finally {
