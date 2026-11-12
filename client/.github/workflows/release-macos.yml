@@ -88,6 +88,24 @@ jobs:
           workspaces: |
             talune-client/src-tauri
             talune-client/engine
+      - name: certificado Apple (só se houver segredo)
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "sem certificado: build ad-hoc (Gatekeeper pede xattr na instalação)"
+            exit 0
+          fi
+          echo "$APPLE_CERTIFICATE" | base64 --decode > /tmp/talune-codesign.p12
+          security create-keychain -p actions talune-sign.keychain
+          security default-keychain -s talune-sign.keychain
+          security unlock-keychain -p actions talune-sign.keychain
+          security import /tmp/talune-codesign.p12 -k talune-sign.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions talune-sign.keychain
+          rm -f /tmp/talune-codesign.p12
+          echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
       - name: install
         run: npm ci
       - name: check
@@ -98,6 +116,10 @@ jobs:
         working-directory: talune-client/engine
         run: cargo test
       - name: build
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: npx tauri build --target "$TARGET"
       - uses: actions/upload-artifact@v4
         with:

@@ -60,12 +60,19 @@ O pacote 1.0 é desktop: Windows e macOS. A matriz completa está em
 
 ### macOS — Homebrew
 
-Com o tap publicado:
+O tap é privado (`Velora-Audio/homebrew-talune`): uma vez com credencial,
+instala sem baixar nada manualmente.
 
 ```bash
+gh auth setup-git  # uma vez: git do brew enxerga o tap privado
+export HOMEBREW_GITHUB_API_TOKEN=ghp_...  # no ~/.zprofile: baixa o DMG privado
+brew trust velora-audio/talune  # só na primeira vez
 brew tap velora-audio/talune
 brew install --cask talune
 ```
+
+O cask só funciona depois do release `v1.0.0` com o DMG anexado (o download
+dá 404 antes disso).
 
 Sem tap, instale o cask local que o build gera com o SHA-256 real do DMG:
 
