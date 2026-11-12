@@ -241,6 +241,12 @@
       "skillPath": "swiftui-development/SKILL.md",
       "computedHash": "b45cd64a808e4bd56bac2d09f2137e79a67ddbe42691e016a0e65ce5154690fd"
     },
+    "talune-release-and-versioning": {
+      "source": "./.agents/skills/talune-release-and-versioning",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "629075b79783b05f492976b98c258330234253ed0a0daf459bfd37ec242ae4ab"
+    },
     "tauri-development": {
       "source": "mindrally/skills",
       "sourceType": "github",

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Skill `talune-release-and-versioning` na raiz, com o fluxo de branch, versão,
+  pipeline e release dos cinco repos.
+- 1.0.0 do produto: protocolo crate 1.0.0 com wire 1.23 e tag `v1.23.0`; core,
+  áudio e cliente em 1.0.0.
+
 ### Changed
 
 - `project-map.json` ganha a capability `collection_feed` (wire 1.22):
@@ -18,6 +25,8 @@
   depois da extração.
 - Skills de CI e de refinamento saem da raiz; entram `svelte` e
   `tauri-development`.
+- Pipeline de CI só em `push` na `main`; `develop`, `staging`, `release`,
+  `hotfix` e PR não disparam CI. `branch-name.yml` sai dos repos de produto.
 
 ## [0.1.0] - 2026-10-27
 

@@ -88,6 +88,10 @@ marcada como quebra; aditivo sobe MINOR; correção sobe PATCH. Vai a 1.0.0 só
 por decisão do dono, registrada no CHANGELOG, depois do 0.1 do produto e de
 duas releases MINOR sem quebra; depois, quebra sobe MAJOR.
 
+Em 2026-11-11 o dono declarou 1.0.0 do produto: `talune-protocol` crate 1.0.0
+com wire 1.23 e tag `v1.23.0`; `talune-core`, `talune-audio` e `talune-client`
+em 1.0.0 com tag `v1.0.0`. `talune-design` segue em `meta.version` 3.
+
 6. Tag `vX.Y.Z`, uma por repo, nomeia a linha primária. No protocolo é a wire:
 `v1.13.0` significa wire 1.13 e o terceiro número é sempre 0; o crate fica no
 `Cargo.toml` e no CHANGELOG. Nos demais é o artefato.
@@ -132,11 +136,15 @@ release.
 
 | Repo | Artefato | Hoje | Wire | Última tag | CHANGELOG | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
-| `talune-protocol` | crate | `0.19.0` | `1.21` | `v1.3.0` | `1.11.0` | onze releases sem tag; linhas fora de fase |
-| `talune-core` | workspace | `0.2.0` | `1.21` via `0.19.0` | `v0.2.0` | `0.1.0` | tag sem entrada |
-| `talune-audio` | workspace | `0.1.0` | não fala | nenhuma | `[0.1.0]` | nunca lançado com tag |
+| `talune-protocol` | crate | `1.0.0` | `1.23` | `v1.3.0` | `1.23.0` | 1.0.0 preparado; tag `v1.23.0` do dono pendente |
+| `talune-core` | workspace | `1.0.0` | `1.23` via `1.0.0` | `v0.2.0` | `1.0.0` | 1.0.0 preparado; tag `v1.0.0` do dono pendente |
+| `talune-audio` | workspace | `1.0.0` | não fala | nenhuma | `1.0.0` | 1.0.0 preparado; tag `v1.0.0` do dono pendente |
 | `talune-design` | tokens | `meta.version` 3 | não fala | `v0.1.0` | `0.1.0` | sem versão de artefato |
-| `talune-client` | app | `0.1.0` | `1.19` via `0.17.0` | nenhuma | `[Unreleased]` | sem tag; shell + engine existem, UI placeholder |
+| `talune-client` | app | `1.0.0` | `1.23` via `1.0.0` | nenhuma | `1.0.0` | 1.0.0 preparado; tag `v1.0.0` do dono pendente |
+
+As tags `v1.23.0` (protocolo) e `v1.0.0` (core, áudio e cliente) só são criadas
+pelo dono depois do CI verde na main; a coluna "Hoje" registra o estado
+preparado, não uma tag já publicada.
 
 A tabela não é duplicada em cada repo: a wire é um fato do protocolo, o crate é
 um fato do manifesto e o mapeamento é o único dado que nenhum repo vê sozinho.

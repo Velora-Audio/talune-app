@@ -62,8 +62,11 @@ vira ADR pela skill `documentation-and-adrs`. Contrato passa por
 Cada repo tem seus próprios packs e o `skills-lock.json` correspondente. Não
 copie skill entre repos sem atualizar o lock.
 
-A raiz tem uma biblioteca ampla em `.agents/skills` (30 packs) e seu próprio
+A raiz tem uma biblioteca ampla em `.agents/skills` (31 packs) e seu próprio
 `skills-lock.json`. Use a raiz para processo e a cópia do repo para a stack.
+
+O fluxo operacional de branch, versão, pipeline e release está na skill
+`talune-release-and-versioning`.
 
 ## 4. Pesquisa e licenças
 
@@ -170,6 +173,14 @@ cargo test
   design e no cliente.
 - Só o dono cria tag, sobe MAJOR ou declara `1.0.0`. Agente sobe PATCH/MINOR e,
   na wire, MINOR com spec aprovada.
+- 1.0.0 do produto, declarado pelo dono em 2026-11-11: `talune-protocol` crate
+  1.0.0 com wire 1.23 e tag `v1.23.0`; `talune-core`, `talune-audio` e
+  `talune-client` em 1.0.0 com tag `v1.0.0`.
+- Pipeline de build e teste roda só em `push` na `main`; `develop`, `staging`,
+  `release/*`, `hotfix/*`, feature e PR não disparam CI. O gate local é a
+  barreira antes do merge.
+- Fluxo de integração: feature → develop → staging → main; `release/x.y.z` e
+  `hotfix/*` seguem o mesmo destino.
 - Nunca reescreva tag publicada.
 - Nunca faça push de `.env`, token ou artefato de build.
 
