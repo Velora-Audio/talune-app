@@ -311,6 +311,7 @@ impl FakeDaemon {
         )]
     }
 
+    #[allow(clippy::result_large_err)]
     fn cache_scope(&self, method: &str, id: u64, params: Value) -> Result<String, Message> {
         let Ok(parsed) = serde_json::from_value::<CacheScopeParams>(params) else {
             return Err(invalid_params(method, id));
