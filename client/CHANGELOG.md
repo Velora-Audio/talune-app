@@ -5,6 +5,14 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Fixed
+
+- Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
+- Álbum sem artista não inventa mais `fake-art-01` como artista (link some em vez de apontar para um artista inexistente).
+- Primeiro login sem tela de erro: a Home trata `unauthorized` de `catalog_home` (sem sessão e sem credencial de serviço no core) como convite "Entre para ouvir" com `#/auth`, mantendo as abas; `engine_unavailable` e demais códigos seguem erro com tentar de novo. Spec `2026-11-12-login-convite-visitante-e-redirecionamento.md`.
+- Depois de concluir o login, a UI vai sempre para a Música (`#/`), de qualquer rota: `sessaoAuth.concluirLogin` soma `entradas` só com `signedIn` e o `App` navega por `irAposLogin`, cujo destino deixou de depender da rota atual. Ler o status na abertura não redireciona. As Configurações não têm login próprio (só o link `#/auth`), travado por teste.
+- Home de visitante com credencial de serviço: o core não fabrica `requires_session`, então a página real só traz trilhos públicos; sem sessão e com `audience === 'guest'`, a Home mostra os trilhos e o convite "Entre para ouvir" (um só, o da seção travada quando existe). O conteúdo de visitante depende de `TIDAL_CLIENT_SECRET` no engine; sem ele segue só o convite. Pendência de configuração, sem conteúdo inventado.
+
 ## [1.0.0] - 2026-11-11
 
 Primeira release 1.0 do produto. Consome `talune-protocol` 1.0.0 (wire 1.23);

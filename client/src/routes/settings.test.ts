@@ -30,6 +30,9 @@ afterEach(() => {
 });
 
 describe('tela de configurações', () => {
+  it('sair derruba a sessão global junto com o estado local', () => {
+    expect(fonte).toContain('sessaoAuth.encerrar()');
+  });
   it('oferece os interruptores de accent do sistema e de selo de qualidade', () => {
     const { body } = render(Settings);
 
@@ -217,6 +220,12 @@ describe('tela de configurações', () => {
     expect(body).toContain('Nenhuma conta conectada neste aparelho.');
     expect(body).toContain('href="#/auth"');
     expect(body).toContain('Entrar com TIDAL');
+  });
+
+  it('não conclui login por conta própria: entrar é só o link para /auth, que registra a entrada', () => {
+    expect(fonte).not.toMatch(/authLogin|authComplete|authAutorizarEmbutido/);
+    expect(fonte).not.toContain('concluirLogin');
+    expect(fonte.match(/href="#\/auth"/g)).toHaveLength(1);
   });
 
   it('a saída da conta passa pelo comando real e confirma num diálogo', () => {
