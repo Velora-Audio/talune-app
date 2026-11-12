@@ -62,7 +62,7 @@ vira ADR pela skill `documentation-and-adrs`. Contrato passa por
 Cada repo tem seus próprios packs e o `skills-lock.json` correspondente. Não
 copie skill entre repos sem atualizar o lock.
 
-A raiz tem uma biblioteca ampla em `.agents/skills` (31 packs) e seu próprio
+A raiz tem uma biblioteca ampla em `.agents/skills` (47 packs) e seu próprio
 `skills-lock.json`. Use a raiz para processo e a cópia do repo para a stack.
 
 O fluxo operacional de branch, versão, pipeline e release está na skill
