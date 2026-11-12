@@ -52,6 +52,7 @@ jobs:
       # Mesmo branch do gatilho quando existir no repo irmão; senão develop.
       - name: resolver refs irmãos
         id: irmaos
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
         run: |
@@ -125,6 +126,7 @@ jobs:
       # Mesmo branch do gatilho quando existir no repo irmão; senão develop.
       - name: resolver refs irmãos
         id: irmaos
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
         run: |
