@@ -7,12 +7,13 @@ empacotados nesta release e não há build mobile no repositório.
 | --- | --- | --- | --- |
 | `.app` + `.dmg` | macOS | pronto | `./scripts/build-mac.sh` ou `release-macos.yml` |
 | Homebrew cask | macOS | pronto (modelo + cask local com SHA) | `build-mac.sh` gera `dist/homebrew/talune.rb` |
-| MSI + NSIS | Windows | pronto (alvo nativo do Tauri) | `npx tauri build --bundles msi,nsis` ou `scripts/build-windows.ps1` |
+| MSI + NSIS | Windows | pronto (alvo nativo do Tauri) | `scripts/build-windows.ps1` ou `release-windows.yml` |
 | MSIX | Windows | fora do Tauri; script + Windows SDK + assinatura | `scripts/build-msix.ps1` |
 | Flatpak | Linux | não viável agora (engine Linux ausente) | ver seção Flatpak |
 
-Nenhum desses builds roda automaticamente. O CI roda só em `push` na `main`; o
-release macOS é `workflow_dispatch`. Windows, MSIX e Flatpak são locais/manuais.
+Nenhum desses builds roda automaticamente. O CI roda só em `push` na `main`; os
+releases macOS e Windows são `workflow_dispatch`. MSIX e Flatpak são
+locais/manuais.
 
 ## macOS
 
@@ -32,9 +33,8 @@ src-tauri/target/<alvo>/release/bundle/dmg/Talune_<versão>_<arch>.dmg
 dist/homebrew/talune.rb
 ```
 
-O cask versionado em `packaging/homebrew/talune.rb` é modelo (`sha256 :no_check`
-e URL de release privado). Para tap público, use o SHA real impresso pelo script
-e uma URL pública do DMG.
+O cask publicado vive no repo público `Velora-Audio/talune-app`, com o SHA-256
+real do DMG 1.0.0. Estado e pendências em [distribuicao-macos.md](distribuicao-macos.md#repo-público-de-binários-antes-tap-homebrew-talune).
 
 ## Windows
 
@@ -65,6 +65,13 @@ para não quebrar o `windres` do toolchain GNU.
 ```powershell
 .\scripts\build-windows.ps1
 ```
+
+O `release-windows.yml` faz o mesmo no runner `windows-2022` por dispatch na
+`main`: checkout dos quatro repos, gate (`check`, `test`, engine), build
+`msi,nsis`, artifact e anexo direto no release do `talune-app` com o secret
+`TALUNE_RELEASE_TOKEN` (só o dono cria; `TALUNE_REPOS_TOKEN` só lê os irmãos).
+Para a 1.0.0, dispare com `tag: v1.0.0`, `protocol_ref: v1.23.0`, `core_ref:
+v1.0.0` e `audio_ref: v1.0.0`.
 
 ### MSIX
 
