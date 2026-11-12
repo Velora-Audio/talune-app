@@ -9,11 +9,15 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [Unreleased]
 
-As crates 0.18.0 (wire 1.20) e 0.19.0 (wire 1.21) foram intermediárias e não tagueadas; por decisão do dono, o squash delas é aceito e a tag da release será `v1.22.0`.
+## [1.23.0] - 2026-11-11
+
+Primeira release 1.0 do produto: wire 1.23, crate 1.0.0. A tag `v1.23.0`
+nomeia a wire; o crate 1.0.0 aparece no `Cargo.toml` e nesta entrada. As
+crates 0.18.0 a 0.21.0 foram intermediárias.
 
 ### Added
 
-- Protocolo v1.23 (`PROTOCOL_MINOR` = 23, crate 0.21.0), aditivo: a faixa atual informa se está salva. Spec em `docs/specs/2026-11-11-v1-23.md`.
+- Protocolo v1.23 (`PROTOCOL_MINOR` = 23, crate 1.0.0), aditivo: a faixa atual informa se está salva. Spec em `docs/specs/2026-11-11-v1-23.md`.
   - `saved?` em `track.started` e no `status`: `true` quando a faixa está na biblioteca, `false` quando não está, ausente quando o core não sabe (sem biblioteca ou sem marca no espelho). Engine antiga continua válida (campo ignorado) e cliente antigo ignora o campo (R8). 62 métodos, 14 eventos; schema, fixtures, `FakeDaemon` e `tests/contract.rs`. Tag `v1.23.0` só o dono cria.
 - Protocolo v1.22 (`PROTOCOL_MINOR` = 22, crate 0.20.0), aditivo: novidades
   de quem o usuário segue. Spec em `docs/specs/2026-11-10-v1-22.md`.

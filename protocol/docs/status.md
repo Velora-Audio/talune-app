@@ -4,7 +4,7 @@ Data: 2026-11-11.
 
 ## Feito
 
-- Protocolo v1.23 (`PROTOCOL_MINOR` = 23, crate 0.21.0), aditivo, decisão do dono em 2026-11-11. `saved?` em `track.started` e no `status`, do espelho local: `true`/`false` quando o core sabe, ausente quando não sabe. Sem o campo a UI mantém o comportamento atual (R8); engine e cliente antigos seguem válidos. 62 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e testes. Tag `v1.23.0` só o dono cria. Spec em `docs/specs/2026-11-11-v1-23.md`.
+- Protocolo v1.23 (`PROTOCOL_MINOR` = 23, crate 1.0.0), aditivo, decisão do dono em 2026-11-11. `saved?` em `track.started` e no `status`, do espelho local: `true`/`false` quando o core sabe, ausente quando não sabe. Sem o campo a UI mantém o comportamento atual (R8); engine e cliente antigos seguem válidos. 62 métodos, 14 eventos, schema, fixtures, `FakeDaemon` e testes. Tag `v1.23.0` só o dono cria. Spec em `docs/specs/2026-11-11-v1-23.md`.
 - `CollectionFeedParams::is_valid` (2026-11-10). O params do `collection.feed`
   valida o limite 1–100 pelo próprio tipo, como `LibraryHistoryParams` e
   `LibraryRecentAlbumsParams`; o `FakeDaemon` usa o método em vez do

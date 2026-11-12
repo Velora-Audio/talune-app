@@ -4,7 +4,7 @@ Atualizado em 2026-11-10.
 
 ## 1. Fase
 
-Wire v1.23 (crate 0.21.0), com schema, fixtures por método e evento e
+Wire v1.23 (crate 1.0.0), com schema, fixtures por método e evento e
 `FakeDaemon`. O contrato é único; o cliente é um só, Svelte 5 com runes sobre
 Tauri 2, em cinco alvos: Windows 11, macOS 13+, Android, iOS 16.4+ e Android TV.
 

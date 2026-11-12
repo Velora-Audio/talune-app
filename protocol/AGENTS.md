@@ -35,6 +35,8 @@ contém regra de negócio, áudio, UI ou dependência de plataforma.
   sem entrada `## [X.Y.Z]` no `CHANGELOG.md` com a versão do crate.
 - Só o dono cria, move ou apaga tag. A tabela de mapeamento está no ADR 0003 da
   raiz (`docs/adr/0003-wire-and-artifact-versioning.md`).
+- 1.0.0 do produto (decisão do dono em 2026-11-11): crate 1.0.0, wire 1.23,
+  tag `v1.23.0`. A tag do protocolo nomeia a wire, não o crate.
 
 ## Fluxo
 
@@ -104,12 +106,13 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
 ## Git e branches
 
-- `main` é protegida por convenção: não commite nem faça push direto nela.
+- `main` é produção e a única branch com CI; `staging` é pré-release; `develop` é integração; `release/x.y.z` estabiliza. O fluxo é feature → develop → staging → main.
+- `main` é protegida por convenção: não commite nem faça push direto nela; o merge vem de `staging` ou `release/x.y.z`.
 - Crie branch curta: `feat/...`, `fix/...`, `docs/...`, `test/...`, `refactor/...`, `chore/...`, `ci/...`, `build/...`, `perf/...`, `hotfix/...`, `release/...`, `audit/...` ou `integration/...`.
 - Instale os hooks locais com `./scripts/install-git-hooks.sh` (macOS/Linux) ou `.\scripts\install-git-hooks.ps1` (Windows).
 - Os hooks bloqueiam commit/push em `main`/`develop`, validam Conventional Commits e checam whitespace.
 - Não use `--no-verify`. Se o hook falhar, corrija a causa.
-- Mudança entra por PR; o CI é o gate final. O plano gratuito do GitHub não oferece branch protection em repo privado, então o hook local é a primeira barreira e o CI é a segunda.
+- CI roda só em push na `main`; PR, develop, staging, release e feature não disparam pipeline. O gate local é a barreira antes do merge.
 
 ## Modelos e custo
 
