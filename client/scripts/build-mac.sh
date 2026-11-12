@@ -137,7 +137,7 @@ mkdir -p "$CASK_DIR"
   echo "  desc \"Desktop client for Talune\""
   echo "  homepage \"https://github.com/Velora-Audio/talune-client\""
   echo ""
-  echo "  depends_on macos: \">= :sonoma\""
+  echo "  depends_on macos: :sonoma"
   if [ -n "$ARCH_LINE" ]; then
     echo "$ARCH_LINE"
   fi

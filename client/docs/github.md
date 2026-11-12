@@ -13,8 +13,8 @@ e
 - O CI roda só em `push` na `main`; o release macOS é `workflow_dispatch`.
 - O `talune-client` **não tem** o secret `TALUNE_REPOS_TOKEN`; os jobs `rust` e
   `engine` falham no checkout dos irmãos. O `talune-core` tem.
-- Não existe repo público de assets, tap Homebrew, manifest Winget nem conta na
-  Store.
+- Não existe repo público de assets, manifest Winget nem conta na Store. O tap
+  Homebrew `Velora-Audio/homebrew-talune` existe e é público desde 2026-11-12.
 
 ## Custo de Actions (fatos)
 

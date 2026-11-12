@@ -109,9 +109,10 @@ Apple Silicon, `aarch64-apple-darwin` gera um DMG menor e mais rápido.
 
 ## Instalar com Homebrew
 
-O cask de exemplo do outro projeto usa a DSL estruturada de `postflight_steps`
-com `run` e o token `{{appdir}}`, que é a forma oficial do Homebrew. O modelo
-em `packaging/homebrew/talune.rb` segue a mesma forma.
+O cask usa a DSL estruturada de `postflight_steps` com `run` e o token
+`{{appdir}}`, que o Homebrew 7.0.13 carrega sem erro. O cask publicado vive no
+tap `Velora-Audio/homebrew-talune`; o `dist/homebrew/talune.rb` gerado pelo
+script de build serve de base para atualizar versão e SHA-256.
 
 ### Cask local (recomendado para o amigo)
 
@@ -129,14 +130,29 @@ use a instalação sem Homebrew abaixo.
 
 ### Tap público
 
-1. Crie um repositório `homebrew-talune` com `Casks/talune.rb`.
-2. Copie o modelo de `packaging/homebrew/talune.rb`.
-3. Troque `sha256 :no_check` pelo SHA-256 impresso pelo script.
-4. Confira a URL: o nome do asset precisa ser exatamente o que o Tauri gerou
+O tap `Velora-Audio/homebrew-talune` é público desde 2026-11-12 e tem
+`Casks/talune.rb` na versão 1.0.0 (aarch64, SHA-256 `fe8fbd37…`, igual ao DMG
+gerado localmente). `brew tap` e a leitura do cask não pedem token. O código do
+cliente continua privado.
+
+A `url` do cask aponta para o release `v1.0.0` do próprio
+`Velora-Audio/homebrew-talune` (público, sem código do produto), então o
+download é anônimo e dispensa token. Estado do download:
+
+- O release `v1.0.0` ainda não existe: `brew fetch --cask velora-audio/talune`
+  termina em 404. É o único passo pendente, e só o dono cria tag/release.
+- Depois do release com o DMG anexado, `brew install --cask talune`
+  funciona em qualquer Mac, sem token e sem login.
+
+Para publicar uma versão nova:
+
+1. Gere o DMG e copie o SHA-256 impresso pelo script.
+2. Atualize `version` e `sha256` em `Casks/talune.rb` no tap.
+3. Confira a URL: o nome do asset precisa ser exatamente o que o Tauri gerou
    (`Talune_<versão>_universal.dmg`, `..._aarch64.dmg` ou `..._x64.dmg`). O
    `version` do cask e a tag do release precisam bater com o `version` do
    `src-tauri/tauri.conf.json`.
-5. Instale:
+4. Instale:
 
 ```bash
 brew tap velora-audio/talune
@@ -145,6 +161,19 @@ brew install --cask talune
 
 O `postflight_steps` remove o atributo de quarentena do app. Sem isso, um app
 ad-hoc sem notarização pode ser bloqueado pelo Gatekeeper.
+
+#### Pendências do cask no tap
+
+`brew audit --cask velora-audio/talune/talune` (Homebrew 7.0.13) falha hoje por
+dois motivos. Os dois foram corrigidos num clone local e o audit passou, mas a
+correção ainda não foi enviada ao tap:
+
+- `Use sha256 :no_check when URL is unversioned`: a `url` está com a versão
+  escrita à mão. Troque por
+  `.../download/v#{version}/Talune_#{version}_aarch64.dmg`.
+- Aviso de depreciação em `depends_on macos: ">= :sonoma"`: use
+  `depends_on macos: :sonoma`. O `scripts/build-mac.sh` gera o cask local com a
+  forma antiga e dispara o mesmo aviso.
 
 ## Instalar sem Homebrew
 
@@ -173,9 +202,23 @@ Para distribuir sem esse passo, use um Apple Developer ID e notarize:
 - `APPLE_PASSWORD`
 - `APPLE_TEAM_ID`
 
-Configure como secrets e exporte no passo de build do workflow. O Tauri assina
-e notariza quando essas variáveis estão presentes. Sem conta de desenvolvedor,
-mantenha o `xattr` no cask.
+O `release-macos.yml` já lê esses secrets: importa o certificado num keychain
+temporário e repassa `APPLE_ID`, `APPLE_PASSWORD` e `APPLE_TEAM_ID` ao
+`npx tauri build`. O Tauri assina e notariza quando as variáveis estão
+presentes. Sem conta de desenvolvedor, mantenha o `xattr` no cask.
+
+### Gatekeeper: estado dos três caminhos
+
+| Caminho | Estado | Ação do usuário |
+| --- | --- | --- |
+| Cask do Homebrew | O `postflight_steps` do cask do tap roda `xattr -dr com.apple.quarantine` em `Talune.app` (`must_succeed: false`). | Nenhuma. |
+| DMG direto | Documentado em "Instalar sem Homebrew": `xattr -dr` e, se o macOS ainda barrar, **Abrir mesmo assim** em `Ajustes → Privacidade e Segurança`. | Os dois passos manuais. |
+| Notarização | O workflow lê `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` e `APPLE_TEAM_ID`. Sem `APPLE_CERTIFICATE`, o passo do certificado imprime "build ad-hoc" e sai com 0. | Nenhuma, depois que houver Developer ID e os secrets. |
+
+Sem os secrets o build segue ad-hoc, conforme a leitura do workflow. Não foi
+executado: um secret ausente chega ao passo de build como string vazia, e se o
+Tauri trata `APPLE_ID`, `APPLE_PASSWORD` e `APPLE_TEAM_ID` vazios como
+"não configurado" só o CI confirma.
 
 ## Dev no Mac
 
