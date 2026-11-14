@@ -5,6 +5,10 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Changed
+
+- Configurações reorganizadas em cinco seções (Conta, Áudio, Aparência, Idioma, Sobre): modo exclusivo vira linha própria da seção Áudio, capas animadas passam para Aparência (`#/settings/capas` segue válido) e as linhas de cada seção ganham divisor. Nenhuma opção removida; as ações são as mesmas.
+
 ### Fixed
 
 - Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
