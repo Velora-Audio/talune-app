@@ -121,6 +121,30 @@ npx tauri build --config src-tauri/tauri.microsoftstore.conf.json
 O config força `webviewInstallMode: offlineInstaller`. Na Store, o NSIS instala
 com `/S` e o MSI com `/quiet`. O instalador precisa ser assinado.
 
+## Atualização automática (checklist de release)
+
+1. Dispare `release-windows` e `release-macos` na `main` com a mesma `tag`
+   (`vX.Y.Z` no `talune-app`); cada um sobe os instaladores, os artefatos do
+   updater (`.nsis.zip`/`.msi.zip`/`.app.tar.gz` + `.sig`) e o fragmento da
+   própria plataforma (`latest-windows.json` / `latest-darwin.json`).
+2. Confira que o `updater-manifest.yml` rodou (dispara sozinho ao concluir
+   os dois; aceite `workflow_dispatch` com a `tag` se algum falhar) e que o
+   `latest.json` do release tem as cinco chaves: `windows-x86_64` (aponta
+   para o NSIS, fallback), `windows-x86_64-nsis`, `windows-x86_64-msi`,
+   `darwin-aarch64` e `darwin-x86_64` (ambas para o mesmo `.app.tar.gz`
+   universal). Cada instalação atualiza pelo mesmo tipo de instalador.
+3. Quem está na 1.1.0 (sem updater) migra instalando manualmente a primeira
+   versão com updater, uma vez; dali em diante o app se atualiza sozinho.
+   Quem está no MSI recebe o MSI (chave `windows-x86_64-msi`); o MSI é
+   per-machine e exige admin/UAC na atualização, enquanto o NSIS é
+   por-usuário (`currentUser`, sem elevação).
+4. macOS sem admin em `/Applications`: o updater não escreve em pasta de
+   outro dono — documentado como limitação; com o app em `/Applications`
+   (instalação com admin), a atualização roda normal.
+5. Quando a primeira versão com updater for publicada, aplique
+   `auto_updates true` no cask em `Velora-Audio/talune-app` para o Homebrew
+   não brigar com o updater interno.
+
 ## Flatpak
 
 O Tauri tem guia oficial de Flathub, mas o Flatpak é montado a partir do `.deb`

@@ -20,10 +20,10 @@ fora do cliente. O endpoint canônico passa a ser
 | --- | --- |
 | Licença | MIT OR Apache-2.0 (página docs.rs do crate) |
 | Checagem | `UpdaterExt::updater()` + `Updater::check()` devolve `Option<Update>` |
-| Download | `Update::download_and_install(on_chunk, on_finish)` com progresso por chunk |
+| Download | `Update::download(on_chunk, on_finish)` devolve bytes; `Update::install(&bytes)` verifica e instala |
 | Assinatura | minisign: `pubkey` no `tauri.conf.json`, `.sig` ao lado do artefato, verificação antes de instalar |
-| Alvos | `windows-x86_64` (NSIS passivo, reinicia sozinho) e `darwin-aarch64`/`darwin-x86_64` (`.app.tar.gz`, relançar manual) |
-| Config | `plugins.updater { active, dialog: false, endpoints, pubkey }` + `bundle.createUpdaterArtifacts: true` |
+| Alvos | `windows-x86_64[-nsis|-msi]` (passivo, sai e relança) e `darwin-aarch64`/`darwin-x86_64` (`.app.tar.gz` universal, relançar manual) |
+| Config | `plugins.updater { active, dialog: false, endpoints, pubkey, windows.installMode: passive }` + `bundle { createUpdaterArtifacts: true, windows.nsis.installMode: currentUser }` |
 
 ## Decisão
 
@@ -33,33 +33,41 @@ fora do cliente. O endpoint canônico passa a ser
    (spec `2026-11-06-janela-personalizada.md`); o updater não cria segunda
    fonte de verdade nem permissão nova de SO.
 3. Download automático só com "Atualizar automaticamente" ligado (padrão) e
-   sem reprodução em curso; com reprodução, o estado fica `disponivel` e a
-   tentativa volta no próximo ciclo. Download manual ignora a trava (consentimento
-   explícito). Instalação e reinício nunca são automáticos.
+   sem reprodução em curso; o modo automático só baixa (guarda os bytes,
+   estado `pronto`) e nunca instala nem reinicia. Instalar exige o botão
+   "Instalar e reiniciar" e, no macOS, relançar exige o botão "Reiniciar
+   agora". Download manual ignora a trava (consentimento explícito).
 4. A UI só exibe o estado (`ocioso`, `verificando`, `disponivel {versao,
-   notas}`, `baixando {progresso}`, `pronto`, `erro`, `atualizado`) e envia
-   intenções (`updater_verificar`, `updater_baixar_instalar`, `updater_adiar`,
-   `updater_auto_get/set`) por comando/evento `talune://updater-status`.
+   notas}`, `baixando {progresso}`, `pronto`, `reiniciar`, `erro`,
+   `atualizado`) e envia intenções (`updater_verificar`,
+   `updater_baixar_instalar`, `updater_instalar`, `updater_reiniciar`,
+   `updater_adiar`, `updater_auto_get/set`) por comando/evento `talune://updater-status`.
 5. Chave minisign fora de qualquer repo: privada e senha em
    `C:\Users\gusmunix\.tauri\` (ACL só do dono), pública no
    `tauri.conf.json`, par de secrets `TAURI_SIGNING_PRIVATE_KEY*` no
    `talune-client` para o CI assinar.
 6. `latest.json` no formato Tauri v2 (`version`, `notes`, `pub_date`,
    `platforms.<alvo> { url, signature }`) sobe para o release do
-   `talune-app`; cada workflow (Windows/macOS) faz merge da sua plataforma
-   sobre o arquivo existente (`scripts/updater-latest.mjs` + `--clobber`).
+   `talune-app`: cada workflow (Windows/macOS) sobe só o fragmento da
+   própria plataforma (`scripts/updater-latest.mjs` + `--clobber` no próprio
+   arquivo) e `updater-manifest.yml` funde os fragmentos em `latest.json`
+   do zero (`scripts/updater-manifest.mjs` + `--clobber`), sem merge
+   incremental e sem corrida.
 7. Instalado via Homebrew: recomendar `auto_updates true` no cask (mudança
-   proposta ao `talune-builds`, fora deste repo).
+   no `Velora-Audio/talune-app`, fora deste repo, só quando a primeira
+   versão com updater for publicada).
 
 ## Alternativas consideradas
 
 - `dialog: true` do plugin: mostra diálogo nativo fora do design e fora do
   i18n pt-BR/en/es; rejeitado, a UI própria já cobre.
 - Download automático durante reprodução: rejeitado; o download compete por
-  banda com o streaming e a instalação é o passo disruptivo — adiar o
-  download até a pausa custa no máximo um ciclo de 6 h.
-- Reinício automático pós-instalação no macOS: rejeitado; o plugin exige
-  relançar manual no mac, e no Windows o instalador passivo já reinicia.
+  banda com o streaming — adiar o download até a pausa custa no máximo um
+  ciclo de 6 h.
+- Instalação automática após o download: rejeitada; instalar encerra o app
+  no Windows e troca arquivos sob o usuário — exige o botão "Instalar e
+  reiniciar". Reinício automático no macOS: rejeitado; exige o botão
+  "Reiniciar agora".
 
 ## Consequências
 
@@ -67,7 +75,8 @@ fora do cliente. O endpoint canônico passa a ser
   (só comandos/evento) e sem permissão de updater na capability (o WebView
   não toca no plugin; a CSP não muda).
 - Workflows passam os secrets de assinatura no build e publicam `.sig` +
-  `latest.json`; sem secret, o build local gera artefato sem assinatura e o
+  fragmentos (`latest-windows.json`, `latest-darwin.json`); `updater-manifest.yml`
+  funde em `latest.json`; sem secret, o build local gera artefato sem assinatura e o
   updater o recusa.
 - Perder a chave privada inviabiliza updates assinados futuros: backup da
   chave e da senha com o dono.
