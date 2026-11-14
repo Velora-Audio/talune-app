@@ -80,6 +80,13 @@ pub fn reopen_fallback(event: &DeviceEvent) -> Fallback {
     }
 }
 
+pub fn write_recovery(mode: OutputMode, error: &OutputError) -> Option<DeviceEvent> {
+    if mode != OutputMode::Shared || !shared_recoverable(error) {
+        return None;
+    }
+    Some(DeviceEvent::StreamInvalidated)
+}
+
 pub struct DefaultWatcher {
     _registration: DeviceEventRegistration,
 }
@@ -269,6 +276,35 @@ mod tests {
             let fallback = reopen_fallback(&event);
             assert_eq!(fallback.reason, FallbackReason::DeviceNotFound);
             assert!(!fallback.message.is_empty());
+        }
+    }
+
+    #[test]
+    fn write_error_recovers_silently_only_in_shared_with_a_gone_device() {
+        for error in [
+            OutputError::Disconnected("caiu".to_string()),
+            OutputError::NotFound("sumiu".to_string()),
+        ] {
+            assert_eq!(
+                write_recovery(OutputMode::Shared, &error),
+                Some(DeviceEvent::StreamInvalidated)
+            );
+        }
+        for error in [
+            OutputError::Disconnected("caiu".to_string()),
+            OutputError::NotFound("sumiu".to_string()),
+            OutputError::Busy("ocupado".to_string()),
+            OutputError::FormatUnsupported("recusado".to_string()),
+            OutputError::Other("interno".to_string()),
+        ] {
+            assert_eq!(write_recovery(OutputMode::Exclusive, &error), None);
+        }
+        for error in [
+            OutputError::Busy("ocupado".to_string()),
+            OutputError::FormatUnsupported("recusado".to_string()),
+            OutputError::Other("interno".to_string()),
+        ] {
+            assert_eq!(write_recovery(OutputMode::Shared, &error), None);
         }
     }
 

@@ -9,8 +9,8 @@ pub mod win;
 
 #[cfg(windows)]
 pub use default::{
-    decide, follows_default, reopen_fallback, shared_recoverable, DefaultWatcher, DeviceAction,
-    DeviceEvent, DeviceSelection,
+    decide, follows_default, reopen_fallback, shared_recoverable, write_recovery, DefaultWatcher,
+    DeviceAction, DeviceEvent, DeviceSelection,
 };
 #[cfg(windows)]
 pub use pipe::{create_pipe, current_user_sid, pipe_name_for_sid};
