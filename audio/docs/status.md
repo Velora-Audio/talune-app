@@ -21,6 +21,15 @@ fica no `talune-client`.
 - `talune-audio-sidecar` com queda do exclusivo para o shared com fallback
   declarado (`DeviceBusy` ou `FormatUnsupported`) quando o dispositivo recusa
   o exclusivo; falha dura (`NotFound`, `Disconnected`) continua como erro.
+- `talune-audio-sidecar` com a saída compartilhada seguindo o padrão do
+  sistema (`windows/sidecar/src/default.rs`): seleção normalizada
+  (`None`/vazio/`"default"` = padrão do sistema), decisão pura
+  (`decide()`: modo + seleção + evento → `Stay`/`ReopenDefault`/`ReportError`),
+  `DefaultWatcher` com `IMMNotificationClient` do `wasapi`
+  (`OnDefaultDeviceChanged` render console/multimídia e `OnDeviceRemoved`) e
+  `WasapiOutput::reopen_shared_default` (reabre no padrão atual com `Fallback`
+  `DeviceNotFound` declarado e preserva o contador de frames; exclusivo segue
+  reportando erro). Sem dependência nova.
 - `talune-audio-sidecar` com o exclusivo abrindo por polling antes de evento.
   A crate `wasapi` 0.26.0 documenta, em `src/api.rs:1219-1220`, que o driver
   USB de áudio padrão do Windows engasga em exclusivo com evento, e em
@@ -60,10 +69,11 @@ fica no `talune-client`.
   DPAPI para o root consumir igual nos dois alvos. Código e 5 testes só
   compilam em macOS (`security-framework`); neste Windows o crate compila vazio
   e o gate Apple desta crate está pendente de runner macOS.
-- 75 testes executados: 68 no workspace Windows (4 ignorados, as sondas de
+- 85 testes executados: 78 no workspace Windows (4 ignorados, as sondas de
   hardware) e 7 no workspace Apple (os 7 do Apple rodam em Windows porque
   cobrem só `format.rs`). Os 6 de `coreaudio.rs` exigem macOS e não entram
-  nessa contagem.
+  nessa contagem. Os 10 de `sidecar/src/default.rs` cobrem a decisão pura
+  (modo + seleção + evento) e o registro do watcher, sem hardware.
 - `tokio/macros` habilitado no workspace. O crate voltou a compilar fora de
   `cargo test` e `cargo build --release` entrou no gate.
 - CI com jobs Windows, macOS e check cruzado dos alvos aarch64.
@@ -86,7 +96,7 @@ Executado em Windows, toolchain instalada `stable-x86_64-pc-windows-gnu`:
 cargo fmt --all --check                    ok
 cargo build --release                      ok
 cargo clippy --all-targets -- -D warnings  ok
-cargo test                                 ok, 68 testes (4 ignorados, as sondas)
+cargo test                                 ok, 78 testes (4 ignorados, as sondas)
 cargo check --target aarch64-apple-darwin  ok
 cargo check --target aarch64-apple-ios     ok
 cargo check --target aarch64-linux-android ok
@@ -124,6 +134,11 @@ runner macOS: `cd apple` + `cargo fmt --all --check`, `cargo build --release`,
   próprio, sem `tauri-build`). Este repo expõe `serve()` e a porta
   `DomainHandler`; quem cria o pipe, aceita a conexão e injeta o despacho é o
   composition root no cliente.
+- **Reabertura no padrão**: `decide()`, `DefaultWatcher` e
+  `reopen_shared_default` estão prontos neste repo, mas o loop que observa o
+  watcher, chama `decide()` e reabre sem erro para a UI mora no composition
+  root no `talune-client` (fora deste repo). O cliente também precisa oferecer
+  "padrão do sistema" enviando `device.select` com `device: null`.
 - **Domínio no pipe**: sem handler plugado, o servidor responde
   `unsupported_method` fora de `ping` e `session.*` (`NullHandler`). Com o
   handler do root, os métodos vão ao dispatch. O servidor continua sem
