@@ -1,6 +1,7 @@
 <script lang="ts">
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
   interface Propriedades {
@@ -28,12 +29,13 @@
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
   const artistaTexto = $derived(artista?.trim() ?? '');
   const meta = $derived([data?.trim(), tipo?.trim()].filter(Boolean).join(' · '));
+  const dicio = $derived(dicionarioAtivo());
 </script>
 
 <section class="lancamento" aria-labelledby="lancamento-titulo">
-  <h2 id="lancamento-titulo" class="subtitulo">Lançamento recente</h2>
+  <h2 id="lancamento-titulo" class="subtitulo">{t(dicio, 'artista.lancamento-recente')}</h2>
 
-  <button type="button" class="lancamento-cartao" aria-label={`Abrir ${titulo}`} onclick={aoAbrir}>
+  <button type="button" class="lancamento-cartao" aria-label={t(dicio, 'artista.abrir', { titulo })} onclick={aoAbrir}>
     <span class="lancamento-capa">
       {#if capaUrl}
         <img class="capa-imagem" src={capaUrl} alt="" loading="lazy" {@attach falhaDeCapa(capaUrl)} />

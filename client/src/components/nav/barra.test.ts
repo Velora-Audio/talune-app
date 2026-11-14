@@ -37,7 +37,7 @@ describe('barra de navegação', () => {
     const busca = fonte('CampoBusca.svelte');
 
     expect(busca).toContain("get('escopo')");
-    expect(busca).toContain("'Buscar na minha biblioteca'");
+    expect(busca).toContain('nav.busca.biblioteca');
     expect(busca).toContain('placeholder={placeholder}');
   });
 
@@ -67,8 +67,8 @@ describe('barra de navegação', () => {
   it('conta mostra entrar ou avatar, sem nome inferido', () => {
     const conta = fonte('ContaNav.svelte');
 
-    expect(conta).toContain('Entrar');
-    expect(conta).toContain('aria-label="Conta"');
+    expect(conta).toContain('nav.conta.entrar');
+    expect(conta).toContain('nav.conta.conta');
     expect(conta).not.toContain('Criar conta');
   });
 
@@ -102,7 +102,7 @@ describe('barra de navegação', () => {
 
     expect(barra).toBeGreaterThan(-1);
     expect(router).toBeGreaterThan(barra);
-    expect(app).toContain('rotulo="Navegação"');
+    expect(app).toContain('app.navegacao');
   });
 
   it('a barra gruda no topo da rolagem e não pinta fundo próprio', () => {

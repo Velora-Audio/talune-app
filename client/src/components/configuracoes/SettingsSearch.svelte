@@ -1,21 +1,25 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   interface Propriedades {
     valor?: string;
-    rotulo?: string;
-    placeholder?: string;
+    rotulo?: string | null;
+    placeholder?: string | null;
     aoLimpar?: (() => void) | null;
   }
 
   let {
     valor = $bindable(''),
-    rotulo = 'Buscar nas configurações',
-    placeholder = 'Buscar nas configurações',
+    rotulo = null,
+    placeholder = null,
     aoLimpar = null,
   }: Propriedades = $props();
 
   const id = $props.id();
+  const dicio = $derived(dicionarioAtivo());
+  const rotuloVisivel = $derived(rotulo ?? t(dicio, 'ajustes.busca.rotulo'));
+  const placeholderVisivel = $derived(placeholder ?? t(dicio, 'ajustes.busca.placeholder'));
+  const limparRotulo = $derived(t(dicio, 'ajustes.busca.limpar'));
 
   let campo = $state<HTMLInputElement | null>(null);
 
@@ -51,14 +55,14 @@
 <svelte:window onkeydown={atalho} />
 
 <div class="busca" role="search">
-  <label class="rotulo" for={id}>{rotulo}</label>
+  <label class="rotulo" for={id}>{rotuloVisivel}</label>
   <div class="campo">
     <span class="glifo" aria-hidden="true"><Icone nome="buscar" tamanho="pequeno" /></span>
     <input
       class="entrada"
       id={id}
       type="search"
-      {placeholder}
+      placeholder={placeholderVisivel}
       bind:value={valor}
       bind:this={campo}
       autocomplete="off"
@@ -66,7 +70,7 @@
       onkeydown={tecla}
     />
     {#if valor !== ''}
-      <button class="limpar" type="button" aria-label="Limpar busca" onclick={limpar}>
+      <button class="limpar" type="button" aria-label={limparRotulo} onclick={limpar}>
         <Icone nome="fechar" tamanho="pequeno" />
       </button>
     {/if}

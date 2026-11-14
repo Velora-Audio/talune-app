@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { rotuloRepeticao } from '../../lib/tocador/repeticao';
   import BotaoIcone from './BotaoIcone.svelte';
 
@@ -28,50 +29,52 @@
 
   const iconeRepetir = $derived(repeticao === 'One' ? 'repetir-1' : 'repetir');
   const ativoRepetir = $derived(repeticao !== null && repeticao !== 'Off');
+  const dicio = $derived(dicionarioAtivo());
+  const nadaTocando = $derived(t(dicio, 'player.nada-tocando'));
 </script>
 
 <div class="transporte">
   <BotaoIcone
-    rotulo="Embaralhar"
+    rotulo={t(dicio, 'player.embaralhar')}
     nome="embaralhar"
     foco="tocador-embaralhar"
     pressionado={embaralhado}
     desabilitado={!podeTransportar}
-    motivo="Nada tocando"
+    motivo={nadaTocando}
     aoAcionar={aoEmbaralhar}
   />
   <BotaoIcone
-    rotulo="Anterior"
+    rotulo={t(dicio, 'player.anterior')}
     nome="anterior"
     foco="tocador-anterior"
     desabilitado={!podeTransportar}
-    motivo="Nada tocando"
+    motivo={nadaTocando}
     aoAcionar={aoAnterior}
   />
   <BotaoIcone
-    rotulo={tocando ? 'Pausar' : 'Tocar'}
+    rotulo={tocando ? t(dicio, 'player.pausar') : t(dicio, 'player.tocar')}
     nome={tocando ? 'pausar' : 'tocar'}
     foco="tocador-tocar"
     destaque
     desabilitado={!podeTransportar}
-    motivo="Nada tocando"
+    motivo={nadaTocando}
     aoAcionar={aoAlternar}
   />
   <BotaoIcone
-    rotulo="Próxima"
+    rotulo={t(dicio, 'player.proxima')}
     nome="proxima"
     foco="tocador-proxima"
     desabilitado={!podeTransportar}
-    motivo="Nada tocando"
+    motivo={nadaTocando}
     aoAcionar={aoProxima}
   />
   <BotaoIcone
-    rotulo={rotuloRepeticao(repeticao)}
+    rotulo={rotuloRepeticao(repeticao, dicio)}
     nome={iconeRepetir}
     foco="tocador-repetir"
     pressionado={ativoRepetir}
     desabilitado={!podeTransportar}
-    motivo="Nada tocando"
+    motivo={nadaTocando}
     aoAcionar={aoRepetir}
   />
 </div>

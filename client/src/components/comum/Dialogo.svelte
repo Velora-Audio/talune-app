@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import Botao from './Botao.svelte';
 
   interface Propriedades {
@@ -7,8 +8,8 @@
     descricao?: string | null;
     consequenciaTitulo?: string | null;
     consequenciaTexto?: string | null;
-    textoConfirmar?: string;
-    textoCancelar?: string;
+    textoConfirmar?: string | null;
+    textoCancelar?: string | null;
     tomConfirmar?: 'perigo' | 'primario';
     aoConfirmar: () => void;
     aoCancelar: () => void;
@@ -20,8 +21,8 @@
     descricao = null,
     consequenciaTitulo = null,
     consequenciaTexto = null,
-    textoConfirmar = 'Confirmar',
-    textoCancelar = 'Cancelar',
+    textoConfirmar = null,
+    textoCancelar = null,
     tomConfirmar = 'primario',
     aoConfirmar,
     aoCancelar,
@@ -29,6 +30,9 @@
   }: Propriedades = $props();
 
   const id = $props.id();
+  const dicio = $derived(dicionarioAtivo());
+  const confirmarTexto = $derived(textoConfirmar ?? t(dicio, 'comum.confirmar'));
+  const cancelarTexto = $derived(textoCancelar ?? t(dicio, 'comum.cancelar'));
 
   let caixa = $state<HTMLDialogElement | null>(null);
   let focoAnterior: HTMLElement | null = null;
@@ -93,10 +97,10 @@
 
     <div class="acoes">
       <Botao variante="secundario" autofocus aoClicar={() => encerrar(aoCancelar)}>
-        {textoCancelar}
+        {cancelarTexto}
       </Botao>
       <Botao variante={tomConfirmar} aoClicar={() => encerrar(aoConfirmar)}>
-        {textoConfirmar}
+        {confirmarTexto}
       </Botao>
     </div>
   </div>

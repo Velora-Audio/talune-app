@@ -120,6 +120,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
+          TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
         run: npx tauri build --target "$TARGET"
       - uses: actions/upload-artifact@v4
         with:

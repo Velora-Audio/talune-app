@@ -25,6 +25,7 @@
 
 <script lang="ts">
   import Icone from '../Icone.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
@@ -91,6 +92,8 @@
   let temAdicionar = $derived(aoAdicionar !== null);
   let raiz: HTMLElement | undefined = $state(undefined);
   const aoClicarLinha = $derived(aoSelecionar ?? aoTocar);
+  const dicio = $derived(dicionarioAtivo());
+  const reproduzirTitulo = $derived(t(dicio, 'comum.reproduzir-titulo', { titulo }));
 
   function abrirMenu(evento: MouseEvent): void {
     const alvo = evento.currentTarget;
@@ -111,7 +114,7 @@
       <button
         type="button"
         class="gatilho-capa"
-        aria-label={`Reproduzir ${titulo}`}
+        aria-label={reproduzirTitulo}
         onclick={() => aoTocar(id)}
       >
         <img
@@ -123,7 +126,7 @@
         />
         <span class="sobre-capa">
           {#if tocando}
-            <span class="equalizer" aria-label="Tocando">
+            <span class="equalizer" aria-label={t(dicio, 'comum.tocando')}>
               <span class="equalizer-bar"></span>
               <span class="equalizer-bar"></span>
               <span class="equalizer-bar"></span>
@@ -138,11 +141,11 @@
       <button
         type="button"
         class="gatilho-numero"
-        aria-label={`Reproduzir ${titulo}`}
+        aria-label={reproduzirTitulo}
         onclick={() => aoTocar(id)}
       >
         {#if tocando}
-          <span class="equalizer" aria-label="Tocando">
+          <span class="equalizer" aria-label={t(dicio, 'comum.tocando')}>
             <span class="equalizer-bar"></span>
             <span class="equalizer-bar"></span>
             <span class="equalizer-bar"></span>
@@ -168,7 +171,7 @@
         <span class="linha-titulo-faixa">
           <span class="titulo">{titulo}</span>
           {#if explicito}
-            <span class="selo-explicito" aria-label="Conteúdo explícito" title="Explícito">
+            <span class="selo-explicito" aria-label={t(dicio, 'comum.explicito')} title={t(dicio, 'comum.explicito-curto')}>
               <Icone nome="explicito" tamanho="pequeno" />
             </span>
           {/if}
@@ -201,7 +204,7 @@
       <button
         type="button"
         class={['botao-acao', naBiblioteca && 'ativo']}
-        aria-label={naBiblioteca ? 'Adicionado à biblioteca' : 'Adicionar à biblioteca'}
+        aria-label={naBiblioteca ? t(dicio, 'comum.adicionado-biblioteca') : t(dicio, 'comum.adicionar-biblioteca')}
         onclick={() => aoAdicionar?.(id)}
       >
         <Icone nome={naBiblioteca ? 'confirmado' : 'adicionar'} tamanho="pequeno" />
@@ -212,7 +215,7 @@
       <button
         type="button"
         class={['botao-acao', 'botao-favorito', favorita && 'ativo']}
-        aria-label={aoFavoritar === null ? 'Faixa curtida' : favorita ? 'Remover dos favoritos' : 'Favoritar faixa'}
+        aria-label={aoFavoritar === null ? t(dicio, 'comum.faixa-curtida') : favorita ? t(dicio, 'comum.remover-favoritos') : t(dicio, 'comum.favoritar-faixa')}
         disabled={aoFavoritar === null}
         onclick={() => aoFavoritar?.(id)}
       >
@@ -228,7 +231,7 @@
       <button
         type="button"
         class="botao-acao menu"
-        aria-label={`Mais ações para ${titulo}`}
+        aria-label={t(dicio, 'comum.mais-acoes-para', { titulo })}
         onclick={abrirMenu}
       >
         <Icone nome="reticencias" tamanho="pequeno" />

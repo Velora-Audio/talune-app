@@ -44,7 +44,7 @@ beforeEach(async () => {
 });
 
 describe('saidaAudio', () => {
-  it('carrega dispositivos e adota o padrão só quando nada está selecionado', async () => {
+  it('carrega dispositivos sem adotar id: nulo segue no padrão do sistema', async () => {
     comandos.devicesList.mockResolvedValue([
       { id: 'fones', name: 'Fones', isDefault: false },
       { id: 'alto-falantes', name: 'Alto-falantes', isDefault: true },
@@ -54,7 +54,8 @@ describe('saidaAudio', () => {
 
     expect(comandos.devicesList).toHaveBeenCalledTimes(1);
     expect(saida.dispositivos).toHaveLength(2);
-    expect(saida.selecionado).toBe('alto-falantes');
+    expect(saida.selecionado).toBeNull();
+    expect(saida.seguirPadrao).toBe(true);
     expect(saida.carregando).toBe(false);
 
     saida.selecionado = 'fones';
@@ -73,6 +74,7 @@ describe('saidaAudio', () => {
   });
 
   it('aplica modo, dispositivo, trava de volume e fallback do status', () => {
+    saida.seguirPadrao = false;
     saida.aplicar({
       ...status,
       mode: 'exclusive',
@@ -105,6 +107,16 @@ describe('saidaAudio', () => {
     expect(saida.selecionado).toBe('fones');
   });
 
+  it('selecionar nulo envia o padrão do sistema e ignora o id resolvido', async () => {
+    comandos.deviceSelect.mockResolvedValue({ ...status, deviceId: 'alto-falantes' });
+
+    await saida.selecionar(null);
+
+    expect(comandos.deviceSelect).toHaveBeenCalledWith(null);
+    expect(saida.seguirPadrao).toBe(true);
+    expect(saida.selecionado).toBeNull();
+  });
+
   it('recusa da seleção não inventa dispositivo', async () => {
     saida.selecionado = 'alto-falantes';
     comandos.deviceSelect.mockRejectedValue({ message: 'device_not_found' });
@@ -113,6 +125,14 @@ describe('saidaAudio', () => {
 
     expect(saida.selecionado).toBe('alto-falantes');
     expect(saida.erro).toBe('device_not_found');
+  });
+
+  it('aplicar com padrão ligado mantém o nulo mesmo com id resolvido', () => {
+    saida.selecionado = 'fones';
+    saida.seguirPadrao = true;
+    saida.aplicar({ ...status, deviceId: 'alto-falantes' });
+
+    expect(saida.selecionado).toBeNull();
   });
 
   it('exclusivo envia enabled e só aceita o eco do core', async () => {

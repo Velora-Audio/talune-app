@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use talune_protocol::{cover_settings, methods, payloads};
+use talune_protocol::{cover_settings, methods, payloads, scrobble_settings};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -321,6 +321,29 @@ pub struct CollectionFeedPage {
     pub entries: Vec<CollectionFeedEntry>,
     pub unseen_total: u32,
     pub images: Option<CatalogImageTemplate>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct QueueScopeDto {
+    pub kind: String,
+    #[serde(default)]
+    pub seed: Option<u32>,
+    #[serde(default)]
+    pub container: Option<i64>,
+}
+
+impl QueueScopeDto {
+    fn para_wire(&self) -> serde_json::Value {
+        let mut params = serde_json::Map::new();
+        params.insert("kind".to_owned(), json!(self.kind));
+        if let Some(seed) = self.seed {
+            params.insert("seed".to_owned(), json!(seed));
+        }
+        if let Some(container) = self.container {
+            params.insert("container".to_owned(), json!(container));
+        }
+        serde_json::Value::Object(params)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -1367,6 +1390,148 @@ pub async fn cover_animated_set(animated: bool) -> Result<CoverAnimated, EngineE
     engine::cover_animated_of(&result)
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrobbleStatus {
+    pub connected: bool,
+    pub username: Option<String>,
+    pub pending: Option<u32>,
+    pub enabled: Option<bool>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrobbleChallenge {
+    pub login_id: String,
+    pub expires_in: u64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrobbleEnabled {
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+struct FakeScrobble {
+    connected: bool,
+    username: Option<String>,
+    enabled: bool,
+}
+
+static FAKE_SCROBBLE: Mutex<FakeScrobble> = Mutex::new(FakeScrobble {
+    connected: false,
+    username: None,
+    enabled: false,
+});
+
+fn fake_scrobble_status() -> ScrobbleStatus {
+    let guarda = FAKE_SCROBBLE
+        .lock()
+        .unwrap_or_else(|erro| erro.into_inner());
+    ScrobbleStatus {
+        connected: guarda.connected,
+        username: guarda.username.clone(),
+        pending: Some(0),
+        enabled: Some(guarda.enabled),
+    }
+}
+
+#[tauri::command]
+pub async fn scrobble_status() -> Result<ScrobbleStatus, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(fake_scrobble_status());
+    }
+    let result = engine::request(methods::SCROBBLE_STATUS, json!({})).await?;
+    engine::scrobble_status_of(&result)
+}
+
+#[tauri::command]
+pub async fn scrobble_login() -> Result<ScrobbleChallenge, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(ScrobbleChallenge {
+            login_id: String::from("scrobble-0001"),
+            expires_in: 300,
+        });
+    }
+    let result = engine::request(methods::SCROBBLE_LOGIN, json!({})).await?;
+    engine::scrobble_challenge_of(&result)
+}
+
+#[tauri::command]
+pub async fn scrobble_complete(login_id: String) -> Result<ScrobbleStatus, EngineError> {
+    let login_id = login_id.trim();
+    if login_id.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "login_id é obrigatório",
+            false,
+        ));
+    }
+    if engine::fake_enabled() {
+        let mut guarda = FAKE_SCROBBLE
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        guarda.connected = true;
+        guarda.username = Some(String::from("ouvinte42"));
+        drop(guarda);
+        return Ok(fake_scrobble_status());
+    }
+    let result = engine::request(methods::SCROBBLE_COMPLETE, json!({"login_id": login_id})).await?;
+    engine::scrobble_status_of(&result)
+}
+
+#[tauri::command]
+pub async fn scrobble_logout() -> Result<ScrobbleStatus, EngineError> {
+    if engine::fake_enabled() {
+        let mut guarda = FAKE_SCROBBLE
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        guarda.connected = false;
+        guarda.username = None;
+        drop(guarda);
+        return Ok(fake_scrobble_status());
+    }
+    engine::request(methods::SCROBBLE_LOGOUT, json!({})).await?;
+    let result = engine::request(methods::SCROBBLE_STATUS, json!({})).await?;
+    engine::scrobble_status_of(&result)
+}
+
+#[tauri::command]
+pub async fn scrobble_enabled_get() -> Result<ScrobbleEnabled, EngineError> {
+    if engine::fake_enabled() {
+        let guarda = FAKE_SCROBBLE
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        return Ok(ScrobbleEnabled {
+            enabled: guarda.enabled,
+        });
+    }
+    let result = engine::request(
+        methods::SETTINGS_GET,
+        json!({"key": scrobble_settings::KEY_ENABLED}),
+    )
+    .await?;
+    engine::scrobble_enabled_of(&result)
+}
+
+#[tauri::command]
+pub async fn scrobble_enabled_set(enabled: bool) -> Result<ScrobbleEnabled, EngineError> {
+    if engine::fake_enabled() {
+        let mut guarda = FAKE_SCROBBLE
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        guarda.enabled = enabled;
+        return Ok(ScrobbleEnabled { enabled });
+    }
+    let result = engine::request(
+        methods::SETTINGS_SET,
+        json!({"key": scrobble_settings::KEY_ENABLED, "value": enabled}),
+    )
+    .await?;
+    engine::scrobble_enabled_of(&result)
+}
+
 #[tauri::command]
 pub async fn queue_status(state: State<'_, Mutex<FakePlayer>>) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
@@ -1655,12 +1820,13 @@ pub async fn queue_shuffle(
     state: State<'_, Mutex<FakePlayer>>,
     seed: Option<u32>,
     pivot: Option<i64>,
+    scope: Option<QueueScopeDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.shuffled = true;
-            let _ = (seed, pivot);
+            let _ = (seed, pivot, scope);
             status_for(&player)?
         };
         emit_status(&app, &status)?;
@@ -1673,7 +1839,36 @@ pub async fn queue_shuffle(
     if let Some(pivot) = pivot {
         params.insert("pivot".to_owned(), json!(pivot));
     }
+    if let Some(scope) = scope {
+        params.insert("scope".to_owned(), scope.para_wire());
+    }
     engine::request("queue.shuffle", serde_json::Value::Object(params)).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_play_scope(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    scope: QueueScopeDto,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.index = 0;
+            player.shuffled = true;
+            player.is_playing = true;
+            player.sem_faixa = false;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request(
+        "play",
+        json!({"tracks": [], "shuffle": true, "scope": scope.para_wire()}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 
@@ -1780,12 +1975,12 @@ pub async fn devices_list() -> Result<Vec<DeviceSummary>, EngineError> {
 pub async fn device_select(
     app: AppHandle,
     state: State<'_, Mutex<FakePlayer>>,
-    device_id: String,
+    device_id: Option<String>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
-            player.device_id = Some(device_id);
+            player.device_id = device_id;
             status_for(&player)?
         };
         emit_status(&app, &status)?;

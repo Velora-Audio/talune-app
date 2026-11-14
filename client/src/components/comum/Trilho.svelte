@@ -69,6 +69,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import Cartao from './Cartao.svelte';
   import SetaNavegacao from './SetaNavegacao.svelte';
   import Segmentado from './Segmentado.svelte';
@@ -104,6 +105,8 @@
   }: Propriedades = $props();
 
   const idLista = $props.id();
+
+  const dicio = $derived(dicionarioAtivo());
 
   let janelaEl = $state<HTMLElement | null>(null);
   let rolagem = $state(0);
@@ -211,9 +214,9 @@
       {/if}
 
       <div class="controles">
-        <Segmentado rotulo={`Navegação de ${titulo}`} papel="group">
+        <Segmentado rotulo={t(dicio, 'comum.navegacao-de', { titulo })} papel="group">
           <SetaNavegacao
-            rotulo={`Anterior: ${titulo}`}
+            rotulo={t(dicio, 'comum.anterior-de', { titulo })}
             sentido="voltar"
             controle={idLista}
             desabilitado={!podeVoltar}
@@ -221,7 +224,7 @@
           />
 
           <SetaNavegacao
-            rotulo={`Próximo: ${titulo}`}
+            rotulo={t(dicio, 'comum.proximo-de', { titulo })}
             sentido="avancar"
             controle={idLista}
             desabilitado={!podeAvancar}
@@ -230,7 +233,7 @@
         </Segmentado>
 
         {#if verTudo}
-          <VerTudo href={verTudo} rotulo={`Ver tudo em ${titulo}`} />
+          <VerTudo href={verTudo} rotulo={t(dicio, 'comum.ver-tudo-em', { titulo })} />
         {/if}
       </div>
     </div>
@@ -240,7 +243,7 @@
       class="fileira"
       bind:this={janelaEl}
       {@attach medirLargura}
-      aria-label={`${titulo}: rolagem horizontal`}
+      aria-label={t(dicio, 'comum.rolagem', { titulo })}
       style:--colunas={colunas}
       onscroll={aoRolar}
     >
