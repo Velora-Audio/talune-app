@@ -3,6 +3,12 @@
 Todas as mudanças notáveis deste repositório. O formato segue Keep a Changelog.
 A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
+## [Unreleased]
+
+### Added
+
+- Atualização automática assinada (spec `2026-11-14-atualizacao-automatica.md`, ADR `0003-atualizacao-automatica-assinada.md`): shell conduz a checagem via `tauri-plugin-updater` (30 s após abrir e a cada 6 h, mais "Procurar atualizações" em Configurações → Sobre), com endpoint `latest.json` no `talune-app` e assinatura minisign (`pubkey` no `tauri.conf.json`). Estado exposto por comando/evento `talune://updater-status` (`ocioso`, `verificando`, `disponivel`, `baixando`, `pronto`, `erro`, `atualizado`); a UI só mostra e envia intenções (`updater_estado/verificar/baixar_instalar/adiar/auto_get/auto_set`). Download automático só com o toggle ligado (padrão) e sem reprodução em curso; instalação e reinício nunca automáticos. Toggle e botões em Sobre com i18n pt-BR/en/es. Workflows assinam com `TAURI_SIGNING_PRIVATE_KEY*`, publicam `.sig` e fundem o `latest.json` por plataforma (`scripts/updater-latest.mjs`).
+
 ## [1.1.0] - 2026-11-14
 
 Consome `talune-protocol` 1.1.0 (wire 1.25); tag `v1.1.0` (o dono cria).
