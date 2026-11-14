@@ -9,12 +9,17 @@
 
   export const SECOES_CONFIGURACAO: readonly SecaoConfiguracao[] = [
     { id: 'conta', titulo: 'Conta', itens: ['conta'] },
-    { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida'] },
-    { id: 'capas', titulo: 'Capas', itens: ['capas.animadas'] },
+    { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida', 'audio.exclusivo'] },
     {
       id: 'aparencia',
       titulo: 'Aparência',
-      itens: ['aparencia.transparencia', 'aparencia.accent', 'aparencia.selo', 'aparencia.tocador'],
+      itens: [
+        'aparencia.transparencia',
+        'aparencia.accent',
+        'aparencia.selo',
+        'aparencia.tocador',
+        'capas.animadas',
+      ],
     },
     { id: 'idioma', titulo: 'Idioma', itens: ['idioma.preferencia'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
@@ -38,16 +43,16 @@
     {
       id: 'audio.saida',
       titulo: 'Saída de áudio',
-      descricao: 'Dispositivo de saída, modo exclusivo, trava de volume e fallback.',
+      descricao: 'Dispositivo de saída, trava de volume e fallback.',
       secao: 'Áudio',
-      palavras: ['dispositivo', 'exclusivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
+      palavras: ['dispositivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
     },
     {
-      id: 'capas.animadas',
-      titulo: 'Capas animadas',
-      descricao: 'Clipe no cabeçalho do álbum quando disponível.',
-      secao: 'Capas',
-      palavras: ['capa', 'animada', 'clipe', 'vídeo'],
+      id: 'audio.exclusivo',
+      titulo: 'Modo exclusivo',
+      descricao: 'Pede a saída exclusiva ao engine.',
+      secao: 'Áudio',
+      palavras: ['exclusivo', 'wasapi', 'bit-perfect', 'saída'],
     },
     {
       id: 'aparencia.transparencia',
@@ -78,6 +83,13 @@
       palavras: ['tocador', 'player', 'pill', 'barra', 'rodapé', 'modo', 'variante'],
     },
     {
+      id: 'capas.animadas',
+      titulo: 'Capas animadas',
+      descricao: 'Clipe no cabeçalho do álbum quando disponível.',
+      secao: 'Aparência',
+      palavras: ['capa', 'animada', 'clipe', 'vídeo'],
+    },
+    {
       id: 'idioma.preferencia',
       titulo: 'Idioma',
       descricao: 'Idioma da interface neste aparelho.',
@@ -93,13 +105,16 @@
     },
   ];
 
+  const SECOES_RENOMEADAS: Readonly<Record<string, string>> = { capas: 'aparencia' };
+
   export function secaoDaRota(secao: string | null | undefined): string | null {
     const alvo = secao?.trim() ?? '';
     if (alvo === '') return null;
     const exata = SECOES_CONFIGURACAO.find((item) => item.id === alvo);
     if (exata) return exata.id;
     const raiz = alvo.split('.')[0] ?? '';
-    return SECOES_CONFIGURACAO.find((item) => item.id === raiz)?.id ?? null;
+    const resolvida = SECOES_RENOMEADAS[raiz] ?? raiz;
+    return SECOES_CONFIGURACAO.find((item) => item.id === resolvida)?.id ?? null;
   }
 </script>
 
@@ -194,7 +209,8 @@
     const alvo = secaoRota;
     if (alvo === '' || typeof document === 'undefined') return;
     void tick().then(() => {
-      document.getElementById(alvo)?.scrollIntoView({ block: 'start' });
+      const destino = document.getElementById(alvo) ?? document.getElementById(secaoAtiva);
+      destino?.scrollIntoView({ block: 'start' });
     });
   });
 
@@ -371,7 +387,7 @@
                 descricao={t(dicio, 'ajustes.audio.saida.descricao')}
                 controleLargo
               >
-                <div class="saida">
+                <div class="bloco">
                   <DeviceList
                     rotulo={t(dicio, 'ajustes.audio.dispositivo')}
                     dispositivos={saidaAudio.dispositivos}
@@ -383,35 +399,23 @@
                     aoRecarregar={() => void saidaAudio.carregarDispositivos()}
                   />
 
-                  <SettingToggle
-                    rotulo={t(dicio, 'ajustes.audio.exclusivo.titulo')}
-                    descricao={t(dicio, 'ajustes.audio.exclusivo.descricao')}
-                    marcado={saidaAudio.exclusivo}
-                    aoAlternar={(ligado) => saidaAudio.definirExclusivo(ligado)}
-                  />
-
                   {#if notaVolume}
-                    <p class="nota-saida" role="status">{notaVolume}</p>
+                    <p class="nota" role="status">{notaVolume}</p>
                   {/if}
                 </div>
               </SettingRow>
             {/if}
-          </SettingsSection>
-        {/if}
 
-        {#if secaoTemItemVisivel(itensDaSecao('capas'), visiveis)}
-          <SettingsSection id="capas" titulo={t(dicio, 'capas')} descricao={t(dicio, 'ajustes.capas.secao')}>
-            {#if visivel('capas.animadas')}
+            {#if visivel('audio.exclusivo')}
               <SettingRow
-                id="capas.animadas"
-                titulo={t(dicio, 'ajustes.capas.animadas.titulo')}
-                descricao={t(dicio, 'ajustes.capas.animadas.descricao')}
-                erro={preferenciasDeCapa.erro}
+                id="audio.exclusivo"
+                titulo={t(dicio, 'ajustes.audio.exclusivo.titulo')}
+                descricao={t(dicio, 'ajustes.audio.exclusivo.descricao')}
               >
                 <SettingToggle
-                  rotulo={t(dicio, 'ajustes.capas.clipes')}
-                  marcado={preferenciasDeCapa.animadas}
-                  aoAlternar={alternarCapasAnimadas}
+                  rotulo={t(dicio, 'ajustes.audio.exclusivo.titulo')}
+                  marcado={saidaAudio.exclusivo}
+                  aoAlternar={(ligado) => saidaAudio.definirExclusivo(ligado)}
                 />
               </SettingRow>
             {/if}
@@ -427,14 +431,14 @@
                 descricao={t(dicio, 'ajustes.aparencia.transparencia.descricao')}
                 controleLargo
               >
-                <div class="aparencia">
+                <div class="bloco">
                   <SettingToggle
                     rotulo={t(dicio, 'ajustes.aparencia.transparencia.titulo')}
                     marcado={efeitos.ligado}
                     aoAlternar={alternarTransparencia}
                   />
                   {#if semMaterial}
-                    <p class="nota-aparencia">{t(dicio, 'ajustes.aparencia.sem.material')}</p>
+                    <p class="nota">{t(dicio, 'ajustes.aparencia.sem.material')}</p>
                   {/if}
                 </div>
               </SettingRow>
@@ -483,11 +487,26 @@
                 />
               </SettingRow>
             {/if}
+
+            {#if visivel('capas.animadas')}
+              <SettingRow
+                id="capas.animadas"
+                titulo={t(dicio, 'ajustes.capas.animadas.titulo')}
+                descricao={t(dicio, 'ajustes.capas.animadas.descricao')}
+                erro={preferenciasDeCapa.erro}
+              >
+                <SettingToggle
+                  rotulo={t(dicio, 'ajustes.capas.clipes')}
+                  marcado={preferenciasDeCapa.animadas}
+                  aoAlternar={alternarCapasAnimadas}
+                />
+              </SettingRow>
+            {/if}
           </SettingsSection>
         {/if}
 
         {#if secaoTemItemVisivel(itensDaSecao('idioma'), visiveis)}
-          <SettingsSection id="idioma" titulo={t(dicio, 'idioma')} descricao={t(dicio, 'idioma.descricao')}>
+          <SettingsSection id="idioma" titulo={t(dicio, 'idioma')}>
             {#if visivel('idioma.preferencia')}
               <SettingRow
                 id="idioma.preferencia"
@@ -532,7 +551,6 @@
     gap: var(--tl-space-lg);
     max-inline-size: var(--tl-size-content-max);
   }
-
 
   .barra-busca {
     position: sticky;
@@ -606,26 +624,13 @@
     }
   }
 
-  .saida {
-    display: block grid;
-    gap: var(--tl-space-lg);
-    inline-size: 100%;
-  }
-
-  .nota-saida {
-    color: var(--tl-color-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    line-height: var(--tl-type-caption-line-height);
-    text-wrap: pretty;
-  }
-
-  .aparencia {
+  .bloco {
     display: block grid;
     gap: var(--tl-space-md);
     inline-size: 100%;
   }
 
-  .nota-aparencia {
+  .nota {
     color: var(--tl-color-text-secondary);
     font-size: var(--tl-type-caption-size);
     line-height: var(--tl-type-caption-line-height);
