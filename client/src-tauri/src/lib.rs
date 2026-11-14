@@ -352,6 +352,7 @@ pub fn run() {
             commands::queue_play,
             commands::queue_play_list,
             commands::queue_play_shuffled,
+            commands::queue_play_scope,
             commands::queue_pause,
             commands::queue_next,
             commands::queue_previous,

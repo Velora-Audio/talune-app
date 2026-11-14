@@ -314,6 +314,12 @@ export interface QueueSource {
   itemId?: string | null;
 }
 
+export interface QueueScope {
+  kind: string;
+  seed?: number | null;
+  container?: number | null;
+}
+
 export interface OutputFallback {
   requestedMode: string;
   mode: string;

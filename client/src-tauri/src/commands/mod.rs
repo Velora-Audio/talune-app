@@ -323,6 +323,29 @@ pub struct CollectionFeedPage {
     pub images: Option<CatalogImageTemplate>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct QueueScopeDto {
+    pub kind: String,
+    #[serde(default)]
+    pub seed: Option<u32>,
+    #[serde(default)]
+    pub container: Option<i64>,
+}
+
+impl QueueScopeDto {
+    fn para_wire(&self) -> serde_json::Value {
+        let mut params = serde_json::Map::new();
+        params.insert("kind".to_owned(), json!(self.kind));
+        if let Some(seed) = self.seed {
+            params.insert("seed".to_owned(), json!(seed));
+        }
+        if let Some(container) = self.container {
+            params.insert("container".to_owned(), json!(container));
+        }
+        serde_json::Value::Object(params)
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueSourceDto {
@@ -1655,12 +1678,13 @@ pub async fn queue_shuffle(
     state: State<'_, Mutex<FakePlayer>>,
     seed: Option<u32>,
     pivot: Option<i64>,
+    scope: Option<QueueScopeDto>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
             player.shuffled = true;
-            let _ = (seed, pivot);
+            let _ = (seed, pivot, scope);
             status_for(&player)?
         };
         emit_status(&app, &status)?;
@@ -1673,7 +1697,36 @@ pub async fn queue_shuffle(
     if let Some(pivot) = pivot {
         params.insert("pivot".to_owned(), json!(pivot));
     }
+    if let Some(scope) = scope {
+        params.insert("scope".to_owned(), scope.para_wire());
+    }
     engine::request("queue.shuffle", serde_json::Value::Object(params)).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_play_scope(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    scope: QueueScopeDto,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.index = 0;
+            player.shuffled = true;
+            player.is_playing = true;
+            player.sem_faixa = false;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request(
+        "play",
+        json!({"tracks": [], "shuffle": true, "scope": scope.para_wire()}),
+    )
+    .await?;
     refresh_and_emit(&app).await
 }
 

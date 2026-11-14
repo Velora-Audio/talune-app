@@ -166,8 +166,8 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toContain('#/auth');
   });
 
-  it('os dois cabeçalhos recebem o embaralhar e a fila sai com a origem da página', () => {
-    expect(fonte.match(/aoEmbaralhar=\{\(\) => embaralharFaixas\(faixas\)\}/g)).toHaveLength(2);
+  it('cabeçalho de álbum recebe o embaralhar local com a origem da página', () => {
+    expect(fonte).toContain('aoEmbaralhar={() => embaralharFaixas(faixas)}');
 
     const inicio = fonte.indexOf('async function embaralharFaixas');
     const bloco = fonte.slice(inicio, fonte.indexOf('function itensDe', inicio));
@@ -175,5 +175,11 @@ describe('tela de detalhe (album e artista)', () => {
     expect(inicio).toBeGreaterThan(-1);
     expect(bloco).toContain('tocador.tocarEmbaralhado(');
     expect(bloco).toContain('origemDaPagina');
+  });
+
+  it('cabeçalho de artista embaralha pelo escopo do core com o id da página', () => {
+    expect(fonte).toContain('aoEmbaralhar={embaralharArtista}');
+    expect(fonte).toContain('tocador.tocarArtistaEmbaralhado(');
+    expect(fonte).toContain('idDoArtista');
   });
 });

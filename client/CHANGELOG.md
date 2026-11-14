@@ -5,6 +5,10 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Added
+
+- Shuffle de artista no detalhe (wire 1.24): o botão Aleatório do cabeçalho do artista chama `tocador.tocarArtistaEmbaralhado`, que envia `play { tracks: [], shuffle: true, scope: { kind: 'artists', container? } }` pelo comando novo `queue_play_scope` (composition root só encaminha o escopo, sem mapear item nem montar fila). Com id numérico o `container` fixa o artista; sem id numérico o engine sorteia entre os artistas da coleção. `queue_shuffle` aceita `scope?` opcional. O botão de Aleatório do player segue refletindo o `shuffled` vindo do core (`queue.get`), sem decisão local.
+
 ### Fixed
 
 - Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
