@@ -2,6 +2,7 @@ import type { Dicionario } from '../dicionario';
 
 export const FRAG_PTB: Dicionario = {
   'biblioteca.titulo': 'Coleção',
+  'biblioteca.abas.rotulo': 'Seções da coleção',
   'biblioteca.sincronizando': 'Sincronizando sua coleção…',
   'biblioteca.cancelar': 'Cancelar',
   'biblioteca.erro.consulta': 'A biblioteca não respondeu à consulta.',
@@ -115,6 +116,7 @@ export const FRAG_PTB: Dicionario = {
 
 export const FRAG_EN: Dicionario = {
   'biblioteca.titulo': 'Collection',
+  'biblioteca.abas.rotulo': 'Collection sections',
   'biblioteca.sincronizando': 'Syncing your collection…',
   'biblioteca.cancelar': 'Cancel',
   'biblioteca.erro.consulta': 'The library did not answer the query.',
@@ -226,6 +228,7 @@ export const FRAG_EN: Dicionario = {
 
 export const FRAG_ES: Dicionario = {
   'biblioteca.titulo': 'Colección',
+  'biblioteca.abas.rotulo': 'Secciones de la colección',
   'biblioteca.sincronizando': 'Sincronizando tu colección…',
   'biblioteca.cancelar': 'Cancelar',
   'biblioteca.erro.consulta': 'La biblioteca no respondió a la consulta.',

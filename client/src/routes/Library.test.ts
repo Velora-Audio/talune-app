@@ -792,3 +792,37 @@ describe('tela da coleção', () => {
     expect(fonte).not.toContain('{@html}');
   });
 });
+
+describe('abas da coleção na página', () => {
+  it('mostra tablist com quatro abas, contagem e só a aba ativa selecionada', () => {
+    colecaoSync.estado = 'sincronizado';
+    colecaoSync.resposta = { tracks: 1200, albums: 8, artists: 3, playlists: 0 };
+
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain('role="tablist"');
+    expect(body).toContain('aria-label="Seções da coleção"');
+    expect(body.match(/role="tab"/g)).toHaveLength(4);
+    expect(body.match(/role="tab"[^>]*aria-selected="true"/g)).toHaveLength(1);
+    expect(body).toMatch(/id="colecao-aba-albuns"[^>]*aria-selected="true"/);
+    expect(body).toContain('aria-label="Músicas: 1.200 resultados"');
+    expect(body).toContain('aria-label="Playlists: nenhum resultado"');
+  });
+
+  it('liga a aba ativa ao painel por aria-labelledby', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'faixas' } } });
+
+    expect(body).toMatch(/role="tabpanel"[^>]*aria-labelledby="colecao-aba-faixas"/);
+    expect(body).toMatch(/id="colecao-aba-faixas"[^>]*aria-controls="colecao-painel"/);
+  });
+
+  it('não mostra abas nas coleções sem contrato nem no hub', () => {
+    expect(render(Library, { props: { params: { colecao: 'videos' } } }).body).not.toContain('role="tablist"');
+    expect(render(Library, { props: { params: {} } }).body).not.toContain('role="tablist"');
+  });
+
+  it('navega por hash e usa o subtítulo com ano nos álbuns', () => {
+    expect(fonte).toContain('rotaDaAba');
+    expect(fonte).toContain('subtituloDoAlbum');
+  });
+});

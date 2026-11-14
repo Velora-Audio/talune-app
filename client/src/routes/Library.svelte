@@ -241,6 +241,15 @@
     destinoDaAcaoDoMenu,
     entradasDoMenuFaixa,
   } from '../lib/colecaoMenu';
+  import Filtros from '../components/comum/Filtros.svelte';
+  import {
+    abaDoSlug,
+    contagensDaColecao,
+    filtrosDasAbas,
+    rotaDaAba,
+    subtituloDoAlbum,
+    type IdAbaColecao,
+  } from '../lib/abasColecao';
   import { ORIGEM_MUSICAS, reproduzirColecaoCompleta, type ModoReproducao } from '../lib/colecaoTocar';
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { recentesAlbum } from '../lib/recentesAlbum.svelte';
@@ -295,7 +304,21 @@
       opcao.tipo === 'item' ? { ...opcao, rotulo: t(dicio, `biblioteca.ordem.${opcao.id}`) } : opcao,
     ),
   );
+  const abaAtiva = $derived(definicao?.kind ? abaDoSlug(definicao.id) : null);
+  const contagens = $derived.by(() => {
+    const base = contagensDaColecao(colecaoSync.resposta);
+    if (abaAtiva !== null && itens.length > 0) base[abaAtiva] = total;
+    return base;
+  });
+  const filtrosAbas = $derived(
+    filtrosDasAbas(abaAtiva ?? '', contagens, (id) => t(dicio, `biblioteca.colecao.${id}`)),
+  );
   const temMais = $derived(itens.length < total);
+
+  function abrirAba(id: string): void {
+    const aba = abaDoSlug(id);
+    if (aba !== null && aba !== abaAtiva) location.hash = rotaDaAba(aba as IdAbaColecao);
+  }
   const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
 
   const hubVazia = $derived(
@@ -753,6 +776,16 @@
     {/if}
   </header>
 
+  {#if abaAtiva !== null}
+    <Filtros
+      filtros={filtrosAbas}
+      aoAlternar={abrirAba}
+      rotulo={t(dicio, 'biblioteca.abas.rotulo')}
+      idPrefixo="colecao-aba"
+      painelId="colecao-painel"
+    />
+  {/if}
+
   {#if menuOrdem !== null && definicao.kind}
     <MenuContexto
       rotulo={t(dicio, 'biblioteca.ordenar.rotulo', { colecao: rotuloColecao ?? '' })}
@@ -781,6 +814,12 @@
     </div>
   {/if}
 
+  <div
+    class="painel"
+    id="colecao-painel"
+    role={abaAtiva !== null ? 'tabpanel' : undefined}
+    aria-labelledby={abaAtiva !== null ? `colecao-aba-${abaAtiva}` : undefined}
+  >
   {#if definicao.modo === 'wip'}
     <Vazio titulo={t(dicio, 'biblioteca.emConstrucao')} corpo={descricaoColecao} glifo="aviso" />
   {:else if (preparandoLista || carregando || sincronizando) && itens.length === 0}
@@ -878,7 +917,7 @@
         {#each itens as item (item.id)}
           <Cartao
             titulo={item.title}
-            subtitulo={item.subtitle}
+            subtitulo={item.type === 'album' ? subtituloDoAlbum(item) : item.subtitle}
             imagemId={item.imageId}
             images={MOLDE_DE_CAPA_LOCAL}
             tipo={item.type}
@@ -904,6 +943,7 @@
       </div>
     {/if}
   {/if}
+  </div>
 </section>
 {/if}
 
@@ -1091,12 +1131,24 @@
     }
   }
 
+  .painel {
+    container: painel-colecao / inline-size;
+    display: block grid;
+    gap: var(--tl-space-lg);
+    min-inline-size: 0;
+  }
+
   .grade {
     display: block grid;
     grid-template-columns: repeat(auto-fill, minmax(calc(var(--tl-space-xxxl) * 4), 1fr));
     gap: var(--tl-space-md);
     inline-size: 100%;
     min-inline-size: 0;
+
+    @container painel-colecao (width <= 30rem) { /* token-pendente: limiar da grade estreita, pedir token ao talune-design */
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--tl-space-sm);
+    }
   }
 
   .carrosseis {
