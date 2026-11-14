@@ -100,6 +100,9 @@ jobs:
           TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
         run: npm run build:sidecar
       - name: build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --bundles msi,nsis
       - uses: actions/upload-artifact@v4
         with:
@@ -107,6 +110,8 @@ jobs:
           path: |
             talune-client/src-tauri/target/release/bundle/msi/*.msi
             talune-client/src-tauri/target/release/bundle/nsis/*-setup.exe
+            talune-client/src-tauri/target/release/bundle/nsis/*.nsis.zip
+            talune-client/src-tauri/target/release/bundle/nsis/*.nsis.zip.sig
           if-no-files-found: error
       - name: anexar no talune-app
         env:
@@ -114,5 +119,15 @@ jobs:
         run: |
           $msi = Get-ChildItem src-tauri/target/release/bundle/msi -Filter *.msi | Select-Object -First 1
           $nsis = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *-setup.exe | Select-Object -First 1
-          if (-not $msi -or -not $nsis) { throw "instaladores ausentes" }
-          gh release upload $env:TAG $msi.FullName $nsis.FullName --repo Velora-Audio/talune-app --clobber
+          $zip = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *.nsis.zip | Select-Object -First 1
+          $sig = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *.nsis.zip.sig | Select-Object -First 1
+          if (-not $msi -or -not $nsis -or -not $zip -or -not $sig) { throw "instaladores ou assinatura ausentes" }
+          gh release upload $env:TAG $msi.FullName $nsis.FullName $zip.FullName $sig.FullName --repo Velora-Audio/talune-app --clobber
+          $versao = $env:TAG.TrimStart('v')
+          $notas = gh release view $env:TAG --repo Velora-Audio/talune-app --json body --jq .body 2>$null
+          if (-not $notas) { $notas = "Talune $versao" }
+          gh release download $env:TAG latest.json --repo Velora-Audio/talune-app --clobber 2>$null
+          $entrada = @()
+          if (Test-Path latest.json) { $entrada = @('--in', 'latest.json') }
+          node scripts/updater-latest.mjs --tag $env:TAG --platform windows-x86_64 --bundle-dir src-tauri/target/release/bundle/nsis --version $versao --notes $notas --out latest.json @entrada
+          gh release upload $env:TAG latest.json --repo Velora-Audio/talune-app --clobber
