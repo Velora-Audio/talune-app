@@ -2060,6 +2060,18 @@ pub async fn updater_baixar_instalar(
 }
 
 #[tauri::command]
+pub async fn updater_instalar(
+    app: AppHandle,
+) -> Result<crate::updater::UpdaterEstado, EngineError> {
+    crate::updater::instalar_agora(&app).await
+}
+
+#[tauri::command]
+pub fn updater_reiniciar(app: AppHandle) {
+    crate::updater::reiniciar(&app);
+}
+
+#[tauri::command]
 pub fn updater_adiar(app: AppHandle) -> crate::updater::UpdaterEstado {
     crate::updater::adiar(&app)
 }

@@ -311,12 +311,18 @@ describe('tela de configurações', () => {
     expect(body).toContain('Atualizar automaticamente');
     expect(fonte).toContain('atualizador.verificar()');
     expect(fonte).toContain('atualizador.baixarInstalar()');
+    expect(fonte).toContain('atualizador.instalarAgora()');
+    expect(fonte).toContain('atualizador.reiniciarAgora()');
     expect(fonte).toContain('atualizador.adiar()');
     expect(fonte).toContain('atualizador.definirAutomatico(ligada)');
     expect(fonte).toContain('atualizador.carregar()');
     expect(fonte).toContain('ajustes.atualizacao.verificar');
+    expect(fonte).toContain('ajustes.atualizacao.instalar');
+    expect(fonte).toContain('ajustes.atualizacao.reiniciar');
+    expect(fonte).toContain('ajustes.atualizacao.reiniciarTexto');
     expect(idsVisiveis(ITENS_CONFIGURACAO, 'atualizacao').has('sobre.atualizacao')).toBe(true);
     expect(idsVisiveis(ITENS_CONFIGURACAO, 'update').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'reiniciar').has('sobre.atualizacao')).toBe(true);
   });
 
   it('mapeia o deep link para a seção de topo', () => {

@@ -114,9 +114,9 @@
     {
       id: 'sobre.atualizacao',
       titulo: 'Atualização',
-      descricao: 'Baixa e instala a versão nova sem sair do app.',
+      descricao: 'Baixa a versão nova; instalar e reiniciar pedem o seu toque.',
       secao: 'Sobre',
-      palavras: ['atualização', 'update', 'versão', 'download', 'instalar'],
+      palavras: ['atualização', 'update', 'versão', 'download', 'instalar', 'reiniciar'],
     },
   ];
 
@@ -319,6 +319,8 @@
         });
       case 'pronto':
         return t(dicio, 'ajustes.atualizacao.pronto', { versao: atualizador.versao ?? '' });
+      case 'reiniciar':
+        return t(dicio, 'ajustes.atualizacao.reiniciarTexto', { versao: atualizador.versao ?? '' });
       case 'atualizado':
         return t(dicio, 'ajustes.atualizacao.atualizado');
       case 'erro':
@@ -339,6 +341,14 @@
 
   function baixarAtualizacao(): void {
     void atualizador.baixarInstalar();
+  }
+
+  function instalarAtualizacao(): void {
+    void atualizador.instalarAgora();
+  }
+
+  function reiniciarAtualizacao(): void {
+    void atualizador.reiniciarAgora();
   }
 
   function adiarAtualizacao(): void {
@@ -698,6 +708,17 @@
                     </Botao>
                     <Botao variante="secundario" desabilitado={atualizador.ocupado} aoClicar={adiarAtualizacao}>
                       {t(dicio, 'ajustes.atualizacao.adiar')}
+                    </Botao>
+                  {:else if atualizador.fase === 'pronto'}
+                    <Botao variante="primario" desabilitado={atualizador.ocupado} aoClicar={instalarAtualizacao}>
+                      {t(dicio, 'ajustes.atualizacao.instalar')}
+                    </Botao>
+                    <Botao variante="secundario" desabilitado={atualizador.ocupado} aoClicar={adiarAtualizacao}>
+                      {t(dicio, 'ajustes.atualizacao.adiar')}
+                    </Botao>
+                  {:else if atualizador.fase === 'reiniciar'}
+                    <Botao variante="primario" desabilitado={atualizador.ocupado} aoClicar={reiniciarAtualizacao}>
+                      {t(dicio, 'ajustes.atualizacao.reiniciar')}
                     </Botao>
                   {:else}
                     <Botao variante="secundario" desabilitado={!podeVerificar} aoClicar={verificarAtualizacao}>

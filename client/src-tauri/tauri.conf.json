@@ -53,7 +53,10 @@
       "endpoints": [
         "https://github.com/Velora-Audio/talune-app/releases/latest/download/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA3NDQ3QTk2REFEMzkxQjQKUldTMGtkUGFsbnBFQjhkcm9CRkU5enBLSytobEpPVjl6UmR2aFZoZlYwc05KUUw3TkEydkc1NDIK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA3NDQ3QTk2REFEMzkxQjQKUldTMGtkUGFsbnBFQjhkcm9CRkU5enBLSytobEpPVjl6UmR2aFZoZlYwc05KUUw3TkEydkc1NDIK",
+      "windows": {
+        "installMode": "passive"
+      }
     }
   },
   "bundle": {
@@ -66,6 +69,11 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

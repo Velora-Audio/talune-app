@@ -12,6 +12,8 @@ import {
   updaterAutoSet,
   updaterBaixarInstalar,
   updaterEstado,
+  updaterInstalar,
+  updaterReiniciar,
   updaterVerificar,
 } from './commands';
 import { Atualizador } from './atualizador.svelte';
@@ -38,6 +40,8 @@ function deps(parcial: Record<string, unknown> = {}) {
     ler: vi.fn(async () => estado()),
     verificar: vi.fn(async () => estado()),
     baixar: vi.fn(async () => estado()),
+    instalar: vi.fn(async () => estado()),
+    reiniciar: vi.fn(async () => undefined),
     adiar: vi.fn(async () => estado()),
     definirAuto: vi.fn(async (automatico: boolean) => ({ automatico })),
     assinar: vi.fn(async (_aoMudar: (e: UpdaterEstado) => void) => () => {}),
@@ -96,6 +100,32 @@ describe('atualizador', () => {
     expect(alvo.fase).toBe('ocioso');
   });
 
+  it('instalar aplica reiniciar e reiniciar chama o shell', async () => {
+    const d = deps({
+      instalar: vi.fn(async () => estado({ fase: 'reiniciar', versao: '1.2.0', progresso: 100 })),
+    });
+    const alvo = new Atualizador(d);
+
+    expect(await alvo.instalarAgora()).toBe(true);
+    expect(alvo.fase).toBe('reiniciar');
+
+    expect(await alvo.reiniciarAgora()).toBe(true);
+    expect(d.reiniciar).toHaveBeenCalledTimes(1);
+  });
+
+  it('instalar com falha marca erro com o codigo do shell', async () => {
+    const d = deps({
+      instalar: vi.fn(async () => {
+        throw { code: 'update_install_failed' };
+      }),
+    });
+    const alvo = new Atualizador(d);
+
+    expect(await alvo.instalarAgora()).toBe(false);
+    expect(alvo.fase).toBe('erro');
+    expect(alvo.erroCodigo).toBe('update_install_failed');
+  });
+
   it('definirAutomatico grava a preferencia no shell', async () => {
     const d = deps();
     const alvo = new Atualizador(d);
@@ -135,6 +165,12 @@ describe('atualizador', () => {
 
     await updaterBaixarInstalar();
     expect(invoke).toHaveBeenCalledWith('updater_baixar_instalar');
+
+    await updaterInstalar();
+    expect(invoke).toHaveBeenCalledWith('updater_instalar');
+
+    await updaterReiniciar();
+    expect(invoke).toHaveBeenCalledWith('updater_reiniciar');
 
     await updaterAdiar();
     expect(invoke).toHaveBeenCalledWith('updater_adiar');

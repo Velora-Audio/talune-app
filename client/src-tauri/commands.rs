@@ -57,6 +57,8 @@ pub const COMMANDS: &[&str] = &[
     "updater_estado",
     "updater_verificar",
     "updater_baixar_instalar",
+    "updater_instalar",
+    "updater_reiniciar",
     "updater_adiar",
     "updater_auto_get",
     "updater_auto_set",

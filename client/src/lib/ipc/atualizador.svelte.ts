@@ -4,6 +4,8 @@ import {
   updaterAutoSet,
   updaterBaixarInstalar,
   updaterEstado,
+  updaterInstalar,
+  updaterReiniciar,
   updaterVerificar,
 } from './commands';
 import type { UpdaterEstado, UpdaterFase } from './types';
@@ -12,6 +14,8 @@ interface DependenciasAtualizador {
   ler: () => Promise<UpdaterEstado>;
   verificar: () => Promise<UpdaterEstado>;
   baixar: () => Promise<UpdaterEstado>;
+  instalar: () => Promise<UpdaterEstado>;
+  reiniciar: () => Promise<void>;
   adiar: () => Promise<UpdaterEstado>;
   definirAuto: (automatico: boolean) => Promise<{ automatico: boolean }>;
   assinar: (aoMudar: (estado: UpdaterEstado) => void) => Promise<() => void>;
@@ -97,6 +101,30 @@ export class Atualizador {
     }
   }
 
+  async instalarAgora(): Promise<boolean> {
+    if (this.ocupado) return false;
+    this.ocupado = true;
+    try {
+      this.aplicar(await this.deps.instalar());
+      return this.fase === 'reiniciar' || this.fase === 'pronto';
+    } catch (erro) {
+      this.erroCodigo = codigoDoErro(erro);
+      this.fase = 'erro';
+      return false;
+    } finally {
+      this.ocupado = false;
+    }
+  }
+
+  async reiniciarAgora(): Promise<boolean> {
+    try {
+      await this.deps.reiniciar();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async definirAutomatico(ligado: boolean): Promise<boolean> {
     this.erroCodigo = null;
     try {
@@ -130,6 +158,8 @@ export const atualizador = new Atualizador({
   ler: updaterEstado,
   verificar: updaterVerificar,
   baixar: updaterBaixarInstalar,
+  instalar: updaterInstalar,
+  reiniciar: updaterReiniciar,
   adiar: updaterAdiar,
   definirAuto: updaterAutoSet,
   assinar: onUpdaterStatus,

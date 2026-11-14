@@ -64,6 +64,8 @@
     "allow-updater-estado",
     "allow-updater-verificar",
     "allow-updater-baixar-instalar",
+    "allow-updater-instalar",
+    "allow-updater-reiniciar",
     "allow-updater-adiar",
     "allow-updater-auto-get",
     "allow-updater-auto-set",

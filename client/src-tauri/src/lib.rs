@@ -395,6 +395,8 @@ pub fn run() {
             commands::updater_estado,
             commands::updater_verificar,
             commands::updater_baixar_instalar,
+            commands::updater_instalar,
+            commands::updater_reiniciar,
             commands::updater_adiar,
             commands::updater_auto_get,
             commands::updater_auto_set,

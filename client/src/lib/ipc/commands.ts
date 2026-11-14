@@ -280,6 +280,14 @@ export function updaterBaixarInstalar(): Promise<UpdaterEstado> {
   return invoke<UpdaterEstado>('updater_baixar_instalar');
 }
 
+export function updaterInstalar(): Promise<UpdaterEstado> {
+  return invoke<UpdaterEstado>('updater_instalar');
+}
+
+export function updaterReiniciar(): Promise<void> {
+  return invoke<void>('updater_reiniciar');
+}
+
 export function updaterAdiar(): Promise<UpdaterEstado> {
   return invoke<UpdaterEstado>('updater_adiar');
 }

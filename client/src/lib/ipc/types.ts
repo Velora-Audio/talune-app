@@ -391,6 +391,7 @@ export type UpdaterFase =
   | 'disponivel'
   | 'baixando'
   | 'pronto'
+  | 'reiniciar'
   | 'erro'
   | 'atualizado';
 
