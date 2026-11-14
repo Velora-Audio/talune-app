@@ -4,9 +4,9 @@ use talune_protocol::payloads::{
     CatalogDetailParams, CatalogHomeParams, CatalogItem, CatalogMoreParams, CatalogPage,
     CatalogSection, DenialReason, DeviceLost, DeviceRecovered, FallbackInfo, LibraryQueryParams,
     LibraryQueryResult, NegotiatedFormat, OutputFallback, PlaybackDenial, PlaybackState, Quality,
-    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
-    RepeatSetParams, SearchFilters, SearchParams, StatusSnapshot, TrackDetail, TrackStarted,
-    UserProfile,
+    QueueShuffleParams, QueueShuffleResult, QueueShuffleScope, QueueSnapshot, QueueSource,
+    QueueUnshuffleResult, RepeatSetParams, SearchFilters, SearchParams, StatusSnapshot,
+    TrackDetail, TrackStarted, UserProfile,
 };
 use talune_protocol::{
     audiences, auth_flows, auth_states, capabilities, catalog_feeds, catalog_limits, error_codes,
@@ -783,9 +783,9 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_23() {
+fn protocol_version_is_1_25() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 23);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 25);
 }
 
 #[test]
@@ -1974,6 +1974,52 @@ fn queue_shuffle_scope_requires_a_known_kind() {
     let plain: QueueShuffleParams =
         serde_json::from_value(json!({"seed": 42, "pivot": 2})).unwrap();
     assert_eq!(plain.scope, None);
+}
+
+#[test]
+fn queue_shuffle_scope_container_needs_a_container_kind() {
+    let Message::Request(request) = Message::parse(include_str!(
+        "../fixtures/requests/queue.shuffle.scope.container.json"
+    ))
+    .unwrap() else {
+        panic!("fixture não é request");
+    };
+    let params: QueueShuffleParams = serde_json::from_value(request.params).unwrap();
+    let scope = params.scope.expect("scope");
+    assert_eq!(scope.kind, queue_scope_kinds::ARTISTS);
+    assert_eq!(scope.container, Some(1001));
+    assert!(scope.needs_container_kind());
+    assert!(scope.is_valid());
+
+    let tracks: QueueShuffleScope =
+        serde_json::from_value(json!({"kind": "tracks", "container": 7})).unwrap();
+    assert!(!tracks.needs_container_kind());
+    assert!(!tracks.is_valid());
+    assert!(tracks.is_known_kind());
+
+    let favorites: QueueShuffleScope =
+        serde_json::from_value(json!({"kind": "favorites"})).unwrap();
+    assert!(favorites.is_valid());
+    assert_eq!(favorites.container, None);
+    assert_eq!(
+        serde_json::to_value(&favorites).unwrap(),
+        json!({"kind": "favorites"})
+    );
+}
+
+#[test]
+fn queue_snapshot_scope_fixture_round_trips() {
+    let Message::Response(response) =
+        Message::parse(include_str!("../fixtures/responses/queue.get.scope.json")).unwrap()
+    else {
+        panic!("fixture não é resposta");
+    };
+    let snapshot: QueueSnapshot = serde_json::from_value(response.result.unwrap()).unwrap();
+    let source = snapshot.source.as_ref().expect("source");
+    assert_eq!(source.item_id.as_deref(), Some("2001"));
+    let scope = snapshot.scope.expect("scope");
+    assert_eq!(scope.kind, queue_scope_kinds::ALBUMS);
+    assert_eq!(scope.seed, Some(7));
 }
 
 #[test]

@@ -374,6 +374,96 @@ fn queue_shuffle_with_private_scope_needs_a_session() {
 }
 
 #[test]
+fn queue_shuffle_scope_container_is_fixed_and_validated() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(
+        1,
+        methods::QUEUE_SHUFFLE,
+        json!({"seed": 3, "scope": {"kind": "artists", "seed": 9, "container": 1001}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert!(response.error.is_none());
+    let result: talune_protocol::payloads::QueueShuffleResult =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    let source = result.source.expect("source");
+    assert_eq!(source.item_id.as_deref(), Some("1001"));
+
+    let messages = daemon.handle(request(2, methods::QUEUE_GET, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    let queued: talune_protocol::payloads::QueueSnapshot =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    let scope = queued.scope.expect("scope");
+    assert_eq!(scope.kind, "artists");
+    assert_eq!(scope.container, Some(1001));
+
+    for params in [
+        json!({"scope": {"kind": "artists", "container": 9999}}),
+        json!({"scope": {"kind": "tracks", "container": 1001}}),
+    ] {
+        let messages = daemon.handle(request(3, methods::QUEUE_SHUFFLE, params));
+        let Message::Response(response) = &messages[0] else {
+            panic!("response")
+        };
+        assert!(response.error.is_some());
+    }
+
+    let messages = daemon.handle(request(
+        4,
+        methods::QUEUE_SHUFFLE,
+        json!({"scope": {"kind": "artists", "container": 9999}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::NOT_FOUND
+    );
+    let messages = daemon.handle(request(
+        5,
+        methods::QUEUE_SHUFFLE,
+        json!({"scope": {"kind": "tracks", "container": 1001}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert_eq!(
+        response.error.as_ref().unwrap().code,
+        error_codes::INVALID_REQUEST
+    );
+}
+
+#[test]
+fn play_with_scope_accepts_an_empty_track_list() {
+    let mut daemon = FakeDaemon::new();
+    let messages = daemon.handle(request(
+        9,
+        methods::PLAY,
+        json!({"tracks": [], "scope": {"kind": "albums", "container": 2001}}),
+    ));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    assert!(response.error.is_none());
+
+    let messages = daemon.handle(request(10, methods::QUEUE_GET, json!({})));
+    let Message::Response(response) = &messages[0] else {
+        panic!("response")
+    };
+    let queued: talune_protocol::payloads::QueueSnapshot =
+        serde_json::from_value(response.result.clone().unwrap()).unwrap();
+    assert_eq!(queued.tracks, vec![3001, 3002]);
+    let source = queued.source.expect("source");
+    assert_eq!(source.item_id.as_deref(), Some("2001"));
+    let scope = queued.scope.expect("scope");
+    assert_eq!(scope.kind, "albums");
+}
+
+#[test]
 fn status_reports_last_sequence_and_track() {
     let mut daemon = FakeDaemon::new();
     daemon.handle(request(1, methods::PLAY, json!({"tracks": [7]})));

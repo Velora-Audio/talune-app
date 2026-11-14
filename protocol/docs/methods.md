@@ -17,12 +17,12 @@
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | `TrackDetail` (v1.13: `id` mais `title?`, `artist?`, `album?`, `image_id?`, `duration_ms?`, `images?`) |
 | `lyrics` | `track_id` | texto e sincronizada |
-| `play` | `tracks`, `index` opcional (v1.16), `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11), `shuffle` opcional (v1.17) | ok |
+| `play` | `tracks`, `index` opcional (v1.16), `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11), `shuffle` opcional (v1.17), `scope` opcional (v1.24; `tracks` vazio é válido com `scope`) | ok |
 | `pause`, `resume`, `stop` | — | ok |
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
 | `queue.get`, `queue.set` | fila; `source` opcional no `queue.set` (v1.11), ecoado no `queue.get` | fila |
-| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); `scope?` com `kind` (`tracks`, `favorites`, `albums`, `artists`, `playlists`) e `seed?` (v1.13); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11; obrigatório com `scope`) |
+| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); `scope?` com `kind` (`tracks`, `favorites`, `albums`, `artists`, `playlists`), `seed?` (v1.13) e `container?` (v1.24, só em `albums`, `artists` e `playlists`); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11; obrigatório com `scope`) |
 | `queue.unshuffle` | — | ordem original, índice 0, `seed: null`, `shuffled: false` (v1.10) e `source` (v1.11) |
 | `devices.list` | — | dispositivos |
 | `device.select` | `device` | ok |
@@ -58,9 +58,9 @@
 | `collection.purchases` | — (v1.19) | `{ albums, tracks, unreadable }` (v1.19) |
 | `collection.mixes` | `limit?`, `cursor?` (v1.21) | `CatalogPage` com seções `mix_list` (v1.21) |
 | `collection.feed` | `limit?` (v1.22) | `{ entries, unseen_total }` com atividades de lançamento e mix (v1.22) |
-| `scrobble.status` | — (v1.19) | `{ connected, username? }` (v1.19) |
-| `scrobble.login` | — (v1.19) | `{ login_id, verification_uri, expires_in }` (v1.19) |
-| `scrobble.complete` | `login_id` (v1.19) | `{ connected, username? }` (v1.19) |
+| `scrobble.status` | — (v1.19) | `{ connected, username?, pending?, enabled? }` (v1.25) |
+| `scrobble.login` | — (v1.19) | `{ login_id, verification_uri, expires_in }` (v1.19; v1.25 usa fluxo desktop `auth.getToken`) |
+| `scrobble.complete` | `login_id` (v1.19) | `{ connected, username?, pending?, enabled? }` (v1.25) |
 | `scrobble.logout` | — (v1.19) | ok |
 | `image.get` | `image_id`, `size?` | `{ mime, data_base64 }` (v1.18; capability `images`; desde v1.19 `size` é validado pela escada e ignorado, sempre 1280) |
 | `video.get` | `video_id` | `{ mime: "video/mp4", data_base64 }` (v1.18; capability `videos`; desde v1.19 sempre o maior tamanho da escada) |
@@ -160,6 +160,11 @@ Pivot desconhecido cai na primeira faixa. Fila vazia devolve `tracks: []` e
 `queue.unshuffle` devolve a ordem original com índice 0, `seed: null` e
 `shuffled: false`. `queue.get` continua com `tracks` e `index`; `seed` e
 `shuffled` são opcionais desde a v1.10 e ficam ausentes em engine antigo.
+Na v1.24 o snapshot ganha `scope?` (o escopo que montou a fila, ausente sem
+escopo) e `play` aceita `scope?` com `tracks` vazio: monta a fila a partir da
+base do escopo, `container?` fixa o item (`albums`, `artists` e `playlists`;
+nos demais responde `invalid_request`) e item fora da base responde
+`not_found`.
 Depois da v1.10 a UI não gera ordem local: o botão de aleatório chama o
 engine e o estado vem de `queue.get`. Servidor v1.9 ou anterior responde
 `unsupported_method` nos dois métodos novos. Cliente v1.9 com servidor v1.10
@@ -239,7 +244,8 @@ volta no feed padrão. `limit` continua sendo limite por SEÇÃO. Entram também
 (`recently_played`), usados pelo normalizador do core.
 
 `settings.get` e `settings.set` valem para `cover.quality`, `cover.animated`
-(bool) e, desde a v1.19, `cover.cache_budget_mb`. `cover.quality` está
+(bool), `cover.cache_budget_mb` e, desde a v1.25, `scrobble.enabled` (bool,
+padrão `false`, opt-in do Last.fm). `cover.quality` está
 depreciada: `settings.get` devolve sempre `"maximum"`; `settings.set` aceita os
 quatro valores de 1.18 (`economy`, `standard`, `high`, `maximum`) e devolve
 `"maximum"`, que é o efeito real. Remoção prevista para a 2.0. `cover.animated`
