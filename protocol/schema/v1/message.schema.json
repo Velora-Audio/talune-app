@@ -2747,8 +2747,7 @@
           "type": "array",
           "items": {
             "type": "integer"
-          },
-          "minItems": 1
+          }
         },
         "index": {
           "type": "integer",
@@ -2785,6 +2784,9 @@
         },
         "shuffle": {
           "type": "boolean"
+        },
+        "scope": {
+          "$ref": "#/$defs/queueShuffleScope"
         }
       },
       "additionalProperties": true
@@ -2865,6 +2867,9 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
+        },
+        "container": {
+          "type": "integer"
         }
       },
       "additionalProperties": true
@@ -3191,6 +3196,9 @@
         },
         "source": {
           "$ref": "#/$defs/queueSource"
+        },
+        "scope": {
+          "$ref": "#/$defs/queueShuffleScope"
         }
       },
       "additionalProperties": true
