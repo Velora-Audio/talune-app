@@ -3,6 +3,12 @@
 Todas as mudanças notáveis deste repositório. O formato segue Keep a Changelog.
 A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
+## [Unreleased]
+
+### Added
+
+- Atualização automática assinada (spec `2026-11-14-atualizacao-automatica.md`, ADR `0003-atualizacao-automatica-assinada.md`): shell conduz a checagem via `tauri-plugin-updater` (30 s após abrir e a cada 6 h, mais "Procurar atualizações" em Configurações → Sobre), com endpoint `latest.json` no `talune-app` e assinatura minisign (`pubkey` no `tauri.conf.json`). Estado exposto por comando/evento `talune://updater-status` (`ocioso`, `verificando`, `disponivel`, `baixando`, `pronto`, `reiniciar`, `erro`, `atualizado`); a UI só mostra e envia intenções (`updater_estado/verificar/baixar_instalar/instalar/reiniciar/adiar/auto_get/auto_set`). O modo automático só baixa (guarda os bytes, mostra `pronto`) com o toggle ligado (padrão) e sem reprodução em curso; instalar exige "Instalar e reiniciar" e, no macOS, relançar exige "Reiniciar agora" (o shell encerra o sidecar antes de instalar). Endpoint sem `latest.json` ou plataforma ausente vira "na versão mais recente" silencioso. Toggle e botões em Sobre com i18n pt-BR/en/es. Workflows assinam com `TAURI_SIGNING_PRIVATE_KEY*`, publicam `.sig` + fragmentos por plataforma (`latest-windows.json` com NSIS/MSI/genérica, `latest-darwin.json` com as duas chaves darwin) e `updater-manifest.yml` funde em `latest.json` sem corrida (`scripts/updater-latest.mjs`, `scripts/updater-manifest.mjs`). Checklist de release em `docs/distribuicao.md`.
+
 ## [1.1.0] - 2026-11-14
 
 Consome `talune-protocol` 1.1.0 (wire 1.25); tag `v1.1.0` (o dono cria).

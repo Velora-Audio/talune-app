@@ -41,6 +41,8 @@ import type {
   ScrobbleStatus,
   SearchScope,
   TrackRef,
+  UpdaterAutomatico,
+  UpdaterEstado,
 } from './types';
 import {
   LIBRARY_HISTORY_CHANGED_EVENT,
@@ -49,6 +51,7 @@ import {
   QUEUE_CHANGED_EVENT,
   QUEUE_STATUS_EVENT,
   READY_EVENT,
+  UPDATER_STATUS_EVENT,
 } from './types';
 import {
   COMANDO_RASTRO,
@@ -263,6 +266,42 @@ export function scrobbleEnabledGet(): Promise<ScrobbleEnabled> {
 
 export function scrobbleEnabledSet(enabled: boolean): Promise<ScrobbleEnabled> {
   return invoke<ScrobbleEnabled>('scrobble_enabled_set', { enabled });
+}
+
+export function updaterEstado(): Promise<UpdaterEstado> {
+  return invoke<UpdaterEstado>('updater_estado');
+}
+
+export function updaterVerificar(): Promise<UpdaterEstado> {
+  return invoke<UpdaterEstado>('updater_verificar');
+}
+
+export function updaterBaixarInstalar(): Promise<UpdaterEstado> {
+  return invoke<UpdaterEstado>('updater_baixar_instalar');
+}
+
+export function updaterInstalar(): Promise<UpdaterEstado> {
+  return invoke<UpdaterEstado>('updater_instalar');
+}
+
+export function updaterReiniciar(): Promise<void> {
+  return invoke<void>('updater_reiniciar');
+}
+
+export function updaterAdiar(): Promise<UpdaterEstado> {
+  return invoke<UpdaterEstado>('updater_adiar');
+}
+
+export function updaterAutoGet(): Promise<UpdaterAutomatico> {
+  return invoke<UpdaterAutomatico>('updater_auto_get');
+}
+
+export function updaterAutoSet(automatico: boolean): Promise<UpdaterAutomatico> {
+  return invoke<UpdaterAutomatico>('updater_auto_set', { automatico });
+}
+
+export function onUpdaterStatus(handler: (estado: UpdaterEstado) => void): Promise<UnlistenFn> {
+  return listen<UpdaterEstado>(UPDATER_STATUS_EVENT, (event) => handler(event.payload));
 }
 
 export function queueStatus(): Promise<QueueStatus> {
