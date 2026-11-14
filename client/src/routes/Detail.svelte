@@ -275,6 +275,18 @@
     );
   }
 
+  const idDoArtista = $derived(
+    ehArtista ? (itemPrincipal?.id ?? (rotaId === '' ? null : rotaId)) : null,
+  );
+
+  async function embaralharArtista(): Promise<void> {
+    if (idDoArtista === null) {
+      await embaralharFaixas(faixas);
+      return;
+    }
+    await tocador.tocarArtistaEmbaralhado(idDoArtista);
+  }
+
   function itensDe(secao: CatalogDetailSection): ItemTrilho[] {
     return secao.items.map((item) => ({
       id: item.id,
@@ -381,7 +393,7 @@
           images={imagens}
           seguidores={itemPrincipal?.itemCount}
           aoReproduzir={() => reproduzirFaixas(faixas)}
-          aoEmbaralhar={() => embaralharFaixas(faixas)}
+          aoEmbaralhar={embaralharArtista}
           aoCompartilhar={compartilhar}
         />
       {:else}

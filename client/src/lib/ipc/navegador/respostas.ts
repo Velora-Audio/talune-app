@@ -55,6 +55,7 @@ import {
   statusDaFila,
   tocar,
   tocarEmbaralhado,
+  tocarEscopo,
   tocarLista,
   vistaDaFila,
 } from './fila';
@@ -113,6 +114,11 @@ function listaDeTextos(valor: unknown): string[] {
   return Array.isArray(valor)
     ? valor.filter((item): item is string => typeof item === 'string')
     : [];
+}
+
+function escopoDe(valor: unknown): { kind?: unknown; container?: unknown } {
+  if (typeof valor !== 'object' || valor === null) return {};
+  return valor as { kind?: unknown; container?: unknown };
 }
 
 function origemDe(valor: unknown): QueueSource | null {
@@ -416,6 +422,7 @@ const RESPOSTAS: Record<string, Resposta> = {
     ),
   queue_play_shuffled: (parametros) =>
     tocarEmbaralhado(listaDeTextos(parametros.trackIds), origemDe(parametros.source)),
+  queue_play_scope: (parametros) => tocarEscopo(escopoDe(parametros.scope)),
   queue_pause: () => pausar(),
   queue_next: () => proxima(),
   queue_previous: () => anterior(),

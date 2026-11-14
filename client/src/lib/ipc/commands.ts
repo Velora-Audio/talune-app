@@ -32,6 +32,7 @@ import type {
   LibrarySync,
   PlaybackQuality,
   QueueChanged,
+  QueueScope,
   QueueSource,
   QueueStatus,
   QueueView,
@@ -329,11 +330,16 @@ export function queueTrack(trackId: string): Promise<TrackRef> {
   return invoke<TrackRef>('queue_track', { trackId });
 }
 
-export function queueShuffle(seed?: number, pivot?: number): Promise<QueueStatus> {
+export function queueShuffle(seed?: number, pivot?: number, scope?: QueueScope | null): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_shuffle', {
     seed: seed ?? null,
     pivot: pivot ?? null,
+    scope: scope ?? null,
   });
+}
+
+export function queuePlayScope(scope: QueueScope): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_scope', { scope });
 }
 
 export function queueUnshuffle(): Promise<QueueStatus> {

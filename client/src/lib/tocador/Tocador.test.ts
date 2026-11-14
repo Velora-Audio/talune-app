@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LibraryResults, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import type { LibraryResults, QueueScope, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import { INTERVALO_ENVIO_VOLUME_MS } from './maquinaVolume';
 import { PreferenciaVolume } from './preferenciaVolume.svelte';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
@@ -94,6 +94,7 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
   const pedidosFaixa: string[] = [];
   const qualidades: string[] = [];
   const origens: Array<QueueSource | null> = [];
+  const escopos: Array<QueueScope> = [];
   const timers: Array<{ em: number; acao: () => void }> = [];
   let ouvinte: ((status: QueueStatus) => void) | null = null;
   const deps: DependenciasTocador = {
@@ -154,6 +155,11 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
       origens.push(origem);
       return Promise.resolve(status({ isPlaying: true }));
     },
+    playScope: (escopo) => {
+      chamadas.push(`play-scope:${escopo.kind}`);
+      escopos.push(escopo);
+      return Promise.resolve(status({ isPlaying: true }));
+    },
     unshuffle: () => {
       chamadas.push('unshuffle');
       return Promise.resolve(status());
@@ -192,6 +198,7 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
     pedidosFaixa,
     qualidades,
     origens,
+    escopos,
     timers,
     deps,
     emitir: (proximo: QueueStatus) => ouvinte?.(proximo),
@@ -561,6 +568,31 @@ describe('Tocador', () => {
     expect(filas).toEqual([{ faixas: ['1', '2', '3'], indice: 0 }]);
     expect(chamadas).toEqual(['play-shuffled']);
     expect(tocador.embaralhado).toBe(true);
+  });
+
+  it('tocar artista embaralhado manda o escopo do core com o container', async () => {
+    const { tocador, chamadas, escopos, deps } = bancada();
+    deps.fila = () => Promise.resolve(fila({ shuffled: true }));
+    const ok = await tocador.tocarArtistaEmbaralhado('1001');
+    expect(ok).toBe(true);
+    expect(chamadas).toEqual(['play-scope:artists']);
+    expect(escopos).toEqual([{ kind: 'artists', container: 1001 }]);
+    expect(tocador.embaralhado).toBe(true);
+    expect(await tocador.tocarArtistaEmbaralhado('  ')).toBe(false);
+    expect(chamadas).toEqual(['play-scope:artists']);
+  });
+
+  it('tocar artista embaralhado sem id numérico manda o escopo sem container', async () => {
+    const { tocador, escopos } = bancada();
+    expect(await tocador.tocarArtistaEmbaralhado('abc-1')).toBe(true);
+    expect(escopos).toEqual([{ kind: 'artists' }]);
+  });
+
+  it('tocar artista embaralhado com erro do engine devolve false com erro', async () => {
+    const { tocador, deps } = bancada();
+    deps.playScope = () => Promise.reject(new Error('sem artista'));
+    expect(await tocador.tocarArtistaEmbaralhado('1001')).toBe(false);
+    expect(tocador.erro).toBe('sem artista');
   });
 
   it('tocar lista define a fila no índice e retoma sem trocar a fila por uma faixa', async () => {

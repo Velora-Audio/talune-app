@@ -3,6 +3,7 @@ import { urlDaCapa } from '../ipc/capas';
 import type {
   LibraryResults,
   PlaybackQuality,
+  QueueScope,
   QueueSource,
   QueueStatus,
   QueueView,
@@ -60,6 +61,7 @@ export interface DependenciasTocador {
   mute: (muted: boolean) => Promise<QueueStatus>;
   shuffle: () => Promise<QueueStatus>;
   playShuffled: (trackIds: string[], origem?: QueueSource | null) => Promise<QueueStatus>;
+  playScope: (scope: QueueScope) => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
   repeat: (mode: string) => Promise<QueueStatus>;
   biblioteca: () => Promise<LibraryResults>;
@@ -286,6 +288,23 @@ export class Tocador {
     if (faixas.length === 0) return false;
     try {
       this.aplicar(await this.deps.playShuffled(faixas, origem));
+      await this.lerFila();
+      return true;
+    } catch (erro) {
+      this.erro = mensagem(erro, this.deps.dicio);
+      return false;
+    }
+  }
+
+  async tocarArtistaEmbaralhado(artistaId: string): Promise<boolean> {
+    const id = artistaId.trim();
+    if (id === '') return false;
+    const numerico = Number(id);
+    const escopo: QueueScope = Number.isInteger(numerico)
+      ? { kind: 'artists', container: numerico }
+      : { kind: 'artists' };
+    try {
+      this.aplicar(await this.deps.playScope(escopo));
       await this.lerFila();
       return true;
     } catch (erro) {

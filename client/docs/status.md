@@ -1,8 +1,10 @@
 # Status
 
-Data: 2026-11-11. Fase: 3 (shell) — scaffold criado e gate executado; wire 1.23 no shell e na UI do tocador.
+Data: 2026-11-14. Fase: 3 (shell) — shuffle de artista no detalhe; wire 1.24 no shell e na UI do tocador.
 
 ## Feito
+
+- Shuffle de artista no detalhe (2026-11-14, wire 1.24). O botão Aleatório do cabeçalho do artista chama `tocador.tocarArtistaEmbaralhado` (`play { tracks: [], shuffle: true, scope: { kind: 'artists', container? } }`, comando novo `queue_play_scope`; `container` só com id numérico). `queue_shuffle` aceita `scope?`. O botão de Aleatório do player segue refletindo o `shuffled` do core. Gate: `npm run check`, `npm run test` (135 arquivos, 1580 testes), `npm run lint:css` e `npm run build` verdes; `src-tauri` com `cargo fmt --check` verde e `clippy`/`test` bloqueados pelo binário `taluned-win` ausente (pré-existente, sem relação com a mudança).
 
 - Sair derruba a sessão global; álbum sem artista não inventa artista fake.
 - Release Windows por dispatch (2026-11-12). `release-windows.yml` espelha o macOS: runner `windows-2022`, checkout dos quatro repos, gate, build `msi,nsis`, artifact e `gh release upload` no `talune-app` com `--clobber`. Trava na `main`, sem tag trigger, sem MSIX. Falta o dono criar `TALUNE_RELEASE_TOKEN` (escrita no `talune-app`; `TALUNE_REPOS_TOKEN` só lê) e promover a `main` antes do primeiro dispatch.
