@@ -78,6 +78,15 @@ cargo test
 O módulo `coreaudio` é `cfg(target_os = "macos")`. Em Windows, a árvore `apple/`
 compila só `format.rs`; a verificação do CoreAudio exige macOS.
 
+## Target do Cargo
+
+Não versione `build.target-dir`: caminho absoluto quebra no Windows e no CI,
+e dois `target-dir` distintos (raiz e `apple/`) fragmentam o cache. Defina
+`CARGO_TARGET_DIR` no ambiente, apontando para um temporário do SO — macOS:
+`export CARGO_TARGET_DIR="$TMPDIR/cargo-target"` em `~/.zshrc`; Linux:
+`"${XDG_CACHE_HOME:-$HOME/.cache}/cargo-target"` ou `/tmp/cargo-target`;
+Windows: `[Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR', "$env:LOCALAPPDATA\Temp\cargo-target", 'User')` (limpo pelo Sensor de Armazenamento).
+
 ## Repositórios
 
 | Repo | Papel |
