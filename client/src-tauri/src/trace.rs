@@ -37,6 +37,7 @@ pub fn ui_event(kind: &str, detail: Option<&Value>) {
     record("ui", fields);
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 pub fn pipe_event(method: &str, params: &Value) {
     if !enabled() {
         return;
@@ -65,6 +66,7 @@ pub fn sanitize(detail: Option<&Value>) -> Map<String, Value> {
         .collect()
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 pub fn pipe_fields(method: &str, params: &Value) -> Map<String, Value> {
     let mut fields = Map::new();
     fields.insert("method".to_owned(), Value::from(method));

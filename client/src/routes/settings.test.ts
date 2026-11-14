@@ -30,6 +30,9 @@ afterEach(() => {
 });
 
 describe('tela de configurações', () => {
+  it('sair derruba a sessão global junto com o estado local', () => {
+    expect(fonte).toContain('sessaoAuth.encerrar()');
+  });
   it('oferece os interruptores de accent do sistema e de selo de qualidade', () => {
     const { body } = render(Settings);
 
@@ -104,7 +107,7 @@ describe('tela de configurações', () => {
   it('filtra por id, título e descrição com busca normalizada', () => {
     expect(fonte).toContain('idsVisiveis(ITENS_CONFIGURACAO, termo)');
     expect(fonte).toContain('secaoTemItemVisivel(secao.itens, visiveis)');
-    expect(fonte).toContain('Nenhuma configuração encontrada');
+    expect(fonte).toContain('ajustes.vazio.titulo');
     expect(fonte).toContain('bind:valor={termo}');
   });
 
@@ -219,11 +222,17 @@ describe('tela de configurações', () => {
     expect(body).toContain('Entrar com TIDAL');
   });
 
+  it('não conclui login por conta própria: entrar é só o link para /auth, que registra a entrada', () => {
+    expect(fonte).not.toMatch(/authLogin|authComplete|authAutorizarEmbutido/);
+    expect(fonte).not.toContain('concluirLogin');
+    expect(fonte.match(/href="#\/auth"/g)).toHaveLength(1);
+  });
+
   it('a saída da conta passa pelo comando real e confirma num diálogo', () => {
     expect(fonte).toContain("import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands'");
     expect(fonte).toContain('await authLogout()');
     expect(fonte).toContain('<DangerAction');
-    expect(fonte).toContain('titulo="Sair da conta?"');
+    expect(fonte).toContain('ajustes.sair.titulo');
   });
 
   it('lê a versão e as qualidades de client_info', () => {

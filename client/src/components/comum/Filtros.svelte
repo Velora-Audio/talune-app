@@ -1,4 +1,7 @@
 <script module lang="ts">
+  import type { Dicionario } from '../../lib/i18n/dicionario';
+  import { ptBR } from '../../lib/i18n/pt-BR';
+  import { t as traduzir } from '../../lib/i18n/dicionario';
   export interface Filtro {
     id: string;
     rotulo: string;
@@ -13,22 +16,30 @@
 
   const FORMATO_CONTAGEM = new Intl.NumberFormat('pt-BR');
 
-  export function formatarContagem(contagem: number): string {
-    return FORMATO_CONTAGEM.format(contagem);
+  export function formatarContagem(contagem: number, locale = 'pt-BR'): string {
+    if (locale === 'pt-BR') return FORMATO_CONTAGEM.format(contagem);
+    return new Intl.NumberFormat(locale).format(contagem);
   }
 
-  export function descreverContagem(contagem: number): string {
-    if (contagem === 0) return 'nenhum resultado';
-    if (contagem === 1) return '1 resultado';
-    return `${formatarContagem(contagem)} resultados`;
+  export function descreverContagem(
+    contagem: number,
+    dicio?: Dicionario | null,
+    locale = 'pt-BR',
+  ): string {
+    const base = dicio ?? ptBR;
+    if (contagem === 0) return traduzir(base, 'comum.nenhum-resultado');
+    if (contagem === 1) return traduzir(base, 'comum.um-resultado');
+    return traduzir(base, 'comum.n-resultados', { n: formatarContagem(contagem, locale) });
   }
 </script>
 
 <script lang="ts">
+  import { dicionarioAtivo, idiomaAtual, t } from '../../lib/i18n/index';
+
   interface Propriedades {
     filtros: Filtro[];
     aoAlternar: (id: string) => void;
-    rotulo?: string;
+    rotulo?: string | null;
     idPrefixo?: string | null;
     painelId?: string | null;
     ordenacoes?: Ordenacao[] | null;
@@ -39,13 +50,17 @@
   let {
     filtros,
     aoAlternar,
-    rotulo = 'Filtros',
+    rotulo = null,
     idPrefixo = null,
     painelId = null,
     ordenacoes = null,
     ordemAtual = null,
     aoOrdenar = null,
   }: Propriedades = $props();
+
+  const dicio = $derived(dicionarioAtivo());
+  const rotuloVisivel = $derived(rotulo ?? t(dicio, 'comum.filtros'));
+  const idioma = $derived(idiomaAtual.atual);
 
   let temOrdem = $derived((ordenacoes?.length ?? 0) > 0 && aoOrdenar !== null);
 
@@ -90,7 +105,7 @@
   <div
     class="abas"
     role="tablist"
-    aria-label={rotulo}
+    aria-label={rotuloVisivel}
     tabindex="-1"
     onkeydown={navegarAbas}
   >
@@ -102,13 +117,13 @@
         id={idPrefixo ? `${idPrefixo}-${filtro.id}` : undefined}
         aria-selected={filtro.ativo}
         aria-controls={painelId ?? undefined}
-        aria-label={filtro.contagem != null ? `${filtro.rotulo}: ${descreverContagem(filtro.contagem)}` : undefined}
+        aria-label={filtro.contagem != null ? `${filtro.rotulo}: ${descreverContagem(filtro.contagem, dicio, idioma)}` : undefined}
         tabindex={filtro.ativo ? 0 : -1}
         onclick={() => aoAlternar(filtro.id)}
       >
         <span class="aba-rotulo">{filtro.rotulo}</span>
         {#if filtro.contagem != null}
-          <span class="contagem" aria-hidden="true">{formatarContagem(filtro.contagem)}</span>
+          <span class="contagem" aria-hidden="true">{formatarContagem(filtro.contagem, idioma)}</span>
         {/if}
       </button>
     {/each}
@@ -116,7 +131,7 @@
 
   {#if temOrdem}
     <label class="ordem">
-      <span class="ordem-rotulo">Ordem</span>
+      <span class="ordem-rotulo">{t(dicio, 'comum.ordem')}</span>
       <select class="ordem-selecao" value={ordemAtual ?? ''} onchange={escolherOrdem}>
         {#each ordenacoes ?? [] as opcao (opcao.id)}
           <option value={opcao.id}>{opcao.rotulo}</option>

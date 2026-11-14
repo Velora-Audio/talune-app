@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { tierConhecido } from '../../lib/tocador/qualidades';
   import { duracaoISO, formatarTempoMs, TRAVESSAO_TEMPO } from '../../lib/tocador/tempo';
   import Trilho from './Trilho.svelte';
@@ -29,12 +30,22 @@
 
   const camada = $derived(tierConhecido(tier));
 
+  const dicio = $derived(dicionarioAtivo());
   const desconhecido = $derived(!(duracaoMs > 0));
   const bloqueado = $derived(desabilitado || desconhecido);
   const decorrido = $derived(desconhecido ? TRAVESSAO_TEMPO : formatarTempoMs(exibicaoMs));
   const total = $derived(desconhecido ? TRAVESSAO_TEMPO : formatarTempoMs(duracaoMs));
   const isoDecorrido = $derived(desconhecido ? null : duracaoISO(exibicaoMs));
   const isoTotal = $derived(desconhecido ? null : duracaoISO(duracaoMs));
+  const textoPosicao = $derived(t(dicio, 'player.posicao-faixa'));
+  const textoDuracao = $derived(
+    desconhecido
+      ? t(dicio, 'player.duracao-desconhecida')
+      : t(dicio, 'player.tempo-de', { a: decorrido, b: total }),
+  );
+  const tituloDuracao = $derived(
+    desconhecido ? t(dicio, 'player.duracao-desconhecida-titulo') : null,
+  );
 </script>
 
 <div class="busca-tempo" data-variante={embutido ? 'embutida' : undefined} data-tier={camada ?? undefined}>
@@ -43,13 +54,13 @@
   {/if}
   <Trilho
     fracao={fracao}
-    rotulo="Posição da faixa"
-    valorTexto={desconhecido ? 'duração desconhecida' : `${decorrido} de ${total}`}
+    rotulo={textoPosicao}
+    valorTexto={textoDuracao}
     valorAgora={desconhecido ? 0 : Math.round(exibicaoMs)}
     valorMaximo={desconhecido ? 0 : duracaoMs}
     foco="tocador-progresso"
     desabilitado={bloqueado}
-    titulo={desconhecido ? 'Duração desconhecida' : null}
+    titulo={tituloDuracao}
     aoArrastar={aoPedir}
     aoSoltar={aoConfirmar}
     aoCancelar={aoCancelar}

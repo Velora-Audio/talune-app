@@ -19,7 +19,7 @@ describe('tela de detalhe (album e artista)', () => {
 
   it('só a página do artista tem título de seção de faixas', () => {
     expect(fonte).not.toContain('secaoFaixas.title}</h2>');
-    expect(fonte).toContain('Músicas populares');
+    expect(fonte).toContain('detalhe.populares');
   });
 
   it('conecta com os comandos do IPC de catalogo', () => {

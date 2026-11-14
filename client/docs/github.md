@@ -13,8 +13,8 @@ e
 - O CI roda só em `push` na `main`; o release macOS é `workflow_dispatch`.
 - O `talune-client` **não tem** o secret `TALUNE_REPOS_TOKEN`; os jobs `rust` e
   `engine` falham no checkout dos irmãos. O `talune-core` tem.
-- Não existe repo público de assets, tap Homebrew, manifest Winget nem conta na
-  Store.
+- Não existe manifest Winget nem conta na Store. O repo público de binários
+  `Velora-Audio/talune-app` (antes tap `homebrew-talune`) existe desde 2026-11-12.
 
 ## Custo de Actions (fatos)
 
@@ -82,8 +82,8 @@ Nenhum segredo em commit, doc, log ou chat.
 - [ ] Decidir o gate de artefatos: base/trailer + cron > 7 dias (recomendado)
       ou artefato em todo push (caro).
 - [ ] Confirmar `version.json` com `{"base": "1.0.0"}` e o conteúdo mínimo.
-- [ ] Decidir nomes/org do repo público de assets (`talune-releases`) e do tap
-      (`homebrew-talune`); criar os dois como públicos.
+- [x] Repo público de binários e cask: `Velora-Audio/talune-app` (antes
+      `homebrew-talune`), com o DMG 1.0.0 anexado ao release `v1.0.0`.
 - [ ] Publicar o primeiro MSI/NSIS + DMG público com SHA.
 - [ ] Criar o manifest Winget (`Publisher.Package`, `InstallerType: msi` ou
       `nullsoft`, URL + SHA) e abrir o PR em `microsoft/winget-pkgs`.

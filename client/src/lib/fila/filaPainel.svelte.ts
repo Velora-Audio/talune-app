@@ -10,6 +10,9 @@ import type {
 } from '../ipc/types';
 import { MOLDE_DE_CAPA_LOCAL } from '../ipc/capas';
 import { moverNasProximas, removerDaFila, type PlanoDeFila } from './reordenarFila';
+import type { Dicionario } from '../i18n/dicionario';
+import { t } from '../i18n/dicionario';
+import { ptBR } from '../i18n/pt-BR';
 
 export interface ItemFila {
   id: string;
@@ -46,6 +49,7 @@ export interface DependenciasFila {
   definirFila: (ids: string[], index: number, origem?: QueueSource | null) => Promise<QueueStatus>;
   assinarFila: (handler: () => void) => Promise<() => void>;
   assinarHistorico: (handler: () => void) => Promise<() => void>;
+  dicio?: Dicionario | null;
 }
 
 const CHAVE_ARMAZEM = 'talune.fila-aberta';
@@ -83,32 +87,67 @@ const ROTULOS_ORIGEM: Record<string, string> = {
   section: 'Seção',
 };
 
-export function rotuloContagem(total: number): string {
-  return total === 1 ? '1 faixa' : `${total} faixas`;
+const CHAVE_ORIGEM: Record<string, string> = {
+  album: 'player.origem.album',
+  artist: 'player.origem.artista',
+  playlist: 'player.origem.playlist',
+  library: 'player.origem.biblioteca',
+  search: 'player.origem.busca',
+  section: 'player.origem.secao',
+};
+
+export function rotuloContagem(total: number, dicio?: Dicionario | null): string {
+  const base = dicio ?? ptBR;
+  return total === 1
+    ? t(base, 'player.contagem.uma')
+    : t(base, 'player.contagem.outras', { n: total });
 }
 
-export function descricaoLimpeza(total: number): string {
-  return `Isto remove ${rotuloContagem(total)} da fila. A reprodução para.`;
+export function descricaoLimpeza(total: number, dicio?: Dicionario | null): string {
+  const base = dicio ?? ptBR;
+  return t(base, 'player.fila.limpar-desc', {
+    contagem: total === 1 ? t(base, 'player.contagem.uma') : t(base, 'player.contagem.outras', { n: total }),
+  });
 }
 
-export function rotuloMovimento(titulo: string, posicao: number, total: number): string {
-  return `${titulo} movida para a posição ${posicao} de ${total} em A seguir`;
+export function rotuloMovimento(
+  titulo: string,
+  posicao: number,
+  total: number,
+  dicio?: Dicionario | null,
+): string {
+  return t(dicio ?? ptBR, 'player.fila.movida', { titulo, posicao, total });
 }
 
-export function rotuloRemocao(titulo: string): string {
-  return `${titulo} removida da fila`;
+export function rotuloRemocao(titulo: string, dicio?: Dicionario | null): string {
+  return t(dicio ?? ptBR, 'player.fila.removida', { titulo });
 }
 
-export function rotuloOrigem(origem: OrigemFila | null): string | null {
+export function rotuloOrigem(
+  origem: OrigemFila | null,
+  dicio?: Dicionario | null,
+): string | null {
   if (origem === null) return null;
+  if (dicio) {
+    const chave = origem.kind === null ? null : CHAVE_ORIGEM[origem.kind];
+    const rotulo = chave ? t(dicio, chave) : (origem.kind ?? null);
+    const titulo =
+      origem.kind === 'library'
+        ? t(dicio, 'player.origem.musicas')
+        : origem.kind === 'search'
+          ? t(dicio, 'player.origem.busca')
+          : origem.titulo;
+    if (rotulo !== null && titulo !== null) return `${rotulo} · ${titulo}`;
+    return rotulo ?? titulo;
+  }
   const rotulo = origem.kind === null ? null : (ROTULOS_ORIGEM[origem.kind] ?? origem.kind);
   const titulo = origem.titulo;
   if (rotulo !== null && titulo !== null) return `${rotulo} · ${titulo}`;
   return rotulo ?? titulo;
 }
 
-export function tituloDoItem(item: ItemFila): string {
-  return item.titulo ?? `Faixa ${item.id}`;
+export function tituloDoItem(item: ItemFila, dicio?: Dicionario | null): string {
+  return item.titulo ?? t(dicio ?? ptBR, 'player.fila.faixa-padrao', { id: item.id });
 }
 
 function texto(valor: string | null | undefined): string | null {
@@ -172,12 +211,12 @@ function itemVazio(id: string): ItemFila {
   };
 }
 
-function mensagem(erro: unknown): string {
+function mensagem(erro: unknown, dicio?: Dicionario | null): string {
   if (erro !== null && typeof erro === 'object' && 'message' in erro) {
     const texto = erro.message;
     if (typeof texto === 'string' && texto.length > 0) return texto;
   }
-  return 'erro no engine';
+  return t(dicio ?? ptBR, 'player.erro-engine');
 }
 
 export class FilaPainel {
@@ -270,7 +309,7 @@ export class FilaPainel {
       if (versao !== this.#versao || !this.aberta) return;
       this.itens = itens;
     } catch (erro) {
-      if (versao === this.#versao && this.aberta) this.erro = mensagem(erro);
+      if (versao === this.#versao && this.aberta) this.erro = mensagem(erro, this.deps.dicio);
     } finally {
       if (versao === this.#versao) this.carregando = false;
     }
@@ -288,7 +327,7 @@ export class FilaPainel {
       );
       await this.carregar();
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     } finally {
       this.ocupada = false;
     }
@@ -304,7 +343,7 @@ export class FilaPainel {
       await this.deps.tocarFaixa(execucao.trackId);
       await this.carregar();
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     } finally {
       this.ocupada = false;
     }
@@ -343,7 +382,7 @@ export class FilaPainel {
     );
     if (item === undefined || plano === null) return false;
     const proximas = this.itens.length - this.indice - 1;
-    return this.#reenviar(plano, rotuloMovimento(tituloDoItem(item), para - this.indice, proximas));
+    return this.#reenviar(plano, rotuloMovimento(tituloDoItem(item, this.deps.dicio), para - this.indice, proximas, this.deps.dicio));
   }
 
   async remover(indice: number): Promise<boolean> {
@@ -354,7 +393,7 @@ export class FilaPainel {
       indice,
     );
     if (item === undefined || plano === null) return false;
-    return this.#reenviar(plano, rotuloRemocao(tituloDoItem(item)));
+    return this.#reenviar(plano, rotuloRemocao(tituloDoItem(item, this.deps.dicio), this.deps.dicio));
   }
 
   pedirLimpeza(): void {
@@ -375,7 +414,7 @@ export class FilaPainel {
       this.confirmandoLimpeza = false;
       this.fechar();
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     } finally {
       this.ocupada = false;
     }
@@ -393,7 +432,7 @@ export class FilaPainel {
       this.aviso = aviso;
       return true;
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
       return false;
     } finally {
       this.ocupada = false;
@@ -422,7 +461,7 @@ export class FilaPainel {
       this.historicoTemMais = this.#cursorHistorico !== null;
     } catch (erro) {
       if (versao === this.#versaoHistorico && this.aberta) {
-        this.erroHistorico = mensagem(erro);
+        this.erroHistorico = mensagem(erro, this.deps.dicio);
       }
     } finally {
       if (versao === this.#versaoHistorico) {

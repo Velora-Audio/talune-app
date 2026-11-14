@@ -6,11 +6,13 @@
   import { construirMenu } from '../../lib/janela/menuApp';
   import { abrirMenuApp, type PontoMenu } from '../../lib/janela/menu';
   import { pedirNavegacao } from '../../lib/janela/navegacao';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { getTocador } from '../../lib/tocador/Tocador.svelte';
   import Icone from '../Icone.svelte';
   import BotoesJanela from './BotoesJanela.svelte';
 
   const tocador = getTocador();
+  const dicio = $derived(dicionarioAtivo());
 
   let gatilho: HTMLButtonElement | undefined = $state(undefined);
 
@@ -52,8 +54,8 @@
       class="menu-botao"
       data-focus-key="janela-menu"
       aria-haspopup="menu"
-      aria-label="Menu do aplicativo"
-      title="Menu"
+      aria-label={t(dicio, 'janela.menu-app')}
+      title={t(dicio, 'janela.menu')}
       bind:this={gatilho}
       onclick={abrirMenu}
     >
@@ -62,7 +64,7 @@
     <a
       class="nome"
       href="#/"
-      title="Música"
+      title={t(dicio, 'janela.musica')}
       onclick={(e) => {
         e.preventDefault();
         pedirNavegacao('/');

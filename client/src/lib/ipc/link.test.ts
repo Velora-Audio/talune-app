@@ -28,6 +28,6 @@ describe('deep link tidal://', () => {
 
   it('o detalhe mostra o tipo recebido pela query', () => {
     expect(detalhe).toContain("get('tipo')");
-    expect(detalhe).toContain('Tipo recebido: {tipo}');
+    expect(detalhe).toContain('detalhe.tipo-recebido');
   });
 });

@@ -28,6 +28,8 @@
   import Icone from './Icone.svelte';
   import Simbolo from './Simbolo.svelte';
   import { barraLateral } from '../lib/barraLateral.svelte';
+  import { idiomaAtual } from '../lib/i18n/idioma.svelte';
+  import { dicionarioAtivo, formatarNumero, t } from '../lib/i18n/index';
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
@@ -56,9 +58,16 @@
 
   const TAMANHO_CAPA_PLAYLIST = 160;
 
-  const secoes = $derived(secoesVisiveis(logada, contagens));
+  const secoes = $derived(
+    secoesVisiveis(logada, contagens, dicionarioAtivo()),
+  );
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
   const convitePlaylists = $derived(precisaEntrar(playlists, logada));
+  const dicio = $derived(dicionarioAtivo());
+  const localidade = $derived(idiomaAtual.atual);
+  const alternarRotulo = $derived(
+    barraLateral.recolhida ? t(dicio, 'rail.expandir') : t(dicio, 'rail.recolher'),
+  );
   let navegacao: HTMLElement | undefined = $state(undefined);
   let rolagem = $state(false);
 
@@ -145,7 +154,7 @@
     <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
     {#if contagemVisivel(item.contagem)}
-      <span class="contagem">{item.contagem}</span>
+      <span class="contagem">{formatarNumero(item.contagem, localidade)}</span>
     {/if}
   </a>
 {/snippet}
@@ -161,7 +170,7 @@
     <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
     {#if contagemVisivel(item.contagem)}
-      <span class="contagem">{item.contagem}</span>
+      <span class="contagem">{formatarNumero(item.contagem, localidade)}</span>
     {/if}
   </a>
 {/snippet}
@@ -215,7 +224,7 @@
   <li>
     <a class="item" href="#/auth" aria-label={rotulo} title={barraLateral.recolhida ? rotulo : undefined}>
       <Icone nome="entrar" />
-      <span class="rotulo">Entrar</span>
+      <span class="rotulo">{t(dicio, 'rail.entrar')}</span>
     </a>
   </li>
 {/snippet}
@@ -226,8 +235,8 @@
       <a
         class="marca"
         href="#/"
-        aria-label="Talune, início"
-        title={barraLateral.recolhida ? 'Música' : undefined}
+        aria-label={t(dicio, 'janela.inicio')}
+        title={barraLateral.recolhida ? t(dicio, 'janela.musica') : undefined}
         aria-current={rotaAtual('/')}
       >
         <Simbolo />
@@ -237,15 +246,15 @@
       type="button"
       class="recolher"
       aria-expanded={!barraLateral.recolhida}
-      aria-label={barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'}
-      title={barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+      aria-label={alternarRotulo}
+      title={alternarRotulo}
       onclick={() => barraLateral.alternar()}
     >
       <Icone nome={barraLateral.recolhida ? 'expandir' : 'recolher'} tamanho="pequeno" />
     </button>
   </div>
 
-  <nav class="navegacao" aria-label="Principal" bind:this={navegacao} data-rolagem={rolagem}>
+  <nav class="navegacao" aria-label={t(dicio, 'rail.principal')} bind:this={navegacao} data-rolagem={rolagem}>
     <ul class="grupo">
       {#each secoes.principal as item (item.rota)}
         <li>{@render destino(item)}</li>
@@ -257,13 +266,13 @@
         <a
           class="titulo-grupo titulo-hub"
           href="#/library"
-          aria-label="Ver todas as coleções"
+          aria-label={t(dicio, 'rail.ver-colecoes')}
           aria-current={rotaAtual('/library')}
-          title={barraLateral.recolhida ? 'Ver todas as coleções' : undefined}
+          title={barraLateral.recolhida ? t(dicio, 'rail.ver-colecoes') : undefined}
         >
-          Coleção
+          {t(dicio, 'rail.colecao')}
         </a>
-        <ul class="grupo" aria-label="Coleção">
+        <ul class="grupo" aria-label={t(dicio, 'rail.colecao')}>
           {#each secoes.colecao as item (item.id)}
             <li>{@render itemColecao(item)}</li>
           {/each}
@@ -273,8 +282,8 @@
 
     {#if logada && recentes.length > 0}
       <div class="secao">
-        <p class="titulo-grupo">Tocados recentemente</p>
-        <ul class="grupo" aria-label="Tocados recentemente">
+        <p class="titulo-grupo">{t(dicio, 'rail.tocados-recentes')}</p>
+        <ul class="grupo" aria-label={t(dicio, 'rail.tocados-recentes')}>
           {#each recentes as item (item.id)}
             <li>{@render linhaRecente(item, capaDoRecente(item))}</li>
           {/each}
@@ -283,11 +292,11 @@
               class="item"
               href={'#' + ROTA_HISTORICO_COMPLETO}
               aria-current={rotaAtual(ROTA_HISTORICO_COMPLETO)}
-              aria-label="Ver histórico completo"
-              title={barraLateral.recolhida ? 'Ver histórico completo' : undefined}
+              aria-label={t(dicio, 'rail.historico-completo')}
+              title={barraLateral.recolhida ? t(dicio, 'rail.historico-completo') : undefined}
             >
               <Icone nome="recentes" />
-              <span class="rotulo">Ver histórico completo</span>
+              <span class="rotulo">{t(dicio, 'rail.historico-completo')}</span>
             </a>
           </li>
         </ul>
@@ -296,10 +305,10 @@
 
     {#if playlists.length > 0}
       <div class="secao">
-        <p class="titulo-grupo">Playlists</p>
-        <ul class="grupo" aria-label="Playlists">
+        <p class="titulo-grupo">{t(dicio, 'rail.playlists')}</p>
+        <ul class="grupo" aria-label={t(dicio, 'rail.playlists')}>
           {#if convitePlaylists}
-            {@render convite('Entrar para ver suas playlists')}
+            {@render convite(t(dicio, 'rail.entrar-playlists'))}
           {/if}
           {#each playlistsVisiveis as item (item.id)}
             {@const capa = capaDaPlaylist(item)}

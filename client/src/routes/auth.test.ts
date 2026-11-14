@@ -38,15 +38,25 @@ describe('tela de auth', () => {
   });
 
   it('deixa o navegador como alternativa secundária, com cópia, cola e envio manual', () => {
-    expect(fonte).toContain('Prefere o navegador?');
-    expect(fonte).toContain('Copiar endereço');
-    expect(fonte).toContain('Colar e completar');
-    expect(fonte).toContain('Completar login');
+    expect(fonte).toContain('auth.navegador.resumo');
+    expect(fonte).toContain('auth.endereco.copiar');
+    expect(fonte).toContain('auth.colar');
+    expect(fonte).toContain('auth.completar');
+  });
+
+  it('os três caminhos que concluem o login registram a entrada; o status da abertura só lê', () => {
+    expect(fonte.match(/sessaoAuth\.concluirLogin\(atual\)/g)).toHaveLength(3);
+    expect(fonte.match(/sessaoAuth\.aplicar\(atual\)/g)).toHaveLength(1);
+    expect(fonte).toContain('estado = estadoInicial(atual);\n        sessaoAuth.aplicar(atual);');
+  });
+
+  it('falha ao ler o status na abertura cai no convite, nunca em erro', () => {
+    expect(fonte).toContain(".catch(() => {\n        if (ativo) estado = 'ocioso';");
   });
 
   it('mantém a janela embutida como caminho primário e o cancelamento real', () => {
-    expect(fonte).toContain('Abrir a janela de novo');
-    expect(fonte).toContain('Aguardando autorização…');
+    expect(fonte).toContain('auth.reabrir');
+    expect(fonte).toContain('auth.aguardando');
     expect(fonte).toContain('onclick={cancelarEmbutido}');
     expect(fonte).toContain('authCancelarEmbutido');
   });

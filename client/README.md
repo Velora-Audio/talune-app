@@ -60,12 +60,20 @@ O pacote 1.0 é desktop: Windows e macOS. A matriz completa está em
 
 ### macOS — Homebrew
 
-Com o tap publicado:
+O repo de binários é público (`Velora-Audio/talune-app`, antes tap
+`homebrew-talune`): clonar o repo e ler o cask não exigem token. O código do
+cliente continua privado.
 
 ```bash
-brew tap velora-audio/talune
+brew tap velora-audio/talune-app https://github.com/Velora-Audio/talune-app
 brew install --cask talune
 ```
+
+Fora do padrão `homebrew-*`, o tap usa URL explícita e pede `brew trust` na
+primeira vez. O cask só instala depois do release `vX.Y.Z` no repo público
+com os instaladores anexados. O código-fonte continua privado; só os
+instaladores são públicos. Detalhes em "Repo público de binários" em
+[docs/distribuicao-macos.md](docs/distribuicao-macos.md).
 
 Sem tap, instale o cask local que o build gera com o SHA-256 real do DMG:
 
@@ -75,8 +83,8 @@ brew install --cask ./dist/homebrew/talune.rb
 ```
 
 O cask remove o atributo de quarentena (`xattr`), então um app sem notarização
-abre. O tap público exige o DMG em URL pública; release de repo privado não é
-baixável pelo Homebrew sem credencial.
+abre. O estado dos três caminhos do Gatekeeper (cask, DMG direto e notarização)
+está em [docs/distribuicao-macos.md](docs/distribuicao-macos.md).
 
 ### macOS — DMG
 
@@ -87,6 +95,10 @@ hdiutil detach "/Volumes/Talune"
 xattr -dr com.apple.quarantine /Applications/Talune.app
 open /Applications/Talune.app
 ```
+
+Na primeira abertura o macOS ainda pode barrar o app ad-hoc (sem assinatura
+de Developer ID): abra `Ajustes → Privacidade e Segurança` e clique em
+**"Abrir mesmo assim"**. Depois disso abre normal.
 
 ### Windows — MSI e NSIS
 

@@ -12,7 +12,7 @@ describe('página de discografia do artista', () => {
   });
 
   it('oferece carregar mais acessível e carregamento ao chegar perto do fim', () => {
-    expect(fonte).toContain('Carregar mais');
+    expect(fonte).toContain('carregar-mais');
     expect(fonte).toContain('IntersectionObserver');
     expect(fonte).toContain('bind:this={sentinela}');
     expect(fonte).toContain('estado.cursor');
@@ -22,9 +22,9 @@ describe('página de discografia do artista', () => {
     expect(fonte).toContain('esqueleto');
     expect(fonte).toContain('role="status"');
     expect(fonte).toContain('role="alert"');
-    expect(fonte).toContain('Tentar de novo');
+    expect(fonte).toContain('tentar-de-novo');
     expect(fonte).toContain('Vazio');
-    expect(fonte).toContain('Seção não encontrada');
+    expect(fonte).toContain('discografia.naoEncontrada');
   });
 
   it('usa grade para discografia e lista para as mais tocadas', () => {

@@ -138,7 +138,7 @@ describe('Sidebar', () => {
 
     expect(bloco).toContain('href="#/"');
     expect(bloco).toContain("aria-current={rotaAtual('/')}");
-    expect(bloco).toContain("title={barraLateral.recolhida ? 'Música'");
+    expect(bloco).toContain('janela.musica');
   });
 
   it('o toggle troca de glifo: seta para cada lado, sem giro', () => {
@@ -150,10 +150,11 @@ describe('Sidebar', () => {
 
   it('o rótulo acessível acompanha o estado', () => {
     const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
-    const alterna = "barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'";
 
-    expect(botao).toContain(`aria-label={${alterna}}`);
-    expect(botao).toContain(`title={${alterna}}`);
+    expect(botao).toContain('aria-label={alternarRotulo}');
+    expect(botao).toContain('title={alternarRotulo}');
+    expect(fonte).toContain('rail.expandir');
+    expect(fonte).toContain('rail.recolher');
     expect(botao).toContain('aria-expanded={!barraLateral.recolhida}');
   });
 

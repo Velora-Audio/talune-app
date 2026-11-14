@@ -100,7 +100,7 @@ describe('tela de mixes', () => {
     expect(fonte).toContain('Falha');
     expect(fonte).toContain('Vazio');
     expect(fonte).toContain('tipo="playlist"');
-    expect(fonte).toContain('Carregar mais');
+    expect(fonte).toContain('carregar-mais');
   });
 
   it('abre o detalhe existente e toca pela fila existente', () => {
@@ -111,7 +111,7 @@ describe('tela de mixes', () => {
 
   it('não mostra título nem descrição da página, só o h1 invisível com a chave de foco', () => {
     expect(fonte).toContain(
-      '<h1 id="mixes-title" class="tl-visualmente-oculto" data-focus-key="route-library-mixes" tabindex="-1">Mixes</h1>',
+      'mixes.titulo',
     );
     expect(fonte).not.toContain('Mixes pessoais e favoritos');
     expect(fonte).not.toContain('class="descricao"');

@@ -369,10 +369,10 @@ describe('hub da coleção em carrosséis', () => {
   });
 
   it('mostra progresso com cancelar e convites honestos na hub', () => {
-    expect(fonte).toContain('Sincronizando sua coleção…');
+    expect(fonte).toContain('biblioteca.sincronizando');
     expect(fonte).toContain('colecaoSync.cancelar()');
-    expect(fonte).toContain('Entre para sincronizar sua coleção');
-    expect(fonte).toContain('Coleção vazia');
+    expect(fonte).toContain('entre-sincronizar');
+    expect(fonte).toContain('biblioteca.vazia.titulo');
     expect(fonte).toContain("href=\"#/explore\"");
   });
 
@@ -740,7 +740,7 @@ describe('tela da coleção', () => {
     expect(fonte).toContain('libraryQuery({ kind, limit: LIMITE, offset: 0, sort })');
     expect(fonte).toContain('offset: itens.length');
     expect(fonte).toContain('pagina.total');
-    expect(fonte).toContain('Carregar mais');
+    expect(fonte).toContain('carregar-mais');
   });
 
   it('atualiza pelo estado de sincronização e mostra as estatísticas devolvidas', () => {
@@ -755,12 +755,12 @@ describe('tela da coleção', () => {
   });
 
   it('trata carregando, erro e vazio sem simular item', () => {
-    expect(fonte).toContain('Carregando…');
+    expect(fonte).toContain('carregando');
     expect(fonte).toContain('Esqueleto');
     expect(fonte).toContain('Falha');
-    expect(fonte).toContain('Nada por aqui');
-    expect(fonte).toContain('Em construção');
-    expect(fonte).toContain('Sua coleção está vazia');
+    expect(fonte).toContain('nada-por-aqui');
+    expect(fonte).toContain('biblioteca.emConstrucao');
+    expect(fonte).toContain('biblioteca.vazia.corpo');
     expect(fonte).not.toContain('acaoRotulo="Sincronizar"');
   });
 

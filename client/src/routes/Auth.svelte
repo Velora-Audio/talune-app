@@ -25,6 +25,9 @@
   } from '../lib/ipc/authFluxo';
   import type { AuthChallenge } from '../lib/ipc/types';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
+
+  const dicio = $derived(dicionarioAtivo());
 
   let estado = $state<EstadoAuth>('ocioso');
   let desafio = $state<AuthChallenge | null>(null);
@@ -54,12 +57,10 @@
   );
   let embutidoLiberado = $derived(podeAutorizarEmbutido('external', desafio, ocupada, venceu));
   let aviso = $derived.by(() => {
-    if (exibicao === 'expirado') return 'O código expirou. Gere um novo para continuar.';
+    if (exibicao === 'expirado') return t(dicio, 'auth.aviso.expirado');
     if (mensagem) return mensagem;
-    if (exibicao === 'pendente') {
-      return 'Autorize na janela do app ou no navegador e, se precisar, cole o endereço de retorno.';
-    }
-    if (exibicao === 'carregando') return 'Aguarde um instante.';
+    if (exibicao === 'pendente') return t(dicio, 'auth.aviso.pendente');
+    if (exibicao === 'carregando') return t(dicio, 'auth.aviso.carregando');
     return '';
   });
 
@@ -119,13 +120,13 @@
         loginId: desafio.loginId,
         callbackUrl: callbackUrl.trim(),
       });
-      sessaoAuth.aplicar(atual);
+      sessaoAuth.concluirLogin(atual);
       if (atual.signedIn) {
         estado = 'logado';
         desafio = null;
         callbackUrl = '';
       } else {
-        mensagem = 'O TIDAL não confirmou a sessão. Confira o endereço e tente de novo.';
+        mensagem = t(dicio, 'auth.erro.sessao');
       }
     } catch (erro) {
       if (expirou(emitidoEm, desafio, Date.now())) {
@@ -144,13 +145,13 @@
     mensagem = '';
     try {
       const atual = await authCompleteColado(desafio.loginId);
-      sessaoAuth.aplicar(atual);
+      sessaoAuth.concluirLogin(atual);
       if (atual.signedIn) {
         estado = 'logado';
         desafio = null;
         callbackUrl = '';
       } else {
-        mensagem = 'O TIDAL não confirmou a sessão. Confira o endereço e tente de novo.';
+        mensagem = t(dicio, 'auth.erro.sessao');
       }
     } catch (erro) {
       if (expirou(emitidoEm, desafio, Date.now())) {
@@ -175,7 +176,7 @@
         verificationUri: alvo.verificationUri,
         expiresIn: alvo.expiresIn,
       });
-      sessaoAuth.aplicar(atual);
+      sessaoAuth.concluirLogin(atual);
       if (atual.signedIn) {
         estado = 'logado';
         desafio = null;
@@ -184,7 +185,7 @@
         return;
       }
       if (sessao !== embutidaAtual) return;
-      mensagem = 'O TIDAL não confirmou a sessão. Confira o endereço e tente de novo.';
+      mensagem = t(dicio, 'auth.erro.sessao');
     } catch (erro) {
       if (sessao !== embutidaAtual) return;
       if (expirou(emitidoEm, desafio, Date.now())) {
@@ -208,7 +209,7 @@
       embutidaAtual += 1;
       esperandoEmbutido = false;
       ocupada = false;
-      mensagem = 'Espera cancelada. Abra a janela de novo ou use o navegador.';
+      mensagem = t(dicio, 'auth.aviso.cancelada');
     } catch (erro) {
       mensagem = mensagemDeErro(erro);
     } finally {
@@ -245,7 +246,7 @@
         copiado = '';
       }, 2000);
     } catch {
-      mensagem = 'Não foi possível copiar. Selecione o texto e copie manualmente.';
+      mensagem = t(dicio, 'auth.erro.copia');
     }
   }
 
@@ -254,7 +255,7 @@
 
 {#snippet enderecoAutorizacao()}
   <div class="bloco">
-    <p class="rotulo">Página de autorização</p>
+    <p class="rotulo">{t(dicio, 'auth.endereco.rotulo')}</p>
     {#if temCampo(endereco)}
       <p class="endereco">{endereco}</p>
       <button
@@ -263,32 +264,31 @@
         onclick={() => copiar(endereco, 'endereco')}
         disabled={ocupada}
       >
-        {copiado === 'endereco' ? 'Copiado' : 'Copiar endereço'}
+        {copiado === 'endereco' ? t(dicio, 'auth.endereco.copiado') : t(dicio, 'auth.endereco.copiar')}
       </button>
     {:else}
-      <p class="texto">O endereço não veio na resposta. Gere um novo código.</p>
+      <p class="texto">{t(dicio, 'auth.endereco.ausente')}</p>
     {/if}
   </div>
 {/snippet}
 
 <section class="rota" aria-labelledby="auth-title">
-  <h1 id="auth-title" class="tl-visualmente-oculto" data-focus-key="route-auth" tabindex="-1">Login</h1>
+  <h1 id="auth-title" class="tl-visualmente-oculto" data-focus-key="route-auth" tabindex="-1">{t(dicio, 'auth.titulo')}</h1>
 
   <div class="cartao" aria-busy={ocupada}>
     {#if exibicao === 'logado'}
-      <p class="emblema"><span class="ponto" aria-hidden="true"></span>Sessão ativa</p>
+      <p class="emblema"><span class="ponto" aria-hidden="true"></span>{t(dicio, 'auth.sessao.ativa')}</p>
       <p class="texto">
-        Você está logada. A sessão fica no cofre do sistema e não passa pelo WebView.
+        {t(dicio, 'auth.sessao.texto')}
       </p>
       <div class="acoes">
         <button type="button" class="botao" onclick={sair} disabled={ocupada}>
-          {ocupada ? 'Saindo…' : 'Sair'}
+          {ocupada ? t(dicio, 'auth.saindo') : t(dicio, 'sair')}
         </button>
       </div>
     {:else}
       <p class="chamada">
-        Ouça em alta fidelidade. Entre com a sua conta TIDAL para salvar, baixar e continuar de
-        onde parou.
+        {t(dicio, 'auth.chamada')}
       </p>
 
       {#if exibicao === 'pendente' || exibicao === 'expirado'}
@@ -300,14 +300,14 @@
               onclick={iniciar}
               disabled={!iniciarLiberado}
             >
-              Gerar novo código
+              {t(dicio, 'auth.novo.codigo')}
             </button>
           </div>
         {:else}
-          <p class="prazo">Expira em <span class="contagem">{restante}</span></p>
+          <p class="prazo">{t(dicio, 'auth.prazo.rotulo')} <span class="contagem">{restante}</span></p>
 
           {#if esperandoEmbutido}
-            <p class="dica">Aguardando autorização… Conclua a entrada na janela do TIDAL.</p>
+            <p class="dica">{t(dicio, 'auth.aguardando')}</p>
             <div class="acoes">
               <button
                 type="button"
@@ -315,7 +315,7 @@
                 onclick={cancelarEmbutido}
                 disabled={cancelando}
               >
-                {cancelando ? 'Cancelando…' : 'Cancelar'}
+                {cancelando ? t(dicio, 'auth.cancelando') : t(dicio, 'auth.cancelar')}
               </button>
             </div>
           {:else}
@@ -326,7 +326,7 @@
                 onclick={() => autorizarEmbutido(desafio)}
                 disabled={!embutidoLiberado}
               >
-                Abrir a janela de novo
+                {t(dicio, 'auth.reabrir')}
               </button>
               <button
                 type="button"
@@ -334,17 +334,17 @@
                 onclick={iniciar}
                 disabled={!iniciarLiberado}
               >
-                Gerar novo código
+                {t(dicio, 'auth.novo.codigo')}
               </button>
             </div>
 
             <details class="navegador">
-              <summary class="resumo">Prefere o navegador?</summary>
+              <summary class="resumo">{t(dicio, 'auth.navegador.resumo')}</summary>
               <div class="alternativa">
                 {@render enderecoAutorizacao()}
 
                 <label class="campo">
-                  <span class="rotulo">Endereço de retorno</span>
+                  <span class="rotulo">{t(dicio, 'auth.retorno.rotulo')}</span>
                   <input
                     class="entrada"
                     type="url"
@@ -364,7 +364,7 @@
                     onclick={completarColado}
                     disabled={!completarColadoLiberado}
                   >
-                    {ocupada ? 'Colando…' : 'Colar e completar'}
+                    {ocupada ? t(dicio, 'auth.colando') : t(dicio, 'auth.colar')}
                   </button>
                   <button
                     type="button"
@@ -372,7 +372,7 @@
                     onclick={completar}
                     disabled={!completarLiberado}
                   >
-                    {ocupada ? 'Completando…' : 'Completar login'}
+                    {ocupada ? t(dicio, 'auth.completando') : t(dicio, 'auth.completar')}
                   </button>
                 </div>
               </div>
@@ -381,7 +381,7 @@
         {/if}
       {:else}
         <p class="dica">
-          Autorizamos na janela do Talune. Se preferir o navegador, cole o endereço de retorno.
+          {t(dicio, 'auth.dica.navegador')}
         </p>
         <div class="acoes">
           <button
@@ -390,7 +390,7 @@
             onclick={iniciar}
             disabled={!iniciarLiberado}
           >
-            {exibicao === 'carregando' ? 'Aguarde…' : 'Entrar com TIDAL'}
+            {exibicao === 'carregando' ? t(dicio, 'auth.aguarde') : t(dicio, 'entrar-tidal')}
           </button>
         </div>
       {/if}
@@ -404,7 +404,7 @@
       {aviso}
     </p>
     <span class="tl-visualmente-oculto" aria-live="polite">
-      {#if copiado === 'endereco'}Endereço copiado.{/if}
+      {#if copiado === 'endereco'}{t(dicio, 'auth.copiado.anuncio')}{/if}
     </span>
   </div>
 </section>

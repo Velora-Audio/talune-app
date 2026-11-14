@@ -10,9 +10,10 @@
   } from '../lib/ipc/commands';
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { itemDoUltimoOuvido } from '../lib/ipc/recentes';
-  import { derivarRegiao, idiomaDoNavegador } from '../lib/ipc/regiao';
+  import { derivarRegiao } from '../lib/ipc/regiao';
+  import { idiomaAtual } from '../lib/i18n/idioma.svelte';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogHomeItem, CatalogHomePage, FeedHome } from '../lib/ipc/types';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
@@ -24,6 +25,7 @@
     pagina: CatalogHomePage | null;
     erro: string | null;
     offline: boolean;
+    exigeLogin: boolean;
   }
 
   export interface AbaHome {
@@ -53,7 +55,7 @@
       imagemId: item.imageId,
       tipo: item.type,
       tier: item.qualityTier,
-      artistaId: item.artistId ?? (item.type === 'album' ? 'fake-art-01' : null),
+      artistaId: item.artistId ?? null,
       albumId: item.albumId ?? null,
       explicito: item.explicit,
     };
@@ -65,6 +67,7 @@
     pagina: null,
     erro: null,
     offline: false,
+    exigeLogin: false,
   });
 
   let cacheAudiencia: string | null = null;
@@ -97,7 +100,7 @@
       return;
     }
     const audiencia = audienciaDaSessao();
-    const { country, locale } = derivarRegiao(idiomaDoNavegador());
+    const { country, locale } = derivarRegiao(idiomaAtual.atual);
     try {
       const pagina = await catalogHome({ feed, limit: LIMITE_HOME, country, locale });
       if (feed !== estadoHome.aba || audiencia !== audienciaDaSessao()) {
@@ -116,13 +119,14 @@
         estadoHome.pagina = null;
         estadoHome.erro = null;
         estadoHome.offline = false;
+        estadoHome.exigeLogin = false;
         estadoHome.carregando = false;
       }
       return;
     }
 
     const audiencia = audienciaDaSessao();
-    const { country, locale } = derivarRegiao(idiomaDoNavegador());
+    const { country, locale } = derivarRegiao(idiomaAtual.atual);
 
     if (cacheAudiencia !== audiencia) {
       cache = {};
@@ -135,6 +139,7 @@
         estadoHome.pagina = pronto;
         estadoHome.erro = null;
         estadoHome.offline = false;
+        estadoHome.exigeLogin = false;
         estadoHome.carregando = false;
       }
       return;
@@ -143,6 +148,7 @@
     estadoHome.carregando = true;
     estadoHome.erro = null;
     estadoHome.offline = false;
+    estadoHome.exigeLogin = false;
     estadoHome.pagina = null;
 
     let pagina: CatalogHomePage;
@@ -153,8 +159,12 @@
         return;
       }
       estadoHome.pagina = null;
-      estadoHome.erro = descreverFalha(erro);
-      estadoHome.offline = engineIndisponivel(erro, estadoHome.erro);
+      if (codigoDoErro(erro) === 'unauthorized') {
+        estadoHome.exigeLogin = true;
+      } else {
+        estadoHome.erro = descreverFalha(erro);
+        estadoHome.offline = engineIndisponivel(erro, estadoHome.erro);
+      }
       estadoHome.carregando = false;
       return;
     }
@@ -180,6 +190,11 @@
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import Trilho, { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
+
+  const dicio = $derived(dicionarioAtivo());
+  const textoConviteGeral = $derived(t(dicio, 'home.convite.geral'));
+  const textoConviteSecao = $derived(t(dicio, 'home.convite.secao.texto'));
 
   const logada = $derived(sessaoAuth.logada);
   const pagina = $derived(estadoHome.pagina);
@@ -192,6 +207,8 @@
   );
 
   const convite = $derived(logada ? null : (secoes.find((secao) => secao.requiresSession) ?? null));
+
+  const conviteDeVisitante = $derived(!logada && convite === null && pagina?.audience === 'guest');
 
   const destaque = $derived(
     logada && pagina?.audience === 'user' ? (trilhos[0]?.items[0] ?? null) : null,
@@ -309,6 +326,20 @@
   });
 </script>
 
+{#snippet conviteDeLogin(chamada: string, titulo: string, texto: string)}
+  <article class="convite" aria-labelledby="home-convite">
+    <p class="convite-chamada">{chamada}</p>
+
+    <div class="convite-corpo">
+      <h2 id="home-convite" class="convite-titulo">{titulo}</h2>
+
+      <p class="convite-texto">{texto}</p>
+
+      <a class="convite-acao" href="#/auth">{t(dicio, 'home.entrar')}</a>
+    </div>
+  </article>
+{/snippet}
+
 {#snippet cartao(item: ItemTrilho)}
   <Cartao
     titulo={item.titulo}
@@ -327,9 +358,9 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="home-title">
-  <h1 id="home-title" class="tl-visualmente-oculto" data-focus-key="route-home" tabindex="-1">Música</h1>
+  <h1 id="home-title" class="tl-visualmente-oculto" data-focus-key="route-home" tabindex="-1">{t(dicio, 'home.titulo')}</h1>
 
-  <Segmentado rotulo="Feeds da home" aoTeclar={navegarAbas}>
+  <Segmentado rotulo={t(dicio, 'home.feeds.rotulo')} aoTeclar={navegarAbas}>
     {#each ABAS_HOME as aba (aba.id)}
       <BotaoSegmentado
         id={`home-aba-${aba.id}`}
@@ -346,12 +377,14 @@
 
   <div id="home-painel" class="painel" role="tabpanel" aria-labelledby={`home-aba-${abaAtiva}`}>
     {#if estadoHome.carregando}
-      <Esqueleto variante="trilhos" rotulo="Carregando a home" />
+      <Esqueleto variante="trilhos" rotulo={t(dicio, 'home.carregando')} />
     {:else if feedSemFonte(abaAtiva)}
       <Vazio
-        titulo="Ainda não há uploads"
-        corpo="Uploads chegam aqui quando o catálogo publicar a aba."
+        titulo={t(dicio, 'home.uploads.titulo')}
+        corpo={t(dicio, 'home.uploads.corpo')}
       />
+    {:else if estadoHome.exigeLogin}
+      {@render conviteDeLogin(t(dicio, 'home.titulo'), t(dicio, 'home.convite.titulo'), textoConviteGeral)}
     {:else if estadoHome.erro}
       <Falha
         mensagem={estadoHome.erro}
@@ -360,9 +393,9 @@
       />
     {:else if secoes.length === 0}
       <Vazio
-        titulo="Nada para mostrar ainda"
-        corpo="O core respondeu a home sem seções."
-        acaoRotulo="Tentar de novo"
+        titulo={t(dicio, 'home.vazio.titulo')}
+        corpo={t(dicio, 'home.vazio.corpo')}
+        acaoRotulo={t(dicio, 'home.tentar')}
         aoAcao={() => recarregarAba()}
       />
     {:else}
@@ -402,20 +435,9 @@
         {/each}
 
         {#if convite}
-          <article class="convite" aria-labelledby="home-convite">
-            <p class="convite-chamada">{convite.title}</p>
-
-            <div class="convite-corpo">
-              <h2 id="home-convite" class="convite-titulo">Sua conta abre esta seção</h2>
-
-              <p class="convite-texto">
-                Esta seção só chega com sessão. Entre com a sua conta TIDAL para ver o que o core
-                preparou para você.
-              </p>
-
-              <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
-            </div>
-          </article>
+          {@render conviteDeLogin(convite.title, t(dicio, 'home.convite.secao.titulo'), textoConviteSecao)}
+        {:else if conviteDeVisitante}
+          {@render conviteDeLogin(t(dicio, 'home.titulo'), t(dicio, 'home.convite.titulo'), textoConviteGeral)}
         {/if}
       </div>
     {/if}

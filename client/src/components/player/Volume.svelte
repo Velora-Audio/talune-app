@@ -34,6 +34,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import {
     dicaVolume,
     motivoVolumeBloqueado,
@@ -65,10 +66,11 @@
   let painel = $state<HTMLDivElement | null>(null);
   let larguraPai = $state(0);
 
-  const motivo = $derived(motivoVolumeBloqueado(conhecido, travado, motivoTrava));
+  const dicio = $derived(dicionarioAtivo());
+  const motivo = $derived(motivoVolumeBloqueado(conhecido, travado, motivoTrava, dicio));
   const bloqueado = $derived(motivo !== null);
   const exibido = $derived(mudo && !travado ? 0 : nivel);
-  const dica = $derived(motivo ?? dicaVolume(exibido, travado));
+  const dica = $derived(motivo ?? dicaVolume(exibido, travado, dicio));
   const nome = $derived(nomeDoIcone(tipoIconeVolume(exibido, travado)));
   const numero = $derived(conhecido ? String(Math.round(exibido * 100)) : '—');
   const descricao = $derived(erro ? 'volume-erro' : motivo ? 'volume-motivo' : null);
@@ -163,7 +165,7 @@
   <button
     type="button"
     class="botao"
-    aria-label="Volume"
+    aria-label={t(dicio, 'player.volume')}
     aria-expanded={horizontal ? undefined : aberto}
     aria-pressed={horizontal ? mudo : undefined}
     aria-controls={horizontal ? undefined : 'volume-painel'}
@@ -186,7 +188,7 @@
   <div class="barra-horizontal" hidden={!horizontal}>
     <Trilho
       fracao={exibido}
-      rotulo="Nível do volume"
+      rotulo={t(dicio, 'player.volume.nivel')}
       valorTexto={dica}
       valorAgora={Math.round(exibido * 100)}
       valorMaximo={100}
@@ -204,7 +206,7 @@
     id="volume-painel"
     class="painel"
     role="group"
-    aria-label="Controle de volume"
+    aria-label={t(dicio, 'player.volume.controle')}
     tabindex="-1"
     hidden={horizontal}
     data-aberto={aberto}
@@ -216,7 +218,7 @@
 
     <Trilho
       fracao={exibido}
-      rotulo="Nível do volume"
+      rotulo={t(dicio, 'player.volume.nivel')}
       valorTexto={dica}
       valorAgora={Math.round(exibido * 100)}
       valorMaximo={100}

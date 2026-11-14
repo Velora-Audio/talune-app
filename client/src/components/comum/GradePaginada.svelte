@@ -12,6 +12,7 @@
 
 <script lang="ts">
   import Icone from '../Icone.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import Cartao from './Cartao.svelte';
   import VerTudo from './VerTudo.svelte';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
@@ -81,6 +82,7 @@
 
   const podeVoltar = $derived(inicio > 0);
   const podeAvancar = $derived(inicio < inicioMaximo);
+  const dicio = $derived(dicionarioAtivo());
 
   $effect(() => {
     if (inicio > inicioMaximo) {
@@ -132,12 +134,12 @@
 
       <div class="controles">
         {#if !expandido && inicioMaximo > 0}
-          <div class="paginacao" role="group" aria-label={`Navegação de ${titulo}`}>
+          <div class="paginacao" role="group" aria-label={t(dicio, 'comum.navegacao-de', { titulo })}>
             <button
               type="button"
               class="botao-redondo"
               disabled={!podeVoltar}
-              aria-label="Anterior"
+              aria-label={t(dicio, 'comum.anterior')}
               onclick={voltar}
             >
               <Icone nome="voltar" tamanho="pequeno" />
@@ -147,7 +149,7 @@
               type="button"
               class="botao-redondo"
               disabled={!podeAvancar}
-              aria-label="Próximo"
+              aria-label={t(dicio, 'comum.proxima')}
               onclick={avancar}
             >
               <Icone nome="avancar" tamanho="pequeno" />
@@ -156,11 +158,11 @@
         {/if}
 
         {#if verTudo}
-          <VerTudo href={verTudo} texto="Ver todos" rotulo={`Ver todos em ${titulo}`} />
+          <VerTudo href={verTudo} texto={t(dicio, 'comum.ver-todos')} rotulo={t(dicio, 'comum.ver-todos-em', { titulo })} />
         {:else if itens.length > colunas}
           <VerTudo
-            texto={expandido ? 'Ver menos' : 'Ver todos'}
-            rotulo={`Ver todos em ${titulo}`}
+            texto={expandido ? t(dicio, 'comum.ver-menos') : t(dicio, 'comum.ver-todos')}
+            rotulo={t(dicio, 'comum.ver-todos-em', { titulo })}
             expandido={expandido}
             aoClicar={alternarVerTodos}
           />

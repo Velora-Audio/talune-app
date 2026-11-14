@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   interface Propriedades {
     logada: boolean;
     nome?: string | null;
@@ -6,16 +7,19 @@
 
   let { logada, nome = null }: Propriedades = $props();
 
+  const dicio = $derived(dicionarioAtivo());
+  const rotuloEntrar = $derived(t(dicio, 'nav.conta.entrar'));
+  const rotuloConta = $derived(t(dicio, 'nav.conta.conta'));
   let inicial = $derived(nome?.trim().slice(0, 1).toUpperCase() ?? '');
   let temNome = $derived(logada && (nome?.trim().length ?? 0) > 0);
 </script>
 
 {#snippet entrar()}
-  <a class="entrar" href="#/auth">Entrar</a>
+  <a class="entrar" href="#/auth">{rotuloEntrar}</a>
 {/snippet}
 
 {#snippet avatar()}
-  <a class="avatar" href="#/settings" aria-label="Conta" title={nome ?? undefined}>
+  <a class="avatar" href="#/settings" aria-label={rotuloConta} title={nome ?? undefined}>
     <span class="inicial" aria-hidden="true">{inicial}</span>
     <span class="nome">{nome}</span>
   </a>
@@ -27,7 +31,7 @@
   {:else if temNome}
     {@render avatar()}
   {:else}
-    <button type="button" class="conta-neutra" disabled>Conta</button>
+    <button type="button" class="conta-neutra" disabled>{rotuloConta}</button>
   {/if}
 </div>
 

@@ -16,6 +16,7 @@
       titulo: 'Aparência',
       itens: ['aparencia.transparencia', 'aparencia.accent', 'aparencia.selo', 'aparencia.tocador'],
     },
+    { id: 'idioma', titulo: 'Idioma', itens: ['idioma.preferencia'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
   ];
 
@@ -77,6 +78,13 @@
       palavras: ['tocador', 'player', 'pill', 'barra', 'rodapé', 'modo', 'variante'],
     },
     {
+      id: 'idioma.preferencia',
+      titulo: 'Idioma',
+      descricao: 'Idioma da interface neste aparelho.',
+      secao: 'Idioma',
+      palavras: ['idioma', 'language', 'português', 'english', 'español', 'sistema'],
+    },
+    {
       id: 'sobre.versao',
       titulo: 'Versão',
       descricao: 'Versão do cliente e plataforma em uso.',
@@ -106,9 +114,10 @@
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
   import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import type { ClientInfo, PlaybackQuality } from '../lib/ipc/types';
-  import { VARIANTES_TOCADOR, modoTocador, type VarianteTocador } from '../lib/ipc/modoTocador.svelte';
+  import { VARIANTES_TOCADOR, modoTocador } from '../lib/ipc/modoTocador.svelte';
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
   import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
@@ -120,21 +129,23 @@
   } from '../lib/configuracoes/aparencia';
   import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
   import { idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
+  import {
+    definirPreferenciaIdioma,
+    lerPreferenciaIdioma,
+    OPCOES_IDIOMA,
+  } from '../lib/configuracoes/idioma';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
   import { saidaAudio } from '../lib/configuracoes/saida.svelte';
   import { textoFallbackSaida } from '../lib/configuracoes/saida';
   import { efeitos } from '../lib/janela/efeitos.svelte';
   import { plataforma } from '../lib/janela/plataforma.svelte';
-
-  const ROTULOS_TOCADOR: Record<VarianteTocador, string> = {
-    completa: 'Pill flutuante',
-    compacta: 'Barra no rodapé',
-  };
 
   let { params }: { params?: { secao?: string } } = $props();
 
   const tocador = getTocador();
 
   let termo = $state('');
+  let preferenciaIdioma = $state(lerPreferenciaIdioma());
   let logada = $state(false);
   let nome = $state<string | null>(null);
   let contaOcupada = $state(false);
@@ -154,8 +165,18 @@
     motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason),
   );
   const textoFallback = $derived(textoFallbackSaida(saidaAudio.fallback));
+  const dicio = $derived(dicionarioAtivo());
+  const opcoesIdioma = $derived(
+    OPCOES_IDIOMA.map((opcao) => ({
+      valor: opcao,
+      rotulo: opcao === 'sistema' ? t(dicio, 'idioma.sistema') : nomeNativoDoIdioma(opcao),
+    })),
+  );
   const opcoesTocador = $derived(
-    VARIANTES_TOCADOR.map((variante) => ({ valor: variante, rotulo: ROTULOS_TOCADOR[variante] })),
+    VARIANTES_TOCADOR.map((variante) => ({
+      valor: variante,
+      rotulo: t(dicio, `ajustes.aparencia.tocador.${variante}`),
+    })),
   );
   const semMaterial = $derived(plataforma.material === null);
 
@@ -185,7 +206,7 @@
       nome = estado.displayName;
     } catch {
       logada = false;
-      contaErro = 'Não foi possível ler o estado da conta.';
+      contaErro = t(dicio, 'ajustes.conta.erro');
     }
   }
 
@@ -195,7 +216,7 @@
       info = await clientInfo();
     } catch {
       info = null;
-      infoErro = 'Não foi possível ler as informações do cliente.';
+      infoErro = t(dicio, 'ajustes.info.erro');
     }
   }
 
@@ -207,8 +228,9 @@
       const estado = await authLogout();
       logada = estado.signedIn;
       nome = estado.displayName;
+      if (!estado.signedIn) sessaoAuth.encerrar();
     } catch {
-      contaErro = 'Não foi possível sair. Tente novamente.';
+      contaErro = t(dicio, 'ajustes.sair.erro');
     } finally {
       contaOcupada = false;
     }
@@ -238,6 +260,17 @@
     definirModoTocador(valor);
   }
 
+  function nomeNativoDoIdioma(opcao: string): string {
+    if (opcao === 'en') return 'English';
+    if (opcao === 'es') return 'Español';
+    return 'Português (Brasil)';
+  }
+
+  function escolherIdioma(valor: string): void {
+    definirPreferenciaIdioma(valor);
+    preferenciaIdioma = lerPreferenciaIdioma();
+  }
+
   function itensDaSecao(id: string): readonly string[] {
     return SECOES_CONFIGURACAO.find((secao) => secao.id === id)?.itens ?? [];
   }
@@ -248,7 +281,7 @@
 </script>
 
 <section class="pagina" aria-labelledby="settings-title">
-  <h1 id="settings-title" class="tl-visualmente-oculto" data-focus-key="route-settings" tabindex="-1">Configurações</h1>
+  <h1 id="settings-title" class="tl-visualmente-oculto" data-focus-key="route-settings" tabindex="-1">{t(dicio, 'ajustes.titulo')}</h1>
 
   <div class="barra-busca">
     <SettingsSearch bind:valor={termo} />
@@ -256,14 +289,14 @@
 
   <div class="layout">
     {#if secoesVisiveis.length > 0}
-      <nav class="indice" aria-label="Seções de configurações">
+      <nav class="indice" aria-label={t(dicio, 'ajustes.nav')}>
         {#each secoesVisiveis as secao (secao.id)}
           <a
             class="indice-item"
             href={`#/settings/${secao.id}`}
             aria-current={secaoAtiva === secao.id ? 'location' : undefined}
           >
-            {secao.titulo}
+            {t(dicio, `ajustes.secao.${secao.id}`)}
           </a>
         {/each}
       </nav>
@@ -272,54 +305,54 @@
     <div class="conteudo">
       {#if semResultado}
         <SettingsEmpty
-          titulo="Nenhuma configuração encontrada"
-          corpo="Nenhum item casa com a busca. Tente outro termo ou limpe o campo."
-          acaoRotulo="Limpar busca"
+          titulo={t(dicio, 'ajustes.vazio.titulo')}
+          corpo={t(dicio, 'ajustes.vazio.corpo')}
+          acaoRotulo={t(dicio, 'ajustes.vazio.acao')}
           aoAcao={() => (termo = '')}
         />
       {:else}
         {#if secaoTemItemVisivel(itensDaSecao('conta'), visiveis)}
-          <SettingsSection id="conta" titulo="Conta" descricao="Perfil conectado neste aparelho.">
+          <SettingsSection id="conta" titulo={t(dicio, 'conta')} descricao={t(dicio, 'ajustes.conta.perfil')}>
             <SettingRow
               id="conta"
-              titulo="Conta"
+              titulo={t(dicio, 'conta')}
               descricao={logada
-                ? nome ?? 'Conta conectada ao TIDAL neste aparelho.'
-                : 'Nenhuma conta conectada neste aparelho.'}
+                ? (nome ?? t(dicio, 'ajustes.conta.conectada'))
+                : t(dicio, 'ajustes.conta.desconectada')}
               erro={contaErro}
             >
               {#if logada}
                 <DangerAction
-                  rotulo="Sair"
-                  titulo="Sair da conta?"
-                  descricao="A sessão deste aparelho será encerrada."
-                  consequenciaTitulo="O catálogo e a biblioteca continuam locais."
-                  consequenciaTexto="Você pode entrar de novo a qualquer momento."
-                  textoConfirmar="Sair"
+                  rotulo={t(dicio, 'sair')}
+                  titulo={t(dicio, 'ajustes.sair.titulo')}
+                  descricao={t(dicio, 'ajustes.sair.descricao')}
+                  consequenciaTitulo={t(dicio, 'ajustes.sair.consequencia.titulo')}
+                  consequenciaTexto={t(dicio, 'ajustes.sair.consequencia.texto')}
+                  textoConfirmar={t(dicio, 'sair')}
                   desabilitado={contaOcupada}
                   aoConfirmar={sair}
                 />
               {:else}
-                <a class="link" href="#/auth">Entrar com TIDAL</a>
+                <a class="link" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
               {/if}
             </SettingRow>
           </SettingsSection>
         {/if}
 
         {#if secaoTemItemVisivel(itensDaSecao('audio'), visiveis)}
-          <SettingsSection id="audio" titulo="Áudio" descricao="Qualidade entregue pelo engine.">
+          <SettingsSection id="audio" titulo={t(dicio, 'audio')} descricao={t(dicio, 'ajustes.audio.secao')}>
             {#if visivel('audio.qualidade')}
               <SettingRow
                 id="audio.qualidade"
-                titulo="Qualidade de reprodução"
+                titulo={t(dicio, 'ajustes.audio.qualidade.titulo')}
                 descricao={tocador.qualidadeRotulo
-                  ? `Tocando agora em ${tocador.qualidadeRotulo}.`
-                  : 'O formato entregue aparece quando a reprodução começa.'}
+                  ? t(dicio, 'ajustes.audio.qualidade.tocando', { rotulo: tocador.qualidadeRotulo })
+                  : t(dicio, 'ajustes.audio.qualidade.pendente')}
                 erro={tocador.erroQualidade}
                 controleLargo
               >
                 <SettingSegmented
-                  rotulo="Nível de qualidade"
+                  rotulo={t(dicio, 'ajustes.audio.nivel')}
                   opcoes={opcoesQualidade.map((opcao) => ({
                     valor: opcao.valor,
                     rotulo: opcao.rotulo,
@@ -334,13 +367,13 @@
             {#if visivel('audio.saida')}
               <SettingRow
                 id="audio.saida"
-                titulo="Saída de áudio"
-                descricao="Dispositivo, modo exclusivo e trava de volume vêm do estado do engine."
+                titulo={t(dicio, 'ajustes.audio.saida.titulo')}
+                descricao={t(dicio, 'ajustes.audio.saida.descricao')}
                 controleLargo
               >
                 <div class="saida">
                   <DeviceList
-                    rotulo="Dispositivo"
+                    rotulo={t(dicio, 'ajustes.audio.dispositivo')}
                     dispositivos={saidaAudio.dispositivos}
                     selecionado={saidaAudio.selecionado}
                     carregando={saidaAudio.carregando}
@@ -351,8 +384,8 @@
                   />
 
                   <SettingToggle
-                    rotulo="Modo exclusivo"
-                    descricao="Pede a saída exclusiva ao engine. O modo confirmado aparece quando o core responde."
+                    rotulo={t(dicio, 'ajustes.audio.exclusivo.titulo')}
+                    descricao={t(dicio, 'ajustes.audio.exclusivo.descricao')}
                     marcado={saidaAudio.exclusivo}
                     aoAlternar={(ligado) => saidaAudio.definirExclusivo(ligado)}
                   />
@@ -367,16 +400,16 @@
         {/if}
 
         {#if secaoTemItemVisivel(itensDaSecao('capas'), visiveis)}
-          <SettingsSection id="capas" titulo="Capas" descricao="Arte dos álbuns e playlists.">
+          <SettingsSection id="capas" titulo={t(dicio, 'capas')} descricao={t(dicio, 'ajustes.capas.secao')}>
             {#if visivel('capas.animadas')}
               <SettingRow
                 id="capas.animadas"
-                titulo="Capas animadas"
-                descricao="Mostra o clipe em qualidade máxima no cabeçalho do álbum quando disponível. O player continua com a capa estática."
+                titulo={t(dicio, 'ajustes.capas.animadas.titulo')}
+                descricao={t(dicio, 'ajustes.capas.animadas.descricao')}
                 erro={preferenciasDeCapa.erro}
               >
                 <SettingToggle
-                  rotulo="Mostrar clipes"
+                  rotulo={t(dicio, 'ajustes.capas.clipes')}
                   marcado={preferenciasDeCapa.animadas}
                   aoAlternar={alternarCapasAnimadas}
                 />
@@ -386,22 +419,22 @@
         {/if}
 
         {#if secaoTemItemVisivel(itensDaSecao('aparencia'), visiveis)}
-          <SettingsSection id="aparencia" titulo="Aparência" descricao="Preferências visuais deste aparelho.">
+          <SettingsSection id="aparencia" titulo={t(dicio, 'aparencia')} descricao={t(dicio, 'ajustes.aparencia.secao')}>
             {#if visivel('aparencia.transparencia')}
               <SettingRow
                 id="aparencia.transparencia"
-                titulo="Efeitos de transparência"
-                descricao="Aplica o material da plataforma (Mica no Windows, Liquid Glass no Apple). Desligado deixa o fundo sólido."
+                titulo={t(dicio, 'ajustes.aparencia.transparencia.titulo')}
+                descricao={t(dicio, 'ajustes.aparencia.transparencia.descricao')}
                 controleLargo
               >
                 <div class="aparencia">
                   <SettingToggle
-                    rotulo="Efeitos de transparência"
+                    rotulo={t(dicio, 'ajustes.aparencia.transparencia.titulo')}
                     marcado={efeitos.ligado}
                     aoAlternar={alternarTransparencia}
                   />
                   {#if semMaterial}
-                    <p class="nota-aparencia">Este sistema não oferece material de janela; o fundo fica sólido.</p>
+                    <p class="nota-aparencia">{t(dicio, 'ajustes.aparencia.sem.material')}</p>
                   {/if}
                 </div>
               </SettingRow>
@@ -410,11 +443,11 @@
             {#if visivel('aparencia.accent')}
               <SettingRow
                 id="aparencia.accent"
-                titulo="Accent do sistema"
-                descricao="Usa a cor de destaque do sistema nos controles selecionados. Desligado mantém sempre o teal do Talune."
+                titulo={t(dicio, 'ajustes.aparencia.accent.titulo')}
+                descricao={t(dicio, 'ajustes.aparencia.accent.descricao')}
               >
                 <SettingToggle
-                  rotulo="Accent do sistema"
+                  rotulo={t(dicio, 'ajustes.aparencia.accent.titulo')}
                   marcado={accentDoSistema.ligado}
                   aoAlternar={alternarAccentDoSistema}
                 />
@@ -424,11 +457,11 @@
             {#if visivel('aparencia.selo')}
               <SettingRow
                 id="aparencia.selo"
-                titulo="Selo de qualidade"
-                descricao="Mostra o selo de qualidade do áudio no tocador. Desligado esconde o selo."
+                titulo={t(dicio, 'ajustes.aparencia.selo.titulo')}
+                descricao={t(dicio, 'ajustes.aparencia.selo.descricao')}
               >
                 <SettingToggle
-                  rotulo="Selo de qualidade"
+                  rotulo={t(dicio, 'ajustes.aparencia.selo.titulo')}
                   marcado={seloDeQualidade.ligado}
                   aoAlternar={alternarSeloDeQualidade}
                 />
@@ -438,12 +471,12 @@
             {#if visivel('aparencia.tocador')}
               <SettingRow
                 id="aparencia.tocador"
-                titulo="Modo do tocador"
-                descricao="A pill acompanha a rolagem sobre o conteúdo; a barra compacta ocupa o rodapé."
+                titulo={t(dicio, 'ajustes.aparencia.tocador.titulo')}
+                descricao={t(dicio, 'ajustes.aparencia.tocador.descricao')}
                 controleLargo
               >
                 <SettingSegmented
-                  rotulo="Modo do tocador"
+                  rotulo={t(dicio, 'ajustes.aparencia.tocador.titulo')}
                   opcoes={opcoesTocador}
                   valor={modoTocador.variante}
                   aoEscolher={escolherModoTocador}
@@ -453,12 +486,32 @@
           </SettingsSection>
         {/if}
 
+        {#if secaoTemItemVisivel(itensDaSecao('idioma'), visiveis)}
+          <SettingsSection id="idioma" titulo={t(dicio, 'idioma')} descricao={t(dicio, 'idioma.descricao')}>
+            {#if visivel('idioma.preferencia')}
+              <SettingRow
+                id="idioma.preferencia"
+                titulo={t(dicio, 'idioma')}
+                descricao={t(dicio, 'idioma.descricao')}
+                controleLargo
+              >
+                <SettingSegmented
+                  rotulo={t(dicio, 'idioma')}
+                  opcoes={opcoesIdioma}
+                  valor={preferenciaIdioma}
+                  aoEscolher={escolherIdioma}
+                />
+              </SettingRow>
+            {/if}
+          </SettingsSection>
+        {/if}
+
         {#if secaoTemItemVisivel(itensDaSecao('sobre'), visiveis)}
-          <SettingsSection id="sobre" titulo="Sobre" descricao="Informações do cliente.">
+          <SettingsSection id="sobre" titulo={t(dicio, 'sobre')} descricao={t(dicio, 'ajustes.sobre.secao')}>
             <SettingRow
               id="sobre.versao"
-              titulo="Versão"
-              descricao="Versão do cliente e plataforma em uso."
+              titulo={t(dicio, 'ajustes.sobre.versao.titulo')}
+              descricao={t(dicio, 'ajustes.sobre.versao.descricao')}
               disponivel={info === null && infoErro === null ? null : true}
               erro={infoErro}
             >
