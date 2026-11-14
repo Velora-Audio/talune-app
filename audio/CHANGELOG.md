@@ -7,6 +7,19 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Added
+
+- Saída compartilhada segue o padrão do sistema: `DeviceSelection`
+  (`None`/vazio/`"default"` = padrão), `decide()` (modo + seleção + evento →
+  `Stay`/`ReopenDefault`/`ReportError`), `DefaultWatcher`
+  (`IMMNotificationClient` via `wasapi`: `OnDefaultDeviceChanged` render
+  console/multimídia e `OnDeviceRemoved`) e
+  `WasapiOutput::reopen_shared_default` (reabre no novo padrão preservando o
+  contador de frames e devolvendo `Fallback` `DeviceNotFound`). Exclusivo
+  mantém o erro atual. O composition root (no `talune-client`) consome
+  `decide()`, o watcher e a reabertura; `device.select` com `device: null` já
+  seleciona o padrão sem fallback.
+
 ## [1.0.0] - 2026-11-11
 
 Primeira release 1.0 do produto; tag `v1.0.0` (o dono cria).
