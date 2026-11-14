@@ -32,9 +32,9 @@ mkdir -p "$LOGS"
 cd "$RAIZ"
 
 # [0/2] Encerrando app anterior
-if pgrep -f "target/debug/talune-client" >/dev/null 2>&1 || pgrep -x "talune-client" >/dev/null 2>&1; then
+if pgrep -f "debug/talune-client" >/dev/null 2>&1 || pgrep -x "talune-client" >/dev/null 2>&1; then
   echo "[0/2] Encerrando app anterior..."
-  pkill -f "target/debug/talune-client" 2>/dev/null || true
+  pkill -f "debug/talune-client" 2>/dev/null || true
   pkill -x "talune-client" 2>/dev/null || true
   sleep 1
 fi
