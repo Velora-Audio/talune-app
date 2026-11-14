@@ -12,7 +12,7 @@
     erro?: string | null;
     fallback?: string | null;
     desabilitado?: boolean;
-    aoSelecionar: (id: string) => void | Promise<void>;
+    aoSelecionar: (id: string | null) => void | Promise<void>;
     aoRecarregar: () => void | Promise<void>;
   }
 
@@ -35,16 +35,14 @@
   );
   const esqueletoRotulo = $derived(t(dicio, 'ajustes.saida.carregando'));
   const campoRotulo = $derived(t(dicio, 'ajustes.saida.campo'));
-  const escolhaVazia = $derived(t(dicio, 'ajustes.saida.escolha'));
+  const sistemaRotulo = $derived(t(dicio, 'ajustes.saida.sistema'));
   const sufixoPadrao = $derived(t(dicio, 'ajustes.saida.padrao'));
   const vaziaTitulo = $derived(t(dicio, 'ajustes.saida.vazia-titulo'));
   const vaziaCorpo = $derived(t(dicio, 'ajustes.saida.vazia-corpo'));
 
   function trocar(evento: Event): void {
     const alvo = evento.currentTarget as HTMLSelectElement;
-    const escolhido = alvo.value;
-    if (escolhido === '') return;
-    void aoSelecionar(escolhido);
+    void aoSelecionar(alvo.value === '' ? null : alvo.value);
   }
 </script>
 
@@ -80,9 +78,7 @@
         disabled={desabilitado || carregando || dispositivos === null}
         onchange={trocar}
       >
-        {#if selecionado === null}
-          <option value="" disabled>{escolhaVazia}</option>
-        {/if}
+        <option value="">{sistemaRotulo}</option>
         {#each dispositivos ?? [] as dispositivo (dispositivo.id)}
           <option value={dispositivo.id}>
             {dispositivo.name}{dispositivo.isDefault ? sufixoPadrao : ''}

@@ -362,7 +362,7 @@ export function devicesList(): Promise<DeviceSummary[]> {
   return invoke<DeviceSummary[]>('devices_list');
 }
 
-export function deviceSelect(deviceId: string): Promise<QueueStatus> {
+export function deviceSelect(deviceId: string | null): Promise<QueueStatus> {
   return invoke<QueueStatus>('device_select', { deviceId });
 }
 

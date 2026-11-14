@@ -218,7 +218,7 @@ static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock:
 #[cfg(windows)]
 fn pipe_subscription() -> Subscription {
     Subscription::only([
-        "playback", "track", "position", "queue", "output", "library",
+        "playback", "track", "position", "queue", "device", "output", "library",
     ])
 }
 
@@ -601,6 +601,18 @@ pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<Q
         }
         next.fallback = fallback_status(Some(params));
         Some(next)
+    } else if method == talune_protocol::events::DEVICE_RECOVERED {
+        let mut next = base.clone();
+        if let Some(device_id) = params.get("device_id").and_then(Value::as_str) {
+            next.device_id = Some(device_id.to_owned());
+        }
+        if let Some(mode) = params.get("mode").and_then(Value::as_str) {
+            next.mode = Some(mode.to_owned());
+        }
+        next.error = None;
+        Some(next)
+    } else if method == talune_protocol::events::DEVICE_LOST {
+        Some(base.clone())
     } else {
         None
     }
@@ -4325,6 +4337,54 @@ mod tests {
         assert_eq!(next.mode.as_deref(), Some("shared"));
         let fallback = next.fallback.expect("fallback");
         assert_eq!(fallback.code, "format_unsupported");
+    }
+
+    #[test]
+    fn device_recovered_event_updates_device_without_error() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "device_id": "fones",
+            "mode": "shared"
+        }))
+        .expect("base");
+
+        let next = apply_event(
+            &base,
+            talune_protocol::events::DEVICE_RECOVERED,
+            &json!({"device_id": "caixa", "mode": "shared"}),
+        )
+        .expect("recovered");
+
+        assert_eq!(next.device_id.as_deref(), Some("caixa"));
+        assert_eq!(next.mode.as_deref(), Some("shared"));
+        assert!(next.error.is_none());
+        assert!(next.is_playing);
+    }
+
+    #[test]
+    fn device_lost_event_keeps_playing_without_error() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "device_id": "fones"
+        }))
+        .expect("base");
+
+        let next = apply_event(
+            &base,
+            talune_protocol::events::DEVICE_LOST,
+            &json!({"device_id": "fones"}),
+        )
+        .expect("lost");
+
+        assert_eq!(next.device_id.as_deref(), Some("fones"));
+        assert!(next.error.is_none());
+        assert!(next.is_playing);
     }
 
     #[test]

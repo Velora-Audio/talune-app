@@ -12,8 +12,9 @@ use talune_audio_interface::{
 };
 use talune_audio_secret::{Secret, SecretStore as VaultSecretStore, SecretVault};
 use talune_audio_sidecar::{
-    channel, create_pipe, current_user_sid, pipe_name_for_sid, serve, DomainError, DomainHandler,
-    ServerOptions, SessionHandle, Snapshot, SnapshotError, SnapshotSource, WasapiFactory,
+    channel, create_pipe, current_user_sid, decide, pipe_name_for_sid, serve, DefaultWatcher,
+    DeviceAction, DeviceEvent, DeviceSelection, DomainError, DomainHandler, ServerOptions,
+    SessionHandle, Snapshot, SnapshotError, SnapshotSource, WasapiFactory,
 };
 use talune_engine_dispatch::Dispatcher;
 use talune_playback::resolver::TidalResolver;
@@ -343,6 +344,7 @@ pub async fn run() -> anyhow::Result<()> {
     let name = pipe_name_for_sid(&sid);
     let mut server = create_pipe(&name, &sid, true).context("abrir named pipe")?;
     eprintln!("taluned-win ouvindo em {name}");
+    spawn_default_watcher(player.clone());
     spawn_recents_observer(player.clone(), dispatcher.clone());
     let mut sessions: Vec<ActiveSession> = Vec::new();
     let mut watchdog = Watchdog::new();
@@ -388,6 +390,52 @@ fn event_params(
         .map(|wire| (wire.method, wire.params))
 }
 
+fn default_follow_action(
+    mode: AudioMode,
+    current_id: Option<&str>,
+    default_id: Option<&str>,
+    event: &DeviceEvent,
+) -> bool {
+    let selection = match (current_id, default_id) {
+        (Some(current), Some(default)) if current != default => {
+            DeviceSelection::Specific(current.to_string())
+        }
+        _ => DeviceSelection::Default,
+    };
+    decide(mode, &selection, event) == DeviceAction::ReopenDefault
+}
+
+fn spawn_default_watcher(player: Arc<Player>) {
+    std::thread::spawn(move || {
+        let (sender, events) = std::sync::mpsc::channel();
+        let _watcher = match DefaultWatcher::watch(sender) {
+            Ok(watcher) => watcher,
+            Err(_) => return,
+        };
+        for event in events {
+            let snapshot = player.snapshot();
+            let mode = match snapshot.mode.as_deref() {
+                Some("exclusive") => AudioMode::Exclusive,
+                _ => AudioMode::Shared,
+            };
+            let default_id = player.devices().ok().and_then(|devices| {
+                devices
+                    .into_iter()
+                    .find(|device| device.is_default)
+                    .map(|device| device.id)
+            });
+            if default_follow_action(
+                mode,
+                snapshot.device_id.as_deref(),
+                default_id.as_deref(),
+                &event,
+            ) {
+                player.set_device(None);
+            }
+        }
+    });
+}
+
 fn spawn_bridge(player: &Player, dispatcher: Arc<Dispatcher>, handle: &SessionHandle) {
     let mut events = player.subscribe();
     let handle = handle.clone();
@@ -405,6 +453,9 @@ fn spawn_bridge(player: &Player, dispatcher: Arc<Dispatcher>, handle: &SessionHa
                     | talune_player::PlayerEvent::TrackEnded(_)
                     | talune_player::PlayerEvent::Position(_)
                     | talune_player::PlayerEvent::QueueChanged(_)
+                    | talune_player::PlayerEvent::OutputFallback(_)
+                    | talune_player::PlayerEvent::DeviceLost(_)
+                    | talune_player::PlayerEvent::DeviceRecovered(_)
                     | talune_player::PlayerEvent::Error(_)
             );
             if !allowed {
@@ -479,6 +530,59 @@ fn spawn_session(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use talune_audio_sidecar::DeviceEvent;
+
+    #[test]
+    fn follows_the_system_default_on_change_and_removal() {
+        let changed = DeviceEvent::DefaultChanged;
+        assert!(default_follow_action(
+            AudioMode::Shared,
+            Some("caixa"),
+            Some("caixa"),
+            &changed
+        ));
+        assert!(default_follow_action(
+            AudioMode::Shared,
+            None,
+            Some("caixa"),
+            &changed
+        ));
+        assert!(!default_follow_action(
+            AudioMode::Shared,
+            Some("fones"),
+            Some("caixa"),
+            &changed
+        ));
+        assert!(!default_follow_action(
+            AudioMode::Exclusive,
+            Some("caixa"),
+            Some("caixa"),
+            &changed
+        ));
+    }
+
+    #[test]
+    fn only_the_lost_output_reopens_in_shared() {
+        let gone = |id: &str| DeviceEvent::DeviceGone(id.to_string());
+        assert!(default_follow_action(
+            AudioMode::Shared,
+            Some("fones"),
+            Some("caixa"),
+            &gone("fones")
+        ));
+        assert!(!default_follow_action(
+            AudioMode::Shared,
+            Some("fones"),
+            Some("caixa"),
+            &gone("caixa")
+        ));
+        assert!(!default_follow_action(
+            AudioMode::Exclusive,
+            Some("fones"),
+            Some("caixa"),
+            &gone("fones")
+        ));
+    }
 
     #[test]
     fn stays_idle_until_the_first_connection() {
