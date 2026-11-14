@@ -783,9 +783,9 @@ fn volume_set_response_is_a_success() {
 }
 
 #[test]
-fn protocol_version_is_1_24() {
+fn protocol_version_is_1_25() {
     assert_eq!(ProtocolVersion::CURRENT.major, 1);
-    assert_eq!(ProtocolVersion::CURRENT.minor, 24);
+    assert_eq!(ProtocolVersion::CURRENT.minor, 25);
 }
 
 #[test]

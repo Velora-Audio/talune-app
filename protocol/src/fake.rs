@@ -824,6 +824,8 @@ impl FakeDaemon {
         ScrobbleStatus {
             connected: self.scrobble_connected,
             username: self.scrobble_username.clone(),
+            pending: Some(0),
+            enabled: Some(true),
         }
     }
 
@@ -834,7 +836,7 @@ impl FakeDaemon {
         self.scrobble_logins += 1;
         let challenge = ScrobbleChallenge {
             login_id: format!("scrobble-{:04}", self.scrobble_logins),
-            verification_uri: "https://lastfm.example/api/auth/?api_key=fixture-public-key&cb=http%3A%2F%2F127.0.0.1%3A8789%2Fcallback".into(),
+            verification_uri: "https://www.last.fm/api/auth/?api_key=fixture-public-key&token=fixture-request-token".into(),
             expires_in: 300,
         };
         let response = ok(methods::SCROBBLE_LOGIN, id, to_value(&challenge));
