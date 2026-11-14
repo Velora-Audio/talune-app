@@ -22,6 +22,7 @@
       ],
     },
     { id: 'idioma', titulo: 'Idioma', itens: ['idioma.preferencia'] },
+    { id: 'integracoes', titulo: 'Integrações', itens: ['scrobble.lastfm'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
   ];
 
@@ -97,6 +98,13 @@
       palavras: ['idioma', 'language', 'português', 'english', 'español', 'sistema'],
     },
     {
+      id: 'scrobble.lastfm',
+      titulo: 'Last.fm',
+      descricao: 'Registra as faixas tocadas na conta do Last.fm.',
+      secao: 'Integrações',
+      palavras: ['last.fm', 'lastfm', 'scrobble', 'integração', 'registro', 'faixas'],
+    },
+    {
       id: 'sobre.versao',
       titulo: 'Versão',
       descricao: 'Versão do cliente e plataforma em uso.',
@@ -112,6 +120,8 @@
     if (alvo === '') return null;
     const exata = SECOES_CONFIGURACAO.find((item) => item.id === alvo);
     if (exata) return exata.id;
+    const porItem = SECOES_CONFIGURACAO.find((item) => item.itens.includes(alvo));
+    if (porItem) return porItem.id;
     const raiz = alvo.split('.')[0] ?? '';
     const resolvida = SECOES_RENOMEADAS[raiz] ?? raiz;
     return SECOES_CONFIGURACAO.find((item) => item.id === resolvida)?.id ?? null;
@@ -121,7 +131,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import DangerAction from '../components/configuracoes/DangerAction.svelte';
-  import DeviceList from '../components/configuracoes/DeviceList.svelte';
+  import Botao from '../components/comum/Botao.svelte';  import DeviceList from '../components/configuracoes/DeviceList.svelte';
   import SettingRow from '../components/configuracoes/SettingRow.svelte';
   import SettingSegmented from '../components/configuracoes/SettingSegmented.svelte';
   import SettingToggle from '../components/configuracoes/SettingToggle.svelte';
@@ -150,6 +160,7 @@
     OPCOES_IDIOMA,
   } from '../lib/configuracoes/idioma';
   import { dicionarioAtivo, t } from '../lib/i18n/index';
+  import { scrobble } from '../lib/ipc/scrobble.svelte';
   import { saidaAudio } from '../lib/configuracoes/saida.svelte';
   import { textoFallbackSaida } from '../lib/configuracoes/saida';
   import { efeitos } from '../lib/janela/efeitos.svelte';
@@ -194,12 +205,30 @@
     })),
   );
   const semMaterial = $derived(plataforma.material === null);
+  const textoScrobblePendentes = $derived(
+    scrobble.pendentes === null
+      ? null
+      : t(dicio, scrobble.pendentes === 1 ? 'ajustes.scrobble.pendentes.um' : 'ajustes.scrobble.pendentes.outros', {
+          total: String(scrobble.pendentes),
+        }),
+  );
+  const descricaoScrobble = $derived(
+    [
+      scrobble.conectado && scrobble.usuario
+        ? t(dicio, 'ajustes.scrobble.conectado', { nome: scrobble.usuario })
+        : t(dicio, 'ajustes.scrobble.desconectado'),
+      textoScrobblePendentes,
+    ]
+      .filter((parte): parte is string => parte !== null)
+      .join(' '),
+  );
 
   onMount(() => {
     const pararSaida = saidaAudio.assinar();
     void saidaAudio.carregarDispositivos();
     void saidaAudio.lerEstado();
     void preferenciasDeCapa.carregar();
+    void scrobble.carregar().catch(() => undefined);
     void carregarConta();
     void carregarInfo();
     return pararSaida;
@@ -258,6 +287,22 @@
 
   function alternarCapasAnimadas(ligada: boolean): Promise<boolean> {
     return preferenciasDeCapa.definirAnimadas(ligada);
+  }
+
+  function alternarScrobble(ligada: boolean): Promise<boolean> {
+    return scrobble.definirHabilitado(ligada);
+  }
+
+  function conectarScrobble(): void {
+    void scrobble.conectar();
+  }
+
+  function concluirScrobble(): void {
+    void scrobble.concluir();
+  }
+
+  function desconectarScrobble(): void {
+    void scrobble.desconectar();
   }
 
   function alternarTransparencia(ligada: boolean): void {
@@ -520,6 +565,42 @@
                   valor={preferenciaIdioma}
                   aoEscolher={escolherIdioma}
                 />
+              </SettingRow>
+            {/if}
+          </SettingsSection>
+        {/if}
+
+        {#if scrobble.disponivel && secaoTemItemVisivel(itensDaSecao('integracoes'), visiveis)}
+          <SettingsSection id="integracoes" titulo={t(dicio, 'ajustes.secao.integracoes')} descricao={t(dicio, 'ajustes.scrobble.secao')}>
+            {#if visivel('scrobble.lastfm')}
+              <SettingRow
+                id="scrobble.lastfm"
+                titulo={t(dicio, 'ajustes.scrobble.titulo')}
+                descricao={descricaoScrobble}
+                erro={scrobble.erro}
+                controleLargo
+              >
+                <div class="bloco">
+                  <SettingToggle
+                    rotulo={t(dicio, 'ajustes.scrobble.ligar')}
+                    marcado={scrobble.habilitado}
+                    aoAlternar={alternarScrobble}
+                  />
+                  {#if scrobble.conectado}
+                    <Botao variante="secundario" desabilitado={scrobble.ocupado} aoClicar={desconectarScrobble}>
+                      {t(dicio, 'ajustes.scrobble.desconectar')}
+                    </Botao>
+                  {:else if scrobble.aguardando}
+                    <p class="nota" role="status">{t(dicio, 'ajustes.scrobble.aguardando')}</p>
+                    <Botao variante="primario" desabilitado={scrobble.ocupado} aoClicar={concluirScrobble}>
+                      {t(dicio, 'ajustes.scrobble.jaAutorizei')}
+                    </Botao>
+                  {:else}
+                    <Botao variante="primario" desabilitado={scrobble.ocupado} aoClicar={conectarScrobble}>
+                      {t(dicio, 'ajustes.scrobble.conectar')}
+                    </Botao>
+                  {/if}
+                </div>
               </SettingRow>
             {/if}
           </SettingsSection>

@@ -378,6 +378,12 @@ pub fn run() {
             commands::collection_feed,
             commands::cover_animated_get,
             commands::cover_animated_set,
+            commands::scrobble_status,
+            commands::scrobble_login,
+            commands::scrobble_complete,
+            commands::scrobble_logout,
+            commands::scrobble_enabled_get,
+            commands::scrobble_enabled_set,
             commands::trace_ui
         ])
         .build(tauri::generate_context!())

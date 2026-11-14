@@ -301,7 +301,7 @@ pub async fn run() -> anyhow::Result<()> {
         vault: vault.clone(),
     });
     let config = Config::from_env().context("carregar configuração")?;
-    let auth = Auth::new(config.clone(), bridge);
+    let auth = Auth::new(config.clone(), bridge.clone());
     let tokens = match auth.valid_tokens().await {
         Ok(tokens) => tokens,
         Err(_) => {
@@ -333,12 +333,15 @@ pub async fn run() -> anyhow::Result<()> {
         )
         .context("iniciar player")?,
     );
-    let dispatcher = Arc::new(crate::media::equip(
-        Dispatcher::new(player.clone())
-            .with_login(LoginManager::new(auth.clone()))
-            .with_catalog(Catalog::new(auth))
-            .with_session_api(client),
-    ));
+    let dispatcher = Arc::new(
+        crate::media::equip(
+            Dispatcher::new(player.clone())
+                .with_login(LoginManager::new(auth.clone()))
+                .with_catalog(Catalog::new(auth))
+                .with_session_api(client),
+        )
+        .with_scrobble(bridge),
+    );
     let options = server_options(&dispatcher);
     let sid = current_user_sid().context("descobrir SID do usuário")?;
     let name = pipe_name_for_sid(&sid);
