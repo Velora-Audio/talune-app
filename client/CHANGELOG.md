@@ -5,6 +5,11 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Added
+
+- Abas da Coleção: Artistas, Álbuns, Músicas e Playlists em `tablist` com contagem (de `library_sync`, e o `total` da consulta na aba aberta), `tabpanel` por `aria-labelledby`, navegação por hash e teclado, rótulo i18n em pt-BR/en/es (`biblioteca.abas.rotulo`). Álbuns mostram "Artista · ano". Grade de 2 colunas em painel estreito por container query.
+- Propostas ao core (não implementadas na UI, ADR 0005): nome do álbum e `added_at` por faixa em `library.query`; ordenação por duração e álbum para Músicas, e por ano/contagem de faixas para Artistas; filtro por texto dentro da coleção; contagens sem sync prévio (`library_stats` hoje só vem de fora do fluxo da Coleção); intenção de tocar/embaralhar álbum e playlist salvos sem expandir faixas na UI.
+
 ### Fixed
 
 - Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
