@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveTargetDir } from './target-dir.mjs';
 
 if (process.platform !== 'win32') {
   process.stdout.write('taluned-win é Windows-only; sidecar não é gerado neste alvo.\n');
@@ -35,7 +36,7 @@ function targetTriple() {
 
 const triple = targetTriple();
 const ext = triple.includes('windows') ? '.exe' : '';
-const targetDir = resolve(process.env.CARGO_TARGET_DIR ?? join(engine, 'target'));
+const targetDir = resolveTargetDir(engine);
 const built = join(targetDir, 'release', `taluned-win${ext}`);
 
 execFileSync('cargo', ['build', '--release', '--manifest-path', join(engine, 'Cargo.toml')], {

@@ -12,12 +12,23 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $root
 
-if (-not $TargetDir) {
-    if ($env:CARGO_TARGET_DIR) {
-        $TargetDir = $env:CARGO_TARGET_DIR
-    } else {
-        $TargetDir = Join-Path $root "src-tauri\target"
+function Get-TargetDir([string]$ManifestDir) {
+    try {
+        $saida = & cargo metadata --format-version 1 --no-deps --manifest-path (Join-Path $ManifestDir "Cargo.toml") 2>$null
+        $diretorio = ($saida | ConvertFrom-Json).target_directory
+        if ($diretorio) {
+            return $diretorio
+        }
+    } catch {
     }
+    if ($env:CARGO_TARGET_DIR) {
+        return $env:CARGO_TARGET_DIR
+    }
+    return (Join-Path $ManifestDir "target")
+}
+
+if (-not $TargetDir) {
+    $TargetDir = Get-TargetDir (Join-Path $root "src-tauri")
 }
 $release = Join-Path $TargetDir "release"
 $bundle = Join-Path $release "bundle"
