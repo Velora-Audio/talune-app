@@ -48,5 +48,11 @@ pub const COMMANDS: &[&str] = &[
     "collection_feed",
     "cover_animated_get",
     "cover_animated_set",
+    "scrobble_status",
+    "scrobble_login",
+    "scrobble_complete",
+    "scrobble_logout",
+    "scrobble_enabled_get",
+    "scrobble_enabled_set",
     "trace_ui",
 ];

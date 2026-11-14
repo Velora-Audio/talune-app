@@ -385,6 +385,22 @@ export interface CoverAnimated {
   animated: boolean;
 }
 
+export interface ScrobbleStatus {
+  connected: boolean;
+  username: string | null;
+  pending: number | null;
+  enabled: boolean | null;
+}
+
+export interface ScrobbleChallenge {
+  loginId: string;
+  expiresIn: number;
+}
+
+export interface ScrobbleEnabled {
+  enabled: boolean;
+}
+
 export interface DeviceSummary {
   id: string;
   name: string;

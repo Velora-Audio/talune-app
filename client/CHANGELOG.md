@@ -5,7 +5,11 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [1.1.0] - 2026-11-14
 
-Consome `talune-protocol` 1.1.0 (wire 1.24); tag `v1.1.0` (o dono cria).
+Consome `talune-protocol` 1.1.0 (wire 1.25); tag `v1.1.0` (o dono cria).
+
+### Added
+
+- Scrobble Last.fm nas Configurações (seção Integrações, wire 1.25, opt-in): interruptor `scrobble.enabled`, estado (conectado como, faixas na fila), Conectar (o engine abre o navegador do sistema; a `verification_uri` nunca cruza para o WebView), Já autorizei (confirmação com polling de `scrobble.complete`) e Desconectar. Comandos novos `scrobble_status/login/complete/logout/enabled_get/enabled_set` (shell filtra a URI; sem credencial no engine a seção some com `unsupported_method`). Composition root injeta `with_scrobble` no Windows (`root.rs`) e no macOS (`mac.rs`); credencial de release via `TALUNE_LASTFM_API_KEY`/`TALUNE_LASTFM_API_SECRET` em build-time (`option_env!` no core) a partir de `secrets.*` nos workflows `release-windows` (sidecar) e `release-macos` (build). i18n pt-BR/en/es. Requer `talune-protocol` com wire 1.25.
 
 ### Added
 
@@ -16,7 +20,7 @@ Consome `talune-protocol` 1.1.0 (wire 1.24); tag `v1.1.0` (o dono cria).
 
 ### Changed
 
-- Configurações reorganizadas em cinco seções (Conta, Áudio, Aparência, Idioma, Sobre): modo exclusivo vira linha própria da seção Áudio, capas animadas passam para Aparência (`#/settings/capas` segue válido) e as linhas de cada seção ganham divisor. Nenhuma opção removida; as ações são as mesmas.
+- Configurações reorganizadas em seis seções (Conta, Áudio, Aparência, Idioma, Integrações, Sobre): modo exclusivo vira linha própria da seção Áudio, capas animadas passam para Aparência (`#/settings/capas` segue válido), Last.fm vive em Integrações e as linhas de cada seção ganham divisor. Nenhuma opção removida; as ações são as mesmas.
 
 ### Fixed
 

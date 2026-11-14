@@ -101,16 +101,18 @@ describe('tela de configurações', () => {
     expect(body).toContain('href="#/settings/audio"');
     expect(body).toContain('href="#/settings/aparencia"');
     expect(body).toContain('href="#/settings/idioma"');
+    expect(body).toContain('href="#/settings/integracoes"');
     expect(body).toContain('href="#/settings/sobre"');
     expect(body).not.toContain('href="#/settings/capas"');
   });
 
-  it('agrupa as seções na ordem conta, áudio, aparência, idioma e sobre', () => {
+  it('agrupa as seções na ordem conta, áudio, aparência, idioma, integrações e sobre', () => {
     expect(SECOES_CONFIGURACAO.map((secao) => secao.id)).toEqual([
       'conta',
       'audio',
       'aparencia',
       'idioma',
+      'integracoes',
       'sobre',
     ]);
   });
@@ -263,6 +265,23 @@ describe('tela de configurações', () => {
     expect(body).toContain('Entrar com TIDAL');
   });
 
+  it('o Last.fm vive na seção de integrações, sem roubar o entrar da conta', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="scrobble.lastfm"');
+    expect(body).toContain('id="integracoes"');
+    expect(body).toContain('Last.fm');
+    expect(body).toContain('Nenhuma conta do Last.fm conectada.');
+    expect(body).toContain('Conectar Last.fm');
+    expect(fonte).toContain('scrobble.definirHabilitado(ligada)');
+    expect(fonte).toContain('scrobble.conectar()');
+    expect(fonte).toContain('scrobble.desconectar()');
+    expect(fonte).toContain('scrobble.carregar()');
+    expect(fonte).not.toContain('verification_uri');
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'last.fm').has('scrobble.lastfm')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'scrobble').has('scrobble.lastfm')).toBe(true);
+  });
+
   it('não conclui login por conta própria: entrar é só o link para /auth, que registra a entrada', () => {
     expect(fonte).not.toMatch(/authLogin|authComplete|authAutorizarEmbutido/);
     expect(fonte).not.toContain('concluirLogin');
@@ -289,6 +308,8 @@ describe('tela de configurações', () => {
     expect(secaoDaRota('capas.animadas')).toBe('aparencia');
     expect(secaoDaRota('aparencia')).toBe('aparencia');
     expect(secaoDaRota('aparencia.tocador')).toBe('aparencia');
+    expect(secaoDaRota('integracoes')).toBe('integracoes');
+    expect(secaoDaRota('scrobble.lastfm')).toBe('integracoes');
     expect(secaoDaRota('sobre.versao')).toBe('sobre');
     expect(secaoDaRota('desconhecida')).toBeNull();
     expect(secaoDaRota('')).toBeNull();

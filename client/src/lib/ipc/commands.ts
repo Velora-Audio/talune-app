@@ -36,6 +36,9 @@ import type {
   QueueSource,
   QueueStatus,
   QueueView,
+  ScrobbleChallenge,
+  ScrobbleEnabled,
+  ScrobbleStatus,
   SearchScope,
   TrackRef,
 } from './types';
@@ -236,6 +239,30 @@ export function coverAnimatedGet(): Promise<CoverAnimated> {
 
 export function coverAnimatedSet(animated: boolean): Promise<CoverAnimated> {
   return invoke<CoverAnimated>('cover_animated_set', { animated });
+}
+
+export function scrobbleStatus(): Promise<ScrobbleStatus> {
+  return invoke<ScrobbleStatus>('scrobble_status');
+}
+
+export function scrobbleLogin(): Promise<ScrobbleChallenge> {
+  return invoke<ScrobbleChallenge>('scrobble_login');
+}
+
+export function scrobbleComplete(loginId: string): Promise<ScrobbleStatus> {
+  return invoke<ScrobbleStatus>('scrobble_complete', { loginId });
+}
+
+export function scrobbleLogout(): Promise<ScrobbleStatus> {
+  return invoke<ScrobbleStatus>('scrobble_logout');
+}
+
+export function scrobbleEnabledGet(): Promise<ScrobbleEnabled> {
+  return invoke<ScrobbleEnabled>('scrobble_enabled_get');
+}
+
+export function scrobbleEnabledSet(enabled: boolean): Promise<ScrobbleEnabled> {
+  return invoke<ScrobbleEnabled>('scrobble_enabled_set', { enabled });
 }
 
 export function queueStatus(): Promise<QueueStatus> {
