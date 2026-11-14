@@ -4,7 +4,7 @@
   import type { Dicionario } from '../lib/i18n/dicionario';
   import { dicionarioAtivo, formatarNumero, idiomaAtual, t } from '../lib/i18n/index';
   import { libraryQuery } from '../lib/ipc/commands';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
   import type { LibraryItem, LibraryKind, LibrarySort } from '../lib/ipc/types';
 
@@ -166,6 +166,16 @@
     playlists: carrosselVazio(),
   });
 
+  export const sessaoHub = $state({ exigeLogin: false });
+
+  export function esvaziarHub(): void {
+    for (const grupo of GRUPOS_HUB) {
+      if (grupo.kind === null) continue;
+      estadoHub[grupo.kind] = carrosselVazio();
+    }
+    sessaoHub.exigeLogin = false;
+  }
+
   export function rotaTudoDe(id: IdGrupoHub): string {
     return GRUPOS_HUB.find((grupo) => grupo.id === id)?.rotaTudo ?? '#/library';
   }
@@ -194,6 +204,10 @@
       const pagina = await libraryQuery({ kind, limit: LIMITE_CARROSSEL, offset: 0, sort: 'added' });
       estado.itens = pagina.items.map(itemDaBiblioteca);
     } catch (falha) {
+      if (codigoDoErro(falha) === 'unauthorized') {
+        estado.itens = [];
+        sessaoHub.exigeLogin = true;
+      }
       if (!manter || estado.itens.length === 0) {
         estado.erro = descreverErroBiblioteca(falha);
         estado.offline = engineIndisponivel(falha, estado.erro);
@@ -204,6 +218,7 @@
   }
 
   export async function carregarHub(manter = false): Promise<void> {
+    sessaoHub.exigeLogin = false;
     const kinds = GRUPOS_HUB.flatMap((grupo) => (grupo.kind === null ? [] : [grupo.kind]));
     await Promise.all(kinds.map((kind) => carregarGrupoHub(kind, manter)));
   }
@@ -230,6 +245,7 @@
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { recentesAlbum } from '../lib/recentesAlbum.svelte';
   import { salvos } from '../lib/salvos.svelte';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import { itemDoRecente, rotaDoAlbumRecente } from './LibraryRecentes.svelte';
 
@@ -259,6 +275,10 @@
   let preparandoFila = $state(false);
   let erroFila = $state<string | null>(null);
   let pedidoAtual = 0;
+
+  let exigeLoginLista = $state(false);
+
+  const semSessaoHub = $derived(colecaoSync.exigeLogin || sessaoHub.exigeLogin);
 
   const ordenacoesDisponiveis = $derived(ordenacoesDe(definicao?.kind ?? null));
   const ordenacaoEfetiva = $derived(
@@ -296,6 +316,10 @@
   });
 
   $effect(() => {
+    if (sessaoHub.exigeLogin || exigeLoginLista) sessaoAuth.encerrar();
+  });
+
+  $effect(() => {
     const colecao = definicao;
     const ordem = ordenacaoEfetiva;
     if (colecao === null || colecao.kind === null) {
@@ -306,6 +330,7 @@
       carregandoMais = false;
       erro = null;
       offline = false;
+      exigeLoginLista = false;
       return;
     }
     const kind = colecao.kind;
@@ -418,11 +443,18 @@
       if (pedido !== pedidoAtual) return;
       itens = pagina.items;
       total = pagina.total;
+      exigeLoginLista = false;
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
       if (manter && itens.length > 0) return;
-      erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
-      offline = engineIndisponivel(falha, erro);
+      if (codigoDoErro(falha) === 'unauthorized') {
+        exigeLoginLista = true;
+        erro = null;
+        offline = false;
+      } else {
+        erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
+        offline = engineIndisponivel(falha, erro);
+      }
     } finally {
       if (pedido === pedidoAtual) carregando = false;
     }
@@ -446,10 +478,19 @@
       const vistos = new Set(itens.map((item) => item.id));
       itens = [...itens, ...pagina.items.filter((item) => !vistos.has(item.id))];
       total = pagina.total;
+      exigeLoginLista = false;
     } catch (falha) {
       if (pedido === pedidoAtual) {
-        erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
-        offline = engineIndisponivel(falha, erro);
+        if (codigoDoErro(falha) === 'unauthorized') {
+          exigeLoginLista = true;
+          if (itens.length === 0) {
+            erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
+            offline = engineIndisponivel(falha, erro);
+          }
+        } else {
+          erro = descreverErroBiblioteca(falha, t(dicio, 'biblioteca.erro.consulta'));
+          offline = engineIndisponivel(falha, erro);
+        }
       }
     } finally {
       if (pedido === pedidoAtual) carregandoMais = false;
@@ -566,7 +607,7 @@
         <p>{t(dicio, 'biblioteca.sincronizando')}</p>
         <Botao aoClicar={() => colecaoSync.cancelar()}>{t(dicio, 'biblioteca.cancelar')}</Botao>
       </div>
-    {:else if colecaoSync.estado === 'falha' && hubVazia && colecaoSync.exigeLogin}
+    {:else if semSessaoHub}
       <article class="convite" aria-labelledby="library-convite">
         <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
         <div class="convite-corpo">
@@ -587,6 +628,7 @@
       <p class="erro" role="alert">{colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}</p>
     {/if}
 
+    {#if !semSessaoHub}
     {#if hubVazia && colecaoSync.sincronizada}
       <Vazio
         titulo={t(dicio, 'biblioteca.vazia.titulo')}
@@ -664,6 +706,7 @@
       </nav>
     </div>
     {/if}
+    {/if}
   </section>
 {:else}
   <section class="rota" aria-labelledby="library-title">
@@ -725,7 +768,9 @@
     />
   {/if}
 
-  {#if colecaoSync.estado === 'falha' && itens.length > 0}
+  {#if exigeLoginLista && itens.length > 0}
+    <p class="erro" role="alert">{t(dicio, 'so-com-sessao')} <a class="ver-colecoes" href="#/auth">{t(dicio, 'entrar-tidal')}</a></p>
+  {:else if colecaoSync.estado === 'falha' && itens.length > 0}
     <p class="erro" role="alert">{colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}</p>
   {/if}
 
@@ -753,7 +798,7 @@
       }}
     />
   {:else if itens.length === 0}
-    {#if colecaoSync.exigeLogin}
+    {#if exigeLoginLista || colecaoSync.exigeLogin}
       <article class="convite" aria-labelledby="library-convite-lista">
         <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
         <div class="convite-corpo">

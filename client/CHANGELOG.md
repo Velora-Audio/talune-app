@@ -7,9 +7,13 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Added
 
+- Play em "Tocados recentemente" e Adições recentes: cada item da barra lateral (álbum, artista, playlist — mix viaja como playlist no contrato) ganha botão de play com nome acessível (`Reproduzir {título}`), que toca pela fila existente (`catalogAlbum`/`catalogArtist`/`catalogPlaylist` + `tocarLista` com a origem da coleção) e cai no detalhe em falha; o mesmo vale para cada cartão de `/library/recentes` (salvo toca o álbum completo, parcial toca as faixas curtidas) — sem `tocarEmbaralhado` nem Reproduzir/Aleatório em massa, mantendo a trava de escopo do shuffle. Nenhuma intenção nova: se o core mandar `itemType` fora de álbum/artista/playlist, a linha segue descartada (reportado como pendência).
 - Shuffle de artista no detalhe (wire 1.24): o botão Aleatório do cabeçalho do artista chama `tocador.tocarArtistaEmbaralhado`, que envia `play { tracks: [], shuffle: true, scope: { kind: 'artists', container? } }` pelo comando novo `queue_play_scope` (composition root só encaminha o escopo, sem mapear item nem montar fila). Com id numérico o `container` fixa o artista; sem id numérico o engine sorteia entre os artistas da coleção. `queue_shuffle` aceita `scope?` opcional. O botão de Aleatório do player segue refletindo o `shuffled` vindo do core (`queue.get`), sem decisão local.
 
 ### Fixed
+
+- Sem sessão em toda rota: `unauthorized` do core vira convite de login com `#/auth` em Explorar, listagem e hub da Coleção, Adições recentes, Histórico, Mixes e Busca com escopo de biblioteca — antes só Home e Feed convertiam, e o resto mostrava falha técnica, esqueleto ou vazio. A consulta sem sessão (`libraryQuery`, `libraryRecentAlbums`, `libraryHistory`, `collectionMixes`, `catalogExplore`, busca library) marca o código `unauthorized` sem inventar mensagem, e a sessão expirada derruba `sessaoAuth` (a barra esconde coleção/playlists e a hub esvazia os carrosséis obsoletos em vez de mostrar dado velho). Login segue no fluxo de device code de `/auth`, com volta para a Música. Spec `2026-11-14-sessao-expirada-e-convite-de-login.md`.
+- `Mixes.test.ts` não fechava o `describe` e quebrava o parse na `release/1.1.0`: bloco fechado, sem mudança de produção.
 
 - Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
 - Álbum sem artista não inventa mais `fake-art-01` como artista (link some em vez de apontar para um artista inexistente).

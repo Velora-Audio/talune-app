@@ -150,4 +150,24 @@ describe('HistoricoCompleto', () => {
 
     expect(historico.entradas.map((entrada) => entrada.playId)).toEqual([9]);
   });
+
+  it('unauthorized vira codigo, sem inventar mensagem', async () => {
+    const { historico, listar } = criar();
+    listar.mockRejectedValueOnce({ code: 'unauthorized', message: 'unauthorized' });
+
+    await historico.carregarPrimeira();
+
+    expect(historico.codigo).toBe('unauthorized');
+  });
+
+  it('resposta ok limpa o codigo da consulta anterior', async () => {
+    const { historico, listar } = criar(pagina([1], null));
+    listar.mockRejectedValueOnce({ code: 'unauthorized', message: 'unauthorized' });
+
+    await historico.carregarPrimeira();
+    await historico.carregarPrimeira();
+
+    expect(historico.codigo).toBeNull();
+    expect(historico.erro).toBeNull();
+  });
 });

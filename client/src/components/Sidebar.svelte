@@ -32,9 +32,12 @@
   import { dicionarioAtivo, formatarNumero, t } from '../lib/i18n/index';
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
+  import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
   import { ROTA_HISTORICO_COMPLETO, type ItemRecente } from '../lib/ipc/recentes';
   import { iniciaisDe } from '../lib/iniciais';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { origemDaColecao } from '../lib/tocador/origem';
   import {
     secoesVisiveis,
     type ContagensColecao,
@@ -55,6 +58,8 @@
     playlists = [],
     recentes = [],
   }: Propriedades = $props();
+
+  const tocador = getTocador();
 
   const TAMANHO_CAPA_PLAYLIST = 160;
 
@@ -141,6 +146,29 @@
   function capaDoRecente(item: ItemRecente): string | null {
     return urlDaCapa(MOLDE_DE_CAPA_LOCAL, item.imageId, TAMANHO_CAPA_PLAYLIST);
   }
+
+  async function tocarRecente(item: ItemRecente): Promise<void> {
+    const destino = `#${item.rota}`;
+    try {
+      const pagina =
+        item.tipo === 'artist'
+          ? await catalogArtist(item.itemId)
+          : item.tipo === 'playlist'
+            ? await catalogPlaylist(item.itemId)
+            : await catalogAlbum(item.itemId);
+      const secaoFaixas = pagina.sections.find(
+        (secao) => secao.kind === 'tracks' || secao.kind === 'top_tracks',
+      );
+      const ids = (secaoFaixas?.items ?? [])
+        .filter((faixa) => faixa.type === 'track')
+        .map((faixa) => faixa.id)
+        .filter((id) => id.length > 0);
+      const origem = origemDaColecao(item.tipo, item.itemId, item.rotulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) location.hash = destino;
+    } catch {
+      location.hash = destino;
+    }
+  }
 </script>
 
 {#snippet destino(item: Destino)}
@@ -195,29 +223,40 @@
 {/snippet}
 
 {#snippet linhaRecente(item: ItemRecente, capa: string | null)}
-  <a
-    class="playlist"
-    href={'#' + item.rota}
-    aria-label={item.subtipo ? `${item.rotulo}, ${item.subtipo}` : item.rotulo}
-    title={barraLateral.recolhida ? item.rotulo : undefined}
-  >
-    <span class="playlist-arte" aria-hidden="true">
-      {#if item.tipo === 'artist'}
-        <span class="playlist-iniciais">{iniciaisDe(item.rotulo)}</span>
-      {:else}
-        <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : 'album'} tamanho="pequeno" />
-      {/if}
-      {#if capa}
-        <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
-      {/if}
-    </span>
-    <span class="playlist-texto">
-      <span class="playlist-titulo">{item.rotulo}</span>
-      {#if item.subtipo}
-        <span class="playlist-subtipo">{item.subtipo}</span>
-      {/if}
-    </span>
-  </a>
+  <div class="recente-linha">
+    <a
+      class="playlist"
+      href={'#' + item.rota}
+      aria-label={item.subtipo ? `${item.rotulo}, ${item.subtipo}` : item.rotulo}
+      title={barraLateral.recolhida ? item.rotulo : undefined}
+    >
+      <span class="playlist-arte" aria-hidden="true">
+        {#if item.tipo === 'artist'}
+          <span class="playlist-iniciais">{iniciaisDe(item.rotulo)}</span>
+        {:else}
+          <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : 'album'} tamanho="pequeno" />
+        {/if}
+        {#if capa}
+          <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
+        {/if}
+      </span>
+      <span class="playlist-texto">
+        <span class="playlist-titulo">{item.rotulo}</span>
+        {#if item.subtipo}
+          <span class="playlist-subtipo">{item.subtipo}</span>
+        {/if}
+      </span>
+    </a>
+    <button
+      type="button"
+      class="tocar"
+      aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo: item.rotulo })}
+      title={barraLateral.recolhida ? item.rotulo : undefined}
+      onclick={() => void tocarRecente(item)}
+    >
+      <Icone nome="tocar" />
+    </button>
+  </div>
 {/snippet}
 
 {#snippet convite(rotulo: string)}
@@ -593,6 +632,42 @@
     white-space: nowrap;
   }
 
+  .recente-linha {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--tl-space-xs);
+  }
+
+  .tocar {
+    display: block grid;
+    place-items: center;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    border-radius: var(--tl-radius-pill);
+    color: var(--tl-color-text-secondary);
+    opacity: 0;
+    pointer-events: none;
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .recente-linha:hover .tocar,
+  .recente-linha:focus-within .tocar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   .rodape {
     margin-block-start: auto;
     padding-block-start: var(--tl-space-sm);
@@ -605,7 +680,8 @@
     .rotulo,
     .titulo-grupo,
     .contagem,
-    .playlist-texto {
+    .playlist-texto,
+    .tocar {
       display: none;
     }
 
@@ -657,9 +733,23 @@
     }
   }
 
+  @media (hover: none) {
+    .tocar {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .trilho {
       transition: inline-size var(--tl-motion-base) var(--tl-motion-easing-standard);
+    }
+
+    .tocar {
+      transition:
+        opacity var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
 
     .trilho:not([data-so='macos'])[data-recolhida='true'] {

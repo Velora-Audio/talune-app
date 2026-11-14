@@ -96,6 +96,7 @@ function limpar(): void {
   estadoExplorar.pagina = null;
   estadoExplorar.erro = null;
   estadoExplorar.offline = false;
+  estadoExplorar.exigeLogin = false;
   sessaoAuth.encerrar();
 }
 
@@ -311,6 +312,15 @@ describe('carregando, erro e vazio', () => {
     expect(body).toContain('role="alert"');
     expect(body).toContain('Engine indisponível');
     expect(body).toContain('Tentar de novo');
+  });
+
+  it('sem sessão mostra o convite de login, sem falha técnica', () => {
+    estadoExplorar.exigeLogin = true;
+
+    const body = corpo();
+
+    expect(body).toContain('href="#/auth"');
+    expect(body).not.toContain('Tentar de novo');
   });
 
   it('cai em vazio quando o core responde sem seção', () => {

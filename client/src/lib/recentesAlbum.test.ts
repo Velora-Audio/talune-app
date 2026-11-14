@@ -112,4 +112,28 @@ describe('RecentesAlbum', () => {
 
     await expect(colecao.buscarEntrada('99')).resolves.toBeNull();
   });
+
+  it('unauthorized vira codigo, sem inventar mensagem', async () => {
+    const colecao = new RecentesAlbum({
+      listar: vi.fn().mockRejectedValue({ code: 'unauthorized', message: 'unauthorized' }),
+    });
+
+    await colecao.carregarPrimeira();
+
+    expect(colecao.codigo).toBe('unauthorized');
+  });
+
+  it('resposta ok limpa o codigo da consulta anterior', async () => {
+    const listar = vi
+      .fn()
+      .mockRejectedValueOnce({ code: 'unauthorized', message: 'unauthorized' })
+      .mockResolvedValueOnce({ items: [entrada('2')], total: 1 });
+    const colecao = new RecentesAlbum({ listar });
+
+    await colecao.carregarPrimeira();
+    await colecao.carregarPrimeira();
+
+    expect(colecao.codigo).toBeNull();
+    expect(colecao.erro).toBeNull();
+  });
 });

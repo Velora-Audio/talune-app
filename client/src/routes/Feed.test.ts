@@ -128,6 +128,10 @@ describe('fonte do feed', () => {
     expect(fonte).toContain('#/explore');
   });
 
+  it('sessão expirada derruba o estado local de login', () => {
+    expect(fonte).toContain('if (exigeLogin) sessaoAuth.encerrar()');
+  });
+
   it('não usa HTML cru nem simula dado além do mock do navegador', () => {
     expect(fonte).not.toContain('{@html}');
   });

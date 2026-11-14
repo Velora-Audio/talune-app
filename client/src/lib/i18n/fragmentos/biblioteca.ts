@@ -71,6 +71,8 @@ export const FRAG_PTB: Dicionario = {
   'biblioteca.historico.albumSemTitulo': 'Álbum sem título',
   'biblioteca.historico.vazio.titulo': 'Nada ouvido ainda',
   'biblioteca.historico.vazio.corpo': 'O que você tocar aparece aqui, separado por dia.',
+  'biblioteca.historico.convite.texto':
+    'O histórico guarda o que você tocou neste aparelho. Entre com a sua conta TIDAL para carregar a sua lista.',
   'biblioteca.recenteAlbum.aria': 'Álbum com faixas curtidas',
   'biblioteca.recenteAlbum.voltar': 'Voltar para Adições recentes',
   'biblioteca.recenteAlbum.esqueleto': 'Carregando álbum',
@@ -85,6 +87,10 @@ export const FRAG_PTB: Dicionario = {
   'biblioteca.recenteAlbum.lista.rotulo': 'Faixas curtidas deste álbum',
   'mixes.titulo': 'Mixes',
   'mixes.verColecoes': 'Ver todas as coleções',
+  'mixes.convite.chamada': 'Só com sessão',
+  'mixes.convite.titulo': 'Entre para ver os mixes',
+  'mixes.convite.texto':
+    'Os mixes nascem da sua conta TIDAL. Entre para carregar a sua lista aqui.',
   'mixes.esqueleto': 'Carregando mixes…',
   'mixes.falha': 'Não foi possível carregar os mixes.',
   'mixes.vazio.titulo': 'Nenhum mix por aqui',
@@ -176,6 +182,8 @@ export const FRAG_EN: Dicionario = {
   'biblioteca.historico.albumSemTitulo': 'Untitled album',
   'biblioteca.historico.vazio.titulo': 'Nothing played yet',
   'biblioteca.historico.vazio.corpo': 'What you play shows up here, grouped by day.',
+  'biblioteca.historico.convite.texto':
+    'History keeps what you played on this device. Sign in with your TIDAL account to load your list.',
   'biblioteca.recenteAlbum.aria': 'Album with liked tracks',
   'biblioteca.recenteAlbum.voltar': 'Back to Recently added',
   'biblioteca.recenteAlbum.esqueleto': 'Loading album',
@@ -190,6 +198,10 @@ export const FRAG_EN: Dicionario = {
   'biblioteca.recenteAlbum.lista.rotulo': 'Liked tracks on this album',
   'mixes.titulo': 'Mixes',
   'mixes.verColecoes': 'View all collections',
+  'mixes.convite.chamada': 'Sign-in required',
+  'mixes.convite.titulo': 'Sign in to see your mixes',
+  'mixes.convite.texto':
+    'Mixes are built from your TIDAL account. Sign in to load your list here.',
   'mixes.esqueleto': 'Loading mixes…',
   'mixes.falha': 'Could not load the mixes.',
   'mixes.vazio.titulo': 'No mixes here',
@@ -281,6 +293,8 @@ export const FRAG_ES: Dicionario = {
   'biblioteca.historico.albumSemTitulo': 'Álbum sin título',
   'biblioteca.historico.vazio.titulo': 'Nada escuchado aún',
   'biblioteca.historico.vazio.corpo': 'Lo que escuches aparece aquí, separado por día.',
+  'biblioteca.historico.convite.texto':
+    'El historial guarda lo que escuchaste en este aparato. Inicia sesión con tu cuenta de TIDAL para cargar tu lista.',
   'biblioteca.recenteAlbum.aria': 'Álbum con pistas que te gustan',
   'biblioteca.recenteAlbum.voltar': 'Volver a Añadidos recientemente',
   'biblioteca.recenteAlbum.esqueleto': 'Cargando álbum',
@@ -295,6 +309,10 @@ export const FRAG_ES: Dicionario = {
   'biblioteca.recenteAlbum.lista.rotulo': 'Pistas que te gustan de este álbum',
   'mixes.titulo': 'Mixes',
   'mixes.verColecoes': 'Ver todas las colecciones',
+  'mixes.convite.chamada': 'Solo con sesión',
+  'mixes.convite.titulo': 'Inicia sesión para ver los mixes',
+  'mixes.convite.texto':
+    'Los mixes nacen de tu cuenta de TIDAL. Inicia sesión para cargar tu lista aquí.',
   'mixes.esqueleto': 'Cargando mixes…',
   'mixes.falha': 'No se pudieron cargar los mixes.',
   'mixes.vazio.titulo': 'Ningún mix por aquí',

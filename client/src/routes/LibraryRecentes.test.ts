@@ -1,11 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/tocador/Tocador.svelte', () => ({
+  getTocador: () => ({
+    atualizar: () => Promise.resolve(),
+    tocarLista: () => Promise.resolve(true),
+    faixaId: '',
+    tocando: false,
+  }),
+  setTocador: () => {},
+}));
 import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
 import { colecaoSync } from '../lib/colecaoSync.svelte';
 import { RecentesAlbum } from '../lib/recentesAlbum.svelte';
 import LibraryRecentes, {
   dataDoAlbumRecente,
+  idsParaTocarRecente,
   itemDoRecente,
   rotaDoAlbumRecente,
   rotuloDoAlbumRecente,
@@ -129,6 +140,15 @@ describe('selo e data de adição', () => {
     expect(fonte).not.toContain('.sort(');
     expect(fonte).not.toContain('.filter(');
   });
+
+  it('ids para tocar saem só das faixas curtidas, sem inventar', () => {
+    expect(idsParaTocarRecente(entrada(false, [item({ type: 'track', id: 'f1' }), item({ type: 'track', id: 'f2' })]))).toEqual([
+      'f1',
+      'f2',
+    ]);
+    expect(idsParaTocarRecente(entrada(false, []))).toEqual([]);
+    expect(idsParaTocarRecente(entrada(false))).toEqual([]);
+  });
 });
 
 describe('estados de sincronização', () => {
@@ -154,6 +174,17 @@ describe('estados de sincronização', () => {
 
     expect(body).toContain('Entre para sincronizar sua coleção');
     expect(body).toContain('href="#/auth"');
+  });
+
+  it('pede login quando a consulta falha sem sessão, sem falha técnica', () => {
+    const colecao = vazia();
+    colecao.codigo = 'unauthorized';
+
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+    expect(body).not.toContain('Tentar de novo');
   });
 
   it('mostra erro do sync com retry quando está vazia', () => {
@@ -207,6 +238,16 @@ describe('tela de adições recentes', () => {
     expect(body).not.toContain('video%2F');
     expect(fonte).toContain('images={MOLDE_DE_CAPA_LOCAL}');
     expect(fonte).not.toContain('videoCoverId');
+  });
+
+  it('cada cartão tem play com nome acessível pela fila existente', () => {
+    const colecao = new RecentesAlbum({ listar: async () => ({ items: [], total: 0 }) });
+    colecao.entradas = [entrada(true)];
+    colecao.total = 1;
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    expect(body).toContain('aria-label="Reproduzir Álbum Um"');
+    expect(fonte).toContain('aoTocar={() => void tocarEntrada(entrada)}');
   });
 
   it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {

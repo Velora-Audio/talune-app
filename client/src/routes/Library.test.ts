@@ -23,6 +23,7 @@ import Library, {
   descreverErroBiblioteca,
   entradasDeOrdenacao,
   estadoHub,
+  esvaziarHub,
   GRUPOS_HUB,
   itemDaBiblioteca,
   LIMITE_CARROSSEL,
@@ -30,6 +31,7 @@ import Library, {
   ORDENACOES_POR_KIND,
   ordenacoesDe,
   rotuloTotal,
+  sessaoHub,
 } from './Library.svelte';
 
 const fonte = readFileSync(new URL('./Library.svelte', import.meta.url), 'utf8');
@@ -80,10 +82,7 @@ function entrada(extra: Partial<LibraryRecentAlbumEntry> = {}): LibraryRecentAlb
 }
 
 function repousarHub(): void {
-  for (const grupo of GRUPOS_HUB) {
-    if (grupo.kind === null) continue;
-    estadoHub[grupo.kind] = { itens: [], carregando: false, erro: null, offline: false };
-  }
+  esvaziarHub();
   recentesAlbum.entradas = [];
   recentesAlbum.total = 0;
   recentesAlbum.carregando = false;
@@ -655,6 +654,12 @@ describe('estados de sincronização da listagem', () => {
     expect(body).toContain('rede caiu');
     expect(body).toContain('Tentar de novo');
   });
+
+  it('consulta sem sessão vira convite de login, sem falha técnica', () => {
+    expect(fonte).toContain('exigeLoginLista');
+    expect(fonte).toContain('biblioteca.convite.colecao');
+    expect(fonte).toContain("sessaoAuth.encerrar()");
+  });
 });
 
 describe('tabela de Músicas', () => {
@@ -732,6 +737,25 @@ describe('recarga silenciosa dos carrosséis', () => {
     await carregarGrupoHub('albums', true);
 
     expect(estadoHub.albums.erro).toBe('rede caiu');
+  });
+
+  it('unauthorized no carrossel marca falta de sessão e esvazia o grupo', async () => {
+    estadoHub.albums.itens = [trilho()];
+    invoke.mockRejectedValue({ code: 'unauthorized', message: 'unauthorized' });
+
+    await carregarGrupoHub('albums', true);
+
+    expect(sessaoHub.exigeLogin).toBe(true);
+    expect(estadoHub.albums.itens).toEqual([]);
+  });
+
+  it('recarga ok limpa a falta de sessão anterior', async () => {
+    sessaoHub.exigeLogin = true;
+    invoke.mockResolvedValue({ items: [], total: 0 });
+
+    await carregarHub();
+
+    expect(sessaoHub.exigeLogin).toBe(false);
   });
 });
 

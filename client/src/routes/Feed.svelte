@@ -135,6 +135,10 @@
   );
 
   $effect(() => {
+    if (exigeLogin) sessaoAuth.encerrar();
+  });
+
+  $effect(() => {
     const atual = logada;
     if (atual === ultimaSessao) return;
     ultimaSessao = atual;

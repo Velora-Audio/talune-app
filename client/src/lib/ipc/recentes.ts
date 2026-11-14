@@ -17,6 +17,7 @@ export const ROTA_HISTORICO_COMPLETO = '/library/historico';
 
 export interface ItemRecente {
   id: string;
+  itemId: string;
   tipo: (typeof TIPOS_ROTEAVEIS)[number];
   rotulo: string;
   subtipo: string | null;
@@ -39,6 +40,7 @@ export function itensTocadosRecentemente(
       vistos.add(chave);
       itens.push({
         id: chave,
+        itemId: entrada.itemId,
         tipo,
         rotulo: entrada.title,
         subtipo: entrada.subtitle?.trim() ? entrada.subtitle : null,

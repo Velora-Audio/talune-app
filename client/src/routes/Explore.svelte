@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { catalogAlbum, catalogArtist, catalogExplore, catalogPlaylist, queuePlay, queueTrack } from '../lib/ipc/commands';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { derivarRegiao } from '../lib/ipc/regiao';
   import { idiomaAtual } from '../lib/i18n/idioma.svelte';
   import type { CatalogHomeItem, CatalogHomePage, CatalogHomeSection } from '../lib/ipc/types';
@@ -12,6 +12,7 @@
     pagina: CatalogHomePage | null;
     erro: string | null;
     offline: boolean;
+    exigeLogin: boolean;
   }
 
   export const LIMITE_EXPLORAR = 20;
@@ -21,6 +22,7 @@
     pagina: null,
     erro: null,
     offline: false,
+    exigeLogin: false,
   });
 
   let pedidoAtual = 0;
@@ -58,6 +60,7 @@
     estadoExplorar.carregando = true;
     estadoExplorar.erro = null;
     estadoExplorar.offline = false;
+    estadoExplorar.exigeLogin = false;
     estadoExplorar.pagina = null;
     const { country, locale } = derivarRegiao(idiomaAtual.atual);
 
@@ -68,8 +71,12 @@
       estadoExplorar.carregando = false;
     } catch (erro) {
       if (pedido !== pedidoAtual) return;
-      estadoExplorar.erro = mensagemDoErro(erro, fallbackErro);
-      estadoExplorar.offline = engineIndisponivel(erro, estadoExplorar.erro);
+      if (codigoDoErro(erro) === 'unauthorized') {
+        estadoExplorar.exigeLogin = true;
+      } else {
+        estadoExplorar.erro = mensagemDoErro(erro, fallbackErro);
+        estadoExplorar.offline = engineIndisponivel(erro, estadoExplorar.erro);
+      }
       estadoExplorar.carregando = false;
     }
   }
@@ -101,6 +108,10 @@
   const convite = $derived(
     logada ? null : (pagina?.sections.find((secao) => secao.requiresSession) ?? null),
   );
+
+  $effect(() => {
+    if (estadoExplorar.exigeLogin) sessaoAuth.encerrar();
+  });
 
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
     return secao.items.map(itemDoTrilho);
@@ -203,6 +214,20 @@
 
   {#if estadoExplorar.carregando}
     <Esqueleto variante="trilhos" rotulo={t(dicio, 'explorar.carregando')} />
+  {:else if estadoExplorar.exigeLogin}
+    <article class="convite" aria-labelledby="explore-convite">
+      <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
+
+      <div class="convite-corpo">
+        <h2 id="explore-convite" class="convite-titulo">{t(dicio, 'explorar.convite.titulo')}</h2>
+
+        <p class="convite-texto">
+          {t(dicio, 'explorar.convite.texto')}
+        </p>
+
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+      </div>
+    </article>
   {:else if estadoExplorar.erro}
     <Falha
       mensagem={estadoExplorar.erro}

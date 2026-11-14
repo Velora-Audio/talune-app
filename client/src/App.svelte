@@ -40,6 +40,7 @@
 
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
   import { colecaoSync } from './lib/colecaoSync.svelte';
+  import { esvaziarHub } from './routes/Library.svelte';
   import { salvos } from './lib/salvos.svelte';
   import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
@@ -117,6 +118,7 @@
       playlists = [];
       untrack(() => tocadosRecentemente.parar());
       colecaoSync.reiniciar();
+      untrack(() => esvaziarHub());
       untrack(() => salvos.esquecer());
       return;
     }

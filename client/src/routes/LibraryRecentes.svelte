@@ -25,6 +25,14 @@
     return entrada.albumSaved ? `/detail/${id}?tipo=album` : `/library/recentes/${id}`;
   }
 
+  export function idsParaTocarRecente(entrada: LibraryRecentAlbumEntry): string[] {
+    const ids: string[] = [];
+    for (const faixa of entrada.tracks ?? []) {
+      if (faixa.id.length > 0) ids.push(faixa.id);
+    }
+    return ids;
+  }
+
   export function rotuloDoAlbumRecente(
     entrada: LibraryRecentAlbumEntry,
     dicio?: Dicionario,
@@ -61,15 +69,25 @@
   import Vazio from '../components/comum/Vazio.svelte';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
+  import { catalogAlbum } from '../lib/ipc/commands';
   import { recentesAlbum, RecentesAlbum } from '../lib/recentesAlbum.svelte';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { origemDoAlbumRecente } from './LibraryRecenteAlbum.svelte';
 
   let { colecao = recentesAlbum }: { colecao?: RecentesAlbum } = $props();
 
+  const tocador = getTocador();
   const dicio = $derived(dicionarioAtivo());
   const idioma = $derived(idiomaAtual.atual);
 
   let preparando = $state(false);
   const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
+  const semSessao = $derived(colecao.codigo === 'unauthorized');
+
+  $effect(() => {
+    if (semSessao) sessaoAuth.encerrar();
+  });
 
   onMount(() => {
     void preparar();
@@ -102,6 +120,26 @@
   function abrir(entrada: LibraryRecentAlbumEntry): void {
     location.hash = `#${rotaDoAlbumRecente(entrada)}`;
   }
+
+  async function tocarEntrada(entrada: LibraryRecentAlbumEntry): Promise<void> {
+    try {
+      if (!entrada.albumSaved) {
+        const ids = idsParaTocarRecente(entrada);
+        if (!(await tocador.tocarLista(ids, 0, origemDoAlbumRecente(entrada)))) abrir(entrada);
+        return;
+      }
+      const pagina = await catalogAlbum(entrada.album.id);
+      const ids: string[] = [];
+      for (const secao of pagina.sections) {
+        for (const item of secao.items) {
+          if (item.type === 'track' && item.id.length > 0) ids.push(item.id);
+        }
+      }
+      if (!(await tocador.tocarLista(ids, 0, origemDoAlbumRecente(entrada)))) abrir(entrada);
+    } catch {
+      abrir(entrada);
+    }
+  }
 </script>
 
 <section class="rota" aria-labelledby="recentes-title">
@@ -113,7 +151,7 @@
       <p>{t(dicio, 'biblioteca.sincronizando')}</p>
       <Botao aoClicar={() => colecaoSync.cancelar()}>{t(dicio, 'biblioteca.cancelar')}</Botao>
     </div>
-  {:else if colecaoSync.estado === 'falha' && colecao.entradas.length === 0 && colecaoSync.exigeLogin}
+  {:else if colecao.entradas.length === 0 && (semSessao || (colecaoSync.estado === 'falha' && colecaoSync.exigeLogin))}
     <article class="convite" aria-labelledby="recentes-convite">
       <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
       <div class="convite-corpo">
@@ -128,11 +166,13 @@
 
   {#if colecaoSync.estado === 'falha' && colecao.entradas.length > 0}
     <p class="erro" role="alert">{colecaoSync.erro ?? t(dicio, 'biblioteca.sinc.falha')}</p>
+  {:else if semSessao && colecao.entradas.length > 0}
+    <p class="erro" role="alert">{t(dicio, 'so-com-sessao')} <a href="#/auth">{t(dicio, 'entrar-tidal')}</a></p>
   {/if}
 
   {#if (colecao.carregando || preparando) && colecao.entradas.length === 0}
     <Esqueleto variante="grade" rotulo={t(dicio, 'biblioteca.recentes.esqueleto')} quantidade={8} />
-  {:else if colecao.erro}
+  {:else if colecao.erro && !semSessao}
     <Falha
       mensagem={colecao.erro}
       offline={colecao.offline}
@@ -171,6 +211,7 @@
                   location.hash = `#/detail/${encodeURIComponent(entrada.album.artistId!)}?tipo=artist`;
                 }
               : null}
+            aoTocar={() => void tocarEntrada(entrada)}
           />
           <p class="selo" data-selo={entrada.albumSaved ? 'salvo' : 'curtidas'}>
             {rotuloDoAlbumRecente(entrada, dicio, idioma)}
@@ -221,6 +262,21 @@
   .erro {
     color: var(--tl-color-danger);
     font-size: var(--tl-type-caption-size);
+  }
+
+  .erro a {
+    color: var(--tl-color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: var(--tl-space-xxs);
+
+    &:hover {
+      color: var(--tl-color-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
   }
 
   .convite {
