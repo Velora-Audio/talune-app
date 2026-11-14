@@ -10,11 +10,11 @@ use crate::payloads::{
     LibraryQueryParams, LibraryQueryResult, LibraryRecentAlbumsParams, LibraryRecentAlbumsResult,
     LibraryRecentsParams, LibraryRecentsRemoveParams, LibraryRecentsRemoveResult,
     LibraryRecentsResult, LibrarySaveParams, LibrarySaveResult, PlaybackState, Quality,
-    QueueShuffleParams, QueueShuffleResult, QueueSnapshot, QueueSource, QueueUnshuffleResult,
-    RecentAlbumEntry, RecentsDay, RecentsEntry, RepeatSetParams, SaveLaterListParams,
-    SaveLaterPage, ScrobbleChallenge, ScrobbleCompleteParams, ScrobbleStatus, SettingsGetParams,
-    SettingsSetParams, SettingsValue, StatusSnapshot, TrackCredits, TrackStarted, UserProfile,
-    VideoGetParams, VideoGetResult,
+    QueueShuffleParams, QueueShuffleResult, QueueShuffleScope, QueueSnapshot, QueueSource,
+    QueueUnshuffleResult, RecentAlbumEntry, RecentsDay, RecentsEntry, RepeatSetParams,
+    SaveLaterListParams, SaveLaterPage, ScrobbleChallenge, ScrobbleCompleteParams, ScrobbleStatus,
+    SettingsGetParams, SettingsSetParams, SettingsValue, StatusSnapshot, TrackCredits,
+    TrackStarted, UserProfile, VideoGetParams, VideoGetResult,
 };
 use crate::{
     auth_flows, auth_states, cache_scopes, capabilities, catalog_limits, cover_settings,
@@ -34,6 +34,7 @@ pub struct FakeDaemon {
     index: usize,
     seed: Option<u32>,
     source: Option<QueueSource>,
+    scope: Option<QueueShuffleScope>,
     next_seed: u32,
     next_seq: u64,
     last_seq: u64,
@@ -96,6 +97,7 @@ impl FakeDaemon {
             index: 0,
             seed: None,
             source: None,
+            scope: None,
             next_seed: 1,
             next_seq: 1,
             last_seq: 0,
@@ -967,13 +969,35 @@ impl FakeDaemon {
     }
 
     fn play(&mut self, id: u64, params: Value) -> Vec<Message> {
-        let Some(tracks) = parse_tracks(&params) else {
-            return vec![error(
-                methods::PLAY,
-                id,
-                error_codes::INVALID_REQUEST,
-                "tracks inválido",
-            )];
+        let scope = parse_scope(&params);
+        if let Some(scope) = scope.as_ref() {
+            if !scope.is_valid() {
+                return vec![error(
+                    methods::PLAY,
+                    id,
+                    error_codes::INVALID_REQUEST,
+                    "scope inválido",
+                )];
+            }
+        }
+        let mut tracks = parse_tracks(&params);
+        if tracks.as_ref().is_some_and(Vec::is_empty) {
+            tracks = None;
+        }
+        let tracks = match (tracks, scope.clone()) {
+            (Some(tracks), _) => tracks,
+            (None, Some(scope)) => match self.scoped_queue(methods::PLAY, id, &scope) {
+                Ok((tracks, _)) => tracks,
+                Err(message) => return vec![message],
+            },
+            (None, None) => {
+                return vec![error(
+                    methods::PLAY,
+                    id,
+                    error_codes::INVALID_REQUEST,
+                    "tracks inválido",
+                )];
+            }
         };
         if tracks.is_empty() {
             return vec![error(
@@ -1000,7 +1024,13 @@ impl FakeDaemon {
         self.original = self.queue.clone();
         self.index = index;
         self.seed = None;
-        self.source = parse_source(&params);
+        self.source = parse_source(&params).or_else(|| {
+            scope
+                .as_ref()
+                .and_then(|scope| self.scoped_queue(methods::PLAY, id, scope).ok())
+                .map(|(_, source)| source)
+        });
+        self.scope = scope;
         self.status.status = playback_states::PLAYING.into();
         self.status.track_id = self.queue.get(index).copied();
         self.status.index = index;
@@ -1120,6 +1150,7 @@ impl FakeDaemon {
         self.index = index as usize;
         self.seed = None;
         self.source = parse_source(&params);
+        self.scope = None;
         self.status.index = self.index;
         self.status.track_id = self.queue.get(self.index).copied();
         self.status.source = self.source.clone();
@@ -1141,7 +1172,7 @@ impl FakeDaemon {
         let Some(scope) = parsed.scope.clone() else {
             return self.queue_shuffle_plain(method, id, parsed.seed, parsed.pivot);
         };
-        if !scope.is_known_kind() {
+        if !scope.is_valid() {
             return vec![error(
                 method,
                 id,
@@ -1149,7 +1180,8 @@ impl FakeDaemon {
                 "scope inválido",
             )];
         }
-        self.queue_shuffle_scoped(method, id, parsed.seed.or(scope.seed), &scope.kind)
+        let order_seed = parsed.seed.or(scope.seed);
+        self.queue_shuffle_scoped(method, id, order_seed, &scope)
     }
 
     fn queue_shuffle_plain(
@@ -1200,6 +1232,7 @@ impl FakeDaemon {
         self.original = base;
         self.index = 0;
         self.seed = Some(seed);
+        self.scope = None;
         self.status.index = 0;
         self.status.track_id = self.queue.first().copied();
         let result = QueueShuffleResult {
@@ -1217,8 +1250,9 @@ impl FakeDaemon {
         method: &str,
         id: u64,
         seed: Option<u32>,
-        kind: &str,
+        scope: &QueueShuffleScope,
     ) -> Vec<Message> {
+        let kind = scope.kind.as_str();
         if kind == queue_scope_kinds::PLAYLISTS && !self.logged_in {
             return vec![error(
                 method,
@@ -1227,13 +1261,9 @@ impl FakeDaemon {
                 "sessão necessária",
             )];
         }
-        let Some((tracks, source)) = catalog::scoped_tracks(kind) else {
-            return vec![error(
-                method,
-                id,
-                error_codes::NOT_FOUND,
-                "item do escopo inexistente",
-            )];
+        let (tracks, source) = match self.scoped_queue(method, id, scope) {
+            Ok(scoped) => scoped,
+            Err(message) => return vec![message],
         };
         let seed = seed.unwrap_or_else(|| {
             let seed = self.next_seed;
@@ -1245,6 +1275,7 @@ impl FakeDaemon {
         self.index = 0;
         self.seed = Some(seed);
         self.source = Some(source.clone());
+        self.scope = Some(scope.clone());
         self.status.index = 0;
         self.status.track_id = self.queue.first().copied();
         self.status.source = self.source.clone();
@@ -1332,8 +1363,38 @@ impl FakeDaemon {
             seed: self.seed,
             shuffled: Some(self.seed.is_some()),
             source: self.source.clone(),
+            scope: self.scope.clone(),
         };
         to_value(&snapshot)
+    }
+
+    fn scoped_queue(
+        &self,
+        method: &str,
+        id: u64,
+        scope: &QueueShuffleScope,
+    ) -> Result<(Vec<i64>, QueueSource), Message> {
+        let failure = |code: &str, message: &str| error(method, id, code, message);
+        let Some((tracks, source)) = catalog::scoped_tracks(scope.kind.as_str()) else {
+            return Err(failure(
+                error_codes::NOT_FOUND,
+                "item do escopo inexistente",
+            ));
+        };
+        if let Some(container) = scope.container {
+            let wanted = container.to_string();
+            let matches = match source.item_id.as_deref() {
+                Some(id) => id == wanted,
+                None => false,
+            };
+            if !matches {
+                return Err(failure(
+                    error_codes::NOT_FOUND,
+                    "item do escopo inexistente",
+                ));
+            }
+        }
+        Ok((tracks, source))
     }
 }
 
@@ -1498,6 +1559,12 @@ fn parse_source(params: &Value) -> Option<QueueSource> {
     params
         .get("source")
         .and_then(|value| serde_json::from_value::<QueueSource>(value.clone()).ok())
+}
+
+fn parse_scope(params: &Value) -> Option<QueueShuffleScope> {
+    params
+        .get("scope")
+        .and_then(|value| serde_json::from_value::<QueueShuffleScope>(value.clone()).ok())
 }
 
 fn parse_tracks(params: &Value) -> Option<Vec<i64>> {

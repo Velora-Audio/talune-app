@@ -17,12 +17,12 @@
 | `suggest` | `query`, `limit` | sugestões |
 | `track` | `id` | `TrackDetail` (v1.13: `id` mais `title?`, `artist?`, `album?`, `image_id?`, `duration_ms?`, `images?`) |
 | `lyrics` | `track_id` | texto e sincronizada |
-| `play` | `tracks`, `index` opcional (v1.16), `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11), `shuffle` opcional (v1.17) | ok |
+| `play` | `tracks`, `index` opcional (v1.16), `quality`, `device`, `autoplay`, `exclusive`, `start_seconds`, `max_seconds`, `source` opcional (v1.11), `shuffle` opcional (v1.17), `scope` opcional (v1.24; `tracks` vazio é válido com `scope`) | ok |
 | `pause`, `resume`, `stop` | — | ok |
 | `seek` | `seconds` | ok |
 | `next`, `previous` | — | ok |
 | `queue.get`, `queue.set` | fila; `source` opcional no `queue.set` (v1.11), ecoado no `queue.get` | fila |
-| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); `scope?` com `kind` (`tracks`, `favorites`, `albums`, `artists`, `playlists`) e `seed?` (v1.13); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11; obrigatório com `scope`) |
+| `queue.shuffle` | `seed`, `pivot`, ambos opcionais (v1.10); `scope?` com `kind` (`tracks`, `favorites`, `albums`, `artists`, `playlists`), `seed?` (v1.13) e `container?` (v1.24, só em `albums`, `artists` e `playlists`); a origem da fila é preservada (v1.11) | ordem, índice 0, `seed`, `shuffled: true` e `source` (v1.11; obrigatório com `scope`) |
 | `queue.unshuffle` | — | ordem original, índice 0, `seed: null`, `shuffled: false` (v1.10) e `source` (v1.11) |
 | `devices.list` | — | dispositivos |
 | `device.select` | `device` | ok |
@@ -160,6 +160,11 @@ Pivot desconhecido cai na primeira faixa. Fila vazia devolve `tracks: []` e
 `queue.unshuffle` devolve a ordem original com índice 0, `seed: null` e
 `shuffled: false`. `queue.get` continua com `tracks` e `index`; `seed` e
 `shuffled` são opcionais desde a v1.10 e ficam ausentes em engine antigo.
+Na v1.24 o snapshot ganha `scope?` (o escopo que montou a fila, ausente sem
+escopo) e `play` aceita `scope?` com `tracks` vazio: monta a fila a partir da
+base do escopo, `container?` fixa o item (`albums`, `artists` e `playlists`;
+nos demais responde `invalid_request`) e item fora da base responde
+`not_found`.
 Depois da v1.10 a UI não gera ordem local: o botão de aleatório chama o
 engine e o estado vem de `queue.get`. Servidor v1.9 ou anterior responde
 `unsupported_method` nos dois métodos novos. Cliente v1.9 com servidor v1.10

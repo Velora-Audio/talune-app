@@ -9,6 +9,14 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [Unreleased]
 
+### Added
+
+- Protocolo v1.24 (`PROTOCOL_MINOR` = 24, crate 1.0.0), aditivo. Spec em `docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md` (fatia shuffle; `queue.append`, `queue.set` preservando shuffle, `sort` em `library.recentAlbums` e `kind` em `search` seguem pendentes).
+  - `QueueShuffleScope.container?`: fixa o item em `albums`, `artists` e `playlists`; em `tracks`/`favorites` responde `invalid_request`; item fora da base responde `not_found`.
+  - `PlayParams.scope?`: `tracks` vazio é válido com `scope`; monta a fila a partir da base do escopo.
+  - `QueueSnapshot.scope?`: informativo, devolvido por `queue.get` e suficiente para refazer a escolha.
+  - `FakeDaemon` resolve o item fixo, valida o escopo, mantém a fila para `queue.get`/`queue.unshuffle` e aplica `play` com escopo; fixtures `play.scope.*`, `queue.shuffle.scope.container` e `queue.get.scope` com escopo; schema atualizado. Tag `v1.24.0` só o dono cria.
+
 ## [1.23.0] - 2026-11-11
 
 Primeira release 1.0 do produto: wire 1.23, crate 1.0.0. A tag `v1.23.0`
