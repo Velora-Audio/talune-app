@@ -42,6 +42,17 @@ cargo build --release
 reescreve o lock SHA-256. Requer o repositório irmão no disco ou a variável
 `TALUNE_DESIGN_DIR`.
 
+### Target do Cargo
+
+Não versione `build.target-dir`: caminho absoluto quebra no Windows e no CI.
+Defina `CARGO_TARGET_DIR` no ambiente, apontando para um temporário do SO —
+macOS: `export CARGO_TARGET_DIR="$TMPDIR/cargo-target"` em `~/.zshrc`;
+Linux: `"${XDG_CACHE_HOME:-$HOME/.cache}/cargo-target"` ou `/tmp/cargo-target`;
+Windows: `[Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR', "$env:LOCALAPPDATA\Temp\cargo-target", 'User')` (limpo pelo Sensor de Armazenamento).
+Os scripts de build (`build-sidecar.mjs`, `build-windows.ps1`, `build-msix.ps1`,
+`build-mac.sh`) resolvem o target efetivo via `cargo metadata`, cobrindo env,
+config e padrão.
+
 ### Build macOS
 
 ```bash
