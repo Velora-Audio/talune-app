@@ -23,8 +23,8 @@ const SETTINGS_SET_INVALID: &str =
 const ALBUM: &str = include_str!("../fixtures/responses/catalog.album.video_cover.json");
 
 #[test]
-fn wire_is_1_19() {
-    assert_eq!(PROTOCOL_MINOR, 23);
+fn wire_is_1_24() {
+    assert_eq!(PROTOCOL_MINOR, 25);
 }
 
 #[test]

@@ -59,13 +59,12 @@ fn explore_and_video_fixtures_are_typed() {
     assert_eq!(response.error.unwrap().code, error_codes::NOT_FOUND);
 }
 
-fn assert_web_auth_uri(uri: &str) {
-    assert!(uri.starts_with("https://"));
-    assert!(uri.contains("/api/auth/?"));
+fn assert_desktop_auth_uri(uri: &str) {
+    assert!(uri.starts_with("https://www.last.fm/api/auth/?"));
     assert!(uri.contains("api_key="));
-    assert!(uri.contains("cb=http%3A%2F%2F127.0.0.1%3A"));
+    assert!(uri.contains("token="));
     let lowered = uri.to_lowercase();
-    for forbidden in ["token=", "sk=", "api_sig", "auth.gettoken", "secret"] {
+    for forbidden in ["cb=", "sk=", "api_sig", "secret"] {
         assert!(
             !lowered.contains(forbidden),
             "verification_uri contém {forbidden}"
@@ -79,11 +78,13 @@ fn scrobble_fixtures_carry_only_state_and_public_url() {
     let status: ScrobbleStatus = result(STATUS_RESPONSE);
     assert!(status.connected);
     assert_eq!(status.username.as_deref(), Some("ouvinte42"));
+    assert_eq!(status.pending, Some(3));
+    assert_eq!(status.enabled, Some(true));
 
     let _: serde_json::Value = fixture_params(LOGIN_REQUEST);
     let challenge: ScrobbleChallenge = result(LOGIN_RESPONSE);
     assert_eq!(challenge.expires_in, 300);
-    assert_web_auth_uri(&challenge.verification_uri);
+    assert_desktop_auth_uri(&challenge.verification_uri);
 
     let params: ScrobbleCompleteParams = fixture_params(COMPLETE_REQUEST);
     assert_eq!(params.login_id, challenge.login_id);
@@ -115,7 +116,6 @@ fn scrobble_fixtures_carry_no_credentials() {
         STATUS_REQUEST,
         STATUS_RESPONSE,
         LOGIN_REQUEST,
-        LOGIN_RESPONSE,
         COMPLETE_REQUEST,
         COMPLETE_RESPONSE,
         LOGOUT_REQUEST,
@@ -135,6 +135,11 @@ fn scrobble_fixtures_carry_no_credentials() {
         ] {
             assert!(!lowered.contains(forbidden), "fixture contém {forbidden}");
         }
+    }
+    assert!(LOGIN_RESPONSE.contains("token="));
+    let lowered = LOGIN_RESPONSE.to_lowercase();
+    for forbidden in ["sk=", "api_sig", "secret", "signature", "bearer", "cb="] {
+        assert!(!lowered.contains(forbidden), "login contém {forbidden}");
     }
 }
 
@@ -182,7 +187,7 @@ mod fake {
         let response = call(&mut daemon, methods::SCROBBLE_LOGIN, json!({}));
         let challenge: ScrobbleChallenge =
             serde_json::from_value(response.result.unwrap()).unwrap();
-        assert_web_auth_uri(&challenge.verification_uri);
+        assert_desktop_auth_uri(&challenge.verification_uri);
 
         let response = call(
             &mut daemon,

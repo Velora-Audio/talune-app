@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 11,
+  "method": "queue.shuffle",
+  "params": {
+    "seed": 3,
+    "scope": { "kind": "artists", "seed": 9, "container": 1001 }
+  }
+}

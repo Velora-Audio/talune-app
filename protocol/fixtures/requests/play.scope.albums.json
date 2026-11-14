@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 9,
+  "method": "play",
+  "params": {
+    "tracks": [],
+    "scope": { "kind": "albums", "container": 2001 }
+  }
+}

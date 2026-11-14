@@ -1,6 +1,11 @@
 # Status do Protocolo
 
-Data: 2026-11-11.
+Data: 2026-11-14.
+
+## Feito
+
+- Protocolo v1.25 (`PROTOCOL_MINOR` = 25, crate 1.1.0), aditivo, wire aprovada pelo dono em 2026-11-14. `ScrobbleStatus` ganha `pending?` e `enabled?`; `settings.get`/`settings.set` aceitam `scrobble.enabled` (padrão `false`); `FakeDaemon` e fixtures acompanham o fluxo desktop `auth.getToken` (`verification_uri` com `api_key` + request `token`, sem segredo e sem callback); schema atualizado. Compatível: engine e cliente v1.24 ignoram os campos novos (R8). Tag `v1.25.0` só o dono cria.
+- Protocolo v1.24 (`PROTOCOL_MINOR` = 24, crate 1.0.0), aditivo. `QueueShuffleScope` ganha `container?` (fixa o item em `albums`, `artists` e `playlists`; nos demais responde `invalid_request`); `PlayParams` ganha `scope?` (`tracks` vazio é válido com `scope`); `QueueSnapshot` ganha `scope?` (informativo, suficiente para refazer a escolha). `FakeDaemon` resolve o item fixo, valida o escopo, mantém a fila para `queue.get`/`queue.unshuffle` e aplica `play` com escopo. Compatível: engine e cliente v1.23 ignoram os campos novos (R8). Spec em `docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md` (fatia shuffle; `queue.append`, `queue.set` preservando shuffle, `sort` em `library.recentAlbums` e `kind` em `search` seguem pendentes). Tag `v1.24.0` só o dono cria.
 
 ## Feito
 
@@ -211,11 +216,11 @@ Data: 2026-11-11.
 
 ## Pendências
 
-- Planejado (sem implementação), decisão do dono em 2026-11-11: wire 1.24
-  aditiva com `scope` em `play` e `queue.shuffle` (escolher contêiner e
-  embaralhar o conteúdo, sem teto de 100, `container` para fixar o item),
-  `queue.append`, `scope` no snapshot, `sort` em `library.recentAlbums` e
-  `kind` em `search`. Revisa a spec de 2026-11-02. Spec em
+- Planejado (sem implementação), decisão do dono em 2026-11-11: restante da
+  wire 1.24 aditiva (`queue.append`, `queue.set` preservando shuffle, `sort`
+  em `library.recentAlbums` e `kind` em `search`). A fatia de shuffle desta
+  branch (`container`, `scope` em `play` e no snapshot) está implementada.
+  Revisa a spec de 2026-11-02. Spec em
   `docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md`; mapa em
   `docs/specs/2026-11-11-mapa-gestao-biblioteca.md` da raiz.
 - As perguntas abertas da v1.13 seguem com o dono (seção 8 da spec unificada da barra do player):
