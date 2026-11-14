@@ -990,7 +990,7 @@ impl FakeDaemon {
             (Some(tracks), _) => tracks,
             (None, Some(scope)) => match self.scoped_queue(methods::PLAY, id, &scope) {
                 Ok((tracks, _)) => tracks,
-                Err(message) => return vec![message],
+                Err(message) => return vec![*message],
             },
             (None, None) => {
                 return vec![error(
@@ -1265,7 +1265,7 @@ impl FakeDaemon {
         }
         let (tracks, source) = match self.scoped_queue(method, id, scope) {
             Ok(scoped) => scoped,
-            Err(message) => return vec![message],
+            Err(message) => return vec![*message],
         };
         let seed = seed.unwrap_or_else(|| {
             let seed = self.next_seed;
@@ -1375,13 +1375,13 @@ impl FakeDaemon {
         method: &str,
         id: u64,
         scope: &QueueShuffleScope,
-    ) -> Result<(Vec<i64>, QueueSource), Message> {
+    ) -> Result<(Vec<i64>, QueueSource), Box<Message>> {
         let failure = |code: &str, message: &str| error(method, id, code, message);
         let Some((tracks, source)) = catalog::scoped_tracks(scope.kind.as_str()) else {
-            return Err(failure(
+            return Err(Box::new(failure(
                 error_codes::NOT_FOUND,
                 "item do escopo inexistente",
-            ));
+            )));
         };
         if let Some(container) = scope.container {
             let wanted = container.to_string();
@@ -1390,10 +1390,10 @@ impl FakeDaemon {
                 None => false,
             };
             if !matches {
-                return Err(failure(
+                return Err(Box::new(failure(
                     error_codes::NOT_FOUND,
                     "item do escopo inexistente",
-                ));
+                )));
             }
         }
         Ok((tracks, source))
