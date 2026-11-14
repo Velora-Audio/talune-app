@@ -4,9 +4,9 @@ import { basename, join } from 'node:path';
 const REPO = 'Velora-Audio/talune-app';
 
 const PLATAFORMAS = {
-  'windows-x86_64': { sufixo: '-setup.nsis.zip', pasta: 'nsis' },
-  'windows-x86_64-nsis': { sufixo: '-setup.nsis.zip', pasta: 'nsis' },
-  'windows-x86_64-msi': { sufixo: '.msi.zip', pasta: 'msi' },
+  'windows-x86_64': { sufixo: '-setup.exe', pasta: 'nsis' },
+  'windows-x86_64-nsis': { sufixo: '-setup.exe', pasta: 'nsis' },
+  'windows-x86_64-msi': { sufixo: '.msi', pasta: 'msi' },
   'darwin-aarch64': { sufixo: '.app.tar.gz', pasta: 'macos' },
   'darwin-x86_64': { sufixo: '.app.tar.gz', pasta: 'macos' },
 };

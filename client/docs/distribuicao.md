@@ -125,7 +125,7 @@ com `/S` e o MSI com `/quiet`. O instalador precisa ser assinado.
 
 1. Dispare `release-windows` e `release-macos` na `main` com a mesma `tag`
    (`vX.Y.Z` no `talune-app`); cada um sobe os instaladores, os artefatos do
-   updater (`.nsis.zip`/`.msi.zip`/`.app.tar.gz` + `.sig`) e o fragmento da
+   updater (`*-setup.exe`/`*.msi`/`.app.tar.gz` + `.sig`) e o fragmento da
    própria plataforma (`latest-windows.json` / `latest-darwin.json`).
 2. Confira que o `updater-manifest.yml` rodou (dispara sozinho ao concluir
    os dois; aceite `workflow_dispatch` com a `tag` se algum falhar) e que o

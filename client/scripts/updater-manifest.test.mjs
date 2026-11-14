@@ -14,7 +14,7 @@ describe('updater-manifest', () => {
   it('monta só com o fragmento do Windows', () => {
     const manifesto = montarManifesto([
       fragmento('1.2.0', {
-        'windows-x86_64': { signature: 'sig-nsis', url: 'https://x/nsis.zip' },
+        'windows-x86_64': { signature: 'sig-nsis', url: 'https://x/setup.exe' },
       }),
       null,
     ]);
@@ -38,9 +38,9 @@ describe('updater-manifest', () => {
   it('funde Windows e macOS sem perder plataforma', () => {
     const manifesto = montarManifesto([
       fragmento('1.2.0', {
-        'windows-x86_64': { signature: 'sig-nsis', url: 'https://x/nsis.zip' },
-        'windows-x86_64-nsis': { signature: 'sig-nsis', url: 'https://x/nsis.zip' },
-        'windows-x86_64-msi': { signature: 'sig-msi', url: 'https://x/msi.zip' },
+        'windows-x86_64': { signature: 'sig-nsis', url: 'https://x/setup.exe' },
+        'windows-x86_64-nsis': { signature: 'sig-nsis', url: 'https://x/setup.exe' },
+        'windows-x86_64-msi': { signature: 'sig-msi', url: 'https://x/app.msi' },
       }),
       fragmento('1.2.0', {
         'darwin-aarch64': { signature: 'sig-mac', url: 'https://x/app.tar.gz' },

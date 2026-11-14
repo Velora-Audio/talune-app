@@ -8,10 +8,10 @@ let pasta = '';
 
 beforeEach(() => {
   pasta = mkdtempSync(join(tmpdir(), 'updater-latest-'));
-  writeFileSync(join(pasta, 'Talune_1.2.0_x64-setup.nsis.zip'), 'nsis');
-  writeFileSync(join(pasta, 'Talune_1.2.0_x64-setup.nsis.zip.sig'), 'sig-nsis');
-  writeFileSync(join(pasta, 'Talune_1.2.0_x64.msi.zip'), 'msi');
-  writeFileSync(join(pasta, 'Talune_1.2.0_x64.msi.zip.sig'), 'sig-msi');
+  writeFileSync(join(pasta, 'Talune_1.2.0_x64-setup.exe'), 'nsis');
+  writeFileSync(join(pasta, 'Talune_1.2.0_x64-setup.exe.sig'), 'sig-nsis');
+  writeFileSync(join(pasta, 'Talune_1.2.0_x64.msi'), 'msi');
+  writeFileSync(join(pasta, 'Talune_1.2.0_x64.msi.sig'), 'sig-msi');
   writeFileSync(join(pasta, 'Talune.app.tar.gz'), 'mac');
   writeFileSync(join(pasta, 'Talune.app.tar.gz.sig'), 'sig-mac');
 });
@@ -34,13 +34,13 @@ describe('updater-latest', () => {
     expect(ePlataformaValida('linux-x86_64')).toBe(false);
   });
 
-  it('acha o zip do NSIS para a genérica e a específica', () => {
-    expect(artefato(pasta, 'windows-x86_64').nome).toBe('Talune_1.2.0_x64-setup.nsis.zip');
-    expect(artefato(pasta, 'windows-x86_64-nsis').nome).toBe('Talune_1.2.0_x64-setup.nsis.zip');
+  it('acha o setup do NSIS para a genérica e a específica', () => {
+    expect(artefato(pasta, 'windows-x86_64').nome).toBe('Talune_1.2.0_x64-setup.exe');
+    expect(artefato(pasta, 'windows-x86_64-nsis').nome).toBe('Talune_1.2.0_x64-setup.exe');
   });
 
-  it('acha o zip do MSI', () => {
-    expect(artefato(pasta, 'windows-x86_64-msi').nome).toBe('Talune_1.2.0_x64.msi.zip');
+  it('acha o MSI cru', () => {
+    expect(artefato(pasta, 'windows-x86_64-msi').nome).toBe('Talune_1.2.0_x64.msi');
   });
 
   it('acha o tarball do macOS nas duas chaves', () => {
@@ -49,7 +49,7 @@ describe('updater-latest', () => {
   });
 
   it('rejeita assinatura ausente', () => {
-    rmSync(join(pasta, 'Talune_1.2.0_x64.msi.zip.sig'));
+    rmSync(join(pasta, 'Talune_1.2.0_x64.msi.sig'));
     expect(() => artefato(pasta, 'windows-x86_64-msi')).toThrow('assinatura ausente');
   });
 

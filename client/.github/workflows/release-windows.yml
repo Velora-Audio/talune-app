@@ -125,11 +125,9 @@ jobs:
           name: talune-windows-${{ env.TAG }}
           path: |
             talune-client/src-tauri/target/release/bundle/msi/*.msi
-            talune-client/src-tauri/target/release/bundle/msi/*.msi.zip
-            talune-client/src-tauri/target/release/bundle/msi/*.msi.zip.sig
+            talune-client/src-tauri/target/release/bundle/msi/*.msi.sig
             talune-client/src-tauri/target/release/bundle/nsis/*-setup.exe
-            talune-client/src-tauri/target/release/bundle/nsis/*.nsis.zip
-            talune-client/src-tauri/target/release/bundle/nsis/*.nsis.zip.sig
+            talune-client/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
           if-no-files-found: error
       - name: etiqueta do release
         run: $env:TAG | Out-File -NoNewline updater-tag.txt
@@ -143,13 +141,11 @@ jobs:
           GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
         run: |
           $msi = Get-ChildItem src-tauri/target/release/bundle/msi -Filter *.msi | Select-Object -First 1
-          $msiZip = Get-ChildItem src-tauri/target/release/bundle/msi -Filter *.msi.zip | Select-Object -First 1
-          $msiSig = Get-ChildItem src-tauri/target/release/bundle/msi -Filter *.msi.zip.sig | Select-Object -First 1
+          $msiSig = Get-ChildItem src-tauri/target/release/bundle/msi -Filter *.msi.sig | Select-Object -First 1
           $nsis = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *-setup.exe | Select-Object -First 1
-          $zip = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *.nsis.zip | Select-Object -First 1
-          $sig = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *.nsis.zip.sig | Select-Object -First 1
-          if (-not $msi -or -not $msiZip -or -not $msiSig -or -not $nsis -or -not $zip -or -not $sig) { throw "instaladores ou assinatura ausentes" }
-          gh release upload $env:TAG $msi.FullName $msiZip.FullName $msiSig.FullName $nsis.FullName $zip.FullName $sig.FullName --repo Velora-Audio/talune-app --clobber
+          $sig = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *-setup.exe.sig | Select-Object -First 1
+          if (-not $msi -or -not $msiSig -or -not $nsis -or -not $sig) { throw "instaladores ou assinatura ausentes" }
+          gh release upload $env:TAG $msi.FullName $msiSig.FullName $nsis.FullName $sig.FullName --repo Velora-Audio/talune-app --clobber
           $versao = $env:TAG.TrimStart('v')
           $notas = gh release view $env:TAG --repo Velora-Audio/talune-app --json body --jq .body 2>$null
           if (-not $notas) { $notas = "Talune $versao" }

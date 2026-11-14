@@ -36,7 +36,7 @@ build local segue sem assinatura e o updater recusa o artefato.
 - `tauri-plugin-updater` 2.14.1 (MIT OR Apache-2.0, docs.rs): `UpdaterExt::updater()` / `updater_builder()`, `Updater::check() -> Option<Update>`, `Update::download(on_chunk, on_finish) -> Vec<u8>`, `Update::install(&bytes)` (verifica antes de instalar); assinatura minisign verificada antes de instalar.
 - `target()`: chave de plataforma do `latest.json`. Sem alvo customizado, o plugin procura `{os}-{arch}-{bundle_type}` e depois `{os}-{arch}`: no Windows, `windows-x86_64-nsis` / `windows-x86_64-msi` vencem a genérica `windows-x86_64`, então cada instalação atualiza pelo mesmo tipo de instalador.
 - Windows: `install` sai do processo e lança o instalador passivo (janela pequena com progresso, sem interação); `restart_after_install` padrão true relança o app. macOS/Linux: instalar exige relançar o app (`tauri::process::restart`).
-- Artefatos com `bundle.createUpdaterArtifacts: true`: `*-setup.nsis.zip` (+`.sig`) e `*.msi.zip` (+`.sig`) no Windows, `*.app.tar.gz` (+`.sig`) no macOS. MSI/DMG seguem para instalação manual.
+- Artefatos com `bundle.createUpdaterArtifacts: true`: `*-setup.exe` (+`.sig`) e `*.msi` (+`.sig`) no Windows, `*.app.tar.gz` (+`.sig`) no macOS. MSI/DMG seguem para instalação manual.
 - `latest.json` (formato v2): `{ version, notes, pub_date, platforms: { "<alvo>": { url, signature } } }`.
 - `bundle.windows.nsis.installMode` padrão `currentUser` (declarado explícito, sem mudar o diretório); MSI (WiX) instala per-machine em `Program Files` e exige admin/UAC na atualização. `plugins.updater.windows.installMode: passive` é o padrão, declarado explícito.
 
@@ -105,7 +105,7 @@ evento `talune://updater-status`. Funções puras testadas:
   fragmento (`--in` encadeia chaves no mesmo arquivo). Chaves: `windows-x86_64`
   (genérica, aponta para o NSIS), `windows-x86_64-nsis`, `windows-x86_64-msi`,
   `darwin-aarch64`, `darwin-x86_64`.
-- Windows: sobe MSI + `*.msi.zip` + `.sig` + setup.exe + `.nsis.zip` + `.sig`,
+- Windows: sobe MSI + `.sig` + setup.exe + `.sig`,
   depois grava o fragmento `latest-windows.json` com as três chaves e sobe com
   `--clobber` (só ele escreve esse arquivo, sem corrida). macOS: sobe DMG +
   `.app.tar.gz` + `.sig`, depois grava `latest-darwin.json` com as duas chaves
