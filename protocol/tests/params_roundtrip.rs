@@ -37,8 +37,10 @@ fn play_params_round_trip() {
         max_seconds,
         source,
         shuffle,
+        scope,
     } = round_trip(include_str!("../fixtures/requests/play.json"));
     assert_eq!(shuffle, None);
+    assert_eq!(scope, None);
     assert_eq!(tracks, [1]);
     assert_eq!(index, Some(0));
     assert_eq!(quality.as_deref(), Some("LOSSLESS"));
@@ -76,6 +78,26 @@ fn play_params_without_shuffle_stay_absent() {
         .unwrap()
         .get("shuffle")
         .is_none());
+}
+
+#[test]
+fn play_params_scope_round_trip() {
+    let play =
+        round_trip::<PlayParams>(include_str!("../fixtures/requests/play.scope.albums.json"));
+    let scope = play.scope.expect("scope");
+    assert_eq!(scope.kind, "albums");
+    assert_eq!(scope.container, Some(2001));
+    assert!(scope.is_valid());
+    assert!(play.tracks.is_empty());
+
+    let shuffled = round_trip::<PlayParams>(include_str!(
+        "../fixtures/requests/play.scope.tracks.shuffle.json"
+    ));
+    assert_eq!(shuffled.shuffle, Some(true));
+    let scope = shuffled.scope.expect("scope");
+    assert_eq!(scope.kind, "tracks");
+    assert_eq!(scope.seed, Some(7));
+    assert!(scope.is_valid());
 }
 
 #[test]
