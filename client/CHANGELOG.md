@@ -3,7 +3,9 @@
 Todas as mudanças notáveis deste repositório. O formato segue Keep a Changelog.
 A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
-## [Unreleased]
+## [1.1.0] - 2026-11-14
+
+Consome `talune-protocol` 1.1.0 (wire 1.24); tag `v1.1.0` (o dono cria).
 
 ### Added
 
