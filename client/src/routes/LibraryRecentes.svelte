@@ -25,6 +25,14 @@
     return entrada.albumSaved ? `/detail/${id}?tipo=album` : `/library/recentes/${id}`;
   }
 
+  export function idsParaTocarRecente(entrada: LibraryRecentAlbumEntry): string[] {
+    const ids: string[] = [];
+    for (const faixa of entrada.tracks ?? []) {
+      if (faixa.id.length > 0) ids.push(faixa.id);
+    }
+    return ids;
+  }
+
   export function rotuloDoAlbumRecente(
     entrada: LibraryRecentAlbumEntry,
     dicio?: Dicionario,
@@ -61,11 +69,15 @@
   import Vazio from '../components/comum/Vazio.svelte';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
+  import { catalogAlbum } from '../lib/ipc/commands';
   import { recentesAlbum, RecentesAlbum } from '../lib/recentesAlbum.svelte';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { origemDoAlbumRecente } from './LibraryRecenteAlbum.svelte';
 
   let { colecao = recentesAlbum }: { colecao?: RecentesAlbum } = $props();
 
+  const tocador = getTocador();
   const dicio = $derived(dicionarioAtivo());
   const idioma = $derived(idiomaAtual.atual);
 
@@ -107,6 +119,26 @@
 
   function abrir(entrada: LibraryRecentAlbumEntry): void {
     location.hash = `#${rotaDoAlbumRecente(entrada)}`;
+  }
+
+  async function tocarEntrada(entrada: LibraryRecentAlbumEntry): Promise<void> {
+    try {
+      if (!entrada.albumSaved) {
+        const ids = idsParaTocarRecente(entrada);
+        if (!(await tocador.tocarLista(ids, 0, origemDoAlbumRecente(entrada)))) abrir(entrada);
+        return;
+      }
+      const pagina = await catalogAlbum(entrada.album.id);
+      const ids: string[] = [];
+      for (const secao of pagina.sections) {
+        for (const item of secao.items) {
+          if (item.type === 'track' && item.id.length > 0) ids.push(item.id);
+        }
+      }
+      if (!(await tocador.tocarLista(ids, 0, origemDoAlbumRecente(entrada)))) abrir(entrada);
+    } catch {
+      abrir(entrada);
+    }
   }
 </script>
 
@@ -179,6 +211,7 @@
                   location.hash = `#/detail/${encodeURIComponent(entrada.album.artistId!)}?tipo=artist`;
                 }
               : null}
+            aoTocar={() => void tocarEntrada(entrada)}
           />
           <p class="selo" data-selo={entrada.albumSaved ? 'salvo' : 'curtidas'}>
             {rotuloDoAlbumRecente(entrada, dicio, idioma)}

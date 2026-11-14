@@ -5,6 +5,10 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+### Added
+
+- Play em "Tocados recentemente" e Adições recentes: cada item da barra lateral (álbum, artista, playlist — mix viaja como playlist no contrato) ganha botão de play com nome acessível (`Reproduzir {título}`), que toca pela fila existente (`catalogAlbum`/`catalogArtist`/`catalogPlaylist` + `tocarLista` com a origem da coleção) e cai no detalhe em falha; o mesmo vale para cada cartão de `/library/recentes` (salvo toca o álbum completo, parcial toca as faixas curtidas) — sem `tocarEmbaralhado` nem Reproduzir/Aleatório em massa, mantendo a trava de escopo do shuffle. Nenhuma intenção nova: se o core mandar `itemType` fora de álbum/artista/playlist, a linha segue descartada (reportado como pendência).
+
 ### Fixed
 
 - Sem sessão em toda rota: `unauthorized` do core vira convite de login com `#/auth` em Explorar, listagem e hub da Coleção, Adições recentes, Histórico, Mixes e Busca com escopo de biblioteca — antes só Home e Feed convertiam, e o resto mostrava falha técnica, esqueleto ou vazio. A consulta sem sessão (`libraryQuery`, `libraryRecentAlbums`, `libraryHistory`, `collectionMixes`, `catalogExplore`, busca library) marca o código `unauthorized` sem inventar mensagem, e a sessão expirada derruba `sessaoAuth` (a barra esconde coleção/playlists e a hub esvazia os carrosséis obsoletos em vez de mostrar dado velho). Login segue no fluxo de device code de `/auth`, com volta para a Música. Spec `2026-11-14-sessao-expirada-e-convite-de-login.md`.
