@@ -1,5 +1,5 @@
 import { libraryHistory } from './ipc/commands';
-import { engineIndisponivel, mensagemDoErro } from './ipc/falha';
+import { codigoDoErro, engineIndisponivel, mensagemDoErro } from './ipc/falha';
 import type { LibraryHistoryEntry, LibraryHistoryPage, LibraryHistoryParams } from './ipc/types';
 
 export const LIMITE_PAGINA_HISTORICO = 50;
@@ -18,6 +18,7 @@ export class HistoricoCompleto {
   erro = $state<string | null>(null);
   erroMais = $state<string | null>(null);
   offline = $state(false);
+  codigo = $state<string | null>(null);
   temMais = $derived(this.cursor !== null);
 
   #pedido = 0;
@@ -31,6 +32,7 @@ export class HistoricoCompleto {
     this.erro = null;
     this.erroMais = null;
     this.offline = false;
+    this.codigo = null;
     this.entradas = [];
     this.cursor = null;
     try {
@@ -42,6 +44,7 @@ export class HistoricoCompleto {
       if (pedido !== this.#pedido) return;
       this.erro = mensagemDoErro(falha, MENSAGEM_PADRAO);
       this.offline = engineIndisponivel(falha, this.erro);
+      this.codigo = codigoDoErro(falha);
     } finally {
       if (pedido === this.#pedido) this.carregando = false;
     }

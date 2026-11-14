@@ -32,9 +32,13 @@ import type {
   LibrarySync,
   PlaybackQuality,
   QueueChanged,
+  QueueScope,
   QueueSource,
   QueueStatus,
   QueueView,
+  ScrobbleChallenge,
+  ScrobbleEnabled,
+  ScrobbleStatus,
   SearchScope,
   TrackRef,
 } from './types';
@@ -237,6 +241,30 @@ export function coverAnimatedSet(animated: boolean): Promise<CoverAnimated> {
   return invoke<CoverAnimated>('cover_animated_set', { animated });
 }
 
+export function scrobbleStatus(): Promise<ScrobbleStatus> {
+  return invoke<ScrobbleStatus>('scrobble_status');
+}
+
+export function scrobbleLogin(): Promise<ScrobbleChallenge> {
+  return invoke<ScrobbleChallenge>('scrobble_login');
+}
+
+export function scrobbleComplete(loginId: string): Promise<ScrobbleStatus> {
+  return invoke<ScrobbleStatus>('scrobble_complete', { loginId });
+}
+
+export function scrobbleLogout(): Promise<ScrobbleStatus> {
+  return invoke<ScrobbleStatus>('scrobble_logout');
+}
+
+export function scrobbleEnabledGet(): Promise<ScrobbleEnabled> {
+  return invoke<ScrobbleEnabled>('scrobble_enabled_get');
+}
+
+export function scrobbleEnabledSet(enabled: boolean): Promise<ScrobbleEnabled> {
+  return invoke<ScrobbleEnabled>('scrobble_enabled_set', { enabled });
+}
+
 export function queueStatus(): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_status');
 }
@@ -329,11 +357,16 @@ export function queueTrack(trackId: string): Promise<TrackRef> {
   return invoke<TrackRef>('queue_track', { trackId });
 }
 
-export function queueShuffle(seed?: number, pivot?: number): Promise<QueueStatus> {
+export function queueShuffle(seed?: number, pivot?: number, scope?: QueueScope | null): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_shuffle', {
     seed: seed ?? null,
     pivot: pivot ?? null,
+    scope: scope ?? null,
   });
+}
+
+export function queuePlayScope(scope: QueueScope): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_play_scope', { scope });
 }
 
 export function queueUnshuffle(): Promise<QueueStatus> {
@@ -356,7 +389,7 @@ export function devicesList(): Promise<DeviceSummary[]> {
   return invoke<DeviceSummary[]>('devices_list');
 }
 
-export function deviceSelect(deviceId: string): Promise<QueueStatus> {
+export function deviceSelect(deviceId: string | null): Promise<QueueStatus> {
   return invoke<QueueStatus>('device_select', { deviceId });
 }
 

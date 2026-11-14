@@ -1,13 +1,17 @@
 <script module lang="ts">
-  import { OPCOES_QUALIDADE } from '../../lib/tocador/qualidades';
   import { animarPainel } from './Volume.svelte';
-
-  export function subtituloQualidade(rotuloAtual?: string | null): string {
+  import { ptBR } from '../../lib/i18n/pt-BR';
+  import type { Dicionario } from '../../lib/i18n/dicionario';
+  import { t as traduzir } from '../../lib/i18n/dicionario';
+  export function subtituloQualidade(
+    rotuloAtual?: string | null,
+    dicio?: Dicionario | null,
+  ): string {
     const atual = rotuloAtual?.trim() ?? '';
     if (atual.length > 0) {
       return atual;
     }
-    return 'Escolha a resolução para reprodução ao vivo.';
+    return traduzir(dicio ?? ptBR, 'player.qualidade.padrao');
   }
 
   export function indicePorTecla(tecla: string, atual: number, total: number): number | null {
@@ -33,6 +37,8 @@
 
 <script lang="ts">
   import type { PlaybackQuality } from '../../lib/ipc/types';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
+  import { opcoesDeQualidade } from '../../lib/tocador/qualidades';
   import Icone from '../Icone.svelte';
   import SeloQualidade from './SeloQualidade.svelte';
 
@@ -58,8 +64,9 @@
 
   let painel = $state<HTMLDivElement | null>(null);
 
-  const opcoes = OPCOES_QUALIDADE;
-  const subtitulo = $derived(subtituloQualidade(rotuloAtual));
+  const dicio = $derived(dicionarioAtivo());
+  const opcoes = $derived(opcoesDeQualidade(undefined, dicio));
+  const subtitulo = $derived(subtituloQualidade(rotuloAtual, dicio));
   const erroVisivel = $derived((erro?.trim().length ?? 0) > 0);
   const indiceSelecionado = $derived(opcoes.findIndex((opcao) => opcao.valor === qualidadeAtual));
 
@@ -127,13 +134,13 @@
     {@attach montar}
   >
     <div class="cabecalho">
-      <h2 class="titulo" id={`${id}-titulo`}>Qualidade do áudio</h2>
+      <h2 class="titulo" id={`${id}-titulo`}>{t(dicio, 'player.qualidade.titulo')}</h2>
       <p class="subtitulo">{subtitulo}</p>
     </div>
     <div
       class="opcoes"
       role="radiogroup"
-      aria-label="Qualidade do áudio"
+      aria-label={t(dicio, 'player.qualidade.titulo')}
       tabindex="-1"
       onkeydown={moverSelecao}
     >

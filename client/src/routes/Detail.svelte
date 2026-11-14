@@ -56,10 +56,14 @@
   } from '../lib/discografia';
   import LancamentoDestaque from '../components/artista/LancamentoDestaque.svelte';
   import FaixaPopular from '../components/artista/FaixaPopular.svelte';
+  import { dicionarioAtivo, formatarNumero, idiomaAtual, plural, t } from '../lib/i18n/index';
 
   let { params }: { params?: { id?: string } } = $props();
 
   const tocador = getTocador();
+
+  const dicio = $derived(dicionarioAtivo());
+  const localidade = $derived(idiomaAtual.atual);
 
   let estado = $state<EstadoDetalhe>({
     carregando: true,
@@ -112,6 +116,28 @@
     ehArtista && !faixaId ? faixas.slice(0, 5) : faixas,
   );
 
+  const totalFaixas = $derived(itemPrincipal?.itemCount ?? faixas.length);
+  const faixasRotulo = $derived(
+    plural(
+      totalFaixas,
+      t(dicio, 'detalhe.faixa.uma', { n: formatarNumero(totalFaixas, localidade) }),
+      t(dicio, 'detalhe.faixa.outras', { n: formatarNumero(totalFaixas, localidade) }),
+      localidade,
+    ),
+  );
+  const resumoFaixas = $derived(
+    itemPrincipal?.durationMs
+      ? t(dicio, 'detalhe.resumo', {
+          faixas: faixasRotulo,
+          duracao: formatarDuracaoTotal(itemPrincipal.durationMs) ?? '',
+        })
+      : t(dicio, 'detalhe.resumo.sem-duracao', { faixas: faixasRotulo }),
+  );
+  const anoCopyright = $derived(
+    itemPrincipal?.releaseDate?.slice(0, 4) ?? String(new Date().getFullYear()),
+  );
+  const nomeCopyright = $derived(itemPrincipal?.subtitle ?? 'Talune');
+
   const idDaPlaylist = $derived(
     ehPlaylist ? (itemPrincipal?.id ?? (rotaTipo === 'playlist' ? rotaId : null)) : null,
   );
@@ -126,7 +152,7 @@
   const falhaSalvar = $derived(
     tentativasSalvar > 0 && !exigeLoginSalvar ? salvos.erro : null,
   );
-  const motivoSalvar = $derived(playlistPendente ? 'Salvando…' : null);
+  const motivoSalvar = $derived(playlistPendente ? t(dicio, 'detalhe.salvando') : null);
 
   async function alternarPlaylist(): Promise<void> {
     if (idDaPlaylist === null) return;
@@ -152,7 +178,7 @@
     if (!rotaId) {
       estado.carregando = false;
       estado.pagina = null;
-      estado.erro = 'Identificador não fornecido.';
+      estado.erro = t(dicio, 'detalhe.sem-id');
       estado.offline = false;
       return;
     }
@@ -249,6 +275,18 @@
     );
   }
 
+  const idDoArtista = $derived(
+    ehArtista ? (itemPrincipal?.id ?? (rotaId === '' ? null : rotaId)) : null,
+  );
+
+  async function embaralharArtista(): Promise<void> {
+    if (idDoArtista === null) {
+      await embaralharFaixas(faixas);
+      return;
+    }
+    await tocador.tocarArtistaEmbaralhado(idDoArtista);
+  }
+
   function itensDe(secao: CatalogDetailSection): ItemTrilho[] {
     return secao.items.map((item) => ({
       id: item.id,
@@ -273,9 +311,9 @@
   }
 
   function rotuloDoTipo(itemTipo: string | null | undefined): string | null {
-    if (itemTipo === 'album') return 'Álbum';
-    if (itemTipo === 'playlist') return 'Playlist';
-    if (itemTipo === 'track') return 'Faixa';
+    if (itemTipo === 'album') return t(dicio, 'detalhe.tipo.album');
+    if (itemTipo === 'playlist') return t(dicio, 'detalhe.tipo.playlist');
+    if (itemTipo === 'track') return t(dicio, 'detalhe.tipo.faixa');
     return null;
   }
 
@@ -327,10 +365,10 @@
 
 <section class="rota" aria-labelledby="detail-title">
   <span id="detail-title" class="tl-visualmente-oculto">
-    Detalhe {#if tipo}Tipo recebido: {tipo}{/if}
+    {t(dicio, 'detalhe.titulo')}{#if tipo} {t(dicio, 'detalhe.tipo-recebido', { tipo })}{/if}
   </span>
   {#if estado.carregando}
-    <Esqueleto variante="detalhe" rotulo="Carregando detalhes" quantidade={4} />
+    <Esqueleto variante="detalhe" rotulo={t(dicio, 'detalhe.carregando')} quantidade={4} />
   {:else if estado.erro}
     <Falha
       mensagem={estado.erro}
@@ -339,9 +377,9 @@
     />
   {:else if !itemPrincipal && secoes.length === 0}
     <Vazio
-      titulo="Item não encontrado"
-      corpo="O conteúdo solicitado não foi encontrado no catálogo."
-      acaoRotulo="Voltar para a Home"
+      titulo={t(dicio, 'detalhe.nao-encontrado.titulo')}
+      corpo={t(dicio, 'detalhe.nao-encontrado.corpo')}
+      acaoRotulo={t(dicio, 'detalhe.nao-encontrado.acao')}
       aoAcao={() => {
         location.hash = '#/';
       }}
@@ -350,18 +388,18 @@
     <div class="conteudo">
       {#if ehArtista}
         <CabecalhoArtista
-          nome={itemPrincipal?.title ?? 'Artista'}
+          nome={itemPrincipal?.title ?? t(dicio, 'detalhe.artista')}
           imagemId={itemPrincipal?.imageId}
           images={imagens}
           seguidores={itemPrincipal?.itemCount}
           aoReproduzir={() => reproduzirFaixas(faixas)}
-          aoEmbaralhar={() => embaralharFaixas(faixas)}
+          aoEmbaralhar={embaralharArtista}
           aoCompartilhar={compartilhar}
         />
       {:else}
         <CabecalhoAlbum
-          titulo={itemPrincipal?.title ?? (ehPlaylist ? 'Playlist' : 'Álbum')}
-          artista={itemPrincipal?.subtitle ?? 'Vários Artistas'}
+          titulo={itemPrincipal?.title ?? (ehPlaylist ? t(dicio, 'detalhe.playlist') : t(dicio, 'detalhe.album'))}
+          artista={itemPrincipal?.subtitle ?? t(dicio, 'detalhe.varios-artistas')}
           artistaId={itemPrincipal?.artistId}
           imagemId={itemPrincipal?.imageId}
           videoCoverId={itemPrincipal?.videoCoverId}
@@ -383,8 +421,8 @@
       {#if ehPlaylist && idDaPlaylist !== null && (exigeLoginSalvar || falhaSalvar)}
         <p class="aviso-salvar" role="alert">
           {#if exigeLoginSalvar}
-            <span>Entre para salvar esta playlist.</span>
-            <a class="convite-salvar" href="#/auth">Entrar com TIDAL</a>
+            <span>{t(dicio, 'detalhe.salvar.login')}</span>
+            <a class="convite-salvar" href="#/auth">{t(dicio, 'detalhe.entrar')}</a>
           {:else}
             <span>{falhaSalvar}</span>
           {/if}
@@ -409,12 +447,12 @@
             {#if secaoFaixas && faixas.length > 0}
               <section class="secao-faixas" aria-label={secaoFaixas.title}>
                 <div class="faixas-topo">
-                  <h2 class="subtitulo-secao">Músicas populares</h2>
+                  <h2 class="subtitulo-secao">{t(dicio, 'detalhe.populares')}</h2>
                   {#if faixas.length > 5}
                     <VerTudo
                       href={rotaDaSecao(itemPrincipal?.id ?? rotaId, 'top_tracks')}
-                      texto="Ver todos"
-                      rotulo="Ver todos os mais tocados"
+                      texto={t(dicio, 'detalhe.ver-tudo')}
+                      rotulo={t(dicio, 'detalhe.ver-tudo.rotulo')}
                     />
                   {/if}
                 </div>
@@ -480,14 +518,9 @@
       {#if !ehArtista && itemPrincipal}
         <div class="rodape-album">
           {#if itemPrincipal.itemCount || faixas.length}
-            <p class="resumo-faixas">
-              {itemPrincipal.itemCount ?? faixas.length} faixas
-              {#if itemPrincipal.durationMs}
-                · {formatarDuracaoTotal(itemPrincipal.durationMs)}
-              {/if}
-            </p>
+            <p class="resumo-faixas">{resumoFaixas}</p>
           {/if}
-          <p class="copyright">© {itemPrincipal.releaseDate?.slice(0, 4) ?? new Date().getFullYear()} {itemPrincipal.subtitle ?? 'Talune'}</p>
+          <p class="copyright">{t(dicio, 'detalhe.copyright', { ano: anoCopyright, nome: nomeCopyright })}</p>
         </div>
       {/if}
 

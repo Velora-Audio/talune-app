@@ -11,7 +11,7 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $root
 
-if ($root -match ' ') {
+if (($root -match ' ') -and (-not $env:CARGO_TARGET_DIR)) {
     $env:CARGO_TARGET_DIR = "C:/tleng/tauri-build"
     Write-Host "CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR (caminho do repo tem espaco)"
 }

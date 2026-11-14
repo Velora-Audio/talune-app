@@ -1,4 +1,7 @@
 <script module lang="ts">
+  import type { Dicionario } from '../../lib/i18n/dicionario';
+  import { ptBR } from '../../lib/i18n/pt-BR';
+  import { t as traduzir } from '../../lib/i18n/dicionario';
   export interface ItemFila {
     id: string;
     titulo: string;
@@ -7,15 +10,22 @@
     numero?: number | null;
   }
 
-  export function rotuloTotal(total: number | null | undefined): string | null {
+  export function rotuloTotal(
+    total: number | null | undefined,
+    dicio?: Dicionario | null,
+  ): string | null {
     if (typeof total !== 'number' || !Number.isFinite(total)) return null;
     const inteiro = Math.trunc(total);
     if (inteiro < 0) return null;
-    return inteiro === 1 ? '1 faixa' : `${inteiro} faixas`;
+    const base = dicio ?? ptBR;
+    return inteiro === 1
+      ? traduzir(base, 'player.contagem.uma')
+      : traduzir(base, 'player.contagem.outras', { n: inteiro });
   }
 </script>
 
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import LinhaFaixa from './LinhaFaixa.svelte';
   import Vazio from './Vazio.svelte';
 
@@ -39,7 +49,8 @@
 
   const idTitulo = $props.id();
 
-  let totalTexto = $derived(rotuloTotal(total));
+  const dicio = $derived(dicionarioAtivo());
+  let totalTexto = $derived(rotuloTotal(total, dicio));
   let origemTexto = $derived(origem?.trim() ?? '');
 </script>
 
@@ -53,14 +64,14 @@
 
   {#if origemTexto !== ''}
     <p class="origem">
-      <span class="origem-rotulo">Tocando de</span>
+      <span class="origem-rotulo">{t(dicio, 'comum.tocando-de')}</span>
       <span class="origem-nome">{origemTexto}</span>
     </p>
   {/if}
 
   {#if itens.length === 0}
     <div class="vazio-fila">
-      <Vazio titulo="Fila vazia" corpo="Toque uma faixa na biblioteca para montar a fila." />
+      <Vazio titulo={t(dicio, 'comum.fila-vazia')} corpo={t(dicio, 'comum.fila-vazia-corpo')} />
     </div>
   {:else}
     <ul class="lista">

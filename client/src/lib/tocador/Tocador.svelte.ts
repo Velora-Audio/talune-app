@@ -3,6 +3,7 @@ import { urlDaCapa } from '../ipc/capas';
 import type {
   LibraryResults,
   PlaybackQuality,
+  QueueScope,
   QueueSource,
   QueueStatus,
   QueueView,
@@ -22,6 +23,9 @@ import {
   type ArmazemSeek,
 } from './maquinaSeek';
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
+import type { Dicionario } from '../i18n/dicionario';
+import { t } from '../i18n/dicionario';
+import { ptBR } from '../i18n/pt-BR';
 import { origemDaBiblioteca } from './origem';
 import { interpolarPonteiro } from './ponteiro';
 import { preferenciaVolume, PreferenciaVolume } from './preferenciaVolume.svelte';
@@ -57,6 +61,7 @@ export interface DependenciasTocador {
   mute: (muted: boolean) => Promise<QueueStatus>;
   shuffle: () => Promise<QueueStatus>;
   playShuffled: (trackIds: string[], origem?: QueueSource | null) => Promise<QueueStatus>;
+  playScope: (scope: QueueScope) => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
   repeat: (mode: string) => Promise<QueueStatus>;
   biblioteca: () => Promise<LibraryResults>;
@@ -72,6 +77,7 @@ export interface DependenciasTocador {
   ) => Promise<QueueStatus>;
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
   preferencia?: PreferenciaVolume;
+  dicio?: Dicionario | null;
 }
 
 export const [getTocador, setTocador] = createContext<Tocador>();
@@ -132,7 +138,7 @@ export class Tocador {
     try {
       this.aplicar(await this.deps.status());
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
       return;
     }
     try {
@@ -140,7 +146,7 @@ export class Tocador {
       this.embaralhado = fila.shuffled === true;
       if (this.origem === null) this.origem = fila.source;
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -150,7 +156,7 @@ export class Tocador {
     try {
       this.aplicar(this.tocando ? await this.deps.pause() : await this.deps.play());
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     } finally {
       this.#ocupadoReproducao = false;
     }
@@ -161,7 +167,7 @@ export class Tocador {
     try {
       this.aplicar(await this.deps.previous());
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -170,7 +176,7 @@ export class Tocador {
     try {
       this.aplicar(await this.deps.next());
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -233,7 +239,7 @@ export class Tocador {
       this.aplicar(await this.deps.qualidade(qualidade));
       return true;
     } catch (erro) {
-      this.erroQualidade = mensagem(erro);
+      this.erroQualidade = mensagem(erro, this.deps.dicio);
       return false;
     }
   }
@@ -246,12 +252,12 @@ export class Tocador {
       const biblioteca = await this.deps.biblioteca();
       const faixas = biblioteca.tracks.map((faixa) => faixa.trackId);
       if (faixasValidas(faixas).length === 0) {
-        this.erro = 'A biblioteca está vazia.';
+        this.erro = t(this.deps.dicio ?? ptBR, 'player.biblioteca-vazia');
         return;
       }
       await this.tocarEmbaralhado(faixas, origemDaBiblioteca());
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     } finally {
       this.ocupadoBiblioteca = false;
     }
@@ -269,7 +275,7 @@ export class Tocador {
       await this.lerFila();
       return true;
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
       return false;
     }
   }
@@ -285,7 +291,24 @@ export class Tocador {
       await this.lerFila();
       return true;
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
+      return false;
+    }
+  }
+
+  async tocarArtistaEmbaralhado(artistaId: string): Promise<boolean> {
+    const id = artistaId.trim();
+    if (id === '') return false;
+    const numerico = Number(id);
+    const escopo: QueueScope = Number.isInteger(numerico)
+      ? { kind: 'artists', container: numerico }
+      : { kind: 'artists' };
+    try {
+      this.aplicar(await this.deps.playScope(escopo));
+      await this.lerFila();
+      return true;
+    } catch (erro) {
+      this.erro = mensagem(erro, this.deps.dicio);
       return false;
     }
   }
@@ -296,7 +319,7 @@ export class Tocador {
       this.aplicar(this.embaralhado ? await this.deps.unshuffle() : await this.deps.shuffle());
       await this.lerFila();
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -305,7 +328,7 @@ export class Tocador {
     try {
       this.aplicar(await this.deps.repeat(proximoModoRepeticao(this.repeat, this.modosRepeticao)));
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -476,7 +499,7 @@ export class Tocador {
     try {
       this.aplicar(await this.deps.seek(segundos));
     } catch (erro) {
-      this.erro = mensagem(erro);
+      this.erro = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -486,7 +509,7 @@ export class Tocador {
       this.aplicar(await this.deps.volume(nivel, false));
       if (salvar) this.preferencia.definir(this.volume, this.mudo);
     } catch (erro) {
-      this.erroVolume = mensagem(erro);
+      this.erroVolume = mensagem(erro, this.deps.dicio);
     }
   }
 
@@ -495,7 +518,7 @@ export class Tocador {
       this.aplicar(await this.deps.mute(mudo));
       if (salvar) this.preferencia.definir(this.volume, this.mudo);
     } catch (erro) {
-      this.erroVolume = mensagem(erro);
+      this.erroVolume = mensagem(erro, this.deps.dicio);
     }
   }
 }
@@ -508,10 +531,10 @@ function numeroOuNulo(valor: unknown): number | null {
   return typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
 }
 
-function mensagem(erro: unknown): string {
+function mensagem(erro: unknown, dicio?: Dicionario | null): string {
   if (erro !== null && typeof erro === 'object' && 'message' in erro) {
     const texto = erro.message;
     if (typeof texto === 'string' && texto.length > 0) return texto;
   }
-  return 'erro no engine';
+  return t(dicio ?? ptBR, 'player.erro-engine');
 }

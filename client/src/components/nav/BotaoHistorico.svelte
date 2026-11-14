@@ -1,6 +1,6 @@
 <script lang="ts">
   import SetaNavegacao from '../comum/SetaNavegacao.svelte';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   let historico = $state<string[]>([]);
   let indiceAtual = $state(0);
   let inicializado = false;
@@ -34,6 +34,9 @@
 
   const podeVoltar = $derived(indiceAtual > 0);
   const podeAvancar = $derived(indiceAtual < historico.length - 1);
+  const dicio = $derived(dicionarioAtivo());
+  const rotuloVoltar = $derived(t(dicio, 'nav.voltar'));
+  const rotuloAvancar = $derived(t(dicio, 'nav.avancar'));
 
   function voltar(): void {
     if (!podeVoltar) return;
@@ -55,8 +58,8 @@
 </script>
 
 <div class="historico">
-  <SetaNavegacao sentido="voltar" rotulo="Voltar" desabilitado={!podeVoltar} aoClicar={voltar} />
-  <SetaNavegacao sentido="avancar" rotulo="Avançar" desabilitado={!podeAvancar} aoClicar={avancar} />
+  <SetaNavegacao sentido="voltar" rotulo={rotuloVoltar} desabilitado={!podeVoltar} aoClicar={voltar} />
+  <SetaNavegacao sentido="avancar" rotulo={rotuloAvancar} desabilitado={!podeAvancar} aoClicar={avancar} />
 </div>
 
 <style>

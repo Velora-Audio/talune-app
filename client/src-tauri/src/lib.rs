@@ -352,6 +352,7 @@ pub fn run() {
             commands::queue_play,
             commands::queue_play_list,
             commands::queue_play_shuffled,
+            commands::queue_play_scope,
             commands::queue_pause,
             commands::queue_next,
             commands::queue_previous,
@@ -377,6 +378,12 @@ pub fn run() {
             commands::collection_feed,
             commands::cover_animated_get,
             commands::cover_animated_set,
+            commands::scrobble_status,
+            commands::scrobble_login,
+            commands::scrobble_complete,
+            commands::scrobble_logout,
+            commands::scrobble_enabled_get,
+            commands::scrobble_enabled_set,
             commands::trace_ui
         ])
         .build(tauri::generate_context!())

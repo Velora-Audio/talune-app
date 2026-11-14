@@ -1,6 +1,6 @@
 {
   "name": "talune-client",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Cliente do Talune: Svelte 5 sobre Vite, empacotado em Tauri 2",
@@ -18,7 +18,7 @@
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
     "build:msix": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msix.ps1",
-    "tauri": "cross-env CARGO_TARGET_DIR=C:/tleng/tauri-dev tauri",
+    "tauri": "node scripts/tauri.mjs",
     "dev:trace": "cross-env TALUNE_TRACE=1 npm run tauri dev"
   },
   "dependencies": {

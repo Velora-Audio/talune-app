@@ -109,6 +109,9 @@ jobs:
         working-directory: talune-client/engine
         run: cargo test
       - name: sidecar
+        env:
+          TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
+          TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
         run: npm run build:sidecar
       - name: build
         run: npx tauri build --bundles msi,nsis
