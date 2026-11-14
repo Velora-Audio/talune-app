@@ -1,4 +1,4 @@
-use crate::default::{reopen_fallback, DeviceEvent, DeviceSelection};
+use crate::default::{reopen_fallback, write_recovery, DeviceEvent, DeviceSelection};
 use std::time::{Duration, Instant};
 use talune_audio_interface::{
     DeviceInfo, Fallback, FallbackReason, Output, OutputError, OutputFactory, OutputMode, PcmFormat,
@@ -296,6 +296,18 @@ impl WasapiOutput {
         }
     }
 
+    fn write_once(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
+        if self.map == ContainerMap::Direct {
+            return self.write_device(pcm);
+        }
+        let frames = pcm.len() / self.input_stride;
+        self.translate_into(&pcm[..frames * self.input_stride]);
+        let staged = std::mem::take(&mut self.xlat);
+        let result = self.write_device(&staged);
+        self.xlat = staged;
+        result
+    }
+
     fn translate_into(&mut self, input: &[u8]) {
         self.xlat.clear();
         match self.map {
@@ -420,15 +432,18 @@ impl Output for WasapiOutput {
     }
 
     fn write(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
-        if self.map == ContainerMap::Direct {
-            return self.write_device(pcm);
+        match self.write_once(pcm) {
+            Err(error) => {
+                if write_recovery(self.mode, &error).is_none() {
+                    return Err(error);
+                }
+                match self.reopen_shared_default(DeviceEvent::StreamInvalidated) {
+                    Ok(_) => self.write_once(pcm),
+                    Err(_) => Err(error),
+                }
+            }
+            ok => ok,
         }
-        let frames = pcm.len() / self.input_stride;
-        self.translate_into(&pcm[..frames * self.input_stride]);
-        let staged = std::mem::take(&mut self.xlat);
-        let result = self.write_device(&staged);
-        self.xlat = staged;
-        result
     }
 
     fn flush(&mut self) -> Result<(), OutputError> {

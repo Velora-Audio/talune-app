@@ -22,6 +22,14 @@ Tag `v1.1.0` (o dono cria).
   `decide()`, o watcher e a reabertura; `device.select` com `device: null` já
   seleciona o padrão sem fallback.
 
+### Fixed
+
+- Escrita no compartilhado reabre sozinha no padrão do sistema quando o
+  dispositivo some no meio da reprodução (`Disconnected`/`NotFound`):
+  `write_recovery()` com uma nova tentativa após `reopen_shared_default`,
+  preservando os frames e sem erro para o player; exclusivo e erro de outro
+  tipo seguem como erro.
+
 ## [1.0.0] - 2026-11-11
 
 Primeira release 1.0 do produto; tag `v1.0.0` (o dono cria).
