@@ -1,3 +1,4 @@
+use crate::default::{reopen_fallback, write_recovery, DeviceEvent, DeviceSelection};
 use std::time::{Duration, Instant};
 use talune_audio_interface::{
     DeviceInfo, Fallback, FallbackReason, Output, OutputError, OutputFactory, OutputMode, PcmFormat,
@@ -30,10 +31,16 @@ fn output_error(context: &str, error: WasapiError) -> OutputError {
     }
 }
 
-fn initialize_com() -> Result<(), OutputError> {
+pub(crate) fn initialize_com() -> Result<(), OutputError> {
     initialize_mta()
         .ok()
         .map_err(|error| OutputError::Other(format!("COM: {error:?}")))
+}
+
+pub(crate) fn default_device(enumerator: &DeviceEnumerator) -> Result<Device, OutputError> {
+    enumerator
+        .get_default_device(&Direction::Render)
+        .map_err(|error| output_error("device", error))
 }
 
 pub struct WasapiOutput {
@@ -213,6 +220,31 @@ impl WasapiOutput {
         })
     }
 
+    pub fn reopen_shared_default(&mut self, event: DeviceEvent) -> Result<Fallback, OutputError> {
+        if self.mode != OutputMode::Shared {
+            return Err(OutputError::Other(
+                "reabertura automática só no compartilhado".to_string(),
+            ));
+        }
+        initialize_com()?;
+        let enumerator =
+            DeviceEnumerator::new().map_err(|error| output_error("enumerator", error))?;
+        let (device, _) = resolve_device(&enumerator, None)?;
+        let desired = WaveFormat::new(
+            usize::from(self.format.bits),
+            usize::from(self.format.valid_bits),
+            &SampleType::Int,
+            self.format.sample_rate as usize,
+            usize::from(self.format.channels),
+            None,
+        );
+        let fallback = reopen_fallback(&event);
+        let mut fresh = open_shared(&device, &desired, self.format, Some(fallback.clone()))?;
+        fresh.submitted = self.submitted.max(fresh.submitted);
+        *self = fresh;
+        Ok(fallback)
+    }
+
     fn start(&mut self) -> Result<(), OutputError> {
         if !self.started {
             self.client
@@ -262,6 +294,18 @@ impl WasapiOutput {
         } else {
             self.write_available(pcm)
         }
+    }
+
+    fn write_once(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
+        if self.map == ContainerMap::Direct {
+            return self.write_device(pcm);
+        }
+        let frames = pcm.len() / self.input_stride;
+        self.translate_into(&pcm[..frames * self.input_stride]);
+        let staged = std::mem::take(&mut self.xlat);
+        let result = self.write_device(&staged);
+        self.xlat = staged;
+        result
     }
 
     fn translate_into(&mut self, input: &[u8]) {
@@ -388,15 +432,18 @@ impl Output for WasapiOutput {
     }
 
     fn write(&mut self, pcm: &[u8]) -> Result<usize, OutputError> {
-        if self.map == ContainerMap::Direct {
-            return self.write_device(pcm);
+        match self.write_once(pcm) {
+            Err(error) => {
+                if write_recovery(self.mode, &error).is_none() {
+                    return Err(error);
+                }
+                match self.reopen_shared_default(DeviceEvent::StreamInvalidated) {
+                    Ok(_) => self.write_once(pcm),
+                    Err(_) => Err(error),
+                }
+            }
+            ok => ok,
         }
-        let frames = pcm.len() / self.input_stride;
-        self.translate_into(&pcm[..frames * self.input_stride]);
-        let staged = std::mem::take(&mut self.xlat);
-        let result = self.write_device(&staged);
-        self.xlat = staged;
-        result
     }
 
     fn flush(&mut self) -> Result<(), OutputError> {
@@ -691,6 +738,9 @@ fn resolve_device(
     enumerator: &DeviceEnumerator,
     selector: Option<&str>,
 ) -> Result<(Device, bool), OutputError> {
+    if DeviceSelection::normalize(selector) == DeviceSelection::Default {
+        return Ok((default_device(enumerator)?, false));
+    }
     if let Some(value) = selector {
         if let Ok(device) = enumerator.get_device(value) {
             return Ok((device, false));
@@ -701,10 +751,7 @@ fn resolve_device(
             }
         }
     }
-    let device = enumerator
-        .get_default_device(&Direction::Render)
-        .map_err(|error| output_error("device", error))?;
-    Ok((device, selector.is_some()))
+    Ok((default_device(enumerator)?, selector.is_some()))
 }
 
 fn matches_candidate(format: &WaveFormat, wanted: PcmFormat) -> bool {
