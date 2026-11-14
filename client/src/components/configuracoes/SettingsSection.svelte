@@ -68,5 +68,10 @@
     border: var(--tl-size-hairline) solid var(--tl-color-border);
     border-radius: var(--tl-radius-lg);
     background-color: var(--tl-color-surface);
+
+    > :global(* + *) {
+      padding-block-start: var(--tl-space-md);
+      border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
+    }
   }
 </style>
