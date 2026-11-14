@@ -519,7 +519,7 @@ describe('PainelFila', () => {
     expect(origem).toContain("from '../../lib/fila/filaPainelInstancia'");
     expect(origem).toContain('deveAlternarFila');
     expect(origem).toContain('focoDentroDoPainel');
-    expect(origem).toContain('aria-label="Fila de reprodução"');
+    expect(origem).toContain('fila.painel-rotulo');
     expect(origem).toContain('var(--tl-size-queue-panel)');
     expect(origem).toContain('prefers-reduced-motion: no-preference');
   });

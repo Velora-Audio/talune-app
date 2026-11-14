@@ -29,7 +29,8 @@ use super::commands::{
     CollectionFeedEntry, CollectionFeedPage, CoverAnimated, DeviceSummary, FallbackStatus,
     LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry,
     LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats,
-    LibrarySync, QueueSourceDto, QueueStatus, QueueView, TrackArtistDto, TrackRef, TrackSummary,
+    LibrarySync, QueueSourceDto, QueueStatus, QueueView, ScrobbleChallenge, ScrobbleEnabled,
+    ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary,
 };
 
 #[cfg(windows)]
@@ -218,7 +219,7 @@ static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock:
 #[cfg(windows)]
 fn pipe_subscription() -> Subscription {
     Subscription::only([
-        "playback", "track", "position", "queue", "output", "library",
+        "playback", "track", "position", "queue", "device", "output", "library",
     ])
 }
 
@@ -601,6 +602,18 @@ pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<Q
         }
         next.fallback = fallback_status(Some(params));
         Some(next)
+    } else if method == talune_protocol::events::DEVICE_RECOVERED {
+        let mut next = base.clone();
+        if let Some(device_id) = params.get("device_id").and_then(Value::as_str) {
+            next.device_id = Some(device_id.to_owned());
+        }
+        if let Some(mode) = params.get("mode").and_then(Value::as_str) {
+            next.mode = Some(mode.to_owned());
+        }
+        next.error = None;
+        Some(next)
+    } else if method == talune_protocol::events::DEVICE_LOST {
+        Some(base.clone())
     } else {
         None
     }
@@ -2706,6 +2719,36 @@ pub fn cover_animated_of(result: &Value) -> Result<CoverAnimated, EngineError> {
     }
 }
 
+pub fn scrobble_status_of(result: &Value) -> Result<ScrobbleStatus, EngineError> {
+    let status: payloads::ScrobbleStatus = serde_json::from_value(result.clone())
+        .map_err(|_| EngineError::protocol("scrobble.status fora do contrato"))?;
+    Ok(ScrobbleStatus {
+        connected: status.connected,
+        username: status.username,
+        pending: status.pending,
+        enabled: status.enabled,
+    })
+}
+
+pub fn scrobble_challenge_of(result: &Value) -> Result<ScrobbleChallenge, EngineError> {
+    let challenge: payloads::ScrobbleChallenge = serde_json::from_value(result.clone())
+        .map_err(|_| EngineError::protocol("scrobble.login fora do contrato"))?;
+    if challenge.login_id.trim().is_empty() {
+        return Err(EngineError::protocol("scrobble.login fora do contrato"));
+    }
+    Ok(ScrobbleChallenge {
+        login_id: challenge.login_id,
+        expires_in: challenge.expires_in,
+    })
+}
+
+pub fn scrobble_enabled_of(result: &Value) -> Result<ScrobbleEnabled, EngineError> {
+    match cover_setting_of(result, talune_protocol::scrobble_settings::KEY_ENABLED)? {
+        Value::Bool(enabled) => Ok(ScrobbleEnabled { enabled }),
+        _ => Err(EngineError::protocol("scrobble.enabled inválido")),
+    }
+}
+
 pub fn auth_of(state: &Value) -> AuthStatus {
     let signed_in = state
         .get("logged_in")
@@ -2933,6 +2976,72 @@ mod tests {
         ] {
             assert_eq!(
                 cover_animated_of(&wrong).unwrap_err().code,
+                "engine_protocol",
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn scrobble_status_maps_connected_pending_and_enabled() {
+        let status = scrobble_status_of(&json!({
+            "connected": true,
+            "username": "ouvinte42",
+            "pending": 3,
+            "enabled": true,
+        }))
+        .unwrap();
+        assert!(status.connected);
+        assert_eq!(status.username.as_deref(), Some("ouvinte42"));
+        assert_eq!(status.pending, Some(3));
+        assert_eq!(status.enabled, Some(true));
+
+        let status = scrobble_status_of(&json!({"connected": false})).unwrap();
+        assert!(!status.connected);
+        assert_eq!(status.username, None);
+        assert_eq!(status.pending, None);
+        assert_eq!(status.enabled, None);
+    }
+
+    #[test]
+    fn scrobble_challenge_strips_the_verification_uri() {
+        let challenge = scrobble_challenge_of(&json!({
+            "login_id": "scrobble-0001",
+            "verification_uri": "https://www.last.fm/api/auth/?api_key=x&token=y",
+            "expires_in": 300,
+        }))
+        .unwrap();
+        assert_eq!(challenge.login_id, "scrobble-0001");
+        assert_eq!(challenge.expires_in, 300);
+
+        for wrong in [
+            json!({"login_id": "", "verification_uri": "u", "expires_in": 300}),
+            json!({"verification_uri": "u", "expires_in": 300}),
+            Value::Null,
+        ] {
+            assert_eq!(
+                scrobble_challenge_of(&wrong).unwrap_err().code,
+                "engine_protocol",
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn scrobble_enabled_maps_the_wire_value_for_the_expected_key_only() {
+        let enabled =
+            scrobble_enabled_of(&json!({"key": "scrobble.enabled", "value": true})).unwrap();
+        assert!(enabled.enabled);
+
+        for wrong in [
+            json!({"key": "cover.animated", "value": true}),
+            json!({"key": "scrobble.enabled", "value": "true"}),
+            json!({"key": "scrobble.enabled"}),
+            json!({"value": true}),
+            Value::Null,
+        ] {
+            assert_eq!(
+                scrobble_enabled_of(&wrong).unwrap_err().code,
                 "engine_protocol",
                 "{wrong}"
             );
@@ -4325,6 +4434,54 @@ mod tests {
         assert_eq!(next.mode.as_deref(), Some("shared"));
         let fallback = next.fallback.expect("fallback");
         assert_eq!(fallback.code, "format_unsupported");
+    }
+
+    #[test]
+    fn device_recovered_event_updates_device_without_error() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "device_id": "fones",
+            "mode": "shared"
+        }))
+        .expect("base");
+
+        let next = apply_event(
+            &base,
+            talune_protocol::events::DEVICE_RECOVERED,
+            &json!({"device_id": "caixa", "mode": "shared"}),
+        )
+        .expect("recovered");
+
+        assert_eq!(next.device_id.as_deref(), Some("caixa"));
+        assert_eq!(next.mode.as_deref(), Some("shared"));
+        assert!(next.error.is_none());
+        assert!(next.is_playing);
+    }
+
+    #[test]
+    fn device_lost_event_keeps_playing_without_error() {
+        let base = queue_status_of(&json!({
+            "status": "Playing",
+            "track_id": 7,
+            "position_ms": 1000,
+            "duration_ms": 200000,
+            "device_id": "fones"
+        }))
+        .expect("base");
+
+        let next = apply_event(
+            &base,
+            talune_protocol::events::DEVICE_LOST,
+            &json!({"device_id": "fones"}),
+        )
+        .expect("lost");
+
+        assert_eq!(next.device_id.as_deref(), Some("fones"));
+        assert!(next.error.is_none());
+        assert!(next.is_playing);
     }
 
     #[test]

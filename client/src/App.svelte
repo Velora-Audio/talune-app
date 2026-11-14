@@ -27,6 +27,7 @@
     queuePause,
     queuePlay,
     queuePlayList,
+    queuePlayScope,
     queuePrevious,
     queueSet,
     queueShuffle,
@@ -39,6 +40,7 @@
 
   import { sessaoAuth } from './lib/ipc/sessaoAuth.svelte';
   import { colecaoSync } from './lib/colecaoSync.svelte';
+  import { esvaziarHub } from './routes/Library.svelte';
   import { salvos } from './lib/salvos.svelte';
   import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
@@ -52,6 +54,7 @@
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
   import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco';
   import type { ContagensColecao } from './lib/navegacao';
+  import { dicionarioAtivo, t } from './lib/i18n/index';
 
   let ultimaRota = '';
 
@@ -71,8 +74,7 @@
     ultimaRota = detalhe.location;
   }
 
-  const tocador = new Tocador({
-    agoraMs: () => performance.now(),
+  const tocador = new Tocador({    agoraMs: () => performance.now(),
     agendar: (atrasoMs, acao) => {
       const id = setTimeout(acao, atrasoMs);
       return () => clearTimeout(id);
@@ -90,6 +92,7 @@
     mute: muteSet,
     shuffle: () => queueShuffle(),
     playShuffled: (trackIds, origem) => queuePlayShuffled(trackIds, origem),
+    playScope: (escopo) => queuePlayScope(escopo),
     unshuffle: queueUnshuffle,
     repeat: repeatSet,
     biblioteca: libraryList,
@@ -101,6 +104,7 @@
 
   let logada = $derived(sessaoAuth.logada);
   let nome = $derived(sessaoAuth.nome);
+  const dicio = $derived(dicionarioAtivo());
   let variante = $derived(modoTocador.variante);
   let flutuante = $derived(ehFlutuante(variante));
   let custom = $derived(plataforma.emTauri && plataforma.sistema === 'windows');
@@ -114,6 +118,7 @@
       playlists = [];
       untrack(() => tocadosRecentemente.parar());
       colecaoSync.reiniciar();
+      untrack(() => esvaziarHub());
       untrack(() => salvos.esquecer());
       return;
     }
@@ -209,7 +214,7 @@
     class="tl-visualmente-oculto"
     onclick={() => document.getElementById('main')?.focus()}
   >
-    Pular para o conteúdo
+    {t(dicio, 'app.pular')}
   </button>
   {#if custom}
     <BarraTitulo />
@@ -221,7 +226,7 @@
     <Sidebar {logada} {contagens} {playlists} recentes={tocadosRecentemente.itens} />
   </div>
   <div class="conteudo">
-    <BarraNav {logada} {nome} rotulo="Navegação" />
+    <BarraNav {logada} {nome} rotulo={t(dicio, 'app.navegacao')} />
     <main id="main" tabindex="-1">
       <Router {routes} onRouteLoaded={aoCarregarRota} />
     </main>
@@ -230,7 +235,7 @@
   <section
     class="reprodutor"
     data-variante={variante}
-    aria-label="Reprodutor"
+    aria-label={t(dicio, 'app.reprodutor')}
     {@attach observarAlturaReprodutor}
   >
     {#if flutuante}

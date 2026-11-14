@@ -55,6 +55,12 @@
     "allow-collection-feed",
     "allow-cover-animated-get",
     "allow-cover-animated-set",
+    "allow-scrobble-status",
+    "allow-scrobble-login",
+    "allow-scrobble-complete",
+    "allow-scrobble-logout",
+    "allow-scrobble-enabled-get",
+    "allow-scrobble-enabled-set",
     "allow-trace-ui"
   ]
 }

@@ -3,7 +3,7 @@
   import Botao from '../comum/Botao.svelte';
   import SettingsEmpty from './SettingsEmpty.svelte';
   import SettingsSkeleton from './SettingsSkeleton.svelte';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   interface Propriedades {
     rotulo: string;
     dispositivos: readonly DeviceSummary[] | null;
@@ -12,7 +12,7 @@
     erro?: string | null;
     fallback?: string | null;
     desabilitado?: boolean;
-    aoSelecionar: (id: string) => void | Promise<void>;
+    aoSelecionar: (id: string | null) => void | Promise<void>;
     aoRecarregar: () => void | Promise<void>;
   }
 
@@ -29,12 +29,20 @@
   }: Propriedades = $props();
 
   const id = $props.id();
+  const dicio = $derived(dicionarioAtivo());
+  const recarregarRotulo = $derived(
+    carregando ? t(dicio, 'ajustes.saida.recarregando') : t(dicio, 'ajustes.saida.recarregar'),
+  );
+  const esqueletoRotulo = $derived(t(dicio, 'ajustes.saida.carregando'));
+  const campoRotulo = $derived(t(dicio, 'ajustes.saida.campo'));
+  const sistemaRotulo = $derived(t(dicio, 'ajustes.saida.sistema'));
+  const sufixoPadrao = $derived(t(dicio, 'ajustes.saida.padrao'));
+  const vaziaTitulo = $derived(t(dicio, 'ajustes.saida.vazia-titulo'));
+  const vaziaCorpo = $derived(t(dicio, 'ajustes.saida.vazia-corpo'));
 
   function trocar(evento: Event): void {
     const alvo = evento.currentTarget as HTMLSelectElement;
-    const escolhido = alvo.value;
-    if (escolhido === '') return;
-    void aoSelecionar(escolhido);
+    void aoSelecionar(alvo.value === '' ? null : alvo.value);
   }
 </script>
 
@@ -42,27 +50,27 @@
   <div class="cabecalho">
     <span class="rotulo" id={`${id}-rotulo`}>{rotulo}</span>
     <Botao variante="secundario" desabilitado={carregando || desabilitado} aoClicar={() => void aoRecarregar()}>
-      {#if carregando}Recarregando…{:else}Recarregar{/if}
+      {recarregarRotulo}
     </Botao>
   </div>
 
   {#if dispositivos === null && !erro}
-    <SettingsSkeleton linhas={2} rotulo="Carregando saídas de áudio" />
+    <SettingsSkeleton linhas={2} rotulo={esqueletoRotulo} />
   {:else if erro}
     <div class="estado" role="alert">
       <p class="texto">{erro}</p>
-      <Botao variante="secundario" aoClicar={() => void aoRecarregar()}>Tentar de novo</Botao>
+      <Botao variante="secundario" aoClicar={() => void aoRecarregar()}>{t(dicio, 'tentar-de-novo')}</Botao>
     </div>
   {:else if dispositivos !== null && dispositivos.length === 0}
     <SettingsEmpty
-      titulo="Nenhuma saída encontrada"
-      corpo="O engine não devolveu nenhum dispositivo de áudio."
-      acaoRotulo="Recarregar"
+      titulo={vaziaTitulo}
+      corpo={vaziaCorpo}
+      acaoRotulo={t(dicio, 'ajustes.saida.recarregar')}
       aoAcao={() => void aoRecarregar()}
     />
   {:else}
     <label class="campo" for={`${id}-dispositivo`}>
-      <span class="tl-visualmente-oculto">Saída de áudio</span>
+      <span class="tl-visualmente-oculto">{campoRotulo}</span>
       <select
         class="escolha"
         id={`${id}-dispositivo`}
@@ -70,12 +78,10 @@
         disabled={desabilitado || carregando || dispositivos === null}
         onchange={trocar}
       >
-        {#if selecionado === null}
-          <option value="" disabled>Escolha uma saída</option>
-        {/if}
+        <option value="">{sistemaRotulo}</option>
         {#each dispositivos ?? [] as dispositivo (dispositivo.id)}
           <option value={dispositivo.id}>
-            {dispositivo.name}{dispositivo.isDefault ? ' (padrão)' : ''}
+            {dispositivo.name}{dispositivo.isDefault ? sufixoPadrao : ''}
           </option>
         {/each}
       </select>

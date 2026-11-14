@@ -1,23 +1,31 @@
 <script module lang="ts">
-  export function formatarSeguidores(numero: number | null | undefined): string | null {
+  import type { Dicionario } from '../../lib/i18n/dicionario';
+  import { ptBR } from '../../lib/i18n/pt-BR';
+  import { t as traduzir } from '../../lib/i18n/dicionario';
+  export function formatarSeguidores(
+    numero: number | null | undefined,
+    dicio?: Dicionario | null,
+  ): string | null {
     if (typeof numero !== 'number' || !Number.isFinite(numero) || numero <= 0) {
       return null;
     }
+    const base = dicio ?? ptBR;
     if (numero >= 1_000_000) {
       const milhoes = (numero / 1_000_000).toFixed(1).replace('.0', '');
-      return `${milhoes} mi de ouvintes`;
+      return traduzir(base, 'comum.seguidores-mi', { x: milhoes });
     }
     if (numero >= 1_000) {
       const mil = Math.round(numero / 1_000);
-      return `${mil} mil ouvintes`;
+      return traduzir(base, 'comum.seguidores-mil', { n: mil });
     }
-    return `${numero} ouvintes`;
+    return traduzir(base, 'comum.seguidores', { n: numero });
   }
 </script>
 
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import Botao from './Botao.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
@@ -48,11 +56,12 @@
     aoAbrirMenu = null,
   }: Propriedades = $props();
 
-  const seguidoresTexto = $derived(formatarSeguidores(seguidores));
+  const dicio = $derived(dicionarioAtivo());
+  const seguidoresTexto = $derived(formatarSeguidores(seguidores, dicio));
   const avatarUrl = $derived(urlDaCapa(images, imagemId, 1280) ?? urlDaCapa(images, imagemId, 640));
 </script>
 
-<header class="cabecalho-artista" aria-label={`Perfil do artista ${nome}`}>
+<header class="cabecalho-artista" aria-label={t(dicio, 'comum.perfil-artista', { nome })}>
   {#if avatarUrl}
     <div class="hero-fundo" aria-hidden="true">
       <img class="hero-imagem" src={avatarUrl} alt="" {@attach falhaDeCapa(avatarUrl)} />
@@ -71,7 +80,7 @@
   </div>
 
   <div class="metadados">
-    <span class="subtipo">Artista</span>
+    <span class="subtipo">{t(dicio, 'comum.subtipo-artista')}</span>
 
     <h1 class="nome">{nome}</h1>
 
@@ -83,7 +92,7 @@
       <Botao variante="primario" aoClicar={aoReproduzir}>
         <span class="conteudo-botao">
           <Icone nome="tocar" />
-          <span>Reproduzir</span>
+          <span>{t(dicio, 'comum.reproduzir')}</span>
         </span>
       </Botao>
 
@@ -91,14 +100,14 @@
         <Botao variante="secundario" aoClicar={aoEmbaralhar}>
           <span class="conteudo-botao">
             <Icone nome="embaralhar" />
-            <span>Aleatório</span>
+            <span>{t(dicio, 'comum.aleatorio')}</span>
           </span>
         </Botao>
       {/if}
 
       {#if aoSeguir}
         <Botao variante="secundario" aoClicar={aoSeguir}>
-          <span>Seguir</span>
+          <span>{t(dicio, 'comum.seguir')}</span>
         </Botao>
       {/if}
 
@@ -106,7 +115,7 @@
         <button
           type="button"
           class="botao-acao"
-          aria-label="Compartilhar artista"
+          aria-label={t(dicio, 'comum.compartilhar-artista')}
           onclick={aoCompartilhar}
         >
           <Icone nome="explorar" />
@@ -117,7 +126,7 @@
         <button
           type="button"
           class="botao-acao"
-          aria-label="Reportar problema"
+          aria-label={t(dicio, 'comum.reportar')}
           onclick={aoReportar}
         >
           <Icone nome="aviso" />
@@ -128,7 +137,7 @@
         <button
           type="button"
           class="botao-acao"
-          aria-label="Mais opções do artista"
+          aria-label={t(dicio, 'comum.mais-opcoes-artista')}
           onclick={aoAbrirMenu}
         >
           <Icone nome="reticencias" />

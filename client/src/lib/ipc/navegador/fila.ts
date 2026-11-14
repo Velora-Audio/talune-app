@@ -188,6 +188,21 @@ export function tocarEmbaralhado(
   return statusDaFila();
 }
 
+export function tocarEscopo(escopo: { kind?: unknown; container?: unknown }): QueueStatus {
+  const kind = typeof escopo?.kind === 'string' ? escopo.kind : '';
+  const container = typeof escopo?.container === 'number' ? String(escopo.container) : null;
+  filaSimulada.embaralhada = true;
+  filaSimulada.posicaoMs = 0;
+  filaSimulada.tocando = filaSimulada.faixas.length > 0;
+  filaSimulada.origem = {
+    kind: kind === 'artists' ? 'artist' : 'library',
+    title: '',
+    itemType: kind === 'artists' ? 'artist' : null,
+    itemId: container,
+  };
+  return statusDaFila();
+}
+
 export function pausar(): QueueStatus {
   filaSimulada.tocando = false;
   return statusDaFila();

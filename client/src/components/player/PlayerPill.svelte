@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PlaybackQuality } from '../../lib/ipc/types';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import { efeitos } from '../../lib/janela/efeitos.svelte';
@@ -17,7 +18,9 @@
 
   const tocador = getTocador();
   let folhaQualidadeAberta = $state(false);
+  const dicio = $derived(dicionarioAtivo());
   const vazio = $derived(tocador.faixaId === '');
+  const nadaTocando = $derived(t(dicio, 'player.nada-tocando'));
   const estado = $derived(estadoCaixa(tocador.faixaId));
   const tierSelo = $derived(tierConhecido(tocador.qualidadeTier));
   const seloCarregando = $derived(
@@ -49,51 +52,51 @@
     };
   }}
 >
-  <div class="transporte" role="group" aria-label="Transporte">
+  <div class="transporte" role="group" aria-label={t(dicio, 'player.transporte')}>
     <div class="opcional">
       <BotaoIcone
-        rotulo="Embaralhar"
+        rotulo={t(dicio, 'player.embaralhar')}
         nome="embaralhar"
         foco="tocador-embaralhar"
         pressionado={tocador.embaralhado}
         desabilitado={vazio}
-        motivo="Nada tocando"
+        motivo={nadaTocando}
         aoAcionar={() => void tocador.alternarEmbaralhamento()}
       />
     </div>
     <BotaoIcone
-      rotulo="Anterior"
+      rotulo={t(dicio, 'player.anterior')}
       nome="anterior"
       foco="tocador-anterior"
       desabilitado={vazio}
-      motivo="Nada tocando"
+      motivo={nadaTocando}
       aoAcionar={() => void tocador.anterior()}
     />
     <BotaoIcone
-      rotulo={tocador.tocando ? 'Pausar' : 'Tocar'}
+      rotulo={tocador.tocando ? t(dicio, 'player.pausar') : t(dicio, 'player.tocar')}
       nome={tocador.tocando ? 'pausar' : 'tocar'}
       foco="tocador-tocar"
       destaque
       desabilitado={vazio}
-      motivo="Nada tocando"
+      motivo={nadaTocando}
       aoAcionar={() => void tocador.alternarReproducao()}
     />
     <BotaoIcone
-      rotulo="Próxima"
+      rotulo={t(dicio, 'player.proxima')}
       nome="proxima"
       foco="tocador-proxima"
       desabilitado={vazio}
-      motivo="Nada tocando"
+      motivo={nadaTocando}
       aoAcionar={() => void tocador.proxima()}
     />
     <div class="opcional">
       <BotaoIcone
-        rotulo={rotuloRepeticao(tocador.repeat)}
+        rotulo={rotuloRepeticao(tocador.repeat, dicio)}
         nome={iconeRepetir}
         foco="tocador-repetir"
         pressionado={ativoRepetir}
         desabilitado={vazio}
-        motivo="Nada tocando"
+        motivo={nadaTocando}
         aoAcionar={() => void tocador.alternarRepeticao()}
       />
     </div>
@@ -130,7 +133,7 @@
       />
     </div>
     <BotaoIcone
-      rotulo="Fila"
+      rotulo={t(dicio, 'player.fila')}
       nome="fila"
       foco="tocador-fila"
       pressionado={filaPainel.aberta}

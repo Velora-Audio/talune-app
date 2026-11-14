@@ -34,8 +34,8 @@ describe('FaixaPopular', () => {
     const origem = fonte();
 
     expect(origem).toContain('MenuContexto');
-    expect(origem).toContain('Reproduzir');
-    expect(origem).toContain('Abrir álbum');
+    expect(origem).toContain('artista.reproduzir');
+    expect(origem).toContain('artista.abrir-album');
     expect(origem).toContain("id: 'tocar'");
     expect(origem).toContain("id: 'abrir-album'");
   });

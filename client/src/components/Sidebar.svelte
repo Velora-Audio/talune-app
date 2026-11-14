@@ -28,11 +28,16 @@
   import Icone from './Icone.svelte';
   import Simbolo from './Simbolo.svelte';
   import { barraLateral } from '../lib/barraLateral.svelte';
+  import { idiomaAtual } from '../lib/i18n/idioma.svelte';
+  import { dicionarioAtivo, formatarNumero, t } from '../lib/i18n/index';
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
+  import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
   import { ROTA_HISTORICO_COMPLETO, type ItemRecente } from '../lib/ipc/recentes';
   import { iniciaisDe } from '../lib/iniciais';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { origemDaColecao } from '../lib/tocador/origem';
   import {
     secoesVisiveis,
     type ContagensColecao,
@@ -54,11 +59,20 @@
     recentes = [],
   }: Propriedades = $props();
 
+  const tocador = getTocador();
+
   const TAMANHO_CAPA_PLAYLIST = 160;
 
-  const secoes = $derived(secoesVisiveis(logada, contagens));
+  const secoes = $derived(
+    secoesVisiveis(logada, contagens, dicionarioAtivo()),
+  );
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
   const convitePlaylists = $derived(precisaEntrar(playlists, logada));
+  const dicio = $derived(dicionarioAtivo());
+  const localidade = $derived(idiomaAtual.atual);
+  const alternarRotulo = $derived(
+    barraLateral.recolhida ? t(dicio, 'rail.expandir') : t(dicio, 'rail.recolher'),
+  );
   let navegacao: HTMLElement | undefined = $state(undefined);
   let rolagem = $state(false);
 
@@ -132,6 +146,29 @@
   function capaDoRecente(item: ItemRecente): string | null {
     return urlDaCapa(MOLDE_DE_CAPA_LOCAL, item.imageId, TAMANHO_CAPA_PLAYLIST);
   }
+
+  async function tocarRecente(item: ItemRecente): Promise<void> {
+    const destino = `#${item.rota}`;
+    try {
+      const pagina =
+        item.tipo === 'artist'
+          ? await catalogArtist(item.itemId)
+          : item.tipo === 'playlist'
+            ? await catalogPlaylist(item.itemId)
+            : await catalogAlbum(item.itemId);
+      const secaoFaixas = pagina.sections.find(
+        (secao) => secao.kind === 'tracks' || secao.kind === 'top_tracks',
+      );
+      const ids = (secaoFaixas?.items ?? [])
+        .filter((faixa) => faixa.type === 'track')
+        .map((faixa) => faixa.id)
+        .filter((id) => id.length > 0);
+      const origem = origemDaColecao(item.tipo, item.itemId, item.rotulo);
+      if (!(await tocador.tocarLista(ids, 0, origem))) location.hash = destino;
+    } catch {
+      location.hash = destino;
+    }
+  }
 </script>
 
 {#snippet destino(item: Destino)}
@@ -145,7 +182,7 @@
     <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
     {#if contagemVisivel(item.contagem)}
-      <span class="contagem">{item.contagem}</span>
+      <span class="contagem">{formatarNumero(item.contagem, localidade)}</span>
     {/if}
   </a>
 {/snippet}
@@ -161,7 +198,7 @@
     <Icone nome={item.icone} />
     <span class="rotulo">{item.rotulo}</span>
     {#if contagemVisivel(item.contagem)}
-      <span class="contagem">{item.contagem}</span>
+      <span class="contagem">{formatarNumero(item.contagem, localidade)}</span>
     {/if}
   </a>
 {/snippet}
@@ -186,36 +223,47 @@
 {/snippet}
 
 {#snippet linhaRecente(item: ItemRecente, capa: string | null)}
-  <a
-    class="playlist"
-    href={'#' + item.rota}
-    aria-label={item.subtipo ? `${item.rotulo}, ${item.subtipo}` : item.rotulo}
-    title={barraLateral.recolhida ? item.rotulo : undefined}
-  >
-    <span class="playlist-arte" aria-hidden="true">
-      {#if item.tipo === 'artist'}
-        <span class="playlist-iniciais">{iniciaisDe(item.rotulo)}</span>
-      {:else}
-        <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : 'album'} tamanho="pequeno" />
-      {/if}
-      {#if capa}
-        <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
-      {/if}
-    </span>
-    <span class="playlist-texto">
-      <span class="playlist-titulo">{item.rotulo}</span>
-      {#if item.subtipo}
-        <span class="playlist-subtipo">{item.subtipo}</span>
-      {/if}
-    </span>
-  </a>
+  <div class="recente-linha">
+    <a
+      class="playlist"
+      href={'#' + item.rota}
+      aria-label={item.subtipo ? `${item.rotulo}, ${item.subtipo}` : item.rotulo}
+      title={barraLateral.recolhida ? item.rotulo : undefined}
+    >
+      <span class="playlist-arte" aria-hidden="true">
+        {#if item.tipo === 'artist'}
+          <span class="playlist-iniciais">{iniciaisDe(item.rotulo)}</span>
+        {:else}
+          <Icone nome={item.tipo === 'playlist' ? 'lista-musica' : 'album'} tamanho="pequeno" />
+        {/if}
+        {#if capa}
+          <img class="playlist-capa" src={capa} alt="" loading="lazy" {@attach falhaDeCapa(capa)} />
+        {/if}
+      </span>
+      <span class="playlist-texto">
+        <span class="playlist-titulo">{item.rotulo}</span>
+        {#if item.subtipo}
+          <span class="playlist-subtipo">{item.subtipo}</span>
+        {/if}
+      </span>
+    </a>
+    <button
+      type="button"
+      class="tocar"
+      aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo: item.rotulo })}
+      title={barraLateral.recolhida ? item.rotulo : undefined}
+      onclick={() => void tocarRecente(item)}
+    >
+      <Icone nome="tocar" />
+    </button>
+  </div>
 {/snippet}
 
 {#snippet convite(rotulo: string)}
   <li>
     <a class="item" href="#/auth" aria-label={rotulo} title={barraLateral.recolhida ? rotulo : undefined}>
       <Icone nome="entrar" />
-      <span class="rotulo">Entrar</span>
+      <span class="rotulo">{t(dicio, 'rail.entrar')}</span>
     </a>
   </li>
 {/snippet}
@@ -226,8 +274,8 @@
       <a
         class="marca"
         href="#/"
-        aria-label="Talune, início"
-        title={barraLateral.recolhida ? 'Música' : undefined}
+        aria-label={t(dicio, 'janela.inicio')}
+        title={barraLateral.recolhida ? t(dicio, 'janela.musica') : undefined}
         aria-current={rotaAtual('/')}
       >
         <Simbolo />
@@ -237,15 +285,15 @@
       type="button"
       class="recolher"
       aria-expanded={!barraLateral.recolhida}
-      aria-label={barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'}
-      title={barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+      aria-label={alternarRotulo}
+      title={alternarRotulo}
       onclick={() => barraLateral.alternar()}
     >
       <Icone nome={barraLateral.recolhida ? 'expandir' : 'recolher'} tamanho="pequeno" />
     </button>
   </div>
 
-  <nav class="navegacao" aria-label="Principal" bind:this={navegacao} data-rolagem={rolagem}>
+  <nav class="navegacao" aria-label={t(dicio, 'rail.principal')} bind:this={navegacao} data-rolagem={rolagem}>
     <ul class="grupo">
       {#each secoes.principal as item (item.rota)}
         <li>{@render destino(item)}</li>
@@ -257,13 +305,13 @@
         <a
           class="titulo-grupo titulo-hub"
           href="#/library"
-          aria-label="Ver todas as coleções"
+          aria-label={t(dicio, 'rail.ver-colecoes')}
           aria-current={rotaAtual('/library')}
-          title={barraLateral.recolhida ? 'Ver todas as coleções' : undefined}
+          title={barraLateral.recolhida ? t(dicio, 'rail.ver-colecoes') : undefined}
         >
-          Coleção
+          {t(dicio, 'rail.colecao')}
         </a>
-        <ul class="grupo" aria-label="Coleção">
+        <ul class="grupo" aria-label={t(dicio, 'rail.colecao')}>
           {#each secoes.colecao as item (item.id)}
             <li>{@render itemColecao(item)}</li>
           {/each}
@@ -273,8 +321,8 @@
 
     {#if logada && recentes.length > 0}
       <div class="secao">
-        <p class="titulo-grupo">Tocados recentemente</p>
-        <ul class="grupo" aria-label="Tocados recentemente">
+        <p class="titulo-grupo">{t(dicio, 'rail.tocados-recentes')}</p>
+        <ul class="grupo" aria-label={t(dicio, 'rail.tocados-recentes')}>
           {#each recentes as item (item.id)}
             <li>{@render linhaRecente(item, capaDoRecente(item))}</li>
           {/each}
@@ -283,11 +331,11 @@
               class="item"
               href={'#' + ROTA_HISTORICO_COMPLETO}
               aria-current={rotaAtual(ROTA_HISTORICO_COMPLETO)}
-              aria-label="Ver histórico completo"
-              title={barraLateral.recolhida ? 'Ver histórico completo' : undefined}
+              aria-label={t(dicio, 'rail.historico-completo')}
+              title={barraLateral.recolhida ? t(dicio, 'rail.historico-completo') : undefined}
             >
               <Icone nome="recentes" />
-              <span class="rotulo">Ver histórico completo</span>
+              <span class="rotulo">{t(dicio, 'rail.historico-completo')}</span>
             </a>
           </li>
         </ul>
@@ -296,10 +344,10 @@
 
     {#if playlists.length > 0}
       <div class="secao">
-        <p class="titulo-grupo">Playlists</p>
-        <ul class="grupo" aria-label="Playlists">
+        <p class="titulo-grupo">{t(dicio, 'rail.playlists')}</p>
+        <ul class="grupo" aria-label={t(dicio, 'rail.playlists')}>
           {#if convitePlaylists}
-            {@render convite('Entrar para ver suas playlists')}
+            {@render convite(t(dicio, 'rail.entrar-playlists'))}
           {/if}
           {#each playlistsVisiveis as item (item.id)}
             {@const capa = capaDaPlaylist(item)}
@@ -584,6 +632,42 @@
     white-space: nowrap;
   }
 
+  .recente-linha {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--tl-space-xs);
+  }
+
+  .tocar {
+    display: block grid;
+    place-items: center;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    border-radius: var(--tl-radius-pill);
+    color: var(--tl-color-text-secondary);
+    opacity: 0;
+    pointer-events: none;
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .recente-linha:hover .tocar,
+  .recente-linha:focus-within .tocar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   .rodape {
     margin-block-start: auto;
     padding-block-start: var(--tl-space-sm);
@@ -596,7 +680,8 @@
     .rotulo,
     .titulo-grupo,
     .contagem,
-    .playlist-texto {
+    .playlist-texto,
+    .tocar {
       display: none;
     }
 
@@ -648,9 +733,23 @@
     }
   }
 
+  @media (hover: none) {
+    .tocar {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .trilho {
       transition: inline-size var(--tl-motion-base) var(--tl-motion-easing-standard);
+    }
+
+    .tocar {
+      transition:
+        opacity var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
 
     .trilho:not([data-so='macos'])[data-recolhida='true'] {

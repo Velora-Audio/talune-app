@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { QueueSource } from '../../lib/ipc/types';
   import type { FotoFaixa } from '../../lib/tocador/Tocador.svelte';
-  import { destinoDaOrigem, linhaDaOrigem, ROTULO_ORIGEM } from '../../lib/tocador/origem';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
+  import { destinoDaOrigem, linhaDaOrigem, rotuloOrigemTocandoDe } from '../../lib/tocador/origem';
   import Icone from '../Icone.svelte';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
 
@@ -14,17 +15,19 @@
 
   let { trackId, foto, origem, lcd = false }: Propriedades = $props();
 
+  const dicio = $derived(dicionarioAtivo());
   const vazio = $derived(trackId === '');
   const atual = $derived(foto !== null && foto.idFaixa === trackId ? foto : null);
   const titulo = $derived.by(() => {
-    if (vazio) return 'Nada tocando';
-    if (atual === null) return 'Carregando…';
-    return atual.titulo ?? 'Título indisponível';
+    if (vazio) return t(dicio, 'player.nada-tocando');
+    if (atual === null) return t(dicio, 'player.carregando');
+    return atual.titulo ?? t(dicio, 'player.titulo-indisponivel');
   });
   const pendente = $derived(!vazio && atual === null);
   const tituloReal = $derived(atual?.titulo ?? null);
   const linhaSecundaria = $derived(atual?.artista ?? atual?.album ?? null);
-  const linhaOrigem = $derived(linhaDaOrigem(origem));
+  const linhaOrigem = $derived(linhaDaOrigem(origem, dicio));
+  const rotuloOrigem = $derived(rotuloOrigemTocandoDe(dicio));
   const destinoOrigem = $derived(destinoDaOrigem(origem));
   const destinoFaixa = $derived(
     !vazio && atual?.albumId ? `#/detail/${encodeURIComponent(atual.albumId)}?tipo=album&faixa=${encodeURIComponent(trackId)}` : null,
@@ -84,12 +87,12 @@
       {#if destinoOrigem}
         <a class={['fila-origem', 'fila-origem-link']} href={destinoOrigem} title={linhaOrigem.texto}>
           <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
-          <span class="tl-visualmente-oculto">{ROTULO_ORIGEM}:</span>{' '}{linhaOrigem.texto}
+          <span class="tl-visualmente-oculto">{rotuloOrigem}:</span>{' '}{linhaOrigem.texto}
         </a>
       {:else}
         <p class="fila-origem" title={linhaOrigem.texto}>
           <span class="fila-origem-icone" aria-hidden="true">{linhaOrigem.icone}</span>
-          <span class="tl-visualmente-oculto">{ROTULO_ORIGEM}:</span>{' '}{linhaOrigem.texto}
+          <span class="tl-visualmente-oculto">{rotuloOrigem}:</span>{' '}{linhaOrigem.texto}
         </p>
       {/if}
     {/if}

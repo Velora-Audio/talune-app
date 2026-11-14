@@ -2,10 +2,14 @@
   import Icone from '../Icone.svelte';
   import { push, router } from 'svelte-spa-router';
   import { escopoValido } from '../../lib/busca/escopoBusca.svelte';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
   const escopo = $derived(escopoValido(new URLSearchParams(router.querystring ?? '').get('escopo')));
-  const placeholder = $derived(escopo === 'library' ? 'Buscar na minha biblioteca' : 'Buscar');
+  const dicio = $derived(dicionarioAtivo());
+  const placeholder = $derived(
+    escopo === 'library' ? t(dicio, 'nav.busca.biblioteca') : t(dicio, 'nav.busca.catalogo'),
+  );
+  const rotuloBusca = $derived(t(dicio, 'nav.busca.rotulo'));
 
   let focado = $state(false);
   let rascunho = $state('');
@@ -69,7 +73,7 @@
     class="entrada"
     type="search"
     placeholder={placeholder}
-    aria-label="Buscar"
+    aria-label={rotuloBusca}
     autocomplete="off"
     value={texto}
     oninput={digitar}

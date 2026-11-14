@@ -1,18 +1,9 @@
 <script module lang="ts">
   import type { LibraryHistoryEntry } from '../lib/ipc/types';
 
-  const FORMATADOR_DIA = new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const OPCOES_DIA = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } as const;
 
-  const FORMATADOR_HORA = new Intl.DateTimeFormat('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
+  const OPCOES_HORA = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
 
   export function rotaDoAlbumHistorico(albumId: string): string {
     return `/detail/${encodeURIComponent(albumId)}?tipo=album`;
@@ -24,13 +15,15 @@
     return `${rotaDoAlbumHistorico(albumId)}&faixa=${encodeURIComponent(entrada.trackId)}`;
   }
 
-  export function rotuloDoDia(dia: string): string {
+  export function rotuloDoDia(dia: string, locale = 'pt-BR'): string {
     const [ano, mes, numero] = dia.split('-').map(Number);
-    return FORMATADOR_DIA.format(new Date(ano ?? 0, (mes ?? 1) - 1, numero ?? 1));
+    return new Intl.DateTimeFormat(locale, OPCOES_DIA).format(
+      new Date(ano ?? 0, (mes ?? 1) - 1, numero ?? 1),
+    );
   }
 
-  export function horaDaExecucao(instanteMs: number): string {
-    return FORMATADOR_HORA.format(new Date(instanteMs));
+  export function horaDaExecucao(instanteMs: number, locale = 'pt-BR'): string {
+    return new Intl.DateTimeFormat(locale, OPCOES_HORA).format(new Date(instanteMs));
   }
 </script>
 
@@ -41,6 +34,8 @@
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { historicoCompleto, HistoricoCompleto } from '../lib/historicoCompleto.svelte';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import { dicionarioAtivo, idiomaAtual, t } from '../lib/i18n/index';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
   import { agruparHistorico } from '../lib/ipc/historico';
@@ -49,10 +44,18 @@
 
   let { historico = historicoCompleto }: { historico?: HistoricoCompleto } = $props();
 
+  const dicio = $derived(dicionarioAtivo());
+  const idioma = $derived(idiomaAtual.atual);
+
   const TAMANHO_CAPA = 160;
 
   const dias = $derived(agruparHistorico(historico.entradas));
   const semLinhas = $derived(historico.entradas.length === 0);
+  const semSessao = $derived(historico.codigo === 'unauthorized');
+
+  $effect(() => {
+    if (semSessao) sessaoAuth.encerrar();
+  });
 
   onMount(() => {
     void historico.carregarPrimeira();
@@ -75,7 +78,7 @@
 
 {#snippet linha(entrada: LibraryHistoryEntry, comArte: boolean)}
   {@const destino = rotaDaExecucao(entrada)}
-  {@const titulo = entrada.title ?? 'Faixa sem título'}
+  {@const titulo = entrada.title ?? t(dicio, 'biblioteca.historico.faixaSemTitulo')}
   <div class="linha" data-com-arte={comArte ? '' : undefined}>
     {#if comArte}
       {@render arte(entrada.imageId, titulo)}
@@ -91,7 +94,7 @@
       {/if}
     </span>
     <time class="hora" datetime={new Date(entrada.playedAt).toISOString()}>
-      {horaDaExecucao(entrada.playedAt)}
+      {horaDaExecucao(entrada.playedAt, idioma)}
     </time>
     {#if entrada.durationMs !== null}
       <span class="duracao">{formatarTempoMs(entrada.durationMs)}</span>
@@ -100,11 +103,20 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="historico-title">
-  <h1 id="historico-title" class="tl-visualmente-oculto" data-focus-key="route-library-historico" tabindex="-1">Histórico</h1>
+  <h1 id="historico-title" class="tl-visualmente-oculto" data-focus-key="route-library-historico" tabindex="-1">{t(dicio, 'biblioteca.historico.titulo')}</h1>
 
   {#if historico.carregando && semLinhas}
-    <Esqueleto variante="lista" rotulo="Carregando histórico…" quantidade={8} />
-  {:else if historico.erro && semLinhas}
+    <Esqueleto variante="lista" rotulo={t(dicio, 'biblioteca.historico.esqueleto')} quantidade={8} />
+  {:else if semSessao && semLinhas}
+    <article class="convite" aria-labelledby="historico-convite">
+      <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
+      <div class="convite-corpo">
+        <h2 id="historico-convite" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
+        <p class="convite-texto">{t(dicio, 'biblioteca.historico.convite.texto')}</p>
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+      </div>
+    </article>
+  {:else if historico.erro && semLinhas && !semSessao}
     <Falha
       mensagem={historico.erro}
       offline={historico.offline}
@@ -112,15 +124,18 @@
     />
   {:else if semLinhas}
     <Vazio
-      titulo="Nada ouvido ainda"
-      corpo="O que você tocar aparece aqui, separado por dia."
+      titulo={t(dicio, 'biblioteca.historico.vazio.titulo')}
+      corpo={t(dicio, 'biblioteca.historico.vazio.corpo')}
       glifo="recentes"
     />
   {:else}
+    {#if semSessao}
+      <p class="erro" role="alert">{t(dicio, 'so-com-sessao')} <a href="#/auth">{t(dicio, 'entrar-tidal')}</a></p>
+    {/if}
     {#each dias as dia (dia.dia)}
       <section class="dia" aria-labelledby={`historico-dia-${dia.dia}`}>
         <h2 id={`historico-dia-${dia.dia}`} class="dia-titulo">
-          <time datetime={dia.dia}>{rotuloDoDia(dia.dia)}</time>
+          <time datetime={dia.dia}>{rotuloDoDia(dia.dia, idioma)}</time>
         </h2>
         <ul class="lista">
           {#each dia.blocos as bloco (bloco.tipo === 'album' ? `album:${bloco.entradas[0]?.playId}` : `linha:${bloco.entrada.playId}`)}
@@ -129,7 +144,7 @@
                 <div class="album-cabecalho">
                   {@render arte(bloco.imageId, bloco.album)}
                   <a class="album-titulo" href={'#' + rotaDoAlbumHistorico(bloco.albumId)}>
-                    {bloco.album ?? 'Álbum sem título'}
+                    {bloco.album ?? t(dicio, 'biblioteca.historico.albumSemTitulo')}
                   </a>
                 </div>
                 <ul class="faixas">
@@ -153,7 +168,7 @@
     {#if historico.temMais}
       <div class="mais">
         <Botao desabilitado={historico.carregandoMais} aoClicar={() => void historico.carregarMais()}>
-          {historico.carregandoMais ? 'Carregando…' : 'Carregar mais'}
+          {historico.carregandoMais ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
         </Botao>
       </div>
     {/if}
@@ -167,6 +182,88 @@
     min-inline-size: 0;
     max-inline-size: var(--tl-size-content-max);
     margin-inline: auto;
+  }
+
+  .erro {
+    color: var(--tl-color-danger);
+    font-size: var(--tl-type-caption-size);
+    text-wrap: pretty;
+  }
+
+  .erro a {
+    color: var(--tl-color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: var(--tl-space-xxs);
+
+    &:hover {
+      color: var(--tl-color-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+  }
+
+  .convite {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
+
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
   }
 
   .dia {
@@ -319,5 +416,19 @@
     display: block flex;
     justify-content: center;
     padding-block-start: var(--tl-space-sm);
+  }
+
+  @media (pointer: coarse) {
+    .convite-acao {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .convite-acao {
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
   }
 </style>

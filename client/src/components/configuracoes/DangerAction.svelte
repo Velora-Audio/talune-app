@@ -1,7 +1,7 @@
 <script lang="ts">
   import Botao from '../comum/Botao.svelte';
   import Dialogo from '../comum/Dialogo.svelte';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   interface Propriedades {
     rotulo: string;
     titulo: string;
@@ -20,11 +20,15 @@
     descricao = null,
     consequenciaTitulo = null,
     consequenciaTexto = null,
-    textoConfirmar = 'Confirmar',
-    textoCancelar = 'Cancelar',
+    textoConfirmar,
+    textoCancelar,
     desabilitado = false,
     aoConfirmar,
   }: Propriedades = $props();
+
+  const dicio = $derived(dicionarioAtivo());
+  const confirmarVisivel = $derived(textoConfirmar ?? t(dicio, 'ajustes.confirmar'));
+  const cancelarVisivel = $derived(textoCancelar ?? t(dicio, 'ajustes.cancelar'));
 
   let aberto = $state(false);
 
@@ -50,8 +54,8 @@
     {descricao}
     {consequenciaTitulo}
     {consequenciaTexto}
-    {textoConfirmar}
-    {textoCancelar}
+    textoConfirmar={confirmarVisivel}
+    textoCancelar={cancelarVisivel}
     tomConfirmar="perigo"
     aoConfirmar={confirmar}
     aoCancelar={cancelar}

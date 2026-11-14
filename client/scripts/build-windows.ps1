@@ -11,7 +11,22 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $root
 
-if ($root -match ' ') {
+function Get-TargetDir([string]$ManifestDir) {
+    try {
+        $saida = & cargo metadata --format-version 1 --no-deps --manifest-path (Join-Path $ManifestDir "Cargo.toml") 2>$null
+        $diretorio = ($saida | ConvertFrom-Json).target_directory
+        if ($diretorio) {
+            return $diretorio
+        }
+    } catch {
+    }
+    if ($env:CARGO_TARGET_DIR) {
+        return $env:CARGO_TARGET_DIR
+    }
+    return (Join-Path $ManifestDir "target")
+}
+
+if (($root -match ' ') -and (-not $env:CARGO_TARGET_DIR)) {
     $env:CARGO_TARGET_DIR = "C:/tleng/tauri-build"
     Write-Host "CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR (caminho do repo tem espaco)"
 }
@@ -41,11 +56,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "tauri build falhou."
 }
 
-if ($env:CARGO_TARGET_DIR) {
-    $target = $env:CARGO_TARGET_DIR
-} else {
-    $target = Join-Path $root "src-tauri\target"
-}
+$target = Get-TargetDir (Join-Path $root "src-tauri")
 $bundle = Join-Path $target "release\bundle"
 
 $msi = Get-ChildItem (Join-Path $bundle "msi") -Filter "*.msi" -File -ErrorAction SilentlyContinue | Select-Object -First 1

@@ -69,9 +69,16 @@ describe('DeviceList', () => {
     expect(body).toContain('Modo exclusivo caiu para compartilhado.');
   });
 
+  it('padrão do sistema é a primeira opção e vale nulo', () => {
+    const { body } = render(DeviceList, { props: propriedades({ selecionado: null }) });
+
+    expect(body).toMatch(/<option value=""[^>]*>Padrão do sistema<\/option>/);
+    expect(body.indexOf('Padrão do sistema')).toBeLessThan(body.indexOf('Alto-falantes'));
+  });
+
   it('selecionar envia a intenção no change', () => {
     expect(fonte).toContain('onchange={trocar}');
-    expect(fonte).toContain('void aoSelecionar(escolhido)');
+    expect(fonte).toContain("alvo.value === '' ? null : alvo.value");
     expect(fonte).toContain('void aoRecarregar');
   });
 });

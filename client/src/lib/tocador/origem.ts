@@ -1,4 +1,7 @@
 import type { CatalogItemType, QueueSource } from '../ipc/types';
+import type { Dicionario } from '../i18n/dicionario';
+import { t } from '../i18n/dicionario';
+import { ptBR } from '../i18n/pt-BR';
 
 export interface LinhaOrigem {
   icone: '♪' | '◉';
@@ -6,6 +9,10 @@ export interface LinhaOrigem {
 }
 
 export const ROTULO_ORIGEM = 'Tocando de';
+
+export function rotuloOrigemTocandoDe(dicio?: Dicionario | null): string {
+  return t(dicio ?? ptBR, 'player.origem.tocando-de');
+}
 
 export function origemDaColecao(
   tipo: CatalogItemType,
@@ -30,14 +37,18 @@ export function origemDaBiblioteca(): QueueSource {
   return { kind: 'library', title: 'Músicas' };
 }
 
-export function linhaDaOrigem(origem: QueueSource | null | undefined): LinhaOrigem | null {
+export function linhaDaOrigem(
+  origem: QueueSource | null | undefined,
+  dicio?: Dicionario | null,
+): LinhaOrigem | null {
   if (!origem) return null;
+  const base = dicio ?? ptBR;
   const titulo = origem.title.trim();
   switch (origem.kind) {
     case 'library':
-      return { icone: '♪', texto: 'Músicas' };
+      return { icone: '♪', texto: t(base, 'player.origem.musicas') };
     case 'search':
-      return { icone: '♪', texto: 'Busca' };
+      return { icone: '♪', texto: t(base, 'player.origem.busca') };
     case 'album':
       return titulo === '' ? null : { icone: '◉', texto: titulo };
     case 'artist':

@@ -1,4 +1,7 @@
 <script module lang="ts">
+  import type { Dicionario } from '../../lib/i18n/dicionario';
+  import { ptBR } from '../../lib/i18n/pt-BR';
+  import { t as traduzir } from '../../lib/i18n/dicionario';
   export function formatarAno(dataOuAno: string | null | undefined): string | null {
     if (!dataOuAno) return null;
     const limpo = dataOuAno.trim();
@@ -8,35 +11,46 @@
     return null;
   }
 
-  export function formatarDuracaoCabecalho(duracaoMs: number | null | undefined): string | null {
+  export function formatarDuracaoCabecalho(
+    duracaoMs: number | null | undefined,
+    dicio?: Dicionario | null,
+  ): string | null {
     if (typeof duracaoMs !== 'number' || !Number.isFinite(duracaoMs) || duracaoMs <= 0) {
       return null;
     }
+    const base = dicio ?? ptBR;
     const minutosTotais = Math.round(duracaoMs / 60000);
     const horas = Math.floor(minutosTotais / 60);
     const minutos = minutosTotais % 60;
-    return horas > 0 ? `${horas}h ${minutos}min` : `${minutos}min`;
+    return horas > 0
+      ? traduzir(base, 'comum.duracao.hm', { h: horas, m: minutos })
+      : traduzir(base, 'comum.duracao.m', { m: minutos });
   }
 
-  export function formatarDuracaoTotal(duracaoMs: number | null | undefined): string | null {
+  export function formatarDuracaoTotal(
+    duracaoMs: number | null | undefined,
+    dicio?: Dicionario | null,
+  ): string | null {
     if (typeof duracaoMs !== 'number' || !Number.isFinite(duracaoMs) || duracaoMs <= 0) {
       return null;
     }
+    const base = dicio ?? ptBR;
     const totalSegundos = Math.round(duracaoMs / 1000);
     const minutos = Math.floor(totalSegundos / 60);
     const horas = Math.floor(minutos / 60);
     const minutosRestantes = minutos % 60;
 
     if (horas > 0) {
-      return `${horas} h ${minutosRestantes} min`;
+      return traduzir(base, 'comum.duracao-longa.hm', { h: horas, m: minutosRestantes });
     }
-    return `${minutos} min`;
+    return traduzir(base, 'comum.duracao-longa.m', { m: minutos });
   }
 </script>
 
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icone from '../Icone.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import Botao from './Botao.svelte';
   import IconeMaster from '../player/IconeMaster.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
@@ -89,7 +103,8 @@
   }: Propriedades = $props();
 
   const anoTexto = $derived(formatarAno(releaseDate));
-  const duracaoTexto = $derived(formatarDuracaoCabecalho(durationMs));
+  const dicio = $derived(dicionarioAtivo());
+  const duracaoTexto = $derived(formatarDuracaoCabecalho(durationMs, dicio));
   const capaUrl = $derived(urlDaCapa(images, imagemId, 640));
   const linkArtista = $derived(artistaId ? `#/detail/${artistaId}?tipo=artist` : null);
 
@@ -111,7 +126,7 @@
   });
 </script>
 
-<header class="cabecalho-album" aria-label={`Detalhes do álbum ${titulo}`}>
+<header class="cabecalho-album" aria-label={t(dicio, 'comum.detalhes-album', { titulo })}>
   <div class="capa-container">
     <div class="capa" data-imagem-id={imagemId ?? undefined}>
       {#if capaUrl}
@@ -140,7 +155,7 @@
       <button
         type="button"
         class="tocar-capa"
-        aria-label={`Reproduzir ${titulo}`}
+        aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo })}
         onclick={() => aoReproduzir()}
       >
         <Icone nome="tocar" />
@@ -167,7 +182,7 @@
 
         {#if typeof itemCount === 'number' && itemCount > 0}
           <span class="separador">·</span>
-          <span>{itemCount} {itemCount === 1 ? 'faixa' : 'faixas'}</span>
+          <span>{itemCount === 1 ? t(dicio, 'comum.faixa-sing', { n: itemCount }) : t(dicio, 'comum.faixa-plur', { n: itemCount })}</span>
         {/if}
 
         {#if duracaoTexto}
@@ -178,7 +193,7 @@
         <IconeMaster tier={qualityTier} />
 
         {#if explicito}
-          <span class="selo-explicito" aria-label="Conteúdo explícito" title="Explícito">
+          <span class="selo-explicito" aria-label={t(dicio, 'comum.explicito')} title={t(dicio, 'comum.explicito-curto')}>
             <Icone nome="explicito" tamanho="pequeno" />
           </span>
         {/if}
@@ -189,7 +204,7 @@
       <Botao variante="primario" aoClicar={aoReproduzir}>
         <span class="conteudo-botao">
           <Icone nome="tocar" />
-          <span>Reproduzir</span>
+          <span>{t(dicio, 'comum.reproduzir')}</span>
         </span>
       </Botao>
 
@@ -197,7 +212,7 @@
         <Botao variante="secundario" aoClicar={aoEmbaralhar}>
           <span class="conteudo-botao">
             <Icone nome="embaralhar" />
-            <span>Aleatório</span>
+            <span>{t(dicio, 'comum.aleatorio')}</span>
           </span>
         </Botao>
       {/if}
@@ -206,7 +221,7 @@
         <button
           type="button"
           class={['botao-acao', favoritado && 'ativo']}
-          aria-label={favoritado ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+          aria-label={favoritado ? t(dicio, 'comum.remover-favoritos') : t(dicio, 'comum.adicionar-favoritos')}
           aria-pressed={favoritado}
           disabled={favoritarDesabilitado}
           title={favoritarMotivo ?? undefined}
@@ -220,7 +235,7 @@
         <button
           type="button"
           class="botao-acao"
-          aria-label="Mais opções do álbum"
+          aria-label={t(dicio, 'comum.mais-opcoes-album')}
           onclick={aoAbrirMenu}
         >
           <Icone nome="reticencias" />

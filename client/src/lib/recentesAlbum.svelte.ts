@@ -1,5 +1,5 @@
 import { libraryRecentAlbums } from './ipc/commands';
-import { engineIndisponivel, mensagemDoErro } from './ipc/falha';
+import { codigoDoErro, engineIndisponivel, mensagemDoErro } from './ipc/falha';
 import type {
   LibraryRecentAlbumEntry,
   LibraryRecentAlbumsPage,
@@ -20,6 +20,7 @@ export class RecentesAlbum {
   carregandoMais = $state(false);
   erro = $state<string | null>(null);
   offline = $state(false);
+  codigo = $state<string | null>(null);
   temMais = $derived(this.entradas.length < this.total);
 
   #pedido = 0;
@@ -32,6 +33,7 @@ export class RecentesAlbum {
     this.carregandoMais = false;
     this.erro = null;
     this.offline = false;
+    this.codigo = null;
     if (!manter) {
       this.entradas = [];
       this.total = 0;
@@ -46,6 +48,7 @@ export class RecentesAlbum {
       if (manter && this.entradas.length > 0) return;
       this.erro = mensagemDoErro(falha, 'A biblioteca não respondeu à consulta.');
       this.offline = engineIndisponivel(falha, this.erro);
+      this.codigo = codigoDoErro(falha);
     } finally {
       if (pedido === this.#pedido) this.carregando = false;
     }
@@ -57,6 +60,7 @@ export class RecentesAlbum {
     this.carregandoMais = true;
     this.erro = null;
     this.offline = false;
+    this.codigo = null;
     try {
       const pagina = await this.deps.listar({
         limit: LIMITE_GRADE,
@@ -69,6 +73,7 @@ export class RecentesAlbum {
       if (pedido !== this.#pedido) return;
       this.erro = mensagemDoErro(falha, 'A biblioteca não respondeu à consulta.');
       this.offline = engineIndisponivel(falha, this.erro);
+      this.codigo = codigoDoErro(falha);
     } finally {
       if (pedido === this.#pedido) this.carregandoMais = false;
     }

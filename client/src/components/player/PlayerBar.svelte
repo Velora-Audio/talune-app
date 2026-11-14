@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { VarianteTocador } from '../../lib/ipc/modoTocador.svelte';
   import type { PlaybackQuality } from '../../lib/ipc/types';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import { efeitos } from '../../lib/janela/efeitos.svelte';
@@ -24,6 +25,7 @@
 
   const tocador = getTocador();
   let folhaQualidadeAberta = $state(false);
+  const dicio = $derived(dicionarioAtivo());
   const vazio = $derived(tocador.faixaId === '');
   const estado = $derived(estadoCaixa(tocador.faixaId));
   const tierSelo = $derived(tierConhecido(tocador.qualidadeTier));
@@ -104,7 +106,7 @@
       aoAcionar={() => {}}
     />
     <BotaoIcone
-      rotulo="Fila"
+      rotulo={t(dicio, 'player.fila')}
       nome="fila"
       foco="tocador-fila"
       pressionado={filaPainel.aberta}

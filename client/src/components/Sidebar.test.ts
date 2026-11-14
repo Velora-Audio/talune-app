@@ -25,6 +25,15 @@ vi.mock('svelte-spa-router', () => ({
     },
   },
 }));
+vi.mock('../lib/tocador/Tocador.svelte', () => ({
+  getTocador: () => ({
+    atualizar: () => Promise.resolve(),
+    tocarLista: () => Promise.resolve(true),
+    faixaId: '',
+    tocando: false,
+  }),
+  setTocador: () => {},
+}));
 
 const fonte = readFileSync(new URL('./Sidebar.svelte', import.meta.url), 'utf8');
 const css = fonte.slice(fonte.indexOf('<style>'));
@@ -138,22 +147,25 @@ describe('Sidebar', () => {
 
     expect(bloco).toContain('href="#/"');
     expect(bloco).toContain("aria-current={rotaAtual('/')}");
-    expect(bloco).toContain("title={barraLateral.recolhida ? 'Música'");
+    expect(bloco).toContain('janela.musica');
   });
 
   it('o toggle troca de glifo: seta para cada lado, sem giro', () => {
-    const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
+    const inicio = fonte.indexOf('class="recolher"');
+    const botao = fonte.slice(inicio, fonte.indexOf('</button>', inicio));
 
     expect(botao).toContain("nome={barraLateral.recolhida ? 'expandir' : 'recolher'}");
     expect(fonte).not.toContain('rotate');
   });
 
   it('o rótulo acessível acompanha o estado', () => {
-    const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
-    const alterna = "barraLateral.recolhida ? 'Expandir barra lateral' : 'Recolher barra lateral'";
+    const inicio = fonte.indexOf('class="recolher"');
+    const botao = fonte.slice(inicio, fonte.indexOf('</button>', inicio));
 
-    expect(botao).toContain(`aria-label={${alterna}}`);
-    expect(botao).toContain(`title={${alterna}}`);
+    expect(botao).toContain('aria-label={alternarRotulo}');
+    expect(botao).toContain('title={alternarRotulo}');
+    expect(fonte).toContain('rail.expandir');
+    expect(fonte).toContain('rail.recolher');
     expect(botao).toContain('aria-expanded={!barraLateral.recolhida}');
   });
 
@@ -215,7 +227,8 @@ describe('Sidebar', () => {
   });
 
   it('o glifo do toggle é o pequeno, sem mexer na caixa de clique', () => {
-    const botao = fonte.slice(fonte.indexOf('class="recolher"'), fonte.indexOf('</button>'));
+    const inicio = fonte.indexOf('class="recolher"');
+    const botao = fonte.slice(inicio, fonte.indexOf('</button>', inicio));
 
     expect(botao).toContain('tamanho="pequeno"');
   });
@@ -510,6 +523,7 @@ describe('Sidebar com playlists', () => {
 const recentes: ItemRecente[] = [
   {
     id: 'album:10',
+    itemId: '10',
     tipo: 'album',
     rotulo: 'Maré de Vidro',
     subtipo: 'Álbum',
@@ -518,6 +532,7 @@ const recentes: ItemRecente[] = [
   },
   {
     id: 'playlist:p1',
+    itemId: 'p1',
     tipo: 'playlist',
     rotulo: 'Sessão da noite',
     subtipo: null,
@@ -568,6 +583,7 @@ describe('Sidebar com tocados recentemente', () => {
   it('sem imagem, artista cai nas iniciais e o glifo do tipo não aparece', () => {
     const artista: ItemRecente = {
       id: 'artist:7',
+      itemId: '7',
       tipo: 'artist',
       rotulo: 'Íris Cobalto',
       subtipo: null,
@@ -629,6 +645,22 @@ describe('Sidebar com tocados recentemente', () => {
 
     expect(body).not.toContain('Tocados recentemente');
     expect(body).toContain('>Coleção<');
+  });
+
+  it('cada recente tem botão de play com nome acessível, sem quebrar o link', () => {
+    const { body } = render(Sidebar, { props: { logada: true, recentes } });
+
+    expect(body).toContain('aria-label="Reproduzir Maré de Vidro"');
+    expect(body).toContain('aria-label="Reproduzir Sessão da noite"');
+    expect(body).toContain('href="#/detail/10?tipo=album"');
+  });
+
+  it('o play passa pelo detalhe e pela fila existentes', () => {
+    expect(fonte).toContain('tocarRecente');
+    expect(fonte).toContain('catalogAlbum');
+    expect(fonte).toContain('catalogArtist');
+    expect(fonte).toContain('catalogPlaylist');
+    expect(fonte).toContain('tocarLista');
   });
 
   it('colapsada, mantém só a capa com nome acessível', () => {

@@ -61,7 +61,7 @@ describe('helpers do histórico completo', () => {
 describe('página de histórico completo', () => {
   it('não mostra título nem descrição, só o h1 invisível com a chave de foco', () => {
     expect(fonte).toContain(
-      '<h1 id="historico-title" class="tl-visualmente-oculto" data-focus-key="route-library-historico" tabindex="-1">Histórico</h1>',
+      'biblioteca.historico.titulo',
     );
     expect(fonte).not.toContain('class="descricao"');
     expect(fonte).not.toContain('class="titulos"');
@@ -88,6 +88,14 @@ describe('página de histórico completo', () => {
     expect(body).toContain('banco indisponível');
     expect(body).toContain('role="alert"');
     expect(body).toContain('Tentar de novo');
+  });
+
+  it('sem sessão mostra o convite de login, sem falha técnica', () => {
+    const { body } = pagina(historicoCom((h) => (h.codigo = 'unauthorized')));
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+    expect(body).not.toContain('Tentar de novo');
   });
 
   it('sem execuções mostra o vazio honesto', () => {

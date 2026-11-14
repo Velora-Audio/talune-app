@@ -1,5 +1,7 @@
 <script module lang="ts">
   import type { LibraryRecentAlbumEntry, QueueSource } from '../lib/ipc/types';
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { dicionarioAtivo, formatarNumero, idiomaAtual, plural, t } from '../lib/i18n/index';
 
   export function faixasDoAlbumRecente(entrada: LibraryRecentAlbumEntry) {
     return entrada.tracks ?? [];
@@ -14,11 +16,32 @@
     };
   }
 
-  export function rotuloDasFaixasCurtidas(quantidade: number, itemCount: number | null): string {
-    if (itemCount === null) {
-      return quantidade === 1 ? '1 faixa curtida' : `${quantidade} faixas curtidas`;
+  export function rotuloDasFaixasCurtidas(
+    quantidade: number,
+    itemCount: number | null,
+    dicio?: Dicionario,
+    locale = 'pt-BR',
+  ): string {
+    if (!dicio) {
+      if (itemCount === null) {
+        return quantidade === 1 ? '1 faixa curtida' : `${quantidade} faixas curtidas`;
+      }
+      return `${quantidade} de ${itemCount} faixas curtidas`;
     }
-    return `${quantidade} de ${itemCount} faixas curtidas`;
+    if (itemCount !== null) {
+      return t(dicio, 'biblioteca.recenteAlbum.resumo.comTotal', {
+        quantidade: formatarNumero(quantidade, locale),
+        total: formatarNumero(itemCount, locale),
+      });
+    }
+    return plural(
+      quantidade,
+      t(dicio, 'biblioteca.recenteAlbum.resumo.um'),
+      t(dicio, 'biblioteca.recenteAlbum.resumo.outras', {
+        quantidade: formatarNumero(quantidade, locale),
+      }),
+      locale,
+    );
   }
 </script>
 
@@ -40,6 +63,9 @@
   }: { params?: { albumId?: string }; colecao?: RecentesAlbum } = $props();
 
   const tocador = getTocador();
+
+  const dicio = $derived(dicionarioAtivo());
+  const idioma = $derived(idiomaAtual.atual);
 
   let entrada = $state<LibraryRecentAlbumEntry | null>(null);
   let pagina = $state<CatalogDetailPage | null>(null);
@@ -74,10 +100,10 @@
       if (pedido !== pedidoAtual) return;
       pagina = detalhe;
       entrada = recente;
-      if (recente === null) erro = 'Esta adição recente não foi encontrada.';
+      if (recente === null) erro = t(dicio, 'biblioteca.recenteAlbum.naoEncontrada');
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
-      erro = mensagemDoErro(falha, 'Não foi possível carregar o álbum.');
+      erro = mensagemDoErro(falha, t(dicio, 'biblioteca.recenteAlbum.falha'));
       offline = engineIndisponivel(falha, erro);
     } finally {
       if (pedido === pedidoAtual) carregando = false;
@@ -100,11 +126,11 @@
   }
 </script>
 
-<section class="rota" aria-label="Álbum com faixas curtidas">
-  <a class="voltar" href="#/library/recentes">Voltar para Adições recentes</a>
+<section class="rota" aria-label={t(dicio, 'biblioteca.recenteAlbum.aria')}>
+  <a class="voltar" href="#/library/recentes">{t(dicio, 'biblioteca.recenteAlbum.voltar')}</a>
 
   {#if carregando}
-    <Esqueleto variante="detalhe" rotulo="Carregando álbum" quantidade={4} />
+    <Esqueleto variante="detalhe" rotulo={t(dicio, 'biblioteca.recenteAlbum.esqueleto')} quantidade={4} />
   {:else if erro}
     <Falha
       mensagem={erro}
@@ -115,7 +141,7 @@
     <div class="conteudo">
       <CabecalhoAlbum
         titulo={item.title}
-        artista={item.subtitle ?? entrada.album.subtitle ?? 'Vários Artistas'}
+        artista={item.subtitle ?? entrada.album.subtitle ?? t(dicio, 'biblioteca.recenteAlbum.varios')}
         artistaId={item.artistId}
         imagemId={item.imageId}
         videoCoverId={item.videoCoverId}
@@ -129,12 +155,12 @@
       />
 
       {#if faixas.length === 0}
-        <Vazio titulo="Nenhuma faixa curtida" corpo="O core não devolveu faixas para esta entrada." />
+        <Vazio titulo={t(dicio, 'biblioteca.recenteAlbum.vazio.titulo')} corpo={t(dicio, 'biblioteca.recenteAlbum.vazio.corpo')} />
       {:else}
         <p class="resumo">
-          {rotuloDasFaixasCurtidas(faixas.length, item.itemCount)}
+          {rotuloDasFaixasCurtidas(faixas.length, item.itemCount, dicio, idioma)}
         </p>
-        <div class="lista-faixas" aria-label="Faixas curtidas deste álbum">
+        <div class="lista-faixas" aria-label={t(dicio, 'biblioteca.recenteAlbum.lista.rotulo')}>
           {#each faixas as faixa, indice (faixa.id)}
             <LinhaFaixa
               id={faixa.id}

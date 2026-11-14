@@ -1,6 +1,6 @@
 [package]
 name = "talune-client"
-version = "1.0.0"
+version = "1.1.0"
 description = "Talune client shell"
 edition = "2021"
 publish = false

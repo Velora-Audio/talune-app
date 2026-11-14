@@ -23,6 +23,7 @@ import Library, {
   descreverErroBiblioteca,
   entradasDeOrdenacao,
   estadoHub,
+  esvaziarHub,
   GRUPOS_HUB,
   itemDaBiblioteca,
   LIMITE_CARROSSEL,
@@ -30,6 +31,7 @@ import Library, {
   ORDENACOES_POR_KIND,
   ordenacoesDe,
   rotuloTotal,
+  sessaoHub,
 } from './Library.svelte';
 
 const fonte = readFileSync(new URL('./Library.svelte', import.meta.url), 'utf8');
@@ -80,10 +82,7 @@ function entrada(extra: Partial<LibraryRecentAlbumEntry> = {}): LibraryRecentAlb
 }
 
 function repousarHub(): void {
-  for (const grupo of GRUPOS_HUB) {
-    if (grupo.kind === null) continue;
-    estadoHub[grupo.kind] = { itens: [], carregando: false, erro: null, offline: false };
-  }
+  esvaziarHub();
   recentesAlbum.entradas = [];
   recentesAlbum.total = 0;
   recentesAlbum.carregando = false;
@@ -369,10 +368,10 @@ describe('hub da coleção em carrosséis', () => {
   });
 
   it('mostra progresso com cancelar e convites honestos na hub', () => {
-    expect(fonte).toContain('Sincronizando sua coleção…');
+    expect(fonte).toContain('biblioteca.sincronizando');
     expect(fonte).toContain('colecaoSync.cancelar()');
-    expect(fonte).toContain('Entre para sincronizar sua coleção');
-    expect(fonte).toContain('Coleção vazia');
+    expect(fonte).toContain('entre-sincronizar');
+    expect(fonte).toContain('biblioteca.vazia.titulo');
     expect(fonte).toContain("href=\"#/explore\"");
   });
 
@@ -655,6 +654,12 @@ describe('estados de sincronização da listagem', () => {
     expect(body).toContain('rede caiu');
     expect(body).toContain('Tentar de novo');
   });
+
+  it('consulta sem sessão vira convite de login, sem falha técnica', () => {
+    expect(fonte).toContain('exigeLoginLista');
+    expect(fonte).toContain('biblioteca.convite.colecao');
+    expect(fonte).toContain("sessaoAuth.encerrar()");
+  });
 });
 
 describe('tabela de Músicas', () => {
@@ -733,6 +738,25 @@ describe('recarga silenciosa dos carrosséis', () => {
 
     expect(estadoHub.albums.erro).toBe('rede caiu');
   });
+
+  it('unauthorized no carrossel marca falta de sessão e esvazia o grupo', async () => {
+    estadoHub.albums.itens = [trilho()];
+    invoke.mockRejectedValue({ code: 'unauthorized', message: 'unauthorized' });
+
+    await carregarGrupoHub('albums', true);
+
+    expect(sessaoHub.exigeLogin).toBe(true);
+    expect(estadoHub.albums.itens).toEqual([]);
+  });
+
+  it('recarga ok limpa a falta de sessão anterior', async () => {
+    sessaoHub.exigeLogin = true;
+    invoke.mockResolvedValue({ items: [], total: 0 });
+
+    await carregarHub();
+
+    expect(sessaoHub.exigeLogin).toBe(false);
+  });
 });
 
 describe('tela da coleção', () => {
@@ -740,7 +764,7 @@ describe('tela da coleção', () => {
     expect(fonte).toContain('libraryQuery({ kind, limit: LIMITE, offset: 0, sort })');
     expect(fonte).toContain('offset: itens.length');
     expect(fonte).toContain('pagina.total');
-    expect(fonte).toContain('Carregar mais');
+    expect(fonte).toContain('carregar-mais');
   });
 
   it('atualiza pelo estado de sincronização e mostra as estatísticas devolvidas', () => {
@@ -755,16 +779,50 @@ describe('tela da coleção', () => {
   });
 
   it('trata carregando, erro e vazio sem simular item', () => {
-    expect(fonte).toContain('Carregando…');
+    expect(fonte).toContain('carregando');
     expect(fonte).toContain('Esqueleto');
     expect(fonte).toContain('Falha');
-    expect(fonte).toContain('Nada por aqui');
-    expect(fonte).toContain('Em construção');
-    expect(fonte).toContain('Sua coleção está vazia');
+    expect(fonte).toContain('nada-por-aqui');
+    expect(fonte).toContain('biblioteca.emConstrucao');
+    expect(fonte).toContain('biblioteca.vazia.corpo');
     expect(fonte).not.toContain('acaoRotulo="Sincronizar"');
   });
 
   it('não usa HTML cru nem comentário novo', () => {
     expect(fonte).not.toContain('{@html}');
+  });
+});
+
+describe('abas da coleção na página', () => {
+  it('mostra tablist com quatro abas, contagem e só a aba ativa selecionada', () => {
+    colecaoSync.estado = 'sincronizado';
+    colecaoSync.resposta = { tracks: 1200, albums: 8, artists: 3, playlists: 0 };
+
+    const { body } = render(Library, { props: { params: { colecao: 'albuns' } } });
+
+    expect(body).toContain('role="tablist"');
+    expect(body).toContain('aria-label="Seções da coleção"');
+    expect(body.match(/role="tab"/g)).toHaveLength(4);
+    expect(body.match(/role="tab"[^>]*aria-selected="true"/g)).toHaveLength(1);
+    expect(body).toMatch(/id="colecao-aba-albuns"[^>]*aria-selected="true"/);
+    expect(body).toContain('aria-label="Músicas: 1.200 resultados"');
+    expect(body).toContain('aria-label="Playlists: nenhum resultado"');
+  });
+
+  it('liga a aba ativa ao painel por aria-labelledby', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'faixas' } } });
+
+    expect(body).toMatch(/role="tabpanel"[^>]*aria-labelledby="colecao-aba-faixas"/);
+    expect(body).toMatch(/id="colecao-aba-faixas"[^>]*aria-controls="colecao-painel"/);
+  });
+
+  it('não mostra abas nas coleções sem contrato nem no hub', () => {
+    expect(render(Library, { props: { params: { colecao: 'videos' } } }).body).not.toContain('role="tablist"');
+    expect(render(Library, { props: { params: {} } }).body).not.toContain('role="tablist"');
+  });
+
+  it('navega por hash e usa o subtítulo com ano nos álbuns', () => {
+    expect(fonte).toContain('rotaDaAba');
+    expect(fonte).toContain('subtituloDoAlbum');
   });
 });

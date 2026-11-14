@@ -92,13 +92,17 @@ fi
 
 npx tauri build --target "$BUILD_TARGET"
 
-if [ -n "${CARGO_TARGET_DIR:-}" ]; then
-  case "$CARGO_TARGET_DIR" in
-    /*) TARGET_DIR="$CARGO_TARGET_DIR" ;;
-    *) TARGET_DIR="$ROOT/src-tauri/$CARGO_TARGET_DIR" ;;
-  esac
-else
-  TARGET_DIR="$ROOT/src-tauri/target"
+TARGET_JSON="$(cargo metadata --format-version 1 --no-deps --manifest-path "$ROOT/src-tauri/Cargo.toml" 2>/dev/null || true)"
+TARGET_DIR="$(printf '%s' "$TARGET_JSON" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{try{process.stdout.write(JSON.parse(s).target_directory);}catch{}});')"
+if [ -z "$TARGET_DIR" ]; then
+  if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    case "$CARGO_TARGET_DIR" in
+      /*) TARGET_DIR="$CARGO_TARGET_DIR" ;;
+      *) TARGET_DIR="$ROOT/src-tauri/$CARGO_TARGET_DIR" ;;
+    esac
+  else
+    TARGET_DIR="$ROOT/src-tauri/target"
+  fi
 fi
 
 BUNDLE_DIR="$TARGET_DIR/$BUILD_TARGET/release/bundle"

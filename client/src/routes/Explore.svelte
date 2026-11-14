@@ -1,7 +1,8 @@
 <script module lang="ts">
   import { catalogAlbum, catalogArtist, catalogExplore, catalogPlaylist, queuePlay, queueTrack } from '../lib/ipc/commands';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
-  import { derivarRegiao, idiomaDoNavegador } from '../lib/ipc/regiao';
+  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { derivarRegiao } from '../lib/ipc/regiao';
+  import { idiomaAtual } from '../lib/i18n/idioma.svelte';
   import type { CatalogHomeItem, CatalogHomePage, CatalogHomeSection } from '../lib/ipc/types';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
@@ -11,6 +12,7 @@
     pagina: CatalogHomePage | null;
     erro: string | null;
     offline: boolean;
+    exigeLogin: boolean;
   }
 
   export const LIMITE_EXPLORAR = 20;
@@ -20,6 +22,7 @@
     pagina: null,
     erro: null,
     offline: false,
+    exigeLogin: false,
   });
 
   let pedidoAtual = 0;
@@ -52,13 +55,14 @@
   }
 
 
-  export async function carregarExplorar(): Promise<void> {
+  export async function carregarExplorar(fallbackErro: string): Promise<void> {
     const pedido = ++pedidoAtual;
     estadoExplorar.carregando = true;
     estadoExplorar.erro = null;
     estadoExplorar.offline = false;
+    estadoExplorar.exigeLogin = false;
     estadoExplorar.pagina = null;
-    const { country, locale } = derivarRegiao(idiomaDoNavegador());
+    const { country, locale } = derivarRegiao(idiomaAtual.atual);
 
     try {
       const pagina = await catalogExplore({ limit: LIMITE_EXPLORAR, country, locale });
@@ -67,14 +71,18 @@
       estadoExplorar.carregando = false;
     } catch (erro) {
       if (pedido !== pedidoAtual) return;
-      estadoExplorar.erro = mensagemDoErro(erro, 'O core não respondeu ao pedido do Explorar.');
-      estadoExplorar.offline = engineIndisponivel(erro, estadoExplorar.erro);
+      if (codigoDoErro(erro) === 'unauthorized') {
+        estadoExplorar.exigeLogin = true;
+      } else {
+        estadoExplorar.erro = mensagemDoErro(erro, fallbackErro);
+        estadoExplorar.offline = engineIndisponivel(erro, estadoExplorar.erro);
+      }
       estadoExplorar.carregando = false;
     }
   }
 
-  export function recarregarExplorar(): void {
-    void carregarExplorar();
+  export function recarregarExplorar(fallbackErro: string): void {
+    void carregarExplorar(fallbackErro);
   }
 </script>
 
@@ -88,8 +96,11 @@
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { dicionarioAtivo, t } from '../lib/i18n/index';
 
   const tocador = getTocador();
+  const dicio = $derived(dicionarioAtivo());
+  const erroExplorar = $derived(t(dicio, 'explorar.erro.nucleo'));
   const logada = $derived(sessaoAuth.logada);
   const pagina = $derived(estadoExplorar.pagina);
   const imagens = $derived(pagina?.images ?? null);
@@ -97,6 +108,10 @@
   const convite = $derived(
     logada ? null : (pagina?.sections.find((secao) => secao.requiresSession) ?? null),
   );
+
+  $effect(() => {
+    if (estadoExplorar.exigeLogin) sessaoAuth.encerrar();
+  });
 
   function itensDe(secao: CatalogHomeSection): ItemTrilho[] {
     return secao.items.map(itemDoTrilho);
@@ -149,14 +164,14 @@
 
   $effect(() => {
     recargaDeCapas.rearmar();
-    void carregarExplorar();
+    void carregarExplorar(erroExplorar);
   });
 
   $effect(() => {
     const geracao = recargaDeCapas.geracao;
     if (geracao !== geracaoDeCapas) {
       geracaoDeCapas = geracao;
-      void carregarExplorar();
+      void carregarExplorar(erroExplorar);
     }
   });
 </script>
@@ -166,7 +181,7 @@
     <figure class="video" data-tipo="video">
       <div class="video-quadro" aria-hidden="true">
         <Icone nome="video" tamanho="grande" />
-        <span class="video-selo">Vídeo</span>
+        <span class="video-selo">{t(dicio, 'explorar.video.selo')}</span>
       </div>
 
       <figcaption class="video-texto">
@@ -195,22 +210,36 @@
 {/snippet}
 
 <section class="rota" aria-labelledby="explore-title">
-  <h1 id="explore-title" class="tl-visualmente-oculto" data-focus-key="route-explore" tabindex="-1">Explorar</h1>
+  <h1 id="explore-title" class="tl-visualmente-oculto" data-focus-key="route-explore" tabindex="-1">{t(dicio, 'explorar.titulo')}</h1>
 
   {#if estadoExplorar.carregando}
-    <Esqueleto variante="trilhos" rotulo="Carregando o Explorar" />
+    <Esqueleto variante="trilhos" rotulo={t(dicio, 'explorar.carregando')} />
+  {:else if estadoExplorar.exigeLogin}
+    <article class="convite" aria-labelledby="explore-convite">
+      <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
+
+      <div class="convite-corpo">
+        <h2 id="explore-convite" class="convite-titulo">{t(dicio, 'explorar.convite.titulo')}</h2>
+
+        <p class="convite-texto">
+          {t(dicio, 'explorar.convite.texto')}
+        </p>
+
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+      </div>
+    </article>
   {:else if estadoExplorar.erro}
     <Falha
       mensagem={estadoExplorar.erro}
       offline={estadoExplorar.offline}
-      aoTentarDeNovo={recarregarExplorar}
+      aoTentarDeNovo={() => recarregarExplorar(erroExplorar)}
     />
   {:else if secoes.length === 0 && !convite}
     <Vazio
-      titulo="O catálogo não trouxe nada para explorar"
-      corpo="O core respondeu ao Explorar sem seções."
-      acaoRotulo="Tentar de novo"
-      aoAcao={recarregarExplorar}
+      titulo={t(dicio, 'explorar.vazio.titulo')}
+      corpo={t(dicio, 'explorar.vazio.corpo')}
+      acaoRotulo={t(dicio, 'tentar-de-novo')}
+      aoAcao={() => recarregarExplorar(erroExplorar)}
     />
   {:else}
     <div class="secoes">
@@ -226,8 +255,7 @@
 
           {#if temVideo(secao)}
             <p class="nota-video">
-              Vídeos aparecem só para descoberta: o molde 16:9 e a reprodução chegam quando o
-              contrato do cliente os tiver.
+              {t(dicio, 'explorar.video.nota')}
             </p>
           {/if}
         </div>
@@ -238,20 +266,19 @@
           <p class="convite-chamada">{convite.title}</p>
 
           <div class="convite-corpo">
-            <h2 id="explore-convite" class="convite-titulo">Sua conta abre esta descoberta</h2>
+            <h2 id="explore-convite" class="convite-titulo">{t(dicio, 'explorar.convite.titulo')}</h2>
 
             <p class="convite-texto">
-              Esta seção do Explorar só chega com sessão. Entre com a sua conta TIDAL para ver o
-              que o core preparou para você.
+              {t(dicio, 'explorar.convite.texto')}
             </p>
 
-            <a class="convite-acao" href="#/auth">Entrar com TIDAL</a>
+            <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
           </div>
         </article>
       {/if}
 
       <p class="nota-busca">
-        Procurando algo específico? <a href="#/search">Buscar no catálogo</a>.
+        {t(dicio, 'explorar.busca.chamada')} <a href="#/search">{t(dicio, 'explorar.busca.acao')}</a>.
       </p>
     </div>
   {/if}
