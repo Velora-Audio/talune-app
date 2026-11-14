@@ -11,6 +11,7 @@ import { descreverErroDeSaida } from './saida';
 class SaidaAudio {
   dispositivos = $state<DeviceSummary[] | null>(null);
   selecionado = $state<string | null>(null);
+  seguirPadrao = $state<boolean>(true);
   modo = $state<string | null>(null);
   exclusivo = $state<boolean | null>(null);
   volumeTravado = $state(false);
@@ -25,9 +26,6 @@ class SaidaAudio {
     try {
       const lista = await devicesList();
       this.dispositivos = lista;
-      if (this.selecionado === null) {
-        this.selecionado = lista.find((dispositivo) => dispositivo.isDefault)?.id ?? null;
-      }
     } catch (erro) {
       this.erro = descreverErroDeSaida(erro);
     } finally {
@@ -43,10 +41,11 @@ class SaidaAudio {
     }
   }
 
-  async selecionar(id: string): Promise<void> {
+  async selecionar(id: string | null): Promise<void> {
     this.erro = null;
     try {
       const status = await deviceSelect(id);
+      this.seguirPadrao = id === null;
       this.aplicar(status);
     } catch (erro) {
       this.erro = descreverErroDeSaida(erro);
@@ -68,7 +67,8 @@ class SaidaAudio {
   aplicar(status: QueueStatus): void {
     this.modo = status.mode;
     this.exclusivo = status.mode === 'exclusive' ? true : status.mode === 'shared' ? false : null;
-    if (status.deviceId !== null) this.selecionado = status.deviceId;
+    if (this.seguirPadrao) this.selecionado = null;
+    else if (status.deviceId !== null) this.selecionado = status.deviceId;
     this.volumeTravado = status.volumeLocked === true;
     this.volumeLockReason = status.volumeLockReason;
     this.fallback = status.fallback;

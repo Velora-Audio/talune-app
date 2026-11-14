@@ -1833,12 +1833,12 @@ pub async fn devices_list() -> Result<Vec<DeviceSummary>, EngineError> {
 pub async fn device_select(
     app: AppHandle,
     state: State<'_, Mutex<FakePlayer>>,
-    device_id: String,
+    device_id: Option<String>,
 ) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
         let status = {
             let mut player = lock_player(&state)?;
-            player.device_id = Some(device_id);
+            player.device_id = device_id;
             status_for(&player)?
         };
         emit_status(&app, &status)?;
