@@ -4,6 +4,8 @@
   "method": "scrobble.status",
   "result": {
     "connected": true,
-    "username": "ouvinte42"
+    "username": "ouvinte42",
+    "pending": 3,
+    "enabled": true
   }
 }

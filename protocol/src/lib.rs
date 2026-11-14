@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 23;
+pub const PROTOCOL_MINOR: u16 = 25;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -645,6 +645,16 @@ pub mod cover_settings {
 
     pub fn is_cache_budget_mb(value: u32) -> bool {
         CACHE_BUDGETS_MB.contains(&value)
+    }
+}
+
+pub mod scrobble_settings {
+    pub const KEY_ENABLED: &str = "scrobble.enabled";
+
+    pub const DEFAULT_ENABLED: bool = false;
+
+    pub fn is_key(key: &str) -> bool {
+        key == KEY_ENABLED
     }
 }
 
@@ -1776,6 +1786,10 @@ pub mod payloads {
         pub connected: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub username: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pending: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub enabled: Option<bool>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1982,11 +1996,26 @@ pub mod payloads {
         pub kind: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub seed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub container: Option<i64>,
     }
 
     impl QueueShuffleScope {
         pub fn is_known_kind(&self) -> bool {
             crate::queue_scope_kinds::ALL.contains(&self.kind.as_str())
+        }
+
+        pub fn needs_container_kind(&self) -> bool {
+            matches!(
+                self.kind.as_str(),
+                crate::queue_scope_kinds::ALBUMS
+                    | crate::queue_scope_kinds::ARTISTS
+                    | crate::queue_scope_kinds::PLAYLISTS
+            )
+        }
+
+        pub fn is_valid(&self) -> bool {
+            self.is_known_kind() && (self.container.is_none() || self.needs_container_kind())
         }
     }
 
@@ -2021,6 +2050,8 @@ pub mod payloads {
         pub shuffled: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub source: Option<QueueSource>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub scope: Option<QueueShuffleScope>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2064,6 +2095,8 @@ pub mod payloads {
         pub source: Option<QueueSource>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub shuffle: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub scope: Option<QueueShuffleScope>,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

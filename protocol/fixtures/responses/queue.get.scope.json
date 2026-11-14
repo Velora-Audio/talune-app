@@ -12,6 +12,7 @@
       "title": "Álbum Um",
       "item_type": "album",
       "item_id": "2001"
-    }
+    },
+    "scope": { "kind": "albums", "seed": 7 }
   }
 }

@@ -31,8 +31,8 @@ fn result<T: serde::de::DeserializeOwned>(fixture: &str) -> T {
 }
 
 #[test]
-fn wire_is_1_23_and_announces_the_new_methods_and_event() {
-    assert_eq!(PROTOCOL_MINOR, 23);
+fn wire_is_1_24_and_announces_the_new_methods_and_event() {
+    assert_eq!(PROTOCOL_MINOR, 25);
     assert!(methods::ALL.contains(&methods::LIBRARY_HISTORY));
     assert!(methods::ALL.contains(&methods::LIBRARY_RECENT_ALBUMS));
     assert!(events::ALL.contains(&events::LIBRARY_HISTORY_CHANGED));

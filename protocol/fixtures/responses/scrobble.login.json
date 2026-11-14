@@ -4,7 +4,7 @@
   "method": "scrobble.login",
   "result": {
     "login_id": "scrobble-0001",
-    "verification_uri": "https://lastfm.example/api/auth/?api_key=fixture-public-key&cb=http%3A%2F%2F127.0.0.1%3A8789%2Fcallback",
+    "verification_uri": "https://www.last.fm/api/auth/?api_key=fixture-public-key&token=fixture-request-token",
     "expires_in": 300
   }
 }
