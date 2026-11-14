@@ -138,6 +138,13 @@ jobs:
             talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/macos/*.app.tar.gz
             talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/macos/*.app.tar.gz.sig
           if-no-files-found: error
+      - name: etiqueta do release
+        run: printf '%s' "$TAG" > updater-tag.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-tag
+          path: talune-client/updater-tag.txt
+          if-no-files-found: error
       - name: anexar no talune-app
         env:
           GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
@@ -151,12 +158,6 @@ jobs:
           VERSAO="${TAG#v}"
           NOTAS="$(gh release view "$TAG" --repo Velora-Audio/talune-app --json body --jq .body 2>/dev/null || true)"
           [ -z "$NOTAS" ] && NOTAS="Talune $VERSAO"
-          case "$TARGET" in
-            x86_64-apple-darwin) PLATAFORMA="darwin-x86_64" ;;
-            *) PLATAFORMA="darwin-aarch64" ;;
-          esac
-          gh release download "$TAG" latest.json --repo Velora-Audio/talune-app --clobber 2>/dev/null || true
-          ARGS=(--tag "$TAG" --platform "$PLATAFORMA" --bundle-dir "$BUNDLE/macos" --version "$VERSAO" --notes "$NOTAS" --out latest.json)
-          [ -f latest.json ] && ARGS+=(--in latest.json)
-          node scripts/updater-latest.mjs "${ARGS[@]}"
-          gh release upload "$TAG" latest.json --repo Velora-Audio/talune-app --clobber
+          node scripts/updater-latest.mjs --tag "$TAG" --platform darwin-aarch64 --bundle-dir "$BUNDLE/macos" --version "$VERSAO" --notes "$NOTAS" --out latest-darwin.json
+          node scripts/updater-latest.mjs --tag "$TAG" --platform darwin-x86_64 --bundle-dir "$BUNDLE/macos" --version "$VERSAO" --notes "$NOTAS" --in latest-darwin.json --out latest-darwin.json
+          gh release upload "$TAG" latest-darwin.json --repo Velora-Audio/talune-app --clobber
