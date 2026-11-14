@@ -223,6 +223,10 @@
   let ultimoOuvido = $state<ItemTrilho | null>(null);
 
   $effect(() => {
+    if (estadoHome.exigeLogin) sessaoAuth.encerrar();
+  });
+
+  $effect(() => {
     if (!logada) {
       ultimoOuvido = null;
       return;

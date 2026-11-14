@@ -51,7 +51,8 @@
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { catalogPlaylist, collectionMixes } from '../lib/ipc/commands';
-  import { engineIndisponivel } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel } from '../lib/ipc/falha';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import type { CatalogImageTemplate } from '../lib/ipc/types';
   import { origemDaColecao } from '../lib/tocador/origem';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
@@ -66,11 +67,16 @@
   let carregando = $state(true);
   let erro = $state<string | null>(null);
   let offline = $state(false);
+  let exigeLogin = $state(false);
   let carregandoMais = $state<string | null>(null);
   let erroMais = $state<{ secao: string; mensagem: string } | null>(null);
   let pedidoAtual = 0;
 
   const vazia = $derived(!carregando && erro === null && secoes.every((secao) => secao.itens.length === 0));
+
+  $effect(() => {
+    if (exigeLogin) sessaoAuth.encerrar();
+  });
 
   onMount(() => {
     void carregarPrimeira();
@@ -81,6 +87,7 @@
     carregando = true;
     erro = null;
     offline = false;
+    exigeLogin = false;
     erroMais = null;
     try {
       const pagina = await collectionMixes({ limit: LIMITE });
@@ -89,8 +96,12 @@
       imagens = pagina.images;
     } catch (falha) {
       if (pedido !== pedidoAtual) return;
-      erro = descreverErroMixes(falha, dicio);
-      offline = engineIndisponivel(falha, erro);
+      if (codigoDoErro(falha) === 'unauthorized') {
+        exigeLogin = true;
+      } else {
+        erro = descreverErroMixes(falha, dicio);
+        offline = engineIndisponivel(falha, erro);
+      }
     } finally {
       if (pedido === pedidoAtual) carregando = false;
     }
@@ -149,6 +160,15 @@
 
   {#if carregando && secoes.length === 0}
     <Esqueleto variante="grade" rotulo={t(dicio, 'mixes.esqueleto')} quantidade={8} />
+  {:else if exigeLogin}
+    <article class="convite" aria-labelledby="mixes-convite">
+      <p class="convite-chamada">{t(dicio, 'mixes.convite.chamada')}</p>
+      <div class="convite-corpo">
+        <h2 id="mixes-convite" class="convite-titulo">{t(dicio, 'mixes.convite.titulo')}</h2>
+        <p class="convite-texto">{t(dicio, 'mixes.convite.texto')}</p>
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+      </div>
+    </article>
   {:else if erro}
     <Falha
       mensagem={erro}
@@ -227,6 +247,67 @@
     }
   }
 
+  .convite {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
+
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
+  }
+
   .secao {
     display: block grid;
     gap: var(--tl-space-md);
@@ -252,5 +333,19 @@
     display: block flex;
     justify-content: center;
     padding-block-start: var(--tl-space-sm);
+  }
+
+  @media (pointer: coarse) {
+    .convite-acao {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .convite-acao {
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
   }
 </style>

@@ -90,6 +90,14 @@ describe('página de histórico completo', () => {
     expect(body).toContain('Tentar de novo');
   });
 
+  it('sem sessão mostra o convite de login, sem falha técnica', () => {
+    const { body } = pagina(historicoCom((h) => (h.codigo = 'unauthorized')));
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+    expect(body).not.toContain('Tentar de novo');
+  });
+
   it('sem execuções mostra o vazio honesto', () => {
     const { body } = pagina(historicoCom(() => undefined));
 

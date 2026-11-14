@@ -7,6 +7,9 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ### Fixed
 
+- Sem sessão em toda rota: `unauthorized` do core vira convite de login com `#/auth` em Explorar, listagem e hub da Coleção, Adições recentes, Histórico, Mixes e Busca com escopo de biblioteca — antes só Home e Feed convertiam, e o resto mostrava falha técnica, esqueleto ou vazio. A consulta sem sessão (`libraryQuery`, `libraryRecentAlbums`, `libraryHistory`, `collectionMixes`, `catalogExplore`, busca library) marca o código `unauthorized` sem inventar mensagem, e a sessão expirada derruba `sessaoAuth` (a barra esconde coleção/playlists e a hub esvazia os carrosséis obsoletos em vez de mostrar dado velho). Login segue no fluxo de device code de `/auth`, com volta para a Música. Spec `2026-11-14-sessao-expirada-e-convite-de-login.md`.
+- `Mixes.test.ts` não fechava o `describe` e quebrava o parse na `release/1.1.0`: bloco fechado, sem mudança de produção.
+
 - Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
 - Álbum sem artista não inventa mais `fake-art-01` como artista (link some em vez de apontar para um artista inexistente).
 - Primeiro login sem tela de erro: a Home trata `unauthorized` de `catalog_home` (sem sessão e sem credencial de serviço no core) como convite "Entre para ouvir" com `#/auth`, mantendo as abas; `engine_unavailable` e demais códigos seguem erro com tentar de novo. Spec `2026-11-12-login-convite-visitante-e-redirecionamento.md`.

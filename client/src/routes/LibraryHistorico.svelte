@@ -34,6 +34,7 @@
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { historicoCompleto, HistoricoCompleto } from '../lib/historicoCompleto.svelte';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { dicionarioAtivo, idiomaAtual, t } from '../lib/i18n/index';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
@@ -50,6 +51,11 @@
 
   const dias = $derived(agruparHistorico(historico.entradas));
   const semLinhas = $derived(historico.entradas.length === 0);
+  const semSessao = $derived(historico.codigo === 'unauthorized');
+
+  $effect(() => {
+    if (semSessao) sessaoAuth.encerrar();
+  });
 
   onMount(() => {
     void historico.carregarPrimeira();
@@ -101,7 +107,16 @@
 
   {#if historico.carregando && semLinhas}
     <Esqueleto variante="lista" rotulo={t(dicio, 'biblioteca.historico.esqueleto')} quantidade={8} />
-  {:else if historico.erro && semLinhas}
+  {:else if semSessao && semLinhas}
+    <article class="convite" aria-labelledby="historico-convite">
+      <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
+      <div class="convite-corpo">
+        <h2 id="historico-convite" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
+        <p class="convite-texto">{t(dicio, 'biblioteca.historico.convite.texto')}</p>
+        <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+      </div>
+    </article>
+  {:else if historico.erro && semLinhas && !semSessao}
     <Falha
       mensagem={historico.erro}
       offline={historico.offline}
@@ -114,6 +129,9 @@
       glifo="recentes"
     />
   {:else}
+    {#if semSessao}
+      <p class="erro" role="alert">{t(dicio, 'so-com-sessao')} <a href="#/auth">{t(dicio, 'entrar-tidal')}</a></p>
+    {/if}
     {#each dias as dia (dia.dia)}
       <section class="dia" aria-labelledby={`historico-dia-${dia.dia}`}>
         <h2 id={`historico-dia-${dia.dia}`} class="dia-titulo">
@@ -164,6 +182,88 @@
     min-inline-size: 0;
     max-inline-size: var(--tl-size-content-max);
     margin-inline: auto;
+  }
+
+  .erro {
+    color: var(--tl-color-danger);
+    font-size: var(--tl-type-caption-size);
+    text-wrap: pretty;
+  }
+
+  .erro a {
+    color: var(--tl-color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: var(--tl-space-xxs);
+
+    &:hover {
+      color: var(--tl-color-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+  }
+
+  .convite {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
+
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
   }
 
   .dia {
@@ -316,5 +416,19 @@
     display: block flex;
     justify-content: center;
     padding-block-start: var(--tl-space-sm);
+  }
+
+  @media (pointer: coarse) {
+    .convite-acao {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .convite-acao {
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
   }
 </style>

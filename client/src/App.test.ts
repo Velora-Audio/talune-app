@@ -308,6 +308,7 @@ describe('app', () => {
     expect(fonte).toContain('recentes={tocadosRecentemente.itens}');
     const semSessao = fonte.slice(fonte.indexOf('if (!logada) {'), fonte.indexOf('let ativo = true;'));
     expect(semSessao).toContain('tocadosRecentemente.parar()');
+    expect(semSessao).toContain('esvaziarHub()');
     expect(semSessao).toContain('salvos.esquecer()');
     const comSessao = fonte.slice(fonte.indexOf('let ativo = true;'), fonte.indexOf('libraryStats()'));
     expect(comSessao).toContain('tocadosRecentemente.iniciar()');

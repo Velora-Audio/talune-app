@@ -156,6 +156,17 @@ describe('estados de sincronização', () => {
     expect(body).toContain('href="#/auth"');
   });
 
+  it('pede login quando a consulta falha sem sessão, sem falha técnica', () => {
+    const colecao = vazia();
+    colecao.codigo = 'unauthorized';
+
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+    expect(body).not.toContain('Tentar de novo');
+  });
+
   it('mostra erro do sync com retry quando está vazia', () => {
     colecaoSync.estado = 'falha';
     colecaoSync.erro = 'rede caiu';

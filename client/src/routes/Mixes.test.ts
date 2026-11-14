@@ -123,4 +123,10 @@ describe('tela de mixes', () => {
     expect(fonte).toContain('imagemId={item.imageId}');
     expect(fonte).not.toContain('{@html}');
   });
+
+  it('sem sessão mostra o convite de login, sem falha técnica', () => {
+    expect(fonte).toContain('exigeLogin');
+    expect(fonte).toContain('mixes.convite.titulo');
+    expect(fonte).toContain('href="#/auth"');
+  });
 });

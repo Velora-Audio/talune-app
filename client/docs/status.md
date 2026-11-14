@@ -1,8 +1,10 @@
 # Status
 
-Data: 2026-11-11. Fase: 3 (shell) — scaffold criado e gate executado; wire 1.23 no shell e na UI do tocador.
+Data: 2026-11-14. Fase: 3 (shell) — release/1.1.0 com i18n pt-BR/en/es; wire 1.23 no shell e na UI do tocador.
 
 ## Feito
+
+- Sem sessão em toda rota (2026-11-14, release/v1). Causa raiz: só Home e Feed convertiam `unauthorized` em convite; Explore, listagem e hub da Coleção, Adições recentes, Histórico, Mixes e Busca (escopo library) mostravam falha técnica, esqueleto ou vazio — nos três cenários (boot sem token, logout, sessão expirada). Agora a consulta sem sessão marca `codigo === 'unauthorized'` (`RecentesAlbum`, `HistoricoCompleto`, `sessaoHub`/`exigeLoginLista` na Coleção, `exigeLogin` em Explore/Mixes/busca) e cada rota desenha o convite com `#/auth` em vez de erro; a sessão expirada chama `sessaoAuth.encerrar()`, então barra e contagens voltam ao estado deslogado e a hub esvazia os carrosséis obsoletos (`esvaziarHub` no logout do `App`). Textos novos (`mixes.convite.*`, `biblioteca.historico.convite.texto`) nos 3 dicionários, com paridade travada em teste. Login segue no device code de `/auth` com volta para `#/`. De quebra: `Mixes.test.ts` não fechava o `describe` na release e quebrava o parse — fechado. Spec `2026-11-14-sessao-expirada-e-convite-de-login.md`. Gate: `npm run check` (0 erros, 0 avisos), `npm run test` (135 arquivos, 1590 testes), `npm run lint:css` e `npm run build` verdes. Não rodou: app Tauri em execução e Cargo (Rust não tocado).
 
 - Sair derruba a sessão global; álbum sem artista não inventa artista fake.
 - Release Windows por dispatch (2026-11-12). `release-windows.yml` espelha o macOS: runner `windows-2022`, checkout dos quatro repos, gate, build `msi,nsis`, artifact e `gh release upload` no `talune-app` com `--clobber`. Trava na `main`, sem tag trigger, sem MSIX. Falta o dono criar `TALUNE_RELEASE_TOKEN` (escrita no `talune-app`; `TALUNE_REPOS_TOKEN` só lê) e promover a `main` antes do primeiro dispatch.

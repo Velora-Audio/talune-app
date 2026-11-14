@@ -242,6 +242,10 @@ describe('home carregando, vazia e com falha', () => {
     expect(body).toContain('Nada para mostrar ainda');
     expect(body).not.toContain('class="trilho ');
   });
+
+  it('sessão expirada derruba o estado local de login', () => {
+    expect(fonte).toContain('if (estadoHome.exigeLogin) sessaoAuth.encerrar()');
+  });
 });
 
 describe('trilho com paginação', () => {

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { catalogSearch } from '../lib/ipc/commands';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogResults, SearchScope } from '../lib/ipc/types';
 
   export type FiltroBusca = 'tudo' | 'artists' | 'albums' | 'playlists' | 'tracks';
@@ -23,6 +23,7 @@
     carregando: boolean;
     erro: string | null;
     offline: boolean;
+    exigeLogin: boolean;
     resultados: CatalogResults | null;
   }
 
@@ -30,6 +31,7 @@
     carregando: false,
     erro: null,
     offline: false,
+    exigeLogin: false,
     resultados: null,
   });
   let pedidoAtual = 0;
@@ -68,12 +70,14 @@
       estadoBusca.carregando = false;
       estadoBusca.erro = null;
       estadoBusca.offline = false;
+      estadoBusca.exigeLogin = false;
       estadoBusca.resultados = null;
       return;
     }
     estadoBusca.carregando = true;
     estadoBusca.erro = null;
     estadoBusca.offline = false;
+    estadoBusca.exigeLogin = false;
     try {
       const resultados = await catalogSearch(termo, escopo);
       if (pedido !== pedidoAtual) return;
@@ -82,6 +86,9 @@
     } catch (erro) {
       if (pedido !== pedidoAtual) return;
       estadoBusca.resultados = null;
+      if (codigoDoErro(erro) === 'unauthorized') {
+        estadoBusca.exigeLogin = true;
+      }
       estadoBusca.erro = descreverErroBusca(erro);
       estadoBusca.offline = engineIndisponivel(erro, estadoBusca.erro);
       estadoBusca.carregando = false;
@@ -104,12 +111,17 @@
   import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
   import { ESCOPOS_BUSCA, escopoValido } from '../lib/busca/escopoBusca.svelte';
   import { origemDaBusca, origemDaColecao } from '../lib/tocador/origem';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { dicionarioAtivo, t } from '../lib/i18n/index';
   import type { CatalogDetailItem } from '../lib/ipc/types';
 
   const tocador = getTocador();
 
   let selecionada: string | null = $state(null);
+
+  $effect(() => {
+    if (estadoBusca.exigeLogin) sessaoAuth.encerrar();
+  });
 
   const termo = $derived(new URLSearchParams(router.querystring ?? '').get('q') ?? '');
   const filtro = $derived(filtroDoTipo(new URLSearchParams(router.querystring ?? '').get('tipo')));
@@ -277,6 +289,7 @@
     if (atual.trim() === '') {
       estadoBusca.carregando = false;
       estadoBusca.erro = null;
+      estadoBusca.exigeLogin = false;
       estadoBusca.resultados = null;
       return;
     }
@@ -325,6 +338,15 @@
       <Vazio titulo={conviteTitulo} corpo={conviteCorpo} />
     {:else if estadoBusca.carregando && !temResultados}
       <Esqueleto variante="lista" rotulo={t(dicio, 'busca.buscando', { termo: termo.trim() })} quantidade={6} />
+    {:else if estadoBusca.exigeLogin && naBiblioteca}
+      <article class="convite" aria-labelledby="busca-convite">
+        <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
+        <div class="convite-corpo">
+          <h2 id="busca-convite" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
+          <p class="convite-texto">{t(dicio, 'biblioteca.convite.colecao')}</p>
+          <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+        </div>
+      </article>
     {:else if estadoBusca.erro}
       <Falha
         mensagem={estadoBusca.erro}
@@ -458,6 +480,81 @@
   .painel {
     display: block grid;
     min-inline-size: 0;
+  }
+
+  .convite {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding: var(--tl-space-xl);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-xl);
+    background-color: var(--tl-color-surface);
+  }
+
+  .convite-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .convite-corpo {
+    display: block grid;
+    justify-items: start;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .convite-titulo {
+    max-inline-size: 24ch;
+    text-wrap: balance;
+  }
+
+  .convite-texto {
+    max-inline-size: 60ch;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
+
+  .convite-acao {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--tl-size-control-height-desktop);
+    padding-inline: var(--tl-space-lg);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-text-primary);
+    color: var(--tl-color-background);
+    font-size: var(--tl-type-body-small-size);
+    font-weight: var(--tl-type-weight-semibold);
+    text-wrap: pretty;
+
+    &:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--tl-color-text-primary) 84%,
+        var(--tl-color-text-secondary)
+      );
+    }
+  }
+
+  @media (pointer: coarse) {
+    .convite-acao {
+      min-block-size: var(--tl-size-control-height-mobile);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .convite-acao {
+      transition:
+        background-color var(--tl-motion-fast) var(--tl-motion-easing-standard),
+        color var(--tl-motion-fast) var(--tl-motion-easing-standard);
+    }
   }
 
   .secoes {
