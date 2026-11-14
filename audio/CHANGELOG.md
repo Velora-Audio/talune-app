@@ -5,7 +5,9 @@ Todas as mudanças relevantes deste repositório.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Unreleased]
+## [1.1.0] - 2026-11-14
+
+Tag `v1.1.0` (o dono cria).
 
 ### Added
 
