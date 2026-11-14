@@ -54,5 +54,11 @@ pub const COMMANDS: &[&str] = &[
     "scrobble_logout",
     "scrobble_enabled_get",
     "scrobble_enabled_set",
+    "updater_estado",
+    "updater_verificar",
+    "updater_baixar_instalar",
+    "updater_adiar",
+    "updater_auto_get",
+    "updater_auto_set",
     "trace_ui",
 ];

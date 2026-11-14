@@ -61,6 +61,12 @@
     "allow-scrobble-logout",
     "allow-scrobble-enabled-get",
     "allow-scrobble-enabled-set",
+    "allow-updater-estado",
+    "allow-updater-verificar",
+    "allow-updater-baixar-instalar",
+    "allow-updater-adiar",
+    "allow-updater-auto-get",
+    "allow-updater-auto-set",
     "allow-trace-ui"
   ]
 }
