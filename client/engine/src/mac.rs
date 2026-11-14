@@ -41,7 +41,7 @@ impl MacEngine {
     pub async fn start() -> anyhow::Result<Self> {
         let store = default_store();
         let config = Config::from_env().context("carregar configuração")?;
-        let auth = Auth::new(config.clone(), store);
+        let auth = Auth::new(config.clone(), store.clone());
         let tokens = match auth.valid_tokens().await {
             Ok(tokens) => tokens,
             Err(_) => {
@@ -71,12 +71,15 @@ impl MacEngine {
             )
             .context("iniciar player")?,
         );
-        let dispatcher = Arc::new(crate::media::equip(
-            Dispatcher::new(player.clone())
-                .with_login(LoginManager::new(auth.clone()))
-                .with_catalog(Catalog::new(auth))
-                .with_session_api(client),
-        ));
+        let dispatcher = Arc::new(
+            crate::media::equip(
+                Dispatcher::new(player.clone())
+                    .with_login(LoginManager::new(auth.clone()))
+                    .with_catalog(Catalog::new(auth))
+                    .with_session_api(client),
+            )
+            .with_scrobble(store),
+        );
         Ok(Self { player, dispatcher })
     }
 

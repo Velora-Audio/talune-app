@@ -3,6 +3,7 @@
   import MenuContexto, { type EntradaMenu } from '../comum/MenuContexto.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
 
   interface Propriedades {
@@ -40,10 +41,13 @@
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
   const metaTexto = $derived(meta?.trim() ?? '');
   const aoClicarLinha = $derived(aoSelecionar ?? aoTocar);
+  const dicio = $derived(dicionarioAtivo());
+  const reproduzirRotulo = $derived(t(dicio, 'artista.reproduzir'));
+  const abrirAlbumRotulo = $derived(t(dicio, 'artista.abrir-album'));
   const itens = $derived<EntradaMenu[]>([
-    { tipo: 'item', id: 'tocar', rotulo: 'Reproduzir', icone: 'tocar' },
+    { tipo: 'item', id: 'tocar', rotulo: reproduzirRotulo, icone: 'tocar' },
     ...(aoAbrirAlbum
-      ? [{ tipo: 'item' as const, id: 'abrir-album', rotulo: 'Abrir álbum', icone: 'album' as const }]
+      ? [{ tipo: 'item' as const, id: 'abrir-album', rotulo: abrirAlbumRotulo, icone: 'album' as const }]
       : []),
   ]);
 
@@ -79,7 +83,7 @@
   data-selecionada={selecionada ? '' : undefined}
   data-destacada={destacada ? '' : undefined}
 >
-  <button type="button" class="capa-gatilho" aria-label={`Reproduzir ${titulo}`} onclick={aoTocar}>
+  <button type="button" class="capa-gatilho" aria-label={t(dicio, 'artista.reproduzir-faixa', { titulo })} onclick={aoTocar}>
     {#if capaUrl}
       <img class="capa-imagem" src={capaUrl} alt="" loading="lazy" {@attach falhaDeCapa(capaUrl)} />
     {:else}
@@ -89,7 +93,7 @@
     {/if}
     <span class="sobre-capa">
       {#if tocando}
-        <span class="equalizer" aria-label="Tocando">
+        <span class="equalizer" aria-label={t(dicio, 'artista.tocando')}>
           <span class="equalizer-bar"></span>
           <span class="equalizer-bar"></span>
           <span class="equalizer-bar"></span>
@@ -111,7 +115,7 @@
     <span class="linha-titulo">
       <span class="titulo">{titulo}</span>
       {#if explicito}
-        <span class="selo-explicito" aria-label="Conteúdo explícito" title="Explícito">
+        <span class="selo-explicito" aria-label={t(dicio, 'artista.explicito-rotulo')} title={t(dicio, 'artista.explicito-titulo')}>
           <Icone nome="explicito" tamanho="pequeno" />
         </span>
       {/if}
@@ -124,7 +128,7 @@
   <button
     type="button"
     class="botao-acao"
-    aria-label={`Mais ações para ${titulo}`}
+    aria-label={t(dicio, 'artista.acoes-para', { titulo })}
     onclick={abrirMenu}
   >
     <Icone nome="reticencias" tamanho="pequeno" />
@@ -133,7 +137,7 @@
 
 {#if menu}
   <MenuContexto
-    rotulo={`Ações para ${titulo}`}
+    rotulo={t(dicio, 'artista.acoes-titulo', { titulo })}
     titulo={titulo}
     subtitulo={metaTexto === '' ? null : metaTexto}
     {itens}

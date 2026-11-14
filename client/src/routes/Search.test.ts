@@ -128,6 +128,7 @@ function limpar(): void {
   estadoBusca.carregando = false;
   estadoBusca.erro = null;
   estadoBusca.offline = false;
+  estadoBusca.exigeLogin = false;
   estadoBusca.resultados = null;
   vi.mocked(catalogSearch).mockReset();
   vi.mocked(push).mockReset();
@@ -223,6 +224,17 @@ describe('busca vazia, carregando e erro', () => {
 
     expect(body).toContain('Não foi possível buscar na sua biblioteca');
     expect(body).toContain('biblioteca ausente');
+  });
+
+  it('sem sessão na biblioteca mostra o convite de login, sem falha técnica', () => {
+    roteador.querystring = 'q=rock&escopo=library';
+    estadoBusca.exigeLogin = true;
+
+    const body = corpo();
+
+    expect(body).toContain('Entre para sincronizar sua coleção');
+    expect(body).toContain('href="#/auth"');
+    expect(body).not.toContain('Tentar de novo');
   });
 
   it('mostra o estado offline com a mensagem real do engine', () => {

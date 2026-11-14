@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   interface Propriedades {
     rotulo: string;
-    texto?: string;
+    texto?: string | null;
     href?: string | null;
     aoClicar?: (() => void) | null;
     expandido?: boolean | null;
@@ -9,15 +10,18 @@
 
   let {
     rotulo,
-    texto = 'Ver tudo',
+    texto = null,
     href = null,
     aoClicar = null,
     expandido = null,
   }: Propriedades = $props();
+
+  const dicio = $derived(dicionarioAtivo());
+  const textoVisivel = $derived(texto ?? t(dicio, 'comum.ver-tudo'));
 </script>
 
 {#if href}
-  <a class="ver-tudo" {href} aria-label={rotulo}>{texto}</a>
+  <a class="ver-tudo" {href} aria-label={rotulo}>{textoVisivel}</a>
 {:else}
   <button
     type="button"
@@ -26,7 +30,7 @@
     aria-expanded={expandido ?? undefined}
     onclick={() => aoClicar?.()}
   >
-    {texto}
+    {textoVisivel}
   </button>
 {/if}
 

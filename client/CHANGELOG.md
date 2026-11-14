@@ -3,15 +3,36 @@
 Todas as mudanças notáveis deste repositório. O formato segue Keep a Changelog.
 A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
-## [Unreleased]
+## [1.1.0] - 2026-11-14
+
+Consome `talune-protocol` 1.1.0 (wire 1.25); tag `v1.1.0` (o dono cria).
+
+### Added
+
+- Scrobble Last.fm nas Configurações (seção Integrações, wire 1.25, opt-in): interruptor `scrobble.enabled`, estado (conectado como, faixas na fila), Conectar (o engine abre o navegador do sistema; a `verification_uri` nunca cruza para o WebView), Já autorizei (confirmação com polling de `scrobble.complete`) e Desconectar. Comandos novos `scrobble_status/login/complete/logout/enabled_get/enabled_set` (shell filtra a URI; sem credencial no engine a seção some com `unsupported_method`). Composition root injeta `with_scrobble` no Windows (`root.rs`) e no macOS (`mac.rs`); credencial de release via `TALUNE_LASTFM_API_KEY`/`TALUNE_LASTFM_API_SECRET` em build-time (`option_env!` no core) a partir de `secrets.*` nos workflows `release-windows` (sidecar) e `release-macos` (build). i18n pt-BR/en/es. Requer `talune-protocol` com wire 1.25.
+
+### Added
+
+- Play em "Tocados recentemente" e Adições recentes: cada item da barra lateral (álbum, artista, playlist — mix viaja como playlist no contrato) ganha botão de play com nome acessível (`Reproduzir {título}`), que toca pela fila existente (`catalogAlbum`/`catalogArtist`/`catalogPlaylist` + `tocarLista` com a origem da coleção) e cai no detalhe em falha; o mesmo vale para cada cartão de `/library/recentes` (salvo toca o álbum completo, parcial toca as faixas curtidas) — sem `tocarEmbaralhado` nem Reproduzir/Aleatório em massa, mantendo a trava de escopo do shuffle. Nenhuma intenção nova: se o core mandar `itemType` fora de álbum/artista/playlist, a linha segue descartada (reportado como pendência).
+- Shuffle de artista no detalhe (wire 1.24): o botão Aleatório do cabeçalho do artista chama `tocador.tocarArtistaEmbaralhado`, que envia `play { tracks: [], shuffle: true, scope: { kind: 'artists', container? } }` pelo comando novo `queue_play_scope` (composition root só encaminha o escopo, sem mapear item nem montar fila). Com id numérico o `container` fixa o artista; sem id numérico o engine sorteia entre os artistas da coleção. `queue_shuffle` aceita `scope?` opcional. O botão de Aleatório do player segue refletindo o `shuffled` vindo do core (`queue.get`), sem decisão local.
+- Abas da Coleção: Artistas, Álbuns, Músicas e Playlists em `tablist` com contagem (de `library_sync`, e o `total` da consulta na aba aberta), `tabpanel` por `aria-labelledby`, navegação por hash e teclado, rótulo i18n em pt-BR/en/es (`biblioteca.abas.rotulo`). Álbuns mostram "Artista · ano". Grade de 2 colunas em painel estreito por container query.
+- Propostas ao core (não implementadas na UI, ADR 0005): nome do álbum e `added_at` por faixa em `library.query`; ordenação por duração e álbum para Músicas, e por ano/contagem de faixas para Artistas; filtro por texto dentro da coleção; contagens sem sync prévio (`library_stats` hoje só vem de fora do fluxo da Coleção); intenção de tocar/embaralhar álbum e playlist salvos sem expandir faixas na UI.
+
+### Changed
+
+- Configurações reorganizadas em seis seções (Conta, Áudio, Aparência, Idioma, Integrações, Sobre): modo exclusivo vira linha própria da seção Áudio, capas animadas passam para Aparência (`#/settings/capas` segue válido), Last.fm vive em Integrações e as linhas de cada seção ganham divisor. Nenhuma opção removida; as ações são as mesmas.
 
 ### Fixed
+
+- Sem sessão em toda rota: `unauthorized` do core vira convite de login com `#/auth` em Explorar, listagem e hub da Coleção, Adições recentes, Histórico, Mixes e Busca com escopo de biblioteca — antes só Home e Feed convertiam, e o resto mostrava falha técnica, esqueleto ou vazio. A consulta sem sessão (`libraryQuery`, `libraryRecentAlbums`, `libraryHistory`, `collectionMixes`, `catalogExplore`, busca library) marca o código `unauthorized` sem inventar mensagem, e a sessão expirada derruba `sessaoAuth` (a barra esconde coleção/playlists e a hub esvazia os carrosséis obsoletos em vez de mostrar dado velho). Login segue no fluxo de device code de `/auth`, com volta para a Música. Spec `2026-11-14-sessao-expirada-e-convite-de-login.md`.
+- `Mixes.test.ts` não fechava o `describe` e quebrava o parse na `release/1.1.0`: bloco fechado, sem mudança de produção.
 
 - Sair nas Configurações derruba a sessão global (`sessaoAuth.encerrar`), não só o estado local.
 - Álbum sem artista não inventa mais `fake-art-01` como artista (link some em vez de apontar para um artista inexistente).
 - Primeiro login sem tela de erro: a Home trata `unauthorized` de `catalog_home` (sem sessão e sem credencial de serviço no core) como convite "Entre para ouvir" com `#/auth`, mantendo as abas; `engine_unavailable` e demais códigos seguem erro com tentar de novo. Spec `2026-11-12-login-convite-visitante-e-redirecionamento.md`.
 - Depois de concluir o login, a UI vai sempre para a Música (`#/`), de qualquer rota: `sessaoAuth.concluirLogin` soma `entradas` só com `signedIn` e o `App` navega por `irAposLogin`, cujo destino deixou de depender da rota atual. Ler o status na abertura não redireciona. As Configurações não têm login próprio (só o link `#/auth`), travado por teste.
 - Home de visitante com credencial de serviço: o core não fabrica `requires_session`, então a página real só traz trilhos públicos; sem sessão e com `audience === 'guest'`, a Home mostra os trilhos e o convite "Entre para ouvir" (um só, o da seção travada quando existe). O conteúdo de visitante depende de `TIDAL_CLIENT_SECRET` no engine; sem ele segue só o convite. Pendência de configuração, sem conteúdo inventado.
+- Saída segue o padrão do sistema no compartilhado: o seletor ganha "Padrão do sistema" como primeira opção e padrão inicial, enviando `device: null` (`device.select` aceita nulo no shell e no `deviceSelect`); sem escolha explícita a UI nunca adota o id do padrão antigo. Desconectar o fone não gera erro de playback: o `write` do compartilhado reabre sozinho no novo padrão (`talune-audio`) e o composition root observa o `DefaultWatcher` com `decide()` e re-seleciona o padrão em `DefaultChanged`/`DeviceGone`, retomando a posição; `device.lost` não vira erro e `device.recovered` atualiza dispositivo e modo. Textos em pt-BR/en/es.
 
 ## [1.0.0] - 2026-11-11
 

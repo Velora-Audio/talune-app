@@ -22,6 +22,7 @@
   import { rolarAreaParaOTopo } from '../../lib/fila/posicionarFila';
   import { destinoFinalDaSoltura, fendaDaSoltura } from '../../lib/fila/reordenarFila';
   import { pedirNavegacao } from '../../lib/janela/navegacao';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { entradasDoMenu, rotaDoAlbum, rotaDoArtista } from './menuFaixa';
 
   interface Propriedades {
@@ -73,14 +74,15 @@
 
   const itens = $derived(fila.itens);
   const atual = $derived(itens[fila.indice] ?? null);
+  const dicio = $derived(dicionarioAtivo());
   const contagem = $derived(rotuloContagem(itens.length));
   const origem = $derived(rotuloOrigem(fila.origem));
   const anuncio = $derived(
     fila.carregando && itens.length === 0
-      ? 'Carregando fila'
+      ? t(dicio, 'fila.anuncio-carregando')
       : atual === null
-        ? 'Fila vazia'
-        : `Tocando agora: ${tituloDoItem(atual)}`,
+        ? t(dicio, 'fila.anuncio-vazia')
+        : t(dicio, 'fila.anuncio-tocando', { titulo: tituloDoItem(atual) }),
   );
 
   onMount(() => {
@@ -100,7 +102,9 @@
   function rotuloTocar(item: ItemFila): string {
     const artista = item.artista ?? '';
     const titulo = tituloDoItem(item);
-    return artista === '' ? `Tocar ${titulo}` : `Tocar ${titulo}, ${artista}`;
+    return artista === ''
+      ? t(dicio, 'fila.tocar-simples', { titulo })
+      : t(dicio, 'fila.tocar-com-artista', { titulo, artista });
   }
 
   function ancorar(no: HTMLElement) {
@@ -297,7 +301,7 @@
 {#snippet linha(entrada: EntradaFila, secao: SecaoFila)}
   {@const item = entrada.item}
   {@const capa = urlDaCapa(item.images, item.imagemId, TAMANHO_CAPA)}
-  {@const acoes = entradasDoMenu(entrada, { indiceAtual: fila.indice, total: itens.length }, secao === 'historico' ? 'historico' : undefined)}
+  {@const acoes = entradasDoMenu(entrada, { indiceAtual: fila.indice, total: itens.length }, secao === 'historico' ? 'historico' : undefined, dicio)}
   {@const reordenavel = secao === 'proxima'}
   <li
     class="item"
@@ -346,7 +350,7 @@
       <button
         type="button"
         class="acoes"
-        aria-label={`Mais ações para ${tituloDoItem(item)}`}
+        aria-label={t(dicio, 'fila.acoes-para', { titulo: tituloDoItem(item) })}
         aria-haspopup="menu"
         aria-expanded={menu?.entrada.chave === entrada.chave}
         onclick={(evento) => abrirMenu(evento, entrada, secao)}
@@ -358,8 +362,8 @@
       <a
         class="album"
         href={`#/detail/${encodeURIComponent(item.albumId)}?tipo=album&faixa=${encodeURIComponent(item.id)}`}
-        aria-label={`Abrir álbum de ${tituloDoItem(item)}`}
-        title="Abrir álbum"
+        aria-label={t(dicio, 'fila.abrir-album-de', { titulo: tituloDoItem(item) })}
+        title={t(dicio, 'fila.abrir-album')}
       >
         <Icone nome="chevron" tamanho="pequeno" />
       </a>
@@ -371,18 +375,18 @@
   <div class="coluna">
     <aside
       class="fila"
-      aria-label="Fila de reprodução"
+      aria-label={t(dicio, 'fila.painel-rotulo')}
       data-arrastando={arrasto === null ? undefined : ''}
       {@attach ancorar}
     >
       <header class="cabecalho">
-        <h2 class="titulo">Fila</h2>
+        <h2 class="titulo">{t(dicio, 'fila.painel')}</h2>
         <span class="contagem">{contagem}</span>
         <button
           type="button"
           class="fechar"
           data-focus-key="fila-fechar"
-          aria-label="Fechar fila"
+          aria-label={t(dicio, 'fila.fechar')}
           onclick={() => fila.fechar()}
         >
           <Icone nome="fechar" tamanho="pequeno" />
@@ -391,7 +395,7 @@
 
       {#if origem !== null}
         <div class="origem">
-          <p class="origem-rotulo">Tocando de</p>
+          <p class="origem-rotulo">{t(dicio, 'fila.tocando-de')}</p>
           <p class="origem-nome">{origem}</p>
         </div>
       {/if}
@@ -400,8 +404,7 @@
       <p class="tl-visualmente-oculto" aria-live="polite" aria-atomic="true">{fila.aviso}</p>
       {#if fila.proximas.length > 0}
         <p class="tl-visualmente-oculto" id={idAjuda}>
-          Para reordenar uma faixa de A seguir, use Alt com seta para cima ou para baixo, arraste
-          com o mouse ou abra Mais ações.
+          {t(dicio, 'fila.ajuda-reordenar')}
         </p>
       {/if}
 
@@ -415,17 +418,17 @@
         {/if}
 
         {#if (fila.carregando || fila.historicoCarregando) && itens.length === 0 && fila.historico.length === 0}
-          <p class="nota" role="status">Carregando fila…</p>
+          <p class="nota" role="status">{t(dicio, 'fila.carregando')}</p>
         {:else if itens.length === 0 && fila.historico.length === 0}
           <Vazio
-            titulo="Fila vazia"
-            corpo="Toque uma faixa para montar a fila."
+            titulo={t(dicio, 'fila.vazia-titulo')}
+            corpo={t(dicio, 'fila.vazia-corpo')}
             glifo="fila"
           />
         {:else}
           {#if fila.historico.length > 0}
             <section class="secao" aria-labelledby={idHistorico}>
-              <h3 class="secao-titulo" id={idHistorico}>Histórico</h3>
+              <h3 class="secao-titulo" id={idHistorico}>{t(dicio, 'fila.historico')}</h3>
               <ol class="lista">
                 {#each fila.historico as entrada (entrada.chave)}
                   {@render linha(entrada, 'historico')}
@@ -436,7 +439,7 @@
           <div class="trecho-ativo">
             {#if fila.atual !== null}
               <section class="secao" aria-labelledby={idAtual} data-fila-atual>
-                <h3 class="secao-titulo" id={idAtual}>Tocando agora</h3>
+                <h3 class="secao-titulo" id={idAtual}>{t(dicio, 'fila.tocando-agora')}</h3>
                 <ol class="lista">
                   {@render linha(fila.atual, 'atual')}
                 </ol>
@@ -444,7 +447,7 @@
             {/if}
             {#if fila.proximas.length > 0}
               <section class="secao" aria-labelledby={idProximas}>
-                <h3 class="secao-titulo" id={idProximas}>A seguir</h3>
+                <h3 class="secao-titulo" id={idProximas}>{t(dicio, 'fila.a-seguir')}</h3>
                 <ol class="lista">
                   {#each fila.proximas as entrada (entrada.chave)}
                     {@render linha(entrada, 'proxima')}
@@ -463,7 +466,7 @@
             desabilitado={fila.ocupada}
             aoClicar={() => fila.pedirLimpeza()}
           >
-            Limpar fila
+            {t(dicio, 'fila.limpar')}
           </Botao>
         {/if}
       </footer>
@@ -474,10 +477,10 @@
 {#if menu !== null}
   {@const aberto = menu}
   <MenuContexto
-    rotulo={`Ações para ${tituloDoItem(aberto.entrada.item)}`}
+    rotulo={t(dicio, 'fila.acoes-titulo', { titulo: tituloDoItem(aberto.entrada.item) })}
     titulo={tituloDoItem(aberto.entrada.item)}
     subtitulo={aberto.entrada.item.artista}
-    itens={entradasDoMenu(aberto.entrada, { indiceAtual: fila.indice, total: itens.length }, aberto.secao === 'historico' ? 'historico' : undefined)}
+    itens={entradasDoMenu(aberto.entrada, { indiceAtual: fila.indice, total: itens.length }, aberto.secao === 'historico' ? 'historico' : undefined, dicio)}
     x={aberto.x}
     y={aberto.y}
     aoAcionar={(id) => acionar(id, aberto)}
@@ -489,11 +492,11 @@
 
 {#if fila.confirmandoLimpeza}
   <Dialogo
-    titulo="Limpar fila?"
+    titulo={t(dicio, 'fila.limpar-titulo')}
     descricao={descricaoLimpeza(itens.length)}
-    consequenciaTitulo="A fila fica vazia e a reprodução para."
-    consequenciaTexto="Você pode montar outra fila a partir de um álbum, de uma playlist ou da busca."
-    textoConfirmar="Limpar fila"
+    consequenciaTitulo={t(dicio, 'fila.consequencia-titulo')}
+    consequenciaTexto={t(dicio, 'fila.consequencia-texto')}
+    textoConfirmar={t(dicio, 'fila.limpar')}
     tomConfirmar="perigo"
     aoConfirmar={() => void fila.limpar()}
     aoCancelar={() => fila.cancelarLimpeza()}

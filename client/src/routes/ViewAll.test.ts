@@ -10,7 +10,7 @@ describe('ver tudo da Home', () => {
     expect(fonte).toContain("from '../lib/ipc/commands'");
     expect(fonte).toContain('catalogMore(');
     expect(fonte).toContain('nextCursor');
-    expect(fonte).toContain('Carregar mais');
+    expect(fonte).toContain('carregar-mais');
     expect(fonte).toContain('lerVerTudo(');
   });
 

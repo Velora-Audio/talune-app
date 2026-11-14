@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
   interface Propriedades {
     id: string;
     titulo: string;
@@ -27,6 +27,8 @@
   const descricaoId = $derived(`${id}-descricao`);
   const notaId = $derived(`${id}-nota`);
   const erroId = $derived(`${id}-erro`);
+  const dicio = $derived(dicionarioAtivo());
+  const notaPadrao = $derived(t(dicio, 'ajustes.indisponivel'));
 
   const descritoPor = $derived(
     [descricao ? descricaoId : null, disponivel === false && nota ? notaId : null, erro ? erroId : null]
@@ -59,7 +61,7 @@
       <span class="bloco bloco-curto"></span>
     </div>
   {:else if disponivel === false}
-    <p class="nota" id={notaId}>{nota ?? 'Indisponível no contrato atual.'}</p>
+    <p class="nota" id={notaId}>{nota ?? notaPadrao}</p>
   {:else if children}
     <div class="controle">
       {@render children()}

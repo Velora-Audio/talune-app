@@ -38,6 +38,7 @@ describe('itensTocadosRecentemente', () => {
     expect(itens).toEqual([
       {
         id: 'album:a/1',
+        itemId: 'a/1',
         tipo: 'album',
         rotulo: 'Maré de Vidro',
         subtipo: 'Álbum',

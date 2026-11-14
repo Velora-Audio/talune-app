@@ -1,4 +1,7 @@
 import { PIXELS_POR_PASSO_RODA } from './roda';
+import type { Dicionario } from '../i18n/dicionario';
+import { t } from '../i18n/dicionario';
+import { ptBR } from '../i18n/pt-BR';
 
 export const INTERVALO_ENVIO_VOLUME_MS = 75;
 export const PASSO_VOLUME_TECLADO = 0.05;
@@ -49,10 +52,11 @@ export function tipoIconeVolume(nivel: number, travado: boolean): IconeVolume {
   return nivel < 0.5 ? 'baixo' : 'alto';
 }
 
-export function dicaVolume(nivel: number, travado: boolean): string {
-  if (travado) return 'Volume travado em 100%';
-  if (!(nivel > 0)) return 'Mudo';
-  return `Volume ${Math.round(limitarVolume01(nivel) * 100)}%`;
+export function dicaVolume(nivel: number, travado: boolean, dicio?: Dicionario | null): string {
+  const base = dicio ?? ptBR;
+  if (travado) return t(base, 'player.volume.travado-100');
+  if (!(nivel > 0)) return t(base, 'player.volume.mudo');
+  return t(base, 'player.volume.valor', { n: Math.round(limitarVolume01(nivel) * 100) });
 }
 
 export function nivelPorRoda(nivel: number, deltaY: number, travado: boolean): number {
@@ -84,12 +88,14 @@ export function motivoVolumeBloqueado(
   conhecido: boolean,
   travado: boolean,
   motivo?: string | null,
+  dicio?: Dicionario | null,
 ): string | null {
-  if (!conhecido) return 'Volume ainda não chegou do engine';
+  const base = dicio ?? ptBR;
+  if (!conhecido) return t(base, 'player.volume.sem-engine');
   if (travado) {
-    if (motivo === 'exclusive') return 'Volume travado pelo modo exclusivo';
-    if (motivo === 'forced') return 'Volume fixo em 100% pelo engine';
-    return 'Volume fixo em 100% pelo engine';
+    if (motivo === 'exclusive') return t(base, 'player.volume.modo-exclusivo');
+    if (motivo === 'forced') return t(base, 'player.volume.fixo-engine');
+    return t(base, 'player.volume.fixo-engine');
   }
   return null;
 }
