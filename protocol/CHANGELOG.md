@@ -9,10 +9,13 @@ do crate aparece em cada entrada. Regra no ADR 0003 da raiz.
 
 ## [1.1.0] - 2026-11-14
 
-Wire 1.24, crate 1.1.0. A tag `v1.24.0` nomeia a wire; o crate 1.1.0 aparece no `Cargo.toml` e nesta entrada (o dono cria a tag).
+Wire 1.25, crate 1.1.0. A tag `v1.25.0` nomeia a wire; o crate 1.1.0 aparece no `Cargo.toml` e nesta entrada (o dono cria a tag).
 
 ### Added
 
+- Protocolo v1.25 (`PROTOCOL_MINOR` = 25, crate 1.1.0), aditivo: scrobble Last.fm em fluxo desktop. Wire aprovada pelo dono em 2026-11-14.
+  - `ScrobbleStatus.pending?` (itens na fila) e `ScrobbleStatus.enabled?` (opt-in `scrobble.enabled`, padrão `false`); `connected`/`username` inalterados.
+  - `scrobble.*` e capability `scrobble` inalterados; `FakeDaemon` acompanha o fluxo `auth.getToken` com `verification_uri` desktop (`api_key` + request `token`, sem segredo e sem callback); fixtures de login/status/complete atualizadas; schema atualizado.
 - Protocolo v1.24 (`PROTOCOL_MINOR` = 24, crate 1.1.0), aditivo. Spec em `docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md` (fatia shuffle; `queue.append`, `queue.set` preservando shuffle, `sort` em `library.recentAlbums` e `kind` em `search` seguem pendentes).
   - `QueueShuffleScope.container?`: fixa o item em `albums`, `artists` e `playlists`; em `tracks`/`favorites` responde `invalid_request`; item fora da base responde `not_found`.
   - `PlayParams.scope?`: `tracks` vazio é válido com `scope`; monta a fila a partir da base do escopo.

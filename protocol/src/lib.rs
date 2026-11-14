@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_MAJOR: u16 = 1;
-pub const PROTOCOL_MINOR: u16 = 24;
+pub const PROTOCOL_MINOR: u16 = 25;
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -645,6 +645,16 @@ pub mod cover_settings {
 
     pub fn is_cache_budget_mb(value: u32) -> bool {
         CACHE_BUDGETS_MB.contains(&value)
+    }
+}
+
+pub mod scrobble_settings {
+    pub const KEY_ENABLED: &str = "scrobble.enabled";
+
+    pub const DEFAULT_ENABLED: bool = false;
+
+    pub fn is_key(key: &str) -> bool {
+        key == KEY_ENABLED
     }
 }
 
@@ -1776,6 +1786,10 @@ pub mod payloads {
         pub connected: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub username: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pending: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub enabled: Option<bool>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

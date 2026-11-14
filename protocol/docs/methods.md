@@ -58,9 +58,9 @@
 | `collection.purchases` | — (v1.19) | `{ albums, tracks, unreadable }` (v1.19) |
 | `collection.mixes` | `limit?`, `cursor?` (v1.21) | `CatalogPage` com seções `mix_list` (v1.21) |
 | `collection.feed` | `limit?` (v1.22) | `{ entries, unseen_total }` com atividades de lançamento e mix (v1.22) |
-| `scrobble.status` | — (v1.19) | `{ connected, username? }` (v1.19) |
-| `scrobble.login` | — (v1.19) | `{ login_id, verification_uri, expires_in }` (v1.19) |
-| `scrobble.complete` | `login_id` (v1.19) | `{ connected, username? }` (v1.19) |
+| `scrobble.status` | — (v1.19) | `{ connected, username?, pending?, enabled? }` (v1.25) |
+| `scrobble.login` | — (v1.19) | `{ login_id, verification_uri, expires_in }` (v1.19; v1.25 usa fluxo desktop `auth.getToken`) |
+| `scrobble.complete` | `login_id` (v1.19) | `{ connected, username?, pending?, enabled? }` (v1.25) |
 | `scrobble.logout` | — (v1.19) | ok |
 | `image.get` | `image_id`, `size?` | `{ mime, data_base64 }` (v1.18; capability `images`; desde v1.19 `size` é validado pela escada e ignorado, sempre 1280) |
 | `video.get` | `video_id` | `{ mime: "video/mp4", data_base64 }` (v1.18; capability `videos`; desde v1.19 sempre o maior tamanho da escada) |
@@ -244,7 +244,8 @@ volta no feed padrão. `limit` continua sendo limite por SEÇÃO. Entram também
 (`recently_played`), usados pelo normalizador do core.
 
 `settings.get` e `settings.set` valem para `cover.quality`, `cover.animated`
-(bool) e, desde a v1.19, `cover.cache_budget_mb`. `cover.quality` está
+(bool), `cover.cache_budget_mb` e, desde a v1.25, `scrobble.enabled` (bool,
+padrão `false`, opt-in do Last.fm). `cover.quality` está
 depreciada: `settings.get` devolve sempre `"maximum"`; `settings.set` aceita os
 quatro valores de 1.18 (`economy`, `standard`, `high`, `maximum`) e devolve
 `"maximum"`, que é o efeito real. Remoção prevista para a 2.0. `cover.animated`

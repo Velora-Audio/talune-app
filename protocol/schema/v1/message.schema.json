@@ -5256,6 +5256,19 @@
             "string",
             "null"
           ]
+        },
+        "pending": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "enabled": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "additionalProperties": true
