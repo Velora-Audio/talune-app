@@ -5,7 +5,30 @@ Todas as mudanças relevantes deste repositório.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Unreleased]
+## [1.1.0] - 2026-11-14
+
+Tag `v1.1.0` (o dono cria).
+
+### Added
+
+- Saída compartilhada segue o padrão do sistema: `DeviceSelection`
+  (`None`/vazio/`"default"` = padrão), `decide()` (modo + seleção + evento →
+  `Stay`/`ReopenDefault`/`ReportError`), `DefaultWatcher`
+  (`IMMNotificationClient` via `wasapi`: `OnDefaultDeviceChanged` render
+  console/multimídia e `OnDeviceRemoved`) e
+  `WasapiOutput::reopen_shared_default` (reabre no novo padrão preservando o
+  contador de frames e devolvendo `Fallback` `DeviceNotFound`). Exclusivo
+  mantém o erro atual. O composition root (no `talune-client`) consome
+  `decide()`, o watcher e a reabertura; `device.select` com `device: null` já
+  seleciona o padrão sem fallback.
+
+### Fixed
+
+- Escrita no compartilhado reabre sozinha no padrão do sistema quando o
+  dispositivo some no meio da reprodução (`Disconnected`/`NotFound`):
+  `write_recovery()` com uma nova tentativa após `reopen_shared_default`,
+  preservando os frames e sem erro para o player; exclusivo e erro de outro
+  tipo seguem como erro.
 
 ## [1.0.0] - 2026-11-11
 
