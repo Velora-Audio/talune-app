@@ -23,7 +23,7 @@
     },
     { id: 'idioma', titulo: 'Idioma', itens: ['idioma.preferencia'] },
     { id: 'integracoes', titulo: 'Integrações', itens: ['scrobble.lastfm'] },
-    { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao'] },
+    { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao', 'sobre.atualizacao'] },
   ];
 
   export const ITENS_CONFIGURACAO: readonly ItemConfiguracao[] = [
@@ -111,6 +111,13 @@
       secao: 'Sobre',
       palavras: ['versão', 'app', 'plataforma'],
     },
+    {
+      id: 'sobre.atualizacao',
+      titulo: 'Atualização',
+      descricao: 'Baixa e instala a versão nova sem sair do app.',
+      secao: 'Sobre',
+      palavras: ['atualização', 'update', 'versão', 'download', 'instalar'],
+    },
   ];
 
   const SECOES_RENOMEADAS: Readonly<Record<string, string>> = { capas: 'aparencia' };
@@ -161,6 +168,7 @@
   } from '../lib/configuracoes/idioma';
   import { dicionarioAtivo, t } from '../lib/i18n/index';
   import { scrobble } from '../lib/ipc/scrobble.svelte';
+  import { atualizador } from '../lib/ipc/atualizador.svelte';
   import { saidaAudio } from '../lib/configuracoes/saida.svelte';
   import { textoFallbackSaida } from '../lib/configuracoes/saida';
   import { efeitos } from '../lib/janela/efeitos.svelte';
@@ -225,13 +233,18 @@
 
   onMount(() => {
     const pararSaida = saidaAudio.assinar();
+    atualizador.assinar();
     void saidaAudio.carregarDispositivos();
     void saidaAudio.lerEstado();
     void preferenciasDeCapa.carregar();
     void scrobble.carregar().catch(() => undefined);
+    void atualizador.carregar();
     void carregarConta();
     void carregarInfo();
-    return pararSaida;
+    return () => {
+      atualizador.parar();
+      pararSaida();
+    };
   });
 
   $effect(() => {
@@ -293,6 +306,48 @@
     return scrobble.definirHabilitado(ligada);
   }
 
+  const textoAtualizacao = $derived.by(() => {
+    switch (atualizador.fase) {
+      case 'verificando':
+        return t(dicio, 'ajustes.atualizacao.verificando');
+      case 'disponivel':
+        return t(dicio, 'ajustes.atualizacao.disponivel', { versao: atualizador.versao ?? '' });
+      case 'baixando':
+        return t(dicio, 'ajustes.atualizacao.baixando', {
+          versao: atualizador.versao ?? '',
+          progresso: String(atualizador.progresso ?? 0),
+        });
+      case 'pronto':
+        return t(dicio, 'ajustes.atualizacao.pronto', { versao: atualizador.versao ?? '' });
+      case 'atualizado':
+        return t(dicio, 'ajustes.atualizacao.atualizado');
+      case 'erro':
+        return t(dicio, 'ajustes.atualizacao.erro');
+      default:
+        return t(dicio, 'ajustes.atualizacao.ocioso');
+    }
+  });
+
+  const erroAtualizacao = $derived(atualizador.fase === 'erro' ? t(dicio, 'ajustes.atualizacao.erro') : null);
+  const podeVerificar = $derived(
+    atualizador.fase !== 'verificando' && atualizador.fase !== 'baixando' && !atualizador.ocupado,
+  );
+
+  function verificarAtualizacao(): void {
+    void atualizador.verificar();
+  }
+
+  function baixarAtualizacao(): void {
+    void atualizador.baixarInstalar();
+  }
+
+  function adiarAtualizacao(): void {
+    void atualizador.adiar();
+  }
+
+  function alternarAtualizacaoAutomatica(ligada: boolean): Promise<boolean> {
+    return atualizador.definirAutomatico(ligada);
+  }
   function conectarScrobble(): void {
     void scrobble.conectar();
   }
@@ -619,6 +674,39 @@
                 <span class="valor-versao">{info.version} · {info.plataforma}</span>
               {/if}
             </SettingRow>
+            {#if visivel('sobre.atualizacao')}
+              <SettingRow
+                id="sobre.atualizacao"
+                titulo={t(dicio, 'ajustes.sobre.atualizacao.titulo')}
+                descricao={t(dicio, 'ajustes.sobre.atualizacao.descricao')}
+                erro={erroAtualizacao}
+                controleLargo
+              >
+                <div class="bloco">
+                  <SettingToggle
+                    rotulo={t(dicio, 'ajustes.atualizacao.auto.titulo')}
+                    marcado={atualizador.automatico}
+                    aoAlternar={alternarAtualizacaoAutomatica}
+                  />
+                  <p class="nota" role="status">{textoAtualizacao}</p>
+                  {#if atualizador.fase === 'baixando' && atualizador.progresso !== null}
+                    <progress value={atualizador.progresso} max="100">{atualizador.progresso}%</progress>
+                  {/if}
+                  {#if atualizador.fase === 'disponivel'}
+                    <Botao variante="primario" desabilitado={atualizador.ocupado} aoClicar={baixarAtualizacao}>
+                      {t(dicio, 'ajustes.atualizacao.baixar')}
+                    </Botao>
+                    <Botao variante="secundario" desabilitado={atualizador.ocupado} aoClicar={adiarAtualizacao}>
+                      {t(dicio, 'ajustes.atualizacao.adiar')}
+                    </Botao>
+                  {:else}
+                    <Botao variante="secundario" desabilitado={!podeVerificar} aoClicar={verificarAtualizacao}>
+                      {t(dicio, 'ajustes.atualizacao.verificar')}
+                    </Botao>
+                  {/if}
+                </div>
+              </SettingRow>
+            {/if}
           </SettingsSection>
         {/if}
       {/if}

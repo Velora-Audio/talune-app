@@ -90,6 +90,7 @@ describe('tela de configurações', () => {
     expect(body).toContain('id="aparencia.tocador"');
     expect(body).toContain('id="sobre"');
     expect(body).toContain('id="sobre.versao"');
+    expect(body).toContain('id="sobre.atualizacao"');
   });
 
   it('oferece a busca e a navegação lateral por seção', () => {
@@ -301,6 +302,23 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('info.version');
   });
 
+  it('o Sobre oferece a atualização conduzida pelo shell', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="sobre.atualizacao"');
+    expect(body).toContain('Nenhuma verificação em andamento.');
+    expect(body).toContain('Procurar atualizações');
+    expect(body).toContain('Atualizar automaticamente');
+    expect(fonte).toContain('atualizador.verificar()');
+    expect(fonte).toContain('atualizador.baixarInstalar()');
+    expect(fonte).toContain('atualizador.adiar()');
+    expect(fonte).toContain('atualizador.definirAutomatico(ligada)');
+    expect(fonte).toContain('atualizador.carregar()');
+    expect(fonte).toContain('ajustes.atualizacao.verificar');
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'atualizacao').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'update').has('sobre.atualizacao')).toBe(true);
+  });
+
   it('mapeia o deep link para a seção de topo', () => {
     expect(secaoDaRota('conta')).toBe('conta');
     expect(secaoDaRota('audio')).toBe('audio');
@@ -311,6 +329,7 @@ describe('tela de configurações', () => {
     expect(secaoDaRota('integracoes')).toBe('integracoes');
     expect(secaoDaRota('scrobble.lastfm')).toBe('integracoes');
     expect(secaoDaRota('sobre.versao')).toBe('sobre');
+    expect(secaoDaRota('sobre.atualizacao')).toBe('sobre');
     expect(secaoDaRota('desconhecida')).toBeNull();
     expect(secaoDaRota('')).toBeNull();
   });
