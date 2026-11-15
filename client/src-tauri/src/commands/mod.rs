@@ -1538,6 +1538,29 @@ pub async fn scrobble_enabled_set(enabled: bool) -> Result<ScrobbleEnabled, Engi
     engine::scrobble_enabled_of(&result)
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JanelaFecharOculta {
+    pub oculta: bool,
+}
+
+pub struct FecharOcultaJanela(pub Mutex<bool>);
+
+pub fn deve_ocultar_janela(label: &str, oculta: bool) -> bool {
+    label == super::JANELA_PRINCIPAL && oculta
+}
+
+#[tauri::command]
+pub fn janela_fechar_oculta_set(
+    oculta: bool,
+    estado: State<'_, FecharOcultaJanela>,
+) -> JanelaFecharOculta {
+    let mut guarda = estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
+    *guarda = oculta;
+    drop(guarda);
+    JanelaFecharOculta { oculta }
+}
+
 #[tauri::command]
 pub async fn queue_status(state: State<'_, Mutex<FakePlayer>>) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
@@ -2154,6 +2177,20 @@ mod tests {
         ));
         assert!(!verification_uri_valida("ftp://login.tidal.com/authorize"));
         assert!(!verification_uri_valida("não é url"));
+    }
+
+    #[test]
+    fn fechar_oculta_so_na_janela_principal_e_com_preferencia_ligada() {
+        assert!(deve_ocultar_janela("main", true));
+        assert!(!deve_ocultar_janela("talune-auth", true));
+        assert!(!deve_ocultar_janela("main", false));
+    }
+
+    #[test]
+    fn fechar_oculta_nasce_desligado() {
+        let estado = FecharOcultaJanela(Mutex::new(false));
+
+        assert!(!*estado.0.lock().unwrap_or_else(|erro| erro.into_inner()));
     }
 
     #[test]

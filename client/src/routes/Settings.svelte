@@ -22,6 +22,7 @@
       ],
     },
     { id: 'idioma', titulo: 'Idioma', itens: ['idioma.preferencia'] },
+    { id: 'janela', titulo: 'Janela', itens: ['janela.fechar'] },
     { id: 'integracoes', titulo: 'Integrações', itens: ['scrobble.lastfm'] },
     { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao', 'sobre.atualizacao'] },
   ];
@@ -98,6 +99,13 @@
       palavras: ['idioma', 'language', 'português', 'english', 'español', 'sistema'],
     },
     {
+      id: 'janela.fechar',
+      titulo: 'Fechar continua tocando',
+      descricao: 'Ao fechar a janela, o app continua tocando em segundo plano no Windows e no Linux.',
+      secao: 'Janela',
+      palavras: ['fechar', 'segundo plano', 'background', 'janela', 'ocultar', 'continuar', 'tocando'],
+    },
+    {
       id: 'scrobble.lastfm',
       titulo: 'Last.fm',
       descricao: 'Registra as faixas tocadas na conta do Last.fm.',
@@ -169,6 +177,7 @@
   import { dicionarioAtivo, t } from '../lib/i18n/index';
   import { scrobble } from '../lib/ipc/scrobble.svelte';
   import { atualizador } from '../lib/ipc/atualizador.svelte';
+  import { fecharContinuaTocando } from '../lib/configuracoes/fecharContinuaTocando.svelte';
   import { saidaAudio } from '../lib/configuracoes/saida.svelte';
   import { textoFallbackSaida } from '../lib/configuracoes/saida';
   import { efeitos } from '../lib/janela/efeitos.svelte';
@@ -238,6 +247,7 @@
     void saidaAudio.lerEstado();
     void preferenciasDeCapa.carregar();
     void scrobble.carregar().catch(() => undefined);
+    void fecharContinuaTocando.sincronizar();
     void atualizador.carregar();
     void carregarConta();
     void carregarInfo();
@@ -245,6 +255,12 @@
       atualizador.parar();
       pararSaida();
     };
+  });
+
+  $effect(() => {
+    if (tocador.faixaId === '') return;
+    if (!scrobble.conectado || !scrobble.disponivel) return;
+    void scrobble.atualizarStatus();
   });
 
   $effect(() => {
@@ -384,6 +400,10 @@
 
   function escolherModoTocador(valor: string): void {
     definirModoTocador(valor);
+  }
+
+  function alternarFecharContinua(ligada: boolean): Promise<boolean> {
+    return fecharContinuaTocando.definir(ligada);
   }
 
   function nomeNativoDoIdioma(opcao: string): string {
@@ -635,6 +655,25 @@
           </SettingsSection>
         {/if}
 
+        {#if secaoTemItemVisivel(itensDaSecao('janela'), visiveis)}
+          <SettingsSection id="janela" titulo={t(dicio, 'ajustes.secao.janela')} descricao={t(dicio, 'ajustes.janela.secao')}>
+            {#if visivel('janela.fechar')}
+              <SettingRow
+                id="janela.fechar"
+                titulo={t(dicio, 'ajustes.janela.fechar.titulo')}
+                descricao={t(dicio, 'ajustes.janela.fechar.descricao')}
+                erro={fecharContinuaTocando.erro ? t(dicio, 'ajustes.janela.fechar.erro') : null}
+              >
+                <SettingToggle
+                  rotulo={t(dicio, 'ajustes.janela.fechar.titulo')}
+                  marcado={fecharContinuaTocando.ligado}
+                  aoAlternar={alternarFecharContinua}
+                />
+              </SettingRow>
+            {/if}
+          </SettingsSection>
+        {/if}
+
         {#if scrobble.disponivel && secaoTemItemVisivel(itensDaSecao('integracoes'), visiveis)}
           <SettingsSection id="integracoes" titulo={t(dicio, 'ajustes.secao.integracoes')} descricao={t(dicio, 'ajustes.scrobble.secao')}>
             {#if visivel('scrobble.lastfm')}
@@ -651,6 +690,18 @@
                     marcado={scrobble.habilitado}
                     aoAlternar={alternarScrobble}
                   />
+                  {#if scrobble.conectado && tocador.faixaId !== ''}
+                    <p class="nota" role="status">
+                      {t(dicio, 'ajustes.scrobble.ouvindo.titulo')}:
+                      {tocador.foto?.titulo ?? t(dicio, 'carregando')}
+                      {#if tocador.foto?.artista}
+                        · {tocador.foto.artista}
+                      {/if}
+                      {#if !tocador.tocando}
+                        · {t(dicio, 'ajustes.scrobble.ouvindo.pausado')}
+                      {/if}
+                    </p>
+                  {/if}
                   {#if scrobble.conectado}
                     <Botao variante="secundario" desabilitado={scrobble.ocupado} aoClicar={desconectarScrobble}>
                       {t(dicio, 'ajustes.scrobble.desconectar')}

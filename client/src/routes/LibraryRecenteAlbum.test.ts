@@ -68,6 +68,17 @@ describe('detalhe de álbum só com faixas curtidas', () => {
   });
 });
 
+describe('rótulo das faixas curtidas', () => {
+  it('título gravado como id não aparece na lista', () => {
+    expect(fonte).toContain('titulo={rotuloDeTitulo(faixa.id, faixa.title)}');
+  });
+
+  it('não ordena a lista de curtidas', () => {
+    expect(fonte).not.toContain('.sort(');
+    expect(fonte).not.toContain('Math.random');
+  });
+});
+
 describe('resumo das faixas curtidas', () => {
   it('conta as curtidas sobre o total do catálogo', () => {
     expect(rotuloDasFaixasCurtidas(2, 12)).toBe('2 de 12 faixas curtidas');

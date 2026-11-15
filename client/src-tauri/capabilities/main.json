@@ -61,6 +61,7 @@
     "allow-scrobble-logout",
     "allow-scrobble-enabled-get",
     "allow-scrobble-enabled-set",
+    "allow-janela-fechar-oculta-set",
     "allow-updater-estado",
     "allow-updater-verificar",
     "allow-updater-baixar-instalar",

@@ -138,6 +138,12 @@
   );
   const nomeCopyright = $derived(itemPrincipal?.subtitle ?? 'Talune');
 
+  const artistaDoCabecalho = $derived(
+    ehPlaylist
+      ? (itemPrincipal?.subtitle ?? '')
+      : (itemPrincipal?.subtitle ?? t(dicio, 'detalhe.varios-artistas')),
+  );
+
   const idDaPlaylist = $derived(
     ehPlaylist ? (itemPrincipal?.id ?? (rotaTipo === 'playlist' ? rotaId : null)) : null,
   );
@@ -399,7 +405,7 @@
       {:else}
         <CabecalhoAlbum
           titulo={itemPrincipal?.title ?? (ehPlaylist ? t(dicio, 'detalhe.playlist') : t(dicio, 'detalhe.album'))}
-          artista={itemPrincipal?.subtitle ?? t(dicio, 'detalhe.varios-artistas')}
+          artista={artistaDoCabecalho}
           artistaId={itemPrincipal?.artistId}
           imagemId={itemPrincipal?.imageId}
           videoCoverId={itemPrincipal?.videoCoverId}
@@ -520,7 +526,9 @@
           {#if itemPrincipal.itemCount || faixas.length}
             <p class="resumo-faixas">{resumoFaixas}</p>
           {/if}
-          <p class="copyright">{t(dicio, 'detalhe.copyright', { ano: anoCopyright, nome: nomeCopyright })}</p>
+          {#if ehAlbum}
+            <p class="copyright">{t(dicio, 'detalhe.copyright', { ano: anoCopyright, nome: nomeCopyright })}</p>
+          {/if}
         </div>
       {/if}
 

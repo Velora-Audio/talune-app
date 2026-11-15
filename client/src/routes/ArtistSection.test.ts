@@ -27,6 +27,13 @@ describe('página de discografia do artista', () => {
     expect(fonte).toContain('discografia.naoEncontrada');
   });
 
+  it('toca a seção com a origem de seção do contrato, sem sortear na UI', () => {
+    expect(fonte).toContain("tocarLista(");
+    expect(fonte).toContain('origemDaSecao(');
+    expect(fonte).not.toContain('Math.random');
+    expect(fonte).not.toContain('.sort(');
+  });
+
   it('usa grade para discografia e lista para as mais tocadas', () => {
     expect(fonte).toContain('<Cartao');
     expect(fonte).toContain('<LinhaFaixa');

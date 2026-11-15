@@ -1,4 +1,12 @@
-import type { LibraryKind, LibraryPage, LibrarySort, QueueSource } from './ipc/types';
+import { rotuloDeTitulo } from './rotulo';
+import type {
+  CatalogDetailPage,
+  LibraryKind,
+  LibraryPage,
+  LibraryRecentAlbumEntry,
+  LibrarySort,
+  QueueSource,
+} from './ipc/types';
 import type { Tocador } from './tocador/Tocador.svelte';
 
 export const ORIGEM_MUSICAS: QueueSource = { kind: 'library', title: 'Músicas' };
@@ -49,6 +57,43 @@ export async function listarTodasAsFaixas(
     if (ids.length >= total) break;
   }
   return ids;
+}
+
+export function origemDaEntradaRecente(entrada: LibraryRecentAlbumEntry): QueueSource {
+  return {
+    kind: 'album',
+    title: rotuloDeTitulo(entrada.album.id, entrada.album.title),
+    itemType: 'album',
+    itemId: entrada.album.id,
+  };
+}
+
+export type DetalheDoAlbum = () => Promise<CatalogDetailPage>;
+
+export function faixasDoDetalhe(pagina: CatalogDetailPage): string[] {
+  const secao = pagina.sections.find(
+    (atual) => atual.kind === 'tracks' || atual.kind === 'top_tracks',
+  );
+  if (secao === undefined) return [];
+  return secao.items
+    .filter((item) => item.type === 'track')
+    .map((item) => item.id)
+    .filter((id) => id.trim().length > 0);
+}
+
+export async function reproduzirEntradaRecente(
+  tocador: TocadorDaColecao,
+  detalhe: DetalheDoAlbum,
+  entrada: LibraryRecentAlbumEntry,
+  modo: ModoReproducao,
+): Promise<boolean> {
+  const ids = entrada.albumSaved
+    ? faixasDoDetalhe(await detalhe())
+    : (entrada.tracks ?? []).map((faixa) => faixa.id).filter((id) => id.trim().length > 0);
+  if (ids.length === 0) return false;
+  const origem = origemDaEntradaRecente(entrada);
+  if (modo === 'aleatorio') return tocador.tocarEmbaralhado(ids, origem);
+  return tocador.tocarLista(ids, 0, origem);
 }
 
 export async function reproduzirColecaoCompleta(

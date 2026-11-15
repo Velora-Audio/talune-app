@@ -39,6 +39,7 @@ import type {
   ScrobbleChallenge,
   ScrobbleEnabled,
   ScrobbleStatus,
+  JanelaFecharOculta,
   SearchScope,
   TrackRef,
   UpdaterAutomatico,
@@ -266,6 +267,10 @@ export function scrobbleEnabledGet(): Promise<ScrobbleEnabled> {
 
 export function scrobbleEnabledSet(enabled: boolean): Promise<ScrobbleEnabled> {
   return invoke<ScrobbleEnabled>('scrobble_enabled_set', { enabled });
+}
+
+export function janelaFecharOcultaSet(oculta: boolean): Promise<JanelaFecharOculta> {
+  return invoke<JanelaFecharOculta>('janela_fechar_oculta_set', { oculta });
 }
 
 export function updaterEstado(): Promise<UpdaterEstado> {

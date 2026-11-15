@@ -6,6 +6,7 @@
   import { libraryQuery } from '../lib/ipc/commands';
   import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
+  import { rotuloDeTitulo } from '../lib/rotulo';
   import type { LibraryItem, LibraryKind, LibrarySort } from '../lib/ipc/types';
 
   export type ModoColecao = 'grade' | 'lista' | 'wip';
@@ -183,7 +184,7 @@
   export function itemDaBiblioteca(item: LibraryItem): ItemTrilho {
     return {
       id: item.id,
-      titulo: item.title,
+      titulo: rotuloDeTitulo(item.id, item.title),
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
@@ -874,7 +875,7 @@
         {#each itens as faixa, indice (faixa.id)}
           <LinhaFaixa
             id={faixa.id}
-            titulo={faixa.title}
+            titulo={rotuloDeTitulo(faixa.id, faixa.title)}
             numero={indice + 1}
             artista={faixa.subtitle}
             imagemId={faixa.imageId}
@@ -900,8 +901,8 @@
       {#if menu !== null}
         {@const aberto = menu}
         <MenuContexto
-          rotulo={t(dicio, 'biblioteca.acoes.faixa', { titulo: aberto.faixa.title })}
-          titulo={aberto.faixa.title}
+          rotulo={t(dicio, 'biblioteca.acoes.faixa', { titulo: rotuloDeTitulo(aberto.faixa.id, aberto.faixa.title) })}
+          titulo={rotuloDeTitulo(aberto.faixa.id, aberto.faixa.title)}
           subtitulo={aberto.faixa.subtitle}
           itens={entradasDoMenuFaixa(aberto.faixa)}
           x={aberto.x}
@@ -916,7 +917,7 @@
       <div class="grade">
         {#each itens as item (item.id)}
           <Cartao
-            titulo={item.title}
+            titulo={rotuloDeTitulo(item.id, item.title)}
             subtitulo={item.type === 'album' ? subtituloDoAlbum(item) : item.subtitle}
             imagemId={item.imageId}
             images={MOLDE_DE_CAPA_LOCAL}

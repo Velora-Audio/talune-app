@@ -423,6 +423,10 @@ export interface ScrobbleEnabled {
   enabled: boolean;
 }
 
+export interface JanelaFecharOculta {
+  oculta: boolean;
+}
+
 export interface DeviceSummary {
   id: string;
   name: string;

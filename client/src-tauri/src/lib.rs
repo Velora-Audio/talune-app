@@ -242,6 +242,7 @@ pub fn run() {
         .manage(Mutex::new(commands::FakePlayer::default()))
         .manage(Mutex::new(EstadoLink::default()))
         .manage(Mutex::new(accent::AccentPublicado::default()))
+        .manage(commands::FecharOcultaJanela(Mutex::new(false)))
         .manage(commands::MaterialAplicado(Mutex::new(None)))
         .manage(updater::UpdaterCentro::padrao());
 
@@ -330,7 +331,17 @@ pub fn run() {
             }
         }
 
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(windows, target_os = "linux"))]
+        if let tauri::WindowEvent::CloseRequested { api, .. } = evento {
+            let estado = janela.app_handle().state::<commands::FecharOcultaJanela>();
+            let oculta = *estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
+            if commands::deve_ocultar_janela(janela.label(), oculta) {
+                api.prevent_close();
+                let _ = janela.hide();
+            }
+        }
+
+        #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
         let _ = (janela, evento);
     });
 
@@ -392,6 +403,7 @@ pub fn run() {
             commands::scrobble_logout,
             commands::scrobble_enabled_get,
             commands::scrobble_enabled_set,
+            commands::janela_fechar_oculta_set,
             commands::updater_estado,
             commands::updater_verificar,
             commands::updater_baixar_instalar,

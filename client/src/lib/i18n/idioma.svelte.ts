@@ -24,14 +24,22 @@ function lerNavegador(): string {
   }
 }
 
-export function resolverIdiomaInicial(): Idioma {
-  const gravado = lerGravado();
-  if (ehIdioma(gravado)) return gravado;
+function resolverEtiqueta(): Idioma {
   const etiqueta = lerNavegador().trim().toLowerCase();
   if (etiqueta.startsWith('pt')) return 'pt-BR';
   if (etiqueta.startsWith('es')) return 'es';
   if (etiqueta.length > 0) return 'en';
   return 'pt-BR';
+}
+
+export function resolverIdiomaInicial(): Idioma {
+  const gravado = lerGravado();
+  if (ehIdioma(gravado)) return gravado;
+  return resolverEtiqueta();
+}
+
+export function resolverIdiomaSistema(): Idioma {
+  return resolverEtiqueta();
 }
 
 function aplicarAoDocumento(idioma: Idioma): void {

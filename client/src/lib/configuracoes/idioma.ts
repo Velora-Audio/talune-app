@@ -1,4 +1,4 @@
-import { IDIOMAS, idiomaAtual, resolverIdiomaInicial, type Idioma } from '../i18n/idioma.svelte';
+import { IDIOMAS, idiomaAtual, resolverIdiomaSistema, type Idioma } from '../i18n/idioma.svelte';
 
 export const OPCOES_IDIOMA = ['sistema', ...IDIOMAS] as const;
 
@@ -23,15 +23,15 @@ export function lerPreferenciaIdioma(): PreferenciaIdioma {
 
 export function definirPreferenciaIdioma(valor: string): void {
   if (!ehPreferenciaIdioma(valor)) return;
+  idiomaAtual.definir(preferenciaEfetiva(valor));
   try {
     globalThis.localStorage?.setItem(CHAVE_PREFERENCIA, valor);
   } catch {
     return;
   }
-  idiomaAtual.definir(resolverIdiomaInicial());
 }
 
 export function preferenciaEfetiva(preferencia: PreferenciaIdioma): Idioma {
   if (ehPreferenciaIdioma(preferencia) && preferencia !== 'sistema') return preferencia;
-  return resolverIdiomaInicial();
+  return resolverIdiomaSistema();
 }

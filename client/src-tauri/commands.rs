@@ -54,6 +54,7 @@ pub const COMMANDS: &[&str] = &[
     "scrobble_logout",
     "scrobble_enabled_get",
     "scrobble_enabled_set",
+    "janela_fechar_oculta_set",
     "updater_estado",
     "updater_verificar",
     "updater_baixar_instalar",
