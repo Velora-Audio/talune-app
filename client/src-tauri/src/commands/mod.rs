@@ -483,6 +483,12 @@ impl Default for FakePlayer {
     }
 }
 
+impl FakePlayer {
+    pub fn em_reproducao(&self) -> bool {
+        self.is_playing
+    }
+}
+
 fn fake_catalog() -> Vec<TrackSummary> {
     vec![
         TrackSummary {
@@ -1532,6 +1538,29 @@ pub async fn scrobble_enabled_set(enabled: bool) -> Result<ScrobbleEnabled, Engi
     engine::scrobble_enabled_of(&result)
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JanelaFecharOculta {
+    pub oculta: bool,
+}
+
+pub struct FecharOcultaJanela(pub Mutex<bool>);
+
+pub fn deve_ocultar_janela(label: &str, oculta: bool) -> bool {
+    label == super::JANELA_PRINCIPAL && oculta
+}
+
+#[tauri::command]
+pub fn janela_fechar_oculta_set(
+    oculta: bool,
+    estado: State<'_, FecharOcultaJanela>,
+) -> JanelaFecharOculta {
+    let mut guarda = estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
+    *guarda = oculta;
+    drop(guarda);
+    JanelaFecharOculta { oculta }
+}
+
 #[tauri::command]
 pub async fn queue_status(state: State<'_, Mutex<FakePlayer>>) -> Result<QueueStatus, EngineError> {
     if engine::fake_enabled() {
@@ -2034,6 +2063,57 @@ pub async fn queue_set(
     refresh_and_emit(&app).await
 }
 
+#[tauri::command]
+pub fn updater_estado(app: AppHandle) -> crate::updater::UpdaterEstado {
+    crate::updater::estado_atual(&app)
+}
+
+#[tauri::command]
+pub async fn updater_verificar(
+    app: AppHandle,
+) -> Result<crate::updater::UpdaterEstado, EngineError> {
+    crate::updater::verificar_agora(&app).await
+}
+
+#[tauri::command]
+pub async fn updater_baixar_instalar(
+    app: AppHandle,
+) -> Result<crate::updater::UpdaterEstado, EngineError> {
+    crate::updater::baixar_instalar(&app).await
+}
+
+#[tauri::command]
+pub async fn updater_instalar(
+    app: AppHandle,
+) -> Result<crate::updater::UpdaterEstado, EngineError> {
+    crate::updater::instalar_agora(&app).await
+}
+
+#[tauri::command]
+pub fn updater_reiniciar(app: AppHandle) {
+    crate::updater::reiniciar(&app);
+}
+
+#[tauri::command]
+pub fn updater_adiar(app: AppHandle) -> crate::updater::UpdaterEstado {
+    crate::updater::adiar(&app)
+}
+
+#[tauri::command]
+pub fn updater_auto_get(app: AppHandle) -> crate::updater::UpdaterAutomatico {
+    crate::updater::UpdaterAutomatico {
+        automatico: crate::updater::estado_atual(&app).automatico,
+    }
+}
+
+#[tauri::command]
+pub fn updater_auto_set(app: AppHandle, automatico: bool) -> crate::updater::UpdaterAutomatico {
+    let estado = crate::updater::definir_automatico(&app, automatico);
+    crate::updater::UpdaterAutomatico {
+        automatico: estado.automatico,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2097,6 +2177,20 @@ mod tests {
         ));
         assert!(!verification_uri_valida("ftp://login.tidal.com/authorize"));
         assert!(!verification_uri_valida("não é url"));
+    }
+
+    #[test]
+    fn fechar_oculta_so_na_janela_principal_e_com_preferencia_ligada() {
+        assert!(deve_ocultar_janela("main", true));
+        assert!(!deve_ocultar_janela("talune-auth", true));
+        assert!(!deve_ocultar_janela("main", false));
+    }
+
+    #[test]
+    fn fechar_oculta_nasce_desligado() {
+        let estado = FecharOcultaJanela(Mutex::new(false));
+
+        assert!(!*estado.0.lock().unwrap_or_else(|erro| erro.into_inner()));
     }
 
     #[test]

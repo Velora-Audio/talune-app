@@ -292,6 +292,26 @@ describe('texto da coleção', () => {
   });
 });
 
+describe('rótulo do título vindo da biblioteca', () => {
+  it('título gravado como id não vira rótulo na hub nem na listagem', () => {
+    expect(itemDaBiblioteca(item({ type: 'track', id: '3005', title: '3005' })).titulo).toBe(
+      'Título indisponível',
+    );
+  });
+
+  it('título real passa intacto', () => {
+    expect(itemDaBiblioteca(item({ type: 'track', id: '3005', title: 'Faixa Cinco' })).titulo).toBe(
+      'Faixa Cinco',
+    );
+  });
+
+  it('a listagem e a grade exibem o rótulo honesto, nunca o id cru', () => {
+    expect(fonte).toContain('rotuloDeTitulo(');
+    expect(fonte).toContain("titulo={rotuloDeTitulo(faixa.id, faixa.title)}");
+    expect(fonte).toContain("titulo={rotuloDeTitulo(item.id, item.title)}");
+  });
+});
+
 describe('grupos da hub', () => {
   it('lista cinco carrosséis na ordem do dono, cada um com o ver-mais da listagem', () => {
     expect(GRUPOS_HUB.map((grupo) => grupo.id)).toEqual([

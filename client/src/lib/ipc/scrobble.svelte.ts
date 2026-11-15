@@ -48,6 +48,16 @@ class Scrobble {
     return leitura;
   }
 
+  async atualizarStatus(): Promise<void> {
+    try {
+      const estado = await scrobbleStatus();
+      this.aplicarEstado(estado.connected, estado.username ?? null, estado.pending ?? null);
+      this.disponivel = true;
+    } catch (erro) {
+      if (recusaPorContrato(erro)) this.disponivel = false;
+    }
+  }
+
   private async ler(): Promise<void> {
     try {
       const [estado, opcao] = await Promise.all([scrobbleStatus(), scrobbleEnabledGet()]);

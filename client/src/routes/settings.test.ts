@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/tocador/Tocador.svelte', () => ({
   getTocador: () => ({
+    faixaId: '',
+    tocando: false,
+    foto: null,
     qualidadePedida: 'LOSSLESS',
     qualidadeRotulo: '16-BIT 44.1KHZ',
     erroQualidade: null,
@@ -90,6 +93,7 @@ describe('tela de configurações', () => {
     expect(body).toContain('id="aparencia.tocador"');
     expect(body).toContain('id="sobre"');
     expect(body).toContain('id="sobre.versao"');
+    expect(body).toContain('id="sobre.atualizacao"');
   });
 
   it('oferece a busca e a navegação lateral por seção', () => {
@@ -101,17 +105,19 @@ describe('tela de configurações', () => {
     expect(body).toContain('href="#/settings/audio"');
     expect(body).toContain('href="#/settings/aparencia"');
     expect(body).toContain('href="#/settings/idioma"');
+    expect(body).toContain('href="#/settings/janela"');
     expect(body).toContain('href="#/settings/integracoes"');
     expect(body).toContain('href="#/settings/sobre"');
     expect(body).not.toContain('href="#/settings/capas"');
   });
 
-  it('agrupa as seções na ordem conta, áudio, aparência, idioma, integrações e sobre', () => {
+  it('agrupa as seções na ordem conta, áudio, aparência, idioma, janela, integrações e sobre', () => {
     expect(SECOES_CONFIGURACAO.map((secao) => secao.id)).toEqual([
       'conta',
       'audio',
       'aparencia',
       'idioma',
+      'janela',
       'integracoes',
       'sobre',
     ]);
@@ -265,6 +271,31 @@ describe('tela de configurações', () => {
     expect(body).toContain('Entrar com TIDAL');
   });
 
+  it('a seção de janela guarda a preferência local de continuar tocando', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="janela"');
+    expect(body).toContain('id="janela.fechar"');
+    expect(body).toContain('Fechar continua tocando');
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'segundo plano').has('janela.fechar')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'background').has('janela.fechar')).toBe(true);
+  });
+
+  it('o interruptor da janela liga a preferência local ao shell', () => {
+    expect(fonte).toContain("from '../lib/configuracoes/fecharContinuaTocando.svelte'");
+    expect(fonte).toContain('marcado={fecharContinuaTocando.ligado}');
+    expect(fonte).toContain('aoAlternar={alternarFecharContinua}');
+    expect(fonte).toContain('fecharContinuaTocando.definir(ligada)');
+    expect(fonte).toContain('fecharContinuaTocando.sincronizar()');
+  });
+
+  it('o scrobble ao vivo refresca o status na troca de faixa e mostra o ouvido agora', () => {
+    expect(fonte).toContain("if (tocador.faixaId === '') return;");
+    expect(fonte).toContain('void scrobble.atualizarStatus()');
+    expect(fonte).toContain('ajustes.scrobble.ouvindo.titulo');
+    expect(fonte).toContain("scrobble.conectado && tocador.faixaId !== ''");
+  });
+
   it('o Last.fm vive na seção de integrações, sem roubar o entrar da conta', () => {
     const { body } = render(Settings);
 
@@ -301,6 +332,29 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('info.version');
   });
 
+  it('o Sobre oferece a atualização conduzida pelo shell', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="sobre.atualizacao"');
+    expect(body).toContain('Nenhuma verificação em andamento.');
+    expect(body).toContain('Procurar atualizações');
+    expect(body).toContain('Atualizar automaticamente');
+    expect(fonte).toContain('atualizador.verificar()');
+    expect(fonte).toContain('atualizador.baixarInstalar()');
+    expect(fonte).toContain('atualizador.instalarAgora()');
+    expect(fonte).toContain('atualizador.reiniciarAgora()');
+    expect(fonte).toContain('atualizador.adiar()');
+    expect(fonte).toContain('atualizador.definirAutomatico(ligada)');
+    expect(fonte).toContain('atualizador.carregar()');
+    expect(fonte).toContain('ajustes.atualizacao.verificar');
+    expect(fonte).toContain('ajustes.atualizacao.instalar');
+    expect(fonte).toContain('ajustes.atualizacao.reiniciar');
+    expect(fonte).toContain('ajustes.atualizacao.reiniciarTexto');
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'atualizacao').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'update').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(ITENS_CONFIGURACAO, 'reiniciar').has('sobre.atualizacao')).toBe(true);
+  });
+
   it('mapeia o deep link para a seção de topo', () => {
     expect(secaoDaRota('conta')).toBe('conta');
     expect(secaoDaRota('audio')).toBe('audio');
@@ -310,7 +364,10 @@ describe('tela de configurações', () => {
     expect(secaoDaRota('aparencia.tocador')).toBe('aparencia');
     expect(secaoDaRota('integracoes')).toBe('integracoes');
     expect(secaoDaRota('scrobble.lastfm')).toBe('integracoes');
+    expect(secaoDaRota('janela')).toBe('janela');
+    expect(secaoDaRota('janela.fechar')).toBe('janela');
     expect(secaoDaRota('sobre.versao')).toBe('sobre');
+    expect(secaoDaRota('sobre.atualizacao')).toBe('sobre');
     expect(secaoDaRota('desconhecida')).toBeNull();
     expect(secaoDaRota('')).toBeNull();
   });

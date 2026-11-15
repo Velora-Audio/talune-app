@@ -111,3 +111,43 @@ params: { limit?: u32, offset?: u32, sort?: "added" | "title" | "artist" }
 - Reproduzir a partir do histórico.
 - Remover item da grade.
 - Atualização ao vivo por `library.recentsChanged`.
+
+## 10. Fatiado em 2026-11-14 (tocar e embaralhar por cartão, caminho explícito)
+
+A ação por cartão entrou nesta fatia, pelo caminho explícito da spec de
+escopo (`2026-11-11-escopo-do-shuffle.md` §3), porque o shell ainda não
+expõe `play` com `scope` nem `queue.shuffle` com `scope` (comando Tauri
+ausente em `src-tauri`, fora do escopo do cliente):
+
+- **Tocar** (`ordem`): álbum salvo busca `catalogAlbum` (busca de dado, a
+  ordem fica no core) e envia os ids da seção de faixas por `tocarLista` do
+  índice 0; álbum só com curtidas envia exatamente os ids de `entry.tracks`.
+- **Embaralhar** (`aleatorio`): mesma base, por `tocarEmbaralhado`. Sem
+  `Math.random` e sem `.sort(` no caminho da fila, travado em
+  `colecaoTocar.test.ts`, `LibraryRecentes.test.ts` e
+  `LibraryRecenteAlbum.test.ts`.
+- Origem da fila: `{ kind: 'album', title, itemType: 'album', itemId }`
+  (`origemDaEntradaRecente`); título gravado como id pelo core não vira
+  rótulo da origem (cai em "Título indisponível", §5 do gap abaixo).
+- Base vazia não chama o tocador: cartão só com curtidas e sem faixas fica
+  desabilitado; álbum salvo sem faixas no detalhe devolve `false` e a grade
+  mostra `Não há faixas para montar a fila.` (sem esvaziar a grade).
+- Cartão ocupado mostra `Preparando…` e ignora segunda chamada.
+- Desvio visual assumido: as ações ficam numa linha sob o selo e a data, não
+  flutuando sobre a capa; o desenho flutuante do §5 fica para a fatia de
+  UX/UI (`2026-11-11-uxui-da-biblioteca.md`).
+- Ainda nesta fatia: agrupamento por período, chips, menu de ordenação e o
+  menu `⋯` do cartão continuam pendentes (§3, §4 e §5).
+
+## 11. Gap de contrato do rótulo
+
+O bug "faixa recém-adicionada aparece com o id no lugar do título" nasce no
+core: `talune-core/crates/talune-library/src/lib.rs` (`mark_saved`) grava
+`title = entity_id` no `library.save` e o título real só chega no sync
+seguinte. Enquanto o core não resolver o título no ato do save (ou marcar
+para backfill), o cliente exibe "Título indisponível" quando o título é
+vazio ou igual ao id (`src/lib/rotulo.ts`), sem inferir campo e sem
+inventar nome — mesmo padrão do "Título indisponível" da `FaixaAtual`.
+Aplicado na Coleção (lista de Músicas, grade e menu de contexto), na hub
+(`itemDaBiblioteca`) e nos recentes (`itemDoRecente`, cartão e
+`/library/recentes/:albumId`).

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatarData, formatarNumero, plural, t } from './dicionario';
-import { definirIdioma, idiomaAtual, resolverIdiomaInicial } from './idioma.svelte';
+import { definirIdioma, idiomaAtual, resolverIdiomaInicial, resolverIdiomaSistema } from './idioma.svelte';
 import { DICIONARIOS, dicionarioAtivo } from './mapa';
 import { en } from './en';
 import { es } from './es';
@@ -107,6 +107,22 @@ describe('definirIdioma', () => {
     definirIdioma('es');
 
     expect(document.documentElement.lang).toBe('es');
+  });
+});
+
+describe('resolverIdiomaSistema', () => {
+  it('resolve pelo navegador ignorando o gravado', () => {
+    vi.stubGlobal('localStorage', armazemFalso({ 'talune.idioma': 'es' }));
+    vi.stubGlobal('navigator', { language: 'en-US' });
+
+    expect(resolverIdiomaSistema()).toBe('en');
+  });
+
+  it('sem navegador cai no fallback pt-BR', () => {
+    vi.stubGlobal('localStorage', armazemFalso());
+    vi.stubGlobal('navigator', undefined);
+
+    expect(resolverIdiomaSistema()).toBe('pt-BR');
   });
 });
 

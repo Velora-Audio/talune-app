@@ -97,4 +97,43 @@ describe('scrobble', () => {
     expect(scrobble.conectado).toBe(false);
     expect(scrobble.usuario).toBeNull();
   });
+
+  it('atualizarStatus refresca pendentes e usuário na troca de faixa', async () => {
+    comandos.scrobbleStatus.mockResolvedValue({ connected: true, username: 'ouvinte', pending: 1, enabled: true });
+    comandos.scrobbleEnabledGet.mockResolvedValue({ enabled: true });
+    await scrobble.carregar();
+
+    comandos.scrobbleStatus.mockResolvedValue({ connected: true, username: 'ouvinte', pending: 3, enabled: true });
+    await scrobble.atualizarStatus();
+
+    expect(comandos.scrobbleStatus).toHaveBeenCalledTimes(2);
+    expect(scrobble.pendentes).toBe(3);
+    expect(scrobble.conectado).toBe(true);
+  });
+
+  it('atualizarStatus desconectado limpa usuário sem perder o opt-in', async () => {
+    comandos.scrobbleStatus.mockResolvedValue({ connected: true, username: 'ouvinte', pending: 1, enabled: true });
+    comandos.scrobbleEnabledGet.mockResolvedValue({ enabled: true });
+    await scrobble.carregar();
+
+    comandos.scrobbleStatus.mockResolvedValue({ connected: false, username: null, pending: 0, enabled: true });
+    await scrobble.atualizarStatus();
+
+    expect(scrobble.conectado).toBe(false);
+    expect(scrobble.usuario).toBeNull();
+    expect(scrobble.habilitado).toBe(true);
+  });
+
+  it('atualizarStatus recusa de contrato marca indisponível e falha comum fica silenciosa', async () => {
+    comandos.scrobbleStatus.mockRejectedValue({ code: 'unsupported_method' });
+
+    await scrobble.atualizarStatus();
+
+    expect(scrobble.disponivel).toBe(false);
+
+    comandos.scrobbleStatus.mockRejectedValue(new Error('timeout'));
+    await scrobble.atualizarStatus();
+
+    expect(scrobble.erro).toBeNull();
+  });
 });

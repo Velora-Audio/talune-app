@@ -90,7 +90,7 @@ O texto abaixo fica como registro da transição.
   sessão responde `unauthorized`; base vazia responde `not_found`.
 - Corte do cliente só depois do wire ativo; até lá vale o caminho explícito.
 
-Transições abertas nesta spec:
+Transições abertas nesta spec (atualizado em 2026-11-14):
 
 - Detalhe do artista no catálogo: hoje o Aleatório embaralha as top tracks
   exibidas via `tocarEmbaralhado`; o alvo pós-escopo é a rotação com índice
@@ -99,6 +99,25 @@ Transições abertas nesta spec:
   contexto da coleção cuja base é só as favoritas do artista. Exige consulta
   de favoritas por artista e o escopo ativo; até lá, o shuffle do detalhe do
   artista reflete o catálogo e não a coleção.
+- Adições recentes: o tocar e o embaralhar por cartão entraram em
+  2026-11-14 pelo caminho explícito (registro em §10 de
+  `2026-11-11-recentes-tocavel.md`); o corte para o escopo do contrato
+  continua pendente.
+- Semente visível: o core devolve `seed` no snapshot da fila, mas o DTO do
+  shell (`QueueView` em `src-tauri/src/engine.rs`) descarta o campo, então a
+  `FolhaEmbaralhar` não tem semente a exibir. Gap de contrato: `seed` e
+  `scope.kind` precisam atravessar o shell até o cliente (`QueueStatus` e
+  `QueueView` em `src/lib/ipc/types.ts`).
+- Escopo no shell: `play` com `scope` e `queue.shuffle` com `scope` já
+  resolvem no despacho do core (`talune-engine-dispatch`), mas nenhum
+  comando Tauri expõe o parâmetro; a UI não pode sortear nem inferir a base
+  para compensar, então as grades de Álbuns/Artistas/Playlists seguem sem o
+  `Aleatório` do cabeçalho previsto em `2026-11-11-uxui-da-biblioteca.md`
+  até o shell expor `queue_play_scope` (ou `scope` em `queue_play_shuffled`
+  e `queue_shuffle`).
+- Filtrar favoritas por artista no cliente (paginação completa + filtro por
+  `artistId`) continua vetado como substituto da consulta do core: filtrar a
+  coleção inteira por página é inferência de base na UI.
 
 ## 6. Teto de 100
 

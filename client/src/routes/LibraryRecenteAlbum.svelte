@@ -52,6 +52,7 @@
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
   import { catalogAlbum } from '../lib/ipc/commands';
+  import { rotuloDeTitulo } from '../lib/rotulo';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import type { CatalogDetailPage } from '../lib/ipc/types';
   import { recentesAlbum, type RecentesAlbum } from '../lib/recentesAlbum.svelte';
@@ -164,7 +165,7 @@
           {#each faixas as faixa, indice (faixa.id)}
             <LinhaFaixa
               id={faixa.id}
-              titulo={faixa.title}
+              titulo={rotuloDeTitulo(faixa.id, faixa.title)}
               numero={faixa.trackNumber ?? indice + 1}
               imagemId={null}
               images={imagens}

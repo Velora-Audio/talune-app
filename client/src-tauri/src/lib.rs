@@ -4,6 +4,7 @@ mod commands;
 mod engine;
 mod links;
 mod trace;
+mod updater;
 
 use std::sync::Mutex;
 
@@ -231,6 +232,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_filename(ARQUIVO_ESTADO_JANELA)
@@ -240,11 +242,18 @@ pub fn run() {
         .manage(Mutex::new(commands::FakePlayer::default()))
         .manage(Mutex::new(EstadoLink::default()))
         .manage(Mutex::new(accent::AccentPublicado::default()))
-        .manage(commands::MaterialAplicado(Mutex::new(None)));
+        .manage(commands::FecharOcultaJanela(Mutex::new(false)))
+        .manage(commands::MaterialAplicado(Mutex::new(None)))
+        .manage(updater::UpdaterCentro::padrao());
 
     let builder = builder.setup(|app| {
         let primeira_abertura = sem_estado_salvo(app);
         publicar_accent(app.handle());
+        updater::restaurar_preferencia(app.handle());
+        let ciclo = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            updater::ciclo_periodico(ciclo).await;
+        });
 
         #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
         if let Err(error) = app.deep_link().register_all() {
@@ -322,7 +331,17 @@ pub fn run() {
             }
         }
 
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(windows, target_os = "linux"))]
+        if let tauri::WindowEvent::CloseRequested { api, .. } = evento {
+            let estado = janela.app_handle().state::<commands::FecharOcultaJanela>();
+            let oculta = *estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
+            if commands::deve_ocultar_janela(janela.label(), oculta) {
+                api.prevent_close();
+                let _ = janela.hide();
+            }
+        }
+
+        #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
         let _ = (janela, evento);
     });
 
@@ -384,6 +403,15 @@ pub fn run() {
             commands::scrobble_logout,
             commands::scrobble_enabled_get,
             commands::scrobble_enabled_set,
+            commands::janela_fechar_oculta_set,
+            commands::updater_estado,
+            commands::updater_verificar,
+            commands::updater_baixar_instalar,
+            commands::updater_instalar,
+            commands::updater_reiniciar,
+            commands::updater_adiar,
+            commands::updater_auto_get,
+            commands::updater_auto_set,
             commands::trace_ui
         ])
         .build(tauri::generate_context!())

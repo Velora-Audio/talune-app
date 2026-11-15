@@ -2,15 +2,21 @@ import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/event', () => ({ emit: vi.fn(), listen: vi.fn() }));
 vi.mock('../lib/tocador/Tocador.svelte', () => ({
   getTocador: () => ({
     atualizar: () => Promise.resolve(),
     tocarLista: () => Promise.resolve(true),
     faixaId: '',
     tocando: false,
+    alternarReproducao: async () => undefined,
   }),
   setTocador: () => {},
 }));
+
 import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
 import { colecaoSync } from '../lib/colecaoSync.svelte';
 import { RecentesAlbum } from '../lib/recentesAlbum.svelte';
@@ -72,6 +78,10 @@ describe('cartão de adição recente', () => {
       albumId: null,
       explicito: false,
     });
+  });
+
+  it('título gravado como id não vira rótulo do cartão', () => {
+    expect(itemDoRecente(item({ id: '3005', title: '3005' })).titulo).toBe('Título indisponível');
   });
 
   it('abre álbum salvo no detalhe completo e parcial na rota de curtidas', () => {
@@ -247,7 +257,7 @@ describe('tela de adições recentes', () => {
     const { body } = render(LibraryRecentes, { props: { colecao } });
 
     expect(body).toContain('aria-label="Reproduzir Álbum Um"');
-    expect(fonte).toContain('aoTocar={() => void tocarEntrada(entrada)}');
+    expect(fonte).toContain("aoTocar={() => void ouvir(entrada, 'ordem')}");
   });
 
   it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {
@@ -291,9 +301,17 @@ describe('tela de adições recentes', () => {
     expect(fonte).not.toContain('fake');
   });
 
-  it('sem Reproduzir, Aleatório ou tocarEmbaralhado na tela', () => {
+  it('sem botão de fila no cabeçalho, com tocar e embaralhar por cartão', () => {
     expect(fonte).not.toContain('Reproduzir');
     expect(fonte).not.toContain('Aleatório');
-    expect(fonte).not.toContain('tocarEmbaralhado');
+    expect(fonte).toContain('reproduzirEntradaRecente');
+    expect(fonte).not.toContain('Math.random');
+    expect(fonte).not.toContain('.sort(');
+    expect(fonte).not.toContain('.filter(');
+  });
+
+  it('o rótulo do cartão não mostra o id cru', () => {
+    expect(fonte).toContain("titulo={rotuloDeTitulo(entrada.album.id, entrada.album.title)}");
+    expect(fonte).toContain("titulo: rotuloDeTitulo(item.id, item.title)");
   });
 });
