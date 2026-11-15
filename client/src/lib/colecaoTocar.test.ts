@@ -2,11 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ORIGEM_MUSICAS,
   listarTodasAsFaixas,
+  origemDaEntradaRecente,
   reproduzirColecaoCompleta,
+  reproduzirEntradaRecente,
   reproduzirFaixas,
   type ConsultarPagina,
 } from './colecaoTocar';
-import type { LibraryItem, LibraryPage } from './ipc/types';
+import type {
+  CatalogDetailItem,
+  CatalogDetailPage,
+  LibraryItem,
+  LibraryPage,
+  LibraryRecentAlbumEntry,
+} from './ipc/types';
 import type { LibraryKind, LibrarySort } from './ipc/types';
 
 function tocadorFalso() {
@@ -194,6 +202,169 @@ describe('base completa da coleção', () => {
     await expect(
       reproduzirColecaoCompleta(tocador, consultar, 'tracks', 'added', 'aleatorio'),
     ).rejects.toThrow('engine fora do ar');
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+});
+
+describe('tocar e embaralhar por cartão de adição recente', () => {
+  function album(extra: Partial<LibraryItem> = {}): LibraryItem {
+    return {
+      type: 'album',
+      id: 'album-1',
+      title: 'Álbum Um',
+      subtitle: 'Artista Alfa',
+      imageId: 'alb/1',
+      durationMs: null,
+      explicit: false,
+      quality: 'LOSSLESS',
+      qualityTier: 'lossless',
+      releaseDate: null,
+      itemCount: 10,
+      trackNumber: null,
+      volumeNumber: null,
+      artistId: 'artista-1',
+      albumId: null,
+      ...extra,
+    };
+  }
+
+  function entrada(extra: Partial<LibraryRecentAlbumEntry> = {}): LibraryRecentAlbumEntry {
+    return {
+      album: album(),
+      albumSaved: true,
+      addedAt: 1_760_000_000_000,
+      ...extra,
+    };
+  }
+
+  function detalhe(tipos: CatalogDetailItem['type'][]): CatalogDetailPage {
+    let indiceDeFaixa = 0;
+    return {
+      item: null,
+      sections: [
+        {
+          id: 'tracks',
+          kind: 'tracks',
+          title: 'Faixas',
+          subtitle: null,
+          layout: null,
+          items: tipos.map((tipo) => {
+            indiceDeFaixa += tipo === 'track' ? 1 : 0;
+            return {
+              type: tipo,
+              id: tipo === 'track' ? `faixa-${indiceDeFaixa}` : 'outro',
+              title: 'T',
+              subtitle: null,
+              imageId: null,
+              durationMs: null,
+              explicit: null,
+              quality: null,
+              qualityTier: null,
+              releaseDate: null,
+              itemCount: null,
+              trackNumber: null,
+              volumeNumber: null,
+              artistId: null,
+              albumId: null,
+              available: null,
+            };
+          }),
+          nextCursor: null,
+          total: tipos.length,
+          requiresSession: false,
+        },
+      ],
+      audience: null,
+      country: null,
+      locale: null,
+      images: null,
+    };
+  }
+
+  it('a origem do cartão é o álbum do contrato', () => {
+    expect(origemDaEntradaRecente(entrada())).toEqual({
+      kind: 'album',
+      title: 'Álbum Um',
+      itemType: 'album',
+      itemId: 'album-1',
+    });
+  });
+
+  it('a origem não entrega o id no lugar do título', () => {
+    expect(origemDaEntradaRecente(entrada({ album: album({ id: 'album-1', title: 'album-1' }) }))).toMatchObject({
+      title: 'Título indisponível',
+    });
+  });
+
+  it('álbum salvo envia as faixas do detalhe do catálogo, na ordem recebida', async () => {
+    const tocador = tocadorFalso();
+    const detalheAlbum = vi.fn(async () => detalhe(['track', 'video', 'track']));
+
+    const ok = await reproduzirEntradaRecente(tocador, detalheAlbum, entrada(), 'ordem');
+
+    expect(ok).toBe(true);
+    expect(detalheAlbum).toHaveBeenCalledTimes(1);
+    expect(tocador.tocarLista).toHaveBeenCalledWith(
+      ['faixa-1', 'faixa-2'],
+      0,
+      origemDaEntradaRecente(entrada()),
+    );
+    expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
+  });
+
+  it('álbum salvo embaralhado entrega a base ao core, sem sortear na UI', async () => {
+    const tocador = tocadorFalso();
+    const detalheAlbum = vi.fn(async () => detalhe(['track']));
+
+    const ok = await reproduzirEntradaRecente(tocador, detalheAlbum, entrada(), 'aleatorio');
+
+    expect(ok).toBe(true);
+    expect(tocador.tocarEmbaralhado).toHaveBeenCalledWith(
+      ['faixa-1'],
+      origemDaEntradaRecente(entrada()),
+    );
+    expect(tocador.tocarLista).not.toHaveBeenCalled();
+  });
+
+  it('álbum só com curtidas envia exatamente os ids de entry.tracks', async () => {
+    const tocador = tocadorFalso();
+    const detalheAlbum = vi.fn(async () => detalhe([]));
+    const parcial = entrada({
+      albumSaved: false,
+      tracks: [album({ type: 'track', id: '3005' }), album({ type: 'track', id: '3002' })],
+    });
+
+    await reproduzirEntradaRecente(tocador, detalheAlbum, parcial, 'aleatorio');
+
+    expect(detalheAlbum).not.toHaveBeenCalled();
+    expect(tocador.tocarEmbaralhado).toHaveBeenCalledWith(
+      ['3005', '3002'],
+      origemDaEntradaRecente(parcial),
+    );
+  });
+
+  it('id vazio nas curtidas não entra na fila', async () => {
+    const tocador = tocadorFalso();
+    const parcial = entrada({
+      albumSaved: false,
+      tracks: [album({ type: 'track', id: '' }), album({ type: 'track', id: '3002' })],
+    });
+
+    await reproduzirEntradaRecente(tocador, vi.fn(), parcial, 'ordem');
+
+    expect(tocador.tocarLista).toHaveBeenCalledWith(['3002'], 0, origemDaEntradaRecente(parcial));
+  });
+
+  it('base vazia não chama o tocador', async () => {
+    const tocador = tocadorFalso();
+
+    expect(
+      await reproduzirEntradaRecente(tocador, vi.fn(async () => detalhe(['video'])), entrada(), 'ordem'),
+    ).toBe(false);
+    expect(
+      await reproduzirEntradaRecente(tocador, vi.fn(), entrada({ albumSaved: false, tracks: [] }), 'aleatorio'),
+    ).toBe(false);
     expect(tocador.tocarLista).not.toHaveBeenCalled();
     expect(tocador.tocarEmbaralhado).not.toHaveBeenCalled();
   });

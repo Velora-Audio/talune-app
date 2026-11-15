@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
+  import { rotuloDeTitulo } from '../lib/rotulo';
   import type { LibraryItem, LibraryRecentAlbumEntry } from '../lib/ipc/types';
   import type { Dicionario } from '../lib/i18n/dicionario';
   import { dicionarioAtivo, formatarNumero, idiomaAtual, t } from '../lib/i18n/index';
@@ -9,7 +10,7 @@
   export function itemDoRecente(item: LibraryItem): ItemTrilho {
     return {
       id: item.id,
-      titulo: item.title,
+      titulo: rotuloDeTitulo(item.id, item.title),
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
@@ -71,9 +72,10 @@
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { catalogAlbum } from '../lib/ipc/commands';
   import { recentesAlbum, RecentesAlbum } from '../lib/recentesAlbum.svelte';
+  import { reproduzirEntradaRecente, type ModoReproducao } from '../lib/colecaoTocar';
+  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
-  import { origemDoAlbumRecente } from './LibraryRecenteAlbum.svelte';
 
   let { colecao = recentesAlbum }: { colecao?: RecentesAlbum } = $props();
 
@@ -82,6 +84,8 @@
   const idioma = $derived(idiomaAtual.atual);
 
   let preparando = $state(false);
+  let ocupadoId = $state<string | null>(null);
+  let erroFila = $state<string | null>(null);
   const sincronizando = $derived(colecaoSync.estado === 'sincronizando');
   const semSessao = $derived(colecao.codigo === 'unauthorized');
 
@@ -121,23 +125,23 @@
     location.hash = `#${rotaDoAlbumRecente(entrada)}`;
   }
 
-  async function tocarEntrada(entrada: LibraryRecentAlbumEntry): Promise<void> {
+  function semBase(entrada: LibraryRecentAlbumEntry): boolean {
+    return !entrada.albumSaved && (entrada.tracks ?? []).length === 0;
+  }
+
+  async function ouvir(entrada: LibraryRecentAlbumEntry, modo: ModoReproducao): Promise<void> {
+    if (ocupadoId !== null) return;
+    const id = entrada.album.id;
+    ocupadoId = id;
+    erroFila = null;
     try {
-      if (!entrada.albumSaved) {
-        const ids = idsParaTocarRecente(entrada);
-        if (!(await tocador.tocarLista(ids, 0, origemDoAlbumRecente(entrada)))) abrir(entrada);
-        return;
-      }
-      const pagina = await catalogAlbum(entrada.album.id);
-      const ids: string[] = [];
-      for (const secao of pagina.sections) {
-        for (const item of secao.items) {
-          if (item.type === 'track' && item.id.length > 0) ids.push(item.id);
-        }
-      }
-      if (!(await tocador.tocarLista(ids, 0, origemDoAlbumRecente(entrada)))) abrir(entrada);
-    } catch {
-      abrir(entrada);
+      const ok = await reproduzirEntradaRecente(tocador, () => catalogAlbum(id), entrada, modo);
+      if (!ok) erroFila = 'Não há faixas para montar a fila.';
+    } catch (falha) {
+      erroFila = mensagemDoErro(falha, 'Não foi possível montar a fila.');
+      if (engineIndisponivel(falha, erroFila)) erroFila = 'Sem conexão com o engine.';
+    } finally {
+      if (ocupadoId === id) ocupadoId = null;
     }
   }
 </script>
@@ -192,12 +196,15 @@
       />
     {/if}
   {:else}
+    {#if erroFila}
+      <p class="erro" role="alert">{erroFila}</p>
+    {/if}
     <div class="grade" aria-label={t(dicio, 'biblioteca.recentes.lista.rotulo')}>
       {#each colecao.entradas as entrada (entrada.album.id)}
         {@const data = dataDoAlbumRecente(entrada)}
         <article class="recente">
           <Cartao
-            titulo={entrada.album.title}
+            titulo={rotuloDeTitulo(entrada.album.id, entrada.album.title)}
             subtitulo={entrada.album.subtitle}
             imagemId={entrada.album.imageId}
             images={MOLDE_DE_CAPA_LOCAL}
@@ -211,7 +218,7 @@
                   location.hash = `#/detail/${encodeURIComponent(entrada.album.artistId!)}?tipo=artist`;
                 }
               : null}
-            aoTocar={() => void tocarEntrada(entrada)}
+            aoTocar={() => void ouvir(entrada, 'ordem')}
           />
           <p class="selo" data-selo={entrada.albumSaved ? 'salvo' : 'curtidas'}>
             {rotuloDoAlbumRecente(entrada, dicio, idioma)}
@@ -219,6 +226,26 @@
           <p class="selo-data">
             <time datetime={data}>{textoDaData(data, dicio, idioma)}</time>
           </p>
+          <div
+            class="acoes-cartao"
+            role="group"
+            aria-label={`Ações para ${rotuloDeTitulo(entrada.album.id, entrada.album.title)}`}
+          >
+            <Botao
+              variante="primario"
+              desabilitado={ocupadoId !== null || semBase(entrada)}
+              aoClicar={() => void ouvir(entrada, 'ordem')}
+            >
+              {ocupadoId === entrada.album.id ? 'Preparando…' : 'Tocar'}
+            </Botao>
+            <Botao
+              variante="secundario"
+              desabilitado={ocupadoId !== null || semBase(entrada)}
+              aoClicar={() => void ouvir(entrada, 'aleatorio')}
+            >
+              Embaralhar
+            </Botao>
+          </div>
         </article>
       {/each}
     </div>
@@ -262,6 +289,12 @@
   .erro {
     color: var(--tl-color-danger);
     font-size: var(--tl-type-caption-size);
+  }
+
+  .acoes-cartao {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-xs);
   }
 
   .erro a {

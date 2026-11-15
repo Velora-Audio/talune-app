@@ -14,6 +14,7 @@
     CatalogImageTemplate,
   } from '../lib/ipc/types';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { origemDaSecao } from '../lib/tocador/origem';
   import Botao from '../components/comum/Botao.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
@@ -151,6 +152,7 @@
     await tocador.tocarLista(
       lista.map((faixa) => faixa.id),
       indice,
+      origemDaSecao(estado.secao?.title ?? titulo),
     );
   }
 

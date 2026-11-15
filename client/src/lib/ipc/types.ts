@@ -385,6 +385,28 @@ export interface CoverAnimated {
   animated: boolean;
 }
 
+export type UpdaterFase =
+  | 'ocioso'
+  | 'verificando'
+  | 'disponivel'
+  | 'baixando'
+  | 'pronto'
+  | 'reiniciar'
+  | 'erro'
+  | 'atualizado';
+
+export interface UpdaterEstado {
+  fase: UpdaterFase;
+  versao: string | null;
+  notas: string | null;
+  progresso: number | null;
+  erro: string | null;
+  automatico: boolean;
+}
+
+export interface UpdaterAutomatico {
+  automatico: boolean;
+}
 export interface ScrobbleStatus {
   connected: boolean;
   username: string | null;
@@ -399,6 +421,10 @@ export interface ScrobbleChallenge {
 
 export interface ScrobbleEnabled {
   enabled: boolean;
+}
+
+export interface JanelaFecharOculta {
+  oculta: boolean;
 }
 
 export interface DeviceSummary {
@@ -420,3 +446,4 @@ export const LIBRARY_RECENTS_CHANGED_EVENT = 'talune://library-recents-changed';
 export const LINK_EVENT = 'talune://link';
 export const READY_EVENT = 'talune://pronto';
 export const ACCENT_EVENT = 'talune://accent';
+export const UPDATER_STATUS_EVENT = 'talune://updater-status';

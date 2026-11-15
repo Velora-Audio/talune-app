@@ -182,4 +182,17 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toContain('tocador.tocarArtistaEmbaralhado(');
     expect(fonte).toContain('idDoArtista');
   });
+
+  it('playlist mostra so o dono que o wire manda, sem dono inventado', () => {
+    expect(fonte).toContain('artista={artistaDoCabecalho}');
+    expect(fonte).toContain("(itemPrincipal?.subtitle ?? '')");
+    expect(fonte).not.toContain(
+      "artista={itemPrincipal?.subtitle ?? t(dicio, 'detalhe.varios-artistas')}",
+    );
+  });
+
+  it('copyright do rodape fica so no album, dono de playlist nao vira copyright', () => {
+    expect(fonte).toMatch(/\{#if ehAlbum\}\s*<p class="copyright"/);
+  });
+
 });

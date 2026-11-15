@@ -177,3 +177,19 @@ describe('CabecalhoAlbum capa animada', () => {
     expect(motivo).toContain('title="Nada"');
   });
 });
+describe('CabecalhoAlbum dono da playlist', () => {
+  const base = { titulo: 'Playlist', artista: 'Dona', aoReproduzir: () => undefined };
+
+  it('mostra o dono que o wire manda', () => {
+    const { body } = render(CabecalhoAlbum, { props: base });
+
+    expect(body).toMatch(/class="artista-nome[^"]*">Dona<\/span>/);
+  });
+
+  it('nao monta a linha de artista quando o wire nao manda dono', () => {
+    const { body } = render(CabecalhoAlbum, { props: { ...base, artista: '' } });
+
+    expect(body).not.toContain('linha-artista');
+    expect(body).not.toContain('artista-nome');
+  });
+});

@@ -167,13 +167,15 @@
     <div class="informacoes">
       <h1 class="titulo">{titulo}</h1>
 
-      <div class="linha-artista">
-        {#if linkArtista}
-          <a class="artista-link" href={linkArtista}>{artista}</a>
-        {:else}
-          <span class="artista-nome">{artista}</span>
-        {/if}
-      </div>
+      {#if artista}
+        <div class="linha-artista">
+          {#if linkArtista}
+            <a class="artista-link" href={linkArtista}>{artista}</a>
+          {:else}
+            <span class="artista-nome">{artista}</span>
+          {/if}
+        </div>
+      {/if}
 
       <div class="detalhes">
         {#if anoTexto}

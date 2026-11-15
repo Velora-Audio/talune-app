@@ -12,6 +12,10 @@ on:
           - universal-apple-darwin
           - aarch64-apple-darwin
           - x86_64-apple-darwin
+      tag:
+        description: "Tag do release no talune-app (DMG e latest.json sobem aqui)"
+        required: false
+        default: "v1.0.0"
       protocol_ref:
         description: "Ref do talune-protocol (main para dry-run)"
         required: false
@@ -34,13 +38,14 @@ concurrency:
 
 env:
   TARGET: ${{ github.event.inputs.target || 'universal-apple-darwin' }}
+  TAG: ${{ github.event.inputs.tag || 'v1.0.0' }}
   PROTOCOL_REF: ${{ github.event.inputs.protocol_ref || 'main' }}
   CORE_REF: ${{ github.event.inputs.core_ref || 'main' }}
   AUDIO_REF: ${{ github.event.inputs.audio_ref || 'main' }}
 
 jobs:
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     defaults:
       run:
         working-directory: talune-client
@@ -122,9 +127,37 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
           TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --target "$TARGET"
       - uses: actions/upload-artifact@v4
         with:
           name: talune-macos-${{ env.TARGET }}
-          path: talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
+          path: |
+            talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
+            talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/macos/*.app.tar.gz
+            talune-client/src-tauri/target/${{ env.TARGET }}/release/bundle/macos/*.app.tar.gz.sig
           if-no-files-found: error
+      - name: etiqueta do release
+        run: printf '%s' "$TAG" > updater-tag.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-tag
+          path: talune-client/updater-tag.txt
+          if-no-files-found: error
+      - name: anexar no talune-app
+        env:
+          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+        run: |
+          BUNDLE="src-tauri/target/$TARGET/release/bundle"
+          DMG=$(ls "$BUNDLE"/dmg/*.dmg | head -n 1)
+          TAR=$(ls "$BUNDLE"/macos/*.app.tar.gz | head -n 1)
+          SIG="$TAR.sig"
+          [ -f "$DMG" ] && [ -f "$TAR" ] && [ -f "$SIG" ] || { echo "instaladores ou assinatura ausentes"; exit 1; }
+          gh release upload "$TAG" "$DMG" "$TAR" "$SIG" --repo Velora-Audio/talune-app --clobber
+          VERSAO="${TAG#v}"
+          NOTAS="$(gh release view "$TAG" --repo Velora-Audio/talune-app --json body --jq .body 2>/dev/null || true)"
+          [ -z "$NOTAS" ] && NOTAS="Talune $VERSAO"
+          node scripts/updater-latest.mjs --tag "$TAG" --platform darwin-aarch64 --bundle-dir "$BUNDLE/macos" --version "$VERSAO" --notes "$NOTAS" --out latest-darwin.json
+          node scripts/updater-latest.mjs --tag "$TAG" --platform darwin-x86_64 --bundle-dir "$BUNDLE/macos" --version "$VERSAO" --notes "$NOTAS" --in latest-darwin.json --out latest-darwin.json
+          gh release upload "$TAG" latest-darwin.json --repo Velora-Audio/talune-app --clobber
