@@ -24,7 +24,6 @@ import type {
   LibraryQueryParams,
   LibraryRecentAlbumsPage,
   LibraryRecentAlbumsParams,
-  LibraryResults,
   LibraryRecentDay,
   LibrarySaveKind,
   LibrarySaveResult,
@@ -173,24 +172,6 @@ export function libraryRemove(kind: LibrarySaveKind, id: string): Promise<Librar
   return invoke<LibrarySaveResult>('library_remove', { kind, id });
 }
 
-export async function libraryList(): Promise<LibraryResults> {
-  const page = await libraryQuery({ kind: 'tracks', limit: 100, offset: 0, sort: 'added' });
-  return {
-    tracks: page.items.map((item) => ({
-      trackId: item.id,
-      title: item.title,
-      artistName: item.subtitle ?? '',
-      durationMs: item.durationMs ?? 0,
-      imageId: item.imageId,
-      quality: item.quality,
-      qualityTier: item.qualityTier,
-      explicit: item.explicit,
-      artistId: item.artistId,
-      albumId: item.albumId,
-    })),
-  };
-}
-
 export function catalogHome(params?: CatalogHomeParams): Promise<CatalogHomePage> {
   return invoke<CatalogHomePage>('catalog_home', {
     feed: params?.feed ?? null,
@@ -271,6 +252,10 @@ export function scrobbleEnabledSet(enabled: boolean): Promise<ScrobbleEnabled> {
 
 export function janelaFecharOcultaSet(oculta: boolean): Promise<JanelaFecharOculta> {
   return invoke<JanelaFecharOculta>('janela_fechar_oculta_set', { oculta });
+}
+
+export function janelaFecharOcultaGet(): Promise<JanelaFecharOculta> {
+  return invoke<JanelaFecharOculta>('janela_fechar_oculta_get');
 }
 
 export function updaterEstado(): Promise<UpdaterEstado> {

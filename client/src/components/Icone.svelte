@@ -85,7 +85,7 @@
     'volume-alto': 'bx-volume-full',
     'volume-travado': 'bx-lock',
     menu: 'bx-menu',
-    minimizar: 'bx-minus',
+    minimizar: 'bx-minimize',
     maximizar: 'bx-square',
     restaurar: 'bx-copy',
     fechar: 'bx-x',

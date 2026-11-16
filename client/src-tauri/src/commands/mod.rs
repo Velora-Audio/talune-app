@@ -12,6 +12,7 @@ use url::Url;
 
 use super::accent::AccentPublicado;
 use super::engine::{self, EngineError};
+use super::janela;
 
 const JANELA_AUTH: &str = "talune-auth";
 const JANELA_AUTH_TITULO: &str = "Entrar com TIDAL";
@@ -1552,13 +1553,30 @@ pub fn deve_ocultar_janela(label: &str, oculta: bool) -> bool {
 
 #[tauri::command]
 pub fn janela_fechar_oculta_set(
+    app: AppHandle,
     oculta: bool,
     estado: State<'_, FecharOcultaJanela>,
 ) -> JanelaFecharOculta {
     let mut guarda = estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
     *guarda = oculta;
     drop(guarda);
+    janela::gravar(&app, oculta);
     JanelaFecharOculta { oculta }
+}
+
+#[tauri::command]
+pub fn janela_fechar_oculta_get(estado: State<'_, FecharOcultaJanela>) -> JanelaFecharOculta {
+    let guarda = estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
+    JanelaFecharOculta { oculta: *guarda }
+}
+
+pub fn restaurar_fechar_oculta(app: &AppHandle) {
+    let oculta = janela::ler(app);
+    let Some(estado) = app.try_state::<FecharOcultaJanela>() else {
+        return;
+    };
+    let mut guarda = estado.0.lock().unwrap_or_else(|erro| erro.into_inner());
+    *guarda = oculta;
 }
 
 #[tauri::command]

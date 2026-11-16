@@ -68,13 +68,38 @@ describe('app', () => {
 
   it('liga a barra de espaço ao play/pause só fora de controle interativo', () => {
     expect(fonte).toContain("import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco'");
-    expect(fonte).toContain('<svelte:window onkeydown={alternarComEspaco} />');
+    expect(fonte).toContain('<svelte:window onkeydown={aoTeclar} />');
     expect(fonte).toContain('if (!deveAlternarComEspaco(evento)) return;');
     expect(fonte).toContain('evento.preventDefault();');
     expect(fonte).toContain('tocador.alternarReproducao()');
     expect(fonte.indexOf('if (!deveAlternarComEspaco(evento)) return;')).toBeLessThan(
-      fonte.indexOf('evento.preventDefault();'),
+      fonte.indexOf('tocador.alternarReproducao()'),
     );
+  });
+
+  it('a tecla L abre e fecha Tocando agora fora de campo de texto', () => {
+    expect(fonte).toContain(
+      "import { deveAlternarTocandoAgora } from './lib/tocador/atalhoTocandoAgora'",
+    );
+    expect(fonte).toContain('if (deveAlternarTocandoAgora(evento)) {');
+    expect(fonte).toContain('tocandoAgora.alternar();');
+    expect(fonte.indexOf('deveAlternarTocandoAgora(evento)')).toBeLessThan(
+      fonte.indexOf('deveAlternarComEspaco(evento)'),
+    );
+  });
+
+  it('monta a tela Tocando agora fora do reprodutor, sem rota nova', () => {
+    expect(fonte).toContain("import TocandoAgora from './components/player/TocandoAgora.svelte'");
+    expect(fonte).toContain('aberta={temFaixa && tocandoAgora.aberta}');
+    expect(fonte).toContain('aoFechar={() => tocandoAgora.fechar()}');
+    expect(fonte.indexOf('<TocandoAgora')).toBeGreaterThan(fonte.indexOf('</main>'));
+    expect(render(App).body).not.toContain('role="dialog"');
+  });
+
+  it('sem faixa a tela cheia não abre e fecha sozinha quando a fila esvazia', () => {
+    expect(fonte).toContain("const temFaixa = $derived(tocador.faixaId !== '')");
+    expect(fonte).toContain('if (!temFaixa) tocandoAgora.fechar()');
+    expect(fonte).toContain("if (tocador.faixaId === '') return;");
   });
 
   it('escolhe a variante a partir do modo do tocador', () => {
@@ -210,7 +235,7 @@ describe('app', () => {
     expect(regra('.arrasto-topo')).toContain(
       'block-size: calc(var(--tl-space-xxl) - var(--tl-space-xxs))',
     );
-    expect(regra('.arrasto-topo')).not.toContain('z-index');
+    expect(regra('.arrasto-topo')).toContain('z-index: var(--tl-z-toast)');
   });
 
   it('deixa o main em largura total, com a barra de rolagem na borda', () => {
@@ -232,10 +257,14 @@ describe('app', () => {
   it('a pill flutuante não ganha linha própria: o trilho e o conteúdo vão até o rodapé', () => {
     const pill = regra(".casca[data-variante='completa'] .reprodutor");
 
-    expect(pill).toContain('grid-column: 2');
+    expect(pill).toContain('grid-column: 1 / -1');
     expect(pill).toContain('grid-row: 1');
     expect(pill).toContain('align-self: end');
-    expect(pill).not.toContain('1 / -1');
+  });
+
+  it('a barra não encolhe com a fila aberta: o painel fica acima dela, não ao lado', () => {
+    expect(regra('.reprodutor')).toContain('grid-column: 1 / -1');
+    expect(regra(".casca[data-variante='completa'] .reprodutor")).not.toContain('grid-column: 2');
   });
 
   it('com a barra de título do Windows a pill continua na linha do conteúdo', () => {
@@ -267,7 +296,7 @@ describe('app', () => {
     expect(css).not.toContain("[data-variante='compacta'] .conteudo");
     expect(css).not.toContain("[data-variante='compacta'] .coluna-trilho");
     expect(css).not.toContain("[data-variante='compacta'] main");
-    expect(css).not.toContain('--fila-recuo');
+    expect(regra(".casca[data-variante='compacta'] .reprodutor")).not.toContain('--fila-recuo');
   });
 
   it('a altura medida do reprodutor segue exposta para a pill e para a fila sobreposta', () => {
@@ -289,9 +318,15 @@ describe('app', () => {
     expect(regra(".casca[data-janela='custom']")).not.toContain('--recuo-topo-fila');
   });
 
-  it('o reprodutor fica na camada overlay, acima da fila sobreposta, para o popup de volume nunca ficar atrás', () => {
-    expect(regra('.reprodutor')).toContain('z-index: var(--tl-z-overlay)');
+  it('o reprodutor e a fila ficam acima da tela cheia, e o reprodutor vence pela ordem', () => {
+    const fila = readFileSync(new URL('./components/fila/PainelFila.svelte', import.meta.url), 'utf8');
+
+    expect(regra('.reprodutor')).toContain('z-index: var(--tl-z-dialog)');
     expect(regra('.reprodutor')).not.toContain('--tl-z-sticky');
+    expect(fila).toContain('z-index: var(--tl-z-dialog)');
+    expect(fonte.indexOf('<PainelFila />')).toBeLessThan(
+      fonte.indexOf('<section\n    class="reprodutor"'),
+    );
   });
 
   it('na pill o trilho vai até o inferior, sem reserva', () => {

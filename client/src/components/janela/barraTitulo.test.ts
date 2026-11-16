@@ -38,6 +38,13 @@ describe('BarraTitulo', () => {
     expect(arrasto).toContain('data-tauri-drag-region');
     expect(fonte).not.toMatch(/<(button)[^>]*data-tauri-drag-region/);
   });
+
+  it('a faixa de arrasto fica na coluna do meio, mesmo sem a marca desenhada', () => {
+    const estilo = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(estilo).toContain('  .marca {\n    grid-column: 1;');
+    expect(estilo).toContain('  .arrasto {\n    grid-column: 2;');
+  });
   it('acompanha o mica no Windows e volta ao sólido sem material', () => {
     const base = readFileSync(new URL('../../styles/base.css', import.meta.url), 'utf8');
 

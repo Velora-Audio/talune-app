@@ -33,24 +33,25 @@ describe('camadas de empilhamento do shell', () => {
     expect([...escala].sort((a, b) => a - b)).toEqual(escala);
   });
 
-  it('o reprodutor, e com ele o popup de volume, fica acima da fila sobreposta', () => {
+  it('a fila e o reprodutor sobem para a camada do diálogo, acima da tela cheia', () => {
     const reprodutor = camadaDaRegra(app, '  .reprodutor');
-    const sobreposta = camadaDaRegra(fila, '    .fila', '@media (width < 64rem)');
+    const coluna = camadaDaRegra(fila, '  .coluna');
 
-    expect(reprodutor).toBe('overlay');
-    expect(sobreposta).toBe('sticky');
-    expect(valorDaCamada(reprodutor)).toBeGreaterThan(valorDaCamada(sobreposta));
+    expect(reprodutor).toBe('dialog');
+    expect(coluna).toBe('dialog');
+    expect(valorDaCamada(reprodutor)).toBeGreaterThan(valorDaCamada('sheet'));
+    expect(valorDaCamada(coluna)).toBeGreaterThan(valorDaCamada('sheet'));
   });
 
-  it('a fila sobreposta fica acima do conteúdo', () => {
-    const sobreposta = camadaDaRegra(fila, '    .fila', '@media (width < 64rem)');
+  it('o reprodutor vem depois da fila, para a camada igual ser vencida pela ordem', () => {
+    const painel = app.indexOf('<PainelFila />');
 
-    expect(valorDaCamada(sobreposta)).toBeGreaterThan(valorDaCamada('content'));
+    expect(painel).toBeGreaterThan(-1);
+    expect(painel).toBeLessThan(app.indexOf('<section\n    class="reprodutor"'));
   });
 
-  it('o aside ancorado não declara camada: só a sobreposição estreita declara', () => {
-    expect(camadaDaRegra(fila, '  .fila')).toBe('');
-    expect(camadaDaRegra(fila, '  .coluna')).toBe('');
+  it('a sobreposição estreita não declara camada própria: herda a da coluna', () => {
+    expect(camadaDaRegra(fila, '    .fila', '@media (width < 64rem)')).toBe('');
   });
 
   it('o popup de volume e a folha de qualidade vivem na camada do reprodutor', () => {

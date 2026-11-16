@@ -17,6 +17,11 @@
   import Volume from './Volume.svelte';
 
   const tocador = getTocador();
+  interface Propriedades {
+    sobre?: boolean;
+  }
+
+  let { sobre = false }: Propriedades = $props();
   let folhaQualidadeAberta = $state(false);
   const dicio = $derived(dicionarioAtivo());
   const vazio = $derived(tocador.faixaId === '');
@@ -33,6 +38,7 @@
 <div
   class="pill"
   data-variante="completa"
+  data-sobre={sobre ? '' : undefined}
   data-estado={estado}
   data-tier={tierSelo ?? undefined}
   data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}
@@ -132,14 +138,6 @@
         aoAlternarMudo={() => void tocador.alternarMudo()}
       />
     </div>
-    <BotaoIcone
-      rotulo={t(dicio, 'player.fila')}
-      nome="fila"
-      foco="tocador-fila"
-      pressionado={filaPainel.aberta}
-      expandido={filaPainel.aberta}
-      aoAcionar={() => filaPainel.alternar()}
-    />
     <div class="ancora-qualidade">
       <SeloQualidade
         rotulo={tocador.qualidadeRotulo}
@@ -161,6 +159,14 @@
         }}
       />
     </div>
+    <BotaoIcone
+      rotulo={t(dicio, 'player.fila')}
+      nome="fila"
+      foco="tocador-fila"
+      pressionado={filaPainel.aberta}
+      expandido={filaPainel.aberta}
+      aoAcionar={() => filaPainel.alternar()}
+    />
   </div>
   {#if tocador.erro}
     <p class="erro" role="alert">{tocador.erro}</p>
@@ -186,6 +192,16 @@
     background: color-mix(in oklab, var(--tl-color-surface) 88%, var(--tl-color-background));
     box-shadow: var(--tl-elevation-3);
     pointer-events: auto;
+  }
+
+  .pill[data-sobre] {
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+
+  .pill[data-sobre] .lcd {
+    background: none;
   }
 
   .pill[data-tier='lossy'] {

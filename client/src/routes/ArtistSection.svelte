@@ -275,7 +275,6 @@
             imagemId={item.imageId}
             images={estado.imagens}
             tipo={item.type}
-            tier={item.qualityTier}
             artistaId={item.artistId}
             explicito={item.explicit}
             aoAbrir={() => abrirAlbum(item)}

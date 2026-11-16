@@ -206,7 +206,6 @@
       subtitulo: entrada.item.subtitle,
       imagemId: entrada.item.imageId,
       tipo: tipoDoItem(entrada.item),
-      tier: entrada.item.qualityTier,
       artistaId: entrada.item.artistId,
       albumId: entrada.item.albumId,
       explicito: entrada.item.explicit,
@@ -279,7 +278,6 @@
       images={pagina?.images ?? null}
       tipo={item.tipo}
       artistaId={item.artistaId}
-      tier={item.tier}
       explicito={item.explicito}
       aoAbrir={() => abrirItem(item.id, item.tipo, item.albumId ?? null)}
       aoAbrirArtista={item.artistaId ? () => abrirItem(item.artistaId!, 'artist') : null}

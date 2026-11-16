@@ -88,7 +88,6 @@ describe('itemDaListagem', () => {
       subtitulo: 'Artista',
       imagemId: 'ab/cd',
       tipo: 'album',
-      tier: 'lossless',
       artistaId: null,
       albumId: null,
       explicito: true,
@@ -106,8 +105,8 @@ describe('itemDaListagem', () => {
 
     expect(item.artistaId).toBeNull();
     expect(item.albumId).toBeNull();
-    expect(item.tier).toBeNull();
     expect(item.explicito).toBeNull();
+    expect(item).not.toHaveProperty('tier');
   });
 });
 

@@ -133,6 +133,18 @@ describe('PlayerBar', () => {
     expect(regra('.lateral')).toContain('gap: var(--tl-space-sm)');
   });
 
+  it('a fila é o último controle da lateral, para o ícone não andar com a largura do selo', () => {
+    const lateral = fonte.slice(fonte.indexOf('<div class="lateral">'));
+    const volume = lateral.indexOf('<Volume');
+    const selo = lateral.indexOf('<SeloQualidade');
+    const fila = lateral.indexOf('foco="tocador-fila"');
+
+    expect(volume).toBeGreaterThan(-1);
+    expect(selo).toBeGreaterThan(volume);
+    expect(fila).toBeGreaterThan(selo);
+    expect(lateral.indexOf('</div>', fila)).toBeGreaterThan(fila);
+  });
+
   it('guarda o único play grande para o centro e deixa a biblioteca como ícone', () => {
     const controles = readFileSync(new URL('./Controles.svelte', import.meta.url), 'utf8');
 

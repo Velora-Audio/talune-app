@@ -317,7 +317,22 @@ describe('PainelFila', () => {
     expect(base).not.toContain('position');
     expect(base).not.toContain('z-index');
     expect(base).not.toMatch(/\binset/);
-    expect(base).not.toMatch(/\bborder/);
+  });
+
+  it('o painel é um cartão solto na coluna, com borda, raio e elevação, como o do TIDAL', () => {
+    const css = estilo();
+    const base = regra(css, '  .fila');
+
+    expect(base).toContain('border: var(--tl-size-hairline) solid var(--tl-color-border)');
+    expect(base).toContain('border-radius: var(--tl-radius-lg)');
+    expect(base).toContain('box-shadow: var(--tl-elevation-3)');
+  });
+
+  it('a fila sobe para a camada do diálogo, para ficar visível por cima de Tocando agora', () => {
+    const coluna = regra(estilo(), '  .coluna');
+
+    expect(coluna).toContain('z-index: var(--tl-z-dialog)');
+    expect(regra(estilo(), '  .fila')).not.toContain('z-index');
   });
 
   it('a coluna recorta a entrada com overflow clip, para o painel fora da caixa não ser rolável', () => {
@@ -343,7 +358,7 @@ describe('PainelFila', () => {
     expect(origem).toContain('rolarAreaParaOTopo(area, alvo)');
   });
 
-  it('só abaixo de 64rem o aside vira sobreposição fixa, acima do conteúdo e abaixo do reprodutor', () => {
+  it('só abaixo de 64rem o aside vira sobreposição fixa, abaixo do reprodutor', () => {
     const css = estilo();
     const base = regra(css, '  .fila');
     const estreito = regra(css, '    .fila', css.indexOf('@media (width < 64rem)'));
@@ -351,20 +366,21 @@ describe('PainelFila', () => {
     expect(base).not.toContain('fixed');
     expect(estreito).toContain('position: fixed');
     expect(estreito).toContain('inset-inline-end: var(--tl-space-lg)');
-    expect(estreito).toContain('z-index: var(--tl-z-sticky)');
+    expect(estreito).not.toContain('z-index');
     expect(estreito).toContain('var(--reprodutor-altura, var(--tl-size-player-bar))');
     expect(estreito).not.toMatch(/\bborder(?!-radius)/);
   });
 
-  it('não reserva espaço para o player por variável no modo ancorado: a linha do grid já termina antes dele', () => {
+  it('a coluna recua da borda da janela e termina acima do reprodutor flutuante', () => {
     const css = estilo();
     const ancorado = regra(css, '  .fila');
     const coluna = regra(css, '  .coluna');
 
-    expect(css).not.toContain('--fila-recuo');
+    expect(coluna).toContain('padding-inline-end: var(--tl-space-sm)');
+    expect(coluna).toContain('padding-block-end: var(--fila-recuo-inferior, var(--tl-space-sm))');
+    expect(coluna).not.toContain('reprodutor-altura');
     expect(ancorado).not.toContain('margin-block-end');
     expect(ancorado).not.toContain('reprodutor-altura');
-    expect(coluna).not.toContain('reprodutor-altura');
   });
 
   it('ao abrir, rola a seção da faixa atual para o topo da área de rolagem', () => {
@@ -458,10 +474,10 @@ describe('PainelFila', () => {
     expect(css).not.toMatch(/(?<![\w-])inline-size:\s*0(?![\w.])/);
   });
 
-  it('a entrada mantém o efeito: desliza da borda direita com fade', () => {
+  it('a entrada desliza um passo da borda direita com fade', () => {
     const [quadros] = quadrosDasAnimacoes(estilo());
 
-    expect(quadros).toContain('transform: translateX(100%)');
+    expect(quadros).toContain('transform: translateX(var(--tl-space-xxl))');
     expect(quadros).toContain('opacity: 0');
   });
 

@@ -55,6 +55,7 @@ export const FRAG_PTB: Dicionario = {
   'biblioteca.carrossel.carregando': 'Carregando {titulo}…',
   'biblioteca.carrossel.vazio': 'Nada em {titulo}',
   'biblioteca.carrossel.semItens': 'A biblioteca não devolveu itens para este grupo.',
+  'biblioteca.carrossel.semItensRecentes': 'O que você salvar ou curtir aparece aqui.',
   'biblioteca.recentes.convite.texto':
     'Adições recentes mostra os álbuns salvos e as faixas curtidas da sua conta TIDAL. Entre para sincronizar e ver tudo aqui.',
   'biblioteca.recentes.selo.salvo': 'Álbum salvo',
@@ -167,6 +168,7 @@ export const FRAG_EN: Dicionario = {
   'biblioteca.carrossel.carregando': 'Loading {titulo}…',
   'biblioteca.carrossel.vazio': 'Nothing in {titulo}',
   'biblioteca.carrossel.semItens': 'The library returned no items for this group.',
+  'biblioteca.carrossel.semItensRecentes': 'Anything you save or like shows up here.',
   'biblioteca.recentes.convite.texto':
     'Recently added shows your saved albums and liked tracks from your TIDAL account. Sign in to sync and see everything here.',
   'biblioteca.recentes.selo.salvo': 'Saved album',
@@ -279,6 +281,7 @@ export const FRAG_ES: Dicionario = {
   'biblioteca.carrossel.carregando': 'Cargando {titulo}…',
   'biblioteca.carrossel.vazio': 'Nada en {titulo}',
   'biblioteca.carrossel.semItens': 'La biblioteca no devolvió elementos para este grupo.',
+  'biblioteca.carrossel.semItensRecentes': 'Lo que guardes o te guste aparece aquí.',
   'biblioteca.recentes.convite.texto':
     'Añadidos recientemente muestra los álbumes guardados y las pistas que te gustan de tu cuenta de TIDAL. Inicia sesión para sincronizar y verlo todo aquí.',
   'biblioteca.recentes.selo.salvo': 'Álbum guardado',

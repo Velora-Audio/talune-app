@@ -10,7 +10,8 @@ shell ou wire.
   hover/foco (sempre no toque), com foco visível e escondido com o rail
   recolhido. O clique toca pela fila existente — `catalogAlbum`,
   `catalogArtist` ou `catalogPlaylist` mais `tocarLista` com
-  `origemDaColecao` — e cai no detalhe em falha ou lista vazia.
+  `origemDaColecao` — e falha ou lista vazia vira alerta inline (`role="alert"`)
+  junto à seção, sem navegar em silêncio (revisão 2026-11-16 §5).
 - `ItemRecente` passa a carregar o `itemId` do core (antes só a chave
   composta e a rota); a rota segue a fonte de navegação, o id a fonte da fila.
 - Cada cartão de `/library/recentes` ganha `aoTocar`: álbum salvo toca o
@@ -37,5 +38,18 @@ cartão, `idsParaTocarRecente`).
 ## 4. Pendências
 
 - Validar no app real o toque a partir da barra e dos cartões.
-- Foco por setas da barra cobre só links; o botão de play entra pela ordem
-  de tab.
+- Foco por setas da barra cobre links e botões de play visíveis (revisão
+  2026-11-16 §5: o play entra no roving; rail recolhida o tira da lista por
+  `display: none`).
+
+## 5. Revisão 2026-11-16 (erro inline, alvo de toque, roving)
+
+- Contrato de erro unificado com os recentes: falha ou fila vazia mostra alerta
+  inline na seção (`mensagemFilaVazia`/`mensagemDeFila` em `colecaoTocar.ts`,
+  chaves `comum.fila-montagem-vazia/falha` + `falha.engine`); acabou a navegação
+  silenciosa ao detalhe. De quebra, as mensagens deixam de ser pt-BR hardcoded.
+- Alvo de toque: em `pointer: coarse` o play ganha hit-area de 48px via
+  `::before` (`--tl-space-sm` por lado) sem mudar a caixa visual de 32px; o gap
+  da linha vai a `--tl-space-md` no mesmo media query.
+- `moverFoco` passa a coletar `a[href], button` (só o `.tocar` existe na `nav`);
+  `title` do botão removido (nunca aparecia: recolhido é `display: none`).

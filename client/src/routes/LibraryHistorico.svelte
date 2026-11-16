@@ -33,6 +33,7 @@
   import Esqueleto from '../components/comum/Esqueleto.svelte';
   import Falha from '../components/comum/Falha.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import Icone from '../components/Icone.svelte';
   import { historicoCompleto, HistoricoCompleto } from '../lib/historicoCompleto.svelte';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { dicionarioAtivo, idiomaAtual, t } from '../lib/i18n/index';
@@ -41,11 +42,14 @@
   import { agruparHistorico } from '../lib/ipc/historico';
   import { iniciaisDe } from '../lib/iniciais';
   import { formatarTempoMs } from '../lib/tocador/tempo';
+  import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { origemDaSecao } from '../lib/tocador/origem';
 
   let { historico = historicoCompleto }: { historico?: HistoricoCompleto } = $props();
 
   const dicio = $derived(dicionarioAtivo());
   const idioma = $derived(idiomaAtual.atual);
+  const tocador = getTocador();
 
   const TAMANHO_CAPA = 160;
 
@@ -64,6 +68,29 @@
   function capaDe(imageId: string | null): string | null {
     return urlDaCapa(MOLDE_DE_CAPA_LOCAL, imageId, TAMANHO_CAPA);
   }
+
+  function idsDoDia(entradas: readonly LibraryHistoryEntry[]): string[] {
+    return entradas.map((entrada) => entrada.trackId).filter((id) => id.trim().length > 0);
+  }
+
+  function entradasDoDia(dia: { blocos: Array<{ tipo: string; entrada?: LibraryHistoryEntry; entradas?: LibraryHistoryEntry[] }> }): LibraryHistoryEntry[] {
+    return dia.blocos.flatMap((bloco) =>
+      bloco.tipo === 'album' ? (bloco.entradas ?? []) : bloco.entrada ? [bloco.entrada] : [],
+    );
+  }
+
+  async function tocar(entrada: LibraryHistoryEntry, dia: readonly LibraryHistoryEntry[]): Promise<void> {
+    const ids = idsDoDia(dia);
+    const indice = ids.indexOf(entrada.trackId);
+    if (indice < 0) return;
+    await tocador.tocarLista(ids, indice, origemDaSecao(t(dicio, 'biblioteca.historico.titulo')));
+  }
+
+  async function tocarDia(dia: readonly LibraryHistoryEntry[]): Promise<void> {
+    const primeira = dia[0];
+    if (primeira === undefined) return;
+    await tocar(primeira, dia);
+  }
 </script>
 
 {#snippet arte(imageId: string | null, nome: string | null)}
@@ -76,7 +103,7 @@
   </span>
 {/snippet}
 
-{#snippet linha(entrada: LibraryHistoryEntry, comArte: boolean)}
+{#snippet linha(entrada: LibraryHistoryEntry, comArte: boolean, dia: readonly LibraryHistoryEntry[])}
   {@const destino = rotaDaExecucao(entrada)}
   {@const titulo = entrada.title ?? t(dicio, 'biblioteca.historico.faixaSemTitulo')}
   <div class="linha" data-com-arte={comArte ? '' : undefined}>
@@ -93,6 +120,14 @@
         <span class="detalhe">{entrada.artist}</span>
       {/if}
     </span>
+    <button
+      type="button"
+      class="tocar"
+      aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo })}
+      onclick={() => void tocar(entrada, dia)}
+    >
+      <Icone nome="tocar" tamanho="pequeno" />
+    </button>
     <time class="hora" datetime={new Date(entrada.playedAt).toISOString()}>
       {horaDaExecucao(entrada.playedAt, idioma)}
     </time>
@@ -133,10 +168,23 @@
       <p class="erro" role="alert">{t(dicio, 'so-com-sessao')} <a href="#/auth">{t(dicio, 'entrar-tidal')}</a></p>
     {/if}
     {#each dias as dia (dia.dia)}
+      {@const doDia = entradasDoDia(dia)}
       <section class="dia" aria-labelledby={`historico-dia-${dia.dia}`}>
-        <h2 id={`historico-dia-${dia.dia}`} class="dia-titulo">
-          <time datetime={dia.dia}>{rotuloDoDia(dia.dia, idioma)}</time>
-        </h2>
+        <header class="dia-cabecalho">
+          <h2 id={`historico-dia-${dia.dia}`} class="dia-titulo">
+            <time datetime={dia.dia}>{rotuloDoDia(dia.dia, idioma)}</time>
+          </h2>
+          <button
+            type="button"
+            class="dia-tocar"
+            aria-label={t(dicio, 'comum.reproduzir')}
+            title={t(dicio, 'comum.reproduzir')}
+            disabled={doDia.length === 0}
+            onclick={() => void tocarDia(doDia)}
+          >
+            <Icone nome="tocar" tamanho="pequeno" />
+          </button>
+        </header>
         <ul class="lista">
           {#each dia.blocos as bloco (bloco.tipo === 'album' ? `album:${bloco.entradas[0]?.playId}` : `linha:${bloco.entrada.playId}`)}
             {#if bloco.tipo === 'album'}
@@ -149,12 +197,12 @@
                 </div>
                 <ul class="faixas">
                   {#each bloco.entradas as entrada (entrada.playId)}
-                    <li>{@render linha(entrada, false)}</li>
+                    <li>{@render linha(entrada, false, bloco.entradas)}</li>
                   {/each}
                 </ul>
               </li>
             {:else}
-              <li>{@render linha(bloco.entrada, true)}</li>
+              <li>{@render linha(bloco.entrada, true, doDia)}</li>
             {/if}
           {/each}
         </ul>
@@ -272,12 +320,45 @@
     min-inline-size: 0;
   }
 
+  .dia-cabecalho {
+    display: block flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
   .dia-titulo {
     color: var(--tl-color-text-primary);
     font-size: var(--tl-type-title-small-size);
     line-height: var(--tl-type-title-small-line-height);
     text-transform: capitalize;
     text-wrap: pretty;
+  }
+
+  .dia-tocar {
+    display: block grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    border-radius: var(--tl-radius-pill);
+    background-color: var(--tl-color-surface);
+    color: var(--tl-color-text-secondary);
+
+    &:hover:not(:disabled) {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+    }
+
+    &:disabled {
+      opacity: var(--tl-opacity-muted);
+    }
   }
 
   .lista,
@@ -331,7 +412,7 @@
 
   .linha {
     display: block grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     align-items: center;
     gap: var(--tl-space-md);
     min-block-size: var(--tl-size-track-row);
@@ -340,7 +421,40 @@
   }
 
   .linha[data-com-arte] {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+
+  .tocar {
+    display: block grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    border-radius: var(--tl-radius-pill);
+    color: var(--tl-color-text-secondary);
+    opacity: 0;
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+  }
+
+  .linha:hover .tocar,
+  .linha:focus-within .tocar {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .tocar {
+      opacity: 1;
+    }
   }
 
   .texto {

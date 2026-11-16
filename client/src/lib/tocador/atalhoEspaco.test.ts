@@ -25,8 +25,18 @@ function evento(extra: Record<string, unknown> = {}) {
 }
 
 describe('deveAlternarComEspaco', () => {
-  it('alterna no espaço sem modificador fora de controle interativo', () => {
+  it('alterna no espaço com body em foco', () => {
     expect(deveAlternarComEspaco(evento())).toBe(true);
+  });
+
+  it('alterna com button de cartão ou link em foco', () => {
+    expect(deveAlternarComEspaco(evento({ target: alvo({ button: {} }) }))).toBe(true);
+    expect(deveAlternarComEspaco(evento({ target: alvo({ 'a[href]': {} }) }))).toBe(true);
+  });
+
+  it('alterna com role button ou link em foco', () => {
+    expect(deveAlternarComEspaco(evento({ target: comRole('button') }))).toBe(true);
+    expect(deveAlternarComEspaco(evento({ target: comRole('link') }))).toBe(true);
   });
 
   it('ignora teclas que não são espaço', () => {
@@ -42,18 +52,15 @@ describe('deveAlternarComEspaco', () => {
     expect(deveAlternarComEspaco(evento({ defaultPrevented: true }))).toBe(false);
   });
 
-  it('não age em input, textarea, select, button, link, summary ou contenteditable', () => {
-    const editaveis = [
+  it('não age em input, textarea, select ou contenteditable', () => {
+    const campos = [
       'input',
       'textarea',
       'select',
-      'button',
-      'a[href]',
-      'summary',
       '[contenteditable]:not([contenteditable="false"])',
     ];
 
-    for (const seletor of editaveis) {
+    for (const seletor of campos) {
       expect(deveAlternarComEspaco(evento({ target: alvo({ [seletor]: {} }) }))).toBe(false);
     }
   });
@@ -62,10 +69,41 @@ describe('deveAlternarComEspaco', () => {
     expect(deveAlternarComEspaco(evento({ target: { isContentEditable: true } }))).toBe(false);
   });
 
-  it('não age em role interativo que já consome espaço', () => {
-    for (const role of ['button', 'link', 'switch', 'tab', 'menuitem', 'option', 'slider']) {
+  it('não age em role que já consome espaço', () => {
+    const roles = [
+      'checkbox',
+      'radio',
+      'switch',
+      'slider',
+      'combobox',
+      'listbox',
+      'option',
+      'tab',
+      'menuitem',
+      'menuitemcheckbox',
+      'menuitemradio',
+      'treeitem',
+      'gridcell',
+      'spinbutton',
+      'textbox',
+      'searchbox',
+    ];
+
+    for (const role of roles) {
       expect(deveAlternarComEspaco(evento({ target: comRole(role) }))).toBe(false);
     }
+  });
+
+  it('não age quando o foco está em controle do próprio player', () => {
+    expect(
+      deveAlternarComEspaco(evento({ target: alvo({ button: {}, '.reprodutor': {} }) })),
+    ).toBe(false);
+  });
+
+  it('age com o foco em botão de diálogo, para a tela cheia responder ao espaço', () => {
+    expect(
+      deveAlternarComEspaco(evento({ target: alvo({ button: {}, '[role="dialog"]': {} }) })),
+    ).toBe(true);
   });
 
   it('age em role não interativo', () => {

@@ -7,7 +7,6 @@
     subtitulo?: string | null;
     imagemId?: string | null;
     tipo: TipoCartao;
-    tier?: string | null;
     artistaId?: string | null;
     albumId?: string | null;
     explicito?: boolean | null;
@@ -53,6 +52,38 @@
     return larguraCartao + Math.max(0, folga);
   }
 
+  export interface AgendadorDeQuadro {
+    agendarAcao: (acao: () => void) => void;
+    liberar: () => void;
+  }
+
+  export function criarAgendadorDeQuadro(
+    agendar: (acao: () => void) => number,
+    cancelar: (id: number) => void,
+  ): AgendadorDeQuadro {
+    let pendente: number | null = null;
+    let ultima: (() => void) | null = null;
+    return {
+      agendarAcao(acao) {
+        ultima = acao;
+        if (pendente !== null) return;
+        pendente = agendar(() => {
+          pendente = null;
+          const executar = ultima;
+          ultima = null;
+          executar?.();
+        });
+      },
+      liberar() {
+        if (pendente !== null) {
+          cancelar(pendente);
+          pendente = null;
+        }
+        ultima = null;
+      },
+    };
+  }
+
   export function calcularDeslocamentoDoTrilho(
     atual: number,
     passo: number,
@@ -87,6 +118,7 @@
     verTudo?: string | null;
     aoAbrirItem: (id: string, tipo?: string, albumId?: string | null) => void;
     aoTocarItem?: ((item: ItemTrilho) => void) | null;
+    ocupadoId?: string | null;
     cartao?: Snippet<[ItemTrilho]> | null;
   }
 
@@ -101,6 +133,7 @@
     verTudo = null,
     aoAbrirItem,
     aoTocarItem = null,
+    ocupadoId = null,
     cartao = null,
   }: Propriedades = $props();
 
@@ -139,15 +172,19 @@
   });
 
   function atualizarMedidas(no: HTMLElement): void {
-    larguraVisivel = no.clientWidth;
-    larguraTotal = no.scrollWidth;
-    rolagem = no.scrollLeft;
+    const visivel = no.clientWidth;
+    const total = no.scrollWidth;
+    const posicao = no.scrollLeft;
     const primeiro = no.firstElementChild as HTMLElement | null;
     const folga =
       typeof getComputedStyle === 'function'
         ? Number.parseFloat(getComputedStyle(no).columnGap || '0') || 0
         : 0;
-    passo = calcularPassoDoCartao(primeiro?.getBoundingClientRect().width ?? 0, folga);
+    const larguraCartao = primeiro?.getBoundingClientRect().width ?? 0;
+    larguraVisivel = visivel;
+    larguraTotal = total;
+    rolagem = posicao;
+    passo = calcularPassoDoCartao(larguraCartao, folga);
   }
 
   function medirLargura(no: HTMLElement) {
@@ -191,8 +228,24 @@
     rolar(1);
   }
 
-  function aoRolar(): void {
-    if (janelaEl) atualizarMedidas(janelaEl);
+  let agendaRolagem: AgendadorDeQuadro | null = null;
+
+  function ligarRolagem(no: HTMLElement) {
+    agendaRolagem = criarAgendadorDeQuadro(
+      (acao) => requestAnimationFrame(acao),
+      (id) => cancelAnimationFrame(id),
+    );
+    const aoRolarAgendado = () => {
+      agendaRolagem?.agendarAcao(() => {
+        if (janelaEl) atualizarMedidas(janelaEl);
+      });
+    };
+    no.addEventListener('scroll', aoRolarAgendado, { passive: true });
+    return () => {
+      no.removeEventListener('scroll', aoRolarAgendado);
+      agendaRolagem?.liberar();
+      agendaRolagem = null;
+    };
   }
 
   function tocarItem(item: ItemTrilho): void {
@@ -243,9 +296,9 @@
       class="fileira"
       bind:this={janelaEl}
       {@attach medirLargura}
+      {@attach ligarRolagem}
       aria-label={t(dicio, 'comum.rolagem', { titulo })}
       style:--colunas={colunas}
-      onscroll={aoRolar}
     >
       {#each itensExibidos as item (item.id)}
         <li class="item">
@@ -258,12 +311,12 @@
               imagemId={item.imagemId}
               images={images}
               tipo={item.tipo}
-              tier={item.tier}
               artistaId={item.artistaId}
               explicito={item.explicito}
               aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
               aoAbrirArtista={item.artistaId ? () => aoAbrirItem(item.artistaId!, 'artist') : null}
               aoTocar={aoTocarItem ? () => tocarItem(item) : null}
+              ocupado={ocupadoId !== null && ocupadoId === item.id}
             />
           {/if}
         </li>

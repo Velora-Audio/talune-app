@@ -94,13 +94,19 @@ describe('Cartao', () => {
   });
 
   it('não exibe ícone Master no cartão', () => {
-    expect(corpo({ tier: 'hi_res' })).not.toContain('Master');
-    expect(corpo({ tier: 'hi_res_192' })).not.toContain('Master');
+    expect(corpo()).not.toContain('Master');
+    expect(fonte()).not.toContain('tier');
   });
 
   it('só oferece play quando existe callback de tocar', () => {
     expect(corpo()).not.toContain('Reproduzir Maré de Vidro');
     expect(corpo({ aoTocar: () => {} })).toContain('Reproduzir Maré de Vidro');
+  });
+
+  it('ocupado desabilita o play e anuncia espera', () => {
+    expect(corpo({ aoTocar: () => {}, ocupado: true })).toContain('disabled');
+    expect(corpo({ aoTocar: () => {}, ocupado: true })).toContain('aria-busy="true"');
+    expect(corpo({ aoTocar: () => {} })).not.toContain('aria-busy="true"');
   });
 
   it('trata a capa ausente como moldura neutra, sem inventar id de imagem', () => {

@@ -10,6 +10,15 @@ import LibraryHistorico, {
   rotuloDoDia,
 } from './LibraryHistorico.svelte';
 
+vi.mock('../lib/tocador/Tocador.svelte', () => ({
+  getTocador: () => ({
+    tocarLista: () => Promise.resolve(true),
+    faixaId: '',
+    tocando: false,
+  }),
+  setTocador: () => {},
+}));
+
 const fonte = readFileSync(new URL('./LibraryHistorico.svelte', import.meta.url), 'utf8');
 
 function execucao(playId: number, sobras: Partial<LibraryHistoryEntry> = {}): LibraryHistoryEntry {
@@ -179,6 +188,13 @@ describe('página de histórico completo', () => {
     expect(body).toContain('Faixa 1');
     expect(body).toContain('timeout');
     expect(body).toContain('Tentar de novo');
+  });
+
+  it('cada execução tem play pela fila, na ordem do dia', () => {
+    expect(fonte).toContain('tocador.tocarLista');
+    expect(fonte).toContain('idsDoDia');
+    expect(fonte).toContain("comum.reproduzir-titulo");
+    expect(fonte).toContain('class="tocar"');
   });
 
   it('não infere nada além de agrupar: sem contagem de faixas do álbum nem cobertura', () => {

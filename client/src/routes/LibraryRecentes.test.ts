@@ -73,7 +73,6 @@ describe('cartão de adição recente', () => {
       subtitulo: 'Artista Alfa',
       imagemId: 'alb/1',
       tipo: 'album',
-      tier: 'lossless',
       artistaId: 'artista-1',
       albumId: null,
       explicito: false,
@@ -125,6 +124,18 @@ describe('selo e data de adição', () => {
       entrada(false, [item({ type: 'track', id: 'faixa-1' })]),
     ];
     colecao.total = 2;
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    expect(body).toContain('data-selo="salvo"');
+    expect(body).toContain('data-selo="curtidas"');
+    expect(body).toContain('Álbum salvo');
+    expect(body).toContain('1 faixa curtida');
+  });
+
+  it('álbum salvo com curtidas mostra os dois selos, sem esconder a contagem', () => {
+    const colecao = new RecentesAlbum({ listar: async () => ({ items: [], total: 0 }) });
+    colecao.entradas = [entrada(true, [item({ type: 'track', id: 'f1' })])];
+    colecao.total = 1;
     const { body } = render(LibraryRecentes, { props: { colecao } });
 
     expect(body).toContain('data-selo="salvo"');
@@ -258,20 +269,59 @@ describe('tela de adições recentes', () => {
 
     expect(body).toContain('aria-label="Reproduzir Álbum Um"');
     expect(fonte).toContain("aoTocar={() => void ouvir(entrada, 'ordem')}");
+    expect(body).not.toContain('>Tocar<');
+    expect(fonte).not.toContain('acoes-cartao');
   });
 
-  it('vai direto ao conteúdo, com h1 só para leitor de tela e foco da rota', () => {
+  it('vai direto ao conteúdo, com h1 visível no padrão da coleção e foco da rota', () => {
     const colecao = new RecentesAlbum({ listar: async () => ({ items: [], total: 0 }) });
     colecao.carregando = true;
     const { body } = render(LibraryRecentes, { props: { colecao } });
 
-    expect(body).toContain(
-      '<h1 id="recentes-title" class="tl-visualmente-oculto" data-focus-key="route-library-recentes" tabindex="-1">Adições recentes</h1>',
-    );
+    expect(body).toContain('id="recentes-title"');
+    expect(body).toContain('titulo-colecao');
+    expect(body).toContain('data-focus-key="route-library-recentes"');
+    expect(body).toContain('>Adições recentes</h1>');
     expect(body.match(/<h1/g)).toHaveLength(1);
-    expect(body).not.toContain('na ordem devolvida pelo core');
-    expect(body).not.toContain('class="descricao');
-    expect(body).not.toContain('class="titulos');
+    expect(fonte).not.toContain('tl-visualmente-oculto');
+  });
+
+  it('mostra a contagem da coleção sob o título', () => {
+    const colecao = new RecentesAlbum({ listar: async () => ({ items: [], total: 0 }) });
+    colecao.entradas = [entrada(true), entrada(false, [item({ type: 'track', id: 'f1' })])];
+    colecao.total = 2;
+    const { body } = render(LibraryRecentes, { props: { colecao } });
+
+    expect(body).toContain('class="total');
+    expect(body).toContain('>2 itens</p>');
+  });
+
+  it('erros de fila saem do dicionário, sem texto hardcoded', () => {
+    expect(fonte).toContain('mensagemFilaVazia(dicio)');
+    expect(fonte).toContain('mensagemDeFila(falha, dicio)');
+    expect(fonte).not.toContain('Não há faixas para montar a fila.');
+    expect(fonte).not.toContain('Não foi possível montar a fila.');
+    expect(fonte).not.toContain('Sem conexão com o engine.');
+  });
+
+  it('o play do cartão recebe o estado ocupado', () => {
+    expect(fonte).toContain("ocupado={ocupadoId === entrada.album.id}");
+  });
+
+  it('selo de curtidas usa tint com contorno, sem accent sólido', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(css).toContain('var(--tl-color-accent-tint)');
+    expect(css).not.toContain('background-color: var(--tl-color-accent);');
+    expect(css).toContain('font-size: var(--tl-type-caption-size)');
+  });
+
+  it('grade espelha a coleção, com container e fallback estreito', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(css).toContain('container: painel-colecao / inline-size');
+    expect(css).toContain('@container painel-colecao (width <= 30rem)');
+    expect(css).toContain('repeat(2, minmax(0, 1fr))');
   });
 
   it('mostra o que já está no banco local antes de sincronizar, sem repetir sozinho em falha', () => {
@@ -301,9 +351,11 @@ describe('tela de adições recentes', () => {
     expect(fonte).not.toContain('fake');
   });
 
-  it('sem botão de fila no cabeçalho, com tocar e embaralhar por cartão', () => {
+  it('sem botão de fila no cabeçalho e sem embaralhar no cartão', () => {
     expect(fonte).not.toContain('Reproduzir');
     expect(fonte).not.toContain('Aleatório');
+    expect(fonte).not.toContain('Embaralhar');
+    expect(fonte).not.toContain("'aleatorio'");
     expect(fonte).toContain('reproduzirEntradaRecente');
     expect(fonte).not.toContain('Math.random');
     expect(fonte).not.toContain('.sort(');

@@ -5,13 +5,13 @@
   import BarraNav from './components/nav/BarraNav.svelte';
   import PlayerBar from './components/player/PlayerBar.svelte';
   import PlayerFlutuante from './components/player/PlayerFlutuante.svelte';
+  import TocandoAgora from './components/player/TocandoAgora.svelte';
   import PainelFila from './components/fila/PainelFila.svelte';
   import Sidebar, { type ItemPlaylist } from './components/Sidebar.svelte';
   import {
     authStatus,
     avisarPronto,
     clientInfo,
-    libraryList,
     libraryPlaylists,
 
     libraryStats,
@@ -53,12 +53,20 @@
   import { routes } from './lib/router/routes';
   import { setTocador, Tocador } from './lib/tocador/Tocador.svelte';
   import { deveAlternarComEspaco } from './lib/tocador/atalhoEspaco';
+  import { deveAlternarTocandoAgora } from './lib/tocador/atalhoTocandoAgora';
+  import { tocandoAgora } from './lib/tocador/tocandoAgora.svelte';
   import type { ContagensColecao } from './lib/navegacao';
   import { dicionarioAtivo, t } from './lib/i18n/index';
 
   let ultimaRota = '';
 
-  function alternarComEspaco(evento: KeyboardEvent): void {
+  function aoTeclar(evento: KeyboardEvent): void {
+    if (deveAlternarTocandoAgora(evento)) {
+      evento.preventDefault();
+      if (tocador.faixaId === '') return;
+      tocandoAgora.alternar();
+      return;
+    }
     if (!deveAlternarComEspaco(evento)) return;
     evento.preventDefault();
     void tocador.alternarReproducao();
@@ -95,7 +103,6 @@
     playScope: (escopo) => queuePlayScope(escopo),
     unshuffle: queueUnshuffle,
     repeat: repeatSet,
-    biblioteca: libraryList,
     definirFila: queueSet,
     tocarLista: queuePlayList,
     assinar: onQueueStatus,
@@ -105,6 +112,11 @@
   let logada = $derived(sessaoAuth.logada);
   let nome = $derived(sessaoAuth.nome);
   const dicio = $derived(dicionarioAtivo());
+  const temFaixa = $derived(tocador.faixaId !== '');
+
+  $effect(() => {
+    if (!temFaixa) tocandoAgora.fechar();
+  });
   let variante = $derived(modoTocador.variante);
   let flutuante = $derived(ehFlutuante(variante));
   let custom = $derived(plataforma.emTauri && plataforma.sistema === 'windows');
@@ -201,7 +213,7 @@
   });
 </script>
 
-<svelte:window onkeydown={alternarComEspaco} />
+<svelte:window onkeydown={aoTeclar} />
 
 <div
   class="casca"
@@ -217,7 +229,7 @@
     {t(dicio, 'app.pular')}
   </button>
   {#if custom}
-    <BarraTitulo />
+    <BarraTitulo sobre={tocandoAgora.aberta} />
   {/if}
   {#if plataforma.sistema === 'macos'}
     <div class="arrasto-topo" data-tauri-drag-region aria-hidden="true"></div>
@@ -235,16 +247,23 @@
   <section
     class="reprodutor"
     data-variante={variante}
+    data-sobre={tocandoAgora.aberta ? '' : undefined}
     aria-label={t(dicio, 'app.reprodutor')}
     {@attach observarAlturaReprodutor}
   >
     {#if flutuante}
-      <PlayerFlutuante />
+      <PlayerFlutuante sobre={tocandoAgora.aberta} />
     {:else}
-      <PlayerBar variante="compacta" />
+      <PlayerBar variante="compacta" sobre={tocandoAgora.aberta} />
     {/if}
   </section>
 </div>
+
+<TocandoAgora
+  {tocador}
+  aberta={temFaixa && tocandoAgora.aberta}
+  aoFechar={() => tocandoAgora.fechar()}
+/>
 
 <style>
   .casca {
@@ -280,6 +299,7 @@
     position: fixed;
     inset-block-start: 0;
     inset-inline: 0;
+    z-index: var(--tl-z-toast);
     block-size: calc(var(--tl-space-xxl) - var(--tl-space-xxs));
   }
 
@@ -313,7 +333,7 @@
   .reprodutor {
     position: sticky;
     inset-block-end: 0;
-    z-index: var(--tl-z-overlay);
+    z-index: var(--tl-z-dialog);
     grid-column: 1 / -1;
     grid-row: 1;
     align-self: end;
@@ -325,7 +345,7 @@
   }
 
   .casca[data-variante='completa'] .reprodutor {
-    grid-column: 2;
+    grid-column: 1 / -1;
     grid-row: 1;
     align-self: end;
   }
@@ -336,6 +356,12 @@
 
   .casca[data-variante='compacta'] .reprodutor {
     grid-row: 2;
+  }
+
+  .casca[data-variante='completa'] {
+    --fila-recuo-inferior: calc(
+      var(--reprodutor-altura, var(--tl-size-player-bar)) + var(--tl-space-md)
+    );
   }
 
   .casca[data-janela='custom'] .coluna-trilho,

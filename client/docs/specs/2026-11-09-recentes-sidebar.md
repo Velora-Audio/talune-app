@@ -119,8 +119,9 @@ nenhum menu.
 - `<section aria-labelledby>` com heading "Recentes"; lista em `<ul>`.
 - Linha atual do detalhe aberto usa `aria-current="page"`; linha tocando
   agora usa `aria-current="true"` com rótulo "Tocando agora".
-- Teclado: links nativos entram no `moverFoco` existente da sidebar
-  (setas/Home/End) sem mudança.
+- Teclado: links e botões de play visíveis entram no `moverFoco` existente da
+  sidebar (setas/Home/End); rail recolhida tira o play da lista. Revisão
+  2026-11-16 de `2026-11-14-play-nos-tocados-recentes.md` §5.
 - `prefers-reduced-motion: no-preference` para qualquer transição do botão
   de tocar; foco visível segue o padrão da sidebar.
 - Contraste de subtítulo e contagem segue os tokens de texto muted.

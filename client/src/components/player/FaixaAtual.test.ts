@@ -153,7 +153,7 @@ describe('FaixaAtual', () => {
     const { body } = render(FaixaAtual, { props: { trackId: '', foto: null, origem: null } });
 
     expect(body).toContain('Nada tocando');
-    expect(body).not.toContain('title="');
+    expect(body).not.toContain('title=""');
     expect(body).not.toContain('class="origem"');
   });
 
@@ -360,6 +360,28 @@ describe('FaixaAtual', () => {
     });
 
     expect(body).not.toContain(' — ');
+  });
+
+  it('a capa é botão com nome acessível que abre Tocando agora', () => {
+    const { body } = render(FaixaAtual, {
+      props: { trackId: '14234195', foto: foto(), origem: null },
+    });
+    const capa = body.match(/<button[^>]*class="capa[^"]*"[^>]*>/)?.[0] ?? '';
+
+    expect(capa).toContain('type="button"');
+    expect(capa).toContain('aria-label="Abrir Tocando agora"');
+    expect(capa).not.toContain('disabled');
+    expect(body).not.toMatch(/class="capa[^"]*"[^>]*aria-hidden/);
+    expect(fonte).toContain("import { tocandoAgora } from '../../lib/tocador/tocandoAgora.svelte'");
+    expect(fonte).toContain('tocandoAgora.abrir()');
+  });
+
+  it('sem faixa o botão da capa fica desabilitado, com motivo', () => {
+    const { body } = render(FaixaAtual, { props: { trackId: '', foto: null, origem: null } });
+    const capa = body.match(/<button[^>]*class="capa[^"]*"[^>]*>/)?.[0] ?? '';
+
+    expect(capa).toContain('disabled');
+    expect(capa).toContain('title="Nada tocando"');
   });
 
   it('fora do LCD não repete o álbum na linha do artista', () => {
