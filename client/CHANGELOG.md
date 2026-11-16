@@ -5,20 +5,32 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-16
+
 ### Added
 
 - Bandeja com menu (spec `2026-11-15-bandeja-e-fechar.md`): `TrayIconBuilder` do Tauri 2 (feature `tray-icon`) com o ícone do app, tooltip `Talune` e os itens `Mostrar Talune`, `Tocar/Pausar`, `Próxima`, `Anterior` e `Sair`; clique esquerdo mostra e foca a janela principal, o menu abre no botão direito e `Sair` chama `app.exit(0)` pelo encerramento do engine. Os itens de reprodução chamam os comandos existentes (`queue_status`, `queue_pause`, `queue_play`, `queue_next`, `queue_previous`), sem regra nova de fila, e erro do engine no menu não derruba o app. Rótulos seguem o idioma do sistema (pt-BR, en, es; `GetUserDefaultUILanguage` no Windows e `LC_ALL`/`LC_MESSAGES`/`LANG` nos demais).
 - "Fechar continua tocando" vale desde o boot: a preferência passou a viver no shell (`janela.json` em `app_config_dir`, lido no `setup` antes da janela abrir) com o comando novo `janela_fechar_oculta_get`; `janela_fechar_oculta_set` grava estado e arquivo. O store da UI lê o shell ao iniciar, migra uma vez o valor antigo do `localStorage` e deixa de usá-lo como fonte. Texto da linha `janela.fechar` nos três dicionários passa a citar a bandeja e a saída pelo ícone.
+
+- Play uniforme na coleção (spec `2026-11-16-play-uniforme-na-hub.md`): o play segue o tipo do item, nunca a superfície — álbum toca o disco, artista pelo catálogo, playlist toca a playlist, faixa entra na fila do grupo e adição recente salva toca o disco. O cartão em reprodução recebe `disabled` e `aria-busy` (`ocupado`), o que trava o duplo clique, e falha ou lista vazia abre o destino do clique em vez de navegar em silêncio. Hub, grade de recentes, histórico e barra lateral passam pela mesma regra.
+- Atalho de espaço alterna reprodução como num player, inclusive com o foco num cartão ou link. A ordem do guard (tecla, modificador, campo de texto, papel com espaço próprio, `.reprodutor`) está na spec `2026-11-15-tocando-agora.md` §11.
 
 ### Fixed
 
 - Busca das Configurações indexa o idioma ativo: o catálogo guarda chaves de i18n e palavras por idioma, então `window`, `update` e `account` acham suas linhas em inglês e `ventana`, `actualización` e `cuenta` em espanhol; antes só o texto em pt-BR entrava no índice. A normalização dobra separadores (`bit perfect` casa `bit-perfect`, `last fm` casa `last.fm`) mantendo a remoção de acento. O termo da busca sobrevive à troca de seção e ao deep link (estado de módulo em `src/lib/configuracoes/buscaTermo.svelte.ts`), o efeito de scroll não rola para seção sem item visível, e Esc com o campo vazio tira o foco.
 - Configurações: `sobre.versao` entra no filtro como as demais linhas; a seção Integrações não some mais quando o engine recusa o scrobble — a linha `scrobble.lastfm` fica desabilitada com a nota do contrato atual e continua achável; a mensagem de vazio repete o termo digitado.
 
+- Tocando agora: as regras de `.aba`, `.fechar`, `.miolo` e `.capa` estavam dentro de um `@media (width >= 64rem)` aberto por engano e nunca fechado, então abaixo de 1024 px o botão de fechar colapsava a 0×0 e a capa saía no tamanho intrínseco da imagem. O bloco voltou à raiz do `<style>` e o teste confere o equilíbrio das chaves e a profundidade zero dessas regras.
+- Tocando agora: o Tab alcança os focáveis da barra do player (que fica visível por cima da tela), o Esc fecha com o foco nela ou no painel da fila — antes um clique no player desligava o atalho — e o fundo do blur só é escrito pela capa corrente.
+- macOS: `.arrasto-topo` ganhou camada (`--tl-z-toast`) e a janela volta a arrastar com a tela cheia aberta; antes a camada da tela (200) cobria a faixa fixa do topo.
+- Coleção: `sortearColecao` passa a mostrar o erro da fila. `tocarEscopo` devolve `false` na falha em vez de lançar, e o `try/catch` que existia era código morto.
+- Coleção: `tocarRecente` e `tocarGrupo` travam a entrada concorrente e o `Trilho` repassa `ocupado` ao cartão, então o duplo clique não dispara dois `catalog_*` e dois `queue_set`.
+
 ### Changed
 
 - Configurações: título visível no topo com a busca à direita na mesma linha; índice lateral sempre listado, com contagem de resultados por seção e seção vazia sem link, e um `role="status"` com `aria-live` anunciando o total de resultados. Spec `2026-11-15-configuracoes-busca.md`.
-- Tocando agora em tela cheia: a capa da barra do player vira botão com nome acessível ("Abrir Tocando agora", desabilitado sem faixa) que abre um overlay `role="dialog"` com a capa em 640 (ou o maior tamanho do molde), título, artistas e álbum pelos mesmos links da barra e os controles/progresso existentes reaproveitados — sem comando Tauri novo e sem campo novo no core. Fundo é a própria capa duplicada com `blur`/`saturate` de token, escala e véu em `--tl-color-scrim`/`--tl-color-now-playing-tint`, com entrada, revelação e deriva só dentro de `prefers-reduced-motion: no-preference`; Esc, botão fechar e clique no fundo fecham, com foco de volta à capa, e a tecla L alterna fora de campo de texto. `FotoFaixa` ganha `capaGrande` a partir do mesmo `TrackRef`. Lacunas de token registradas na spec (blur de tela cheia, crossfade longo, escala e gradiente). Spec `2026-11-15-tocando-agora.md`.
+- Tocando agora em tela cheia: a capa da barra do player vira botão com nome acessível ("Abrir Tocando agora", desabilitado sem faixa) que abre um overlay `role="dialog"` `aria-modal` com **só a capa grande** (640 ou o maior tamanho do molde), sem título, artista, álbum nem links — o metadado vive na barra. O lado da capa é `min(--tl-size-now-playing-cover, 63% da altura livre, 100% da caixa)`, com o painel em `grid-template-columns: minmax(0, 1fr)` para o `100%` ter base. Fundo é a própria capa duplicada com `blur`/`saturate` de token, escala e véu em `--tl-color-scrim`/`--tl-color-now-playing-tint`, com entrada, revelação e deriva só dentro de `prefers-reduced-motion: no-preference`. As abas são texto (`Fila de reprodução` com `aria-pressed` e `Letras` desabilitada) na faixa de 32 px abaixo do topo, logo abaixo dos botões de janela, e o fechar usa o glifo `bx-minimize`; sem faixa tocando a tela não abre nem pelo atalho L. `FotoFaixa` ganha `capaGrande` a partir do mesmo `TrackRef`. Spec `2026-11-15-tocando-agora.md`.
+- Fila única: `FilaEmbutida` foi removida e o `aside` da barra é a única fila, agora um cartão em qualquer largura (borda hairline, raio, fundo misturado e `--tl-elevation-3`) que sobe para a camada do diálogo e fica visível por cima da tela cheia. A barra do player passou a ocupar a largura da janela nas duas variantes e o ícone da fila é o último controle da lateral. Specs `2026-11-09-painel-fila.md` §12-13 e `2026-11-15-tocando-agora.md`.
 
 ## [1.1.1] - 2026-11-15
 
@@ -40,7 +52,6 @@ A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 Consome `talune-protocol` 1.1.0 (wire 1.25); tag `v1.1.0` (o dono cria).
 
 ### Added
-
 
 - Scrobble Last.fm nas Configurações (seção Integrações, wire 1.25, opt-in): interruptor `scrobble.enabled`, estado (conectado como, faixas na fila), Conectar (o engine abre o navegador do sistema; a `verification_uri` nunca cruza para o WebView), Já autorizei (confirmação com polling de `scrobble.complete`) e Desconectar. Comandos novos `scrobble_status/login/complete/logout/enabled_get/enabled_set` (shell filtra a URI; sem credencial no engine a seção some com `unsupported_method`). Composition root injeta `with_scrobble` no Windows (`root.rs`) e no macOS (`mac.rs`); credencial de release via `TALUNE_LASTFM_API_KEY`/`TALUNE_LASTFM_API_SECRET` em build-time (`option_env!` no core) a partir de `secrets.*` nos workflows `release-windows` (sidecar) e `release-macos` (build). i18n pt-BR/en/es. Requer `talune-protocol` com wire 1.25.
 
@@ -225,7 +236,6 @@ tag `v1.0.0` (o dono cria).
 - Hambúrguer da barra de título do Windows na métrica dos botões de janela (46×32, sem raio), com o glifo médio desenhado no lugar atual (novo `tamanho="medio"` no `Icone`), a marca sem padding à esquerda e a fonte do sistema.
 
 - Contrato de CSS de componente no gate de teste: `scripts/css-contrato.mjs` é a fonte única de proibições (hex/rgb/hsl/oklch autorais, `!important`, durações fora de token, px/em/rem fora de `clamp`) e o `css-contrato.test.ts` varre todo `.svelte` no `npm run test`; stylelint ganha `declaration-no-important`, `block-no-empty` e `shorthand-property-no-redundant-values`. Corrige bug do `rem` antigo, que deixava passar tamanhos colados no dígito (`40rem`).
-
 
 - Fora do app (navegador em `localhost:1420`), o `PlayerBar` deixa de assinar eventos e consultar o motor: o pill não mostra mais o `TypeError` de `invoke` e fica no estado ocioso compacto. Dentro do app, uma falha real do motor continua aparecendo.
 
