@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LibraryResults, QueueScope, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
+import type { QueueScope, QueueSource, QueueStatus, QueueView, TrackRef } from '../ipc/types';
 import { INTERVALO_ENVIO_VOLUME_MS } from './maquinaVolume';
 import { PreferenciaVolume } from './preferenciaVolume.svelte';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
@@ -43,16 +43,6 @@ function fila(parcial: Partial<QueueView> = {}): QueueView {
   };
 }
 
-function biblioteca(faixas: string[] = ['21', '22', '23']): LibraryResults {
-  return {
-    tracks: faixas.map((trackId) => ({
-      trackId,
-      title: `T${trackId}`,
-      artistName: 'A',
-      durationMs: 180_000,
-    })),
-  };
-}
 
 function faixa(parcial: Partial<TrackRef> = {}): TrackRef {
   return {
@@ -168,7 +158,7 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
       chamadas.push(`repeat:${mode}`);
       return Promise.resolve(status({ repeat: mode }));
     },
-    biblioteca: () => Promise.resolve(biblioteca()),
+
     definirFila: (trackIds, index, origem = null) => {
       filas.push({ faixas: [...trackIds], indice: index });
       origens.push(origem);
@@ -222,6 +212,7 @@ describe('Tocador', () => {
       albumId: null,
       artistas: [],
       capa: 'talune-cover://localhost/image%2F160%2Fab%2Fcd',
+      capaGrande: 'talune-cover://localhost/image%2F320%2Fab%2Fcd',
       qualidades: [],
     });
     tocador.assinarEventos();
@@ -262,6 +253,7 @@ describe('Tocador', () => {
     expect(tocador.foto?.idFaixa).toBe('12');
     expect(tocador.foto?.titulo).toBe('Título 12');
     expect(tocador.foto?.capa).toBe('talune-cover://localhost/image%2F160%2Fab%2Fcd');
+    expect(tocador.foto?.capaGrande).toBe('talune-cover://localhost/image%2F320%2Fab%2Fcd');
     expect(tocador.duracaoMs).toBe(300_000);
     expect(tocador.posicaoMs).toBe(0);
     expect(tocador.exibicaoMs).toBe(0);
@@ -506,27 +498,6 @@ describe('Tocador', () => {
     expect(tocador.embaralhado).toBe(true);
   });
 
-  it('tocar biblioteca embaralhada manda a ordem original e deixa o core embaralhar', async () => {
-    const { tocador, filas, chamadas, deps } = bancada();
-    deps.fila = () => Promise.resolve(fila({ shuffled: true }));
-    await tocador.tocarBibliotecaEmbaralhada();
-    expect(filas).toEqual([{ faixas: ['21', '22', '23'], indice: 0 }]);
-    expect(chamadas).toEqual(['play-shuffled']);
-    expect(tocador.embaralhado).toBe(true);
-    expect(tocador.ocupadoBiblioteca).toBe(false);
-    expect(tocador.erro).toBeNull();
-  });
-
-  it('tocar biblioteca manda a origem library e o core devolve a linha', async () => {
-    const { tocador, deps, origens } = bancada();
-    deps.playShuffled = (trackIds, origem = null) => {
-      origens.push(origem);
-      return Promise.resolve(status({ trackId: trackIds[0] ?? '', isPlaying: true, source: origem }));
-    };
-    await tocador.tocarBibliotecaEmbaralhada();
-    expect(origens).toEqual([{ kind: 'library', title: 'Músicas' }]);
-    expect(tocador.origem).toEqual({ kind: 'library', title: 'Músicas' });
-  });
 
   it('origem tipada vem do status e some quando o core não manda', async () => {
     const { tocador, deps } = bancada();
@@ -632,23 +603,6 @@ describe('Tocador', () => {
     expect(tocador.embaralhado).toBe(false);
   });
 
-  it('biblioteca vazia mostra erro sem chamar a fila', async () => {
-    const { tocador, filas, chamadas, deps } = bancada();
-    deps.biblioteca = () => Promise.resolve(biblioteca([]));
-    await tocador.tocarBibliotecaEmbaralhada();
-    expect(filas).toEqual([]);
-    expect(chamadas).not.toContain('play');
-    expect(tocador.erro).toBe('A biblioteca está vazia.');
-    expect(tocador.ocupadoBiblioteca).toBe(false);
-  });
-
-  it('falha da biblioteca mostra erro e libera o botão', async () => {
-    const { tocador, deps } = bancada();
-    deps.biblioteca = () => Promise.reject(new Error('rede'));
-    await tocador.tocarBibliotecaEmbaralhada();
-    expect(tocador.erro).toBe('rede');
-    expect(tocador.ocupadoBiblioteca).toBe(false);
-  });
 
   it('repetição cicla desligado, todas, uma e volta', async () => {
     const { tocador, chamadas } = bancada();

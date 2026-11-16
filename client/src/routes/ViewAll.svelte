@@ -157,7 +157,6 @@
           imagemId={item.imagemId}
           images={estado.imagens}
           tipo={item.tipo}
-          tier={item.tier}
           artistaId={item.artistaId}
           explicito={item.explicito}
           seloExtremo

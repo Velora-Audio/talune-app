@@ -14,10 +14,10 @@
     imagemId?: string | null;
     images?: CatalogImageTemplate | null;
     tipo: TipoCartao;
-    tier?: string | null;
     artistaId?: string | null;
     explicito?: boolean | null;
     seloExtremo?: boolean;
+    ocupado?: boolean;
     aoAbrir: () => void;
     aoAbrirArtista?: (() => void) | null;
     aoTocar?: (() => void) | null;
@@ -29,10 +29,10 @@
     imagemId = null,
     images = null,
     tipo,
-    tier: _tier = null,
     artistaId = null,
     explicito = false,
     seloExtremo = false,
+    ocupado = false,
     aoAbrir,
     aoAbrirArtista = null,
     aoTocar = null,
@@ -64,6 +64,8 @@
         class="tocar"
         type="button"
         aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo })}
+        aria-busy={ocupado}
+        disabled={ocupado}
         onclick={() => aoTocar?.()}
       >
         <Icone nome="tocar" />
@@ -174,6 +176,10 @@
     opacity: 1;
     pointer-events: auto;
     translate: 0 0;
+  }
+
+  .tocar:disabled {
+    opacity: var(--tl-opacity-disabled);
   }
 
   @media (hover: none) {

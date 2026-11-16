@@ -45,18 +45,21 @@ a fila sem parar a reprodução.
 - O painel é um `aside` ancorado à direita do shell: ocupa a terceira coluna
   do grid da casca (`auto minmax(0, 1fr) auto`) só enquanto está aberto, e a
   rota fica ao lado dele. A largura vem do token `size.queuePanel`
-  (`--tl-size-queue-panel`). O painel não tem borda própria. A estratégia de
-  entrada sem solavanco está na seção 11, que substitui as seções 9 e 10 no que
-  divergirem.
+  (`--tl-size-queue-panel`). O painel é um cartão solto na coluna: borda
+  hairline, raio `--tl-radius-lg`, fundo misturado com o da janela e sombra
+  `--tl-elevation-3`, com um passo de `--tl-space-sm` até a borda direita da
+  janela. A estratégia de entrada sem solavanco está na seção 11, que substitui
+  as seções 9 e 10 no que divergirem.
 - A altura termina onde a linha do grid termina. A barra do player compacta tem
   linha própria abaixo (ver
-  [2026-11-09-player-pill.md](2026-11-09-player-pill.md), seção 11); o painel
-  não usa margem nem variável para fugir da barra no modo ancorado.
+  [2026-11-09-player-pill.md](2026-11-09-player-pill.md), seção 11); na variante
+  flutuante, que sobrepõe a linha do conteúdo, a coluna recua pela variável
+  `--fila-recuo-inferior` da casca (`--reprodutor-altura` mais
+  `--tl-space-md`), para o pé do cartão ficar acima da pill.
 - Abaixo de `64rem` de viewport (limiar `token-pendente`, sem token de
   breakpoint no design) o painel sai do fluxo e vira sobreposição fixa, com
-  recuo à direita, cantos arredondados, fundo translúcido, sombra
-  (`--tl-elevation-3`), largura limitada pela viewport e fim acima do reprodutor.
-  Acima do limiar ele é coluna do grid, sem raio, sem sombra e com fundo sólido.
+  recuo à direita, largura limitada pela viewport e fim acima do reprodutor. O
+  cartão é o mesmo nas duas larguras; só o posicionamento muda.
 - A lista nasce de `queue.get`; enquanto aberto, `queue.changed` recarrega a
   mesma consulta. O shell traduz o evento para `talune://queue-changed` com
   `length` e `index`, sem JSON cru.
@@ -444,3 +447,104 @@ rodando neste ambiente.
 7. No macOS, o botão Fechar do cabeçalho responde em toda a altura (a faixa de
    arrasto não o cobre). Repetir no Windows com a barra de título própria.
 8. Reduzir movimento ligado: o painel aparece sem deslizar.
+
+## 12. Revisão de 2026-11-16: fila única e cartão solto
+
+### Causa
+
+Havia duas listas para a mesma fila: o `aside` da barra e uma `FilaEmbutida`
+dentro da tela "Tocando agora". As duas liam o mesmo store, mas renderizavam em
+ordens diferentes (o embutido era um recorte próprio, sem as mesmas seções), e o
+usuário via duas filas discordando. O ícone da fila na barra também andava: ele
+ficava antes do selo de qualidade na `PlayerBar` e antes do selo na `PlayerPill`,
+e o selo muda de largura conforme o rótulo chega.
+
+### Decisão
+
+- `FilaEmbutida.svelte` foi removido, junto com `exibir()`/`ocultarExibicao()` do
+  `FilaPainel`, que existiam só para a segunda vista. `aberta` passa a ser a
+  única condição de atividade do store.
+- A tela "Tocando agora" perde as abas de conteúdo e a lista embutida. O cabeçalho
+  fica com a pílula `Letras` (desabilitada até existir) e um botão de fila que
+  alterna o `aside` sem fechar a tela — a única fila do produto.
+- O ícone da fila é o último controle da lateral nos dois modos de player: na
+  `PlayerBar`, depois do selo; na pill, depois da âncora do selo. Como a lateral
+  alinha ao fim, o ícone fica preso à borda direita e não anda com a largura do
+  selo.
+- O `aside` vira cartão em qualquer largura: borda hairline, raio, fundo
+  misturado e `--tl-elevation-3`. A coluna recua `--tl-space-sm` da borda da
+  janela e, na variante flutuante, `--fila-recuo-inferior` do pé. A entrada
+  desliza `--tl-space-xxl` da direita, em vez de 100% da própria largura.
+- Abaixo de `64rem` o cartão só muda de posicionamento (fixo, recuado
+  `--tl-space-lg`, camada `sticky`); raio, fundo e sombra deixam de ser
+  declaração da sobreposição e passam a ser do cartão.
+
+### Efeito
+
+Uma fila, uma ordem (histórico, faixa atual, próximas) e um lugar para abrir. A
+página continua com a largura reservada porque o `aside` segue na terceira coluna
+do grid, como no TIDAL.
+
+### Testes
+
+`PainelFila.test.ts` cobre o cartão (borda, raio, elevação), o recuo da coluna e
+o passo da animação; `TocandoAgora.test.ts` cobre a ausência de fila própria e o
+botão que abre o `aside`; `PlayerBar.test.ts` e `PlayerPill.test.ts` travam a
+ordem da lateral com a fila na ponta.
+
+## 13. Revisão de 2026-11-16: fila e letras na posição do TIDAL
+
+### Referência
+
+No TIDAL, "Tocando agora" cobre a janela acima da barra do player e a fila é um
+painel flutuante que fica **por cima** da tela, no mesmo lugar em que a coluna de
+abas (Faixas semelhantes, Créditos, Letra) escreve. O tidalfast mede isso em
+`ui/now_playing.rs`: com a fila aberta, a área da capa termina em
+`queue::floating_rect(...).left() - 8` e a capa recentraliza no que sobra; as
+pílulas ficam no alto à direita (`rect.right() - 22`, 15 abaixo da barra de
+título, 30 de altura).
+
+### Decisão
+
+- A coluna da fila sobe para `--tl-z-dialog` (a tela cheia vive em
+  `--tl-z-sheet`), então o cartão continua visível e clicável enquanto
+  "Tocando agora" está aberto — sem fechar a tela para ver a fila.
+- O `.reprodutor` também passa a viver em `--tl-z-dialog`: empate resolvido pela
+  ordem no DOM (o reprodutor vem depois do `PainelFila` no `App`), então a barra
+  e o popup de volume continuam acima do painel em qualquer variante.
+- A barra ocupa a largura da janela nas duas variantes (`grid-column: 1 / -1`).
+  Antes, na variante flutuante, ela vivia só na coluna do conteúdo: abrir a fila
+  estreitava a coluna e o player deslizava. No tidalfast a barra é largura cheia
+  (`player_bar::reserved_height`) e o painel fica acima dela, nunca ao lado.
+- A capa segue a fórmula da referência (`place()`): lado =
+  `min(--tl-size-now-playing-cover, 63% da altura livre, 100% da caixa)`, com
+  `--altura-miolo` descontando barra de título, barra do player e os respiros dos
+  dois lados. É isso que impede capa gigante e rolagem em janela pequena. Com a
+  fila aberta, o `padding-inline-end` do painel já encolhe a caixa, então a capa
+  recentraliza à esquerda sem outra fórmula.
+- A camada recorta (`overflow: clip`) em vez de rolar. Antes, cada declaração do
+  `grid-template-columns` precisava ser válida: `max(var(--tl-space-none), …)` e
+  `calc(50vi - var(--tl-space-none))` misturavam número e comprimento dentro de
+  `min()` e o navegador descartava a declaração inteira, sobrando uma coluna só e
+  uma capa de largura total. A regra agora não mistura tipos — medição no Edge
+  headless em 1530×845: capa 321 (antes 1162), duas colunas, `clientWidth` igual
+  ao `offsetWidth` (sem barra).
+- Com a fila aberta, o `.painel` da tela cheia ganha
+  `padding-inline-end: calc(var(--tl-size-queue-panel) + var(--tl-space-xl))`
+  (`data-fila`), o equivalente ao `page_reserve` da referência: a capa e o texto
+  recentralizam à esquerda do painel, que nunca cobre o conteúdo.
+- O cabeçalho da tela cheia volta a ter abas, na posição do TIDAL: a pílula
+  `Letras` (desabilitada até o contrato entregar letra) e um botão de fila com
+  `aria-pressed` que alterna o painel. Sem `role="tablist"` enquanto houver uma
+  única pílula sem painel.
+- Teclado: com o painel aberto, o Tab do diálogo passa a alcançar os focáveis do
+  `aside` (`[data-fila-painel]`); o Esc só fecha a tela cheia quando o foco está
+  dentro do diálogo, então Esc dentro da fila fecha a fila.
+
+### Testes
+
+`camadas.test.ts` passa a exigir `dialog` na coluna da fila e no reprodutor, com
+o reprodutor depois no DOM; `App.test.ts` repete a ordem;
+`PainelFila.test.ts` cobre a camada na coluna (e a ausência dela na
+sobreposição); `TocandoAgora.test.ts` cobre a pílula Letras, o botão de fila com
+`aria-pressed`, o `data-fila` no painel e o Tab alcançando `[data-fila-painel]`.

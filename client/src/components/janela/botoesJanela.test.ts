@@ -5,6 +5,12 @@ const fonte = readFileSync(new URL('./BotoesJanela.svelte', import.meta.url), 'u
 const css = fonte.slice(fonte.indexOf('<style>') + '<style>'.length, fonte.indexOf('</style>'));
 
 describe('BotoesJanela', () => {
+  it('ocupa a terceira coluna da barra de título, para a faixa de arrasto ficar no meio', () => {
+    const bloco = css.match(/\.controles \{[\s\S]*?\n  \}/)?.[0] ?? '';
+
+    expect(bloco).toContain('grid-column: 3;');
+  });
+
   it('botão escurece ao segurar o clique', () => {
     const bloco = css.match(/\.botao \{[\s\S]*?\n  \}/)?.[0] ?? '';
 

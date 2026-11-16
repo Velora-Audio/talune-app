@@ -230,7 +230,6 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
-      tier: item.qualityTier,
       artistaId: item.artistId ?? null,
       albumId: item.albumId ?? null,
       explicito: item.explicit,

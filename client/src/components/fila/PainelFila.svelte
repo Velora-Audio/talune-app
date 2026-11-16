@@ -76,7 +76,7 @@
   const atual = $derived(itens[fila.indice] ?? null);
   const dicio = $derived(dicionarioAtivo());
   const contagem = $derived(rotuloContagem(itens.length));
-  const origem = $derived(rotuloOrigem(fila.origem));
+  const origem = $derived(rotuloOrigem(fila.origem, dicio));
   const anuncio = $derived(
     fila.carregando && itens.length === 0
       ? t(dicio, 'fila.anuncio-carregando')
@@ -376,6 +376,7 @@
     <aside
       class="fila"
       aria-label={t(dicio, 'fila.painel-rotulo')}
+      data-fila-painel
       data-arrastando={arrasto === null ? undefined : ''}
       {@attach ancorar}
     >
@@ -507,11 +508,14 @@
   .coluna {
     grid-column: 3;
     grid-row: var(--fila-linha, 1);
+    z-index: var(--tl-z-dialog);
     display: block grid;
     grid-template-rows: minmax(0, 1fr);
     min-inline-size: 0;
     min-block-size: 0;
     padding-block-start: var(--recuo-topo-fila, 0);
+    padding-block-end: var(--fila-recuo-inferior, var(--tl-space-sm));
+    padding-inline-end: var(--tl-space-sm);
     overflow: clip;
   }
 
@@ -520,7 +524,14 @@
     flex-direction: column;
     inline-size: var(--tl-size-queue-panel);
     min-block-size: 0;
-    background-color: var(--tl-color-surface);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background-color: color-mix(
+      in oklab,
+      var(--tl-color-surface) 92%,
+      var(--tl-color-background)
+    );
+    box-shadow: var(--tl-elevation-3);
     color: var(--tl-color-text-primary);
     overflow: hidden;
     contain: layout style;
@@ -793,15 +804,7 @@
         var(--reprodutor-altura, var(--tl-size-player-bar)) + var(--tl-space-md)
       );
       inset-inline-end: var(--tl-space-lg);
-      z-index: var(--tl-z-sticky);
       inline-size: min(var(--tl-size-queue-panel), calc(100vi - var(--tl-space-xxl)));
-      border-radius: var(--tl-radius-lg);
-      background-color: color-mix(
-        in oklab,
-        var(--tl-color-surface) 88%,
-        var(--tl-color-background)
-      );
-      box-shadow: var(--tl-elevation-3);
     }
   }
 
@@ -823,7 +826,7 @@
 
   @keyframes abrir-fila {
     from {
-      transform: translateX(100%);
+      transform: translateX(var(--tl-space-xxl));
       opacity: 0;
     }
   }

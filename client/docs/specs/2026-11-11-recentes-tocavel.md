@@ -132,14 +132,29 @@ ausente em `src-tauri`, fora do escopo do cliente):
 - Base vazia não chama o tocador: cartão só com curtidas e sem faixas fica
   desabilitado; álbum salvo sem faixas no detalhe devolve `false` e a grade
   mostra `Não há faixas para montar a fila.` (sem esvaziar a grade).
-- Cartão ocupado mostra `Preparando…` e ignora segunda chamada.
+- Cartão ocupado mostra o play desabilitado com `aria-busy` (prop `ocupado` no
+  kit `Cartao`) e ignora segunda chamada. O botão primário sob o cartão saiu em
+  2026-11-16 (fora do UI kit); o play vive no hover da capa e o estado ocupado
+  aparece nele (revisão 2026-11-16 §11).
 - Desvio visual assumido: as ações ficam numa linha sob o selo e a data, não
   flutuando sobre a capa; o desenho flutuante do §5 fica para a fatia de
   UX/UI (`2026-11-11-uxui-da-biblioteca.md`).
 - Ainda nesta fatia: agrupamento por período, chips, menu de ordenação e o
   menu `⋯` do cartão continuam pendentes (§3, §4 e §5).
 
-## 11. Gap de contrato do rótulo
+## 11. Revisão 2026-11-16 (sem botão sob o cartão)
+
+- O botão primário "Tocar" sob cada cartão saiu: não faz parte do UI kit. O
+  gesto de play é o hover/foco da capa (`aoTocar` no `Cartao`); base vazia não
+  chama o tocador e a grade explica via `erroFila` em vez de botão desabilitado.
+- `ocupado` desabilita o play do cartão com `aria-busy` e opacidade de token
+  (`--tl-opacity-disabled`); o guard em `ouvir` permanece.
+- Erros de fila usam `mensagemFilaVazia`/`mensagemDeFila` (`comum.*` + `falha.engine`).
+- Selo: álbum salvo **e** com faixas curtidas mostra os dois selos (antes o
+  salvamento escondia a contagem). O core passou a devolver `tracks` também
+  para álbum salvo (`recent_albums.rs`).
+
+## 12. Gap de contrato do rótulo
 
 O bug "faixa recém-adicionada aparece com o id no lugar do título" nasce no
 core: `talune-core/crates/talune-library/src/lib.rs` (`mark_saved`) grava

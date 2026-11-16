@@ -25,4 +25,21 @@ describe('SettingsEmpty', () => {
     expect(body).toContain('Vazio');
     expect(body).not.toContain('<button');
   });
+
+  it('com termo digitado repete o termo na mensagem', () => {
+    const { body } = render(SettingsEmpty, {
+      props: { titulo: 'Nada encontrado', termo: 'bit-perfect' },
+    });
+
+    expect(body).toContain('bit-perfect');
+    expect(body).toContain('Nenhum item casa com');
+  });
+
+  it('sem termo mantém o corpo padrão', () => {
+    const { body } = render(SettingsEmpty, {
+      props: { titulo: 'Vazio', corpo: 'Corpo próprio.' },
+    });
+
+    expect(body).toContain('Corpo próprio.');
+  });
 });

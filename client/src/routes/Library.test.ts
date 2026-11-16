@@ -13,6 +13,7 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
 }));
 
 import { colecaoSync } from '../lib/colecaoSync.svelte';
+import { descreverErroBiblioteca, rotuloTotal } from '../lib/colecaoTexto';
 import { recentesAlbum } from '../lib/recentesAlbum.svelte';
 import type { ItemTrilho } from '../components/comum/Trilho.svelte';
 import type { ItemMenu } from '../components/comum/MenuContexto.svelte';
@@ -20,7 +21,6 @@ import Library, {
   carregarGrupoHub,
   carregarHub,
   definirColecao,
-  descreverErroBiblioteca,
   entradasDeOrdenacao,
   estadoHub,
   esvaziarHub,
@@ -30,7 +30,6 @@ import Library, {
   ORDENACOES,
   ORDENACOES_POR_KIND,
   ordenacoesDe,
-  rotuloTotal,
   sessaoHub,
 } from './Library.svelte';
 
@@ -64,7 +63,6 @@ function trilho(extra: Partial<ItemTrilho> = {}): ItemTrilho {
     subtitulo: 'Artista Alfa',
     imagemId: 'alb/1',
     tipo: 'album',
-    tier: 'lossless',
     artistaId: 'artista-1',
     albumId: null,
     explicito: false,
@@ -445,6 +443,33 @@ describe('hub da coleção em carrosséis', () => {
     }
   });
 
+  it('erro e vazio mantêm o ver-tudo do grupo', () => {
+    estadoHub.artists.erro = 'rede caiu';
+    estadoHub.artists.offline = false;
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('href="#/library/artistas/tudo"');
+    expect(body).toContain('href="#/library/albuns/tudo"');
+  });
+
+  it('o vazio de recentes usa a cópia específica, os demais a genérica', () => {
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body).toContain('O que você salvar ou curtir aparece aqui.');
+    expect(body).toContain('A biblioteca não devolveu itens para este grupo.');
+  });
+
+  it('ver-colecoes sublinha com offset e foco visível', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+    const bloco = css.slice(css.indexOf('.ver-colecoes {'), css.indexOf('.lista-faixas {'));
+
+    expect(bloco).toContain('text-decoration: underline');
+    expect(bloco).toContain('text-underline-offset: var(--tl-space-xxs)');
+    expect(bloco).toContain('&:focus-visible');
+    expect(bloco).toContain('var(--tl-color-focus)');
+  });
+
   it('a hub não oferece ordenação: os carrosséis são sempre por adição', () => {
     const { body } = render(Library, { props: { params: {} } });
 
@@ -452,15 +477,30 @@ describe('hub da coleção em carrosséis', () => {
     expect(body).not.toContain('Ordenar');
   });
 
-  it('a hub não oferece Reproduzir nem Aleatório, com os recentes na tela', () => {
+  it('a hub oferece play por cartão em cada grupo, sem Aleatório', () => {
+    estadoHub.artists.itens = [trilho({ id: 'art-1', titulo: 'Artista Um', tipo: 'artist' })];
+    estadoHub.albums.itens = [trilho()];
+    estadoHub.tracks.itens = [trilho({ id: 'faixa-1', titulo: 'Faixa Um', tipo: 'track' })];
+    estadoHub.playlists.itens = [trilho({ id: 'pl-1', titulo: 'Playlist Um', tipo: 'playlist' })];
     recentesAlbum.entradas = [entrada()];
     recentesAlbum.total = 1;
 
     const { body } = render(Library, { props: { params: {} } });
 
-    expect(body).toContain('Adições recentes');
-    expect(body).not.toContain('Reproduzir');
+    for (const rotulo of ['Álbum Um', 'Artista Um', 'Faixa Um', 'Playlist Um']) {
+      expect(body).toContain(`Reproduzir ${rotulo}`);
+    }
     expect(body).not.toContain('Aleatório');
+  });
+
+  it('o play da hub passa por tipo, sem espelhar método do catálogo', () => {
+    expect(fonte).toContain('tocarRecente');
+    expect(fonte).toContain('tocarGrupo');
+    expect(fonte).toContain('tocarItemDeColecao');
+    expect(fonte).toContain('tocarEntradaDeRecentes');
+    expect(fonte).not.toContain('catalogAlbum');
+    expect(fonte).not.toContain('catalogPlaylist');
+    expect(fonte).not.toContain('catalogArtist');
   });
 
   it('a fonte da coleção só conhece a biblioteca, nunca os métodos do catálogo', () => {
@@ -511,7 +551,7 @@ describe('listagem da coleção', () => {
     expect(fonte).toContain('aoAcionar={escolherOrdenacao}');
   });
 
-  it('Músicas ganha Reproduzir e Aleatório; as demais coleções não', () => {
+  it('Músicas ganha Reproduzir e Aleatório; álbuns, artistas e playlists só sorteiam um item', () => {
     const musicas = render(Library, { props: { params: { colecao: 'faixas' } } }).body;
 
     expect(musicas).toContain('Reproduzir');
@@ -521,8 +561,9 @@ describe('listagem da coleção', () => {
     for (const colecao of ['albuns', 'artistas', 'playlists']) {
       const { body } = render(Library, { props: { params: { colecao } } });
       expect(body).not.toContain('Reproduzir');
-      expect(body).not.toContain('Aleatório');
+      expect(body).toContain('Aleatório');
     }
+    expect(fonte).toContain('tocador.tocarEscopo(kind)');
   });
 
   it('Reproduzir e Aleatório passam a coleção inteira ao Tocador, sem sortear na UI', () => {

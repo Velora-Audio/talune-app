@@ -1,4 +1,8 @@
 import { rotuloDeTitulo } from './rotulo';
+import type { Dicionario } from './i18n/dicionario';
+import { t } from './i18n/dicionario';
+import { ptBR } from './i18n/pt-BR';
+import { engineIndisponivel, mensagemDoErro } from './ipc/falha';
 import type {
   CatalogDetailPage,
   LibraryKind,
@@ -23,6 +27,15 @@ export type ConsultarPagina = (params: {
 }) => Promise<LibraryPage>;
 
 type TocadorDaColecao = Pick<Tocador, 'tocarLista' | 'tocarEmbaralhado'>;
+
+export function mensagemFilaVazia(dicio?: Dicionario | null): string {
+  return t(dicio ?? ptBR, 'comum.fila-montagem-vazia');
+}
+
+export function mensagemDeFila(erro: unknown, dicio?: Dicionario | null): string {
+  if (engineIndisponivel(erro)) return t(dicio ?? ptBR, 'falha.engine');
+  return mensagemDoErro(erro, t(dicio ?? ptBR, 'comum.fila-montagem-falha'), dicio ?? undefined);
+}
 
 export async function reproduzirFaixas(
   tocador: TocadorDaColecao,

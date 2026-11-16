@@ -16,13 +16,24 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
 }));
 
 import { idsVisiveis } from '../lib/configuracoes/busca';
+import { termoBuscaConfiguracoes } from '../lib/configuracoes/buscaTermo.svelte';
 import { efeitos } from '../lib/janela/efeitos.svelte';
 import { plataforma } from '../lib/janela/plataforma.svelte';
 import { modoTocador } from '../lib/ipc/modoTocador.svelte';
+import { scrobble } from '../lib/ipc/scrobble.svelte';
 import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
-import Settings, { ITENS_CONFIGURACAO, SECOES_CONFIGURACAO, secaoDaRota } from './Settings.svelte';
+import { en, es, ptBR } from '../lib/i18n/index';
+import Settings, { SECOES_CONFIGURACAO, itensConfiguracao, secaoDaRota } from './Settings.svelte';
 
 const fonte = readFileSync(new URL('./Settings.svelte', import.meta.url), 'utf8');
+const itens = itensConfiguracao(ptBR, 'pt-BR');
+
+function itemDoIndice(body: string, secao: string): string {
+  const inicio = body.indexOf(`data-secao="${secao}"`);
+  if (inicio < 0) return '';
+  const proximo = body.indexOf('data-secao=', inicio + 1);
+  return body.slice(inicio, proximo < 0 ? undefined : proximo);
+}
 
 afterEach(() => {
   efeitos.definir(true);
@@ -30,6 +41,8 @@ afterEach(() => {
   plataforma.material = null;
   accentDoSistema.definir(true);
   seloDeQualidade.definir(true);
+  scrobble.disponivel = true;
+  termoBuscaConfiguracoes.valor = '';
 });
 
 describe('tela de configurações', () => {
@@ -47,14 +60,14 @@ describe('tela de configurações', () => {
     expect(body).toContain('Desligado esconde o selo.');
   });
 
-  it('mantém o h1 só para leitor de tela, com o foco da rota', () => {
+  it('mostra o título no topo com a busca na mesma linha', () => {
     const { body } = render(Settings);
 
-    expect(body).toContain(
-      '<h1 id="settings-title" class="tl-visualmente-oculto" data-focus-key="route-settings" tabindex="-1">Configurações</h1>',
-    );
+    expect(body).toContain('data-focus-key="route-settings"');
+    expect(body).toContain('>Configurações</h1>');
     expect(body.match(/<h1/g)).toHaveLength(1);
-    expect(body).not.toContain('titulo-pagina');
+    expect(body.indexOf('settings-title')).toBeLessThan(body.indexOf('role="search"'));
+    expect(body).not.toContain('class="tl-visualmente-oculto" data-focus-key="route-settings"');
   });
 
   it('os dois interruptores nascem ligados e refletem a preferência', () => {
@@ -75,11 +88,12 @@ describe('tela de configurações', () => {
   });
 
   it('a busca encontra accent e selo', () => {
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'accent').has('aparencia.accent')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'destaque').has('aparencia.accent')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'selo').has('aparencia.selo')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'tier').has('aparencia.selo')).toBe(true);
+    expect(idsVisiveis(itens, 'accent').has('aparencia.accent')).toBe(true);
+    expect(idsVisiveis(itens, 'destaque').has('aparencia.accent')).toBe(true);
+    expect(idsVisiveis(itens, 'selo').has('aparencia.selo')).toBe(true);
+    expect(idsVisiveis(itens, 'tier').has('aparencia.selo')).toBe(true);
   });
+
   it('mantém a identidade estável das seções do contrato', () => {
     const { body } = render(Settings);
 
@@ -126,11 +140,11 @@ describe('tela de configurações', () => {
   it('cada item do catálogo pertence a exatamente uma seção e renderiza com o id', () => {
     const { body } = render(Settings);
     const itensDasSecoes = SECOES_CONFIGURACAO.flatMap((secao) => [...secao.itens]);
-    const itens = ITENS_CONFIGURACAO.map((item) => item.id);
+    const ids = itens.map((item) => item.id);
 
-    expect([...itensDasSecoes].sort()).toEqual([...itens].sort());
+    expect([...itensDasSecoes].sort()).toEqual([...ids].sort());
     expect(new Set(itensDasSecoes).size).toBe(itensDasSecoes.length);
-    for (const id of itens) expect(body).toContain(`id="${id}"`);
+    for (const id of ids) expect(body).toContain(`id="${id}"`);
   });
 
   it('o modo exclusivo é uma linha própria da seção de áudio', () => {
@@ -140,8 +154,8 @@ describe('tela de configurações', () => {
     expect(audio?.itens).toEqual(['audio.qualidade', 'audio.saida', 'audio.exclusivo']);
     expect(body).toContain('id="audio.exclusivo"');
     expect(body.indexOf('id="audio.saida"')).toBeLessThan(body.indexOf('id="audio.exclusivo"'));
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'exclusivo').has('audio.exclusivo')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'wasapi').has('audio.saida')).toBe(true);
+    expect(idsVisiveis(itens, 'exclusivo').has('audio.exclusivo')).toBe(true);
+    expect(idsVisiveis(itens, 'wasapi').has('audio.saida')).toBe(true);
   });
 
   it('capas animadas vivem na seção de aparência e o deep link antigo continua válido', () => {
@@ -153,10 +167,114 @@ describe('tela de configurações', () => {
   });
 
   it('filtra por id, título e descrição com busca normalizada', () => {
-    expect(fonte).toContain('idsVisiveis(ITENS_CONFIGURACAO, termo)');
-    expect(fonte).toContain('secaoTemItemVisivel(secao.itens, visiveis)');
+    expect(fonte).toContain('idsVisiveis(itens, termoBuscaConfiguracoes.valor)');
+    expect(fonte).toContain("secaoTemItemVisivel(itensDaSecao('conta'), visiveis)");
     expect(fonte).toContain('ajustes.vazio.titulo');
-    expect(fonte).toContain('bind:valor={termo}');
+    expect(fonte).toContain('bind:valor={termoBuscaConfiguracoes.valor}');
+  });
+
+  it('indexa a busca nos textos do idioma ativo', () => {
+    const emIngles = itensConfiguracao(en, 'en');
+
+    expect(idsVisiveis(emIngles, 'window').has('janela.fechar')).toBe(true);
+    expect(idsVisiveis(emIngles, 'update').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(emIngles, 'account').has('conta')).toBe(true);
+    expect(idsVisiveis(emIngles, 'audio output').has('audio.saida')).toBe(true);
+    expect(idsVisiveis(emIngles, 'quality').has('audio.qualidade')).toBe(true);
+
+    const emEspanhol = itensConfiguracao(es, 'es');
+
+    expect(idsVisiveis(emEspanhol, 'ventana').has('janela.fechar')).toBe(true);
+    expect(idsVisiveis(emEspanhol, 'actualización').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(emEspanhol, 'cuenta').has('conta')).toBe(true);
+    expect(idsVisiveis(emEspanhol, 'calidad').has('audio.qualidade')).toBe(true);
+  });
+
+  it('não casa o texto de outro idioma no índice em pt-BR', () => {
+    expect(idsVisiveis(itens, 'account').has('conta')).toBe(false);
+    expect(idsVisiveis(itens, 'cuenta').has('conta')).toBe(false);
+  });
+
+  it('a busca ignora separadores entre as palavras', () => {
+    expect(idsVisiveis(itens, 'bit perfect').has('audio.exclusivo')).toBe(true);
+    expect(idsVisiveis(itens, 'bit-perfect').has('audio.exclusivo')).toBe(true);
+    expect(idsVisiveis(itens, 'last fm').has('scrobble.lastfm')).toBe(true);
+    expect(idsVisiveis(itens, 'last.fm').has('scrobble.lastfm')).toBe(true);
+  });
+
+  it('mantém o termo da busca ao trocar de seção ou entrar por deep link', () => {
+    termoBuscaConfiguracoes.valor = 'audio';
+
+    const naAudio = render(Settings, { props: { params: { secao: 'audio' } } }).body;
+    const noSobre = render(Settings, { props: { params: { secao: 'sobre' } } }).body;
+
+    expect(naAudio).toContain('value="audio"');
+    expect(noSobre).toContain('value="audio"');
+    expect(termoBuscaConfiguracoes.valor).toBe('audio');
+  });
+
+  it('não rola para seção sem item visível enquanto a busca filtra', () => {
+    expect(fonte).toContain('if (buscaAtiva && !secaoTemItemVisivel(itensDaSecao(alvo), visiveis)) return;');
+  });
+
+  it('o clique no índice não rola antes da rota', () => {
+    expect(fonte).not.toContain('document.getElementById(secao.id)?.scrollIntoView');
+  });
+
+  it('mantém as seções no índice com contagem e desabilita as vazias', () => {
+    termoBuscaConfiguracoes.valor = 'bit perfect';
+    const { body } = render(Settings);
+
+    expect(itemDoIndice(body, 'audio')).not.toContain('aria-disabled');
+    expect(itemDoIndice(body, 'conta')).toContain('aria-disabled="true"');
+    expect(itemDoIndice(body, 'audio')).toContain('>1<');
+    expect(itemDoIndice(body, 'conta')).toContain('>0<');
+    expect(itemDoIndice(body, 'conta')).not.toContain('href=');
+    expect(itemDoIndice(body, 'audio')).toContain('href="#/settings/audio"');
+  });
+
+  it('anuncia o total de resultados da busca', () => {
+    termoBuscaConfiguracoes.valor = 'bit perfect';
+    const { body } = render(Settings);
+
+    expect(body).toContain('aria-live="polite"');
+    expect(body).toContain('1 resultado');
+  });
+
+  it('a linha da versão entra no filtro como as demais', () => {
+    termoBuscaConfiguracoes.valor = 'versao';
+    const comVersao = render(Settings).body;
+
+    expect(comVersao).toContain('id="sobre.versao"');
+    expect(comVersao).not.toContain('id="aparencia.transparencia"');
+
+    termoBuscaConfiguracoes.valor = 'transparencia';
+    const comTransparencia = render(Settings).body;
+
+    expect(comTransparencia).toContain('id="aparencia.transparencia"');
+    expect(comTransparencia).not.toContain('id="sobre.versao"');
+    expect(fonte).toContain("visivel('sobre.versao')");
+  });
+
+  it('mostra o Last.fm indisponível em vez de sumir com a seção', () => {
+    scrobble.disponivel = false;
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="integracoes"');
+    expect(body).toContain('id="scrobble.lastfm"');
+    expect(body).toContain('Indisponível no contrato atual.');
+    expect(fonte).not.toContain('{#if scrobble.disponivel &&');
+    expect(idsVisiveis(itens, 'lastfm').has('scrobble.lastfm')).toBe(true);
+    expect(idsVisiveis(itens, 'indisponivel').has('scrobble.lastfm')).toBe(true);
+  });
+
+  it('a mensagem de vazio repete o termo digitado', () => {
+    termoBuscaConfiguracoes.valor = 'zzz';
+
+    const { body } = render(Settings);
+
+    expect(body).toContain('Nenhum item casa com “zzz”');
+    expect(fonte).toContain('termo={termoBuscaConfiguracoes.valor}');
   });
 
   it('mostra a saída de áudio com dispositivo e modo exclusivo', () => {
@@ -215,8 +333,8 @@ describe('tela de configurações', () => {
   });
 
   it('a busca encontra transparência e tocador', () => {
-    const transparencia = idsVisiveis(ITENS_CONFIGURACAO, 'transparência');
-    const tocador = idsVisiveis(ITENS_CONFIGURACAO, 'tocador');
+    const transparencia = idsVisiveis(itens, 'transparência');
+    const tocador = idsVisiveis(itens, 'tocador');
 
     expect(transparencia.has('aparencia.transparencia')).toBe(true);
     expect(tocador.has('aparencia.tocador')).toBe(true);
@@ -230,7 +348,7 @@ describe('tela de configurações', () => {
     expect(body).not.toContain('Otimizado (1 GB)');
     expect(body).not.toContain('capas.armazenamento');
     expect(fonte).not.toContain('CacheCapas');
-    expect(ITENS_CONFIGURACAO.map((item) => item.id)).not.toContain('capas.armazenamento');
+    expect(itens.map((item) => item.id)).not.toContain('capas.armazenamento');
   });
 
   it('mantém só o interruptor real de capas animadas ligado a cover.animated', () => {
@@ -244,7 +362,7 @@ describe('tela de configurações', () => {
     expect(body).not.toContain('Qualidade das capas');
     expect(body).not.toContain('capas.qualidade');
     expect(fonte).not.toContain('preferenciasDeCapa.definirQualidade');
-    expect(ITENS_CONFIGURACAO.map((item) => item.id)).not.toContain('capas.qualidade');
+    expect(itens.map((item) => item.id)).not.toContain('capas.qualidade');
   });
 
   it('sem resposta do core as preferências de capa ficam desabilitadas', () => {
@@ -277,8 +395,8 @@ describe('tela de configurações', () => {
     expect(body).toContain('id="janela"');
     expect(body).toContain('id="janela.fechar"');
     expect(body).toContain('Fechar continua tocando');
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'segundo plano').has('janela.fechar')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'background').has('janela.fechar')).toBe(true);
+    expect(idsVisiveis(itens, 'segundo plano').has('janela.fechar')).toBe(true);
+    expect(idsVisiveis(itens, 'background').has('janela.fechar')).toBe(true);
   });
 
   it('o interruptor da janela liga a preferência local ao shell', () => {
@@ -309,8 +427,8 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('scrobble.desconectar()');
     expect(fonte).toContain('scrobble.carregar()');
     expect(fonte).not.toContain('verification_uri');
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'last.fm').has('scrobble.lastfm')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'scrobble').has('scrobble.lastfm')).toBe(true);
+    expect(idsVisiveis(itens, 'last.fm').has('scrobble.lastfm')).toBe(true);
+    expect(idsVisiveis(itens, 'scrobble').has('scrobble.lastfm')).toBe(true);
   });
 
   it('não conclui login por conta própria: entrar é só o link para /auth, que registra a entrada', () => {
@@ -350,9 +468,9 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('ajustes.atualizacao.instalar');
     expect(fonte).toContain('ajustes.atualizacao.reiniciar');
     expect(fonte).toContain('ajustes.atualizacao.reiniciarTexto');
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'atualizacao').has('sobre.atualizacao')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'update').has('sobre.atualizacao')).toBe(true);
-    expect(idsVisiveis(ITENS_CONFIGURACAO, 'reiniciar').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(itens, 'atualizacao').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(itens, 'update').has('sobre.atualizacao')).toBe(true);
+    expect(idsVisiveis(itens, 'reiniciar').has('sobre.atualizacao')).toBe(true);
   });
 
   it('mapeia o deep link para a seção de topo', () => {

@@ -8,6 +8,7 @@ import Trilho, {
   calcularDeslocamentoDoTrilho,
   calcularInicioMaximo,
   calcularPassoDoCartao,
+  criarAgendadorDeQuadro,
   destinoFaixaNoAlbum,
   fatiarJanela,
   type ItemTrilho,
@@ -98,6 +99,13 @@ describe('Trilho', () => {
   it('liga o play de cada item quando existe callback de tocar', () => {
     expect(corpo()).not.toContain('Reproduzir');
     expect(corpo({ aoTocarItem: () => {} }).match(/Reproduzir /g)).toHaveLength(2);
+  });
+
+  it('marca o cartão em reprodução como ocupado e deixa os demais livres', () => {
+    const body = corpo({ aoTocarItem: () => {}, ocupadoId: 'a' });
+
+    expect(body.match(/aria-busy="true"/g)).toHaveLength(1);
+    expect(body).toContain('aria-label="Abrir Maré de Vidro"');
   });
 
   it('rola na horizontal sem forkar a barra global', () => {
@@ -254,5 +262,61 @@ describe('Trilho', () => {
     expect(origem).toContain("behavior: movimentoReduzido() ? 'auto' : 'smooth'");
     expect(origem).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
     expect(css).not.toContain('scroll-behavior: smooth');
+  });
+});
+
+describe('agendador de quadro', () => {
+  function agendaFalsa() {
+    const fila: Array<() => void> = [];
+    const cancelados: number[] = [];
+    let proximo = 1;
+    const agenda = criarAgendadorDeQuadro(
+      (acao) => {
+        fila.push(acao);
+        return proximo++;
+      },
+      (id) => {
+        cancelados.push(id);
+      },
+    );
+    return { agenda, fila, cancelados };
+  }
+
+  it('coalesce chamadas do mesmo quadro em uma execução', () => {
+    const { agenda, fila } = agendaFalsa();
+    let chamadas = 0;
+    agenda.agendarAcao(() => {
+      chamadas += 1;
+    });
+    agenda.agendarAcao(() => {
+      chamadas += 10;
+    });
+
+    expect(fila).toHaveLength(1);
+    fila[0]?.();
+    expect(chamadas).toBe(10);
+  });
+
+  it('liberar cancela o quadro pendente e descarta a ação', () => {
+    const { agenda, fila, cancelados } = agendaFalsa();
+    let chamadas = 0;
+    agenda.agendarAcao(() => {
+      chamadas += 1;
+    });
+    agenda.liberar();
+
+    expect(cancelados).toHaveLength(1);
+    expect(fila).toHaveLength(1);
+    expect(chamadas).toBe(0);
+  });
+});
+
+describe('rolagem passiva', () => {
+  it('usa listener passivo com cleanup e sem onscroll inline', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('{ passive: true }');
+    expect(origem).toContain('removeEventListener');
+    expect(origem).not.toContain('onscroll={aoRolar}');
   });
 });

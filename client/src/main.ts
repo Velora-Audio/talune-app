@@ -6,6 +6,7 @@ import { ligarAccentSistema } from './lib/ipc/accent';
 import { ativarModoNavegador } from './lib/ipc/navegador/ativar';
 import { instalarRastro } from './lib/ipc/rastro';
 import { plataforma } from './lib/janela/plataforma.svelte';
+import { fecharContinuaTocando } from './lib/configuracoes/fecharContinuaTocando.svelte';
 
 const target = document.getElementById('app');
 
@@ -17,6 +18,7 @@ async function iniciar(elemento: HTMLElement) {
   await ativarModoNavegador();
   await plataforma.carregar();
   await ligarAccentSistema(document.documentElement.style);
+  await fecharContinuaTocando.carregar();
   if (plataforma.rastro) instalarRastro(window, traceUi);
   return mount(App, { target: elemento });
 }

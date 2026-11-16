@@ -46,15 +46,15 @@ describe('PlayerPill', () => {
     expect(fonte).not.toContain('destinoDaOrigem');
   });
 
-  it('o lado direito tem volume, fila e selo, nessa ordem', () => {
+  it('o lado direito tem volume, selo e fila, com a fila fixa na ponta', () => {
     const direita = marcacao.slice(marcacao.indexOf('class="direita"'));
 
     const volume = direita.indexOf('<Volume');
     const fila = direita.indexOf('foco="tocador-fila"');
     const selo = direita.indexOf('<SeloQualidade');
     expect(volume).toBeGreaterThan(-1);
-    expect(fila).toBeGreaterThan(volume);
-    expect(selo).toBeGreaterThan(fila);
+    expect(selo).toBeGreaterThan(volume);
+    expect(fila).toBeGreaterThan(selo);
     expect(direita).toContain('nome="fila"');
     expect(direita).toContain('aoAcionar={() => filaPainel.alternar()}');
   });

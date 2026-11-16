@@ -3,6 +3,23 @@
 Todas as mudanças notáveis deste repositório. O formato segue Keep a Changelog.
 A versão é a do artefato; a wire é do `talune-protocol` (ADR 0003 da raiz).
 
+## [Unreleased]
+
+### Added
+
+- Bandeja com menu (spec `2026-11-15-bandeja-e-fechar.md`): `TrayIconBuilder` do Tauri 2 (feature `tray-icon`) com o ícone do app, tooltip `Talune` e os itens `Mostrar Talune`, `Tocar/Pausar`, `Próxima`, `Anterior` e `Sair`; clique esquerdo mostra e foca a janela principal, o menu abre no botão direito e `Sair` chama `app.exit(0)` pelo encerramento do engine. Os itens de reprodução chamam os comandos existentes (`queue_status`, `queue_pause`, `queue_play`, `queue_next`, `queue_previous`), sem regra nova de fila, e erro do engine no menu não derruba o app. Rótulos seguem o idioma do sistema (pt-BR, en, es; `GetUserDefaultUILanguage` no Windows e `LC_ALL`/`LC_MESSAGES`/`LANG` nos demais).
+- "Fechar continua tocando" vale desde o boot: a preferência passou a viver no shell (`janela.json` em `app_config_dir`, lido no `setup` antes da janela abrir) com o comando novo `janela_fechar_oculta_get`; `janela_fechar_oculta_set` grava estado e arquivo. O store da UI lê o shell ao iniciar, migra uma vez o valor antigo do `localStorage` e deixa de usá-lo como fonte. Texto da linha `janela.fechar` nos três dicionários passa a citar a bandeja e a saída pelo ícone.
+
+### Fixed
+
+- Busca das Configurações indexa o idioma ativo: o catálogo guarda chaves de i18n e palavras por idioma, então `window`, `update` e `account` acham suas linhas em inglês e `ventana`, `actualización` e `cuenta` em espanhol; antes só o texto em pt-BR entrava no índice. A normalização dobra separadores (`bit perfect` casa `bit-perfect`, `last fm` casa `last.fm`) mantendo a remoção de acento. O termo da busca sobrevive à troca de seção e ao deep link (estado de módulo em `src/lib/configuracoes/buscaTermo.svelte.ts`), o efeito de scroll não rola para seção sem item visível, e Esc com o campo vazio tira o foco.
+- Configurações: `sobre.versao` entra no filtro como as demais linhas; a seção Integrações não some mais quando o engine recusa o scrobble — a linha `scrobble.lastfm` fica desabilitada com a nota do contrato atual e continua achável; a mensagem de vazio repete o termo digitado.
+
+### Changed
+
+- Configurações: título visível no topo com a busca à direita na mesma linha; índice lateral sempre listado, com contagem de resultados por seção e seção vazia sem link, e um `role="status"` com `aria-live` anunciando o total de resultados. Spec `2026-11-15-configuracoes-busca.md`.
+- Tocando agora em tela cheia: a capa da barra do player vira botão com nome acessível ("Abrir Tocando agora", desabilitado sem faixa) que abre um overlay `role="dialog"` com a capa em 640 (ou o maior tamanho do molde), título, artistas e álbum pelos mesmos links da barra e os controles/progresso existentes reaproveitados — sem comando Tauri novo e sem campo novo no core. Fundo é a própria capa duplicada com `blur`/`saturate` de token, escala e véu em `--tl-color-scrim`/`--tl-color-now-playing-tint`, com entrada, revelação e deriva só dentro de `prefers-reduced-motion: no-preference`; Esc, botão fechar e clique no fundo fecham, com foco de volta à capa, e a tecla L alterna fora de campo de texto. `FotoFaixa` ganha `capaGrande` a partir do mesmo `TrackRef`. Lacunas de token registradas na spec (blur de tela cheia, crossfade longo, escala e gradiente). Spec `2026-11-15-tocando-agora.md`.
+
 ## [1.1.1] - 2026-11-15
 
 ### Added

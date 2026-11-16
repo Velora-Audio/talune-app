@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   destinoDaOrigem,
   linhaDaOrigem,
-  origemDaBiblioteca,
   origemDaBusca,
   origemDaColecao,
   origemDaSecao,
@@ -10,7 +9,10 @@ import {
 
 describe('linhaDaOrigem', () => {
   it('biblioteca inteira mostra Músicas com nota', () => {
-    expect(linhaDaOrigem(origemDaBiblioteca())).toEqual({ icone: '♪', texto: 'Músicas' });
+    expect(linhaDaOrigem({ kind: 'library', title: 'Músicas' })).toEqual({
+      icone: '♪',
+      texto: 'Músicas',
+    });
   });
 
   it('busca mostra Busca com nota', () => {
@@ -71,7 +73,7 @@ describe('destinoDaOrigem', () => {
   });
 
   it('biblioteca e busca levam para as rotas da coleção', () => {
-    expect(destinoDaOrigem(origemDaBiblioteca())).toBe('#/library');
+    expect(destinoDaOrigem({ kind: 'library', title: 'Músicas' })).toBe('#/library');
     expect(destinoDaOrigem(origemDaBusca())).toBe('#/search');
   });
 

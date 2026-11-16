@@ -36,6 +36,11 @@ describe('SettingsSearch', () => {
     expect(fonte).toContain('bind:this={campo}');
   });
 
+  it('Escape com o campo vazio tira o foco do campo', () => {
+    expect(fonte).toContain('campo?.blur()');
+    expect(fonte).toMatch(/valor === ''[\s\S]*?campo\?\.blur\(\)/);
+  });
+
   it('tripwire: sem HTML injetado', () => {
     expect(fonte).not.toContain('{@html');
   });

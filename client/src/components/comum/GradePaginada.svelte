@@ -179,7 +179,6 @@
             imagemId={item.imagemId}
             images={images}
             tipo={item.tipo}
-            tier={item.tier}
             artistaId={item.artistaId}
             explicito={item.explicito}
             aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
@@ -188,7 +187,7 @@
           />
         {/each}
       </div>
-    {:else}
+      {:else}
       <div class="slider-janela" {@attach medirContainer}>
         <div
           class="slider-trilho"
@@ -203,8 +202,7 @@
                 imagemId={item.imagemId}
                 images={images}
                 tipo={item.tipo}
-                    tier={item.tier}
-            artistaId={item.artistaId}
+              artistaId={item.artistaId}
                 explicito={item.explicito}
                 aoAbrir={() => aoAbrirItem(item.id, item.tipo, item.albumId ?? null)}
                 aoAbrirArtista={item.artistaId ? () => aoAbrirItem(item.artistaId!, 'artist') : null}

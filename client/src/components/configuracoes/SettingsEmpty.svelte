@@ -1,10 +1,12 @@
 <script lang="ts">
   import Icone, { type NomeGlifo } from '../Icone.svelte';
   import Botao from '../comum/Botao.svelte';
+  import { dicionarioAtivo, t } from '../../lib/i18n/index';
 
   interface Propriedades {
     titulo: string;
     corpo?: string | null;
+    termo?: string | null;
     glifo?: NomeGlifo;
     acaoRotulo?: string | null;
     aoAcao?: (() => void) | null;
@@ -13,19 +15,25 @@
   let {
     titulo,
     corpo = null,
+    termo = null,
     glifo = 'buscar',
     acaoRotulo = null,
     aoAcao = null,
   }: Propriedades = $props();
 
+  const dicio = $derived(dicionarioAtivo());
+  const termoLimpo = $derived(termo?.trim() ?? '');
+  const corpoVisivel = $derived(
+    termoLimpo === '' ? corpo : t(dicio, 'ajustes.vazio.corpo.termo', { termo: termoLimpo }),
+  );
   const acaoVisivel = $derived((acaoRotulo?.trim().length ?? 0) > 0 && aoAcao !== null);
 </script>
 
 <div class="vazio">
   <span class="glifo" aria-hidden="true"><Icone nome={glifo} /></span>
   <p class="titulo">{titulo}</p>
-  {#if corpo}
-    <p class="corpo">{corpo}</p>
+  {#if corpoVisivel}
+    <p class="corpo">{corpoVisivel}</p>
   {/if}
   {#if acaoVisivel}
     <Botao variante="secundario" aoClicar={aoAcao}>{acaoRotulo}</Botao>

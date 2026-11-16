@@ -14,7 +14,6 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
-      tier: item.qualityTier,
       artistaId: item.artistId,
       albumId: item.albumId,
       explicito: item.explicit,
@@ -50,6 +49,18 @@
     return t(dicio, 'biblioteca.recentes.selo.outras', { total: formatarNumero(total, locale) });
   }
 
+  export function rotuloDasCurtidas(
+    entrada: LibraryRecentAlbumEntry,
+    dicio?: Dicionario,
+    locale = 'pt-BR',
+  ): string | null {
+    const total = entrada.tracks?.length ?? 0;
+    if (total === 0) return null;
+    if (!dicio) return total === 1 ? '1 faixa curtida' : `${total} faixas curtidas`;
+    if (total === 1) return t(dicio, 'biblioteca.recentes.selo.uma');
+    return t(dicio, 'biblioteca.recentes.selo.outras', { total: formatarNumero(total, locale) });
+  }
+
   export function dataDoAlbumRecente(entrada: LibraryRecentAlbumEntry): string {
     return new Date(entrada.addedAt).toISOString();
   }
@@ -72,8 +83,13 @@
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { catalogAlbum } from '../lib/ipc/commands';
   import { recentesAlbum, RecentesAlbum } from '../lib/recentesAlbum.svelte';
-  import { reproduzirEntradaRecente, type ModoReproducao } from '../lib/colecaoTocar';
-  import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import {
+    mensagemDeFila,
+    mensagemFilaVazia,
+    reproduzirEntradaRecente,
+    type ModoReproducao,
+  } from '../lib/colecaoTocar';
+  import { rotuloTotal } from '../lib/colecaoTexto';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
 
@@ -125,10 +141,6 @@
     location.hash = `#${rotaDoAlbumRecente(entrada)}`;
   }
 
-  function semBase(entrada: LibraryRecentAlbumEntry): boolean {
-    return !entrada.albumSaved && (entrada.tracks ?? []).length === 0;
-  }
-
   async function ouvir(entrada: LibraryRecentAlbumEntry, modo: ModoReproducao): Promise<void> {
     if (ocupadoId !== null) return;
     const id = entrada.album.id;
@@ -136,10 +148,9 @@
     erroFila = null;
     try {
       const ok = await reproduzirEntradaRecente(tocador, () => catalogAlbum(id), entrada, modo);
-      if (!ok) erroFila = 'Não há faixas para montar a fila.';
+      if (!ok) erroFila = mensagemFilaVazia(dicio);
     } catch (falha) {
-      erroFila = mensagemDoErro(falha, 'Não foi possível montar a fila.');
-      if (engineIndisponivel(falha, erroFila)) erroFila = 'Sem conexão com o engine.';
+      erroFila = mensagemDeFila(falha, dicio);
     } finally {
       if (ocupadoId === id) ocupadoId = null;
     }
@@ -147,7 +158,16 @@
 </script>
 
 <section class="rota" aria-labelledby="recentes-title">
-  <h1 id="recentes-title" class="tl-visualmente-oculto" data-focus-key="route-library-recentes" tabindex="-1">{t(dicio, 'biblioteca.grupo.recentes')}</h1>
+  <header class="cabecalho-colecao">
+    <div class="titulos">
+      <h1 id="recentes-title" class="titulo-colecao" data-focus-key="route-library-recentes" tabindex="-1">
+        {t(dicio, 'biblioteca.grupo.recentes')}
+      </h1>
+      {#if colecao.entradas.length > 0}
+        <p class="total">{rotuloTotal(colecao.total, dicio, idioma)}</p>
+      {/if}
+    </div>
+  </header>
 
 
   {#if sincronizando && colecao.entradas.length === 0}
@@ -202,6 +222,7 @@
     <div class="grade" aria-label={t(dicio, 'biblioteca.recentes.lista.rotulo')}>
       {#each colecao.entradas as entrada (entrada.album.id)}
         {@const data = dataDoAlbumRecente(entrada)}
+        {@const curtiu = rotuloDasCurtidas(entrada, dicio, idioma)}
         <article class="recente">
           <Cartao
             titulo={rotuloDeTitulo(entrada.album.id, entrada.album.title)}
@@ -209,7 +230,6 @@
             imagemId={entrada.album.imageId}
             images={MOLDE_DE_CAPA_LOCAL}
             tipo="album"
-            tier={entrada.album.qualityTier}
             artistaId={entrada.album.artistId}
             explicito={entrada.album.explicit}
             aoAbrir={() => abrir(entrada)}
@@ -219,33 +239,19 @@
                 }
               : null}
             aoTocar={() => void ouvir(entrada, 'ordem')}
+            ocupado={ocupadoId === entrada.album.id}
           />
-          <p class="selo" data-selo={entrada.albumSaved ? 'salvo' : 'curtidas'}>
-            {rotuloDoAlbumRecente(entrada, dicio, idioma)}
+          <p class="selos">
+            {#if entrada.albumSaved}
+              <span class="selo" data-selo="salvo">{rotuloDoAlbumRecente(entrada, dicio, idioma)}</span>
+            {/if}
+            {#if curtiu}
+              <span class="selo" data-selo="curtidas">{curtiu}</span>
+            {/if}
           </p>
           <p class="selo-data">
             <time datetime={data}>{textoDaData(data, dicio, idioma)}</time>
           </p>
-          <div
-            class="acoes-cartao"
-            role="group"
-            aria-label={`Ações para ${rotuloDeTitulo(entrada.album.id, entrada.album.title)}`}
-          >
-            <Botao
-              variante="primario"
-              desabilitado={ocupadoId !== null || semBase(entrada)}
-              aoClicar={() => void ouvir(entrada, 'ordem')}
-            >
-              {ocupadoId === entrada.album.id ? 'Preparando…' : 'Tocar'}
-            </Botao>
-            <Botao
-              variante="secundario"
-              desabilitado={ocupadoId !== null || semBase(entrada)}
-              aoClicar={() => void ouvir(entrada, 'aleatorio')}
-            >
-              Embaralhar
-            </Botao>
-          </div>
         </article>
       {/each}
     </div>
@@ -262,6 +268,7 @@
 
 <style>
   .rota {
+    container: painel-colecao / inline-size;
     display: block grid;
     gap: var(--tl-space-xl);
     min-inline-size: 0;
@@ -269,6 +276,42 @@
     margin-inline: auto;
   }
 
+
+  .cabecalho-colecao {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--tl-space-md) var(--tl-space-lg);
+    min-inline-size: 0;
+  }
+
+  .titulos {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .titulo-colecao {
+    font-size: var(--tl-type-heading-size);
+    font-weight: var(--tl-type-heading-weight);
+    line-height: var(--tl-type-heading-line-height);
+    letter-spacing: var(--tl-type-heading-tracking);
+    text-wrap: balance;
+  }
+
+  .titulo-colecao:focus-visible {
+    outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+    outline-offset: var(--tl-size-focus-offset);
+    border-radius: var(--tl-radius-sm);
+  }
+
+  .total {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+    line-height: var(--tl-type-body-small-line-height);
+    text-wrap: pretty;
+  }
 
   .sincronizacao {
     display: block flex;
@@ -289,12 +332,6 @@
   .erro {
     color: var(--tl-color-danger);
     font-size: var(--tl-type-caption-size);
-  }
-
-  .acoes-cartao {
-    display: block flex;
-    flex-wrap: wrap;
-    gap: var(--tl-space-xs);
   }
 
   .erro a {
@@ -385,13 +422,24 @@
     gap: var(--tl-space-md);
     inline-size: 100%;
     min-inline-size: 0;
+
+    @container painel-colecao (width <= 30rem) { /* token-pendente: limiar da grade estreita, pedir token ao talune-design */
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--tl-space-sm);
+    }
   }
 
   .recente {
     display: block grid;
     align-content: start;
-    gap: var(--tl-space-xs);
+    gap: var(--tl-space-sm);
     min-inline-size: 0;
+  }
+
+  .selos {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-xs);
   }
 
   .selo {
@@ -401,7 +449,7 @@
     padding-block: var(--tl-space-xxs);
     padding-inline: var(--tl-space-xs);
     border-radius: var(--tl-radius-pill);
-    font-size: var(--tl-type-size-micro);
+    font-size: var(--tl-type-caption-size);
     font-weight: var(--tl-type-weight-semibold);
     line-height: var(--tl-type-caption-line-height);
     text-wrap: pretty;
@@ -414,8 +462,9 @@
   }
 
   .selo[data-selo='curtidas'] {
-    background-color: var(--tl-color-accent);
-    color: var(--tl-color-background);
+    background-color: var(--tl-color-accent-tint);
+    border: var(--tl-size-hairline) solid color-mix(in oklab, var(--tl-color-accent) 50%, transparent);
+    color: var(--tl-color-accent);
   }
 
   .selo-data {

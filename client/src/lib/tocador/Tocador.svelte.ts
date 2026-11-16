@@ -1,7 +1,6 @@
 import { createContext } from 'svelte';
 import { urlDaCapa } from '../ipc/capas';
 import type {
-  LibraryResults,
   PlaybackQuality,
   QueueScope,
   QueueSource,
@@ -26,7 +25,6 @@ import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } fro
 import type { Dicionario } from '../i18n/dicionario';
 import { t } from '../i18n/dicionario';
 import { ptBR } from '../i18n/pt-BR';
-import { origemDaBiblioteca } from './origem';
 import { interpolarPonteiro } from './ponteiro';
 import { preferenciaVolume, PreferenciaVolume } from './preferenciaVolume.svelte';
 import { proximoModoRepeticao } from './repeticao';
@@ -40,10 +38,12 @@ export interface FotoFaixa {
   albumId?: string | null;
   artistas?: { id: string; name: string }[];
   capa: string | null;
+  capaGrande?: string | null;
   qualidades?: string[];
 }
 
 const TAMANHO_CAPA_TOCADOR = 160;
+const TAMANHO_CAPA_TELA = 640;
 
 export interface DependenciasTocador {
   agoraMs: () => number;
@@ -64,7 +64,6 @@ export interface DependenciasTocador {
   playScope: (scope: QueueScope) => Promise<QueueStatus>;
   unshuffle: () => Promise<QueueStatus>;
   repeat: (mode: string) => Promise<QueueStatus>;
-  biblioteca: () => Promise<LibraryResults>;
   definirFila: (
     trackIds: string[],
     index: number,
@@ -102,7 +101,6 @@ export class Tocador {
   origem = $state<QueueSource | null>(null);
   qualidadeRotulo = $state<string | null>(null);
   qualidadeTier = $state<string | null>(null);
-  ocupadoBiblioteca = $state(false);
   buffering = $state(false);
   relogioMs = $state(0);
   mudo = $state(false);
@@ -244,25 +242,6 @@ export class Tocador {
     }
   }
 
-  async tocarBibliotecaEmbaralhada(): Promise<void> {
-    if (this.ocupadoBiblioteca) return;
-    this.ocupadoBiblioteca = true;
-    this.erro = null;
-    try {
-      const biblioteca = await this.deps.biblioteca();
-      const faixas = biblioteca.tracks.map((faixa) => faixa.trackId);
-      if (faixasValidas(faixas).length === 0) {
-        this.erro = t(this.deps.dicio ?? ptBR, 'player.biblioteca-vazia');
-        return;
-      }
-      await this.tocarEmbaralhado(faixas, origemDaBiblioteca());
-    } catch (erro) {
-      this.erro = mensagem(erro, this.deps.dicio);
-    } finally {
-      this.ocupadoBiblioteca = false;
-    }
-  }
-
   async tocarLista(
     trackIds: readonly string[],
     indice: number,
@@ -288,6 +267,18 @@ export class Tocador {
     if (faixas.length === 0) return false;
     try {
       this.aplicar(await this.deps.playShuffled(faixas, origem));
+      await this.lerFila();
+      return true;
+    } catch (erro) {
+      this.erro = mensagem(erro, this.deps.dicio);
+      return false;
+    }
+  }
+
+  async tocarEscopo(kind: string): Promise<boolean> {
+    const semente = Math.floor(Math.random() * 0x1_0000_0000);
+    try {
+      this.aplicar(await this.deps.playScope({ kind, seed: semente }));
       await this.lerFila();
       return true;
     } catch (erro) {
@@ -460,6 +451,7 @@ export class Tocador {
           albumId: ref.albumId ?? null,
           artistas: ref.artists ?? [],
           capa: urlDaCapa(ref.images, ref.imageId, TAMANHO_CAPA_TOCADOR),
+          capaGrande: urlDaCapa(ref.images, ref.imageId, TAMANHO_CAPA_TELA),
           qualidades: ref.qualities ?? [],
         };
       },

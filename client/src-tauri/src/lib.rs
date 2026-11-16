@@ -2,8 +2,11 @@ mod accent;
 mod capas;
 mod commands;
 mod engine;
+mod janela;
 mod links;
 mod trace;
+#[cfg(desktop)]
+mod tray;
 mod updater;
 
 use std::sync::Mutex;
@@ -248,8 +251,15 @@ pub fn run() {
 
     let builder = builder.setup(|app| {
         let primeira_abertura = sem_estado_salvo(app);
+        commands::restaurar_fechar_oculta(app.handle());
         publicar_accent(app.handle());
         updater::restaurar_preferencia(app.handle());
+
+        #[cfg(desktop)]
+        if let Err(error) = tray::montar(app.handle()) {
+            eprintln!("talune-client: tray: {error}");
+        }
+
         let ciclo = app.handle().clone();
         tauri::async_runtime::spawn(async move {
             updater::ciclo_periodico(ciclo).await;
@@ -404,6 +414,7 @@ pub fn run() {
             commands::scrobble_enabled_get,
             commands::scrobble_enabled_set,
             commands::janela_fechar_oculta_set,
+            commands::janela_fechar_oculta_get,
             commands::updater_estado,
             commands::updater_verificar,
             commands::updater_baixar_instalar,
@@ -473,6 +484,21 @@ mod tests {
             .collect();
 
         assert_eq!(permissions, declared());
+    }
+
+    #[test]
+    fn every_registered_handler_is_a_declared_command() {
+        let source = include_str!("lib.rs");
+        let macro_name = "generate_handler![";
+        let start = source.find(macro_name).expect("handler macro present") + macro_name.len();
+        let end = start + source[start..].find(']').expect("handler macro closes");
+        let registered: BTreeSet<&str> = source[start..end]
+            .split(',')
+            .filter_map(|entry| entry.trim().strip_prefix("commands::"))
+            .collect();
+        let declared: BTreeSet<&str> = COMMANDS.iter().copied().collect();
+
+        assert_eq!(registered, declared);
     }
 
     #[test]

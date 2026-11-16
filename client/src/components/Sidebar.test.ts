@@ -663,6 +663,36 @@ describe('Sidebar com tocados recentemente', () => {
     expect(fonte).toContain('tocarLista');
   });
 
+  it('falha ou fila vazia vira alerta inline, sem navegar em silêncio', () => {
+    expect(fonte).toContain('faixasDoDetalhe');
+    expect(fonte).toContain('mensagemFilaVazia');
+    expect(fonte).toContain('mensagemDeFila');
+    expect(fonte).toContain('role="alert"');
+    expect(fonte).not.toContain('location.hash');
+  });
+
+  it('navegação por setas alcança links e botões visíveis', () => {
+    expect(fonte).toContain("querySelectorAll('a[href], button')");
+  });
+
+  it('o play não tem tooltip próprio', () => {
+    const inicio = fonte.indexOf('class="tocar"');
+    const botao = fonte.slice(inicio, fonte.indexOf('</button>', inicio));
+
+    expect(botao).toContain('aria-label');
+    expect(botao).not.toContain('title=');
+  });
+
+  it('no toque o alvo do play cresce sem mudar a fileira', () => {
+    const grosseiro = css.slice(css.indexOf('@media (pointer: coarse)'));
+
+    expect(grosseiro).toContain('.tocar::before');
+    expect(grosseiro).toContain('inset: calc(var(--tl-space-sm) * -1)');
+    expect(grosseiro).toContain('.recente-linha');
+    expect(grosseiro).toContain('column-gap: var(--tl-space-md)');
+    expect(regra('.tocar')).toContain('position: relative');
+  });
+
   it('colapsada, mantém só a capa com nome acessível', () => {
     barraLateral.recolhida = true;
 

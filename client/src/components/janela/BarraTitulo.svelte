@@ -11,6 +11,12 @@
   import Icone from '../Icone.svelte';
   import BotoesJanela from './BotoesJanela.svelte';
 
+  interface Propriedades {
+    sobre?: boolean;
+  }
+
+  let { sobre = false }: Propriedades = $props();
+
   const tocador = getTocador();
   const dicio = $derived(dicionarioAtivo());
 
@@ -47,7 +53,7 @@
   }
 </script>
 
-<div class="barra">
+<div class="barra" data-sobre={sobre ? '' : undefined}>
   <div class="marca">
     <button
       type="button"
@@ -76,7 +82,18 @@
 </div>
 
 <style>
+  .barra[data-sobre] {
+    z-index: var(--tl-z-toast);
+    background-color: transparent;
+  }
+
+  .barra[data-sobre] .marca {
+    display: none;
+  }
+
   .barra {
+    position: relative;
+    z-index: var(--tl-z-dialog);
     display: block grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-column: 1 / -1;
@@ -89,6 +106,7 @@
   }
 
   .marca {
+    grid-column: 1;
     display: block flex;
     align-items: center;
     gap: var(--tl-space-xs);
@@ -129,6 +147,7 @@
   }
 
   .arrasto {
+    grid-column: 2;
     block-size: 100%;
     min-inline-size: 0;
   }

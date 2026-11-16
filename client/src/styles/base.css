@@ -34,6 +34,10 @@ body {
   background-color: var(--tl-color-surface);
 }
 
+.reprodutor[data-sobre] {
+  background: none;
+}
+
 html[data-material] body {
   background: transparent;
 }

@@ -61,6 +61,7 @@
 
 <style>
   .controles {
+    grid-column: 3;
     display: block flex;
     align-items: center;
     justify-content: end;
