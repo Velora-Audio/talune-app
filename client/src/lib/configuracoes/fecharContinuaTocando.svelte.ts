@@ -1,52 +1,62 @@
-import { janelaFecharOcultaSet } from '../ipc/commands';
+import { janelaFecharOcultaGet, janelaFecharOcultaSet } from '../ipc/commands';
 
-const CHAVE = 'talune.fechar-continua-tocando';
+const CHAVE_ANTIGA = 'talune.fechar-continua-tocando';
 const LIGADO = 'ligado';
-const DESLIGADO = 'desligado';
 
-function lerGravado(): boolean {
+function lerAntigo(): boolean {
   try {
-    return globalThis.localStorage?.getItem(CHAVE) === LIGADO;
+    return globalThis.localStorage?.getItem(CHAVE_ANTIGA) === LIGADO;
   } catch {
     return false;
   }
 }
 
+function apagarAntigo(): void {
+  try {
+    globalThis.localStorage?.removeItem(CHAVE_ANTIGA);
+  } catch {
+    return;
+  }
+}
+
 class FecharContinuaTocando {
-  ligado = $state(lerGravado());
+  ligado = $state(false);
   erro = $state(false);
+
+  async carregar(): Promise<void> {
+    try {
+      const { oculta } = await janelaFecharOcultaGet();
+      if (oculta || !lerAntigo()) {
+        this.ligado = oculta;
+      } else {
+        const migrada = await janelaFecharOcultaSet(true);
+        this.ligado = migrada.oculta;
+      }
+      this.erro = false;
+    } catch {
+      this.erro = true;
+      return;
+    }
+    apagarAntigo();
+  }
 
   async definir(valor: boolean): Promise<boolean> {
     const anterior = this.ligado;
     this.ligado = valor;
-    this.gravar(valor);
     this.erro = false;
     try {
-      await janelaFecharOcultaSet(valor);
+      const { oculta } = await janelaFecharOcultaSet(valor);
+      this.ligado = oculta;
       return true;
     } catch {
       this.ligado = anterior;
-      this.gravar(anterior);
       this.erro = true;
       return false;
     }
   }
 
-  async sincronizar(): Promise<void> {
-    try {
-      await janelaFecharOcultaSet(this.ligado);
-      this.erro = false;
-    } catch {
-      this.erro = true;
-    }
-  }
-
-  private gravar(valor: boolean): void {
-    try {
-      globalThis.localStorage?.setItem(CHAVE, valor ? LIGADO : DESLIGADO);
-    } catch {
-      return;
-    }
+  sincronizar(): Promise<void> {
+    return this.carregar();
   }
 }
 

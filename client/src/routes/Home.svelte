@@ -54,7 +54,6 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
-      tier: item.qualityTier,
       artistaId: item.artistId ?? null,
       albumId: item.albumId ?? null,
       explicito: item.explicit,
@@ -352,7 +351,6 @@
     images={imagens}
     tipo={item.tipo}
     artistaId={item.artistaId}
-    tier={item.tier}
     explicito={item.explicito}
     seloExtremo
     aoAbrir={() => abrirItem(item.id, item.tipo, item.albumId ?? null)}

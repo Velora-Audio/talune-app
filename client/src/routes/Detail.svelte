@@ -300,7 +300,6 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type as CatalogItemType,
-      tier: item.qualityTier,
       artistaId: item.artistId ?? null,
       albumId: item.albumId,
       explicito: item.explicit,

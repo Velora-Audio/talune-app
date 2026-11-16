@@ -37,7 +37,6 @@ export function itemDaListagem(item: ItemListavel): ItemTrilho {
     subtitulo: item.subtitle,
     imagemId: item.imageId,
     tipo: item.type,
-    tier: item.qualityTier ?? null,
     artistaId: item.artistId ?? null,
     albumId: item.albumId ?? null,
     explicito: item.explicit ?? null,

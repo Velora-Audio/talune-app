@@ -19,9 +19,10 @@
 
   interface Propriedades {
     variante?: VarianteTocador;
+    sobre?: boolean;
   }
 
-  let { variante = 'compacta' }: Propriedades = $props();
+  let { variante = 'compacta', sobre = false }: Propriedades = $props();
 
   const tocador = getTocador();
   let folhaQualidadeAberta = $state(false);
@@ -37,6 +38,7 @@
 <div
   class="tocador"
   data-variante={variante}
+  data-sobre={sobre ? '' : undefined}
   data-estado={estado}
   data-tier={tierSelo ?? undefined}
   data-efeito={efeitos.ligado ? plataforma.sistema : 'outro'}
@@ -106,13 +108,6 @@
       aoAcionar={() => {}}
     />
     <BotaoIcone
-      rotulo={t(dicio, 'player.fila')}
-      nome="fila"
-      foco="tocador-fila"
-      pressionado={filaPainel.aberta}
-      aoAcionar={() => filaPainel.alternar()}
-    />
-    <BotaoIcone
       rotulo="Dispositivo"
       nome="dispositivo"
       foco="tocador-dispositivo"
@@ -152,6 +147,13 @@
         }}
       />
     </div>
+    <BotaoIcone
+      rotulo={t(dicio, 'player.fila')}
+      nome="fila"
+      foco="tocador-fila"
+      pressionado={filaPainel.aberta}
+      aoAcionar={() => filaPainel.alternar()}
+    />
   </div>
 </div>
 
@@ -202,6 +204,12 @@
     padding-inline: var(--tl-space-page);
     box-shadow: var(--tl-elevation-3);
     pointer-events: auto;
+  }
+
+  .tocador[data-sobre] {
+    background: none;
+    border: none;
+    box-shadow: none;
   }
 
   @media (prefers-reduced-motion: no-preference) {

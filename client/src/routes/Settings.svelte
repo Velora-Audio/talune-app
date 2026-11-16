@@ -1,18 +1,27 @@
 <script module lang="ts">
   import type { ItemConfiguracao } from '../lib/configuracoes/busca';
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { t as traduzir } from '../lib/i18n/dicionario';
+  import type { Idioma } from '../lib/i18n/idioma.svelte';
 
   export interface SecaoConfiguracao {
     id: string;
-    titulo: string;
     itens: readonly string[];
   }
 
+  export interface ItemCatalogoConfiguracao {
+    id: string;
+    chaveTitulo: string;
+    chavesDescricao: readonly string[];
+    secao: string;
+    palavras: Readonly<Record<Idioma, readonly string[]>>;
+  }
+
   export const SECOES_CONFIGURACAO: readonly SecaoConfiguracao[] = [
-    { id: 'conta', titulo: 'Conta', itens: ['conta'] },
-    { id: 'audio', titulo: 'Áudio', itens: ['audio.qualidade', 'audio.saida', 'audio.exclusivo'] },
+    { id: 'conta', itens: ['conta'] },
+    { id: 'audio', itens: ['audio.qualidade', 'audio.saida', 'audio.exclusivo'] },
     {
       id: 'aparencia',
-      titulo: 'Aparência',
       itens: [
         'aparencia.transparencia',
         'aparencia.accent',
@@ -21,112 +30,209 @@
         'capas.animadas',
       ],
     },
-    { id: 'idioma', titulo: 'Idioma', itens: ['idioma.preferencia'] },
-    { id: 'janela', titulo: 'Janela', itens: ['janela.fechar'] },
-    { id: 'integracoes', titulo: 'Integrações', itens: ['scrobble.lastfm'] },
-    { id: 'sobre', titulo: 'Sobre', itens: ['sobre.versao', 'sobre.atualizacao'] },
+    { id: 'idioma', itens: ['idioma.preferencia'] },
+    { id: 'janela', itens: ['janela.fechar'] },
+    { id: 'integracoes', itens: ['scrobble.lastfm'] },
+    { id: 'sobre', itens: ['sobre.versao', 'sobre.atualizacao'] },
   ];
 
-  export const ITENS_CONFIGURACAO: readonly ItemConfiguracao[] = [
+  export const CATALOGO_CONFIGURACAO: readonly ItemCatalogoConfiguracao[] = [
     {
       id: 'conta',
-      titulo: 'Conta',
-      descricao: 'Perfil conectado e saída da conta neste aparelho.',
-      secao: 'Conta',
-      palavras: ['perfil', 'sair', 'logout', 'tidal', 'entrar'],
+      chaveTitulo: 'conta',
+      chavesDescricao: [
+        'ajustes.conta.perfil',
+        'ajustes.conta.conectada',
+        'ajustes.conta.desconectada',
+      ],
+      secao: 'conta',
+      palavras: {
+        'pt-BR': ['perfil', 'sair', 'logout', 'tidal', 'entrar', 'conta'],
+        en: ['profile', 'sign out', 'logout', 'tidal', 'sign in', 'account'],
+        es: ['perfil', 'cerrar sesión', 'logout', 'tidal', 'iniciar sesión', 'cuenta'],
+      },
     },
     {
       id: 'audio.qualidade',
-      titulo: 'Qualidade de reprodução',
-      descricao: 'Formato de áudio que o engine entrega na reprodução.',
-      secao: 'Áudio',
-      palavras: ['lossless', 'hi-res', 'qualidade', 'aac', 'flac'],
+      chaveTitulo: 'ajustes.audio.qualidade.titulo',
+      chavesDescricao: ['ajustes.audio.qualidade.pendente'],
+      secao: 'audio',
+      palavras: {
+        'pt-BR': ['lossless', 'hi-res', 'qualidade', 'aac', 'flac', 'formato'],
+        en: ['lossless', 'hi-res', 'quality', 'aac', 'flac', 'format'],
+        es: ['lossless', 'hi-res', 'calidad', 'aac', 'flac', 'formato'],
+      },
     },
     {
       id: 'audio.saida',
-      titulo: 'Saída de áudio',
-      descricao: 'Dispositivo de saída, trava de volume e fallback.',
-      secao: 'Áudio',
-      palavras: ['dispositivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
+      chaveTitulo: 'ajustes.audio.saida.titulo',
+      chavesDescricao: ['ajustes.audio.saida.descricao'],
+      secao: 'audio',
+      palavras: {
+        'pt-BR': ['dispositivo', 'speaker', 'fones', 'wasapi', 'fallback', 'volume'],
+        en: ['device', 'speaker', 'headphones', 'wasapi', 'fallback', 'volume'],
+        es: ['dispositivo', 'altavoz', 'auriculares', 'wasapi', 'fallback', 'volumen'],
+      },
     },
     {
       id: 'audio.exclusivo',
-      titulo: 'Modo exclusivo',
-      descricao: 'Pede a saída exclusiva ao engine.',
-      secao: 'Áudio',
-      palavras: ['exclusivo', 'wasapi', 'bit-perfect', 'saída'],
+      chaveTitulo: 'ajustes.audio.exclusivo.titulo',
+      chavesDescricao: ['ajustes.audio.exclusivo.descricao'],
+      secao: 'audio',
+      palavras: {
+        'pt-BR': ['exclusivo', 'wasapi', 'bit-perfect', 'saída'],
+        en: ['exclusive', 'wasapi', 'bit-perfect', 'output'],
+        es: ['exclusivo', 'wasapi', 'bit-perfect', 'salida'],
+      },
     },
     {
       id: 'aparencia.transparencia',
-      titulo: 'Efeitos de transparência',
-      descricao: 'Aplica o material da plataforma (Mica no Windows, Liquid Glass no Apple). Desligado deixa o fundo sólido.',
-      secao: 'Aparência',
-      palavras: ['transparência', 'mica', 'vidro', 'liquid glass', 'material', 'fundo', 'janela', 'player'],
+      chaveTitulo: 'ajustes.aparencia.transparencia.titulo',
+      chavesDescricao: ['ajustes.aparencia.transparencia.descricao'],
+      secao: 'aparencia',
+      palavras: {
+        'pt-BR': [
+          'transparência',
+          'mica',
+          'vidro',
+          'liquid glass',
+          'material',
+          'fundo',
+          'janela',
+          'player',
+        ],
+        en: [
+          'transparency',
+          'mica',
+          'glass',
+          'liquid glass',
+          'material',
+          'background',
+          'window',
+          'player',
+        ],
+        es: [
+          'transparencia',
+          'mica',
+          'vidrio',
+          'liquid glass',
+          'material',
+          'fondo',
+          'ventana',
+          'reproductor',
+        ],
+      },
     },
     {
       id: 'aparencia.accent',
-      titulo: 'Accent do sistema',
-      descricao: 'Usa a cor de destaque do sistema nos controles selecionados. Desligado mantém sempre o teal do Talune.',
-      secao: 'Aparência',
-      palavras: ['accent', 'cor', 'destaque', 'sistema', 'teal', 'realce', 'tema'],
+      chaveTitulo: 'ajustes.aparencia.accent.titulo',
+      chavesDescricao: ['ajustes.aparencia.accent.descricao'],
+      secao: 'aparencia',
+      palavras: {
+        'pt-BR': ['accent', 'cor', 'destaque', 'sistema', 'teal', 'realce', 'tema'],
+        en: ['accent', 'color', 'highlight', 'system', 'teal', 'theme'],
+        es: ['acento', 'color', 'destacado', 'sistema', 'teal', 'tema'],
+      },
     },
     {
       id: 'aparencia.selo',
-      titulo: 'Selo de qualidade',
-      descricao: 'Mostra o selo de qualidade do áudio no tocador. Desligado esconde o selo.',
-      secao: 'Aparência',
-      palavras: ['selo', 'qualidade', 'tier', 'lossless', 'hi-res', 'resolução', 'tocador', 'player'],
+      chaveTitulo: 'ajustes.aparencia.selo.titulo',
+      chavesDescricao: ['ajustes.aparencia.selo.descricao'],
+      secao: 'aparencia',
+      palavras: {
+        'pt-BR': ['selo', 'qualidade', 'tier', 'lossless', 'hi-res', 'resolução', 'tocador', 'player'],
+        en: ['badge', 'quality', 'tier', 'lossless', 'hi-res', 'resolution', 'player'],
+        es: ['sello', 'calidad', 'tier', 'lossless', 'hi-res', 'resolución', 'reproductor'],
+      },
     },
     {
       id: 'aparencia.tocador',
-      titulo: 'Modo do tocador',
-      descricao: 'Pill flutuante sobre o conteúdo ou barra compacta no rodapé.',
-      secao: 'Aparência',
-      palavras: ['tocador', 'player', 'pill', 'barra', 'rodapé', 'modo', 'variante'],
+      chaveTitulo: 'ajustes.aparencia.tocador.titulo',
+      chavesDescricao: ['ajustes.aparencia.tocador.descricao'],
+      secao: 'aparencia',
+      palavras: {
+        'pt-BR': ['tocador', 'player', 'pill', 'barra', 'rodapé', 'modo', 'variante'],
+        en: ['player', 'pill', 'bar', 'footer', 'mode', 'variant'],
+        es: ['reproductor', 'píldora', 'barra', 'pie', 'modo', 'variante'],
+      },
     },
     {
       id: 'capas.animadas',
-      titulo: 'Capas animadas',
-      descricao: 'Clipe no cabeçalho do álbum quando disponível.',
-      secao: 'Aparência',
-      palavras: ['capa', 'animada', 'clipe', 'vídeo'],
+      chaveTitulo: 'ajustes.capas.animadas.titulo',
+      chavesDescricao: ['ajustes.capas.animadas.descricao'],
+      secao: 'aparencia',
+      palavras: {
+        'pt-BR': ['capa', 'animada', 'clipe', 'vídeo'],
+        en: ['artwork', 'cover', 'animated', 'clip', 'video'],
+        es: ['portada', 'animada', 'clip', 'vídeo'],
+      },
     },
     {
       id: 'idioma.preferencia',
-      titulo: 'Idioma',
-      descricao: 'Idioma da interface neste aparelho.',
-      secao: 'Idioma',
-      palavras: ['idioma', 'language', 'português', 'english', 'español', 'sistema'],
+      chaveTitulo: 'idioma',
+      chavesDescricao: ['idioma.descricao'],
+      secao: 'idioma',
+      palavras: {
+        'pt-BR': ['idioma', 'language', 'português', 'english', 'español', 'sistema'],
+        en: ['language', 'idioma', 'portuguese', 'english', 'spanish', 'system'],
+        es: ['idioma', 'language', 'portugués', 'inglés', 'español', 'sistema'],
+      },
     },
     {
       id: 'janela.fechar',
-      titulo: 'Fechar continua tocando',
-      descricao: 'Ao fechar a janela, o app continua tocando em segundo plano no Windows e no Linux.',
-      secao: 'Janela',
-      palavras: ['fechar', 'segundo plano', 'background', 'janela', 'ocultar', 'continuar', 'tocando'],
+      chaveTitulo: 'ajustes.janela.fechar.titulo',
+      chavesDescricao: ['ajustes.janela.fechar.descricao'],
+      secao: 'janela',
+      palavras: {
+        'pt-BR': ['fechar', 'segundo plano', 'background', 'janela', 'ocultar', 'continuar', 'tocando'],
+        en: ['close', 'background', 'window', 'hide', 'keep playing', 'continue', 'playing'],
+        es: ['cerrar', 'segundo plano', 'background', 'ventana', 'ocultar', 'seguir', 'sonando'],
+      },
     },
     {
       id: 'scrobble.lastfm',
-      titulo: 'Last.fm',
-      descricao: 'Registra as faixas tocadas na conta do Last.fm.',
-      secao: 'Integrações',
-      palavras: ['last.fm', 'lastfm', 'scrobble', 'integração', 'registro', 'faixas'],
+      chaveTitulo: 'ajustes.scrobble.titulo',
+      chavesDescricao: ['ajustes.scrobble.descricao', 'ajustes.indisponivel'],
+      secao: 'integracoes',
+      palavras: {
+        'pt-BR': ['last.fm', 'lastfm', 'scrobble', 'integração', 'registro', 'faixas', 'indisponível'],
+        en: ['last.fm', 'lastfm', 'scrobble', 'integration', 'logging', 'tracks', 'unavailable'],
+        es: ['last.fm', 'lastfm', 'scrobble', 'integración', 'registro', 'pistas', 'no disponible'],
+      },
     },
     {
       id: 'sobre.versao',
-      titulo: 'Versão',
-      descricao: 'Versão do cliente e plataforma em uso.',
-      secao: 'Sobre',
-      palavras: ['versão', 'app', 'plataforma'],
+      chaveTitulo: 'ajustes.sobre.versao.titulo',
+      chavesDescricao: ['ajustes.sobre.versao.descricao'],
+      secao: 'sobre',
+      palavras: {
+        'pt-BR': ['versão', 'app', 'plataforma'],
+        en: ['version', 'app', 'platform', 'build'],
+        es: ['versión', 'app', 'plataforma'],
+      },
     },
     {
       id: 'sobre.atualizacao',
-      titulo: 'Atualização',
-      descricao: 'Baixa a versão nova; instalar e reiniciar pedem o seu toque.',
-      secao: 'Sobre',
-      palavras: ['atualização', 'update', 'versão', 'download', 'instalar', 'reiniciar'],
+      chaveTitulo: 'ajustes.sobre.atualizacao.titulo',
+      chavesDescricao: ['ajustes.sobre.atualizacao.descricao'],
+      secao: 'sobre',
+      palavras: {
+        'pt-BR': ['atualização', 'update', 'versão', 'download', 'instalar', 'reiniciar'],
+        en: ['update', 'version', 'download', 'install', 'restart'],
+        es: ['actualización', 'update', 'versión', 'descargar', 'instalar', 'reiniciar'],
+      },
     },
   ];
+
+  export function itensConfiguracao(dicio: Dicionario, idioma: Idioma): ItemConfiguracao[] {
+    return CATALOGO_CONFIGURACAO.map((item) => ({
+      id: item.id,
+      titulo: traduzir(dicio, item.chaveTitulo),
+      descricao: item.chavesDescricao.map((chave) => traduzir(dicio, chave)).join(' '),
+      secao: traduzir(dicio, `ajustes.secao.${item.secao}`),
+      palavras: item.palavras[idioma],
+    }));
+  }
 
   const SECOES_RENOMEADAS: Readonly<Record<string, string>> = { capas: 'aparencia' };
 
@@ -168,13 +274,14 @@
     definirTransparencia,
   } from '../lib/configuracoes/aparencia';
   import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
-  import { idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
+  import { contarItensVisiveis, idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
+  import { termoBuscaConfiguracoes } from '../lib/configuracoes/buscaTermo.svelte';
   import {
     definirPreferenciaIdioma,
     lerPreferenciaIdioma,
     OPCOES_IDIOMA,
   } from '../lib/configuracoes/idioma';
-  import { dicionarioAtivo, t } from '../lib/i18n/index';
+  import { dicionarioAtivo, idiomaAtual, t } from '../lib/i18n/index';
   import { scrobble } from '../lib/ipc/scrobble.svelte';
   import { atualizador } from '../lib/ipc/atualizador.svelte';
   import { fecharContinuaTocando } from '../lib/configuracoes/fecharContinuaTocando.svelte';
@@ -187,7 +294,6 @@
 
   const tocador = getTocador();
 
-  let termo = $state('');
   let preferenciaIdioma = $state(lerPreferenciaIdioma());
   let logada = $state(false);
   let nome = $state<string | null>(null);
@@ -196,19 +302,25 @@
   let info = $state<ClientInfo | null>(null);
   let infoErro = $state<string | null>(null);
 
-  const visiveis = $derived(idsVisiveis(ITENS_CONFIGURACAO, termo));
+  const dicio = $derived(dicionarioAtivo());
+  const itens = $derived(itensConfiguracao(dicio, idiomaAtual.atual));
+  const buscaAtiva = $derived(termoBuscaConfiguracoes.valor.trim() !== '');
+  const visiveis = $derived(idsVisiveis(itens, termoBuscaConfiguracoes.valor));
   const semResultado = $derived(visiveis.size === 0);
+  const textoResultados = $derived(textoResultadosDe(visiveis.size));
   const secaoRota = $derived(params?.secao?.trim() ?? '');
   const secaoAtiva = $derived(secaoDaRota(secaoRota) ?? 'conta');
-  const secoesVisiveis = $derived(
-    SECOES_CONFIGURACAO.filter((secao) => secaoTemItemVisivel(secao.itens, visiveis)),
+  const secoesComContagem = $derived(
+    SECOES_CONFIGURACAO.map((secao) => ({
+      id: secao.id,
+      total: contarItensVisiveis(secao.itens, visiveis),
+    })),
   );
   const opcoesQualidade = $derived(opcoesDeQualidade(info?.qualities));
   const notaVolume = $derived(
     motivoVolumeBloqueado(true, saidaAudio.volumeTravado, saidaAudio.volumeLockReason),
   );
   const textoFallback = $derived(textoFallbackSaida(saidaAudio.fallback));
-  const dicio = $derived(dicionarioAtivo());
   const opcoesIdioma = $derived(
     OPCOES_IDIOMA.map((opcao) => ({
       valor: opcao,
@@ -266,6 +378,7 @@
   $effect(() => {
     const alvo = secaoRota;
     if (alvo === '' || typeof document === 'undefined') return;
+    if (buscaAtiva && !secaoTemItemVisivel(itensDaSecao(alvo), visiveis)) return;
     void tick().then(() => {
       const destino = document.getElementById(alvo) ?? document.getElementById(secaoAtiva);
       destino?.scrollIntoView({ block: 'start' });
@@ -424,37 +537,64 @@
   function visivel(id: string): boolean {
     return visiveis.has(id);
   }
+
+  function textoResultadosDe(total: number): string {
+    return t(
+      dicio,
+      total === 1 ? 'ajustes.busca.resultados.um' : 'ajustes.busca.resultados.outros',
+      { total: String(total) },
+    );
+  }
 </script>
 
 <section class="pagina" aria-labelledby="settings-title">
-  <h1 id="settings-title" class="tl-visualmente-oculto" data-focus-key="route-settings" tabindex="-1">{t(dicio, 'ajustes.titulo')}</h1>
+  <header class="cabecalho">
+    <h1 id="settings-title" class="titulo-pagina" data-focus-key="route-settings" tabindex="-1">{t(dicio, 'ajustes.titulo')}</h1>
 
-  <div class="barra-busca">
-    <SettingsSearch bind:valor={termo} />
-  </div>
+    <div class="ferramentas">
+      <SettingsSearch bind:valor={termoBuscaConfiguracoes.valor} />
+      {#if buscaAtiva}
+        <p class="resultado" role="status" aria-live="polite">{textoResultados}</p>
+      {/if}
+    </div>
+  </header>
 
   <div class="layout">
-    {#if secoesVisiveis.length > 0}
-      <nav class="indice" aria-label={t(dicio, 'ajustes.nav')}>
-        {#each secoesVisiveis as secao (secao.id)}
+    <nav class="indice" aria-label={t(dicio, 'ajustes.nav')}>
+      {#each secoesComContagem as secao (secao.id)}
+        {@const habilitada = secao.total > 0}
+        {#if habilitada}
           <a
             class="indice-item"
+            data-secao={secao.id}
             href={`#/settings/${secao.id}`}
             aria-current={secaoAtiva === secao.id ? 'location' : undefined}
           >
-            {t(dicio, `ajustes.secao.${secao.id}`)}
+            <span>{t(dicio, `ajustes.secao.${secao.id}`)}</span>
+            {#if buscaAtiva}
+              <span class="indice-contagem" aria-hidden="true">{secao.total}</span>
+              <span class="tl-visualmente-oculto">{textoResultadosDe(secao.total)}</span>
+            {/if}
           </a>
-        {/each}
-      </nav>
-    {/if}
+        {:else}
+          <span class="indice-item" data-secao={secao.id} aria-disabled="true">
+            <span>{t(dicio, `ajustes.secao.${secao.id}`)}</span>
+            {#if buscaAtiva}
+              <span class="indice-contagem" aria-hidden="true">{secao.total}</span>
+              <span class="tl-visualmente-oculto">{textoResultadosDe(secao.total)}</span>
+            {/if}
+          </span>
+        {/if}
+      {/each}
+    </nav>
 
     <div class="conteudo">
       {#if semResultado}
         <SettingsEmpty
           titulo={t(dicio, 'ajustes.vazio.titulo')}
-          corpo={t(dicio, 'ajustes.vazio.corpo')}
+          termo={termoBuscaConfiguracoes.valor}
           acaoRotulo={t(dicio, 'ajustes.vazio.acao')}
-          aoAcao={() => (termo = '')}
+          aoAcao={() => (termoBuscaConfiguracoes.valor = '')}
         />
       {:else}
         {#if secaoTemItemVisivel(itensDaSecao('conta'), visiveis)}
@@ -674,13 +814,14 @@
           </SettingsSection>
         {/if}
 
-        {#if scrobble.disponivel && secaoTemItemVisivel(itensDaSecao('integracoes'), visiveis)}
+        {#if secaoTemItemVisivel(itensDaSecao('integracoes'), visiveis)}
           <SettingsSection id="integracoes" titulo={t(dicio, 'ajustes.secao.integracoes')} descricao={t(dicio, 'ajustes.scrobble.secao')}>
             {#if visivel('scrobble.lastfm')}
               <SettingRow
                 id="scrobble.lastfm"
                 titulo={t(dicio, 'ajustes.scrobble.titulo')}
                 descricao={descricaoScrobble}
+                disponivel={scrobble.disponivel}
                 erro={scrobble.erro}
                 controleLargo
               >
@@ -724,17 +865,19 @@
 
         {#if secaoTemItemVisivel(itensDaSecao('sobre'), visiveis)}
           <SettingsSection id="sobre" titulo={t(dicio, 'sobre')} descricao={t(dicio, 'ajustes.sobre.secao')}>
-            <SettingRow
-              id="sobre.versao"
-              titulo={t(dicio, 'ajustes.sobre.versao.titulo')}
-              descricao={t(dicio, 'ajustes.sobre.versao.descricao')}
-              disponivel={info === null && infoErro === null ? null : true}
-              erro={infoErro}
-            >
-              {#if info}
-                <span class="valor-versao">{info.version} · {info.plataforma}</span>
-              {/if}
-            </SettingRow>
+            {#if visivel('sobre.versao')}
+              <SettingRow
+                id="sobre.versao"
+                titulo={t(dicio, 'ajustes.sobre.versao.titulo')}
+                descricao={t(dicio, 'ajustes.sobre.versao.descricao')}
+                disponivel={info === null && infoErro === null ? null : true}
+                erro={infoErro}
+              >
+                {#if info}
+                  <span class="valor-versao">{info.version} · {info.plataforma}</span>
+                {/if}
+              </SettingRow>
+            {/if}
             {#if visivel('sobre.atualizacao')}
               <SettingRow
                 id="sobre.atualizacao"
@@ -793,12 +936,41 @@
     max-inline-size: var(--tl-size-content-max);
   }
 
-  .barra-busca {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: var(--tl-z-sticky);
-    padding-block: var(--tl-space-sm);
-    background-color: var(--tl-color-background);
+  .cabecalho {
+    display: block flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--tl-space-lg);
+  }
+
+  .titulo-pagina {
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-title-size);
+    font-weight: var(--tl-type-title-weight);
+    line-height: var(--tl-type-title-line-height);
+    letter-spacing: var(--tl-type-title-tracking);
+    text-wrap: balance;
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
+      border-radius: var(--tl-radius-sm);
+    }
+  }
+
+  .ferramentas {
+    display: block grid;
+    flex: 0 1 var(--tl-size-context-menu);
+    gap: var(--tl-space-xs);
+    min-inline-size: 0;
+  }
+
+  .resultado {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--tl-type-caption-line-height);
   }
 
   .layout {
@@ -810,13 +982,17 @@
 
   .indice {
     display: block grid;
-    flex: 0 0 12ch;
+    flex: 0 0 var(--tl-size-visualizer);
     gap: var(--tl-space-xxs);
     position: sticky;
     inset-block-start: calc(var(--tl-size-top-bar) + var(--tl-space-lg));
   }
 
   .indice-item {
+    display: block flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-xs);
     padding-block: var(--tl-space-xs);
     padding-inline: var(--tl-space-sm);
     border-radius: var(--tl-radius-md);
@@ -824,7 +1000,7 @@
     font-size: var(--tl-type-body-small-size);
     text-decoration: none;
 
-    &:hover {
+    &:hover:not([aria-disabled='true']) {
       background-color: var(--tl-color-overlay-hover);
       color: var(--tl-color-text-primary);
     }
@@ -835,18 +1011,28 @@
       font-weight: var(--tl-type-weight-medium);
     }
 
+    &[aria-disabled='true'] {
+      color: var(--tl-color-text-muted);
+      cursor: default;
+    }
+
     &:focus-visible {
       outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
       outline-offset: var(--tl-size-focus-offset);
     }
   }
 
+  .indice-contagem {
+    color: inherit;
+    font-size: var(--tl-type-caption-size);
+    font-variant-numeric: tabular-nums;
+  }
+
   .conteudo {
     display: block grid;
-    flex: 1 1 32ch;
+    flex: 1 1 auto;
     gap: var(--tl-space-xxl);
     min-inline-size: 0;
-    max-inline-size: 50ch;
   }
 
   .link {

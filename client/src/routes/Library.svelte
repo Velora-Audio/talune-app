@@ -1,11 +1,10 @@
 <script module lang="ts">
   import type { EntradaMenu } from '../components/comum/MenuContexto.svelte';
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
-  import type { Dicionario } from '../lib/i18n/dicionario';
-  import { dicionarioAtivo, formatarNumero, idiomaAtual, t } from '../lib/i18n/index';
   import { libraryQuery } from '../lib/ipc/commands';
-  import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { codigoDoErro, engineIndisponivel } from '../lib/ipc/falha';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
+  import { descreverErroBiblioteca, rotuloTotal } from '../lib/colecaoTexto';
   import { rotuloDeTitulo } from '../lib/rotulo';
   import type { LibraryItem, LibraryKind, LibrarySort } from '../lib/ipc/types';
 
@@ -117,17 +116,6 @@
     return COLECOES[slug ?? 'albuns'] ?? COLECOES.albuns!;
   }
 
-  export function descreverErroBiblioteca(erro: unknown, reserva?: string): string {
-    return mensagemDoErro(erro, reserva ?? 'A biblioteca não respondeu à consulta.');
-  }
-
-  export function rotuloTotal(total: number, dicio?: Dicionario, locale = 'pt-BR'): string {
-    if (!dicio) return total === 1 ? '1 item' : `${total} itens`;
-    if (total === 1) return t(dicio, 'biblioteca.total.um');
-    return t(dicio, 'biblioteca.total.outros', { total: formatarNumero(total, locale) });
-  }
-
-
   export type KindCarrossel = 'artists' | 'albums' | 'tracks' | 'playlists';
 
   export type IdGrupoHub = 'recentes' | 'artistas' | 'albuns' | 'faixas' | 'playlists';
@@ -188,7 +176,6 @@
       subtitulo: item.subtitle,
       imagemId: item.imageId,
       tipo: item.type,
-      tier: item.qualityTier,
       artistaId: item.artistId,
       albumId: item.albumId,
       explicito: item.explicit,
@@ -237,12 +224,14 @@
   import MenuContexto from '../components/comum/MenuContexto.svelte';
   import Trilho from '../components/comum/Trilho.svelte';
   import Vazio from '../components/comum/Vazio.svelte';
+  import VerTudo from '../components/comum/VerTudo.svelte';
   import {
     ACAO_TOCAR,
     destinoDaAcaoDoMenu,
     entradasDoMenuFaixa,
   } from '../lib/colecaoMenu';
   import Filtros from '../components/comum/Filtros.svelte';
+  import { dicionarioAtivo, idiomaAtual, t } from '../lib/i18n/index';
   import {
     abaDoSlug,
     contagensDaColecao,
@@ -252,6 +241,7 @@
     type IdAbaColecao,
   } from '../lib/abasColecao';
   import { ORIGEM_MUSICAS, reproduzirColecaoCompleta, type ModoReproducao } from '../lib/colecaoTocar';
+  import { tocarEntradaDeRecentes, tocarItemDeColecao } from '../lib/tocarCartao';
   import { MOLDE_DE_CAPA_LOCAL } from '../lib/ipc/capas';
   import { recentesAlbum } from '../lib/recentesAlbum.svelte';
   import { salvos } from '../lib/salvos.svelte';
@@ -284,6 +274,7 @@
   let menuOrdem = $state<{ x: number; y: number } | null>(null);
   let preparandoFila = $state(false);
   let erroFila = $state<string | null>(null);
+  let ocupadoId = $state<string | null>(null);
   let pedidoAtual = 0;
 
   let exigeLoginLista = $state(false);
@@ -432,6 +423,29 @@
     location.hash = `#/detail/${encodeURIComponent(id)}?tipo=${achado.tipo}`;
   }
 
+  async function tocarRecente(item: ItemTrilho): Promise<void> {
+    if (ocupadoId !== null) return;
+    const achado = recentesAlbum.entradas.find((candidata) => candidata.album.id === item.id);
+    if (!achado) return;
+    ocupadoId = item.id;
+    try {
+      await tocarEntradaDeRecentes(tocador, achado, () => abrirRecente(item.id));
+    } finally {
+      if (ocupadoId === item.id) ocupadoId = null;
+    }
+  }
+
+  async function tocarGrupo(item: ItemTrilho): Promise<void> {
+    if (item.tipo !== 'album' && item.tipo !== 'artist' && item.tipo !== 'playlist') return;
+    if (ocupadoId !== null) return;
+    ocupadoId = item.id;
+    try {
+      await tocarItemDeColecao(tocador, item.tipo, item.id, item.titulo, () => abrirHub(item.id));
+    } finally {
+      if (ocupadoId === item.id) ocupadoId = null;
+    }
+  }
+
   async function tocarHub(item: ItemTrilho): Promise<void> {
     const faixas = estadoHub.tracks.itens;
     const indice = faixas.findIndex((faixa) => faixa.id === item.id);
@@ -546,6 +560,20 @@
     if (opcao) ordenacao = opcao.id;
   }
 
+  async function sortearColecao(): Promise<void> {
+    const kind = definicao?.kind ?? null;
+    if (kind === null || preparandoFila) return;
+    preparandoFila = true;
+    erroFila = null;
+    try {
+      if (!(await tocador.tocarEscopo(kind))) {
+        erroFila = t(dicio, 'biblioteca.erro.consulta');
+      }
+    } finally {
+      preparandoFila = false;
+    }
+  }
+
   async function reproduzirColecao(modo: ModoReproducao): Promise<void> {
     const kind = definicao?.kind ?? null;
     if (kind === null || preparandoFila) return;
@@ -594,6 +622,8 @@
   aoAbrirItem: (id: string) => void,
   aoTocarItem: ((item: ItemTrilho) => void) | null,
   aguardando = false,
+  corpoVazio: string,
+  ocupado: string | null = null,
 )}
   {#if (carregando || aguardando) && itens.length === 0}
     <div class="grupo">
@@ -604,11 +634,13 @@
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
       <Falha mensagem={erro} offline={offline} aoTentarDeNovo={aoRecarregar} />
+      <VerTudo href={rotaTudo} rotulo={t(dicio, 'comum.ver-tudo-em', { titulo })} />
     </div>
   {:else if itens.length === 0}
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
-      <Vazio titulo={t(dicio, 'biblioteca.carrossel.vazio', { titulo })} corpo={t(dicio, 'biblioteca.carrossel.semItens')} />
+      <Vazio titulo={t(dicio, 'biblioteca.carrossel.vazio', { titulo })} corpo={corpoVazio} />
+      <VerTudo href={rotaTudo} rotulo={t(dicio, 'comum.ver-tudo-em', { titulo })} />
     </div>
   {:else}
     <Trilho
@@ -618,6 +650,7 @@
       verTudo={rotaTudo}
       aoAbrirItem={aoAbrirItem}
       aoTocarItem={aoTocarItem}
+      ocupadoId={ocupado}
     />
   {/if}
 {/snippet}
@@ -673,8 +706,10 @@
         recentesAlbum.offline,
         () => void recentesAlbum.carregarPrimeira(),
         abrirRecente,
-        null,
+        (item) => void tocarRecente(item),
         sincronizando || preparando,
+        t(dicio, 'biblioteca.carrossel.semItensRecentes'),
+        ocupadoId,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.artistas'),
@@ -685,8 +720,10 @@
         estadoHub.artists.offline,
         () => void carregarGrupoHub('artists'),
         abrirHub,
-        null,
+        (item) => void tocarGrupo(item),
         sincronizando || preparando,
+        t(dicio, 'biblioteca.carrossel.semItens'),
+        ocupadoId,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.albuns'),
@@ -697,8 +734,10 @@
         estadoHub.albums.offline,
         () => void carregarGrupoHub('albums'),
         abrirHub,
-        null,
+        (item) => void tocarGrupo(item),
         sincronizando || preparando,
+        t(dicio, 'biblioteca.carrossel.semItens'),
+        ocupadoId,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.faixas'),
@@ -711,6 +750,7 @@
         abrirHub,
         (item) => void tocarHub(item),
         sincronizando || preparando,
+        t(dicio, 'biblioteca.carrossel.semItens'),
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.playlists'),
@@ -721,8 +761,10 @@
         estadoHub.playlists.offline,
         () => void carregarGrupoHub('playlists'),
         abrirHub,
-        null,
+        (item) => void tocarGrupo(item),
         sincronizando || preparando,
+        t(dicio, 'biblioteca.carrossel.semItens'),
+        ocupadoId,
       )}
 
       <nav class="mais-colecoes" aria-label={t(dicio, 'biblioteca.maisColecoes')}>
@@ -756,6 +798,14 @@
             variante="secundario"
             desabilitado={itens.length === 0 || preparandoFila}
             aoClicar={() => void reproduzirColecao('aleatorio')}
+          >
+            {t(dicio, 'biblioteca.aleatorio')}
+          </Botao>
+        {:else if definicao.kind}
+          <Botao
+            variante="secundario"
+            desabilitado={itens.length === 0 || preparandoFila}
+            aoClicar={() => void sortearColecao()}
           >
             {t(dicio, 'biblioteca.aleatorio')}
           </Botao>
@@ -922,7 +972,6 @@
             imagemId={item.imageId}
             images={MOLDE_DE_CAPA_LOCAL}
             tipo={item.type}
-            tier={item.qualityTier}
             artistaId={item.artistId}
             explicito={item.explicit}
             aoAbrir={() => abrirItem(item)}
@@ -1167,10 +1216,17 @@
     color: var(--tl-color-accent);
     font-size: var(--tl-type-body-small-size);
     font-weight: var(--tl-type-weight-medium);
+    text-decoration: underline;
+    text-underline-offset: var(--tl-space-xxs);
 
-    &:hover,
+    &:hover {
+      color: var(--tl-color-accent-bright);
+    }
+
     &:focus-visible {
       color: var(--tl-color-accent-bright);
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: var(--tl-size-focus-offset);
     }
   }
 

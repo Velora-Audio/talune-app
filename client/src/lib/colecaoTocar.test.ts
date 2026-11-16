@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ORIGEM_MUSICAS,
   listarTodasAsFaixas,
+  mensagemDeFila,
+  mensagemFilaVazia,
   origemDaEntradaRecente,
   reproduzirColecaoCompleta,
   reproduzirEntradaRecente,
@@ -63,6 +65,26 @@ describe('reproduzir faixas da coleção', () => {
     tocador.tocarLista.mockResolvedValue(false);
 
     expect(await reproduzirFaixas(tocador, ['a'], 'ordem')).toBe(false);
+  });
+});
+
+describe('mensagens de fila', () => {
+  it('fila vazia usa o dicionário padrão', () => {
+    expect(mensagemFilaVazia()).toBe('Não há faixas para montar a fila.');
+  });
+
+  it('engine fora do ar usa a chave falha.engine', () => {
+    expect(mensagemDeFila({ code: 'engine_unavailable' })).toBe('Engine indisponível');
+    expect(mensagemDeFila({ message: 'engine_unavailable: caiu' })).toBe('Engine indisponível');
+  });
+
+  it('erro com mensagem usa a mensagem do core', () => {
+    expect(mensagemDeFila({ message: 'nada por aqui' })).toBe('nada por aqui');
+  });
+
+  it('erro sem mensagem usa a reserva do dicionário', () => {
+    expect(mensagemDeFila(null)).toBe('Não foi possível montar a fila.');
+    expect(mensagemDeFila({})).toBe('Não foi possível montar a fila.');
   });
 });
 

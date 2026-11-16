@@ -484,6 +484,7 @@ export class FilaPainel {
   }
 
   #assinarEventos(): void {
+    if (this.#pararEventos !== null || this.#pararHistorico !== null) return;
     const geracao = ++this.#geracaoEventos;
     this.deps
       .assinarFila(() => {

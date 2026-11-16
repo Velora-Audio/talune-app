@@ -33,10 +33,6 @@ export function origemDaBusca(): QueueSource {
   return { kind: 'search', title: 'Busca' };
 }
 
-export function origemDaBiblioteca(): QueueSource {
-  return { kind: 'library', title: 'Músicas' };
-}
-
 export function linhaDaOrigem(
   origem: QueueSource | null | undefined,
   dicio?: Dicionario | null,

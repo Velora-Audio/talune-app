@@ -1,26 +1,26 @@
-const EDITAVEIS =
-  'input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"])';
+const CAMPOS =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
-const ROLES_INTERATIVOS = new Set([
-  'button',
-  'link',
+const ROLES_COM_ESPACO_PROPRIO = new Set([
   'checkbox',
   'radio',
   'switch',
+  'slider',
+  'combobox',
+  'listbox',
+  'option',
   'tab',
   'menuitem',
   'menuitemcheckbox',
   'menuitemradio',
-  'option',
-  'slider',
+  'treeitem',
+  'gridcell',
   'spinbutton',
-  'combobox',
   'textbox',
   'searchbox',
-  'listbox',
-  'gridcell',
-  'treeitem',
 ]);
+
+const ZONA_LOCAL = '.reprodutor';
 
 interface AlvoDeTecla {
   closest?: unknown;
@@ -45,11 +45,13 @@ function alvoInterativo(alvo: EventTarget | null): boolean {
   if (elemento.isContentEditable === true) return true;
   if (typeof elemento.closest !== 'function') return false;
   const closest = elemento.closest as (seletor: string) => Element | null;
-  if (closest(EDITAVEIS) !== null) return true;
+  if (closest(CAMPOS) !== null) return true;
   const comRole = closest('[role]');
-  if (comRole === null || typeof comRole.getAttribute !== 'function') return false;
-  const role = comRole.getAttribute('role')?.trim().toLowerCase() ?? '';
-  return ROLES_INTERATIVOS.has(role);
+  if (comRole !== null && typeof comRole.getAttribute === 'function') {
+    const role = comRole.getAttribute('role')?.trim().toLowerCase() ?? '';
+    if (ROLES_COM_ESPACO_PROPRIO.has(role)) return true;
+  }
+  return closest(ZONA_LOCAL) !== null;
 }
 
 export function deveAlternarComEspaco(evento: EventoEspaco): boolean {

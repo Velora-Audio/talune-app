@@ -3,13 +3,14 @@
 
   interface Propriedades {
     variante?: 'completa';
+    sobre?: boolean;
   }
 
-  let { variante = 'completa' }: Propriedades = $props();
+  let { variante = 'completa', sobre = false }: Propriedades = $props();
 </script>
 
 <div class="flutuante" data-variante={variante}>
-  <PlayerPill />
+  <PlayerPill {sobre} />
 </div>
 
 <style>

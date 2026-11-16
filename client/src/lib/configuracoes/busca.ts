@@ -11,6 +11,8 @@ export function normalizarConfiguracao(texto: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
+    .replace(/[-_./]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -25,7 +27,7 @@ export function filtrarItens(
   itens: readonly ItemConfiguracao[],
   termo: string,
 ): ItemConfiguracao[] {
-  if (termo.trim() === '') return [...itens];
+  if (normalizarConfiguracao(termo) === '') return [...itens];
   return itens.filter((item) => itemCombina(item, termo));
 }
 
@@ -38,4 +40,11 @@ export function secaoTemItemVisivel(
   visiveis: ReadonlySet<string>,
 ): boolean {
   return itensDaSecao.some((id) => visiveis.has(id));
+}
+
+export function contarItensVisiveis(
+  itensDaSecao: readonly string[],
+  visiveis: ReadonlySet<string>,
+): number {
+  return itensDaSecao.filter((id) => visiveis.has(id)).length;
 }

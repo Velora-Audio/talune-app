@@ -37,6 +37,7 @@
   import { ROTA_HISTORICO_COMPLETO, type ItemRecente } from '../lib/ipc/recentes';
   import { iniciaisDe } from '../lib/iniciais';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
+  import { faixasDoDetalhe, mensagemDeFila, mensagemFilaVazia } from '../lib/colecaoTocar';
   import { origemDaColecao } from '../lib/tocador/origem';
   import {
     secoesVisiveis,
@@ -75,6 +76,7 @@
   );
   let navegacao: HTMLElement | undefined = $state(undefined);
   let rolagem = $state(false);
+  let erroFila = $state<string | null>(null);
 
   $effect(() => {
     navegacao?.addEventListener('keydown', moverFoco);
@@ -115,7 +117,7 @@
     if (!(raiz instanceof HTMLElement)) {
       return;
     }
-    const alvos = [...raiz.querySelectorAll('a[href]')].filter(
+    const alvos = [...raiz.querySelectorAll('a[href], button')].filter(
       (alvo): alvo is HTMLElement => alvo instanceof HTMLElement && alvo.offsetParent !== null,
     );
     if (alvos.length === 0) {
@@ -148,7 +150,7 @@
   }
 
   async function tocarRecente(item: ItemRecente): Promise<void> {
-    const destino = `#${item.rota}`;
+    erroFila = null;
     try {
       const pagina =
         item.tipo === 'artist'
@@ -156,17 +158,15 @@
           : item.tipo === 'playlist'
             ? await catalogPlaylist(item.itemId)
             : await catalogAlbum(item.itemId);
-      const secaoFaixas = pagina.sections.find(
-        (secao) => secao.kind === 'tracks' || secao.kind === 'top_tracks',
-      );
-      const ids = (secaoFaixas?.items ?? [])
-        .filter((faixa) => faixa.type === 'track')
-        .map((faixa) => faixa.id)
-        .filter((id) => id.length > 0);
+      const ids = faixasDoDetalhe(pagina);
       const origem = origemDaColecao(item.tipo, item.itemId, item.rotulo);
-      if (!(await tocador.tocarLista(ids, 0, origem))) location.hash = destino;
-    } catch {
-      location.hash = destino;
+      if (ids.length === 0) {
+        erroFila = mensagemFilaVazia(dicio);
+        return;
+      }
+      if (!(await tocador.tocarLista(ids, 0, origem))) erroFila = mensagemDeFila(null, dicio);
+    } catch (falha) {
+      erroFila = mensagemDeFila(falha, dicio);
     }
   }
 </script>
@@ -251,7 +251,6 @@
       type="button"
       class="tocar"
       aria-label={t(dicio, 'comum.reproduzir-titulo', { titulo: item.rotulo })}
-      title={barraLateral.recolhida ? item.rotulo : undefined}
       onclick={() => void tocarRecente(item)}
     >
       <Icone nome="tocar" />
@@ -322,6 +321,7 @@
     {#if logada && recentes.length > 0}
       <div class="secao">
         <p class="titulo-grupo">{t(dicio, 'rail.tocados-recentes')}</p>
+        {#if erroFila}<p class="erro" role="alert">{erroFila}</p>{/if}
         <ul class="grupo" aria-label={t(dicio, 'rail.tocados-recentes')}>
           {#each recentes as item (item.id)}
             <li>{@render linhaRecente(item, capaDoRecente(item))}</li>
@@ -498,6 +498,13 @@
     }
   }
 
+  .erro {
+    color: var(--tl-color-danger);
+    font-size: var(--tl-type-caption-size);
+    line-height: var(--tl-type-caption-line-height);
+    text-wrap: pretty;
+  }
+
   .item {
     display: block flex;
     align-items: center;
@@ -640,6 +647,7 @@
   }
 
   .tocar {
+    position: relative;
     display: block grid;
     place-items: center;
     inline-size: var(--tl-size-player-action);
@@ -737,6 +745,19 @@
     .tocar {
       opacity: 1;
       pointer-events: auto;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .recente-linha {
+      column-gap: var(--tl-space-md);
+    }
+
+    .tocar::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--tl-space-sm) * -1);
+      border-radius: var(--tl-radius-pill);
     }
   }
 

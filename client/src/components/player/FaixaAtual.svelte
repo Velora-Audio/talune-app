@@ -3,6 +3,8 @@
   import type { FotoFaixa } from '../../lib/tocador/Tocador.svelte';
   import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { destinoDaOrigem, linhaDaOrigem, rotuloOrigemTocandoDe } from '../../lib/tocador/origem';
+  import { artistasDaFaixa, destinoDaFaixa } from '../../lib/tocador/linksDaFaixa';
+  import { tocandoAgora } from '../../lib/tocador/tocandoAgora.svelte';
   import Icone from '../Icone.svelte';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
 
@@ -29,23 +31,8 @@
   const linhaOrigem = $derived(linhaDaOrigem(origem, dicio));
   const rotuloOrigem = $derived(rotuloOrigemTocandoDe(dicio));
   const destinoOrigem = $derived(destinoDaOrigem(origem));
-  const destinoFaixa = $derived(
-    !vazio && atual?.albumId ? `#/detail/${encodeURIComponent(atual.albumId)}?tipo=album&faixa=${encodeURIComponent(trackId)}` : null,
-  );
-  const artistasLinkaveis = $derived.by(() => {
-    if (vazio || atual === null) return [];
-    const lista = atual.artistas ?? [];
-    const base =
-      lista.length > 0
-        ? lista
-        : atual.artista && atual.artistaId
-          ? [{ id: atual.artistaId, name: atual.artista }]
-          : [];
-    return base.map((artista) => ({
-      nome: artista.name,
-      destino: `#/detail/${encodeURIComponent(artista.id)}?tipo=artist`,
-    }));
-  });
+  const destinoFaixa = $derived(destinoDaFaixa(atual, trackId));
+  const artistasLinkaveis = $derived(artistasDaFaixa(atual));
 </script>
 
 <div
@@ -53,7 +40,14 @@
   data-lcd={lcd ? '' : undefined}
   data-placeholder={pendente ? '' : undefined}
 >
-  <div class="capa" aria-hidden="true">
+  <button
+    type="button"
+    class="capa"
+    aria-label={t(dicio, 'player.tocando-agora.abrir')}
+    disabled={vazio}
+    title={vazio ? t(dicio, 'player.nada-tocando') : undefined}
+    onclick={() => tocandoAgora.abrir()}
+  >
     {#if atual?.capa}
       {#key atual.capa}
         <img class="capa-imagem" src={atual.capa} alt="" {@attach falhaDeCapa(atual.capa)} />
@@ -61,7 +55,7 @@
     {:else}
       <Icone nome="musica" />
     {/if}
-  </div>
+  </button>
   <div class="faixa-texto" aria-live="polite" aria-atomic="true">
     {#if destinoFaixa}
       <a class={['titulo', 'titulo-link']} href={destinoFaixa} title={tituloReal ?? undefined}>
@@ -117,6 +111,19 @@
     border-radius: var(--tl-radius-md);
     background: var(--tl-color-surface-raised);
     color: var(--tl-color-text-muted);
+
+    &:hover:not(:disabled) {
+      color: var(--tl-color-text-primary);
+    }
+
+    &:focus-visible {
+      outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+      outline-offset: calc(var(--tl-size-focus-offset) * -1);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
   }
 
   .agora[data-lcd] {

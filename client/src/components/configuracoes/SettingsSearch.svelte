@@ -31,7 +31,10 @@
 
   function tecla(evento: KeyboardEvent): void {
     if (evento.key !== 'Escape') return;
-    if (valor === '') return;
+    if (valor === '') {
+      campo?.blur();
+      return;
+    }
     evento.preventDefault();
     limpar();
   }

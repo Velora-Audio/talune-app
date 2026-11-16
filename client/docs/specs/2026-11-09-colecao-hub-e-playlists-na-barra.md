@@ -422,8 +422,21 @@ Decisão:
   "1 faixa curtida" e o fallback sem `itemCount`).
 
 **Revisado em 2026-11-11:** a regra "a UI não ordena, não agrupa e não filtra"
-e a trava `sem .sort()/.filter()` ficam superadas por
+e fica superada por
 [`2026-11-11-recentes-tocavel.md`](2026-11-11-recentes-tocavel.md): o core
 ordena por `sort` em `library.recentAlbums` e a UI agrupa por período e filtra
 por chip, sem reordenar item dentro do grupo. Selo, data e rota parcial
 continuam valendo.
+
+## 8. Revisão 2026-11-16 (play uniforme, título visível, selo em tint)
+
+- Hub: todos os cinco carrosséis oferecem play por cartão, pela regra de tipo em
+  [`2026-11-16-play-uniforme-na-hub.md`](2026-11-16-play-uniforme-na-hub.md). A
+  frase "Músicas toca a fila…" do §2 deixa de ser exceção e vira um caso da regra.
+- `/library/recentes`: o `h1` passa a visível no padrão `.titulo-colecao` com a
+  contagem (`rotuloTotal`), como as listagens da Coleção. O `data-focus-key` não muda.
+- Selo `curtidas`: fundo `--tl-color-accent-tint` com contorno em `color-mix` do
+  accent, texto `--tl-color-accent`; tipografia e gap alinhados ao cartão
+  (`caption-size`, `space-sm`). O `salvo` neutro continua.
+- Erros de fila da grade saem do dicionário (chaves `comum.fila-montagem-vazia` e
+  `comum.fila-montagem-falha`, mais `falha.engine`), sem texto hardcoded.
