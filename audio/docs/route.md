@@ -83,8 +83,9 @@ do CoreAudio em macOS, que ainda não rodou.
 
 ## 5. Próximos passos
 
-1. Implementar o servidor Unix socket no áudio e o cliente no
-   `core/crates/talune-engine-pipe`, com o contrato de
+1. Implementar o servidor Unix socket no root Linux e o cliente no
+   `core/crates/talune-engine-pipe` (o cliente `UnixConnector` e o servidor
+   portátil `talune-audio-session` já existem), com o contrato de
    `protocol/docs/specs/transport-ipc.md`.
 2. Implementar o cofre Secret Service (libsecret) atrás do `SecretStore`.
 3. Ligar o root Linux em `client/engine` com o módulo `linux.rs`.

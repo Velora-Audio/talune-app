@@ -15,7 +15,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CORE_PKGS: -p talune-api -p talune-cli -p talune-engine-dispatch -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
-  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-linux -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
+  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-linux -p talune-audio-session -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
 
 jobs:
   meta:

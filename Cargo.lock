@@ -4759,6 +4759,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "talune-audio-session"
+version = "1.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "talune-audio-sidecar"
 version = "1.1.0"
 dependencies = [
@@ -4766,6 +4775,7 @@ dependencies = [
  "serde",
  "serde_json",
  "talune-audio-interface",
+ "talune-audio-session",
  "tokio",
  "wasapi",
  "windows",
@@ -4837,6 +4847,7 @@ dependencies = [
 name = "talune-engine-pipe"
 version = "1.1.0"
 dependencies = [
+ "libc",
  "serde_json",
  "talune-protocol",
  "thiserror 2.0.21",

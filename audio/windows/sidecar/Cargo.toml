@@ -10,6 +10,7 @@ description = "Saída WASAPI e servidor de named pipe do sidecar Windows"
 [dependencies]
 anyhow.workspace = true
 talune-audio-interface = { workspace = true }
+talune-audio-session = { path = "../../session" }
 
 [target.'cfg(windows)'.dependencies]
 serde.workspace = true

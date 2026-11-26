@@ -3,8 +3,6 @@ pub mod default;
 #[cfg(windows)]
 pub mod pipe;
 #[cfg(windows)]
-pub mod session;
-#[cfg(windows)]
 pub mod win;
 
 #[cfg(windows)]
@@ -14,8 +12,7 @@ pub use default::{
 };
 #[cfg(windows)]
 pub use pipe::{create_pipe, current_user_sid, pipe_name_for_sid};
-#[cfg(windows)]
-pub use session::{
+pub use talune_audio_session::{
     channel, serve, DomainError, DomainHandler, NullHandler, Peer, ProtocolVersion, ServerOptions,
     SessionCommand, SessionHandle, Snapshot, SnapshotError, SnapshotSource, SERVER_CAPABILITIES,
 };

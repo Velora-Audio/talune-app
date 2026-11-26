@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-26T23:10:47+00:00",
+  "generated_at": "2026-11-26T23:26:44+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -4538,6 +4538,30 @@
             "domain_rules",
             "domain_dispatch",
             "protocol_types"
+          ],
+          "status": "active",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "talune-audio-session",
+          "path": "session",
+          "kind": "crate",
+          "role": "Servidor de sessão portátil do engine: Hello, snapshot, seq, subscribe, resync e shutdown sobre AsyncRead/AsyncWrite.",
+          "owns": [
+            "session_protocol",
+            "snapshot",
+            "seq",
+            "subscribe",
+            "resync",
+            "shutdown"
+          ],
+          "does_not_own": [
+            "transport_windows",
+            "transport_unix",
+            "domain",
+            "ui",
+            "protocol_wire"
           ],
           "status": "active",
           "files": [],

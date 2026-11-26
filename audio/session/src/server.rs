@@ -440,8 +440,8 @@ mod tests {
     use tokio::task::JoinHandle;
 
     use super::*;
-    use crate::session::protocol::{capabilities, Event, ProtocolVersion};
-    use crate::session::state::{Snapshot, SnapshotError};
+    use crate::protocol::{capabilities, Event, ProtocolVersion};
+    use crate::state::{Snapshot, SnapshotError};
     use crate::DomainError;
 
     const WINDOW: usize = 64 * 1024;

@@ -11,6 +11,7 @@ members = [
   "core/crates/talune-player",
   "audio/interface",
   "audio/linux",
+  "audio/session",
   "audio/windows/sidecar",
   "audio/windows/secret",
   "audio/apple/apple-audio",
