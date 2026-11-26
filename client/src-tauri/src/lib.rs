@@ -9,6 +9,9 @@ mod trace;
 mod tray;
 mod updater;
 
+#[cfg(test)]
+mod r5;
+
 use std::sync::Mutex;
 
 use tauri::{Emitter, Listener, Manager, WebviewWindow};

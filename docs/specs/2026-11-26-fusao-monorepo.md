@@ -122,6 +122,14 @@ validado com `actionlint` e o `cargo-deny` local passou com as licenças.
 3. Teste R5: `commands.rs` do shell contra os `methods::*` do protocolo, 1:1.
 4. `boundary.test.ts` e `lint:css` seguem como estão no client.
 
+Resultado (2026-11-26): `deny.toml` com licenças (MPL-2.0 como exceção
+rastreada), bans com `wrappers` para domínio, áudio e engine-pipe; o grafo de
+camadas de `windows`/`objc2-*` e as arestas de `src-tauri` ficam em
+`scripts/check-layers.py`. O teste R5 vive em `client/src-tauri/src/r5.rs` e
+trava um método por comando (ou comando local declarado). `cargo deny`, o
+script de camadas, `boundary.test.ts`, `lint:css` e os 184 testes do client
+passam.
+
 ### Fase 6 — Sanitização de docs (passada única)
 
 1. `core/docs`: `route.md`, `system.md`, `product.md` e `CONTRIBUTING.md`

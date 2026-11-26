@@ -41,6 +41,48 @@ multiple-versions = "warn"
 wildcards = "warn"
 highlight = "all"
 
+[[bans.deny]]
+name = "talune-api"
+wrappers = [
+  "talune-cli",
+  "talune-engine-dispatch",
+  "talune-library",
+  "talune-playback",
+  "taluned-win",
+]
+
+[[bans.deny]]
+name = "talune-player"
+wrappers = ["talune-engine-dispatch", "talune-playback", "taluned-win"]
+
+[[bans.deny]]
+name = "talune-library"
+wrappers = ["talune-cli", "talune-engine-dispatch"]
+
+[[bans.deny]]
+name = "talune-playback"
+wrappers = ["talune-cli", "taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-interface"
+wrappers = ["talune-audio-apple", "talune-audio-sidecar", "taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-secret"
+wrappers = ["taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-sidecar"
+wrappers = ["taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-apple"
+wrappers = ["taluned-win"]
+
+[[bans.deny]]
+name = "talune-engine-pipe"
+wrappers = ["talune-client"]
+
 [advisories]
 version = 2
 yanked = "warn"

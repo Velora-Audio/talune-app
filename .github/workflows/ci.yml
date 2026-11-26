@@ -167,11 +167,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
       - name: licenses e bans
         run: cargo deny check licenses bans
+      - name: grafo de camadas
+        run: python3 scripts/check-layers.py
 
   windows:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.windows == 'true'
