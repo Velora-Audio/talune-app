@@ -89,6 +89,45 @@ pub fn library_path() -> Option<PathBuf> {
     macos_library(std::env::var_os("HOME"))
 }
 
+fn linux_cache_base() -> Option<PathBuf> {
+    std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|home| home.join(".cache"))
+        })
+}
+
+fn linux_config_base() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|home| home.join(".config"))
+        })
+}
+
+#[cfg(target_os = "linux")]
+pub fn cover_cache_dir() -> Option<PathBuf> {
+    Some(linux_cache_base()?.join(APP_DIR).join("covers"))
+}
+
+#[cfg(target_os = "linux")]
+pub fn settings_path() -> Option<PathBuf> {
+    Some(linux_config_base()?.join(APP_DIR).join(SETTINGS_FILE))
+}
+
+#[cfg(target_os = "linux")]
+pub fn library_path() -> Option<PathBuf> {
+    Some(linux_config_base()?.join(APP_DIR).join(LIBRARY_FILE))
+}
+
 pub fn equip(dispatcher: Dispatcher) -> Dispatcher {
     let dispatcher = match cover_cache_dir() {
         Some(dir) => dispatcher.with_images(dir),

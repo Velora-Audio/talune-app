@@ -70,7 +70,7 @@ O gate de release é por pacote (`cargo build --release -p <crate>`); não use
 - `client`: `1.1.1`; Svelte 5, Tauri 2, shell, UI, composition roots e updater.
 - `design`: tokens v3, kit e geradores XAML/Swift/Kotlin; a exportação CSS é
   trabalho da branch `feat/TAURI-SVELTE-css-export`.
-- Linux: backend ALSA em `audio/linux`, com `default` no PipeWire/WirePlumber e `hw` no exclusivo; socket Unix, Secret Service, root Linux e empacotamento ainda são a fase 7.
+- Linux: backend ALSA em `audio/linux`, cofre Secret Service em `audio/linux/secret` e root `taluned-win` com servidor Unix socket; falta a integração do shell Linux e o empacotamento.
 
 ## Documentação
 

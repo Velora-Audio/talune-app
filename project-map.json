@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-26T23:26:44+00:00",
+  "generated_at": "2026-11-26T23:32:40+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -73,13 +73,13 @@
       "crate": "taluned-win",
       "binary": "taluned-win",
       "path": "client/engine",
-      "status": "planned",
+      "status": "active",
       "transport": "Unix socket $XDG_RUNTIME_DIR/talune-<uid>.sock",
       "daemon": true,
       "composition_root": "client/engine",
       "audio": "audio/linux",
       "dispatch": "core/crates/talune-engine-dispatch",
-      "note": "Fase 7.1: backend ALSA/PipeWire/WirePlumber em audio/linux; socket Unix, cofre Secret Service e root Linux pendentes."
+      "note": "Root Linux com Unix socket e backend ALSA/PipeWire/WirePlumber; cofre Secret Service ativo. Integração do shell Linux e empacotamento pendentes."
     },
     {
       "platform": "ios",
@@ -4562,6 +4562,31 @@
             "domain",
             "ui",
             "protocol_wire"
+          ],
+          "status": "active",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "talune-audio-linux-secret",
+          "path": "linux/secret",
+          "kind": "crate",
+          "role": "Cofre Secret Service (libsecret/DBus) do Linux, atrás do SecretStore.",
+          "owns": [
+            "secret_service",
+            "dbus",
+            "secret_vault",
+            "secret_redaction"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog_rules",
+            "auth_rules",
+            "queue",
+            "playback",
+            "domain_rules",
+            "domain_dispatch",
+            "protocol_types"
           ],
           "status": "active",
           "files": [],

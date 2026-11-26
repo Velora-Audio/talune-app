@@ -48,11 +48,15 @@ rodam em paralelo.
 
 Não afirmar que existe:
 
-- servidor Unix socket no áudio e cliente no `core/crates/talune-engine-pipe`;
-- cofre Secret Service (libsecret) atrás do `SecretStore`;
-- root Linux do engine em `client/engine` e empacotamento — fase 7;
-- validação de hardware CoreAudio/Keychain no runner macOS (o código existe, o
-  gate nativo depende do CI macOS);
+- integração do shell Linux com o root Unix socket (o root e o
+  `UnixConnector` existem; o `src-tauri` Linux ainda responde
+  `engine_unavailable`);
+- empacotamento Linux (`.deb`/binário; Flatpak depois);
+- watcher de dispositivo padrão no Linux (o `default` é aberto no início;
+  troca de padrão ao vivo fica para o PipeWire nativo);
+- native PipeWire stream (registry/quantum/rota); hoje o shared usa
+  `pipewire-alsa`;
+- validação de hardware CoreAudio/Keychain no runner macOS;
 - áudio nativo de mobile, que fica no `client/`.
 
 ## 4. Migração
@@ -83,15 +87,15 @@ do CoreAudio em macOS, que ainda não rodou.
 
 ## 5. Próximos passos
 
-1. Implementar o servidor Unix socket no root Linux e o cliente no
-   `core/crates/talune-engine-pipe` (o cliente `UnixConnector` e o servidor
-   portátil `talune-audio-session` já existem), com o contrato de
-   `protocol/docs/specs/transport-ipc.md`.
-2. Implementar o cofre Secret Service (libsecret) atrás do `SecretStore`.
-3. Ligar o root Linux em `client/engine` com o módulo `linux.rs`.
+1. Ligar o shell Linux (`client/src-tauri`) ao `UnixConnector` e ao root
+   `taluned-win`; hoje a UI ainda vê `engine_unavailable`.
+2. Fechar o empacotamento Linux (`.deb`/binário antes do Flatpak).
+3. Trocar o `pipewire-alsa` por um stream PipeWire nativo quando a troca de
+   dispositivo/quantum ao vivo entrar.
 4. Validar CoreAudio/Keychain no runner macOS e as sondas de hardware Windows
    com `--test-threads=1`.
-5. Fechar o empacotamento Linux (`.deb`/binário antes do Flatpak).
+5. Revisar o nome `taluned-win` no Linux (o binário é o mesmo root; renomear é
+   decisão de produto).
 
 ## 6. Comandos
 

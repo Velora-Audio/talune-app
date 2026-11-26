@@ -47,7 +47,7 @@ cargo fmt --all --check
 cargo test -p talune-protocol
 cargo test -p talune-api -p talune-cli -p talune-engine-dispatch \
   -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
-cargo test -p talune-audio-interface -p talune-audio-linux -p talune-audio-session -p talune-audio-apple
+cargo test -p talune-audio-interface -p talune-audio-linux -p talune-audio-linux-secret -p talune-audio-session -p talune-audio-apple
 cargo test -p talune-client
 cargo build --release -p talune-client
 ```
@@ -133,7 +133,8 @@ depende de UI; o core não conhece UI, janela, device ou ciclo de vida de app.
 - Rust no contrato, core, transporte, áudio, shell e ferramentas.
 - Windows: `windows-rs`, WASAPI e toolchain MSVC. Apple: CoreAudio/Keychain e
   MacEngine. Linux: ALSA em `audio/linux` (PipeWire/WirePlumber no shared,
-  `hw` no exclusivo); socket Unix, Secret Service e root Linux ainda pendentes.
+  `hw` no exclusivo), cofre Secret Service e root `taluned-win` com Unix
+  socket; falta ligar o shell Linux e empacotar.
 - Nenhum segredo em commit, log, fixture, doc ou issue. Token, JWT,
   `device_code` e URL assinada nunca cruzam para o WebView.
 - Nenhum bypass de DRM. Nenhum código GPL/AGPL/BUSL no produto. MPL-2.0 é

@@ -23,6 +23,7 @@ supervisão de processo e o conteúdo do snapshot.
 ```
 interface/          portas de saída e tipos de áudio
 linux/              saída ALSA: PipeWire/WirePlumber no shared, hw no exclusivo
+linux/secret/       cofre Secret Service (libsecret/DBus)
 session/            servidor de sessão portátil (named pipe e Unix socket)
 windows/sidecar/    saída WASAPI, primitivas do named pipe e servidor de sessão
 windows/secret/     cofre DPAPI, segredo e worker dedicado

@@ -41,6 +41,7 @@ Não entram aqui:
 | --- | --- |
 | `interface/` | `PcmFormat`, `DeviceInfo`, `Output`, `OutputFactory`, `OutputError` e `Fallback` |
 | `linux/` | ALSA: `default` via PipeWire/WirePlumber no shared e `hw` no exclusivo |
+| `linux/secret/` | cofre Secret Service (libsecret/DBus) atrás do `SecretStore` |
 | `session/` | servidor de sessão portátil (named pipe e Unix socket) |
 | `windows/sidecar/` | `win.rs` (WASAPI), `pipe.rs` (SID, DACL e criação do named pipe) e `session/` (servidor de sessão) |
 | `windows/secret/` | cofre DPAPI, `Secret` sem `Debug` e worker em thread dedicada |

@@ -168,8 +168,11 @@ no exclusivo/bit-perfect; mapa de formatos, fallback e descoberta de placas.
 4 testes verdes e smoke test ignorado (abriu o default do PipeWire e escreveu
 silêncio). Fase 7.2: servidor de sessão extraído para `talune-audio-session`
 (31 testes) e `UnixConnector` no `talune-engine-pipe` em
-`$XDG_RUNTIME_DIR/talune-<uid>.sock` (teste real de socket). Pendentes:
-servidor Unix no root, Secret Service, root Linux e empacotamento.
+`$XDG_RUNTIME_DIR/talune-<uid>.sock` (teste real de socket). Fase 7.3: root
+Linux em `client/engine/src/linux.rs` com Unix socket 0600 e `LinuxFactory`;
+cofre Secret Service em `audio/linux/secret` com roundtrip real; smoke do
+`Hello` e do cofre passou. Pendentes: shell Linux, troca de dispositivo ao
+vivo, PipeWire nativo e empacotamento.
 
 ## 3. Invariantes durante a migração
 

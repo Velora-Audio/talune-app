@@ -3,7 +3,7 @@ name = "taluned-win"
 version = "1.0.0"
 edition = "2021"
 license = "LicenseRef-Proprietary"
-description = "Composition root do engine no Windows: liga dispatch, sidecar WASAPI e cofre"
+description = "Composition root do engine no Windows e Linux: liga dispatch, áudio nativo e cofre"
 publish = false
 
 [[bin]]
@@ -32,3 +32,10 @@ talune-audio-sidecar = { path = "../../audio/windows/sidecar" }
 [target.'cfg(target_os = "macos")'.dependencies]
 talune-audio-interface = { path = "../../audio/interface" }
 talune-audio-apple = { path = "../../audio/apple/apple-audio" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+talune-audio-interface = { path = "../../audio/interface" }
+talune-audio-linux = { path = "../../audio/linux" }
+talune-audio-linux-secret = { path = "../../audio/linux/secret" }
+talune-audio-session = { path = "../../audio/session" }

@@ -15,7 +15,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CORE_PKGS: -p talune-api -p talune-cli -p talune-engine-dispatch -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
-  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-linux -p talune-audio-session -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
+  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-linux -p talune-audio-linux-secret -p talune-audio-session -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
 
 jobs:
   meta:
@@ -127,6 +127,7 @@ jobs:
           cargo clippy -p talune-protocol --all-targets -- -D warnings
           cargo clippy "${CORE[@]}" --all-targets -- -D warnings
           cargo clippy "${AUDIO[@]}" --all-targets -- -D warnings
+          cargo clippy -p taluned-win --all-targets -- -D warnings
           cargo clippy -p talune-client --all-targets -- -D warnings
       - name: test
         run: |
@@ -136,6 +137,7 @@ jobs:
           cargo test -p talune-protocol
           cargo test "${CORE[@]}"
           cargo test "${AUDIO[@]}"
+          cargo test -p taluned-win
           cargo test -p talune-client
       - name: fake
         run: |

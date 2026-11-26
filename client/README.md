@@ -43,8 +43,8 @@ npx tauri dev
 ```
 
 O Linux exige as libs Tauri (`webkit2gtk-4.1`, GTK 3, libsoup 3, librsvg e
-appindicator). O `engine/` no Linux só entra na fase 7; no Windows/macOS o gate
-é nativo.
+appindicator). O `engine/` Linux já tem root e servidor Unix socket; a integração do shell
+Linux e o empacotamento ainda são a fase 7. No Windows/macOS o gate é nativo.
 
 ## Docs
 

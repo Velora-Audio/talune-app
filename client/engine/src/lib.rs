@@ -1,5 +1,5 @@
-#[cfg(not(any(windows, target_os = "macos")))]
-compile_error!("talune engine root runs on Windows (taluned-win) or macOS (MacEngine in-process)");
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+compile_error!("talune engine root runs on Windows, Linux or macOS (MacEngine in-process)");
 
 pub mod media;
 
@@ -14,3 +14,9 @@ mod mac;
 
 #[cfg(target_os = "macos")]
 pub use mac::MacEngine;
+
+#[cfg(target_os = "linux")]
+mod linux;
+
+#[cfg(target_os = "linux")]
+pub use linux::run;

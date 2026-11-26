@@ -17,6 +17,7 @@ DOMAIN_DEPENDENTS = DOMAIN | {"talune-cli", "talune-engine-dispatch", "taluned-w
 AUDIO = {
     "talune-audio-interface",
     "talune-audio-linux",
+    "talune-audio-linux-secret",
     "talune-audio-session",
     "talune-audio-sidecar",
     "talune-audio-secret",
