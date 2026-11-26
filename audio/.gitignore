@@ -1,0 +1,28 @@
+# secrets
+.env
+.env.*
+!.env.example
+tokens.json
+
+# rust
+target/
+**/target/
+*.rlib
+*.rmeta
+
+# local data
+data/
+cache/
+*.log
+tmp/
+tmp-*
+
+# editors
+.idea/
+.vscode/
+*.swp
+*.user
+
+# os
+.DS_Store
+Thumbs.db
