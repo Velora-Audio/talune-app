@@ -48,9 +48,9 @@ rodam em paralelo.
 
 Não afirmar que existe:
 
-- backend Linux (`audio/linux`, PipeWire/ALSA), servidor Unix socket e cofre
-  Secret Service — fase 7;
-- root Linux do engine em `client/engine` — fase 7;
+- servidor Unix socket no áudio e cliente no `core/crates/talune-engine-pipe`;
+- cofre Secret Service (libsecret) atrás do `SecretStore`;
+- root Linux do engine em `client/engine` e empacotamento — fase 7;
 - validação de hardware CoreAudio/Keychain no runner macOS (o código existe, o
   gate nativo depende do CI macOS);
 - áudio nativo de mobile, que fica no `client/`.
@@ -83,8 +83,9 @@ do CoreAudio em macOS, que ainda não rodou.
 
 ## 5. Próximos passos
 
-1. Implementar o backend Linux em `audio/linux` (PipeWire/ALSA) e o servidor
-   Unix socket com o contrato de `protocol/docs/specs/transport-ipc.md`.
+1. Implementar o servidor Unix socket no áudio e o cliente no
+   `core/crates/talune-engine-pipe`, com o contrato de
+   `protocol/docs/specs/transport-ipc.md`.
 2. Implementar o cofre Secret Service (libsecret) atrás do `SecretStore`.
 3. Ligar o root Linux em `client/engine` com o módulo `linux.rs`.
 4. Validar CoreAudio/Keychain no runner macOS e as sondas de hardware Windows

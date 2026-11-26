@@ -162,6 +162,12 @@ biblioteca `.agents/skills` na raiz com 55 packs e o lock correspondente.
 5. Empacotamento: Flatpak adiante; `.deb`/binário antes se Flatpak exigir
    runtime.
 
+Resultado 7.1 (2026-11-26): backend `talune-audio-linux` em `audio/linux/` com
+ALSA `default` roteado por PipeWire/WirePlumber no compartilhado e `hw` direto
+no exclusivo/bit-perfect; mapa de formatos, fallback e descoberta de placas.
+4 testes verdes e smoke test ignorado (abriu o default do PipeWire e escreveu
+silêncio). Pendentes: socket Unix, Secret Service, root Linux e empacotamento.
+
 ## 3. Invariantes durante a migração
 
 - Nenhum push para remoto sem ordem do dono; a fusão é validada localmente

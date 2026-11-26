@@ -65,7 +65,7 @@ wrappers = ["talune-cli", "taluned-win"]
 
 [[bans.deny]]
 name = "talune-audio-interface"
-wrappers = ["talune-audio-apple", "talune-audio-sidecar", "taluned-win"]
+wrappers = ["talune-audio-apple", "talune-audio-linux", "talune-audio-sidecar", "taluned-win"]
 
 [[bans.deny]]
 name = "talune-audio-secret"

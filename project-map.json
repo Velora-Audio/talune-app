@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-26T19:16:49+00:00",
+  "generated_at": "2026-11-26T23:10:47+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -67,6 +67,19 @@
       "daemon": false,
       "composition_root": "client/engine (MacEngine, sem pipe/daemon)",
       "dispatch": "core/crates/talune-engine-dispatch"
+    },
+    {
+      "platform": "linux",
+      "crate": "taluned-win",
+      "binary": "taluned-win",
+      "path": "client/engine",
+      "status": "planned",
+      "transport": "Unix socket $XDG_RUNTIME_DIR/talune-<uid>.sock",
+      "daemon": true,
+      "composition_root": "client/engine",
+      "audio": "audio/linux",
+      "dispatch": "core/crates/talune-engine-dispatch",
+      "note": "Fase 7.1: backend ALSA/PipeWire/WirePlumber em audio/linux; socket Unix, cofre Secret Service e root Linux pendentes."
     },
     {
       "platform": "ios",
@@ -4501,6 +4514,32 @@
             "auth_rules"
           ],
           "status": "partial",
+          "files": [],
+          "function_count": 0
+        },
+        {
+          "name": "talune-audio-linux",
+          "path": "linux",
+          "kind": "crate",
+          "role": "Saída ALSA no Linux: modo compartilhado pelo PipeWire/WirePlumber e exclusivo direto no hardware.",
+          "owns": [
+            "alsa_output",
+            "pipewire_shared",
+            "wireplumber_default",
+            "exclusive_mode",
+            "fallback"
+          ],
+          "does_not_own": [
+            "ui",
+            "catalog_rules",
+            "auth_rules",
+            "queue",
+            "playback",
+            "domain_rules",
+            "domain_dispatch",
+            "protocol_types"
+          ],
+          "status": "active",
           "files": [],
           "function_count": 0
         }

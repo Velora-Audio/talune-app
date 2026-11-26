@@ -15,7 +15,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CORE_PKGS: -p talune-api -p talune-cli -p talune-engine-dispatch -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
-  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
+  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-linux -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
 
 jobs:
   meta:
@@ -92,7 +92,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             build-essential pkg-config curl wget file \
-            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libasound2-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
             libayatana-appindicator3-dev librsvg2-dev
       - uses: actions/setup-node@v4
         with:

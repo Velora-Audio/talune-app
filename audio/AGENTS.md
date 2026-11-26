@@ -29,6 +29,8 @@ Não entram aqui:
   o contrato do core mora no composition root do `client/`.
 - Windows: `windows-rs` é o binding canônico de Win32, COM e WinRT. Toolchain
   MSVC. Sem C#, sem .NET.
+- Linux: ALSA (`alsa` crate) com `default` roteado pelo PipeWire/WirePlumber e
+  `hw` direto no exclusivo; sem API nativa do WirePlumber.
 - Apple: CoreAudio em crate próprio. O crate `apple` não exige Windows e o crate
   Windows não exige macOS.
 - Nenhum crate GPL, AGPL ou BUSL no grafo de dependências.
@@ -38,42 +40,43 @@ Não entram aqui:
 | Caminho | Conteúdo |
 | --- | --- |
 | `interface/` | `PcmFormat`, `DeviceInfo`, `Output`, `OutputFactory`, `OutputError` e `Fallback` |
+| `linux/` | ALSA: `default` via PipeWire/WirePlumber no shared e `hw` no exclusivo |
 | `windows/sidecar/` | `win.rs` (WASAPI), `pipe.rs` (SID, DACL e criação do named pipe) e `session/` (servidor de sessão) |
 | `windows/secret/` | cofre DPAPI, `Secret` sem `Debug` e worker em thread dedicada |
 | `apple/apple-audio/` | `coreaudio.rs` e `format.rs` (negociação de formato físico) |
 | `docs/` | rota e status da migração |
-| `CHANGELOG.md` | release e mudanças por versão |
 
-`apple/` é um workspace Cargo separado. A raiz cobre os crates Windows.
+Um workspace único; as crates Apple têm dependências `cfg(target_os = "macos")`
+e as Windows `cfg(windows)`. O CHANGELOG ativo é o da raiz.
 
 ## 4. Comandos
 
-Windows, na raiz:
+Linux, na raiz:
 
-```powershell
+```bash
 cargo fmt --all --check
-cargo build --release
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo check --target aarch64-apple-darwin
-cargo check --target aarch64-apple-ios
-cargo check --target aarch64-linux-android
+cargo clippy -p talune-audio-linux --all-targets -- -D warnings
+cargo test -p talune-audio-linux
+cargo build --release -p talune-audio-linux
 ```
 
-`cargo build --release` é obrigatório. `--all-targets` e `cargo test` compilam
-as dev-dependencies, que unificam as features das dependências normais e
-escondem feature faltante no crate publicado. O build de release compila só as
-dependências normais, como faz um consumidor. Foi assim que `tokio/macros`
-faltou e o gate antigo passou.
+O `cargo build --release -p <crate>` é obrigatório e não usa `--workspace`.
+`--all-targets` e `cargo test` compilam dev-dependencies, que unificam features
+e podem esconder feature faltante no crate publicado.
+
+Windows:
+
+```powershell
+cargo test -p talune-audio-interface -p talune-audio-secret
+cargo test -p talune-audio-sidecar
+cargo build --release -p talune-audio-sidecar
+```
 
 Apple, em macOS:
 
 ```bash
-cd apple
-cargo fmt --all --check
-cargo build --release
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo test -p talune-audio-apple -p talune-audio-secret-apple
+cargo build --release -p talune-audio-apple
 ```
 
 O gate do Windows não compila o módulo CoreAudio. O gate do Apple exige macOS por

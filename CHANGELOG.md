@@ -24,6 +24,9 @@
 - CI e release consolidados na raiz: `ci.yml` em PR/push e `release.yml` por
   tag `v*`, sem checkout de repos irmãos e sem `TALUNE_REPOS_TOKEN`; publicação
   no `talune-app` com `TALUNE_RELEASE_TOKEN` e `latest.json` no job `manifest`.
+- Fase 7.1 Linux: `talune-audio-linux` com ALSA `default` via
+  PipeWire/WirePlumber no compartilhado e `hw` no exclusivo/bit-perfect;
+  fallback, descoberta de placas e teste de fumaça do default.
 - Enforcement de camada no workspace: `deny.toml` com licenças/bans,
   `scripts/check-layers.py` e teste R5 em `client/src-tauri/src/r5.rs`.
 - Docs da fusão: README/AGENTS/CONTRIBUTING do monorepo, docs de área

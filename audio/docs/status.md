@@ -7,6 +7,9 @@ histórico da migração.
 
 ## Feito
 
+- Fase 7.1: backend Linux em `linux/` (`talune-audio-linux`) com ALSA via
+  PipeWire/WirePlumber no shared e `hw` no exclusivo; 4 testes + smoke test
+  ignorado que abriu o `default` do PipeWire e escreveu silêncio.
 - Repositório criado com branch `develop` e workspace Cargo na raiz.
 - `talune-audio-interface` com `PcmFormat`, `DeviceInfo`, `OutputMode`,
   `Fallback`, `FallbackReason`, `OutputError`, `Output` e `OutputFactory`.
