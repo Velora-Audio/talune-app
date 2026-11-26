@@ -1,0 +1,29 @@
+{
+  "type": "event",
+  "seq": 3,
+  "method": "track.started",
+  "params": {
+    "track_id": 1,
+    "index": 0,
+    "sample_rate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "valid_bits": 24,
+    "bit_perfect": false,
+    "device": "DAC USB",
+    "device_id": "usb-dac-uid",
+    "mode": "shared",
+    "output": {
+      "sample_rate": 48000,
+      "channels": 2,
+      "bits": 24,
+      "valid_bits": 24
+    },
+    "converted": true,
+    "fallback": {
+      "requested_mode": "exclusive",
+      "mode": "shared",
+      "code": "format_unsupported"
+    }
+  }
+}

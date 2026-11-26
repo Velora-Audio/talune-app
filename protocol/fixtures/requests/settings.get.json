@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "settings.get",
+  "params": {
+    "key": "theme"
+  }
+}

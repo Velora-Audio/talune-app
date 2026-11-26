@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 8,
+  "method": "queue.shuffle",
+  "error": {
+    "code": "unauthorized",
+    "message": "sessão necessária",
+    "retryable": true
+  }
+}

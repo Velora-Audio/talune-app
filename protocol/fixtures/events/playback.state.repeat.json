@@ -1,0 +1,11 @@
+{
+  "type": "event",
+  "seq": 8,
+  "method": "playback.state",
+  "params": {
+    "status": "Playing",
+    "position_ms": 42000,
+    "duration_ms": 215000,
+    "repeat": "All"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "library.recentAlbums",
+  "result": {
+    "items": [
+      {
+        "album": {
+          "type": "album",
+          "id": "2002",
+          "title": "Álbum Dois",
+          "subtitle": "Artista Beta",
+          "image_id": "alb/2002",
+          "artist_id": "102",
+          "saved": false
+        },
+        "album_saved": false,
+        "added_at": 1760000000000,
+        "tracks": [
+          {
+            "type": "track",
+            "id": "3005",
+            "title": "Faixa Cinco",
+            "subtitle": "Artista Beta",
+            "image_id": "alb/2002",
+            "duration_ms": 198000,
+            "track_number": 5,
+            "volume_number": 1,
+            "artist_id": "102",
+            "album_id": "2002",
+            "saved": true
+          }
+        ]
+      },
+      {
+        "album": {
+          "type": "album",
+          "id": "2001",
+          "title": "Álbum Um",
+          "subtitle": "Artista Alfa",
+          "image_id": "alb/2001",
+          "artist_id": "101",
+          "release_date": "2024-05-10",
+          "item_count": 12,
+          "saved": true
+        },
+        "album_saved": true,
+        "added_at": 1759900000000
+      }
+    ],
+    "total": 2
+  }
+}

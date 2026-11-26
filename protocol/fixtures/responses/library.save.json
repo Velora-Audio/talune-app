@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "library.save",
+  "result": {
+    "kind": "artist",
+    "id": "1001",
+    "saved": true
+  }
+}

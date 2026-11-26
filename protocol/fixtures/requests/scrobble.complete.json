@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "scrobble.complete",
+  "params": {
+    "login_id": "scrobble-0001"
+  }
+}

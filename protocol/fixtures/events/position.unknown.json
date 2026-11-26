@@ -1,0 +1,9 @@
+{
+  "type": "event",
+  "seq": 5,
+  "method": "position",
+  "params": {
+    "position_ms": 1500,
+    "duration_ms": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "event",
+  "seq": 1,
+  "method": "playback.state",
+  "params": {
+    "status": "Playing",
+    "buffering": true,
+    "position_ms": 42000,
+    "duration_ms": 215000,
+    "source": {
+      "kind": "artist",
+      "title": "Bob Dylan",
+      "item_type": "artist",
+      "item_id": "3"
+    }
+  }
+}

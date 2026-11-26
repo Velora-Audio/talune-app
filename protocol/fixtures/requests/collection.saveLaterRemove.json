@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "collection.saveLaterRemove",
+  "params": {
+    "kind": "album",
+    "id": "2001"
+  }
+}

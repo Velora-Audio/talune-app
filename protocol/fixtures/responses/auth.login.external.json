@@ -1,0 +1,13 @@
+{
+  "type": "response",
+  "id": 2,
+  "method": "auth.login",
+  "result": {
+    "login_id": "login-0002",
+    "flow": "external",
+    "user_code": "",
+    "verification_uri": "https://login.example/authorize?response_type=code&client_id=fixture-client&redirect_uri=https%3A%2F%2F127.0.0.1%3A8788%2Fcallback&code_challenge_method=S256&code_challenge=fixture-challenge&state=fixture-state",
+    "expires_in": 300,
+    "interval": 0
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "catalog.artist",
+  "params": {
+    "id": "1001",
+    "limit": 20
+  }
+}

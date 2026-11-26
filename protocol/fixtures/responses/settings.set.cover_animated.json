@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "settings.set",
+  "result": {
+    "key": "cover.animated",
+    "value": false
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "event",
+  "seq": 1,
+  "method": "library.recentsChanged",
+  "params": {}
+}

@@ -1,0 +1,12 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "cache.stats",
+  "result": {
+    "files": 12,
+    "bytes": 5242880,
+    "max_bytes": 1073741824,
+    "oldest": 1760000000,
+    "newest": 1760006400
+  }
+}

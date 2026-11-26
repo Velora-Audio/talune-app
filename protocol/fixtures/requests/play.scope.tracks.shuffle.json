@@ -1,0 +1,10 @@
+{
+  "type": "request",
+  "id": 10,
+  "method": "play",
+  "params": {
+    "tracks": [],
+    "shuffle": true,
+    "scope": { "kind": "tracks", "seed": 7 }
+  }
+}

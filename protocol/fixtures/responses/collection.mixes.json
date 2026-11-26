@@ -1,0 +1,42 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "collection.mixes",
+  "result": {
+    "sections": [
+      {
+        "id": "mod-my-mixes",
+        "kind": "mix_list",
+        "title": "Seus mixes",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "playlist",
+            "id": "mix-0001",
+            "title": "Meu Mix 1",
+            "subtitle": "Artista Alfa, Artista Beta",
+            "image_id": "t:00112233445566778899aabbccddeeff",
+            "subtype": "mix"
+          }
+        ],
+        "next_cursor": "cur-mixes-2",
+        "total": 2
+      }
+    ],
+    "audience": "user",
+    "country": "BR",
+    "locale": "pt-BR",
+    "ttl_seconds": 300,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        160,
+        320,
+        480,
+        640,
+        750,
+        1080
+      ]
+    }
+  }
+}

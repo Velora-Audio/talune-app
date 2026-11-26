@@ -1,0 +1,16 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "queue.set",
+  "params": {
+    "tracks": [
+      1,
+      2
+    ],
+    "index": 0,
+    "source": {
+      "kind": "search",
+      "title": "Busca"
+    }
+  }
+}
