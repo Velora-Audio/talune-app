@@ -5,6 +5,7 @@
 /talune-client/
 /labs/
 /dist/
+/target/
 /wt/
 
 *.log

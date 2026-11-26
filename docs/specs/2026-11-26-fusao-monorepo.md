@@ -83,6 +83,14 @@ sem mexer em `taluned-win`.
 4. Critério de aceite: o gate local atual passa idêntico, por pacote, no
    Linux (e MSVC no Windows depois do spike S1).
 
+Resultado (2026-11-26): `Cargo.toml` raiz com os 15 membros; `core/Cargo.toml`,
+`audio/Cargo.toml` e `audio/apple/Cargo.toml` removidos; `rust-toolchain.toml`
+e `[profile.release]` movidos para a raiz; um `Cargo.lock`. O lock unificado
+foi comparado com os seis antigos: as diferenças são patch/minor, com
+`rusty_aac` pinado em 2.0.1 para preservar o decode e `defmt` deixando de ser
+necessário. Gate Linux: 1164 testes de biblioteca + 182 do client; release
+por pacote (`-p`) validado no Linux e cross-check Windows GNU verde.
+
 ### Fase 4 — CI consolidado
 
 1. Um `ci.yml`: `pull_request` (job Linux: fmt, clippy, test, frontend,

@@ -17,6 +17,10 @@
 
 ### Changed
 
+- Workspace Cargo único na raiz: membros de `protocol`, `core`, `audio` e
+  `client`, um `Cargo.lock`, toolchain e `[profile.release]` compartilhados.
+  Build de release continua por pacote (`cargo build --release -p <crate>`),
+  nunca `--workspace`.
 - `project-map.json` ganha a capability `collection_feed` (wire 1.22):
   normalização de `v2/feed/activities` no `talune-api`, despacho no
   `talune-engine-dispatch` e desenho da rota `/feed` no shell, sem catálogo no
