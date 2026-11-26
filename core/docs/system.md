@@ -1,7 +1,7 @@
 # Talune — o sistema
 
-Status: núcleo portátil e áudio nativo; cliente Svelte 5 + Tauri 2 não
-iniciado. Última atualização: 2026-11-04.
+Status: monorepo com núcleo portátil, áudio nativo e cliente Svelte 5 + Tauri 2
+existente. Última atualização: 2026-11-26.
 
 Este documento descreve o que o Talune tem e o que ele faz hoje.
 
@@ -39,29 +39,29 @@ o app oficial no uso diário, com biblioteca, busca, fila, letras, rádio, mixes
 | Shuffle com seed | feito |
 | Rádio, mixes, autoplay | feito |
 | Letras sincronizadas | feito |
-| Daemon `taluned-win` | Windows; root do cliente, planejado |
-| UI | não existe |
-| Cliente Tauri | não existe |
-| macOS/CoreAudio | validado em 2026-10-29/30; exclusive pendente |
-| Linux/ALSA/PipeWire | não existe |
-| Capa animada | pesquisa; não implementada |
+| Daemon `taluned-win` | implementado em `client/engine` |
+| UI | existe em `client/src` (Svelte 5) |
+| Cliente Tauri | existe em `client/src-tauri` |
+| macOS/CoreAudio | validado; exclusive pendente de hardware |
+| Linux/ALSA/PipeWire | fase 7, ainda não existe |
+| Capa animada | implementada (`video.get` + preferência) |
 
 ## 3. Componentes
 
 ```
-crates/talune-api       OAuth, tokens, v1/v2, BTS, DRM refusal, sessão desktop
-crates/talune-playback  download, decode, DASH, fila e cache
-crates/talune-player    player compartilhado: fila, preload, gapless, recuperação
-crates/talune-library   SQLite: favoritos, downloads, labels, histórico, fila
-crates/talune-engine-pipe  transporte do engine: pipe, framing, sessão, supervisor
-crates/talune-cli       binário talune e cliente do daemon
-talune-audio/windows    sidecar WASAPI, servidor do named pipe e DPAPI
-talune-audio/apple      CoreAudio
-talune-client           shell Tauri, UI Svelte e composition root (planejado)
+core/crates/talune-api       OAuth, tokens, v1/v2, BTS, DRM refusal, sessão desktop
+core/crates/talune-playback  download, decode, DASH, fila e cache
+core/crates/talune-player    player compartilhado: fila, preload, gapless, recuperação
+core/crates/talune-library   SQLite: favoritos, downloads, labels, histórico, fila
+core/crates/talune-engine-pipe  transporte do engine: pipe, framing, sessão, supervisor
+core/crates/talune-cli       binário talune e cliente do daemon
+audio/windows    sidecar WASAPI, servidor do named pipe e DPAPI
+audio/apple      CoreAudio
+client           shell Tauri, UI Svelte e composition root
 ```
 
 O motor não depende de UI. No Windows o cliente fala com o root por named pipe;
-o root injeta o dispatch do core e o sidecar de `talune-audio`. No mobile o core
+o root injeta o dispatch do core e o sidecar de `audio`. No mobile o core
 roda no processo do cliente, atrás do plugin nativo (Media3 e
 `AVAudioSession`).
 
@@ -145,8 +145,8 @@ playbackinfo
 
 ## 8. Daemon `taluned-win`
 
-O binário é o composition root do `talune-client` (planejado). O servidor do
-named pipe, o sidecar WASAPI e o DPAPI vivem em `talune-audio/windows`.
+O binário é o composition root do `client`. O servidor do
+named pipe, o sidecar WASAPI e o DPAPI vivem em `audio/windows`.
 Transporte Windows: named pipe `\\.\pipe\talune`.
 
 - JSON Lines, uma mensagem por linha.
@@ -190,7 +190,7 @@ rodando. O player interativo agora pertence ao root do Windows, não ao core.
 ## 10. Validação atual
 
 Medido no Windows, Realtek, no código hoje arquivado; o áudio migrou para
-`talune-audio`.
+`audio`.
 
 | Teste | Resultado |
 | --- | --- |

@@ -4,7 +4,7 @@ Leia [docs/README.md](docs/README.md) antes de mudar o contrato.
 
 ## Papel
 
-Este repositório é a única fonte do contrato entre core, áudio e cliente. Não
+Esta área é a única fonte do contrato entre core, áudio e cliente. Não
 contém regra de negócio, áudio, UI ou dependência de plataforma.
 
 ## Regras
@@ -45,18 +45,15 @@ contém regra de negócio, áudio, UI ou dependência de plataforma.
 3. Fixture.
 4. Teste.
 5. Bump de versão e changelog.
-6. `talune-core`, `talune-audio` e `talune-client` consomem a tag, na ordem da
+6. `core`, `audio` e `client` consomem a tag, na ordem da
    release.
 
 ## Skills
 
-Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
-`test-driven-development`, `requesting-code-review`, `receiving-code-review`,
-`verification-before-completion`, `using-git-worktrees`,
-`finishing-a-development-branch`).
-
-Stack local (`.agents/skills`): `rust`, `testing`, `clean-code`,
-`security-best-practices`, `ci-cd-best-practices`.
+As skills ficam só em `.agents/skills` na raiz, com um único
+`skills-lock.json`. Esta área não mantém cópia nem lock próprio.
+Invoque a skill relevante antes de tarefa grande: spec, implementação, review,
+debug ou release.
 
 ## Consumidores e alvos
 
@@ -64,14 +61,14 @@ Há um cliente só: Svelte 5 com runes sobre Tauri 2, em cinco alvos: Windows 11
 macOS 13+, Android, iOS 16.4+ e Android TV.
 
 - O wire é falado por `talune-engine-pipe` (framing e named pipe no Windows).
-  O `talune-engine-dispatch`, no mesmo repo, interpreta método, params e
-  resultado. `talune-audio` serve o pipe do engine; não fala a wire.
-- O composition root do `talune-client` injeta o despacho e o áudio. Ele não
+  O `talune-engine-dispatch`, no mesmo workspace, interpreta método, params e
+  resultado. `audio` serve o pipe do engine; não fala a wire.
+- O composition root do `client` injeta o despacho e o áudio. Ele não
   mapeia método, não valida parâmetro de domínio e não implementa catálogo,
   auth, fila ou decode.
 - O wire carrega o que o cliente único precisa nos cinco alvos. Feature que vale
   para mais de um alvo entra aqui como contrato; a implementação compartilhada
-  vai para `talune-core` quando não depender de plataforma.
+  vai para `core` quando não depender de plataforma.
 - Regra de experiência não entra aqui: tela, texto e estado de UI ficam no
   cliente.
 - Auth, catálogo, biblioteca, faixa e fila têm uma implementação só, no core. O
@@ -106,13 +103,14 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
 ## Git e branches
 
-- `main` é produção e a única branch com CI; `staging` é pré-release; `develop` é integração; `release/x.y.z` estabiliza. O fluxo é feature → develop → staging → main.
-- `main` é protegida por convenção: não commite nem faça push direto nela; o merge vem de `staging` ou `release/x.y.z`.
-- Crie branch curta: `feat/...`, `fix/...`, `docs/...`, `test/...`, `refactor/...`, `chore/...`, `ci/...`, `build/...`, `perf/...`, `hotfix/...`, `release/...`, `audit/...` ou `integration/...`.
-- Instale os hooks locais com `./scripts/install-git-hooks.sh` (macOS/Linux) ou `.\scripts\install-git-hooks.ps1` (Windows).
-- Os hooks bloqueiam commit/push em `main`/`develop`, validam Conventional Commits e checam whitespace.
-- Não use `--no-verify`. Se o hook falhar, corrija a causa.
-- CI roda só em push na `main`; PR, develop, staging, release e feature não disparam pipeline. O gate local é a barreira antes do merge.
+- Trunk-based: `main` e branches curtas. `develop`, `staging` e `release/*`
+  foram aposentados no ADR 0006.
+- PR para `main`; um PR vira um commit por squash. Não commite nem faça push
+  direto em `main`.
+- CI em PR (Linux) e em push na `main` (Windows/macOS por filtro de caminho);
+  os workflows ficam na raiz.
+- Release é uma tag `vX.Y.Z` na `main`; não crie tag por área.
+- Conventional Commits; não use `--no-verify`.
 
 ## Modelos e custo
 

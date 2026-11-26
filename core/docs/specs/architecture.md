@@ -140,8 +140,8 @@ Core e protocol:
 
 Matriz do job `test`: `ubuntu-latest`, `windows-latest`, `macos-latest`.
 
-O CI do core faz checkout de `talune-protocol` ao lado do core, com o segredo
-`TALUNE_REPOS_TOKEN` (leitura no repo privado do protocolo).
+O CI do monorepo usa um workspace e um lock únicos; não há checkout de
+`protocol/` ao lado do core nem `TALUNE_REPOS_TOKEN`.
 
 O cliente entra com build na primeira fatia de código: `npm run check`,
 `vitest` e o workspace Rust do `src-tauri`.

@@ -1,6 +1,9 @@
 # Status
 
-Data: 2026-11-15. Fase: 3 (shell) — bandeja, busca das Configurações e Tocando agora.
+Data: 2026-11-26. Monorepo, cliente `1.1.1`, wire `1.25`. O histórico abaixo é
+o do cliente; caminhos de código agora são relativos a `client/`. Entradas
+antigas podem citar workflows/tokens de antes do ADR 0006; a operação atual
+está em `docs/github.md` e no `README.md` da raiz.
 
 ## Feito
 
@@ -51,7 +54,7 @@ Data: 2026-11-15. Fase: 3 (shell) — bandeja, busca das Configurações e Tocan
 - Login sem erro e com redirecionamento (2026-11-12, release/v1). Três bugs do fluxo de login, só na UI. (1) e (2): sem sessão e sem credencial de serviço no core, `catalog.home` responde `unauthorized` e a Home desenhava `Falha`; agora `EstadoHome.exigeLogin` mostra o convite "Entre para ouvir" (`#/auth`) com as três abas, e `engine_unavailable`/`internal` seguem erro com tentar de novo; `auth_status` que falha já era engolido e não era a causa. (3): `sessaoAuth.concluirLogin` (usado nos três caminhos de `Auth.svelte`) soma `entradas` só com `signedIn` e o `App` chama `irAposLogin`: em `/auth` vai para `#/`, em rota de conteúdo fica; o status lido na abertura não redireciona. Spec `2026-11-12-login-convite-visitante-e-redirecionamento.md`. Vermelho primeiro em `Home.convidado.test.ts`, `sessaoAuth.test.ts`, `aposLogin.test.ts`, `auth.test.ts` e `App.test.ts`. Pendência: o shell não reemite `auth.changed`; o conteúdo de visitante depende de `client_secret` no engine. Gate: `npm run check` (0 erros, 0 avisos), `npm run test` (134 arquivos, 1565 testes), `npm run lint:css` (72 .svelte) e `npm run build` verdes. Não rodou: app Tauri em execução e Cargo (Rust não tocado).
 - Distribuição desktop (2026-11-12). Matriz em `docs/distribuicao.md`: macOS `.app`/`.dmg`/Homebrew; Windows MSI/NSIS nativos (`npx tauri build --bundles msi,nsis`); MSIX fora do Tauri, via `scripts/build-msix.ps1` + Windows SDK + assinatura; Flatpak adiado porque o cliente Linux não tem engine (`engine_unavailable`). `scripts/build-windows.ps1` roda o gate e o build e usa `CARGO_TARGET_DIR=C:/tleng/tauri-build` quando o caminho tem espaço. `src-tauri/tauri.microsoftstore.conf.json` força o WebView2 offline para a Microsoft Store. MSIX não validado nesta máquina (sem Windows SDK).
 
-- Capa do mix em "Tocados recentemente" (2026-11-11, release/v1). O bug (Daily Mix com a capa da faixa 1) era do core, que gravava a capa da faixa em `recent_origins.image_id` para origem `playlist`; o core agora grava a capa da coleção (spec `talune-core/docs/specs/2026-11-11-capa-da-colecao-nos-recentes.md`). O cliente não muda: exibe o `imageId` de `library_recents` (id público ou ticket `t:`) e cai no glífo do tipo quando o core não manda (ticket expirado vira ausente no core). Trava nova em `src/lib/ipc/recentes.test.ts`: mix leva ticket, id público ou `null` intactos. Validar no app: tocar um mix e ver a capa do mix no topo dos recentes.
+- Capa do mix em "Tocados recentemente" (2026-11-11, release/v1). O bug (Daily Mix com a capa da faixa 1) era do core, que gravava a capa da faixa em `recent_origins.image_id` para origem `playlist`; o core agora grava a capa da coleção (spec `core/docs/specs/2026-11-11-capa-da-colecao-nos-recentes.md`). O cliente não muda: exibe o `imageId` de `library_recents` (id público ou ticket `t:`) e cai no glífo do tipo quando o core não manda (ticket expirado vira ausente no core). Trava nova em `src/lib/ipc/recentes.test.ts`: mix leva ticket, id público ou `null` intactos. Validar no app: tocar um mix e ver a capa do mix no topo dos recentes.
 - Escopo da busca só na página (2026-11-11, release/v1). O escopo `catalog`/`library` sai do estado compartilhado entre barra e página (`estadoEscopoBusca`, `alternarEscopo`, `proximoEscopo` removidos) e mora na querystring (`/search?q=…&tipo=…&escopo=library`, `catalog` omitido); radiogroup `aria-label="Buscar em"` com rótulos "Catálogo" / "Minha biblioteca"; trocar escopo é push mantendo `q` e `tipo`, refaz a busca com termo, só troca o convite sem termo e zera resultados antes (esqueleto); a barra fica campo, atalho e lupa, com placeholder dinâmico ("Buscar" / "Buscar na minha biblioteca") e Enter que preserva o escopo e descarta o tipo. Vermelho primeiro em `barra.test.ts`, `escopoBusca.test.ts` e `Search.test.ts`. Spec `2026-11-11-escopo-da-busca-so-na-pagina.md`. Gate: `npm run check` (0 erros, 0 avisos), `npm run test` (132 arquivos, 1531 testes), `npm run lint:css` (72 .svelte) e `npm run build` verdes. Não rodou: app Tauri em execução e Cargo (Rust não tocado).
 - Travas sem Reproduzir/Aleatório (2026-11-11, release/v1). Só testes, sem mudança de produção: hub da Coleção sem os botões (com Adições recentes na tela), fonte da Coleção sem `catalogAlbum`/`catalogPlaylist`/`catalogArtist`, `/library/recentes` sem `Reproduzir`/`Aleatório`/`tocarEmbaralhado` e detalhe com `aoEmbaralhar` nos dois cabeçalhos e fila por `tocarEmbaralhado` na origem da página. Vermelho provado com regressão temporária revertida em seguida. Grupos G1 a G3 registrados em `2026-11-11-escopo-do-shuffle.md` §9, nota no §5 de `2026-11-11-ordens-da-colecao.md`. Gate rodado junto com o item acima: check, test, lint:css e build verdes.
 - Ordens da Coleção por grupo, menu de reticências, Reproduzir/Aleatório e placeholder da pill (2026-11-11, release/v1). Cabeçalho da listagem com `h1` visível, total e ações, sem a linha de estatísticas do sync; `h2` do grupo segue visível na hub em todo estado. Menu de ordem por reticências com a atual marcada (`menuitemradio` via `selecionado` no `MenuContexto`); regra por grupo na spec `2026-11-11-ordens-da-colecao.md` (só sorts de `library_sorts`, ordem fora do tipo cai em `added` como o core). Músicas com Reproduzir/Aleatório por `reproduzirFaixas` (`tocarLista` do índice 0 / `tocarEmbaralhado`, origem Músicas, sem sortear na UI). Pill com placeholder até o metadado chegar (título apagado, barra no lugar do artista, `min-block-size: 1lh`, animação só sem `prefers-reduced-motion`). `colecaoTocar.ts` novo com teste trava (pendente = placeholder, nunca vazio). Gate: ver abaixo. Não rodou: app Tauri em execução e Cargo (Rust não tocado).
@@ -383,10 +386,10 @@ Data: 2026-11-15. Fase: 3 (shell) — bandeja, busca das Configurações e Tocan
 
 - Capa do artista não carrega (2026-11-09, corrigido no core em `5cd1002`): a causa está no core,
   não no cliente. A wire 1.19 fez `ImageGetParams::size()` devolver sempre
-  `image_limits::MAX_SIZE` (`talune-protocol/src/lib.rs:1405-1408`), e
-  `ImageService::get` usa esse valor (`talune-core/crates/talune-api/src/images.rs:466`),
+  `image_limits::MAX_SIZE` (`protocol/src/lib.rs:1405-1408`), e
+  `ImageService::get` usa esse valor (`core/crates/talune-api/src/images.rs:466`),
   montando `{id}/1280x1280.jpg` (`:476-482`) e ignorando o `size` pedido. A
-  escada do artista termina em 750 (`talune-core/crates/talune-api/src/catalog.rs:24`,
+  escada do artista termina em 750 (`core/crates/talune-api/src/catalog.rs:24`,
   `[160, 320, 480, 750]`), então a origem responde 403 e o core converte para
   `not_found`. Medido em 2026-11-09 com ids de artista reais: 480 e 750
   respondem 200; 1080 e 1280 respondem 403. Um id de álbum responde 200 em
@@ -1693,7 +1696,7 @@ como referência de estrutura; nada de CSS copiado, só token.
   da biblioteca perde `destaque` e passa a `icon-button` no slot do coração,
   mantendo `Tocador.tocarBibliotecaEmbaralhada`.
 - Repetição fiada de ponta a ponta. `repeat.set` já existia no protocolo
-  (fixtures em `talune-protocol/fixtures/requests/repeat.set.json`), no
+  (fixtures em `protocol/fixtures/requests/repeat.set.json`), no
   despacho do core (`talune-engine-dispatch/src/lib.rs:147`) e no player
   (`Command::SetRepeat`). Faltava no shell: `commands::repeat_set` foi escrito
   e a capability `allow-repeat-set` registrada. No cliente, `repeatSet`,
@@ -2029,7 +2032,7 @@ core) e em `App.svelte` (listener de foco).
 ## Pendências do dono
 
 1. Segredo em `argv` no Keychain-CLI (`security add-generic-password -w`):
-   decidir se mantém ou migra para `talune-audio/apple/secret`.
+   decidir se mantém ou migra para `audio/apple/secret`.
 2. Licença `symphonia` (MPL-2.0) + `rusty_aac` no release macOS: confirmar se
    entra na exceção auditada ou exige alternativa antes do release.
 3. Decisão `OnceLock`-vs-`manage`: a spec previa `manage` + `State`; o código

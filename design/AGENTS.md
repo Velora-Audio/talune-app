@@ -4,7 +4,7 @@ Leia [docs/architecture.md](docs/architecture.md) antes de mudar token.
 
 ## Papel
 
-Este repositório é a fonte única de cor, tipografia, espaçamento, raio,
+Esta área é a fonte única de cor, tipografia, espaçamento, raio,
 movimento e assets. Não contém tela, regra de negócio ou código de produto.
 
 ## Regras
@@ -19,7 +19,7 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 8. Nenhum comentário novo em código, salvo exceção explícita.
 9. Commits atômicos, Conventional Commits.
 10. Regra dura de camada (ADR 0005 da raiz,
-    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): este repo entrega token e
+    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): esta área entrega token e
     asset, nunca decisão de produto. A UI só formata e traduz o que o core devolve.
 
 ## Fluxo
@@ -32,13 +32,10 @@ movimento e assets. Não contém tela, regra de negócio ou código de produto.
 
 ## Skills
 
-Processo: plugin `superpowers` (`brainstorming`, `writing-plans`,
-`test-driven-development`, `requesting-code-review`, `receiving-code-review`,
-`verification-before-completion`, `using-git-worktrees`,
-`finishing-a-development-branch`).
-
-Stack local (`.agents/skills`): `design-systems`, `ui-design`, `ux-design`,
-`clean-code`, `testing`, `security-best-practices`, `ci-cd-best-practices`.
+As skills ficam só em `.agents/skills` na raiz, com um único
+`skills-lock.json`. Esta área não mantém cópia nem lock próprio.
+Invoque a skill relevante antes de tarefa grande: spec, implementação, review,
+debug ou release.
 
 ## Cliente único
 
@@ -77,9 +74,11 @@ alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
 ## Git e branches
 
-- `main` é protegida por convenção: não commite nem faça push direto nela.
-- Crie branch curta: `feat/...`, `fix/...`, `docs/...`, `test/...`, `refactor/...`, `chore/...`, `ci/...`, `build/...`, `perf/...`, `hotfix/...`, `release/...`, `audit/...` ou `integration/...`.
-- Instale os hooks locais com `./scripts/install-git-hooks.sh` (macOS/Linux) ou `.\scripts\install-git-hooks.ps1` (Windows).
-- Os hooks bloqueiam commit/push em `main`/`develop`, validam Conventional Commits e checam whitespace.
-- Não use `--no-verify`. Se o hook falhar, corrija a causa.
-- Mudança entra por PR; o CI é o gate final. O plano gratuito do GitHub não oferece branch protection em repo privado, então o hook local é a primeira barreira e o CI é a segunda.
+- Trunk-based: `main` e branches curtas. `develop`, `staging` e `release/*`
+  foram aposentados no ADR 0006.
+- PR para `main`; um PR vira um commit por squash. Não commite nem faça push
+  direto em `main`.
+- CI em PR (Linux) e em push na `main` (Windows/macOS por filtro de caminho);
+  os workflows ficam na raiz.
+- Release é uma tag `vX.Y.Z` na `main`; não crie tag por área.
+- Conventional Commits; não use `--no-verify`.

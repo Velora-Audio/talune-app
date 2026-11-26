@@ -1,6 +1,6 @@
 # Skills do Talune Core
 
-Skill packs em `.agents/skills`. Invoque a skill antes da tarefa, não depois.
+Skill packs em `.agents/skills` na raiz do monorepo. Invoque a skill antes da tarefa, não depois.
 
 | Skill | Quando usar |
 | --- | --- |

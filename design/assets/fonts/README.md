@@ -1,6 +1,8 @@
 # Fontes
 
-Aqui entram os binários das fontes do produto. Nada está commitado hoje.
+Os binários das fontes do produto estão commitados nesta pasta, com o
+`OFL.txt` de cada família. O cliente consome por `@font-face`; não há fonte
+proprietária de terceiros.
 
 ## Geist e Geist Mono
 
@@ -15,18 +17,17 @@ Aqui entram os binários das fontes do produto. Nada está commitado hoje.
 | Eixos | variáveis 100–900, normal e itálico |
 | Cobertura | latin, latin-ext, vietnamita, cirílico; sem grego |
 
-Arquivos esperados na entrada do binário:
+Famílias presentes:
 
 ```text
-Geist[wght].ttf
-Geist-Italic[wght].ttf
-GeistMono[wght].ttf
-GeistMono-Italic[wght].ttf
+geist/          Geist variável + estáticas
+geist-mono/     Geist Mono variável + estáticas
+geist-pixel/    Geist Pixel
 OFL.txt (um por família)
 ```
 
-WinUI não expõe eixos variáveis de forma confiável: gere instâncias estáticas
-400, 500, 600 e 700 a partir do variável e use essas nas plataformas.
+O cliente usa as variáveis; as estáticas ficam como fallback para ambientes que
+não expõem eixos variáveis de forma confiável.
 
 ## fallback
 

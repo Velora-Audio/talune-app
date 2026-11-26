@@ -245,7 +245,7 @@
       "source": "./.agents/skills/talune-release-and-versioning",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "3cdb0aa61fa613db0b5dc28724a8ebd02e7a542b9d799a308c133af936af7473"
+      "computedHash": "6ed5d58979a70631622f181439642c068f528e39f7471bb13381ba9caa5cfe55"
     },
     "tauri-development": {
       "source": "mindrally/skills",
@@ -282,6 +282,54 @@
       "sourceType": "github",
       "skillPath": "ux-design/SKILL.md",
       "computedHash": "9653b3bc69a791e9fda25b42ae2c31f5303ddcc7f06e79e73a8fd28b6a477983"
+    },
+    "ci-cd-best-practices": {
+      "source": "Mindrally/skills",
+      "sourceType": "github",
+      "skillPath": "ci-cd-best-practices/SKILL.md",
+      "computedHash": "523731e762a6c6573bfe9c7183ca0ba6bd321ff4aab3dd8b56103689e69a61e0"
+    },
+    "github-actions-efficiency": {
+      "source": "github/awesome-copilot",
+      "sourceType": "github",
+      "skillPath": "skills/github-actions-efficiency/SKILL.md",
+      "computedHash": "92628da7f3eb2ae5625168f31587712a3cd77ac9ba5a23ffc24e86fd12c4408c"
+    },
+    "animation-performance": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/animation-performance/SKILL.md",
+      "computedHash": "9a5cf80000695ae2e340126d44a38305f1f4625ec220c262a7ff59433d9f34c0"
+    },
+    "modern-web-guidance": {
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "computedHash": "8a1fb35aba1f5ba871130f8502decc37223abb7b49fef35b3f260acf03bf3cf1"
+    },
+    "motion": {
+      "source": "motiondivision/ai-kit",
+      "sourceType": "github",
+      "skillPath": "plugins/motion/skills/motion/SKILL.md",
+      "computedHash": "524a2737c7edd60f949cdf51d254f0e28a13439af44caaf6bba44236c4d92ee6"
+    },
+    "talune-css": {
+      "source": "./.agents/skills/talune-css",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "9119974d9e13003d70f97d3c90638c4db39427a7487f6edf4bda4a7cd3799b5b"
+    },
+    "web-design-guidelines": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "computedHash": "a6a44d5498f7e8f68289902f3dedfc6f38ae0cee1e96527c80724cf27f727c2a"
+    },
+    "web-perf": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "skillPath": "skills/web-perf/SKILL.md",
+      "computedHash": "6a64193959c0dff8a6fab17025aac2c56405aef8f2638196a5339448873cb2fa"
     }
   }
 }

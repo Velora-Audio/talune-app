@@ -1,16 +1,16 @@
 # AGENTS.md — Talune Client
 
-Instruções para agentes de IA e humanos neste repositório. Leia
+Instruções para agentes de IA e humanos nesta área. Leia
 [docs/route.md](docs/route.md) antes de qualquer tarefa.
 
-## 1. Papel deste repo
+## 1. Papel desta área
 
-Este repositório contém o cliente do Talune: shell Tauri 2, UI Svelte 5, o
+Esta área contém o cliente do Talune: shell Tauri 2, UI Svelte 5, o
 composition root do engine e, no futuro, o áudio nativo de mobile (Media3 no
 Android e `AVAudioSession` no iOS).
 
 Regra de corte: se a mudança não é UI, shell, empacotamento, composition root ou
-áudio nativo de mobile, ela pertence a outro repositório.
+áudio nativo de mobile, ela pertence a outra área.
 
 O composition root injeta o dispatch do engine e o áudio. Ele não mapeia método
 do wire, não valida parâmetro de domínio e não implementa catálogo, auth, fila,
@@ -18,23 +18,23 @@ decode ou regra de negócio.
 
 Não entram aqui:
 
-- catálogo, auth, biblioteca, fila e decode, que vivem em `talune-core`;
-- normalização de `trackResult` e `lyricsResult`, que vive em `talune-core`;
+- catálogo, auth, biblioteca, fila e decode, que vivem em `core`;
+- normalização de `trackResult` e `lyricsResult`, que vive em `core`;
 - cliente do named pipe, framing, handshake de sessão e supervisão do sidecar,
-  que vivem em `talune-core/crates/talune-engine-pipe`;
+  que vivem em `core/crates/talune-engine-pipe`;
 - sidecar WASAPI, servidor do pipe, DPAPI, armazenamento de segredo e CoreAudio,
-  que vivem em `talune-audio`;
-- contrato e tipos do protocolo, que vivem em `talune-protocol`;
-- token, tipografia e assets canônicos, que vivem em `talune-design`.
+  que vivem em `audio`;
+- contrato e tipos do protocolo, que vivem em `protocol`;
+- token, tipografia e assets canônicos, que vivem em `design`.
 
 Repos irmãos:
 
 | Repo | Conteúdo |
 | --- | --- |
-| `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | núcleo portátil, incluindo o transporte do engine |
-| `talune-audio` | áudio nativo de sistema operacional |
-| `talune-design` | tokens, tipografia e assets |
+| `protocol` | contrato versionado, schema e fixtures |
+| `core` | núcleo portátil, incluindo o transporte do engine |
+| `audio` | áudio nativo de sistema operacional |
+| `design` | tokens, tipografia e assets |
 
 ## 2. Stack
 
@@ -43,10 +43,10 @@ Repos irmãos:
   é sempre o do sistema: WebView2, WKWebView ou System WebView.
 - Roteamento por hash com `svelte-spa-router`. A decisão está em
   [docs/adr/0001-shell-and-router.md](docs/adr/0001-shell-and-router.md).
-- CSS puro com os tokens do `talune-design`. Sem Tailwind e sem CSS-in-JS.
+- CSS puro com os tokens do `design`. Sem Tailwind e sem CSS-in-JS.
 - TypeScript estrito no frontend; Rust no shell.
 
-## 3. Mapa do repositório
+## 3. Mapa da área
 
 | Caminho | Conteúdo |
 | --- | --- |
@@ -62,16 +62,17 @@ Repos irmãos:
 
 ## 4. Comandos
 
-```powershell
+```bash
 npm ci
 npm run check
 npm run test
 npm run build
-cd src-tauri
+npm run lint:css
+
 cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build --release
+cargo clippy -p talune-client --all-targets -- -D warnings
+cargo test -p talune-client
+cargo build --release -p talune-client
 ```
 
 `npm run build` precede os comandos Cargo: `tauri::generate_context!` embute
@@ -82,8 +83,8 @@ acima, não a ordem alfabética.
 arrastam dev-dependencies, e a unificação de features pode esconder feature
 faltando no build real.
 
-Windows usa `stable-x86_64-pc-windows-gnu`. O build de release precisa de
-`dlltool` do MinGW no `PATH`.
+Windows usa MSVC; Linux exige as libs Tauri e o root Linux é a fase 7. macOS usa
+MacEngine e CoreAudio.
 
 ## 5. Invariantes
 
@@ -129,13 +130,13 @@ A fronteira é estrutural, não um aviso:
 - URL assinada: o Rust resolve e abre o stream. A UI recebe `trackId`,
   `positionMs`, `durationMs` e `isPlaying`, nunca a URL.
 
-## 7. Ordem de mudança entre repos
+## 7. Ordem de mudança entre áreas
 
-1. `talune-protocol`: contrato e fixtures.
-2. `talune-core`: domínio e transporte.
-3. `talune-audio`: áudio de sistema operacional.
-4. `talune-design`: token e asset.
-5. `talune-client`: shell e UI.
+1. `protocol`: contrato e fixtures.
+2. `core`: domínio e transporte.
+3. `audio`: áudio de sistema operacional.
+4. `design`: token e asset.
+5. `client`: shell e UI.
 
 Nunca comece pelo cliente quando a mudança é de contrato, núcleo ou áudio.
 
@@ -157,7 +158,7 @@ Pare e pergunte antes de:
 - afrouxar a CSP ou conceder permissão ampla na capability;
 - trocar o roteador, o framework de UI ou o shell;
 - introduzir Tailwind, SSR, Node no runtime ou Chromium embutido;
-- copiar token do `talune-design` sem atualizar o lock;
+- copiar token do `design` sem atualizar o lock;
 - usar `unwrap()` ou `panic!` em caminho de produção;
 - alterar `.gitignore` para permitir artefato de build.
 
@@ -171,62 +172,23 @@ comandos Unix nativos no PowerShell: `ls`, `cat`, `grep`, `find`, `xargs`,
 Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
 alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
-## 11. Git e branches
+## Git e branches
 
-| Branch | Papel | Origem | Destino |
-| --- | --- | --- | --- |
-| `main` | produção; única que roda CI | `staging`, `release/*` ou `hotfix/*` | tag |
-| `staging` | pré-release | `develop` ou `release/*` | `main` |
-| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `staging` |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | `develop` |
-| `release/x.y.z` | estabilização | `develop` | `staging` e `main` |
-| `hotfix/*` | correção urgente | `main` | `main` e `develop` |
+- Trunk-based: `main` e branches curtas. `develop`, `staging` e `release/*`
+  foram aposentados no ADR 0006.
+- PR para `main`; um PR vira um commit por squash. Não commite nem faça push
+  direto em `main`.
+- CI em PR (Linux) e em push na `main` (Windows/macOS por filtro de caminho);
+  os workflows ficam na raiz.
+- Release é uma tag `vX.Y.Z` na `main`; não crie tag por área.
+- Conventional Commits; não use `--no-verify`.
 
-- CI roda só em `push` na `main`. `develop`, `staging`, `release/*`, `hotfix/*`, feature e PR não disparam pipeline.
-- O gate local é obrigatório antes do merge; sem CI em PR, o merge não tem segunda barreira.
-- Feature, fix e docs entram por squash em `develop`; um PR vira um commit.
-- Release entra em `main` por merge commit, seguida da tag `vX.Y.Z`.
-- Nunca mergear `develop` numa feature; rebase a feature em `develop`.
-- Nunca commit ou push direto em `main`; o merge vem de `staging` ou `release/*`.
-- Branch mergeada é apagada.
-- Não use `--no-verify`.
-- Fluxo, versão e tag: skill `talune-release-and-versioning` na raiz e ADR 0003.
+## Skills
 
-## 12. Skills
-
-O repositório tem `.agents/skills` e `skills-lock.json`, no formato dos irmãos.
-Cada pasta tem um `SKILL.md` e uma entrada no lock. Pack externo entra com a
-cópia da raiz; pack local entra com `sourceType: local` e a entrada no lock no
-mesmo commit.
-
-Vinte e dois packs, escolhidos por cobrirem arquivos que um agente abre aqui:
-
-- Svelte, quatro dos cinco da raiz: `svelte`, `svelte-core-bestpractices` e
-  `svelte-code-writer` (oficiais do `sveltejs`, o segundo traz CLI de consulta
-  de documentação) e `svelte5-best-practices`
-- CSS e UI: `talune-css` (local, regras do produto), `modern-css`,
-  `modern-web-guidance`, `design-systems`, `ui-design`, `ux-design`,
-  `web-design-guidelines`
-- Movimento e performance: `motion`, `animation-performance`, `web-perf`
-- Shell e Rust curto: `tauri-development`, `rust`, `rust-best-practices`,
-  `rust-patterns`
-- Processo: `test-driven-development`, `testing`, `clean-code`,
-  `security-best-practices`
-
-A lista acima é a contagem e os nomes de `.agents/skills`; o `skills-lock.json`
-tem exatamente as mesmas entradas.
-
-`svelte-runes` fica de fora: `svelte-core-bestpractices` e
-`svelte5-best-practices` já cobrem rune e brigam menos pela mesma decisão.
-`auth-implementation-patterns` fica de fora de propósito: a tela de auth mostra
-estado, não implementa auth. `rust-async-patterns`, `rust-engineer`,
-`rust-refactor-helper`, `rust-code-navigator` e `rust-trait-explorer` também: o
-shell é composition root fino, não domínio.
-
-O pack local `talune-css` entra no lock com `computedHash`: SHA-256 dos bytes
-de `.agents/skills/talune-css/SKILL.md` em hexadecimal minúsculo. O
-`.gitattributes` força `eol=lf`, então o hash é o mesmo em qualquer plataforma.
-O comando está na seção 14 da skill.
+As skills ficam só em `.agents/skills` na raiz, com um único
+`skills-lock.json`. Esta área não mantém cópia nem lock próprio.
+Invoque a skill relevante antes de tarefa grande: spec, implementação, review,
+debug ou release.
 
 ## Modelos e custo
 

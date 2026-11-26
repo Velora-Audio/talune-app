@@ -4,7 +4,7 @@
 
 ### Added
 
-- ADR 0006 (proposto): fusão dos cinco repos de produto em monorepo com a
+- ADR 0006 (aceito): fusão dos cinco repos de produto em monorepo com a
   meta-raiz como base; histórico preservado por `git filter-repo` com tag
   prefixada por repo; uma versão de produto, um CHANGELOG e uma tag; trunk-based
   com CI em PR; `talune-app` fora, como canal público do updater. Spec da
@@ -21,6 +21,14 @@
   `client`, um `Cargo.lock`, toolchain e `[profile.release]` compartilhados.
   Build de release continua por pacote (`cargo build --release -p <crate>`),
   nunca `--workspace`.
+- CI e release consolidados na raiz: `ci.yml` em PR/push e `release.yml` por
+  tag `v*`, sem checkout de repos irmãos e sem `TALUNE_REPOS_TOKEN`; publicação
+  no `talune-app` com `TALUNE_RELEASE_TOKEN` e `latest.json` no job `manifest`.
+- Enforcement de camada no workspace: `deny.toml` com licenças/bans,
+  `scripts/check-layers.py` e teste R5 em `client/src-tauri/src/r5.rs`.
+- Docs da fusão: README/AGENTS/CONTRIBUTING do monorepo, docs de área
+  alinhados, CHANGELOGs antigos em `docs/archive/changelogs/` e uma única
+  biblioteca de skills na raiz.
 - `project-map.json` ganha a capability `collection_feed` (wire 1.22):
   normalização de `v2/feed/activities` no `talune-api`, despacho no
   `talune-engine-dispatch` e desenho da rota `/feed` no shell, sem catálogo no

@@ -1,10 +1,8 @@
 # Talune Core
 
-> Repositório privado: https://github.com/Velora-Audio/talune-core
-
-Núcleo portátil do Talune: autenticação, catálogo, biblioteca, fila,
-resolução de playback e decoding. Não contém UI, janela, dispositivo de áudio
-ou ciclo de vida de aplicativo.
+Área `core/` do monorepo. Núcleo portátil do Talune: autenticação, catálogo,
+biblioteca, fila, resolução de playback e decoding. Não contém UI, janela,
+dispositivo de áudio ou ciclo de vida de aplicativo.
 
 ## Escopo
 
@@ -29,29 +27,31 @@ crates/talune-library    SQLite: favoritos, downloads, labels, histórico, fila
 crates/talune-playback   download, cache, decode, fila e controller
 crates/talune-player     player compartilhado: fila, preload, gapless e recuperação
 crates/talune-engine-pipe     transporte do engine: pipe, framing, sessão e supervisor
-crates/talune-engine-dispatch despacho de domínio portátil (planejado; ADR 0004 da raiz)
+crates/talune-engine-dispatch despacho de domínio portátil (ADR 0004 da raiz)
 crates/talune-cli        binário talune, cliente de desenvolvimento
 ```
 
 O sidecar WASAPI, o servidor do named pipe e o DPAPI vivem em
-`talune-audio/windows`. O CoreAudio vive em `talune-audio/apple`. O core mantém
-apenas decode portátil, catálogo, biblioteca, fila, cache, transporte e
-despacho de domínio.
+`audio/windows`. O CoreAudio vive em `audio/apple`. O core mantém apenas decode
+portátil, catálogo, biblioteca, fila, cache, transporte e despacho de domínio.
 
 ## Comandos
 
-```powershell
-$u=[Environment]::GetEnvironmentVariable('PATH','User'); $env:PATH="$u;$env:PATH"
-
+```bash
 cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy -p talune-api -p talune-cli -p talune-engine-dispatch \
+  -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player \
+  --all-targets -- -D warnings
+cargo test -p talune-api -p talune-cli -p talune-engine-dispatch \
+  -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
 cargo build --release -p talune-cli
+```
 
-.\target\release\talune.exe status
-.\target\release\talune.exe search "bob dylan" --limit 3
-.\target\release\talune.exe library sync
-.\target\release\talune.exe library stats
+```bash
+./target/release/talune status
+./target/release/talune search "bob dylan" --limit 3
+./target/release/talune library sync
+./target/release/talune library stats
 ```
 
 Áudio exige build release. Debug decodifica devagar demais.
@@ -66,22 +66,19 @@ cargo build --release -p talune-cli
 - O composition root em Rust injeta o dispatch do core; não mapeia método de
   domínio.
 
-## Repositórios
+## Áreas do monorepo
 
-| Repo | Papel |
+| Área | Papel |
 | --- | --- |
-| `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | este repo |
-| `talune-audio` | áudio nativo: sidecar WASAPI, pipe, DPAPI e CoreAudio |
-| `talune-design` | tokens, tipografia e assets |
-| `talune-client` | cliente Svelte 5 + Tauri 2: shell, UI e composition root |
+| `protocol/` | contrato versionado, schema e fixtures |
+| `core/` | esta área |
+| `audio/` | áudio nativo: sidecar WASAPI, pipe, DPAPI e CoreAudio |
+| `design/` | tokens, tipografia e assets |
+| `client/` | cliente Svelte 5 + Tauri 2: shell, UI e composition root |
 
 As antigas plataformas nativas foram aposentadas e não fazem parte do
-workspace.
-
-A raiz `Velora Audio/` é um repo meta; só versiona configuração e skills.
-`workspace/bootstrap.ps1` clona os irmãos nos
-tags conhecidos.
+workspace. O monorepo tem um `Cargo.toml`/`Cargo.lock` únicos; não há
+bootstrap de irmãos.
 
 ## Segurança
 

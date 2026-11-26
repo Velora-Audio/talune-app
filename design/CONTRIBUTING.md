@@ -1,41 +1,21 @@
-# Contributing
+# Contributing — design
 
-## Fluxo
+1. Leia [AGENTS.md](AGENTS.md) e o ADR 0005 da raiz.
+2. Verifique `docs/status.md`; ele vence `route.md`.
+3. Mudança de token/contrato começa em `protocol/` quando afeta a wire.
+4. Implemente em fatia pequena; valide o token e o preview.
+5. Rode o gate do monorepo na raiz:
 
-1. Descreva o problema ou a feature em uma issue.
-2. Escreva ou atualize a spec em `docs/specs`.
-3. Decida se o contrato muda. Se mudar, comece por `talune-protocol`.
-4. Implemente em fatia pequena, com teste.
-5. Rode os comandos abaixo.
-6. Atualize `docs/status.md`, `docs/route.md` e `CHANGELOG.md`.
-7. Commit atômico em Conventional Commits.
-
-## Comandos
-
-```powershell
-python -c "import json;json.load(open('tokens/talune.tokens.json'))"
+```bash
+python design/generators/validate.py
+python design/generators/gen_tokens.py
+python design/generators/preview/build.py --check
+cargo fmt --all --check
 ```
 
-## Regras
-
-- Nenhum segredo em código, log, fixture ou commit.
-- Nenhum código GPL/AGPL no produto.
-- Nenhum bypass de DRM.
-- UI nativa; sem runtime web ou híbrido.
-- Mudança de comportamento exige spec e teste.
-- `skills-lock.json` precisa bater com `.agents/skills`.
-
-## Review
-
-- Um revisor lê o diff e a spec.
-- CI precisa estar verde.
-- Tag `vX.Y.Z` só depois do merge.
-
-## Git e branches
-
-- Não commite nem faça push direto na `main`.
-- Use branch curta: `feat/...`, `fix/...`, `docs/...`, `test/...`, `refactor/...`, `chore/...`, `ci/...`, `build/...`, `perf/...`, `hotfix/...`, `release/...`, `audit/...` ou `integration/...`.
-- Instale os hooks: `./scripts/install-git-hooks.sh` ou `.\scripts\install-git-hooks.ps1`.
-- Hooks validam branch, Conventional Commits e whitespace.
-- Não use `--no-verify`.
-- Abra PR; o CI e o review são o gate final.
+- O cliente consome o token CSS; a exportação CSS vive na branch
+  `feat/TAURI-SVELTE-css-export` até entrar na linha principal.
+- O `CHANGELOG.md` ativo é o da raiz; os antigos estão em
+  `docs/archive/changelogs/`.
+- PR para `main`, squash; sem `develop`, `staging` ou `release/*`.
+- Nenhum segredo, GPL/AGPL/BUSL ou bypass de DRM.

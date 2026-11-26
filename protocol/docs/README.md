@@ -1,8 +1,8 @@
 # Documentação do Protocolo
 
-O contrato é único. Consumidores: `talune-core` (transporte e despacho),
-`talune-audio` (servidor do pipe e áudio nativo) e `talune-client` (shell
-Svelte 5 + Tauri 2 nos cinco alvos).
+O contrato é único. Consumidores: `core/` (transporte e despacho), `audio/`
+(servidor do pipe e áudio nativo) e `client/` (shell Svelte 5 + Tauri 2 nos
+cinco alvos).
 
 - [Arquitetura](architecture.md): envelope, handshake e fronteiras.
 - [Rota](route.md).

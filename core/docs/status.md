@@ -1,6 +1,8 @@
 # Status
 
-Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo em `talune-audio`; transporte do engine no core; cliente Svelte 5 + Tauri 2 em andamento.
+Data: 2026-11-26. Fase: monorepo na wire 1.25; core `1.1.0`, áudio `1.1.0`,
+protocolo `1.1.0`, cliente `1.1.1`. As entradas abaixo são o histórico do core;
+para o estado ativo, esta página vence `route.md` e `system.md`.
 
 ## Feito
 
@@ -265,7 +267,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   play com índice inicial, respostas síncronas antes do retorno, persistência da
   qualidade pedida em SQLite (`talune-library`), normalização de aliases da API
   sem MQA (`talune-api`) e shuffle de fila nova com início variante por seed.
-  Spec em `talune-protocol/docs/specs/2026-11-08-v1-16-player-gaps.md`.
+  Spec em `protocol/docs/specs/2026-11-08-v1-16-player-gaps.md`.
 - Home roteia por `feed` (wire 1.15): `for_you` mantém
   `pages/for_you` como fonte primária logada; `editorial` usa
   `pages/staff_picks` e falha honesto com `invalid_request` sem página;
@@ -286,7 +288,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   mínimo no próprio teste e o cliente de produção. Spec em
   [specs/2026-11-04-engine-pipe-session-protocol.md](specs/2026-11-04-engine-pipe-session-protocol.md).
 
-- Servidor de sessão do sidecar em `talune-audio/windows/sidecar`:
+- Servidor de sessão do sidecar em `audio/windows/sidecar`:
   `session.open`, `subscribe`, `resync`, `close` e `shutdown`, com snapshot na
   abertura e barreira de eventos.
 
@@ -394,9 +396,9 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   [specs/search.md](specs/search.md) §8.
 - Rádio, mixes, autoplay e letras.
 - CLI `talune` como cliente de desenvolvimento.
-- Servidor do named pipe, sidecar WASAPI e DPAPI em `talune-audio/windows`. O
+- Servidor do named pipe, sidecar WASAPI e DPAPI em `audio/windows`. O
   binário `taluned-win` é o root do `talune-client` (planejado).
-- CoreAudio em `talune-audio/apple/apple-audio`.
+- CoreAudio em `audio/apple/apple-audio`.
 - Core portátil consome `talune-protocol` v1.13 (0.11.0) por path, artefato
   `0.1.1`. `repeat.set` valida `Off`/`All`/`One` e ecoa. `previous` reinicia
   a faixa acima de 3000 ms. `next` manual com `One` avança; o fim natural
@@ -404,7 +406,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   posição final. `position` cala com `buffering == true`. `track` devolve
   `TrackDetail`. `Output::negotiated_format()` default `None` força
   `bit_perfect` falso e omite `output`/`converted`.
-  Spec em `talune-protocol/docs/specs/2026-11-01-search-scope-filters.md`.
+  Spec em `protocol/docs/specs/2026-11-01-search-scope-filters.md`.
 - Alinhamento ao wire v1.12: `quality.set` (aditivo) coberto por fixtures do
   pacote em `talune-player/tests/payload.rs`, alias `HI_RES` aceito em
   `served_tier`, e degradação por método documentada, inclusive `settings.get`
@@ -432,7 +434,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   `set_volume(volume, force)` trava a saída em volume 1.0 no exclusivo e
   também com `force: true` em qualquer modo, e o snapshot devolve
   `volume_forced`. Spec em
-  `talune-protocol/docs/specs/2026-11-02-playback-source-quality.md`.
+  `protocol/docs/specs/2026-11-02-playback-source-quality.md`.
 - Catálogo v1.6 no core: `catalog.home` real via `pages/home` (v1 200, 3 seções em 2026-10-31); `artist`/`album`/`playlist`/`more`, `guest_available()`, cursor opaco e CLI `catalog-home`. Detalhes em [specs/2026-10-31-catalog-guest.md](specs/2026-10-31-catalog-guest.md). Adaptadores e cliente pendentes.
 - Home personalizada para usuário: `catalog.home` consulta `pages/for_you`
   (`deviceType=BROWSER`, fallback `DESKTOP`) antes de `pages/home` e usa
@@ -471,7 +473,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   a faixa inteira e não tem `Range`.
 - **HE-AAC**: suportado em arquivo/cache e no streaming DASH com trim; o seek
   dentro de segmento tem aquecimento de SBR (~200 ms, não bit-exato).
-- **Plataforma**: CoreAudio validado em macOS (código em `talune-audio/apple`);
+- **Plataforma**: CoreAudio validado em macOS (código em `audio/apple`);
   WASAPI shared validado com `StreamMode::Streaming`, exclusive ainda pendente.
   Sinks Android/Linux não existem.
 - **Cliente**: `talune-client` existe no disco com shell Tauri, composition
@@ -496,7 +498,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
   no core (faixas, favoritos, álbuns, artistas e playlists), com escolha
   determinística por seed, conteúdo do contêiner embaralhado, sem teto de 100
   e origem devolvida na fila. Contrato em
-  `talune-protocol/docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md`;
+  `protocol/docs/specs/2026-11-11-v1-24-shuffle-por-contexto.md`;
   desenho em
   [specs/2026-11-11-shuffle-por-contexto.md](specs/2026-11-11-shuffle-por-contexto.md).
   Fila sem perder shuffle e "tocar a seguir" em
@@ -518,7 +520,7 @@ Data: 2026-11-14. Fase: core portátil na wire 1.25 para o player; áudio nativo
 - Streaming BTS por `Range` cancelado (sem URL BTS; tudo medido é DASH);
   validação WASAPI com `StreamMode::Streaming` pendente só em exclusive/DAC.
 - Implementar `credential.rs`, seleção por candidato e medição de teto.
-- Injetar `SecretStore` nativo: DPAPI em `talune-audio/windows/secret` (feito),
+- Injetar `SecretStore` nativo: DPAPI em `audio/windows/secret` (feito),
   Keychain no cliente Apple e Keystore/EncryptedSharedPreferences no cliente
   Android (pendente).
 - O cliente mobile injeta `Auth::new(config, store)`; o root do desktop repassa

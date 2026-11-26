@@ -1,24 +1,22 @@
 # Rota do Talune Audio
 
-Atualizado em 2026-11-04. Este repositório inicia um histórico novo.
+Atualizado em 2026-11-26. Esta é a área `audio/` do monorepo, não um repo
+separado.
 
 Leia este arquivo antes de qualquer tarefa. Se código e documento divergirem, o
 código vence: corrija o documento antes de continuar.
 
 ## 1. Fase atual
 
-- Onda 2A concluída: repositório criado e áudio nativo migrado de
-  `talune-windows/engine` e `talune-apple/native`.
-- Onda 2B concluída no `talune-core`: `talune-engine-pipe` fala o lado cliente
-  do protocolo de sessão.
-- Onda 2C concluída: o sidecar responde `Hello`, `session.open`,
-  `session.subscribe`, `session.resync`, `session.close` e `session.shutdown`.
-- O binário `taluned-win` ainda não foi remontado. As peças de SO e o servidor
-  de sessão estão neste repo. O composition root fica no `talune-client`; o
-  despacho de domínio fica em `talune-core/crates/talune-engine-dispatch` e é
-  injetado por ele. Os dois papéis continuam na fonte aposentada, fora do
-  workspace.
-- Nenhuma UI, catálogo, auth, fila ou decode existe neste repositório.
+- Área `audio/` no workspace único; o áudio nativo foi migrado de
+  `talune-windows/engine` e `talune-apple/native` para `windows/` e `apple/`.
+- O transporte do engine fala o lado cliente em
+  `core/crates/talune-engine-pipe`; o servidor do pipe está em
+  `audio/windows/sidecar`.
+- O `taluned-win` está implementado em `client/engine`; o composition root e o
+  despacho (`core/crates/talune-engine-dispatch`) ficam no cliente/core.
+- UI, catálogo, auth, fila e decode vivem em `client/`/`core/`, não aqui.
+- Linux (`audio/linux`, Unix socket e Secret Service) é a fase 7.
 
 ## 2. Implementado
 
@@ -50,17 +48,12 @@ rodam em paralelo.
 
 Não afirmar que existe:
 
-- binário `taluned-win` remontado;
-- loop de aceitação do pipe no composition root do `talune-client` e despacho
-  de `status`, `queue.get` e demais métodos de domínio em
-  `talune-core/crates/talune-engine-dispatch`;
-- cliente do named pipe, framing do cliente, handshake do cliente, supervisão ou
-  reconexão, que vivem em `talune-core/crates/talune-engine-pipe`;
-- adapter entre `interface` e `talune-player`;
-- cofre Keychain validado em macOS (`apple/secret` existe com paridade DPAPI,
-  mas o gate macOS ainda não rodou);
-- release, tag ou empacotamento;
-- áudio nativo de mobile, que fica no `talune-client`.
+- backend Linux (`audio/linux`, PipeWire/ALSA), servidor Unix socket e cofre
+  Secret Service — fase 7;
+- root Linux do engine em `client/engine` — fase 7;
+- validação de hardware CoreAudio/Keychain no runner macOS (o código existe, o
+  gate nativo depende do CI macOS);
+- áudio nativo de mobile, que fica no `client/`.
 
 ## 4. Migração
 
@@ -90,19 +83,13 @@ do CoreAudio em macOS, que ainda não rodou.
 
 ## 5. Próximos passos
 
-1. Montar o composition root `taluned-win` no `talune-client` sobre
-   `talune-audio-sidecar` e `talune-audio-secret`; ele cria o pipe, aceita a
-   conexão e chama `session::serve`.
-2. Injetar o despacho de `talune-core/crates/talune-engine-dispatch` no
-   composition root do `talune-client`. O servidor de sessão deste repo não
-   interpreta domínio: recebe o snapshot pela porta local `SnapshotSource`,
-   implementada pelo consumidor.
-3. Escrever o adapter `talune-player::Output` sobre `talune-audio-interface` no
-   consumidor.
-4. Portar o mesmo adapter para `talune-audio-apple`.
-5. Validar o Keychain em runner macOS (`cd apple`: `fmt`, `build --release`,
-   `clippy`, `test` cobrindo `apple/secret`) antes de o cliente macOS consumir
-   o cofre.
+1. Implementar o backend Linux em `audio/linux` (PipeWire/ALSA) e o servidor
+   Unix socket com o contrato de `protocol/docs/specs/transport-ipc.md`.
+2. Implementar o cofre Secret Service (libsecret) atrás do `SecretStore`.
+3. Ligar o root Linux em `client/engine` com o módulo `linux.rs`.
+4. Validar CoreAudio/Keychain no runner macOS e as sondas de hardware Windows
+   com `--test-threads=1`.
+5. Fechar o empacotamento Linux (`.deb`/binário antes do Flatpak).
 
 ## 6. Comandos
 
@@ -135,14 +122,14 @@ cargo test
 ## 7. Invariantes
 
 - Áudio não conhece contrato, core, UI nem domínio.
-- Cliente de transporte não entra neste repo. O servidor do pipe entra; o
-  cliente, framing do cliente, timeout, reconexão e supervisão ficam no core.
+- Cliente de transporte não entra nesta área. O servidor do pipe entra; o
+  cliente, framing, timeout, reconexão e supervisão ficam no core.
 - O servidor de sessão não interpreta `state` nem métodos de domínio; só
   serializa, numera e filtra. A porta local `SnapshotSource` é implementada
   pelo consumidor.
 - O despacho de domínio não mora aqui. Ele fica em
-  `talune-core/crates/talune-engine-dispatch`, é portátil e é injetado pelo
-  composition root do `talune-client`.
+  `core/crates/talune-engine-dispatch`, é portátil e é injetado pelo
+  composition root em `client/`.
 - Snapshot e `seq` são estáveis por conexão; nenhum evento incremental atravessa
   a montagem do snapshot.
 - Segredo não tem `Debug`, não aparece em log e só é tocado na thread dedicada.

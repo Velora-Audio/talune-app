@@ -1,276 +1,148 @@
 # AGENTS.md — Velora Audio
 
-Guia para agentes de IA e humanos que abrem `D:\Velora Audio` no Zed.
+Guia para agentes de IA e humanos no monorepo `velora-audio`.
 
-## 1. Como esta pasta funciona
+## 1. Workspace
 
-A raiz é um repositório meta (`velora-audio`). Ele versiona apenas os arquivos
-de meta: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
-`SECURITY.md`, `LICENSE`, `.editorconfig`, `.gitattributes`, `.gitignore`,
-`.github`, `.agents`, `docs`, `skills-lock.json`, `project-map.json` e
-`GOALS.md`. Os repositórios de produto ficam dentro dela e são ignorados pelo
-Git da raiz.
+Este repositório é o produto inteiro. `protocol/`, `core/`, `audio/`, `client/`
+e `design/` são áreas do mesmo workspace Cargo, não repos independentes.
 
-Decisões estruturais do workspace ficam em `docs/adr`. O ADR 0001 aceita Svelte
-5 com Tauri 2 como stack do cliente. O ADR 0002 define a topologia de
-repositórios: transporte no core, áudio nativo em `talune-audio` e mobile no
-cliente. O ADR 0003 separa a versão da wire da versão do artefato. O ADR 0004
-coloca o despacho de domínio portátil no core e o composition root no cliente. O
-ADR 0005 fixa a regra dura de camada (R1 a R8): a UI não decide, não infere
-campo e não é fonte de verdade; na dúvida, a regra vai para o Rust.
-
-`C:\Users\gusmunix\Desenvolvimento\Velora Audio` e `D:\Velora Audio` apontam
-para o mesmo workspace. Trate qualquer caminho em `C:` como atalho para `D:`.
-
-Cada subpasta de produto é um repositório independente, com `AGENTS.md`, `docs`,
-`docs/specs`, `.agents/skills` e `skills-lock.json` próprios.
-
-| Pasta | Papel |
+| Caminho | Papel |
 | --- | --- |
-| `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | núcleo Rust portátil, com transporte em `talune-engine-pipe` e despacho em `talune-engine-dispatch` |
-| `talune-audio` | áudio nativo: sidecar WASAPI, DPAPI, armazenamento de segredo e CoreAudio |
-| `talune-design` | tokens, UI/UX, tipografia e assets |
-| `talune-client` | cliente Svelte 5 + Tauri 2: shell, UI, empacotamento e áudio nativo de mobile |
-| `labs` | acervo de pesquisa: catálogo de bibliotecas, licenças e refs (ignorado pelo Git) |
+| `protocol/` | contrato, schema, fixtures e `FakeDaemon` |
+| `core/` | domínio Rust, transporte (`talune-engine-pipe`) e despacho (`talune-engine-dispatch`) |
+| `audio/` | `interface/`, WASAPI/cofre em `windows/`, CoreAudio/Keychain em `apple/` |
+| `client/` | shell Tauri, UI Svelte, composition root Windows e MacEngine |
+| `design/` | tokens, tipografia, cor, movimento e assets |
+| `docs/` | ADRs e specs da raiz |
+| `scripts/` | ferramentas do monorepo |
+| `Cargo.toml` / `Cargo.lock` | workspace e lock únicos |
+| `project-map.json` | mapa de responsabilidades e camadas |
 
-As antigas plataformas nativas foram aposentadas e não fazem parte do workspace.
+`talune-app` fica fora: é o canal público de release, updater e `latest.json`.
+Os cinco repos antigos estão arquivados no GitHub; não os edite nem tente
+checkout de irmãos. Não existe `TALUNE_REPOS_TOKEN` no fluxo atual.
 
-Abra a raiz no Zed para enxergar todos os repos. Antes de editar, entre na
-pasta do repo e leia `AGENTS.md` e `docs/route.md`.
+Decisões estruturais: [ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md)
+e [spec da fusão](docs/specs/2026-11-26-fusao-monorepo.md).
 
 ## 2. Ordem de trabalho
 
-1. Contrato: `talune-protocol`.
-2. Núcleo: `talune-core`.
-3. Áudio: `talune-audio`.
-4. Design: `talune-design`.
-5. Cliente: `talune-client`.
+1. `protocol/`: nomes, tipos, versão, schema e fixtures.
+2. `core/`: regra de domínio, dispatch e transporte.
+3. `audio/`: só o que toca o SO.
+4. `design/`: token, tipografia, asset e regra de uso.
+5. `client/`: shell, UI, composição e empacotamento.
 
-Nunca comece pelo cliente quando a mudança é de contrato, de núcleo ou de
-áudio. Nunca faça fork local de tipo do protocolo. O cliente consome o contrato
-e os tokens; não implementa catálogo, auth, fila nem decode. O áudio mobile fica
-em plugin nativo, sem regra de negócio.
+Nunca comece pelo cliente quando a mudança é de contrato, core ou áudio. Nunca
+faça fork local de tipo do protocolo. O cliente consome o contrato e os tokens;
+não implementa catálogo, auth, fila nem decode.
 
-## 3. Specs e skills
+## 3. Comandos e gate
 
-Toda spec nasce da skill `spec-driven-development`. Toda decisão estrutural
-vira ADR pela skill `documentation-and-adrs`. Contrato passa por
-`api-and-interface-design`. Implementação usa a skill da stack: `rust`,
-`svelte`, `tauri-development`, `kotlin-development` ou `swift`.
+Do root:
 
-Cada repo tem seus próprios packs e o `skills-lock.json` correspondente. Não
-copie skill entre repos sem atualizar o lock.
-
-A raiz tem uma biblioteca ampla em `.agents/skills` (47 packs) e seu próprio
-`skills-lock.json`. Use a raiz para processo e a cópia do repo para a stack.
-
-O fluxo operacional de branch, versão, pipeline e release está na skill
-`talune-release-and-versioning`.
-
-## 4. Pesquisa e licenças
-
-`labs/` é o acervo de pesquisa, ignorado pelo Git, com duas bases:
-
-| Caminho | Conteúdo |
-| --- | --- |
-| `labs/libs/libs.json` | 94.085 crates no escopo do produto, com licença e política |
-| `labs/libs/audio.json` | 8.666 crates de áudio e vídeo |
-| `labs/libs/core.json` | 21.434 crates de domínio |
-| `labs/libs/copyleft.json` | 8.537 crates com copyleft |
-| `labs/libs/deps.json` | dependências diretas usadas pelos 25 refs |
-| `labs/refs/` | 52 repositórios clonados, sem `.git`, somente leitura |
-| `labs/refs/refs.json` | ficha de cada ref: licença, resumo, stack, API, LOC |
-
-Antes de adicionar dependência ou copiar solução, consulte o acervo e siga
-`labs/AGENTS.md`. Regra curta: permissivo pode ser reutilizado com aviso; GPL,
-AGPL, BUSL, proprietário ou sem licença servem apenas para leitura e
-reimplementação independente.
-
-## 5. Regras de produto
-
-- UI em Svelte 5 sobre Tauri 2 em todos os alvos. O WebView é o do sistema:
-  WebView2 no Windows, WKWebView no Apple e System WebView no Android. Sem
-  Electron, sem Chromium embutido, sem Node no runtime e sem SSR.
-- Rust onde reduz risco ou compartilha lógica: núcleo, contrato, transporte do
-  engine, áudio nativo, shell Tauri e ferramentas.
-- O transporte do engine vive em `talune-core/crates/talune-engine-pipe`:
-  cliente do named pipe, supervisor do processo do sidecar e serialização do
-  wire. O crate é gated por alvo e não depende de `talune-api` nem de
-  `talune-player`.
-- O despacho de domínio vive em `talune-core/crates/talune-engine-dispatch`:
-  método do wire para API do core, validação de parâmetro, erro de protocolo e
-  snapshot de sessão. É portátil, roda nos cinco alvos e não chama API de SO,
-  socket nem processo.
-- O áudio nativo vive em `talune-audio`: sidecar WASAPI, DPAPI, armazenamento de
-  segredo e CoreAudio. Não depende de UI.
-- A normalização de dados vindos do engine, incluindo `trackResult` e
-  `lyricsResult`, fica no `talune-core`, porque é transformação portátil e roda
-  nos cinco alvos.
-- Windows: `windows-rs` é o binding canônico para Win32, COM e WinRT no motor de
-  áudio e no transporte; toolchain MSVC; shell Tauri em Rust; sem C# ou .NET.
-- Apple: shell Tauri sobre WKWebView; CoreAudio no `talune-audio`;
-  `AVAudioSession`/`AVPlayer` no cliente.
-- Android/TV: shell Tauri sobre System WebView; Media3 no cliente.
-- Nenhum segredo em commit, log, fixture ou doc. Token, JWT, `device_code` e URL
-  assinada nunca cruzam para o WebView.
-- Nenhum bypass de DRM.
-- Nenhum código GPL/AGPL no binário.
-- Commits atômicos e Conventional Commits.
-- Mudança de comportamento atualiza spec, status e rota.
-
-## 6. Temas privados
-
-`labs/refs` contém engenharia reversa e código de terceiros. Nada dele entra em
-repositório de produto, spec, doc, código, commit, issue ou resposta como
-cópia. Use como referência de comportamento e protocolo, nunca como fonte de
-implementação, e nunca versione `labs/`.
-
-Os demais temas privados da raiz continuam fora de qualquer repositório de
-produto. Não transforme esse material em requisito de produto.
-
-## 7. Comandos por repo
-
-```powershell
-# talune-core e talune-protocol
+```bash
 cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo test -p talune-protocol
+cargo test -p talune-api -p talune-cli -p talune-engine-dispatch \
+  -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
+cargo test -p talune-audio-interface -p talune-audio-apple
+cargo test -p talune-client
+cargo build --release -p talune-client
+```
 
-# talune-audio
-cd talune-audio/windows
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+Frontend:
 
-cd ../apple
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-
-# talune-client
-cd talune-client
+```bash
+cd client
 npm ci
 npm run check
 npm run test
-cd src-tauri
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+npm run build
+npm run lint:css
 ```
 
-## 8. Git
+Design:
 
-- Um commit por repo, não um commit para a raiz inteira.
-- A raiz versiona apenas o meta: `AGENTS.md`, `README.md`, `.editorconfig`,
-  `.gitignore`, `.github`, `.agents`, `docs`, `skills-lock.json`,
-  `project-map.json` e `GOALS.md`.
-- Duas linhas de versão: a wire (`MAJOR.MINOR`, só no protocolo) e o artefato
-  (`MAJOR.MINOR.PATCH`, em cada repo). A tabela única está no ADR 0003.
-- Tag `vX.Y.Z` por repo, igual à linha primária: wire no protocolo, artefato
-  nos demais. Tag não existe sem entrada correspondente no `CHANGELOG.md`.
-- Bump de contrato: tag no protocolo, depois no core, depois no áudio, no
-  design e no cliente.
-- Só o dono cria tag, sobe MAJOR ou declara `1.0.0`. Agente sobe PATCH/MINOR e,
-  na wire, MINOR com spec aprovada.
-- 1.0.0 do produto, declarado pelo dono em 2026-11-11: `talune-protocol` crate
-  1.0.0 com wire 1.23 e tag `v1.23.0`; `talune-core`, `talune-audio` e
-  `talune-client` em 1.0.0 com tag `v1.0.0`.
-- Pipeline de build e teste roda só em `push` na `main`; `develop`, `staging`,
-  `release/*`, `hotfix/*`, feature e PR não disparam CI. O gate local é a
-  barreira antes do merge.
-- Fluxo de integração: feature → develop → staging → main; `release/x.y.z` e
-  `hotfix/*` seguem o mesmo destino.
-- Nunca reescreva tag publicada.
-- Nunca faça push de `.env`, token ou artefato de build.
+```bash
+python design/generators/validate.py
+python design/generators/gen_tokens.py
+python design/generators/preview/build.py --check
+```
 
-## 9. Auditoria
+Build de release é sempre por pacote (`-p`), nunca `--workspace`: a unificação
+de features do workspace não pode esconder feature faltante de um consumidor.
+`cargo-deny` roda com `deny.toml`; o grafo de camadas roda
+`python3 scripts/check-layers.py`.
 
-Antes de finalizar:
+Windows usa MSVC. O root Linux do `client/engine` só existe na fase 7; no
+Linux ele emite `compile_error!` de propósito. macOS usa MacEngine e CoreAudio.
+O gate de PR é Linux; Windows/macOS rodam no push da `main` por filtro de
+caminho.
 
-1. `git status` limpo no repo tocado.
-2. `cargo fmt`, `clippy` e `test` verdes; `svelte-check` e `vitest` verdes no
-   cliente.
-3. Links de documentação válidos.
-4. Nenhuma menção a tema privado.
-5. `skills-lock.json` batendo com `.agents/skills`.
-6. `CHANGELOG.md` e `docs/status.md` atualizados quando o comportamento muda.
-7. Toda tag `vX.Y.Z` tem entrada `[X.Y.Z]` no `CHANGELOG.md`; no protocolo, a
-   tag bate com `PROTOCOL_MAJOR`/`PROTOCOL_MINOR` e a entrada com o crate; nos
-   demais, a tag bate com o manifesto. A linha do repo na tabela do ADR 0003
-   bate com o manifesto e a wire.
+## 4. Camadas (R1–R8)
 
-## 10. Shell
+O [ADR 0005](docs/adr/0005-hard-layer-rule-client-vs-rust.md) é vinculante:
 
-Windows tem Coreutils for Windows (`winget install Microsoft.Coreutils`). Use
-os comandos Unix nativos no PowerShell: `ls`, `cat`, `grep`, `find`, `xargs`,
-`sort`, `tee`, `head`, `tail`, `wc`. Não traduza para `Get-ChildItem`,
-`Select-String` ou cmdlets equivalentes.
+- **R1.** A UI não decide. Envia intenção e exibe o que o core devolve.
+- **R2.** A UI não infere campo; dado derivado chega tipado do core.
+- **R3.** A verdade mora no core; persistência não tem a UI como fonte.
+- **R4.** Otimismo é só visual, com prazo, e nunca é persistido.
+- **R5.** Um comando Tauri é uma intenção mapeada para um método do wire; os
+  comandos locais são declarados. Trava em `client/src-tauri/src/r5.rs`.
+- **R6.** Regra que valeria para TV/mobile/outra UI é do core.
+- **R7.** Na dúvida, vai para o Rust; mover regra do core para o cliente é
+  proibido.
+- **R8.** Contrato primeiro; sem campo, o controle aparece desabilitado e nunca
+  simulado.
 
-Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
-alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
-`dir`, `more`, `expand`, `kill`, `timeout` e `whoami` não são fornecidos.
+`deny.toml` trava as arestas de domínio, áudio e engine-pipe; o script de
+camadas cobre `windows`/`objc2-*` e as arestas de `src-tauri`. O áudio não
+depende de UI; o core não conhece UI, janela, device ou ciclo de vida de app.
 
-## 11. Mapa de funções
+## 5. Contrato, versão e release
 
-[`project-map.json`](project-map.json) é a fonte de verdade de responsabilidades
-por repo, pacote, arquivo, símbolo e camada.
+- A wire é `PROTOCOL_MAJOR.PROTOCOL_MINOR` (hoje `1.25`) e vive no
+  `protocol/`; é a única fonte de versão de handshake.
+- O produto tem uma versão, um [CHANGELOG.md](CHANGELOG.md) e uma tag
+  `vX.Y.Z` por release. Não crie tag por área.
+- Crate versions podem acompanhar o produto, mas a tag e o CHANGELOG são únicos.
+- `main` é trunk; branches curtas; um PR vira um commit por squash.
+- Release: push de tag `v*` dispara `.github/workflows/release.yml`, que builda
+  Windows e macOS no mesmo SHA e publica no `talune-app` com
+  `TALUNE_RELEASE_TOKEN`. O updater monta `latest.json` no job `manifest`.
+- Nenhum push de tag ou release sem ordem do dono. Não reescreva tag publicada.
 
-Antes de criar ou mover uma função:
+## 6. Docs e skills
 
-1. Procure a capability em `routing`.
-2. Confirme o dono em `repos[].packages[].files[].functions`.
-3. Se a capability não existir, decida a camada e atualize o JSON no mesmo
-   commit.
-4. Se o código divergir do mapa, corrija o código ou o mapa antes de concluir.
+- A verdade do estado é `core/docs/status.md` e `client/docs/status.md`; se um
+  doc antigo divergir, corrija o doc.
+- ADR novo em `docs/adr`; spec nova em `docs/specs` ou na área.
+- `project-map.json` é atualizado no mesmo commit de mudança estrutural.
+- Um `AGENTS.md` na raiz e um por área. As skills ficam só em
+  `.agents/skills` na raiz, com o `skills-lock.json` único; não crie cópia por
+  área.
+- CHANGELOGs antigos estão em `docs/archive/changelogs/`; eles são histórico,
+  não fonte ativa.
 
-Regra de corte: UI, janela, permissão de sistema e ciclo de vida de app não
-entram no core. Catálogo, auth, fila e decode não entram no app nem no áudio.
-Contrato não carrega regra de negócio, áudio ou UI.
+## 7. Produto e segurança
 
-- Entra em `talune-engine-pipe`: cliente do named pipe, framing, handshake,
-  timeout, reconexão, supervisão do processo do sidecar e serialização do wire.
-  Fica gated por `cfg(target_os)` e não depende de `talune-api` nem de
-  `talune-player`.
-- Entra em `talune-engine-dispatch`: despacho de domínio portátil — método do
-  wire para API do core, validação de parâmetro, erro de protocolo e snapshot de
-  sessão. Não chama API de sistema operacional, não abre socket nem processo e
-  depende de `talune-protocol` e dos crates de domínio do core.
-- Entra em `talune-audio`: só o que toca API de sistema operacional — sidecar
-  WASAPI, servidor do named pipe, DPAPI, armazenamento de segredo e CoreAudio.
-- Entra no `talune-client`: shell Tauri, UI Svelte, composition root do engine e
-  áudio nativo de mobile (Media3 e `AVAudioSession`). O composition root injeta
-  dispatch e áudio; não mapeia método nem implementa catálogo, auth, fila,
-  decode ou regra de negócio.
+- UI Svelte 5 sobre Tauri 2 em todos os alvos, com WebView do sistema. Sem
+  Electron, Chromium embutido, Node no runtime ou SSR.
+- Rust no contrato, core, transporte, áudio, shell e ferramentas.
+- Windows: `windows-rs`, WASAPI e toolchain MSVC. Apple: CoreAudio/Keychain e
+  MacEngine. Linux: fase 7 (PipeWire/ALSA, Unix socket, Secret Service).
+- Nenhum segredo em commit, log, fixture, doc ou issue. Token, JWT,
+  `device_code` e URL assinada nunca cruzam para o WebView.
+- Nenhum bypass de DRM. Nenhum código GPL/AGPL/BUSL no produto. MPL-2.0 é
+  exceção rastreada em `deny.toml`.
+- Não copie código de `labs/` sem checar licença; `labs/` fica fora do
+  monorepo.
 
-## 12. Metas
+## 8. Review
 
-[`GOALS.md`](GOALS.md) é a fila de estabilização e as metas de backend por
-camada. Consulte antes de abrir frente nova. O catálogo de referências do lab
-fica em `labs/refs/refs.json` e serve para leitura, nunca para cópia.
-
-## 13. Tabela de Governança de Skills para Delegação
-
-Quando delegar tarefas para subagentes, use rigorosamente este mapeamento de skills:
-
-| Quando chamar agente para | Skills a pedir |
-|---|---|
-| **Spec ou análise** (qualquer repo) | `spec-driven-development`, `documentation-and-adrs`, `planning-and-task-breakdown` (raiz ou core) |
-| **Contrato e protocolo** (`talune-protocol`) | `api-and-interface-design`, `rust-testing`, `rust-best-practices`, `security-best-practices` |
-| **Implementar no core** | `rust`, `rust-best-practices`, `rust-patterns`, `rust-async-patterns`, `rust-testing`, `test-driven-development`, `clean-architecture`; para refatorar, `rust-refactor-helper` e `rust-code-navigator`; para traits, `rust-trait-explorer` |
-| **Áudio nativo** (`talune-audio`) | `rust`, `rust-engineer`, `rust-async-patterns`, `rust-testing`, `security-best-practices` (cofre e DPAPI) |
-| **Cliente Svelte** | `svelte-core-bestpractices`, `svelte5-best-practices`, `svelte-code-writer`, `talune-css`, `modern-css`, `test-driven-development` |
-| **Shell Tauri em Rust** (`src-tauri`) | `tauri-development`, `rust-best-practices`, `rust-patterns`, `security-best-practices` |
-| **Acessibilidade e UI** | `ui-design`, `ux-design`, `web-design-guidelines`, `modern-web-guidance`; para movimento, `motion` e `animation-performance`; para desempenho, `web-perf` |
-| **Tokens e design** (`talune-design`) | `design-systems`, `modern-css`, `ui-design`, `ux-design` |
-| **Revisão** | `code-review-and-quality` (raiz ou core), `doubt-driven-development` para decisão de alto risco |
-| **Bug ou falha de teste** | `debugging-and-error-recovery` (raiz) |
-| **Migração ou remoção** | `deprecation-and-migration` (raiz) |
-| **Branch, PR e merge** | `git-workflow-and-versioning` (raiz ou core), `ci-cd-best-practices` e `github-actions-efficiency` (protocolo, core, design) |
-
-Ajustes nos prompts:
-- Agente que escreve código: `test-driven-development` sempre.
-- Agente de merge mecânico: `git-workflow-and-versioning`, e nada de skill de linguagem.
-- Não pedir `svelte-runes`: o `AGENTS.md` do cliente deixou de fora de propósito, por conflitar com as outras duas de Svelte.
-- Não pedir `auth-implementation-patterns` no cliente: a tela de auth mostra estado, não implementa auth.
-
+- Leia o diff, a spec e o status da área.
+- Confirme que o gate local passou e que não há path de repo irmão.
+- Confirme que a mudança respeita R1–R8, o contrato e o CHANGELOG único.
+- Em dúvida, mova a regra para o Rust; não a esconda na UI.

@@ -1,39 +1,39 @@
 # AGENTS.md — Talune Audio
 
-Instruções para agentes de IA e humanos neste repositório. Leia
+Instruções para agentes de IA e humanos nesta área. Leia
 [docs/route.md](docs/route.md) antes de qualquer tarefa.
 
-## 1. Papel deste repo
+## 1. Papel desta área
 
 O cliente do produto é um só: Svelte 5 sobre Tauri 2, nos cinco alvos. Este
-repositório contém o áudio nativo que ele consome. Ele só recebe código que toca
+área contém o áudio nativo que o cliente consome. Ele só recebe código que toca
 API de sistema operacional: sidecar WASAPI, servidor de named pipe, DPAPI,
 armazenamento de segredo e CoreAudio.
 
 Regra de corte: se a mudança não chama API de sistema operacional, ela não
-pertence a este repositório.
+pertence a esta área.
 
 Não entram aqui:
 
 - catálogo, auth, biblioteca, fila e decode;
 - normalização de dados do engine, incluindo `trackResult` e `lyricsResult`;
 - cliente do named pipe, timeout, reconexão e supervisão de processo, que vivem
-  em `talune-core/crates/talune-engine-pipe`; o servidor do pipe fica aqui;
+  em `core/crates/talune-engine-pipe`; o servidor do pipe fica aqui;
 - UI, janela, permissão de app e empacotamento;
 - contrato e tipos do protocolo.
 
 ## 2. Dependências
 
-- Este repo não depende de `talune-protocol` nem de `talune-core`.
+- Esta área não depende de `protocol/` nem de `core/`.
 - `interface/` define as portas locais de áudio. O adapter entre essas portas e
-  o contrato do core mora no composition root do `talune-client`.
+  o contrato do core mora no composition root do `client/`.
 - Windows: `windows-rs` é o binding canônico de Win32, COM e WinRT. Toolchain
   MSVC. Sem C#, sem .NET.
 - Apple: CoreAudio em crate próprio. O crate `apple` não exige Windows e o crate
   Windows não exige macOS.
 - Nenhum crate GPL, AGPL ou BUSL no grafo de dependências.
 
-## 3. Mapa do repositório
+## 3. Mapa da área
 
 | Caminho | Conteúdo |
 | --- | --- |
@@ -95,14 +95,14 @@ causa do SDK e das crates `objc2`.
     `CHANGELOG.md`.
 11. Commits atômicos e Conventional Commits.
 12. Regra dura de camada (ADR 0005 da raiz,
-    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): este repo só entrega o
+    `docs/adr/0005-hard-layer-rule-client-vs-rust.md`): esta área só entrega o
     fato da saída (formato negociado, modo, fallback). Quem decide o que isso
     significa para o usuário é o core; a UI só exibe.
 
 ## 6. Fluxo
 
 1. Ler `docs/route.md` e `docs/status.md`.
-2. Confirmar se a mudança toca API de SO. Se não, ela pertence a outro repo.
+2. Confirmar se a mudança toca API de SO. Se não, ela pertence a outra área.
 3. Implementar em fatia pequena com teste.
 4. Rodar `cargo fmt`, `cargo clippy` e `cargo test` na árvore afetada.
 5. Atualizar status, rota e changelog.
@@ -130,24 +130,13 @@ comandos Unix nativos no PowerShell: `ls`, `cat`, `grep`, `find`, `xargs`,
 Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
 alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 
-## 9. Git e branches
+## Git e branches
 
-| Branch | Papel | Origem | Destino |
-| --- | --- | --- | --- |
-| `main` | produção; única que roda CI | `staging`, `release/*` ou `hotfix/*` | tag |
-| `staging` | pré-release | `develop` ou `release/*` | `main` |
-| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `staging` |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | `develop` |
-| `release/x.y.z` | estabilização | `develop` | `staging` e `main` |
-| `hotfix/*` | correção urgente | `main` | `main` e `develop` |
-
-- CI roda só em push na `main`; `develop`, `staging`, `release/*`, `hotfix/*`, feature e PR não disparam pipeline. O gate local é a barreira antes do merge.
-- Nunca commit ou push direto em `main`; o merge vem de `staging` ou `release/*`.
-- Tag `vX.Y.Z` por repo, cobrindo as duas árvores Cargo, só com entrada
-  `[X.Y.Z]` no `CHANGELOG.md`.
-- 1.0.0 do produto (decisão do dono em 2026-11-11): workspace e crates Apple
-  em 1.0.0, tag `v1.0.0`.
-- Só o dono cria tag.
-- Nunca reescreva tag publicada.
-- Não use `--no-verify`.
-- Fluxo, versão e tag: skill `talune-release-and-versioning` na raiz e ADR 0003.
+- Trunk-based: `main` e branches curtas. `develop`, `staging` e `release/*`
+  foram aposentados no ADR 0006.
+- PR para `main`; um PR vira um commit por squash. Não commite nem faça push
+  direto em `main`.
+- CI em PR (Linux) e em push na `main` (Windows/macOS por filtro de caminho);
+  os workflows ficam na raiz.
+- Release é uma tag `vX.Y.Z` na `main`; não crie tag por área.
+- Conventional Commits; não use `--no-verify`.

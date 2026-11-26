@@ -5,15 +5,14 @@ empacotados nesta release e não há build mobile no repositório.
 
 | Formato | Plataforma | Estado | Como gerar |
 | --- | --- | --- | --- |
-| `.app` + `.dmg` | macOS | pronto | `./scripts/build-mac.sh` ou `release-macos.yml` |
+| `.app` + `.dmg` | macOS | pronto | `./scripts/build-mac.sh` ou `release.yml` |
 | Homebrew cask | macOS | pronto (modelo + cask local com SHA) | `build-mac.sh` gera `dist/homebrew/talune.rb` |
-| MSI + NSIS | Windows | pronto (alvo nativo do Tauri) | `scripts/build-windows.ps1` ou `release-windows.yml` |
+| MSI + NSIS | Windows | pronto (alvo nativo do Tauri) | `scripts/build-windows.ps1` ou `release.yml` |
 | MSIX | Windows | fora do Tauri; script + Windows SDK + assinatura | `scripts/build-msix.ps1` |
 | Flatpak | Linux | não viável agora (engine Linux ausente) | ver seção Flatpak |
 
-Nenhum desses builds roda automaticamente. O CI roda só em `push` na `main`; os
-releases macOS e Windows são `workflow_dispatch`. MSIX e Flatpak são
-locais/manuais.
+O release é disparado por tag `v*` no `release.yml`; o CI roda em PR e em
+`push` na `main`. MSIX e Flatpak são locais/manuais.
 
 ## macOS
 
@@ -28,8 +27,8 @@ brew install --cask ./dist/homebrew/talune.rb
 Saída:
 
 ```text
-src-tauri/target/<alvo>/release/bundle/macos/Talune.app
-src-tauri/target/<alvo>/release/bundle/dmg/Talune_<versão>_<arch>.dmg
+target/<alvo>/release/bundle/macos/Talune.app
+target/<alvo>/release/bundle/dmg/Talune_<versão>_<arch>.dmg
 dist/homebrew/talune.rb
 ```
 
@@ -56,7 +55,8 @@ O `build:sidecar` compila o `taluned-win` e copia para `src-tauri/binaries/`
 (ignorado pelo git): sem ele o `tauri-build` falha com recurso ausente, em
 máquina nova e no CI.
 
-Saída, em `src-tauri/target/release/bundle` (ou em `$env:CARGO_TARGET_DIR/release/bundle`):
+Saída, em `target/release/bundle` na raiz do monorepo (ou em
+`$env:CARGO_TARGET_DIR/release/bundle`):
 
 ```text
 msi/Talune_1.0.0_x64_en-US.msi
@@ -71,12 +71,10 @@ para não quebrar o `windres` do toolchain GNU.
 .\scripts\build-windows.ps1
 ```
 
-O `release-windows.yml` faz o mesmo no runner `windows-2022` por dispatch na
-`main`: checkout dos quatro repos, gate (`check`, `test`, engine), build
-`msi,nsis`, artifact e anexo direto no release do `talune-app` com o secret
-`TALUNE_RELEASE_TOKEN` (só o dono cria; `TALUNE_REPOS_TOKEN` só lê os irmãos).
-Para a 1.0.0, dispare com `tag: v1.0.0`, `protocol_ref: v1.23.0`, `core_ref:
-v1.0.0` e `audio_ref: v1.0.0`.
+O job Windows do `release.yml` roda em `windows-2022` a partir da tag `v*` (ou
+de um dispatch com a tag): checkout do monorepo, gate, `npm run build:sidecar`,
+build `msi,nsis` e anexo direto no release do `talune-app` com
+`TALUNE_RELEASE_TOKEN`. Não há `*_REF`; os dois jobs usam o mesmo SHA.
 
 ### MSIX
 
@@ -123,12 +121,11 @@ com `/S` e o MSI com `/quiet`. O instalador precisa ser assinado.
 
 ## Atualização automática (checklist de release)
 
-1. Dispare `release-windows` e `release-macos` na `main` com a mesma `tag`
-   (`vX.Y.Z` no `talune-app`); cada um sobe os instaladores, os artefatos do
-   updater (`*-setup.exe`/`*.msi`/`.app.tar.gz` + `.sig`) e o fragmento da
-   própria plataforma (`latest-windows.json` / `latest-darwin.json`).
-2. Confira que o `updater-manifest.yml` rodou (dispara sozinho ao concluir
-   os dois; aceite `workflow_dispatch` com a `tag` se algum falhar) e que o
+1. Crie a tag `vX.Y.Z` na `main` (ou dispare `release.yml` com a tag). Os jobs
+   Windows e macOS sobem os instaladores, os artefatos do updater
+   (`*-setup.exe`/`*.msi`/`.app.tar.gz` + `.sig`) e o fragmento da própria
+   plataforma (`latest-windows.json` / `latest-darwin.json`).
+2. Confira que o job `manifest` do `release.yml` rodou depois dos dois e que o
    `latest.json` do release tem as cinco chaves: `windows-x86_64` (aponta
    para o NSIS, fallback), `windows-x86_64-nsis`, `windows-x86_64-msi`,
    `darwin-aarch64` e `darwin-x86_64` (ambas para o mesmo `.app.tar.gz`

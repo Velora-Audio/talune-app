@@ -1,16 +1,17 @@
 # Rota do Talune Client
 
-Atualizado em 2026-11-11. Este repositório inicia um histórico novo.
+Atualizado em 2026-11-26. Esta é a área `client/` do monorepo; `docs/status.md`
+vence a rota.
 
 Leia este arquivo antes de qualquer tarefa. Se código e documento divergirem, o
 código vence: corrija o documento antes de continuar.
 
 ## 1. Fase atual
 
-Fase 3 do programa 0.1 (shell). O scaffold existe, compila e passa no gate. O
-shell fala com o core pelo pipe no Windows e por `dispatch` in-process no macOS;
-Home, Busca, Detalhe, Coleção, Explorar e Feed já consomem contrato e as demais
-telas seguem placeholders de rota.
+O shell fala com o core pelo pipe no Windows e pelo `dispatch` in-process no
+macOS. Home, Busca, Detalhe, Coleção, Explorar, Feed, Auth, Fila, Tocar agora,
+Configurações e atualização automática já têm UI; `docs/status.md` é a fonte do
+que está pronto e do que falta.
 
 ## 2. Implementado
 
@@ -22,9 +23,9 @@ telas seguem placeholders de rota.
 | Tokens e base CSS | `src/styles/`, `scripts/sync-tokens.mjs` | tokens e fontes sincronizados com lock SHA-256; derivado só com consumidor, reset, utilitário mínimo e `<style>` scoped no shell e nas rotas |
 | Shell Tauri | `src-tauri/` | Tauri 2, `frontendDist` em `../dist`, 67 comandos e o esquema de URI `talune-cover`: pipe no Windows, `MacEngine::dispatch` in-process no macOS e `engine_unavailable` nas demais; bandeja (`src-tauri/src/tray.rs`) com menu Mostrar/Tocar-Pausar/Próxima/Anterior/Sair e preferência de fechar em `janela.json`; fake atrás de `TALUNE_FAKE=1`; login real e primeira saída de áudio não validados em runtime (validar só em Mac real) |
 | Composition root Windows | `engine/` | `taluned-win`: liga dispatch, sidecar WASAPI, cofre e `TidalResolver` com sessão; sem `tauri-build` |
-| Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `talune-audio-apple`, inicia deslogado e liga `LoginManager`; instalado no `setup` do shell (`OnceLock`) e chamado por `engine::request` no macOS; sem pipe, sem daemon |
+| Composition root macOS | `engine/src/mac.rs` | `MacEngine` in-process: injeta dispatch + CoreAudio via `audio-apple`, inicia deslogado e liga `LoginManager`; instalado no `setup` do shell (`OnceLock`) e chamado por `engine::request` no macOS; sem pipe, sem daemon |
 | Fronteira de segredo | `src-tauri/build.rs`, `src-tauri/capabilities/main.json` | permissão por comando, sem segredo em DTO |
-| Empacotamento | `src-tauri/tauri.conf.json`, `src-tauri/tauri.windows.conf.json`, `src-tauri/tauri.microsoftstore.conf.json`, `scripts/build-sidecar.mjs`, `scripts/build-mac.sh`, `scripts/build-windows.ps1`, `scripts/build-msix.ps1`, `packaging/homebrew/talune.rb`, `packaging/msix/AppxManifest.xml` | `externalBin` e `beforeBundleCommand` só no Windows (`taluned-win`, MSI/NSIS gerados em GNU); no macOS o bundle é sem sidecar (MacEngine in-process), `build-mac.sh` gera `.app`/`.dmg` e cask com SHA-256, e `release-macos.yml` builda em `macos-14`; no Windows, `build-windows.ps1` gera MSI/NSIS e `release-windows.yml` builda em `windows-2022` por dispatch com anexo no `talune-app`, e `build-msix.ps1` monta o MSIX (Windows SDK + assinatura); matriz em `docs/distribuicao.md`, Flatpak adiado (engine Linux ausente) |
+| Empacotamento | `src-tauri/tauri.conf.json`, `src-tauri/tauri.windows.conf.json`, `src-tauri/tauri.microsoftstore.conf.json`, `scripts/build-sidecar.mjs`, `scripts/build-mac.sh`, `scripts/build-windows.ps1`, `scripts/build-msix.ps1`, `packaging/homebrew/talune.rb`, `packaging/msix/AppxManifest.xml` | `externalBin` e `beforeBundleCommand` só no Windows (`taluned-win`, MSI/NSIS gerados em GNU); no macOS o bundle é sem sidecar (MacEngine in-process), `build-mac.sh` gera `.app`/`.dmg` e cask com SHA-256, e `release.yml` builda em `macos-14`; no Windows, `build-windows.ps1` gera MSI/NSIS e `release.yml` builda em `windows-2022` por dispatch com anexo no `talune-app`, e `build-msix.ps1` monta o MSIX (Windows SDK + assinatura); matriz em `docs/distribuicao.md`, Flatpak adiado (engine Linux ausente) |
 | CSP | `src-tauri/tauri.conf.json` | sem wildcard, `connect-src` só IPC; `img-src` e `media-src` só com o esquema local `talune-cover` (`talune-cover://localhost` e `http://talune-cover.localhost`) |
 | Capas e capa animada | `src-tauri/src/capas.rs`, `src/lib/ipc/capas.ts`, `src/components/comum/CabecalhoAlbum.svelte`, `src/components/configuracoes/SettingToggle.svelte`, `engine/src/media.rs` | esquema `talune-cover` serve `image.get`/`video.get`; `<video>` no cabeçalho do álbum; preferências `cover.quality`/`cover.animated` no core; composition root liga cache e settings ([spec](specs/2026-11-08-capas-por-esquema-local.md)) |
 | Configurações | `src/routes/Settings.svelte`, `src/components/configuracoes/`, `src/lib/configuracoes/`, `src/lib/ipc/atualizador.svelte.ts` | hierarquia Conta, Áudio › Qualidade, Áudio › Saída, Capas, Aparência, Idioma, Janela, Integrações › Last.fm e Sobre com ids estáveis (`conta`, `audio.qualidade`, `audio.saida`, `capas.animadas`, `aparencia`, `aparencia.transparencia`, `aparencia.accent`, `aparencia.selo`, `aparencia.tocador`, `idioma.preferencia`, `janela.fechar`, `scrobble.lastfm`, `sobre`, `sobre.versao`, `sobre.atualizacao`); busca por id, título, descrição, seção e palavras, sem caixa nem acento; deep link `#/settings/<secao>`; saída real com `devices.list`/`device.select` (`Padrão do sistema` primeiro e padrão inicial, envia `device: null`), `exclusive.set`, trava de volume (`volume_lock_reason`) e fallback (`output.fallback`, `device.recovered`); composition root observa o `DefaultWatcher` com `decide()` e re-seleciona o padrão sem erro; controles do contrato (`auth.logout`, `quality.set`, `cover.animated`, `client_info`, `scrobble.*`) e preferências locais de aparência e janela (`efeitos` aplica ou remove `data-material`, `modoTocador` escolhe pill ou barra compacta, `janela.fechar` lê e grava no shell por `janela_fechar_oculta_get`/`janela_fechar_oculta_set`, com o valor persistido em `janela.json`), sem simular campo do wire; opt-in `scrobble.enabled` e sessão só no cofre, `verification_uri` nunca cruza para o WebView; "Ouvindo agora" na Integrações refresca o status do scrobble a cada troca de faixa (espelho local; now-playing no wire é gap registrado na spec `2026-11-14-settings-janela-scrobble-ao-vivo.md`) e o idioma aplica na hora com a escolha "Sistema" persistida; Sobre com atualização automática conduzida pelo shell (`updater_*`, evento `talune://updater-status`), sem decisão na UI |
@@ -42,75 +43,17 @@ telas seguem placeholders de rota.
 | Páginas de álbum, artista e playlist | `src/routes/Detail.svelte`, `src/components/comum/` | `catalog_album`/`catalog_artist`/`catalog_playlist` com cabeçalhos, faixas, selo MAX oficial (`SeloQualidade`) só quando é MAX, `ano · N faixas · duração` no álbum, cabeçalho sem borda inferior, título de seção só no artista (`Músicas populares`), selo de qualidade em playlist só para o que não é lossless comum, trilhos de 5–10 colunas com passo 1 em 1, play só no hover da capa, lista de faixas sem cabeçalho de colunas (um clique seleciona, dois tocam, play em faixa já tocando alterna play/pause) e `?faixa=` que seleciona e destaca a faixa, mais coração de salvar só na playlist (`library_save`/`library_remove` via `salvos` com base no `saved` do contrato, pressionado e pendente no cabeçalho, convite de login no `unauthorized`; [spec](specs/2026-11-11-salvar-playlist.md)) |
 | Discografia do artista | `src/routes/ArtistSection.svelte`, `src/lib/discografia.ts`, `src/lib/router/routes.ts`, `src/routes/Detail.svelte` | "Ver tudo" de `top_tracks`, `albums`, `singles` e `compilations` navega para `#/artist/<id>/<secao>`, com título `<seção> de <artista>`, contador de `total` do core, grade (lista em `top_tracks`), `catalog.more` com `next_cursor`, botão "Carregar mais" e `IntersectionObserver`, estados de esqueleto, erro com retry e vazio; na página do artista, "Lançamento recente" usa só a seção `latest_release` do core ao lado de "Músicas populares" (duas colunas, empilhadas em largura estreita), sem regra de data no cliente ([spec](specs/2026-11-09-discografia-do-artista.md)) |
 | Painel da fila | `src/components/fila/`, `src/lib/fila/`, `src/components/player/PlayerBar.svelte` | painel lateral aberto pelo botão Fila e por Ctrl+Shift+F; `queue.get` carrega ids, índice e origem; `queue.changed` recarrega enquanto aberto; metadado por `track`; seções Histórico (execuções de `library.history`, da mais antiga para a mais recente, com cursor e evento), Tocando agora e A seguir, com a atual rolada para o topo ao abrir; título/artista/capa sem duração nem posição, link do álbum com `?faixa=`, contagem e origem; clique na faixa pula com `play { tracks, index }`; aside ancorado à direita, na terceira coluna do grid da casca só enquanto aberto (rota ao lado, acima do player), desenhado como cartão solto (borda hairline, raio, fundo misturado e `--tl-elevation-3`) que recua `--tl-space-sm` da borda da janela, desliza `--tl-space-xxl` com `transform`/`opacity` dentro de uma coluna com `overflow: clip` e vira sobreposição fixa abaixo de `64rem`; é a única fila do produto — a tela Tocando agora não desenha lista própria e o ícone da fila é o último controle da lateral do player; a coluna e o reprodutor vivem em `--tl-z-dialog`, então a fila fica visível por cima da tela cheia e abaixo da barra do player (empate resolvido pela ordem no DOM); popup do player fica acima da fila (reprodutor em `--tl-z-overlay`, fila sobreposta em `--tl-z-sticky`); botão de ações por linha abre o `MenuContexto` (tocar, mover, remover, ir ao álbum e ao artista); reordenar as próximas por arrasto (pointer events) ou Alt+↑/↓ envia `queue.set` com a nova ordem, o mesmo índice e a origem, e recarrega `queue.get`; "Limpar fila" chama `queue.set` com lista vazia depois do diálogo destrutivo e fecha o painel; "Salvar como playlist" fica fora porque o contrato não tem método; Esc, clique fora, foco preso e `aria-live` da faixa atual ([spec](specs/2026-11-09-painel-fila.md)) |
-| Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 | Deep link `tidal://` | `src-tauri/src/links.rs`, `src-tauri/src/lib.rs`, `src/App.svelte`, `src/routes/Detail.svelte` | parser puro `rota_do_link` (tipos e id restritos), entrega por `talune://link` com `talune://pronto` para a partida fria, rota `/detail/:id?tipo=`; spec `docs/specs/2026-11-06-deep-link-tidal.md` |
 | Ciclo de vida do engine no Windows | `src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`, `engine/src/root.rs` | watchdog de sessões no engine (`taluned-win` para o player e sai ~3 s após a última sessão do pipe cair), shell sobe sidecar filho em `Lost`/`Offline` via `talune_engine_pipe::try_start` e se autoatribui Job Object `KILL_ON_JOB_CLOSE` no `setup`; spec `docs/specs/2026-11-08-encerramento-engine.md` |
 | Ponte de eventos no macOS | `src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`, `engine/src/root.rs` | tarefa no `setup` assina `Player::subscribe` e `Dispatcher::subscribe_events` e reemite a mesma família Tauri do Windows, com `merge_event`/`forward_event`/`LAST_STATUS` destravados para `any(windows, macos)`; `RecvError::Lagged` refaz `status` em vez de encerrar o laço; eventos de faixa passam por `observe_player_event` em `spawn_blocking`, e `library.recentsChanged` vira `talune://library-recents-changed` com `{}` no mac e no root do Windows; `shutdown_engine` chama `player.stop()` no `RunEvent::Exit` ([spec](specs/2026-11-09-ponte-eventos-macos.md)) |
 | Janela personalizada | `src/components/janela/`, `src/components/Simbolo.svelte`, `src/lib/janela/`, `src-tauri/capabilities/window.json` | no Windows: barra de título própria com hamburger, o texto "Talune", menu nativo, região de arrasto e controles de janela; o cabeçalho do rail volta a ter marca + toggle abaixo dela. No macOS a janela segue nativa com `titleBarStyle: Overlay` e `hiddenTitle`, sem `BarraTitulo`, e os semáforos ficam em `trafficLightPosition` `{ x: 22, y: 30 }` (medido no Tidal), rail com `padding-inline` de 16, toggle de 24 fixo ao lado dos semáforos (fora do fluxo do rail, igual nos dois estados), rail recolhido de 72px sem borda; ciclo de vida da janela (tamanho de 85%, `window-state`, fechar oculta no macOS) em `src-tauri/src/lib.rs`; a `BarraNav` é sticky dentro de `.conteudo`, que é quem rola, junto com o `main`. `emTauri` só é verdadeiro quando `client_info` responde: no navegador e no Linux a janela segue nativa. O toggle do rail troca entre `recolher` e `expandir`; recolhido, o item mantém os 40px do expandido. Sistema operacional vem de `client_info` (`std::env::consts::OS`), sem `plugin-os` |
 | Accent do sistema | `src-tauri/src/accent.rs`, `src/lib/ipc/accent.ts`, `src/styles/theme.css` | o shell decide o modo pelo `AppleAccentColor` dos `NSUserDefaults`: no macOS com cor específica lê `NSColor.controlAccentColor`, e no automático (Multicolor) não publica nada; no Windows lê `UISettings.GetColorValue(UIColorType::Accent)`. Responde `accent_sistema` e reemite `talune://accent` quando o valor muda; a legibilidade é decidida no Rust por contraste WCAG de 3:1 contra o fundo mais claro do app, e accent ilegível vira `None`; a UI escreve `--tl-accent-sistema` e o tema deriva `--tl-accent-efetivo`, usado no trilho de navegação, nas abas segmentadas e nos filtros, com `--tl-color-accent` intacto; Linux e navegador seguem no accent do design; o interruptor "Accent do sistema" de Ajustes (`PreferenciaLocal`, `localStorage`) remove a variável e volta ao teal ([spec](specs/2026-11-09-accent-do-sistema.md)) |
 
-## 3. Não implementado
+## 3. Estado atual
 
-Não afirmar que existe:
-
-- o shell fala com o engine pelo pipe no Windows e por `dispatch` in-process no
-  macOS; `client_info` é local e outra plataforma responde `engine_unavailable`.
-  O fake fica atrás de `TALUNE_FAKE=1`;
-- catálogo, busca e biblioteca nas telas: o shell já pede `search`,
-  `catalog.home`, `catalog.album`, `catalog.artist`, `catalog.playlist`,
-  `catalog.more`, `catalog.explore`, `collection.mixes`, `library.query`,
-  `library.history`, `library.recentAlbums`,
-  `library.stats`, `library.sync`,
-  `auth.status`, `status`, `play`/`resume`, `pause`, `next`, `previous`,
-  `seek`, `volume.set`, `stop`, `queue.shuffle`, `queue.unshuffle`,
-  `quality.set`, `exclusive.set`, `repeat.set`, `devices.list`,
-  `device.select`, `queue.get` e `queue.set` ao `taluned-win`. Home, Busca,
-  Detalhe, Coleção e Explorar consomem parte disso, com `/library/mixes` sobre
-  `collection.mixes`; Auth, Fila e Settings ainda são
-  placeholders parciais;
-- metadados de faixa na barra: o comando `track` existe e devolve só o id;
-  título, artista, capa e a linha `artista · álbum` do mock seguem ausentes. O
-  selo de qualidade já aparece com os campos do `status`;
-- letra, seletor de dispositivo e selo bit-perfect: os três botões continuam
-  desabilitados com motivo. `lyrics` existe no core e devolve payload cru, sem
-  comando no shell; `devices.list` e `device.select` já estão no IPC, faltando a
-  UI do seletor; `bit_perfect` do `status` é descartado no DTO do shell. O painel
-  da fila saiu desta lista e abre pelo botão Fila;
-- playlists do rail: lista lida de `library.query` com `kind: playlists`,
-  `sort: added` e limite de 100; a barra não pagina nem busca playlists;
-- Explorar sem pílulas de gênero, humor ou década: o contrato não tem item de
-  link para outra página nem método de leitura de página com allowlist. Sem
-  seção de HiRes/Masters (a UI não infere tier) e sem "Ver tudo" por seção
-  (só `catalog.more`, que devolve página de detalhe). Vídeo aparece para
-  descoberta, sem detalhe nem reprodução;
-- métodos `queue.move` e `queue.remove`: o contrato não tem. A fila reordena e
-  remove por `queue.set`, que substitui a fila inteira e descarta a ordem
-  original do unshuffle, sem comparar-e-trocar. O histórico além da fila atual
-  foi resolvido por `library.history` na wire 1.20;
-- esconder volume e selo em barra estreita, como o mock: exige token de
-  breakpoint do design para não escrever `rem` literal no `<style>`;
-- About e Quit no menu do aplicativo: fora por decisão; o menu tem Sessão,
-  Ir para, Reprodução e Ver;
-- Snap Layouts do Windows: o botão maximizar é HTML e não responde a
-  `HTMAXBUTTON`, então o hover não abre o layout de encaixe;
-- semáforos do macOS redesenhados: com `Overlay` eles continuam nativos e o
-  `Sidebar` só reserva a folga vertical;
-- validação em runtime da barra de título: sem `npm run tauri dev` nesta
-  entrega, cliques reais em Windows e semáforos em Mac não foram conferidos;
-- throttle de `position` na ponte de eventos: o shell emite direto, como o
-  caminho Windows; a UI ainda não filtra. Débito aberto pela spec da ponte;
-- histórico completo ao vivo: `/library/historico` lê `library.history` ao
-  abrir e não assina `talune://library-history-changed`; o critério de álbum
-  inteiro ou ~50%, a origem da execução e o `image_id` da origem são gaps de
-  contrato (spec `2026-11-11-historico-completo-e-recentes-cinco-mais-um.md`);
-- áudio nativo de desktop ou de mobile;
-- accent do sistema no Linux e no navegador: `accent_do_sistema()` devolve
-  `None` e a UI fica no accent do design; no Windows a leitura existe mas o
-  build e a cor real não foram validados, e a troca ao vivo com a janela em
-  foco só é reemitida no próximo foco da janela principal;
-- i18n, tema claro, atmosfera Mica ou glass;
-- assinatura de release e ciclo ponta a ponta do updater (spec `2026-11-14-atualizacao-automatica.md`; sem secret o build local gera artefato sem assinatura e o updater o recusa). Empacotamento sem assinatura roda em GNU;
-  MSVC segue em S1 sem decisão do dono.
+O [status](status.md) é a fonte. Auth, Fila, Configurações, Tocando agora,
+bandeja, updater e as telas de catálogo já têm implementação; o que falta está
+no status e nas specs. Não mantenha aqui uma lista paralela de placeholders.
 
 ## 4. Próximos passos
 
@@ -122,11 +65,11 @@ Não afirmar que existe:
    settings, nessa ordem, usando os wrappers de `src/lib/ipc/commands.ts`.
 3. Decisão do dono sobre MSVC (S1): `tauri build` em GNU gera MSI/NSIS sem
    ferramenta pré-instalada. Sem trocar toolchain até decisão.
-4. Comitar `Geist` e `Geist Mono` no `talune-design` e importar `fonts.css`
+4. Comitar `Geist` e `Geist Mono` no `design` e importar `fonts.css`
    quando as fontes existirem.
-5. Decidir no `talune-design` o token nativo em `oklch()` sem fallback e o tema
+5. Decidir no `design` o token nativo em `oklch()` sem fallback e o tema
    claro, se o produto tiver tema claro.
-6. Trocar os ícones placeholder pelos assets do `talune-design`.
+6. Trocar os ícones placeholder pelos assets do `design`.
 7. Validar com o app rodando: capas de álbum, playlist e mix, capa animada no
    álbum e a seção "Capas" de Configurações. A CSP já cobre o esquema local;
    `blob:` e `tauri::ipc::Response` seguem fora.
@@ -137,7 +80,7 @@ Não afirmar que existe:
    `current_exe`; falta conferir caminho de instalação com MSI/NSIS);
    pendências de encerramento: dev-talune.ps1 deveria exportar
    `TALUNE_NO_SPAWN=1` para o shell não duplicar spawn; um método de
-   encerramento cliente→engine no wire (talune-protocol + talune-core, dono)
+   encerramento cliente→engine no wire (protocol + core, dono)
    seria instrumento explícito antes do watchdog de 3 s.
 
 ## 5. Comandos
@@ -165,7 +108,7 @@ ele. No Windows GNU, `dlltool` do MinGW precisa estar no `PATH`.
 - CSP sem wildcard.
 - Nenhum código GPL/AGPL no binário.
 - UI consome contrato; não faz fork de tipo do protocolo.
-- Cor e tamanho vêm de token do `talune-design`.
+- Cor e tamanho vêm de token do `design`.
 - Sem Tailwind, sem SSR, sem Node no runtime, sem Chromium embutido.
 
 ## 7. Armadilhas conhecidas

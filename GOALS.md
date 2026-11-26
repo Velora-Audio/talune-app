@@ -8,16 +8,21 @@ Este arquivo é a fila de trabalho. O mapa de donos e funções está em
 [`project-map.json`](project-map.json). O catálogo de referências está em
 `labs/refs/refs.json` e nunca entra no produto por cópia.
 
+> Estado 2026-11-26: o produto vive no monorepo. Onde este arquivo citar
+> `talune-protocol`, `talune-core`, `talune-audio`, `talune-client` ou
+> `talune-design`, leia `protocol/`, `core/`, `audio/`, `client/` e `design/`.
+> A fonte de topologia é o [ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md).
+
 ## 1. Regras de camada
 
 | Camada | Dono | Não pode ter |
 | --- | --- | --- |
-| Contrato | `talune-protocol` | regra de negócio, áudio, UI |
-| Core | `talune-core` | UI, janela, device, ciclo de vida de app |
-| Áudio | `talune-audio` | catálogo, auth, UI, regra de biblioteca |
-| Shell | `talune-client/src-tauri` | implementação de catálogo, auth, fila, decode e regra de negócio; o composition root só injeta dispatch e áudio |
-| UI | `talune-client/src` | token, URL assinada, decode, device, segredo |
-| Design | `talune-design` | código de produto |
+| Contrato | `protocol/` | regra de negócio, áudio, UI |
+| Core | `core/` | UI, janela, device, ciclo de vida de app |
+| Áudio | `audio/` | catálogo, auth, UI, regra de biblioteca |
+| Shell | `client/src-tauri` | implementação de catálogo, auth, fila, decode e regra de negócio; o composition root só injeta dispatch e áudio |
+| UI | `client/src` | token, URL assinada, decode, device, segredo |
+| Design | `design/` | código de produto |
 
 Regra: se precisa de device, driver, janela ou permissão de sistema, não é core.
 O core hospeda dois crates de engine. `talune-engine-pipe` é a exceção: fica

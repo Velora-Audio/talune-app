@@ -1,9 +1,7 @@
 # Talune Protocol
 
-> Repositório privado: https://github.com/Velora-Audio/talune-protocol
-
-Contrato versionado entre o core, o áudio e o cliente Talune. Este repositório
-não contém regra de negócio, áudio ou UI.
+Contrato versionado entre o core, o áudio e o cliente Talune. Esta é a área
+`protocol/` do monorepo e não contém regra de negócio, áudio ou UI.
 
 ## Conteúdo
 
@@ -38,10 +36,14 @@ Tipos:
 
 ## Comandos
 
-```powershell
+Na raiz do monorepo:
+
+```bash
 cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy -p talune-protocol --all-targets -- -D warnings
+cargo test -p talune-protocol
+cargo test -p talune-protocol --features fake
+python protocol/scripts/validate_fixtures.py
 ```
 
 ## Documentação

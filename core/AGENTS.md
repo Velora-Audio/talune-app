@@ -1,29 +1,29 @@
 # AGENTS.md — Talune Core
 
-Instruções para agentes de IA e humanos neste repositório. Leia
+Instruções para agentes de IA e humanos nesta área. Leia
 [docs/route.md](docs/route.md) antes de qualquer tarefa.
 
-## 1. Papel deste repo
+## 1. Papel desta área
 
-Este repositório contém o núcleo portátil do Talune. Ele não contém UI, não
+Esta área contém o núcleo portátil do Talune. Ele não contém UI, não
 abre dispositivo de áudio e não empacota aplicativo.
 
 Regra de corte: se a mudança precisa de janela, device, driver, permissão de
-sistema ou ciclo de vida de app, ela pertence a outro repositório.
+sistema ou ciclo de vida de app, ela pertence a outra área.
 
-Repos irmãos ativos:
+Áreas ativas:
 
 | Repo | Conteúdo |
 | --- | --- |
-| `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-audio` | áudio nativo: sidecar WASAPI, servidor do named pipe, DPAPI, armazenamento de segredo e CoreAudio |
-| `talune-design` | tokens, tipografia e assets |
-| `talune-client` | cliente Svelte 5 + Tauri 2: shell, UI, composition root do engine e áudio nativo de mobile |
+| `protocol/` | contrato versionado, schema e fixtures |
+| `audio/` | áudio nativo: sidecar WASAPI, servidor do named pipe, DPAPI, armazenamento de segredo e CoreAudio |
+| `design/` | tokens, tipografia e assets |
+| `client/` | cliente Svelte 5 + Tauri 2: shell, UI, composition root do engine e áudio nativo de mobile |
 
 As antigas plataformas nativas foram aposentadas e não fazem parte do
 workspace.
 
-## 2. Mapa do repositório
+## 2. Mapa da área
 
 | Caminho | Conteúdo |
 | --- | --- |
@@ -37,23 +37,24 @@ workspace.
 | `docs/specs` | specs vivas por domínio |
 | `docs/adr` | decisões estruturais |
 | `docs/specs/tidal` | operações da API TIDAL usadas pelo produto |
-| `workspace` | manifesto e bootstrap dos repos irmãos |
 
 ## 3. Comandos
 
-Windows: toolchain `stable-x86_64-pc-windows-gnu` + MinGW nesta máquina.
+Windows usa MSVC; Linux/macOS usam stable. O build de release é por pacote.
 
-```powershell
+```bash
 cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build --release
+cargo clippy -p talune-api -p talune-cli -p talune-engine-dispatch \
+  -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player \
+  --all-targets -- -D warnings
+cargo test -p talune-api -p talune-cli -p talune-engine-dispatch \
+  -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
+cargo build --release -p talune-api
 ```
 
-Antes de finalizar, os quatro precisam estar verdes. O `cargo build --release`
-não é redundante: `clippy --all-targets` e `test` arrastam dev-dependencies, e a
-unificação de features pode esconder feature faltando no build real. No Windows
-GNU o build de release precisa de `dlltool` (binutils do MinGW) no `PATH`.
+O build de release por pacote não é redundante: `clippy --all-targets` e
+`test` arrastam dev-dependencies, e a unificação de features pode esconder
+feature faltando no build real.
 
 ## 4. Invariantes
 
@@ -66,27 +67,28 @@ GNU o build de release precisa de `dlltool` (binutils do MinGW) no `PATH`.
 4. Nenhum comentário novo em código, salvo protocolo complexo e pedido
    explícito. Código se explica por nomes.
 5. Spec antes de código. Mudança de comportamento atualiza a spec afetada,
-   `docs/status.md` e, quando aplicável, `talune-protocol`.
+   `docs/status.md` e, quando aplicável, `protocol/`.
 6. Nenhum código GPL/AGPL no binário do produto.
 7. Mudanças pequenas, commits atômicos, Conventional Commits.
 8. O core não recebe tipo de UI, handle de janela ou nome de device.
 9. O core não devolve URL assinada. Devolve ticket opaco ao adapter.
 10. O core não grava token. Recebe um `SecretStore` da plataforma.
 
-## 5. Ordem de mudança entre repos
+## 5. Ordem de mudança entre áreas
 
-1. `talune-protocol`: contrato e fixtures.
-2. `talune-core`: implementação e testes.
-3. `talune-audio`: sidecar, servidor do pipe, cofre e CoreAudio.
-4. `talune-design`: tokens e assets quando a mudança toca a UI.
-5. `talune-client`: shell, UI e composition root.
+1. `protocol/`: contrato e fixtures.
+2. `core/`: implementação e testes.
+3. `audio/`: sidecar, servidor do pipe, cofre e CoreAudio.
+4. `design/`: tokens e assets quando a mudança toca a UI.
+5. `client/`: shell, UI e composition root.
 
 Nunca altere o contrato apenas dentro do cliente. Nunca faça fork local de um
 tipo do protocolo.
 
-## 6. Skills
+## Skills
 
-Skills instaladas em `.agents/skills`. Mapa em [docs/skills.md](docs/skills.md).
+As skills ficam só em `.agents/skills` na raiz, com um único
+`skills-lock.json`. Esta área não mantém cópia nem lock próprio.
 Invoque a skill relevante antes de tarefa grande: spec, implementação, review,
 debug ou release.
 
@@ -103,7 +105,7 @@ debug ou release.
 A regra dura de camada está no ADR 0005 da raiz
 (`docs/adr/0005-hard-layer-rule-client-vs-rust.md`), com as regras R1 a R8. Aqui
 valem em especial: fila, `previous` e `next`, repeat, shuffle, volume efetivo,
-decisão de qualidade e normalização de metadados moram neste repo (R1, R2, R6);
+decisão de qualidade e normalização de metadados moram nesta área (R1, R2, R6);
 na dúvida, a regra vem para o Rust (R7).
 
 O produto tem um cliente só: Svelte 5 sobre Tauri 2, nos cinco alvos. A
@@ -120,10 +122,10 @@ core para o cliente, porque não existe um segundo cliente para discordar.
   decode.
 - O transporte muda por plataforma — named pipe no Windows, core no processo
   atrás do plugin Tauri no mobile — mas o comportamento não.
-- Feature que muda comportamento entra na spec e nos testes deste repo antes
+- Feature que muda comportamento entra na spec e nos testes desta área antes
   de chegar ao cliente.
 - O que depende de áudio, device, janela, permissão de sistema ou ciclo de vida
-  fica na camada nativa: `talune-audio` no desktop e plugin do cliente no
+  fica na camada nativa: `audio/` no desktop e plugin do cliente no
   mobile. WASAPI e CoreAudio podem divergir sem quebrar a experiência.
 - Recurso do TIDAL — auth, catálogo, biblioteca, faixa e fila — é implementado
   uma vez aqui e consumido pelo cliente nos cinco alvos. Bug corrigido aqui
@@ -138,8 +140,8 @@ Pare e pergunte antes de:
 - implementar decryption de áudio ou reativar `OLD_AES`;
 - mudar redirect URI ou scopes;
 - usar `unwrap()`/`panic!` em caminho de produção;
-- mover código entre repos sem atualizar dependências e CI;
-- iniciar UI ou áudio de plataforma dentro deste repositório.
+- mover código entre áreas sem atualizar dependências e CI;
+- iniciar UI ou áudio de plataforma dentro desta área.
 
 ## 10. Bloqueios conhecidos
 
@@ -149,8 +151,8 @@ Pare e pergunte antes de:
 - **Áudio**: DASH FLAC usa streaming por segmento (opt-in `StreamMode::Streaming`,
   ring PCM de 3 s); BTS legado segue sem `Range`. Default continua `Buffered`.
 - **Plataforma**: o sidecar WASAPI, o servidor do named pipe e o DPAPI vivem em
-  `talune-audio/windows`; o CoreAudio vive em `talune-audio/apple`. O controller
-  e o composition root do Windows migram para o `talune-client`. A validação foi
+  `audio/windows`; o CoreAudio vive em `audio/apple`. O controller
+  e o composition root do Windows migram para o `client/`. A validação foi
   feita no código hoje arquivado: CoreAudio em macOS em 2026-10-29/30 (shared;
   streaming DASH 16/44, 96/24 e 192/24); WASAPI shared com `Streaming` em
   2026-10-30; exclusive/DAC pendente.
@@ -166,37 +168,16 @@ Se um alias do PowerShell interceptar, chame `ls.exe`/`grep.exe` ou remova o
 alias. `NUL` substitui `/dev/null`. O escape do PowerShell é crase, não `\`.
 `dir`, `more`, `expand`, `kill`, `timeout` e `whoami` não são fornecidos.
 
-## Fluxo de branches
-
-| Branch | Papel | Origem | Destino |
-| --- | --- | --- | --- |
-| `main` | produção; única que roda CI | `staging`, `release/*` ou `hotfix/*` | tag |
-| `staging` | pré-release | `develop` ou `release/*` | `main` |
-| `develop` | integração; default branch | `feat/`, `fix/`, `docs/*` | `staging` |
-| `feat/`, `fix/`, `docs/*` etc. | trabalho curto | `develop` | `develop` |
-| `release/x.y.z` | estabilização | `develop` | `staging` e `main` |
-| `hotfix/*` | correção urgente | `main` | `main` e `develop` |
-
-Regras de merge:
-
-- CI roda só em `push` na `main`; `develop`, `staging`, `release/*`, `hotfix/*`, feature e PR não disparam pipeline.
-- O gate local é a barreira de PR: rode fmt, clippy, test e build release antes de mergear.
-- Feature, fix e docs entram por squash em `develop`; um PR vira um commit.
-- Release entra em `main` por merge commit, seguida da tag `vX.Y.Z`.
-- Hotfix entra em `main` por squash e volta em `develop` por merge.
-- Nunca mergear `develop` numa feature; rebase a feature em `develop`.
-- Nunca commit ou push direto em `main`; o merge vem de `staging` ou `release/*`.
-- Nunca `--no-verify`.
-- Branch mergeada é apagada.
-- Fluxo, versão e tag: skill `talune-release-and-versioning` na raiz e ADR 0003.
-
 ## Git e branches
 
-- Crie branch curta: `feat/...`, `fix/...`, `docs/...`, `test/...`, `refactor/...`, `chore/...`, `ci/...`, `build/...`, `perf/...`, `hotfix/...`, `release/...`, `audit/...` ou `integration/...`.
-- Instale os hooks locais com `./scripts/install-git-hooks.sh` (macOS/Linux) ou `.\scripts\install-git-hooks.ps1` (Windows).
-- Os hooks bloqueiam commit/push em `main`/`develop`, validam Conventional Commits e checam whitespace.
-- Não use `--no-verify`. Se o hook falhar, corrija a causa.
-- O gate local é a barreira de PR; o CI roda só em push na `main`, antes da tag. O plano gratuito do GitHub não oferece branch protection em repo privado.
+- Trunk-based: `main` e branches curtas. `develop`, `staging` e `release/*`
+  foram aposentados no ADR 0006.
+- PR para `main`; um PR vira um commit por squash. Não commite nem faça push
+  direto em `main`.
+- CI em PR (Linux) e em push na `main` (Windows/macOS por filtro de caminho);
+  os workflows ficam na raiz.
+- Release é uma tag `vX.Y.Z` na `main`; não crie tag por área.
+- Conventional Commits; não use `--no-verify`.
 
 ## Modelos e custo
 

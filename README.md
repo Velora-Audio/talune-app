@@ -1,122 +1,92 @@
 # Velora Audio
 
+Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil e
+áudio nativo por plataforma. O produto vive num monorepo: um `Cargo.lock`, um
+`CHANGELOG.md` e uma tag `vX.Y.Z` por release.
+
 > Repositório privado: https://github.com/Velora-Audio/velora-audio
 
-Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil e
-áudio nativo por plataforma.
+## Layout
 
-## Repositórios
-
-A raiz é um repo meta com `AGENTS.md`, `README.md`, `.agents` e
-`skills-lock.json`. Os repos de produto ficam dentro dela e são ignorados pelo
-Git da raiz.
-
-| Repo | Papel |
+| Caminho | Papel |
 | --- | --- |
-| `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | auth, catálogo, biblioteca, fila, decode, transporte (`talune-engine-pipe`) e despacho do engine (`talune-engine-dispatch`) |
-| `talune-audio` | áudio nativo: sidecar WASAPI, DPAPI, armazenamento de segredo e CoreAudio |
-| `talune-design` | tokens, UI/UX, tipografia e assets |
-| `talune-client` | cliente Svelte 5 + Tauri 2: shell, UI, empacotamento e áudio nativo de mobile |
-| `talune-windows` | arquivamento: engine WASAPI e app WinUI 3 antigo |
-| `talune-apple` | arquivamento: CoreAudio e apps SwiftUI antigos |
-| `talune-android` | arquivamento: docs de Media3; sem código de app |
-| `labs` | acervo de pesquisa: catálogo de libs/licenças e refs (ignorado pelo Git) |
+| `protocol/` | contrato versionado, schema e fixtures |
+| `core/` | auth, catálogo, biblioteca, fila, decode, transporte (`talune-engine-pipe`) e despacho (`talune-engine-dispatch`) |
+| `audio/` | áudio nativo: `interface/`, WASAPI em `windows/`, CoreAudio em `apple/` |
+| `client/` | shell Tauri (`src-tauri/`), UI Svelte (`src/`) e composition root (`engine/`) |
+| `design/` | tokens, tipografia, cor, movimento e assets |
+| `docs/` | ADRs e specs da raiz |
+| `scripts/` | ferramentas do monorepo |
+| `Cargo.toml` / `Cargo.lock` | workspace único |
+| `project-map.json` | mapa de responsabilidades, arquivos e camadas |
 
-Linux entra depois, com repo próprio quando houver a primeira fatia de áudio
-(ALSA/PipeWire). Até lá, fica no roadmap sem pasta.
+`talune-app` fica fora: é o canal público de releases, do updater e do
+`latest.json`.
 
 ## Modelo
 
 ```
-talune-protocol
-      │
-      ├── talune-core       domínio Rust portátil, transporte e despacho do engine
-      └── talune-audio      sidecar, segredos e CoreAudio
-
-talune-core ─────┐
-talune-audio ────┼── talune-client   Svelte 5 + Tauri 2
-talune-design ───┘
+protocol
+   │
+   ├── core       domínio Rust, transporte e despacho
+   ├── audio      sidecar WASAPI, cofre e CoreAudio
+   ├── client     Svelte 5 + Tauri 2; root Windows e MacEngine
+   └── design     tokens e assets consumidos pelo client
 ```
 
-O cliente pina uma versão do core, do áudio e do protocolo. Atualização é bump
-de tag, não sincronização de branch.
+O composition root injeta dispatch e áudio. O core não conhece UI, janela,
+device ou ciclo de vida de app; o áudio não depende de UI; o cliente não
+implementa regra de domínio.
 
 ## Começo
 
-Abra esta pasta no Zed. Leia [AGENTS.md](AGENTS.md) e depois
-`talune-core/docs/route.md`.
+Leia [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) e o
+[ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md).
 
-```powershell
-cd talune-core
-.\workspace\bootstrap.ps1
+```bash
+cargo test -p talune-protocol
+cargo test -p talune-player
+cargo build --release -p talune-client
+
+cd client
+npm ci
+npm run check
+npm run test
+npm run build
 ```
 
-## Regras
-
-- UI em Svelte 5 sobre Tauri 2 em todos os alvos, com o WebView do sistema.
-- Rust no núcleo, no contrato, no transporte do engine, no áudio e no shell
-  Tauri.
-- Nenhum segredo em commit, log ou fixture.
-- Nenhum bypass de DRM.
-- Nenhum código GPL/AGPL no produto.
-- Commits atômicos e Conventional Commits.
+O gate de release é por pacote (`cargo build --release -p <crate>`); não use
+`--workspace` para release. O Windows usa MSVC; o Linux do engine é a fase 7
+(Unix socket + Secret Service).
 
 ## Estado
 
-Fase ativa: 4 — fatias de UI e estabilização do cliente 0.1 sobre a wire 1.17. Os
-cinco alvos são Windows 11, macOS 13+, Android, iOS 16.4+ e Android TV.
-
-- `talune-core`: funcional (`0.1.1`); auth PKCE/device/external com `SecretStore`,
-  catálogo (home por feeds, álbum, artista, playlist), biblioteca SQLite,
-  streaming DASH (`StreamSource` com ring PCM de 3 s, `PcmDecoder` em thread
-  própria, `PartWriter` e `FileSource`), decode FLAC/AAC-LC/HE-AAC (`rusty_aac`),
-  transporte (`talune-engine-pipe`) e despacho portátil (`talune-engine-dispatch`).
-- `talune-protocol`: contrato `0.15.0` / wire `1.17` (41 métodos e 12 eventos)
-  com schema JSON, fixtures, `FakeDaemon` e validação no CI.
-- `talune-audio`: ativo (`0.1.0`); sidecar WASAPI, servidor de sessão do pipe,
-  DPAPI, armazenamento de segredo e CoreAudio extraídos.
-- `talune-client`: ativo (`0.1.0`); Svelte 5 com Vite, shell Tauri 2, composition
-  roots (`taluned-win` no Windows e `MacEngine` in-process no macOS), ponte de
-  eventos ao vivo, barra do player com folha de qualidade por faixa, volume
-  responsivo (horizontal inline ou modal vertical com WAAPI), links para álbum e
-  artista, e telas de Home, Detalhe (álbum, artista, playlist), Busca, Auth,
-  Biblioteca e Configurações.
-- `talune-windows`: congelado; o engine WASAPI serve de referência e o app
-  WinUI 3 fica arquivado.
-- `talune-apple`: congelado; CoreAudio extraído e apps SwiftUI arquivados.
-- `talune-android`: congelado; só docs, sem código de app.
-- Linux: roadmap, sem repo até a primeira fatia de áudio.
-
-
-## Versões
-
-Cada repo publica `vX.Y.Z` e mantém o próprio `CHANGELOG.md`. O protocolo
-versiona o contrato à frente dos apps; consulte
-[`talune-protocol/CHANGELOG.md`](talune-protocol/CHANGELOG.md).
-
-Como testar playback: [talune-core/README.md](talune-core/README.md#como-testar-playback).
+- `protocol`: crate `1.1.0`, wire `1.25`, com schema, fixtures e `FakeDaemon`.
+- `core`: crates `1.1.0`; auth PKCE/device/external, catálogo, biblioteca
+  SQLite, streaming DASH, decode FLAC/AAC, player compartilhado, transporte e
+  despacho.
+- `audio`: `1.1.0`; sidecar WASAPI, DPAPI, CoreAudio, cofre Keychain e
+  servidor de sessão do pipe.
+- `client`: `1.1.1`; Svelte 5, Tauri 2, shell, UI, composition roots e updater.
+- `design`: tokens v3, kit e geradores XAML/Swift/Kotlin; a exportação CSS é
+  trabalho da branch `feat/TAURI-SVELTE-css-export`.
+- Linux: fase 7, sem backend de áudio nem root Linux ainda.
 
 ## Documentação
 
-- [AGENTS.md](AGENTS.md): regras do workspace e dos subrepos.
-- [docs/adr/0001-tauri-svelte-client-stack.md](docs/adr/0001-tauri-svelte-client-stack.md):
-  stack do cliente 0.1.
-- [docs/adr/0002-repository-topology-core-audio-client.md](docs/adr/0002-repository-topology-core-audio-client.md):
-  topologia de repositórios e fronteira entre core, áudio e cliente.
-- [docs/adr/0003-wire-and-artifact-versioning.md](docs/adr/0003-wire-and-artifact-versioning.md):
-  linhas de versão da wire e do artefato.
-- [docs/adr/0004-domain-dispatch-and-composition-root.md](docs/adr/0004-domain-dispatch-and-composition-root.md):
-  despacho portátil no core e composition root no cliente.
-- [docs/adr/0005-hard-layer-rule-client-vs-rust.md](docs/adr/0005-hard-layer-rule-client-vs-rust.md):
-  regra dura de camada (R1 a R8) entre cliente Svelte e Rust.
-- [labs/AGENTS.md](labs/AGENTS.md): acervo de bibliotecas, licenças e refs.
+- [AGENTS.md](AGENTS.md): regras do monorepo e das camadas.
+- [CONTRIBUTING.md](CONTRIBUTING.md): fluxo trunk-based e gate.
+- [ADR 0005](docs/adr/0005-hard-layer-rule-client-vs-rust.md): regra dura de
+  camada (R1–R8).
+- [ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md): fusão,
+  versão única e CI.
+- [Spec da fusão](docs/specs/2026-11-26-fusao-monorepo.md).
 - [project-map.json](project-map.json): mapa de funções e camadas.
-- [GOALS.md](GOALS.md): metas de estabilização do backend.
-- `talune-core/docs/route.md`: estado real e próximo passo.
-- `talune-protocol/docs/README.md`: contrato.
-- `talune-design/docs/README.md`: design.
+- [core/docs/status.md](core/docs/status.md): estado real do core.
+- [client/docs/status.md](client/docs/status.md): estado real do cliente.
+- [design/docs/README.md](design/docs/README.md): tokens e kit.
 
 ## Licença
 
-Proprietária. Ver [LICENSE](LICENSE).
+Proprietária. Ver [LICENSE](LICENSE). As fontes Geist carregam a SIL OFL 1.1 em
+`design/assets/fonts/`.

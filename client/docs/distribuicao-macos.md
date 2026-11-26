@@ -24,44 +24,43 @@ xcode-select --install
 
 - Node 22.12 ou mais novo.
 - Rust stable via [rustup](https://rustup.rs).
-- Acesso aos quatro repositórios privados.
+- Acesso ao monorepo privado `velora-audio`.
 - Homebrew, se for instalar pelo cask.
 
-### Layout dos repositórios
+### Layout
 
-Os paths do `Cargo.toml` são irmãos. Os quatro precisam ficar lado a lado:
+O monorepo contém as áreas; não há checkouts irmãos:
 
 ```text
-~/Developer/
-├── talune-client/
-├── talune-core/
-├── talune-protocol/
-└── talune-audio/
+~/Developer/velora-audio/
+├── client/
+├── core/
+├── protocol/
+├── audio/
+└── design/
 ```
 
 ```bash
 mkdir -p ~/Developer
 cd ~/Developer
-git clone git@github.com:Velora-Audio/talune-client.git
-git clone git@github.com:Velora-Audio/talune-core.git
-git clone git@github.com:Velora-Audio/talune-protocol.git
-git clone git@github.com:Velora-Audio/talune-audio.git
+git clone git@github.com:Velora-Audio/velora-audio.git
 ```
 
 ### Build
 
 ```bash
-cd ~/Developer/talune-client
+cd ~/Developer/velora-audio/client
 chmod +x scripts/build-mac.sh
 ./scripts/build-mac.sh
 ```
 
 O script:
 
-1. confere Xcode CLT, Node 22, Rust e os três repositórios irmãos;
+1. confere Xcode CLT, Node 22 e Rust; o monorepo já contém `protocol/`,
+   `core/` e `audio/`;
 2. roda `npm ci`, `npm run check` e `npm run test`;
 3. roda `npx tauri build --target <alvo>`;
-4. localiza o `.app` e o `.dmg`;
+4. localiza o `.app` e o `.dmg` no `target/` da raiz;
 5. calcula o SHA-256 e gera `dist/homebrew/talune.rb` com a URL local do DMG.
 
 Alvos:
@@ -79,28 +78,26 @@ com arm64 e x86_64, que é o formato recomendado para distribuir.
 Saída esperada:
 
 ```text
-src-tauri/target/<alvo>/release/bundle/macos/Talune.app
-src-tauri/target/<alvo>/release/bundle/dmg/Talune_<versão>_<arch>.dmg
+target/<alvo>/release/bundle/macos/Talune.app
+target/<alvo>/release/bundle/dmg/Talune_<versão>_<arch>.dmg
 dist/homebrew/talune.rb
 ```
 
 ## Caminho B — compilar pelo GitHub Actions (a partir do Windows)
 
-O workflow `.github/workflows/release-macos.yml` roda em `macos-14`, faz
-checkout dos quatro repositórios e chama `npx tauri build`.
+O workflow `.github/workflows/release.yml` roda em `macos-14`, faz
+checkout do monorepo e chama `npx tauri build`.
 
-- Manual: Actions → `release-macos` → Run workflow. Escolha
-  `universal-apple-darwin`, `aarch64-apple-darwin` ou `x86_64-apple-darwin`.
-- Tag não dispara build: o workflow só roda por dispatch na `main`. O DMG sai
-  como artifact; o anexo ao release é manual.
+- Tag `v*` dispara o workflow; `workflow_dispatch` com a tag é o fallback.
+- O job macOS builda `universal-apple-darwin` e anexa DMG, `.app.tar.gz`, `.sig`
+  e `latest-darwin.json` ao release do `talune-app`.
 
-O secret necessário é `TALUNE_REPOS_TOKEN`, com leitura nos repositórios
-`talune-protocol`, `talune-core` e `talune-audio`. O mesmo secret já é usado
-pelo `ci.yml`. Os checkouts irmãos default para `main`; os inputs
-`protocol_ref`, `core_ref` e `audio_ref` permitem pinar uma tag ou commit.
+Não há checkout de repos irmãos nem `TALUNE_REPOS_TOKEN`: o workflow parte do
+monorepo no SHA da tag. O único token de publicação é
+`TALUNE_RELEASE_TOKEN`, com escrita no `talune-app`.
 
-Baixe o artifact `talune-macos-<alvo>` na página da execução e envie o `.dmg`
-para o Mac do seu amigo. Em repositório privado, o asset do release também é
+O job anexa o DMG, o `.app.tar.gz`, a assinatura e o `latest-darwin.json` ao
+release do `talune-app`. Em repositório privado, o asset do release também é
 privado: o download pelo navegador exige login. Para o Homebrew baixar sem
 login, o DMG precisa estar em uma URL pública.
 
@@ -198,7 +195,7 @@ Para distribuir sem esse passo, use um Apple Developer ID e notarize:
 - `APPLE_PASSWORD`
 - `APPLE_TEAM_ID`
 
-O `release-macos.yml` já lê esses secrets: importa o certificado num keychain
+O job macOS do `release.yml` já lê esses secrets: importa o certificado num keychain
 temporário e repassa `APPLE_ID`, `APPLE_PASSWORD` e `APPLE_TEAM_ID` ao
 `npx tauri build`. O Tauri assina e notariza quando as variáveis estão
 presentes. Sem conta de desenvolvedor, mantenha o `xattr` no cask.

@@ -1,10 +1,9 @@
 # Status
 
-Data: 2026-11-04. Fase: Onda 2A concluída e Onda 2C concluída; áudio nativo
-migrado e lado servidor da sessão do pipe implementado. O daemon ainda não foi
-remontado. O produto tem um cliente só, Svelte 5 sobre Tauri 2, nos cinco
-alvos; este repo entrega o áudio nativo que ele consome, e o composition root
-fica no `talune-client`.
+Data: 2026-11-26. Fase: monorepo; áudio `1.1.0`, workspace único. O áudio
+nativo está em `audio/`, o composition root em `client/` e o transporte em
+`core/crates/talune-engine-pipe`. Linux é a fase 7. As entradas abaixo são o
+histórico da migração.
 
 ## Feito
 
@@ -131,7 +130,7 @@ runner macOS: `cd apple` + `cargo fmt --all --check`, `cargo build --release`,
 
 ## Bloqueios
 
-- **Daemon**: o binário `taluned-win` vive no `talune-client/engine` (package
+- **Daemon**: o binário `taluned-win` vive no `client/engine` (package
   próprio, sem `tauri-build`). Este repo expõe `serve()` e a porta
   `DomainHandler`; quem cria o pipe, aceita a conexão e injeta o despacho é o
   composition root no cliente.

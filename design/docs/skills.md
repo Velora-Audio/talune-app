@@ -3,7 +3,7 @@
 ## Processo
 
 Vêm do plugin `superpowers` e não ficam em `.agents/skills` nem no
-`skills-lock.json`.
+o `skills-lock.json` da raiz.
 
 | Skill | Quando usar |
 | --- | --- |
@@ -16,7 +16,7 @@ Vêm do plugin `superpowers` e não ficam em `.agents/skills` nem no
 | `using-git-worktrees` | trabalho isolado em branch |
 | `finishing-a-development-branch` | integração, PR ou descarte |
 
-## Stack local
+## Stack na raiz
 
 | Skill | Quando usar |
 | --- | --- |

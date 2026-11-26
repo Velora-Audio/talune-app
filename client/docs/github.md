@@ -1,106 +1,50 @@
-# GitHub: o que precisa ser feito
+# GitHub — operação do monorepo
 
-Este doc é o checklist operacional do GitHub para o pacote desktop 1.0. As
-decisões de versão estão nas specs
-[2026-11-12-versionamento-por-base-e-artefatos-na-main.md](specs/2026-11-12-versionamento-por-base-e-artefatos-na-main.md)
-e
-[2026-11-12-distribuicao-github-store-winget.md](specs/2026-11-12-distribuicao-github-store-winget.md).
+Atualizado em 2026-11-26. O código e os workflows vivem no monorepo
+`Velora-Audio/velora-audio`; o `talune-app` é o canal público de binários e do
+updater.
 
-## Estado atual
+## Fluxo
 
-- Repos privados. A default branch dos repos de código é `develop`; a da raiz é
-  `main`.
-- O CI roda só em `push` na `main`; o release macOS é `workflow_dispatch`.
-- O `talune-client` **não tem** o secret `TALUNE_REPOS_TOKEN`; os jobs `rust` e
-  `engine` falham no checkout dos irmãos. O `talune-core` tem.
-- Não existe manifest Winget nem conta na Store. O repo público de binários
-  `Velora-Audio/talune-app` (antes tap `homebrew-talune`) existe desde 2026-11-12.
+- `main` é a única branch de integração. PR de branch curta; squash no merge.
+- `.github/workflows/ci.yml` roda em PR (Linux) e em push na `main`
+  (Windows/macOS por filtro de caminho).
+- `.github/workflows/release.yml` dispara por tag `v*` (ou
+  `workflow_dispatch` com a tag). Windows e macOS buildam o mesmo SHA; um job
+  `manifest` remonta o `latest.json`.
+- Nenhum workflow faz checkout de repo irmão; não existe `TALUNE_REPOS_TOKEN`.
 
-## Custo de Actions (fatos)
+## Secrets
 
-| Runner | USD/min |
+| Secret | Uso |
 | --- | --- |
-| Linux 2-core | $0,006 |
-| Windows 2-core | $0,010 |
-| macOS 3/4-core | $0,062 |
+| `TALUNE_RELEASE_TOKEN` | PAT fine-grained com `Contents: Write` no `talune-app`; só o release usa |
+| `TAURI_SIGNING_PRIVATE_KEY` / `_PASSWORD` | assinatura do updater |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | assinatura macOS opcional |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | notarização opcional |
+| `TALUNE_LASTFM_API_KEY`, `TALUNE_LASTFM_API_SECRET` | compilados no sidecar Windows |
 
-O GitHub Free inclui **$12/mês de compute** (valor em dólar). macOS custa ~10x
-Linux: uma build de 10–15 min custa ~$0,62–0,93; Windows ~$0,10. Artefatos em
-todo push consomem os $12 em ~12–17 pushes.
+Nenhum segredo em commit, doc, log ou issue.
 
-Política recomendada: `resolve-version` + testes em todo push da `main`;
-artefatos (DMG, MSI/NSIS, cask) só quando a base muda, quando o commit traz o
-trailer `Release-Artifacts: dmg+msix`, ou no cron semanal com último build
-> 7 dias. MSIX fica opt-in.
+## Canais
 
-## Cron semanal: a pegadinha da default branch
+| Canal | Instalação | Observação |
+| --- | --- | --- |
+| MSI/NSIS | `msiexec` / `*-setup.exe` | alvo nativo do Tauri; release no `talune-app` |
+| Homebrew | `brew install --cask talune` | DMG; cask com `xattr` no postflight |
+| Winget | manifest MSI/NSIS | depende de asset público e SHA |
+| Microsoft Store | MSIX | opcional; exige Windows SDK/certificado |
 
-O evento `schedule` do GitHub roda **só na default branch** e só se o workflow
-existir nela. Hoje a default é `develop`, não `main`.
-
-- O cron deve morar na `develop` e fazer checkout da `main`; o build é do
-  conteúdo da `main`, não da `develop`.
-- O job precisa de `actions: read` para consultar o último run bem-sucedido e
-  pular se o build tiver ≤ 7 dias (evita build sem novidade).
-- O cron não faz push, então não existe loop.
-- Mudar a default para `main` só para o cron quebra o fluxo
-  feature → develop → staging → main; não fazer sem ADR.
-
-## Canais e o que cada um exige
-
-| Canal | Instalação CLI | URL pública | Conta/assinatura |
-| --- | --- | --- | --- |
-| MSI/NSIS | `msiexec /i ...` / `...-setup.exe /S` | só para Winget/Store | não |
-| Homebrew tap | `brew tap <user>/talune` + `brew install --cask <user>/talune/talune` | sim (DMG) | não |
-| Winget | `winget install --id <Publisher>.<Package> -e` | sim (MSI/NSIS) | não; gratuito |
-| Microsoft Store | pela loja | sim (instalador) | individual grátis desde set/2025; assinatura |
-| MSIX | `Add-AppxPackage` | sim | Windows SDK + certificado |
-
-**Blocker central:** repo privado. Asset de release privado não é baixável pelo
-Winget (`Error-Installer-Availability`) nem pelo Homebrew. A recomendação é um
-repo público só de assets, `talune-releases`, com MSI/NSIS/DMG e SHA; o código
-continua privado.
-
-## Secrets e variáveis
-
-- `TALUNE_REPOS_TOKEN` — **obrigatório agora**. PAT fine-grained com
-  `Contents: Read` em `talune-protocol`, `talune-core` e `talune-audio`.
-  Cadastrar em `Settings → Secrets and variables → Actions` do
-  `talune-client`.
-- `TALUNE_DMG_URL` — URL pública do DMG para o cask (o `build-mac.sh` já lê).
-- `TALUNE_TAP_REPO` — repo do tap (proposto).
-- `TALUNE_VERSION_BASE` — override de `workflow_dispatch` (proposto).
-- `APPLE_*` — só se notarizar o DMG.
-- Certificado MSIX — só se o MSIX opt-in viver.
-
-Nenhum segredo em commit, doc, log ou chat.
+O repositório de código é privado; o `talune-app` precisa continuar público para
+Homebrew/Winget baixarem os assets.
 
 ## Checklist
 
-- [ ] Cadastrar `TALUNE_REPOS_TOKEN` no `talune-client` e deixar `rust`/`engine`
-      verdes na `main`.
-- [ ] Decidir o gate de artefatos: base/trailer + cron > 7 dias (recomendado)
-      ou artefato em todo push (caro).
-- [ ] Confirmar `version.json` com `{"base": "1.0.0"}` e o conteúdo mínimo.
-- [x] Repo público de binários e cask: `Velora-Audio/talune-app` (antes
-      `homebrew-talune`), com o DMG 1.0.0 anexado ao release `v1.0.0`.
-- [ ] Publicar o primeiro MSI/NSIS + DMG público com SHA.
-- [ ] Criar o manifest Winget (`Publisher.Package`, `InstallerType: msi` ou
-      `nullsoft`, URL + SHA) e abrir o PR em `microsoft/winget-pkgs`.
-- [ ] Decidir Store agora ou só Winget no 1.0; se Store, abrir conta individual
-      gratuita e assinar o instalador.
-- [ ] Decidir se MSIX opt-in vive; se sim, Windows SDK + certificado.
-- [ ] Confirmar cron na `develop` com checkout da `main` e `actions: read`.
-- [ ] Criar as tags do dono: `v1.23.0` no protocolo; `v1.0.0` em core, áudio e
-      cliente, depois do CI verde.
-- [ ] Rodar `release-macos` por dispatch depois do secret para validar o DMG.
-
-## O que eu consigo fazer daqui
-
-- Consigo cadastrar o secret no repo (você é admin) se você autorizar, mas não
-  consigo criar o PAT nem passar token por chat.
-- Consigo criar os repos públicos de assets/tap se você autorizar o nome e a
-  org; eles precisam ser públicos para o CLI funcionar.
-- Consigo abrir o PR do Winget depois que o instalador público e o SHA
-  existirem.
-- Não consigo abrir a conta da Microsoft Store por você.
+- [x] Workflows consolidados na raiz.
+- [x] Release por tag `v*` com Windows e macOS no mesmo SHA.
+- [x] `latest.json` montado a partir dos fragmentos das plataformas.
+- [x] Sem `TALUNE_REPOS_TOKEN`; só `TALUNE_RELEASE_TOKEN` no `talune-app`.
+- [ ] Primeiro release do monorepo com tag `vX.Y.Z` e os dois jobs verdes.
+- [ ] Confirmar o token de release no repositório do monorepo.
+- [ ] Publicar MSI/NSIS/DMG no `talune-app` e validar o updater.
+- [ ] Avaliar Winget/Store/MSIX depois do primeiro release.

@@ -1,6 +1,6 @@
 # Status de Design
 
-Data: 2026-11-04.
+Data: 2026-11-26.
 
 ## Feito
 
@@ -24,7 +24,7 @@ Data: 2026-11-04.
 
 ## Não feito
 
-- Componentes implementados em código no cliente.
+- Exportação CSS na linha principal (branch `feat/TAURI-SVELTE-css-export`).
 - Ícones e logo finais.
 - Exportação da fonte display com licença de distribuição fechada.
 - Validação de contraste no CI.

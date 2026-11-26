@@ -1,10 +1,8 @@
 # Talune Audio
 
-> Repositório privado: https://github.com/Velora-Audio/talune-audio
-
-Áudio nativo do Talune. Contém só o que toca API de sistema operacional: saída
-WASAPI, servidor de named pipe com a sessão do engine, cofre DPAPI e saída
-CoreAudio. Não contém domínio, cliente de transporte, contrato nem UI.
+Área `audio/` do monorepo. Contém só o que toca API de sistema operacional:
+saída WASAPI, servidor de named pipe com a sessão do engine, cofre DPAPI e
+saída CoreAudio. Não contém domínio, cliente de transporte, contrato nem UI.
 
 ## Escopo
 
@@ -29,18 +27,19 @@ windows/secret/     cofre DPAPI, segredo e worker dedicado
 apple/apple-audio/  saída CoreAudio
 ```
 
-São duas árvores Cargo. A raiz cobre `interface`, `windows/sidecar` e
-`windows/secret`. `apple/` tem workspace próprio porque o módulo CoreAudio
-depende do SDK da Apple.
+Um workspace Cargo único na raiz do monorepo. `interface`, `windows/sidecar` e
+`windows/secret` compilam em qualquer host; `apple/apple-audio` e
+`apple/secret` usam dependências `cfg(target_os = "macos")` e não exigem um
+workspace separado.
 
 ## Fronteiras
 
-- Nenhum crate conhece `talune-protocol` nem `talune-core`.
+- Nenhum crate conhece `protocol/` nem `core/`.
 - `interface/` define a porta local de saída. O adapter para o core mora no
   consumidor, não aqui.
 - O cliente do engine não entra aqui: cliente de pipe, timeout, reconexão e
-  supervisão ficam em `talune-core`. O sidecar só cria o pipe e responde o
-  protocolo de sessão.
+  supervisão ficam em `core/crates/talune-engine-pipe`. O sidecar só cria o
+  pipe e responde o protocolo de sessão.
 - O servidor de sessão não produz estado de domínio: recebe o snapshot pela
   porta local `SnapshotSource`.
 - O código de áudio não decide catálogo, auth, fila nem decode.
@@ -49,39 +48,31 @@ depende do SDK da Apple.
 
 ## Comandos
 
-Windows, na raiz:
+Windows, na raiz do monorepo:
 
 ```powershell
 cargo fmt --all --check
-cargo build --release
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo check --target aarch64-apple-darwin
-cargo check --target aarch64-apple-ios
-cargo check --target aarch64-linux-android
+cargo test -p audio-interface -p audio-secret
+cargo test -p audio-sidecar
+cargo build --release -p audio-sidecar
 ```
-
-`cargo build --release` compila só as dependências normais. `--all-targets` e
-`cargo test` compilam as dev-dependencies, unificam features e escondem feature
-faltante no crate publicado.
 
 Apple, em macOS:
 
 ```bash
-cd apple
-cargo fmt --all --check
-cargo build --release
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo test -p audio-apple -p audio-secret-apple
+cargo build --release -p audio-apple
 ```
 
-O módulo `coreaudio` é `cfg(target_os = "macos")`. Em Windows, a árvore `apple/`
-compila só `format.rs`; a verificação do CoreAudio exige macOS.
+`cargo build --release -p <crate>` é o gate de release; não use `--workspace`.
+O módulo `coreaudio` é `cfg(target_os = "macos")`. Em Linux, as crates Apple
+compilam vazias e as Windows ficam atrás de `cfg(windows)`; o cross-check de
+core é feito no job Linux, e o nativo Apple no runner macOS.
 
 ## Target do Cargo
 
-Não versione `build.target-dir`: caminho absoluto quebra no Windows e no CI,
-e dois `target-dir` distintos (raiz e `apple/`) fragmentam o cache. Defina
+Não versione `build.target-dir`: caminho absoluto quebra no Windows e no CI.
+Com o workspace único há um só `target/`. Defina
 `CARGO_TARGET_DIR` no ambiente, apontando para um temporário do SO — macOS:
 `export CARGO_TARGET_DIR="$TMPDIR/cargo-target"` em `~/.zshrc`; Linux:
 `"${XDG_CACHE_HOME:-$HOME/.cache}/cargo-target"` ou `/tmp/cargo-target`;
@@ -91,11 +82,11 @@ Windows: `[Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR', "$env:LOCALA
 
 | Repo | Papel |
 | --- | --- |
-| `talune-protocol` | contrato versionado, schema e fixtures |
-| `talune-core` | núcleo portátil e transporte do engine |
-| `talune-audio` | este repo: áudio nativo |
-| `talune-design` | tokens, tipografia e assets |
-| `talune-client` | shell Tauri, UI e áudio nativo de mobile |
+| `protocol` | contrato versionado, schema e fixtures |
+| `core` | núcleo portátil e transporte do engine |
+| `audio` | este repo: áudio nativo |
+| `design` | tokens, tipografia e assets |
+| `client` | shell Tauri, UI e áudio nativo de mobile |
 
 A raiz `Velora Audio/` é um repo meta; só versiona configuração e skills.
 

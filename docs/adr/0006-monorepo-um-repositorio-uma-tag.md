@@ -1,6 +1,6 @@
 # ADR 0006 — Monorepo do produto: um repositório, uma tag, um pipeline
 
-Status: proposto em 2026-11-26.
+Status: aceito em 2026-11-26.
 
 ## Contexto
 

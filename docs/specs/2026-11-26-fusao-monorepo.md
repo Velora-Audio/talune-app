@@ -24,7 +24,7 @@ velora-audio/                 (base: meta-raiz atual)
 
 ### Fase 0 — Decisões e artefatos (este documento)
 
-1. ADR 0006 proposto; aceitação pelo dono.
+1. ADR 0006 aceito em 2026-11-26; migração aprovada pelo dono.
 2. `develop`/`staging` de cada repo alinhadas ou deliberadamente ignoradas: a
    fusão parte de cada `develop`, a ponta de integração dos cinco repos.
    `main` não é usada: em `design` está 41 commits atrás e não contém tokens,
@@ -144,6 +144,12 @@ passam.
    uma cópia de `.agents/skills` com um `skills-lock.json`.
 6. Gitflow aposentado: trunk-based, branches curtas, squash para `main`.
    CHANGELOG único.
+
+Resultado (2026-11-26): README/AGENTS/CONTRIBUTING da raiz reescritos para o
+monorepo; `core/docs` alinhado ao `status.md`; `client/docs/route.md` sem a
+lista duplicada de placeholders; docs de `audio/`, `protocol/` e `design/`
+atualizados; CHANGELOGs antigos em `docs/archive/changelogs/`; uma única
+biblioteca `.agents/skills` na raiz com 55 packs e o lock correspondente.
 
 ### Fase 7 — Linux (foco seguinte, depois da fusão)
 

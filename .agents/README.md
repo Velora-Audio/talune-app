@@ -1,19 +1,20 @@
 # Skills da raiz
 
-Biblioteca ampla para uso durante qualquer projeto do workspace.
+Biblioteca única de skills do monorepo.
 
 - Fonte canônica: [`.agents/skills`](skills).
 - Lock: [`skills-lock.json`](../skills-lock.json).
-- Cada repo de produto tem um subconjunto curado e o próprio lock.
+- 55 packs; o lock tem exatamente as mesmas entradas.
+- Cada área tem `AGENTS.md`, mas não mantém cópia de skills nem lock próprio.
 
 ## Regra
 
-Skill da raiz orienta processo. Skill do repo orienta a stack e as decisões
-daquele repositório. Em conflito, vale o `AGENTS.md` do repo.
+Skill da raiz orienta processo e stack. Em conflito, vale o `AGENTS.md` da
+área e o ADR aplicável. Uma skill pode citar exemplos de outras stacks; isso é
+material de processo, não escolha de produto.
 
-Uma skill da raiz pode citar exemplos de outras stacks. Isso é material de
-processo, não escolha de produto. O cliente usa o WebView do sistema via Tauri
-2, sem Chromium embutido e sem Node no runtime.
+O cliente usa o WebView do sistema via Tauri 2, sem Chromium embutido e sem
+Node no runtime.
 
 ## Fora da biblioteca
 
