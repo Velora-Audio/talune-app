@@ -13,6 +13,7 @@ histórico da migração.
 - Fase 7.2: servidor de sessão em `session/` (`talune-audio-session`) e
   `UnixConnector` no `talune-engine-pipe`; 31 testes do servidor e teste real
   de conexão Unix.
+- Fase 7.4: shell Linux em `client/src-tauri` usando `UnixConnector`, spawn do `taluned-win` irmão e encaminhamento de eventos; `clippy`/184 testes do client verdes.
 - Fase 7.3: root Linux em `client/engine/src/linux.rs` com Unix socket
   `$XDG_RUNTIME_DIR/talune-<uid>.sock` (0600), `LinuxFactory` e cofre Secret
   Service em `linux/secret/`; smoke real do `Hello` e roundtrip real do cofre

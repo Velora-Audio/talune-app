@@ -44,6 +44,9 @@ objc2-app-kit = { version = "0.3.2", features = ["NSColor", "NSColorSpace", "NSW
 objc2-foundation = { version = "0.3.2", features = ["NSString", "NSUserDefaults"] }
 taluned-win = { path = "../engine" }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+talune-engine-pipe = { path = "../../core/crates/talune-engine-pipe" }
+
 [dev-dependencies]
 serde_json = "1"
 tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl", "test"] }

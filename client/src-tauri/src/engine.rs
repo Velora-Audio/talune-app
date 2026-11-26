@@ -8,19 +8,19 @@ use std::sync::{Arc, OnceLock};
 #[cfg(target_os = "macos")]
 use tokio::sync::broadcast::error::RecvError;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::Duration;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use talune_protocol::ProtocolVersion;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::sync::OnceLock as StdOnceLock;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use tauri::{AppHandle, Emitter};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 
 use super::commands::{
@@ -33,25 +33,25 @@ use super::commands::{
     ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary,
 };
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 const SPAWN_RETRY_DELAY: Duration = Duration::from_millis(800);
 const CATALOG_HOME_LIMIT_MIN: u32 = 1;
 const CATALOG_HOME_LIMIT_MAX: u32 = 100;
 
 const FAKE_ENV: &str = "TALUNE_FAKE";
 const EVENT_QUEUE_STATUS: &str = "talune://queue-status";
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 const EVENT_QUEUE_CHANGED: &str = "talune://queue-changed";
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 const EVENT_LIBRARY_RECENTS_CHANGED: &str = "talune://library-recents-changed";
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 const EVENT_LIBRARY_HISTORY_CHANGED: &str = "talune://library-history-changed";
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueChanged {
@@ -80,7 +80,7 @@ impl EngineError {
         Self::new("engine_unavailable", message, true)
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     fn timeout() -> Self {
         Self::new(
             "engine_timeout",
@@ -93,7 +93,7 @@ impl EngineError {
         Self::new("engine_protocol", message, false)
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     fn from_wire(error: &Value) -> Self {
         let code = error
             .get("code")
@@ -119,19 +119,19 @@ pub fn queue_event() -> &'static str {
     EVENT_QUEUE_STATUS
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn queue_changed_event() -> &'static str {
     EVENT_QUEUE_CHANGED
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn queue_changed_of(params: &Value) -> Option<QueueChanged> {
     let length = params.get("length")?.as_u64()? as usize;
     let index = params.get("index")?.as_u64()? as usize;
     Some(QueueChanged { length, index })
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn library_event(method: &str, params: &Value) -> Option<(&'static str, Value)> {
     if method == talune_protocol::events::LIBRARY_RECENTS_CHANGED {
         Some((EVENT_LIBRARY_RECENTS_CHANGED, params.clone()))
@@ -213,20 +213,20 @@ async fn refresh_status(app: &AppHandle) {
     let _ = app.emit(queue_event(), &status);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 static PIPE_CLIENT: StdOnceLock<talune_engine_pipe::ClientHandle> = StdOnceLock::new();
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn pipe_subscription() -> Subscription {
     Subscription::only([
         "playback", "track", "position", "queue", "device", "output", "library",
     ])
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 static LAST_STATUS: std::sync::Mutex<Option<QueueStatus>> = std::sync::Mutex::new(None);
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn forward_event(app: &AppHandle, method: &str, params: &Value) {
     crate::trace::pipe_event(method, params);
     if let Some((event, payload)) = library_event(method, params) {
@@ -244,8 +244,9 @@ fn forward_event(app: &AppHandle, method: &str, params: &Value) {
     }
 }
 
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn remember_status(status: &QueueStatus) {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         let mut guard = LAST_STATUS.lock().unwrap_or_else(|e| e.into_inner());
         *guard = Some(status.clone());
@@ -256,7 +257,7 @@ pub fn remember_status(status: &QueueStatus) {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn ensure_event_loop(app: AppHandle) {
     if PIPE_CLIENT.get().is_some() {
         return;
@@ -286,7 +287,14 @@ pub fn ensure_event_loop(app: AppHandle) {
             }
             _ => {}
         });
-        Client::new(talune_engine_pipe::PipeConnector::new())
+        #[cfg(windows)]
+        let connector = talune_engine_pipe::PipeConnector::new();
+        #[cfg(target_os = "linux")]
+        let connector = match talune_engine_pipe::UnixConnector::new() {
+            Ok(connector) => connector,
+            Err(_) => return,
+        };
+        Client::new(connector)
             .with_subscription(pipe_subscription())
             .run(commands, sink)
             .await;
@@ -310,7 +318,7 @@ pub fn shutdown_engine() {
     talune_engine_pipe::stop_and_shutdown();
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn ensure_engine_spawned() {
     if !fake_enabled() {
         let _ = talune_engine_pipe::try_start();
@@ -368,11 +376,20 @@ pub fn shutdown_engine() {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+pub fn shutdown_engine() {
+    talune_engine_pipe::stop_and_shutdown();
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn shutdown_engine() {}
 
 pub async fn request(method: &str, params: Value) -> Result<Value, EngineError> {
     #[cfg(windows)]
+    {
+        pipe_request(method, params).await
+    }
+    #[cfg(target_os = "linux")]
     {
         pipe_request(method, params).await
     }
@@ -386,11 +403,11 @@ pub async fn request(method: &str, params: Value) -> Result<Value, EngineError> 
             .await
             .map_err(|error| EngineError::new(error.code, error.message, error.retryable))
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = (method, params);
         Err(EngineError::unavailable(
-            "pipe do engine disponível só no Windows",
+            "pipe do engine disponível só no Windows/Linux",
         ))
     }
 }
@@ -455,7 +472,7 @@ fn fallback_status(value: Option<&Value>) -> Option<FallbackStatus> {
     })
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
     let is_playing = params
         .get("status")
@@ -506,7 +523,7 @@ pub fn apply_playback_state(base: &QueueStatus, params: &Value) -> QueueStatus {
     }
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
     QueueStatus {
         track_id: base.track_id.clone(),
@@ -538,7 +555,7 @@ pub fn apply_position(base: &QueueStatus, params: &Value) -> QueueStatus {
     }
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
     let track_id = params
         .get("track_id")
@@ -581,7 +598,7 @@ pub fn apply_track_started(base: &QueueStatus, params: &Value) -> QueueStatus {
     }
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<QueueStatus> {
     if method == talune_protocol::events::PLAYBACK_STATE {
         Some(apply_playback_state(base, params))
@@ -619,7 +636,7 @@ pub fn apply_event(base: &QueueStatus, method: &str, params: &Value) -> Option<Q
     }
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub fn merge_event(
     remembered: Option<&QueueStatus>,
     method: &str,
@@ -2857,13 +2874,13 @@ fn search_track(entry: &Value) -> TrackSummary {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 async fn pipe_request(method: &str, params: Value) -> Result<Value, EngineError> {
-    use talune_engine_pipe::{Connector, PipeConnector};
+    use talune_engine_pipe::Connector;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    async fn exchange(
-        connector: &PipeConnector,
+    async fn exchange<C: Connector>(
+        connector: &C,
         method: &str,
         params: &Value,
     ) -> Result<Value, EngineError> {
@@ -2944,7 +2961,11 @@ async fn pipe_request(method: &str, params: Value) -> Result<Value, EngineError>
         }
     }
 
-    let connector = PipeConnector::new();
+    #[cfg(windows)]
+    let connector = talune_engine_pipe::PipeConnector::new();
+    #[cfg(target_os = "linux")]
+    let connector = talune_engine_pipe::UnixConnector::new()
+        .map_err(|_| EngineError::unavailable("taluned-win não está rodando"))?;
     match exchange(&connector, method, &params).await {
         Err(EngineError { code, .. }) if code == "engine_unavailable" => {
             tokio::time::sleep(SPAWN_RETRY_DELAY).await;

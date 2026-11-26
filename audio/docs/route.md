@@ -48,9 +48,6 @@ rodam em paralelo.
 
 Não afirmar que existe:
 
-- integração do shell Linux com o root Unix socket (o root e o
-  `UnixConnector` existem; o `src-tauri` Linux ainda responde
-  `engine_unavailable`);
 - empacotamento Linux (`.deb`/binário; Flatpak depois);
 - watcher de dispositivo padrão no Linux (o `default` é aberto no início;
   troca de padrão ao vivo fica para o PipeWire nativo);
@@ -87,9 +84,8 @@ do CoreAudio em macOS, que ainda não rodou.
 
 ## 5. Próximos passos
 
-1. Ligar o shell Linux (`client/src-tauri`) ao `UnixConnector` e ao root
-   `taluned-win`; hoje a UI ainda vê `engine_unavailable`.
-2. Fechar o empacotamento Linux (`.deb`/binário antes do Flatpak).
+1. Fechar o empacotamento Linux (`.deb`/binário antes do Flatpak).
+2. Empacotar o app Tauri Linux e o `taluned-win` irmão no mesmo bundle.
 3. Trocar o `pipewire-alsa` por um stream PipeWire nativo quando a troca de
    dispositivo/quantum ao vivo entrar.
 4. Validar CoreAudio/Keychain no runner macOS e as sondas de hardware Windows

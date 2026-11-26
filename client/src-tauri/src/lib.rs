@@ -326,6 +326,13 @@ pub fn run() {
             }
         }
 
+        #[cfg(target_os = "linux")]
+        {
+            if !engine::fake_enabled() {
+                engine::ensure_event_loop(app.handle().clone());
+            }
+        }
+
         Ok(())
     });
 

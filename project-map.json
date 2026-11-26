@@ -1,6 +1,6 @@
 {
   "schema": "velora-project-map/v1",
-  "generated_at": "2026-11-26T23:32:40+00:00",
+  "generated_at": "2026-11-26T23:40:58+00:00",
   "workspace": "D:\\Velora Audio",
   "purpose": "Mapa de responsabilidades por repo, pacote, arquivo, símbolo e camada.",
   "rules": [
@@ -79,7 +79,7 @@
       "composition_root": "client/engine",
       "audio": "audio/linux",
       "dispatch": "core/crates/talune-engine-dispatch",
-      "note": "Root Linux com Unix socket e backend ALSA/PipeWire/WirePlumber; cofre Secret Service ativo. Integração do shell Linux e empacotamento pendentes."
+      "note": "Root Linux com Unix socket, backend ALSA/PipeWire/WirePlumber e cofre Secret Service; shell Linux conecta pelo UnixConnector. Empacotamento e watcher de dispositivo ao vivo pendentes."
     },
     {
       "platform": "ios",

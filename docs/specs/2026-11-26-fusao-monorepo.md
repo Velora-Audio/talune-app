@@ -171,8 +171,10 @@ silêncio). Fase 7.2: servidor de sessão extraído para `talune-audio-session`
 `$XDG_RUNTIME_DIR/talune-<uid>.sock` (teste real de socket). Fase 7.3: root
 Linux em `client/engine/src/linux.rs` com Unix socket 0600 e `LinuxFactory`;
 cofre Secret Service em `audio/linux/secret` com roundtrip real; smoke do
-`Hello` e do cofre passou. Pendentes: shell Linux, troca de dispositivo ao
-vivo, PipeWire nativo e empacotamento.
+`Hello` e do cofre passou. Fase 7.4: shell Linux em `client/src-tauri` usa
+`UnixConnector`, spawna o `taluned-win` irmão e encaminha eventos; `clippy` e
+184 testes do client verdes. Pendentes: empacotamento, troca de dispositivo ao
+vivo e PipeWire nativo.
 
 ## 3. Invariantes durante a migração
 

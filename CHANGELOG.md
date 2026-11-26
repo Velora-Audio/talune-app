@@ -24,6 +24,8 @@
 - CI e release consolidados na raiz: `ci.yml` em PR/push e `release.yml` por
   tag `v*`, sem checkout de repos irmãos e sem `TALUNE_REPOS_TOKEN`; publicação
   no `talune-app` com `TALUNE_RELEASE_TOKEN` e `latest.json` no job `manifest`.
+- Fase 7.4 Linux: shell Tauri conecta no `UnixConnector`, spawna o
+  `taluned-win` irmão e encaminha eventos; root e cofre já ativos.
 - Fase 7.2 IPC: servidor de sessão extraído para `talune-audio-session`
   (portátil) e `UnixConnector` no `talune-engine-pipe` em
   `$XDG_RUNTIME_DIR/talune-<uid>.sock`.
