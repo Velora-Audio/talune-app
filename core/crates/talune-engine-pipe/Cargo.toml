@@ -3,6 +3,7 @@ name = "talune-engine-pipe"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Transporte do engine Talune: named pipe, framing, sessão e supervisor"
 
 [dependencies]

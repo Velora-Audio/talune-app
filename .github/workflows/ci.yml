@@ -1,6 +1,7 @@
 name: ci
 
 on:
+  pull_request:
   push:
     branches: [main]
 
@@ -10,6 +11,11 @@ permissions:
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CORE_PKGS: -p talune-api -p talune-cli -p talune-engine-dispatch -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
+  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
 
 jobs:
   meta:
@@ -46,3 +52,199 @@ jobs:
               raise SystemExit("skills-lock.json nao bate com .agents/skills")
           print("meta ok")
           PY
+
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      windows: ${{ steps.filter.outputs.windows }}
+      macos: ${{ steps.filter.outputs.macos }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            windows:
+              - 'audio/windows/**'
+              - 'client/engine/**'
+              - 'client/src-tauri/**'
+              - 'core/**'
+              - 'protocol/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/ci.yml'
+            macos:
+              - 'audio/apple/**'
+              - 'client/engine/**'
+              - 'client/src-tauri/**'
+              - 'core/**'
+              - 'protocol/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/ci.yml'
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config curl wget file \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: frontend
+        working-directory: client
+        run: |
+          npm ci
+          npm run check
+          npm run test
+          npm run build
+          npm run lint:css
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: |
+          set -euo pipefail
+          read -r -a CORE <<< "$CORE_PKGS"
+          read -r -a AUDIO <<< "$AUDIO_PKGS"
+          cargo clippy -p talune-protocol --all-targets -- -D warnings
+          cargo clippy "${CORE[@]}" --all-targets -- -D warnings
+          cargo clippy "${AUDIO[@]}" --all-targets -- -D warnings
+          cargo clippy -p talune-client --all-targets -- -D warnings
+      - name: test
+        run: |
+          set -euo pipefail
+          read -r -a CORE <<< "$CORE_PKGS"
+          read -r -a AUDIO <<< "$AUDIO_PKGS"
+          cargo test -p talune-protocol
+          cargo test "${CORE[@]}"
+          cargo test "${AUDIO[@]}"
+          cargo test -p talune-client
+      - name: fake
+        run: |
+          cargo test -p talune-protocol --features fake
+          cargo clippy -p talune-protocol --all-targets --features fake -- -D warnings
+      - name: fixtures
+        working-directory: protocol
+        run: |
+          python -m pip install --quiet jsonschema
+          python scripts/validate_fixtures.py
+      - name: tokens
+        run: |
+          python design/generators/validate.py
+          python design/generators/gen_tokens.py
+          python design/generators/preview/build.py --check
+      - name: cross-check Android
+        run: |
+          set -euo pipefail
+          read -r -a CORE <<< "$CORE_PKGS"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          NDK="${ANDROID_NDK_HOME:-$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1)}"
+          [ -n "$NDK" ] || { echo "Android NDK ausente"; exit 1; }
+          export ANDROID_NDK_HOME="$NDK"
+          export PATH="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          cargo check --target aarch64-linux-android \
+            -p talune-protocol "${CORE[@]}"
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: licenses e bans
+        run: cargo deny check licenses bans
+
+  windows:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.windows == 'true'
+    needs: changes
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: frontend
+        working-directory: client
+        run: |
+          npm ci
+          npm run check
+          npm run test
+          npm run build
+      - name: sidecar
+        working-directory: client
+        run: npm run build:sidecar
+      - name: clippy
+        run: |
+          cargo clippy -p taluned-win --all-targets -- -D warnings
+          cargo clippy -p talune-client --all-targets -- -D warnings
+      - name: test
+        run: |
+          cargo test -p taluned-win
+          cargo test -p talune-client
+
+  macos:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.macos == 'true'
+    needs: changes
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: frontend
+        working-directory: client
+        run: |
+          npm ci
+          npm run check
+          npm run test
+          npm run build
+      - name: clippy
+        run: |
+          cargo clippy -p taluned-win --all-targets -- -D warnings
+          cargo clippy -p talune-client --all-targets -- -D warnings
+      - name: test
+        run: |
+          cargo test -p taluned-win
+          cargo test -p talune-client
+      - name: cross-check iOS
+        run: |
+          set -euo pipefail
+          read -r -a CORE <<< "$CORE_PKGS"
+          cargo check --target aarch64-apple-ios \
+            -p talune-protocol "${CORE[@]}"

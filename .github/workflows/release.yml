@@ -1,0 +1,199 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag vX.Y.Z já existente no monorepo"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    env:
+      TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
+      TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: install
+        working-directory: client
+        run: npm ci
+      - name: check
+        working-directory: client
+        run: npm run check
+      - name: test
+        working-directory: client
+        run: npm run test
+      - name: engine test
+        run: cargo test -p taluned-win
+      - name: sidecar
+        working-directory: client
+        run: npm run build:sidecar
+      - name: build
+        working-directory: client
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles msi,nsis
+      - name: verificar chave last.fm no sidecar
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TALUNE_LASTFM_API_KEY)) {
+            Write-Output "last.fm: sem env; verificação ignorada"
+            exit 0
+          }
+          $sidecar = Get-ChildItem client/src-tauri/binaries -Filter taluned-win-*.exe | Select-Object -First 1
+          if (-not $sidecar) { throw "sidecar ausente em client/src-tauri/binaries" }
+          $raw = [System.IO.File]::ReadAllBytes($sidecar.FullName)
+          $ascii = [System.Text.Encoding]::ASCII.GetString($raw)
+          $utf16 = [System.Text.Encoding]::Unicode.GetString($raw)
+          $keyOk = $ascii.Contains($env:TALUNE_LASTFM_API_KEY) -or $utf16.Contains($env:TALUNE_LASTFM_API_KEY)
+          if (-not $keyOk) { throw "sidecar sem chave last.fm embutida" }
+          if (-not [string]::IsNullOrWhiteSpace($env:TALUNE_LASTFM_API_SECRET)) {
+            $secretOk = $ascii.Contains($env:TALUNE_LASTFM_API_SECRET) -or $utf16.Contains($env:TALUNE_LASTFM_API_SECRET)
+            if (-not $secretOk) { throw "sidecar sem secret last.fm embutido" }
+          }
+      - name: anexar no talune-app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+        run: |
+          $tag = $env:TAG
+          $bundle = "target/release/bundle"
+          $msi = Get-ChildItem "$bundle/msi" -Filter *.msi | Select-Object -First 1
+          $msiSig = Get-ChildItem "$bundle/msi" -Filter *.msi.sig | Select-Object -First 1
+          $nsis = Get-ChildItem "$bundle/nsis" -Filter *-setup.exe | Select-Object -First 1
+          $sig = Get-ChildItem "$bundle/nsis" -Filter *-setup.exe.sig | Select-Object -First 1
+          if (-not $msi -or -not $msiSig -or -not $nsis -or -not $sig) { throw "instaladores ou assinatura ausentes" }
+          gh release upload $tag $msi.FullName $msiSig.FullName $nsis.FullName $sig.FullName --repo Velora-Audio/talune-app --clobber
+          $versao = $tag.TrimStart('v')
+          $notas = gh release view $tag --repo Velora-Audio/talune-app --json body --jq .body 2>$null
+          if (-not $notas) { $notas = "Talune $versao" }
+          node client/scripts/updater-latest.mjs --tag $tag --platform windows-x86_64-nsis --bundle-dir "$bundle/nsis" --version $versao --notes $notas --out latest-windows.json
+          node client/scripts/updater-latest.mjs --tag $tag --platform windows-x86_64 --bundle-dir "$bundle/nsis" --version $versao --notes $notas --in latest-windows.json --out latest-windows.json
+          node client/scripts/updater-latest.mjs --tag $tag --platform windows-x86_64-msi --bundle-dir "$bundle/msi" --version $versao --notes $notas --in latest-windows.json --out latest-windows.json
+          gh release upload $tag latest-windows.json --repo Velora-Audio/talune-app --clobber
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: certificado Apple (só se houver segredo)
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "sem certificado: build ad-hoc (Gatekeeper pede xattr na instalação)"
+            exit 0
+          fi
+          echo "$APPLE_CERTIFICATE" | base64 --decode > /tmp/talune-codesign.p12
+          security create-keychain -p actions talune-sign.keychain
+          security default-keychain -s talune-sign.keychain
+          security unlock-keychain -p actions talune-sign.keychain
+          security import /tmp/talune-codesign.p12 -k talune-sign.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions talune-sign.keychain
+          rm -f /tmp/talune-codesign.p12
+          echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+      - name: install
+        working-directory: client
+        run: npm ci
+      - name: check
+        working-directory: client
+        run: npm run check
+      - name: test
+        working-directory: client
+        run: npm run test
+      - name: engine test
+        run: cargo test -p taluned-win
+      - name: build
+        working-directory: client
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
+          TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --target universal-apple-darwin
+      - name: anexar no talune-app
+        env:
+          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$TAG"
+          bundle="target/universal-apple-darwin/release/bundle"
+          dmg=$(find "$bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
+          tar=$(find "$bundle/macos" -maxdepth 1 -name '*.app.tar.gz' -print -quit)
+          [ -n "$dmg" ] && [ -n "$tar" ] && [ -f "$tar.sig" ] || { echo "instaladores ou assinatura ausentes"; exit 1; }
+          gh release upload "$tag" "$dmg" "$tar" "$tar.sig" --repo Velora-Audio/talune-app --clobber
+          versao="${tag#v}"
+          notas=$(gh release view "$tag" --repo Velora-Audio/talune-app --json body --jq .body 2>/dev/null || true)
+          [ -n "$notas" ] || notas="Talune $versao"
+          node client/scripts/updater-latest.mjs --tag "$tag" --platform darwin-aarch64 --bundle-dir "$bundle/macos" --version "$versao" --notes "$notas" --out latest-darwin.json
+          node client/scripts/updater-latest.mjs --tag "$tag" --platform darwin-x86_64 --bundle-dir "$bundle/macos" --version "$versao" --notes "$notas" --in latest-darwin.json --out latest-darwin.json
+          gh release upload "$tag" latest-darwin.json --repo Velora-Audio/talune-app --clobber
+
+  manifest:
+    needs: [windows, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: remontar latest.json
+        env:
+          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo Velora-Audio/talune-app --pattern 'latest-*.json' --clobber
+          node client/scripts/updater-manifest.mjs \
+            --fragment latest-windows.json \
+            --fragment latest-darwin.json \
+            --out latest.json
+          gh release upload "$TAG" latest.json --repo Velora-Audio/talune-app --clobber

@@ -3,6 +3,7 @@ name = "talune-engine-dispatch"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Despacho de domínio portátil do engine Talune: método do wire para API do core"
 
 [dependencies]

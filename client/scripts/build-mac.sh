@@ -64,10 +64,6 @@ command -v rustup >/dev/null 2>&1 || fail "instale rustup (https://rustup.rs)"
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge 22 ] || fail "Node 22+ obrigatório (encontrado $(node -v))"
 
-for repo in talune-protocol talune-core talune-audio; do
-  [ -f "$ROOT/../$repo/Cargo.toml" ] || fail "clone $repo em $(cd "$ROOT/.." && pwd)/$repo"
-done
-
 if [ -z "$BUILD_TARGET" ]; then
   case "$(uname -m)" in
     arm64) BUILD_TARGET="aarch64-apple-darwin" ;;
@@ -98,10 +94,10 @@ if [ -z "$TARGET_DIR" ]; then
   if [ -n "${CARGO_TARGET_DIR:-}" ]; then
     case "$CARGO_TARGET_DIR" in
       /*) TARGET_DIR="$CARGO_TARGET_DIR" ;;
-      *) TARGET_DIR="$ROOT/src-tauri/$CARGO_TARGET_DIR" ;;
+      *) TARGET_DIR="$ROOT/$CARGO_TARGET_DIR" ;;
     esac
   else
-    TARGET_DIR="$ROOT/src-tauri/target"
+    TARGET_DIR="$ROOT/../target"
   fi
 fi
 
@@ -139,7 +135,7 @@ mkdir -p "$CASK_DIR"
   echo "  url \"$DMG_URL\""
   echo "  name \"Talune\""
   echo "  desc \"Desktop client for Talune\""
-  echo "  homepage \"https://github.com/Velora-Audio/talune-client\""
+  echo "  homepage \"https://github.com/Velora-Audio/talune-app\""
   echo ""
   echo "  depends_on macos: :sonoma"
   if [ -n "$ARCH_LINE" ]; then

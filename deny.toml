@@ -1,0 +1,51 @@
+[graph]
+all-features = false
+targets = []
+
+[licenses]
+confidence-threshold = 0.92
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+exceptions = [
+  { name = "cssparser", allow = ["MPL-2.0"] },
+  { name = "cssparser-macros", allow = ["MPL-2.0"] },
+  { name = "dtoa-short", allow = ["MPL-2.0"] },
+  { name = "option-ext", allow = ["MPL-2.0"] },
+  { name = "selectors", allow = ["MPL-2.0"] },
+  { name = "symphonia", allow = ["MPL-2.0"] },
+  { name = "symphonia-bundle-flac", allow = ["MPL-2.0"] },
+  { name = "symphonia-codec-aac", allow = ["MPL-2.0"] },
+  { name = "symphonia-common", allow = ["MPL-2.0"] },
+  { name = "symphonia-core", allow = ["MPL-2.0"] },
+  { name = "symphonia-format-isomp4", allow = ["MPL-2.0"] },
+  { name = "symphonia-metadata", allow = ["MPL-2.0"] },
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "warn"
+highlight = "all"
+
+[advisories]
+version = 2
+yanked = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

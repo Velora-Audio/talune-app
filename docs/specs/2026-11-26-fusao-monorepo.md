@@ -101,8 +101,15 @@ por pacote (`-p`) validado no Linux e cross-check Windows GNU verde.
 3. `release.yml` disparado por tag `v*`: Windows e macOS a partir do mesmo
    SHA; fim das entradas `*_REF` e do `TALUNE_REPOS_TOKEN`; publicação no
    `talune-app` com o token de release.
-4. Cross-checks no job Linux: `cargo check --target aarch64-linux-android` e
-   `aarch64-apple-ios` do core (mitigação do ADR 0002 que nunca rodou).
+4. Cross-checks do core: Android no Linux e iOS no macOS. O iOS ficou no
+   runner macOS porque o `ring` compila C com `clang -arch`, que o Ubuntu não
+   aceita; a mitigação do ADR 0002 roda nos dois runners.
+
+Resultado (2026-11-26): workflows por repo removidos; `ci.yml` e `release.yml`
+na raiz. O CI tem jobs `meta`, `changes`, `linux`, `deny`, `windows` e `macos`;
+o release dispara por tag `v*`, usa `TALUNE_RELEASE_TOKEN` só para publicar no
+`talune-app` e tem um job `manifest` que remonta o `latest.json`. O CI foi
+validado com `actionlint` e o `cargo-deny` local passou com as licenças.
 
 ### Fase 5 — Enforcement de camada no workspace
 
