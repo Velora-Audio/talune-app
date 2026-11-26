@@ -1,0 +1,56 @@
+[package]
+name = "talune-client"
+version = "1.1.1"
+description = "Talune client shell"
+edition = "2021"
+publish = false
+
+[lib]
+name = "talune_client_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+talune-protocol = { path = "../../talune-protocol", version = "1.0.0" }
+tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl", "tray-icon"] }
+tauri-plugin-clipboard-manager = "2.5.0"
+tauri-plugin-updater = "2"
+tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros", "rt"] }
+url = "2"
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-window-state = "2"
+
+[target.'cfg(windows)'.dependencies]
+talune-engine-pipe = { path = "../../talune-core/crates/talune-engine-pipe" }
+windows = { version = "0.62", features = [
+  "UI_ViewManagement",
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", features = ["NSColor", "NSColorSpace", "NSWindow"] }
+objc2-foundation = { version = "0.3.2", features = ["NSString", "NSUserDefaults"] }
+taluned-win = { path = "../engine" }
+
+[dev-dependencies]
+serde_json = "1"
+tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl", "test"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
