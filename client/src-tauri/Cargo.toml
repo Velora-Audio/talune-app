@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-talune-protocol = { path = "../../talune-protocol", version = "1.0.0" }
+talune-protocol = { path = "../../protocol", version = "1.0.0" }
 tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl", "tray-icon"] }
 tauri-plugin-clipboard-manager = "2.5.0"
 tauri-plugin-updater = "2"
@@ -29,7 +29,7 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-window-state = "2"
 
 [target.'cfg(windows)'.dependencies]
-talune-engine-pipe = { path = "../../talune-core/crates/talune-engine-pipe" }
+talune-engine-pipe = { path = "../../core/crates/talune-engine-pipe" }
 windows = { version = "0.62", features = [
   "UI_ViewManagement",
   "Win32_Foundation",

@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const design = resolve(root, process.env.TALUNE_DESIGN_DIR ?? '../talune-design');
+const design = resolve(root, process.env.TALUNE_DESIGN_DIR ?? '../design');
 const source = join(design, 'generated');
 const target = join(root, 'src', 'styles');
 const artifacts = ['tokens.css', 'fonts.css'];

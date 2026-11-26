@@ -3782,7 +3782,7 @@ mod tests {
     #[test]
     fn catalog_home_maps_the_guest_fixture() {
         let page = catalog_home_of(&fixture_result(include_str!(
-            "../../../talune-protocol/fixtures/responses/catalog.home.json"
+            "../../../protocol/fixtures/responses/catalog.home.json"
         )))
         .expect("catalog.home");
 
@@ -3857,7 +3857,7 @@ mod tests {
     #[test]
     fn catalog_home_maps_the_user_fixture() {
         let page = catalog_home_of(&fixture_result(include_str!(
-            "../../../talune-protocol/fixtures/responses/catalog.home.user.json"
+            "../../../protocol/fixtures/responses/catalog.home.user.json"
         )))
         .expect("catalog.home");
 
@@ -3875,7 +3875,7 @@ mod tests {
     #[test]
     fn catalog_home_dto_carries_no_secret() {
         let page = catalog_home_of(&fixture_result(include_str!(
-            "../../../talune-protocol/fixtures/responses/catalog.home.json"
+            "../../../protocol/fixtures/responses/catalog.home.json"
         )))
         .expect("catalog.home");
         let encoded = serde_json::to_string(&page).expect("serializa");
@@ -3960,7 +3960,7 @@ mod tests {
     #[test]
     fn catalog_explore_maps_the_fixture() {
         let page = catalog_explore_of(&fixture_result(include_str!(
-            "../../../talune-protocol/fixtures/responses/catalog.explore.json"
+            "../../../protocol/fixtures/responses/catalog.explore.json"
         )))
         .expect("catalog.explore");
 
@@ -4335,7 +4335,7 @@ mod tests {
     #[test]
     fn catalog_home_maps_the_editorial_fixture() {
         let page = catalog_home_of(&fixture_result(include_str!(
-            "../../../talune-protocol/fixtures/responses/catalog.home.editorial.json"
+            "../../../protocol/fixtures/responses/catalog.home.editorial.json"
         )))
         .expect("editorial");
 

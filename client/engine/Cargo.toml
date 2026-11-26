@@ -17,18 +17,18 @@ path = "src/lib.rs"
 [dependencies]
 anyhow = "1"
 serde_json = "1"
-talune-api = { path = "../../talune-core/crates/talune-api" }
-talune-engine-dispatch = { path = "../../talune-core/crates/talune-engine-dispatch" }
-talune-playback = { path = "../../talune-core/crates/talune-playback" }
-talune-player = { path = "../../talune-core/crates/talune-player" }
-talune-protocol = { path = "../../talune-protocol", version = "1.0.0" }
+talune-api = { path = "../../core/crates/talune-api" }
+talune-engine-dispatch = { path = "../../core/crates/talune-engine-dispatch" }
+talune-playback = { path = "../../core/crates/talune-playback" }
+talune-player = { path = "../../core/crates/talune-player" }
+talune-protocol = { path = "../../protocol", version = "1.0.0" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
 
 [target.'cfg(windows)'.dependencies]
-talune-audio-interface = { path = "../../talune-audio/interface" }
-talune-audio-secret = { path = "../../talune-audio/windows/secret" }
-talune-audio-sidecar = { path = "../../talune-audio/windows/sidecar" }
+talune-audio-interface = { path = "../../audio/interface" }
+talune-audio-secret = { path = "../../audio/windows/secret" }
+talune-audio-sidecar = { path = "../../audio/windows/sidecar" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-talune-audio-interface = { path = "../../talune-audio/interface" }
-talune-audio-apple = { path = "../../talune-audio/apple/apple-audio" }
+talune-audio-interface = { path = "../../audio/interface" }
+talune-audio-apple = { path = "../../audio/apple/apple-audio" }
