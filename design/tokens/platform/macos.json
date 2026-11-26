@@ -1,0 +1,18 @@
+{
+  "platform": "macos",
+  "family": "Geist",
+  "displayFamily": "Geist",
+  "monoFamily": "Geist Mono",
+  "controlHeight": 28,
+  "focusRing": 3,
+  "minWidth": 960,
+  "minHeight": 640,
+  "tabBar": 0,
+  "notes": [
+    "Geist e Geist Mono embutidos; nenhuma outra família entra como fallback.",
+    "Sem vibrancy; o fundo é o token sólido.",
+    "Controles de janela ficam à esquerda, com inset de 12 px.",
+    "Atalhos usam Command; Option+setas para navegação de histórico.",
+    "Barra de menu nativa complementa a UI, não substitui."
+  ]
+}
