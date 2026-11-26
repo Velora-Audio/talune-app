@@ -4,6 +4,12 @@
 
 ### Added
 
+- ADR 0006 (proposto): fusão dos cinco repos de produto em monorepo com a
+  meta-raiz como base; histórico preservado por `git filter-repo` com tag
+  prefixada por repo; uma versão de produto, um CHANGELOG e uma tag; trunk-based
+  com CI em PR; `talune-app` fora, como canal público do updater. Spec da
+  migração e script de execução em `docs/specs/2026-11-26-fusao-monorepo.md` e
+  `scripts/consolidate-monorepo.sh`.
 - Skill `talune-release-and-versioning` na raiz, com o fluxo de branch, versão,
   pipeline e release dos cinco repos.
 - 1.0.0 do produto: protocolo crate 1.0.0 com wire 1.23 e tag `v1.23.0`; core,

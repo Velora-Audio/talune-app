@@ -1,0 +1,142 @@
+# Spec — Fusão em monorepo (ADR 0006)
+
+Atualizada em 2026-11-26. Execução por
+[scripts/consolidate-monorepo.sh](../../scripts/consolidate-monorepo.sh). Se
+código e documento divergirem, o código vence: corrija o documento.
+
+## 1. Layout destino
+
+```
+velora-audio/                 (base: meta-raiz atual)
+├── protocol/                ← talune-protocol
+├── core/                    ← talune-core (crates/ preservado)
+├── audio/                   ← talune-audio (interface/, windows/, apple/)
+├── client/                  ← talune-client (src/, src-tauri/, engine/)
+├── design/                  ← talune-design (tokens/, generators/, assets/)
+├── docs/                    ← ADRs e specs da raiz (já existentes)
+├── project-map.json         ← reescrito no commit da fusão
+└── Cargo.toml               ← workspace único (fase 3)
+```
+
+`talune-app` fica fora: canal público de releases e do updater.
+
+## 2. Fases
+
+### Fase 0 — Decisões e artefatos (este documento)
+
+1. ADR 0006 proposto; aceitação pelo dono.
+2. `develop`/`staging` de cada repo alinhadas ou deliberadamente ignoradas: a
+   fusão parte de cada `develop`, a ponta de integração dos cinco repos.
+   `main` não é usada: em `design` está 41 commits atrás e não contém tokens,
+   fontes, geradores nem assets atuais; em `client` tem 6 commits de metadata
+   de release (`v1.2.0`), preservados na tag `client-v1.2.0` e no repo antigo.
+3. Árvores de trabalho limpas nos cinco repos. WIP não versionado que não
+   esteja em `develop` (por exemplo, `design/generators/gen_css.py`, da branch
+   `feat/TAURI-SVELTE-css-export`) fica fora da fusão.
+4. `git-filter-repo` instalado.
+
+### Fase 1 — Fusão com histórico (script, dry-run local)
+
+Para cada repo, na ordem protocol, core, audio, client, design:
+
+1. Clonar `talune-<repo>` a partir do clone local, no branch `develop`.
+2. `git filter-repo --to-subdirectory-filter <dir> --tag-rename '':'<dir>-'`.
+   As tags viram `protocol-v1.25.0`, `core-v1.1.0`, etc.; histórico, autores e
+   datas preservados.
+3. Na base `velora-audio`, branch `feat/monorepo`:
+   `git merge --allow-unrelated-histories <repo>/develop`.
+   Zero conflito esperado: os diretórios não se sobrepõem.
+4. O script copia para o primeiro commit do candidato o ADR 0006, esta spec,
+   o próprio script e o `CHANGELOG.md` que ainda estão na árvore de trabalho
+   da meta; a `main` da meta não é tocada.
+
+Critérios de aceite da fase: número de commits preservado por repo contra
+`develop`; tags prefixadas sem colisão; `git log --follow` atravessa a fusão.
+
+### Fase 2 — Remapeio de paths (commit único, só mecânica)
+
+| Arquivo | De | Para |
+| --- | --- | --- |
+| `core/Cargo.toml` | `path = "../talune-protocol"` | `path = "../protocol"` |
+| `client/src-tauri/Cargo.toml` | `../../talune-protocol`, `../../talune-core/crates/...` | `../../protocol`, `../../core/crates/...` |
+| `client/engine/Cargo.toml` | `../../talune-core/...`, `../../talune-protocol`, `../../talune-audio/...` | `../../core/...`, `../../protocol`, `../../audio/...` |
+| `client/scripts/sync-tokens.mjs` | default `../talune-design` | `../design` |
+| `client/src-tauri/src/engine.rs` | `../../../talune-protocol/fixtures/...` | `../../../protocol/fixtures/...` |
+| `core/crates/talune-player/tests/player.rs` | `../../../../talune-protocol/fixtures/...` | `../../../../protocol/fixtures/...` |
+| `core/crates/talune-player/tests/payload.rs` | `../../../../talune-protocol/fixtures/...` | `../../../../protocol/fixtures/...` |
+| `project-map.json` | `repos[].path` e paths `talune-<repo>/...` | `core`, `client`, `audio`, `protocol`, `design` e paths do monorepo |
+
+Depois do `sed`, o script roda `cargo fmt` nos workspaces de `core`,
+`client/src-tauri` e `client/engine`: o path mais curto muda a quebra de
+linha de alguns `include_str!`, e o gate de `fmt` precisa continuar verde.
+Nada mais muda neste commit: sem renomear crates, sem unificar workspaces,
+sem mexer em `taluned-win`.
+
+### Fase 3 — Workspace único
+
+1. `Cargo.toml` raiz com `members` dos quatro blocos; `apple/` deixa de ser
+   workspace separado: `talune-audio-apple` vira crate com
+   `[target.'cfg(target_os = "macos")'.dependencies]`.
+2. Um `Cargo.lock`; comparar as versões resolvidas contra os quatro antigos.
+3. Build de release por pacote (`cargo build --release -p <crate>`), nunca
+   `--workspace`.
+4. Critério de aceite: o gate local atual passa idêntico, por pacote, no
+   Linux (e MSVC no Windows depois do spike S1).
+
+### Fase 4 — CI consolidado
+
+1. Um `ci.yml`: `pull_request` (job Linux: fmt, clippy, test, frontend,
+   `cargo-deny`, fixtures, tokens) e `push` na `main` (acrescenta jobs
+   Windows e macOS por filtro de caminho).
+2. `paths-filter` por job: `audio/windows/**`, `audio/apple/**`,
+   `client/src-tauri/**`, `core/**`, `protocol/**`.
+3. `release.yml` disparado por tag `v*`: Windows e macOS a partir do mesmo
+   SHA; fim das entradas `*_REF` e do `TALUNE_REPOS_TOKEN`; publicação no
+   `talune-app` com o token de release.
+4. Cross-checks no job Linux: `cargo check --target aarch64-linux-android` e
+   `aarch64-apple-ios` do core (mitigação do ADR 0002 que nunca rodou).
+
+### Fase 5 — Enforcement de camada no workspace
+
+1. `cargo-deny` bans: domínio (`core/crates/talune-api`, `player`, `library`,
+   `playback`) só como dependência de dispatch, root, cli e core; `talune-audio-*`
+   só do root e do áudio; `windows`/`objc2-*` só do áudio, root e `src-tauri`;
+   `src-tauri` só de protocol, engine-pipe e root.
+2. `cargo-deny` licenses: lista de permitidas; GPL/AGPL/BUSL proibidas; MPL-2.0
+   como exceção rastreada (ADR 0014 do core).
+3. Teste R5: `commands.rs` do shell contra os `methods::*` do protocolo, 1:1.
+4. `boundary.test.ts` e `lint:css` seguem como estão no client.
+
+### Fase 6 — Sanitização de docs (passada única)
+
+1. `core/docs`: `route.md`, `system.md`, `product.md` e `CONTRIBUTING.md`
+   divergem do `status.md`; `status.md` vence. Dispatch implementado, client
+   existente, wire única por `PROTOCOL_MAJOR/MINOR`.
+2. `design/docs`: README de fonts, CONTRIBUTING, README de exportação CSS.
+3. `client/docs`: `route.md` duplica item e chama telas de placeholder contra
+   o `status.md`.
+4. `project-map.json`: revisão final do mapa já reescrito na fase 2 (paths do
+   monorepo).
+5. Um `AGENTS.md` na raiz + um por área (`core/`, `client/`, `audio/`);
+   uma cópia de `.agents/skills` com um `skills-lock.json`.
+6. Gitflow aposentado: trunk-based, branches curtas, squash para `main`.
+   CHANGELOG único.
+
+### Fase 7 — Linux (foco seguinte, depois da fusão)
+
+1. `audio/linux/`: backend sobre a `interface/` portátil (PipeWire ou ALSA;
+   decisão por spike com medição de latência).
+2. Servidor Unix socket no áudio (contrato já desenhado em
+   `protocol/docs/specs/transport-ipc.md`) e cliente no `engine-pipe`.
+3. Cofre: Secret Service (libsecret) atrás do `SecretStore`.
+4. Root Linux no `client/engine` com o módulo `linux.rs`.
+5. Empacotamento: Flatpak adiante; `.deb`/binário antes se Flatpak exigir
+   runtime.
+
+## 3. Invariantes durante a migração
+
+- Nenhum push para remoto sem ordem do dono; a fusão é validada localmente
+  primeiro (dry-run) e o push é o único passo destrutivo externo.
+- Os cinco repos antigos são arquivados, não apagados.
+- Nenhuma tag publicada é reescrita; as tags prefixadas são novas.
+- `talune-app` não é tocado.
