@@ -46,7 +46,7 @@ Leia [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) e o
 ```bash
 cargo test -p talune-protocol
 cargo test -p talune-player
-cargo build --release -p talune-client
+cargo build --release -p talune-client --features custom-protocol
 
 cd client
 npm ci

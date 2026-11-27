@@ -49,7 +49,7 @@ cargo test -p talune-api -p talune-cli -p talune-engine-dispatch \
   -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
 cargo test -p talune-audio-interface -p talune-audio-linux -p talune-audio-linux-secret -p talune-audio-session -p talune-audio-apple
 cargo test -p talune-client
-cargo build --release -p talune-client
+cargo build --release -p talune-client --features custom-protocol
 ```
 
 Frontend:

@@ -24,6 +24,9 @@
 - CI e release consolidados na raiz: `ci.yml` em PR/push e `release.yml` por
   tag `v*`, sem checkout de repos irmãos e sem `TALUNE_REPOS_TOKEN`; publicação
   no `talune-app` com `TALUNE_RELEASE_TOKEN` e `latest.json` no job `manifest`.
+- Correção: release do `talune-client` habilita a feature
+  `custom-protocol`; sem ela o Tauri embutia `devUrl` e mostrava
+  `Could not connect to localhost:1420`.
 - Fase 7.4 Linux: shell Tauri conecta no `UnixConnector`, spawna o
   `taluned-win` irmão e encaminha eventos; root e cofre já ativos.
 - Fase 7.2 IPC: servidor de sessão extraído para `talune-audio-session`

@@ -72,7 +72,7 @@ npm run lint:css
 cargo fmt --all --check
 cargo clippy -p talune-client --all-targets -- -D warnings
 cargo test -p talune-client
-cargo build --release -p talune-client
+cargo build --release -p talune-client --features custom-protocol
 ```
 
 `npm run build` precede os comandos Cargo: `tauri::generate_context!` embute

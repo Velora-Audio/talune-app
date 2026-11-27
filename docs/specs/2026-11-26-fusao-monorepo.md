@@ -79,7 +79,9 @@ sem mexer em `taluned-win`.
    `[target.'cfg(target_os = "macos")'.dependencies]`.
 2. Um `Cargo.lock`; comparar as versões resolvidas contra os quatro antigos.
 3. Build de release por pacote (`cargo build --release -p <crate>`), nunca
-   `--workspace`.
+   `--workspace`. No `talune-client`, inclua `--features custom-protocol` (ou
+   use `npx tauri build`); sem isso o Tauri usa `devUrl` e o release tenta
+   `localhost:1420`.
 4. Critério de aceite: o gate local atual passa idêntico, por pacote, no
    Linux (e MSVC no Windows depois do spike S1).
 

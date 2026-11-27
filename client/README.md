@@ -28,7 +28,7 @@ Na raiz do monorepo:
 cargo fmt --all --check
 cargo clippy -p talune-client --all-targets -- -D warnings
 cargo test -p talune-client
-cargo build --release -p talune-client
+cargo build --release -p talune-client --features custom-protocol
 ```
 
 Na área do cliente:
