@@ -90,14 +90,13 @@ checkout do monorepo e chama `npx tauri build`.
 
 - Tag `v*` dispara o workflow; `workflow_dispatch` com a tag é o fallback.
 - O job macOS builda `universal-apple-darwin` e anexa DMG, `.app.tar.gz`, `.sig`
-  e `latest-darwin.json` ao release do `talune-app`.
+  e `latest-darwin.json` ao release deste repo.
 
 Não há checkout de repos irmãos nem `TALUNE_REPOS_TOKEN`: o workflow parte do
-monorepo no SHA da tag. O único token de publicação é
-`TALUNE_RELEASE_TOKEN`, com escrita no `talune-app`.
+monorepo no SHA da tag. A publicação usa `GITHUB_TOKEN` com `contents: write`; não há token entre repos.
 
 O job anexa o DMG, o `.app.tar.gz`, a assinatura e o `latest-darwin.json` ao
-release do `talune-app`. Em repositório privado, o asset do release também é
+release deste repo. Por o repo ser público, o asset do release também é
 privado: o download pelo navegador exige login. Para o Homebrew baixar sem
 login, o DMG precisa estar em uma URL pública.
 

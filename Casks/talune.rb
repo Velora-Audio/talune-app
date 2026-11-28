@@ -5,7 +5,7 @@ cask "talune" do
   url "https://github.com/Velora-Audio/talune-app/releases/download/v#{version}/Talune_#{version}_universal.dmg"
   name "Talune"
   desc "Desktop client for Talune"
-  homepage "https://github.com/Velora-Audio/talune-client"
+  homepage "https://github.com/Velora-Audio/talune-app"
 
   depends_on macos: :sonoma
   depends_on arch: :arm64

@@ -73,8 +73,8 @@ para não quebrar o `windres` do toolchain GNU.
 
 O job Windows do `release.yml` roda em `windows-2022` a partir da tag `v*` (ou
 de um dispatch com a tag): checkout do monorepo, gate, `npm run build:sidecar`,
-build `msi,nsis` e anexo direto no release do `talune-app` com
-`TALUNE_RELEASE_TOKEN`. Não há `*_REF`; os dois jobs usam o mesmo SHA.
+build `msi,nsis` e anexo direto no release deste repo com
+`GITHUB_TOKEN` (`contents: write`). Não há `*_REF`; os dois jobs usam o mesmo SHA.
 
 ### MSIX
 

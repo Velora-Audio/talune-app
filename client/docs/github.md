@@ -18,7 +18,6 @@ updater.
 
 | Secret | Uso |
 | --- | --- |
-| `TALUNE_RELEASE_TOKEN` | PAT fine-grained com `Contents: Write` no `talune-app`; só o release usa |
 | `TAURI_SIGNING_PRIVATE_KEY` / `_PASSWORD` | assinatura do updater |
 | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | assinatura macOS opcional |
 | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | notarização opcional |
@@ -30,21 +29,19 @@ Nenhum segredo em commit, doc, log ou issue.
 
 | Canal | Instalação | Observação |
 | --- | --- | --- |
-| MSI/NSIS | `msiexec` / `*-setup.exe` | alvo nativo do Tauri; release no `talune-app` |
+| MSI/NSIS | `msiexec` / `*-setup.exe` | alvo nativo do Tauri; release neste repo |
 | Homebrew | `brew install --cask talune` | DMG; cask com `xattr` no postflight |
 | Winget | manifest MSI/NSIS | depende de asset público e SHA |
 | Microsoft Store | MSIX | opcional; exige Windows SDK/certificado |
 
-O repositório de código é privado; o `talune-app` precisa continuar público para
-Homebrew/Winget baixarem os assets.
+O repositório de código é público; Homebrew/Winget baixam os assets dos releases daqui.
 
 ## Checklist
 
 - [x] Workflows consolidados na raiz.
 - [x] Release por tag `v*` com Windows e macOS no mesmo SHA.
 - [x] `latest.json` montado a partir dos fragmentos das plataformas.
-- [x] Sem `TALUNE_REPOS_TOKEN`; só `TALUNE_RELEASE_TOKEN` no `talune-app`.
+- [x] Sem `TALUNE_REPOS_TOKEN` e sem `TALUNE_RELEASE_TOKEN`; release publica no próprio repo com `GITHUB_TOKEN`.
 - [ ] Primeiro release do monorepo com tag `vX.Y.Z` e os dois jobs verdes.
-- [ ] Confirmar o token de release no repositório do monorepo.
-- [ ] Publicar MSI/NSIS/DMG no `talune-app` e validar o updater.
+- [ ] Publicar MSI/NSIS/DMG no release e validar o updater.
 - [ ] Avaliar Winget/Store/MSIX depois do primeiro release.

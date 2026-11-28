@@ -69,7 +69,7 @@ cd client && npm ci && npm run check && npm run test && npm run build && npm run
 7. PR, review e CI verdes; squash em `main`.
 8. Só o dono cria a tag `vX.Y.Z` na `main`.
 9. A tag dispara `.github/workflows/release.yml`: Windows e macOS no mesmo SHA,
-   publicação no `talune-app` com `TALUNE_RELEASE_TOKEN`, `latest.json` no job
+   publicação no próprio repo com `GITHUB_TOKEN`, `latest.json` no job
    `manifest`.
 
 ## 6. Pipeline
