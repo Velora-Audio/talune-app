@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "cache.prune",
+  "result": {
+    "removed": 1,
+    "freed_bytes": 512
+  }
+}

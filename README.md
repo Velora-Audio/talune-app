@@ -1,4 +1,108 @@
-# talune-app
+# Velora Audio
+
+Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil e
+áudio nativo por plataforma. O produto vive num monorepo: um `Cargo.lock`, um
+`CHANGELOG.md` e uma tag `vX.Y.Z` por release.
+
+> Repositório público: https://github.com/Velora-Audio/talune-app
+
+## Layout
+
+| Caminho | Papel |
+| --- | --- |
+| `protocol/` | contrato versionado, schema e fixtures |
+| `core/` | auth, catálogo, biblioteca, fila, decode, transporte (`talune-engine-pipe`) e despacho (`talune-engine-dispatch`) |
+| `audio/` | áudio nativo: `interface/`, WASAPI em `windows/`, CoreAudio em `apple/` |
+| `client/` | shell Tauri (`src-tauri/`), UI Svelte (`src/`) e composition root (`engine/`) |
+| `design/` | tokens, tipografia, cor, movimento e assets |
+| `docs/` | ADRs e specs da raiz |
+| `scripts/` | ferramentas do monorepo |
+| `Cargo.toml` / `Cargo.lock` | workspace único |
+| `project-map.json` | mapa de responsabilidades, arquivos e camadas |
+
+`talune-app` fica fora: é o canal público de releases, do updater e do
+`latest.json`.
+
+## Modelo
+
+```
+protocol
+   │
+   ├── core       domínio Rust, transporte e despacho
+   ├── audio      sidecar WASAPI, cofre e CoreAudio
+   ├── client     Svelte 5 + Tauri 2; root Windows e MacEngine
+   └── design     tokens e assets consumidos pelo client
+```
+
+O composition root injeta dispatch e áudio. O core não conhece UI, janela,
+device ou ciclo de vida de app; o áudio não depende de UI; o cliente não
+implementa regra de domínio.
+
+## Começo
+
+Leia [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) e o
+[ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md).
+
+```bash
+cargo test -p talune-protocol
+cargo test -p talune-player
+cargo build --release -p talune-client --features custom-protocol
+
+cd client
+npm ci
+npm run check
+npm run test
+npm run build
+```
+
+O gate de release é por pacote (`cargo build --release -p <crate>`); não use
+`--workspace` para release. O Windows usa MSVC; o Linux do engine é a fase 7
+(Unix socket + Secret Service).
+
+## Estado
+
+- `protocol`: crate `1.1.0`, wire `1.25`, com schema, fixtures e `FakeDaemon`.
+- `core`: crates `1.1.0`; auth PKCE/device/external, catálogo, biblioteca
+  SQLite, streaming DASH, decode FLAC/AAC, player compartilhado, transporte e
+  despacho.
+- `audio`: `1.1.0`; sidecar WASAPI, DPAPI, CoreAudio, cofre Keychain e
+  servidor de sessão do pipe.
+- `client`: `1.1.1`; Svelte 5, Tauri 2, shell, UI, composition roots e updater.
+- `design`: tokens v3, kit e geradores XAML/Swift/Kotlin; a exportação CSS é
+  trabalho da branch `feat/TAURI-SVELTE-css-export`.
+- Linux: backend ALSA em `audio/linux`, cofre Secret Service, root `taluned-win` com Unix socket e shell conectando pelo `UnixConnector`; falta o empacotamento e a troca de dispositivo/quantum ao vivo.
+
+## Documentação
+
+- [AGENTS.md](AGENTS.md): regras do monorepo e das camadas.
+- [CONTRIBUTING.md](CONTRIBUTING.md): fluxo trunk-based e gate.
+- [ADR 0005](docs/adr/0005-hard-layer-rule-client-vs-rust.md): regra dura de
+  camada (R1–R8).
+- [ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md): fusão,
+  versão única e CI.
+- [Spec da fusão](docs/specs/2026-11-26-fusao-monorepo.md).
+- [project-map.json](project-map.json): mapa de funções e camadas.
+- [core/docs/status.md](core/docs/status.md): estado real do core.
+- [client/docs/status.md](client/docs/status.md): estado real do cliente.
+- [design/docs/README.md](design/docs/README.md): tokens e kit.
+
+## Licença
+
+Licenciada sob a Apache License, Version 2.0. Ver [LICENSE](LICENSE) e
+[NOTICE](NOTICE). As fontes Geist carregam a SIL OFL 1.1 em
+`design/assets/fonts/` (licença própria, ver NOTICE).
+
+## Marca
+
+O código é Apache-2.0; a marca, não. "Talune", "Velora Audio", logos e ícones
+(`marca/`, `*.svg` de ícone, assets de marca em `design/`) não são licenciados
+para uso como marca — ver a cláusula 6 da Apache-2.0. Não use o nome, os logos
+ou os ícones para sugerir endosso ou origem oficial sem permissão escrita.
+
+---
+
+## Instalação (binários — conteúdo do talune-app)
+
 
 Casa pública dos instaladores do Talune (cliente TIDAL para macOS e Windows). Hospeda o cask Homebrew e os binários de cada release — nenhum código do produto vive aqui.
 

@@ -1,0 +1,53 @@
+{
+  "type": "response",
+  "id": 22,
+  "method": "search",
+  "result": {
+    "tracks": [
+      {
+        "kind": "Track",
+        "id": "11343638",
+        "title": "Like a Rolling Stone",
+        "subtitle": "Bob Dylan — Highway 61 Revisited",
+        "popularity": 0.0
+      },
+      {
+        "kind": "Track",
+        "id": "16807176",
+        "title": "Blowin' in the Wind",
+        "subtitle": "Bob Dylan — The Freewheelin' Bob Dylan",
+        "popularity": 0.0
+      }
+    ],
+    "albums": [
+      {
+        "kind": "Album",
+        "id": "14219094",
+        "title": "Highway 61 Revisited",
+        "subtitle": "Bob Dylan",
+        "popularity": 0.0
+      }
+    ],
+    "artists": [
+      {
+        "kind": "Artist",
+        "id": "80",
+        "title": "Bob Dylan",
+        "subtitle": "",
+        "popularity": 0.0
+      }
+    ],
+    "playlists": [],
+    "top": {
+      "kind": "Track",
+      "id": "11343638",
+      "title": "Like a Rolling Stone",
+      "subtitle": "Bob Dylan — Highway 61 Revisited",
+      "popularity": 0.0
+    },
+    "total_tracks": 2,
+    "total_albums": 1,
+    "total_artists": 1,
+    "total_playlists": 0
+  }
+}

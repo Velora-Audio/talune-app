@@ -1,0 +1,63 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.home",
+  "result": {
+    "sections": [
+      {
+        "id": "staff_picks.recently_played",
+        "kind": "recently_played",
+        "title": "Ouvido recentemente",
+        "layout": "compact",
+        "items": [
+          {
+            "type": "album",
+            "id": "2001",
+            "title": "Álbum Um",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2001",
+            "quality": "LOSSLESS"
+          },
+          {
+            "type": "playlist",
+            "id": "p-0001",
+            "title": "Playlist Pública",
+            "subtitle": "Editorial",
+            "image_id": "pl/0001"
+          }
+        ]
+      },
+      {
+        "id": "staff_picks.albums",
+        "kind": "album_list",
+        "title": "Escolhas da equipe",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "album",
+            "id": "2002",
+            "title": "Álbum Dois",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2002"
+          }
+        ],
+        "next_cursor": "cur-staff-1",
+        "total": 5
+      }
+    ],
+    "audience": "user",
+    "country": "BR",
+    "locale": "pt-BR",
+    "ttl_seconds": 300,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        80,
+        160,
+        320,
+        640,
+        1280
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 2,
+  "method": "library.history",
+  "error": {
+    "code": "invalid_request",
+    "message": "cursor inválido",
+    "retryable": false
+  }
+}

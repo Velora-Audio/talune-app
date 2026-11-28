@@ -1,0 +1,17 @@
+/talune-core/
+/talune-protocol/
+/talune-design/
+/talune-audio/
+/talune-client/
+/labs/
+/dist/
+/target/
+/wt/
+
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+/.agents/skills-backup-*/

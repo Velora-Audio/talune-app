@@ -1,0 +1,15 @@
+[package]
+name = "talune-audio-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Saída ALSA do Talune Audio no Linux, com PipeWire/WirePlumber no modo compartilhado"
+
+[dependencies]
+talune-audio-interface.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa = "0.12"
+libc = "0.2"

@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "lyrics",
+  "result": {
+    "track_id": 1,
+    "text": "la"
+  }
+}

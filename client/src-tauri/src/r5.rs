@@ -1,0 +1,155 @@
+//! R5: todo comando Tauri é uma intenção mapeada para um método do wire,
+//! exceto os comandos locais de janela, updater, aparência e trace.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use talune_protocol::methods;
+
+use crate::COMMANDS;
+
+const LOCAL_COMMANDS: &[&str] = &[
+    "client_info",
+    "accent_sistema",
+    "auth_cancelar_embutido",
+    "janela_fechar_oculta_set",
+    "janela_fechar_oculta_get",
+    "updater_estado",
+    "updater_verificar",
+    "updater_baixar_instalar",
+    "updater_instalar",
+    "updater_reiniciar",
+    "updater_adiar",
+    "updater_auto_get",
+    "updater_auto_set",
+    "trace_ui",
+];
+
+const COMMAND_METHODS: &[(&str, &str)] = &[
+    ("auth_status", methods::AUTH_STATUS),
+    ("auth_login", methods::AUTH_LOGIN),
+    ("auth_complete", methods::AUTH_COMPLETE),
+    ("auth_complete_colado", methods::AUTH_COMPLETE),
+    ("auth_autorizar_embutido", methods::AUTH_COMPLETE),
+    ("auth_logout", methods::AUTH_LOGOUT),
+    ("catalog_search", methods::SEARCH),
+    ("catalog_home", methods::CATALOG_HOME),
+    ("catalog_explore", methods::CATALOG_EXPLORE),
+    ("library_query", methods::LIBRARY_QUERY),
+    ("library_history", methods::LIBRARY_HISTORY),
+    ("library_recent_albums", methods::LIBRARY_RECENT_ALBUMS),
+    ("library_recents", methods::LIBRARY_RECENTS),
+    ("library_stats", methods::LIBRARY_STATS),
+    ("library_sync", methods::LIBRARY_SYNC),
+    ("library_save", methods::LIBRARY_SAVE),
+    ("library_remove", methods::LIBRARY_REMOVE),
+    ("queue_status", methods::STATUS),
+    ("queue_play", methods::PLAY),
+    ("queue_play_list", methods::PLAY),
+    ("queue_play_shuffled", methods::PLAY),
+    ("queue_play_scope", methods::PLAY),
+    ("queue_pause", methods::PAUSE),
+    ("queue_next", methods::NEXT),
+    ("queue_previous", methods::PREVIOUS),
+    ("queue_stop", methods::STOP),
+    ("player_seek", methods::SEEK),
+    ("player_volume", methods::VOLUME_SET),
+    ("mute_set", methods::MUTE_SET),
+    ("queue_track", methods::TRACK),
+    ("queue_shuffle", methods::QUEUE_SHUFFLE),
+    ("queue_unshuffle", methods::QUEUE_UNSHUFFLE),
+    ("repeat_set", methods::REPEAT_SET),
+    ("quality_set", methods::QUALITY_SET),
+    ("exclusive_set", methods::EXCLUSIVE_SET),
+    ("devices_list", methods::DEVICES_LIST),
+    ("device_select", methods::DEVICE_SELECT),
+    ("queue_get", methods::QUEUE_GET),
+    ("queue_set", methods::QUEUE_SET),
+    ("catalog_album", methods::CATALOG_ALBUM),
+    ("catalog_artist", methods::CATALOG_ARTIST),
+    ("catalog_playlist", methods::CATALOG_PLAYLIST),
+    ("catalog_more", methods::CATALOG_MORE),
+    ("collection_mixes", methods::COLLECTION_MIXES),
+    ("collection_feed", methods::COLLECTION_FEED),
+    ("cover_animated_get", methods::SETTINGS_GET),
+    ("cover_animated_set", methods::SETTINGS_SET),
+    ("scrobble_status", methods::SCROBBLE_STATUS),
+    ("scrobble_login", methods::SCROBBLE_LOGIN),
+    ("scrobble_complete", methods::SCROBBLE_COMPLETE),
+    ("scrobble_logout", methods::SCROBBLE_LOGOUT),
+    ("scrobble_enabled_get", methods::SETTINGS_GET),
+    ("scrobble_enabled_set", methods::SETTINGS_SET),
+];
+
+#[test]
+fn every_command_maps_to_exactly_one_method_or_is_local() {
+    let mut mapped = BTreeMap::new();
+    for (command, method) in COMMAND_METHODS {
+        assert!(
+            methods::ALL.contains(method),
+            "comando {command} aponta para método fora do protocolo: {method}"
+        );
+        assert!(
+            mapped.insert(*command, *method).is_none(),
+            "comando repetido no mapa R5: {command}"
+        );
+    }
+
+    let local: BTreeSet<&str> = LOCAL_COMMANDS.iter().copied().collect();
+    assert_eq!(local.len(), LOCAL_COMMANDS.len(), "comando local repetido");
+
+    for command in COMMANDS {
+        let is_local = local.contains(command);
+        let is_mapped = mapped.contains_key(command);
+        assert!(
+            is_local ^ is_mapped,
+            "comando {command} precisa ser local ou ter exatamente um método"
+        );
+    }
+
+    for command in mapped.keys().chain(local.iter()) {
+        assert!(
+            COMMANDS.contains(command),
+            "mapa R5 cita comando que não existe: {command}"
+        );
+    }
+
+    assert_eq!(
+        mapped.len() + local.len(),
+        COMMANDS.len(),
+        "todo comando precisa estar no mapa R5"
+    );
+}
+
+#[test]
+fn request_literals_are_protocol_methods() {
+    for (source, marker) in [
+        (include_str!("commands/mod.rs"), "engine::request("),
+        (include_str!("engine.rs"), "request("),
+    ] {
+        for method in literals_after(source, marker) {
+            assert!(
+                methods::ALL.contains(&method),
+                "chamada a método fora do protocolo: {method}"
+            );
+        }
+    }
+}
+
+fn literals_after<'a>(source: &'a str, marker: &str) -> Vec<&'a str> {
+    let mut found = Vec::new();
+    let mut rest = source;
+
+    while let Some(position) = rest.find(marker) {
+        rest = &rest[position + marker.len()..];
+        let after = rest.trim_start();
+        let Some(after_quote) = after.strip_prefix('"') else {
+            continue;
+        };
+        let Some(end) = after_quote.find('"') else {
+            continue;
+        };
+        found.push(&after_quote[..end]);
+    }
+
+    found
+}

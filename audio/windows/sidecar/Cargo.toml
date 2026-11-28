@@ -1,0 +1,23 @@
+[package]
+name = "talune-audio-sidecar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Saída WASAPI e servidor de named pipe do sidecar Windows"
+
+[dependencies]
+anyhow.workspace = true
+talune-audio-interface = { workspace = true }
+talune-audio-session = { path = "../../session" }
+
+[target.'cfg(windows)'.dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+wasapi.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "rt-multi-thread"] }

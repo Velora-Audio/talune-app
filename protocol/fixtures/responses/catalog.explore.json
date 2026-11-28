@@ -1,0 +1,54 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.explore",
+  "result": {
+    "sections": [
+      {
+        "id": "explore.new",
+        "kind": "new_releases",
+        "title": "Novidades",
+        "layout": "grid",
+        "items": [
+          {
+            "type": "album",
+            "id": "2002",
+            "title": "Álbum Dois",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2002",
+            "release_date": "2025-06-15"
+          }
+        ]
+      },
+      {
+        "id": "explore.top",
+        "kind": "top_hits",
+        "title": "Mais tocadas",
+        "layout": "list",
+        "items": [
+          {
+            "type": "track",
+            "id": "3001",
+            "title": "Faixa Um",
+            "subtitle": "Artista Alfa"
+          }
+        ]
+      }
+    ],
+    "audience": "guest",
+    "country": "BR",
+    "locale": "pt-BR",
+    "seed": "seed-0001",
+    "ttl_seconds": 300,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        80,
+        160,
+        320,
+        640,
+        1280
+      ]
+    }
+  }
+}

@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Talune — variante merged (vitrine)</title>
+<link rel="stylesheet" href="comum.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="fonts.css">
+<style>
+@layer reset, base, componentes;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  body, h1, h2, h3, h4, h5, h6, p { margin: 0; }
+}
+
+@layer base {
+  body {
+    background: var(--tl-color-background);
+    color: var(--tl-color-text-primary);
+    font-family: var(--tl-font-body);
+    font-size: var(--tl-type-body-size);
+    line-height: var(--tl-type-body-line-height);
+    padding-block: var(--tl-space-xxl);
+    padding-inline: var(--tl-space-page);
+    text-wrap: pretty;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible {
+    outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer componentes {
+  @scope (.vitrine) {
+    :scope {
+      display: block grid;
+      gap: var(--tl-space-xxl);
+      max-inline-size: var(--tl-size-content-max);
+      margin-inline: auto;
+    }
+  }
+  @scope (.h1) {
+    :scope {
+      font-size: var(--tl-type-display-size);
+      line-height: var(--tl-type-display-line-height);
+      letter-spacing: var(--tl-type-display-tracking);
+      font-weight: var(--tl-type-display-weight);
+    }
+  }
+  @scope (.h2) {
+    :scope {
+      font-size: var(--tl-type-title-size);
+      line-height: var(--tl-type-title-line-height);
+      letter-spacing: var(--tl-type-title-tracking);
+      font-weight: var(--tl-type-title-weight);
+    }
+  }
+  @scope (.h3) {
+    :scope {
+      font-size: var(--tl-type-heading-size);
+      line-height: var(--tl-type-heading-line-height);
+      letter-spacing: var(--tl-type-heading-tracking);
+      font-weight: var(--tl-type-heading-weight);
+    }
+  }
+  @scope (.h4) {
+    :scope {
+      font-size: var(--tl-type-subheading-size);
+      line-height: var(--tl-type-subheading-line-height);
+      letter-spacing: var(--tl-type-subheading-tracking);
+      font-weight: var(--tl-type-subheading-weight);
+    }
+  }
+  @scope (.h5) {
+    :scope {
+      font-size: var(--tl-type-body-size);
+      line-height: var(--tl-type-body-line-height);
+      font-weight: var(--tl-type-weight-demi);
+    }
+  }
+  @scope (.h6) {
+    :scope {
+      font-size: var(--tl-type-label-size);
+      line-height: var(--tl-type-label-line-height);
+      letter-spacing: var(--tl-type-label-tracking);
+      font-weight: var(--tl-type-label-weight);
+      text-transform: uppercase;
+    }
+  }
+  @scope (.texto-corpo) {
+    :scope {
+      font-size: var(--tl-type-body-size);
+      line-height: var(--tl-type-body-line-height);
+      color: var(--tl-color-text-primary);
+    }
+  }
+  @scope (.texto-miudo) {
+    :scope {
+      font-size: var(--tl-type-body-small-size);
+      line-height: var(--tl-type-body-small-line-height);
+      color: var(--tl-color-text-secondary);
+    }
+  }
+  @scope (.legenda) {
+    :scope {
+      font-size: var(--tl-type-caption-size);
+      line-height: var(--tl-type-caption-line-height);
+      color: var(--tl-color-text-secondary);
+    }
+  }
+  @scope (.etiqueta) {
+    :scope {
+      font-size: var(--tl-type-label-size);
+      letter-spacing: var(--tl-type-label-tracking);
+      font-weight: var(--tl-type-label-weight);
+      text-transform: uppercase;
+      color: var(--tl-color-text-muted);
+    }
+  }
+  @scope (.selo) {
+    :scope {
+      font-size: var(--tl-type-badge-size);
+      letter-spacing: var(--tl-type-badge-tracking);
+      font-weight: var(--tl-type-badge-weight);
+      text-transform: var(--tl-type-badge-transform);
+      line-height: var(--tl-type-badge-line-height);
+    }
+  }
+  @scope (.sobrancelha) {
+    :scope {
+      font-size: var(--tl-type-eyebrow-size);
+      letter-spacing: var(--tl-type-eyebrow-tracking);
+      font-weight: var(--tl-type-eyebrow-weight);
+      text-transform: var(--tl-type-eyebrow-transform);
+      line-height: var(--tl-type-eyebrow-line-height);
+      color: var(--tl-color-text-muted);
+    }
+  }
+  @scope (.numerico) {
+    :scope {
+      font-family: var(--tl-type-numeric-font);
+      font-size: var(--tl-type-numeric-size);
+      font-variant-numeric: var(--tl-type-numeric-variant);
+      font-weight: var(--tl-type-numeric-weight);
+    }
+  }
+  @scope (.grade-cores) {
+    :scope {
+      display: block grid;
+      grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+      gap: var(--tl-space-md);
+    }
+  }
+  @scope (.cor) {
+    :scope {
+      display: block grid;
+      gap: var(--tl-space-xs);
+      border: 1px solid var(--tl-color-border);
+      border-radius: var(--tl-radius-md);
+      padding-block: var(--tl-space-sm);
+      padding-inline: var(--tl-space-sm);
+      background: var(--tl-color-surface);
+    }
+    .amostra {
+      block-size: 2.5rem;
+      border-radius: var(--tl-radius-sm);
+      border: 1px solid var(--tl-color-border);
+    }
+    code { font-family: var(--tl-font-mono); font-size: var(--tl-type-caption-size); }
+  }
+  @scope (.fileira) {
+    :scope {
+      display: block flex;
+      flex-wrap: wrap;
+      gap: var(--tl-space-sm);
+      align-items: end;
+    }
+  }
+  @scope (.pastilha) {
+    :scope {
+      border: 1px solid var(--tl-color-border);
+      background: var(--tl-color-surface-raised);
+      border-radius: var(--tl-radius-md);
+      padding-block: var(--tl-space-sm);
+      padding-inline: var(--tl-space-md);
+    }
+  }
+  @scope (.selo-qualidade) {
+    :scope {
+      display: inline flex;
+      align-items: center;
+      border-radius: var(--tl-radius-pill);
+      padding-block: var(--tl-space-xxs);
+      padding-inline: var(--tl-space-sm);
+      font-size: var(--tl-type-badge-size);
+      font-weight: var(--tl-type-badge-weight);
+      letter-spacing: var(--tl-type-badge-tracking);
+      text-transform: uppercase;
+      border: 1px solid;
+    }
+    :scope[data-tipo="lossless"] {
+      color: var(--tl-color-quality-lossless);
+      background: var(--tl-color-quality-lossless-tint);
+      border-color: var(--tl-color-quality-lossless-stroke);
+    }
+    :scope[data-tipo="hi-res"] {
+      color: var(--tl-color-quality-hi-res);
+      background: var(--tl-color-quality-hi-res-tint);
+      border-color: var(--tl-color-quality-hi-res-stroke);
+    }
+    :scope[data-tipo="master"] {
+      color: var(--tl-color-quality-master);
+      background: var(--tl-color-quality-master-tint);
+      border-color: var(--tl-color-quality-master-stroke);
+    }
+    :scope[data-tipo="low"] {
+      color: var(--tl-color-quality-low);
+      background: var(--tl-color-quality-low-tint);
+      border-color: var(--tl-color-quality-low-stroke);
+    }
+  }
+}
+</style>
+</head>
+<body>
+<main class="vitrine">
+<section>
+<p class="sobrancelha">Vitrine de tokens — esta pasta</p>
+<h1 class="h1">H1 Display — Maré de Vidro</h1>
+<h2 class="h2">H2 Title — Travessia Noturna</h2>
+<h3 class="h3">H3 Heading — Heloísa Prado</h3>
+<h4 class="h4">H4 Subheading — ordem embaralhada</h4>
+<h5 class="h5">H5 Body demi — fila com origem nomeada</h5>
+<h6 class="h6">H6 Label — 12 faixas · semente 4C9E</h6>
+</section>
+<section>
+<p class="etiqueta">Textos</p>
+<p class="texto-corpo">Corpo — Tocar preserva a ordem. Embaralhar sorteia o conjunto visível.</p>
+<p class="texto-miudo">Miúdo — Biblioteca · Lossless + salvos · 214 faixas filtradas.</p>
+<p class="legenda">Caption — Disco · Travessia Noturna · ordem embaralhada.</p>
+<p class="etiqueta">Label — Embaralhar 312 faixas</p>
+<p class="selo">Badge — Bit-perfect · Hi-Res</p>
+<p class="sobrancelha">Eyebrow — Agora tocando</p>
+<p class="numerico">Numeric 0123456789 · 03:42 · 24/96</p>
+</section>
+<section>
+<p class="etiqueta">Selos de qualidade</p>
+<div class="fileira">
+<span class="selo-qualidade" data-tipo="lossless">Lossless</span>
+<span class="selo-qualidade" data-tipo="hi-res">Hi-Res</span>
+<span class="selo-qualidade" data-tipo="master">Master</span>
+<span class="selo-qualidade" data-tipo="low">AAC 320</span>
+</div>
+</section>
+<section>
+<p class="etiqueta">Cores (35)</p>
+<div class="grade-cores">
+<div class="cor"><div class="amostra" style="background: var(--tl-color-accent)"></div><code>--tl-color-accent</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-accent-bright)"></div><code>--tl-color-accent-bright</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-accent-pressed)"></div><code>--tl-color-accent-pressed</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-background)"></div><code>--tl-color-background</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-border)"></div><code>--tl-color-border</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-danger)"></div><code>--tl-color-danger</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-disabled-surface)"></div><code>--tl-color-disabled-surface</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-disabled-text)"></div><code>--tl-color-disabled-text</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-focus)"></div><code>--tl-color-focus</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-glass)"></div><code>--tl-color-glass</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-lyrics-inactive)"></div><code>--tl-color-lyrics-inactive</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-now-playing-tint)"></div><code>--tl-color-now-playing-tint</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-overlay-hover)"></div><code>--tl-color-overlay-hover</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-overlay-pressed)"></div><code>--tl-color-overlay-pressed</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-overlay-selected)"></div><code>--tl-color-overlay-selected</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-hi-res)"></div><code>--tl-color-quality-hi-res</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-lossless)"></div><code>--tl-color-quality-lossless</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-low)"></div><code>--tl-color-quality-low</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-master)"></div><code>--tl-color-quality-master</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-scrim)"></div><code>--tl-color-scrim</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-surface)"></div><code>--tl-color-surface</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-surface-overlay)"></div><code>--tl-color-surface-overlay</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-surface-raised)"></div><code>--tl-color-surface-raised</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-text-muted)"></div><code>--tl-color-text-muted</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-text-primary)"></div><code>--tl-color-text-primary</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-text-secondary)"></div><code>--tl-color-text-secondary</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-accent-tint)"></div><code>--tl-color-accent-tint</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-hi-res-tint)"></div><code>--tl-color-quality-hi-res-tint</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-lossless-tint)"></div><code>--tl-color-quality-lossless-tint</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-low-tint)"></div><code>--tl-color-quality-low-tint</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-quality-master-tint)"></div><code>--tl-color-quality-master-tint</code></div>
+</div>
+</section>
+<section>
+<p class="etiqueta">Espaço · raio · elevação · movimento</p>
+<div class="fileira">
+<span class="pastilha">page <span class="numerico">1.25rem</span></span>
+<span class="pastilha">lg <span class="numerico">1rem</span></span>
+<span class="pastilha">md <span class="numerico">0.75rem</span></span>
+<span class="pastilha">sm <span class="numerico">0.5rem</span></span>
+<span class="pastilha">xs <span class="numerico">0.25rem</span></span>
+<span class="pastilha">xxl <span class="numerico">2rem</span></span>
+<span class="pastilha">gap <span class="numerico">2.5rem</span></span>
+</div>
+<div class="fileira">
+<span class="pastilha" style="border-radius: var(--tl-radius-sm)">sm</span>
+<span class="pastilha" style="border-radius: var(--tl-radius-md)">md</span>
+<span class="pastilha" style="border-radius: var(--tl-radius-lg)">lg</span>
+<span class="pastilha" style="border-radius: var(--tl-radius-xl)">xl</span>
+<span class="pastilha" style="border-radius: var(--tl-radius-pill)">pill</span>
+<span class="pastilha" style="border-radius: var(--tl-radius-art)">art</span>
+</div>
+<div class="fileira">
+<span class="pastilha" style="box-shadow: var(--tl-elevation-1)">e1</span>
+<span class="pastilha" style="box-shadow: var(--tl-elevation-2)">e2</span>
+<span class="pastilha" style="box-shadow: var(--tl-elevation-3)">e3</span>
+<span class="pastilha">base 200ms · fast 150ms · slow 300ms</span>
+<span class="pastilha">z toast 400 · dialog 300 · sheet 200</span>
+</div>
+</section>
+<section>
+<p class="etiqueta">Comum merged — derivados de comum.css (20)</p>
+<div class="grade-cores">
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-fundo)"></div><code>--tl-velo-fundo</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-linha)"></div><code>--tl-velo-linha</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-realto)"></div><code>--tl-velo-realto</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-nevoa)"></div><code>--tl-velo-nevoa</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-capa-a)"></div><code>--tl-velo-capa-a</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-capa-b)"></div><code>--tl-velo-capa-b</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-capa-c)"></div><code>--tl-velo-capa-c</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-capa-d)"></div><code>--tl-velo-capa-d</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-capa-e)"></div><code>--tl-velo-capa-e</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-capa-f)"></div><code>--tl-velo-capa-f</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-faixa-banner)"></div><code>--tl-velo-faixa-banner</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-rosto)"></div><code>--tl-velo-rosto</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-velo-editorial)"></div><code>--tl-velo-editorial</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-foco-halo)"></div><code>--tl-foco-halo</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-foco-sombra)"></div><code>--tl-foco-sombra</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-hover-fim)"></div><code>--tl-hover-fim</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-rail-fundo)"></div><code>--tl-rail-fundo</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-painel-fundo)"></div><code>--tl-painel-fundo</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-fila-fundo)"></div><code>--tl-fila-fundo</code></div>
+<div class="cor"><div class="amostra" style="background: var(--tl-color-surface)">foco-fora <span class="numerico">2px</span></div><code>--tl-velo-foco-fora</code></div>
+</div>
+</section>
+<section>
+<p class="etiqueta">Alternativas — capas para escolher (1 voto)</p>
+<p class="legenda">A — 6 planas color-mix · B — 4 gradientes radiais · C — 8 rotações oklch</p>
+<div class="grade-cores">
+<div class="cor" data-alt="A"><div class="amostra" style="background: var(--tl-velo-capa-a)"></div><code>A capa-a</code></div>
+<div class="cor" data-alt="A"><div class="amostra" style="background: var(--tl-velo-capa-b)"></div><code>A capa-b</code></div>
+<div class="cor" data-alt="A"><div class="amostra" style="background: var(--tl-velo-capa-c)"></div><code>A capa-c</code></div>
+<div class="cor" data-alt="A"><div class="amostra" style="background: var(--tl-velo-capa-d)"></div><code>A capa-d</code></div>
+<div class="cor" data-alt="A"><div class="amostra" style="background: var(--tl-velo-capa-e)"></div><code>A capa-e</code></div>
+<div class="cor" data-alt="A"><div class="amostra" style="background: var(--tl-velo-capa-f)"></div><code>A capa-f</code></div>
+<div class="cor" data-alt="B"><div class="amostra alt-b-art-mare"></div><code>B mare</code></div>
+<div class="cor" data-alt="B"><div class="amostra alt-b-art-cobalto"></div><code>B cobalto</code></div>
+<div class="cor" data-alt="B"><div class="amostra alt-b-art-selva"></div><code>B selva</code></div>
+<div class="cor" data-alt="B"><div class="amostra alt-b-art-quadrante"></div><code>B quadrante</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-1)"></div><code>C capa-1</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-2)"></div><code>C capa-2</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-3)"></div><code>C capa-3</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-4)"></div><code>C capa-4</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-5)"></div><code>C capa-5</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-6)"></div><code>C capa-6</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-7)"></div><code>C capa-7</code></div>
+<div class="cor" data-alt="C"><div class="amostra" style="background: var(--alt-c-capa-8)"></div><code>C capa-8</code></div>
+</div>
+</section>
+<section>
+<p class="etiqueta">Alternativas — tipo fluido B vs token puro</p>
+<p class="legenda">B deriva escala fluida com cqi sobre os tokens. A/C usam token direto.</p>
+<div class="fileira">
+<span class="pastilha" style="font-size: var(--alt-b-fs-display)">B display fluido</span>
+<span class="pastilha h1">Token display puro</span>
+</div>
+<div class="fileira">
+<span class="pastilha" style="font-size: var(--alt-b-m-title)">B mobile title</span>
+<span class="pastilha" style="font-size: var(--alt-b-t-title)">B TV title 3.6cqi</span>
+<span class="pastilha" style="padding-inline: var(--alt-b-pad-x)">B pad-x fluido</span>
+</div>
+</section>
+<section>
+<p class="etiqueta">Alternativas — foco e fundos</p>
+<div class="fileira">
+<span class="pastilha" style="outline: var(--tl-size-focus-ring) solid var(--tl-color-focus); outline-offset: var(--tl-velo-foco-fora)">A foco offset 2px</span>
+<span class="pastilha" style="outline: var(--alt-b-foco-tv) solid var(--tl-color-focus)">B foco TV 0.3cqi</span>
+<span class="pastilha" style="background: var(--tl-rail-fundo)">B rail 62%</span>
+<span class="pastilha" style="background: var(--tl-painel-fundo)">B painel 44%</span>
+<span class="pastilha" style="background: var(--tl-fila-fundo)">B fila 42%</span>
+<span class="pastilha" style="background: var(--tl-velo-fundo)">A fundo 55%</span>
+</div>
+</section>
+</main>
+</body>
+</html>

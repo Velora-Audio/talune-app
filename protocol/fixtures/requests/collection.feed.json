@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "collection.feed",
+  "params": {
+    "limit": 20
+  }
+}

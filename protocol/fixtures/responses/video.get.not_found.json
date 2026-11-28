@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 2,
+  "method": "video.get",
+  "error": {
+    "code": "not_found",
+    "message": "capa animada não encontrada",
+    "retryable": false
+  }
+}

@@ -1,0 +1,41 @@
+[package]
+name = "taluned-win"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Composition root do engine no Windows e Linux: liga dispatch, áudio nativo e cofre"
+publish = false
+
+[[bin]]
+name = "taluned-win"
+path = "src/main.rs"
+
+[lib]
+name = "taluned_win"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+talune-api = { path = "../../core/crates/talune-api" }
+talune-engine-dispatch = { path = "../../core/crates/talune-engine-dispatch" }
+talune-playback = { path = "../../core/crates/talune-playback" }
+talune-player = { path = "../../core/crates/talune-player" }
+talune-protocol = { path = "../../protocol", version = "1.0.0" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
+
+[target.'cfg(windows)'.dependencies]
+talune-audio-interface = { path = "../../audio/interface" }
+talune-audio-secret = { path = "../../audio/windows/secret" }
+talune-audio-sidecar = { path = "../../audio/windows/sidecar" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+talune-audio-interface = { path = "../../audio/interface" }
+talune-audio-apple = { path = "../../audio/apple/apple-audio" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+talune-audio-interface = { path = "../../audio/interface" }
+talune-audio-linux = { path = "../../audio/linux" }
+talune-audio-linux-secret = { path = "../../audio/linux/secret" }
+talune-audio-session = { path = "../../audio/session" }

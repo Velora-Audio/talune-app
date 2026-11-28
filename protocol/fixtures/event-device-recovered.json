@@ -1,0 +1,5 @@
+{
+  "type": "event",
+  "method": "device.recovered",
+  "params": { "device_id": "builtin-output", "mode": "shared" }
+}

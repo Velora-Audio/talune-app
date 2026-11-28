@@ -1,0 +1,59 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.album",
+  "result": {
+    "item": {
+      "type": "album",
+      "id": "2001",
+      "title": "Album Um",
+      "subtitle": "Artista Alfa",
+      "image_id": "alb/2001",
+      "video_cover_id": "vid/2001/aa",
+      "subtype": "album",
+      "release_date": "2024-03-01",
+      "item_count": 1,
+      "artist_id": "1001",
+      "quality": "LOSSLESS",
+      "duration_ms": 180000
+    },
+    "sections": [
+      {
+        "id": "tracks",
+        "kind": "tracks",
+        "title": "Faixas",
+        "layout": "list",
+        "items": [
+          {
+            "type": "track",
+            "id": "3001",
+            "title": "Faixa Um",
+            "subtitle": "Artista Alfa",
+            "image_id": "alb/2001",
+            "duration_ms": 180000,
+            "quality": "LOSSLESS",
+            "artist_id": "1001",
+            "album_id": "2001",
+            "track_number": 1,
+            "volume_number": 1
+          }
+        ],
+        "total": 1
+      }
+    ],
+    "audience": "guest",
+    "country": "BR",
+    "locale": "pt-BR",
+    "ttl_seconds": 600,
+    "images": {
+      "url": "https://images.example/images/{id}/{size}x{size}.jpg",
+      "sizes": [
+        80,
+        160,
+        320,
+        640,
+        1280
+      ]
+    }
+  }
+}

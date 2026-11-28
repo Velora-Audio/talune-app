@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "scrobble.login",
+  "result": {
+    "login_id": "scrobble-0001",
+    "verification_uri": "https://www.last.fm/api/auth/?api_key=fixture-public-key&token=fixture-request-token",
+    "expires_in": 300
+  }
+}

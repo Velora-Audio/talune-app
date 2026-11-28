@@ -1,0 +1,9 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "catalog.more",
+  "params": {
+    "cursor": "cur-popular-1",
+    "limit": 50
+  }
+}

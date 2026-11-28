@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 7,
+  "method": "queue.shuffle",
+  "error": {
+    "code": "not_found",
+    "message": "item do escopo inexistente",
+    "retryable": false
+  }
+}

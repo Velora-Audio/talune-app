@@ -1,0 +1,6 @@
+:root {
+  --tl-size-focus-offset: var(--tl-space-xxs);
+  --tl-size-hairline: 1px;
+  --tl-accent-efetivo: var(--tl-accent-sistema, var(--tl-color-accent));
+  --tl-accent-efetivo-tint: color-mix(in oklab, var(--tl-accent-efetivo) 10%, transparent);
+}

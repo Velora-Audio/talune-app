@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "seek",
+  "params": {
+    "seconds": 30
+  }
+}

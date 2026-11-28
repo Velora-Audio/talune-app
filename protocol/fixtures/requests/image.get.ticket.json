@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 2,
+  "method": "image.get",
+  "params": {
+    "image_id": "t:00112233445566778899aabbccddeeff"
+  }
+}

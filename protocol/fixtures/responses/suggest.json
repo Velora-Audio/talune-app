@@ -1,0 +1,9 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "suggest",
+  "result": [
+    "bob dylan",
+    "bob marley"
+  ]
+}

@@ -1,0 +1,93 @@
+[graph]
+all-features = false
+targets = []
+
+[licenses]
+confidence-threshold = 0.92
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+exceptions = [
+  { name = "cssparser", allow = ["MPL-2.0"] },
+  { name = "cssparser-macros", allow = ["MPL-2.0"] },
+  { name = "dtoa-short", allow = ["MPL-2.0"] },
+  { name = "option-ext", allow = ["MPL-2.0"] },
+  { name = "selectors", allow = ["MPL-2.0"] },
+  { name = "symphonia", allow = ["MPL-2.0"] },
+  { name = "symphonia-bundle-flac", allow = ["MPL-2.0"] },
+  { name = "symphonia-codec-aac", allow = ["MPL-2.0"] },
+  { name = "symphonia-common", allow = ["MPL-2.0"] },
+  { name = "symphonia-core", allow = ["MPL-2.0"] },
+  { name = "symphonia-format-isomp4", allow = ["MPL-2.0"] },
+  { name = "symphonia-metadata", allow = ["MPL-2.0"] },
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "warn"
+highlight = "all"
+
+[[bans.deny]]
+name = "talune-api"
+wrappers = [
+  "talune-cli",
+  "talune-engine-dispatch",
+  "talune-library",
+  "talune-playback",
+  "taluned-win",
+]
+
+[[bans.deny]]
+name = "talune-player"
+wrappers = ["talune-engine-dispatch", "talune-playback", "taluned-win"]
+
+[[bans.deny]]
+name = "talune-library"
+wrappers = ["talune-cli", "talune-engine-dispatch"]
+
+[[bans.deny]]
+name = "talune-playback"
+wrappers = ["talune-cli", "taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-interface"
+wrappers = ["talune-audio-apple", "talune-audio-linux", "talune-audio-sidecar", "taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-secret"
+wrappers = ["taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-sidecar"
+wrappers = ["taluned-win"]
+
+[[bans.deny]]
+name = "talune-audio-apple"
+wrappers = ["taluned-win"]
+
+[[bans.deny]]
+name = "talune-engine-pipe"
+wrappers = ["talune-client"]
+
+[advisories]
+version = 2
+yanked = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

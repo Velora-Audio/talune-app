@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 1,
+  "method": "catalog.playlist",
+  "error": {
+    "code": "unauthorized",
+    "message": "sessão necessária",
+    "retryable": true
+  }
+}

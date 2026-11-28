@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": 2,
+  "method": "settings.set",
+  "error": {
+    "code": "invalid_request",
+    "message": "valor inválido para cover.quality",
+    "retryable": false
+  }
+}

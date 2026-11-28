@@ -1,0 +1,11 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "library.query",
+  "params": {
+    "kind": "albums",
+    "limit": 2,
+    "offset": 0,
+    "sort": "added"
+  }
+}

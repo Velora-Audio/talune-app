@@ -1,0 +1,8 @@
+{
+  "type": "request",
+  "id": 1,
+  "method": "library.history",
+  "params": {
+    "limit": 50
+  }
+}
