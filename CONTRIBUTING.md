@@ -38,7 +38,7 @@ libsoup 3, librsvg e appindicator). O `client/engine` no Linux só entra na fase
   foram aposentados.
 - CI roda em PR (Linux) e em push na `main` (Windows/macOS por filtro de
   caminho). O merge é bloqueado se o PR estiver vermelho.
-- Release é uma tag `vX.Y.Z` na `main`; o workflow publica no `talune-app`.
+- Release é uma tag `vX.Y.Z` na `main`; o workflow publica no próprio repo.
 - Não commite nem faça push direto em `main`.
 - Conventional Commits; nada de `--no-verify`.
 - Não reescreva tag publicada.
@@ -48,5 +48,5 @@ libsoup 3, librsvg e appindicator). O `client/engine` no Linux só entra na fase
 
 - Apache-2.0. Nenhum código GPL/AGPL/BUSL no produto.
 - Nenhum segredo em código, log, fixture, doc ou issue.
-- `TALUNE_RELEASE_TOKEN` é o único PAT de publicação, usado só pelo
-  `release.yml` para escrever no `talune-app`.
+- `GITHUB_TOKEN` (contents:write) publica o release no próprio repo; sem PAT
+  dedicado e sem escrita cross-repo.

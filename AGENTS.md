@@ -19,7 +19,7 @@ e `design/` são áreas do mesmo workspace Cargo, não repos independentes.
 | `Cargo.toml` / `Cargo.lock` | workspace e lock únicos |
 | `project-map.json` | mapa de responsabilidades e camadas |
 
-`talune-app` fica fora: é o canal público de release, updater e `latest.json`.
+`talune-app` é este repositório tornado público: canal de release, updater e `latest.json`.
 Os cinco repos antigos estão arquivados no GitHub; não os edite nem tente
 checkout de irmãos. Não existe `TALUNE_REPOS_TOKEN` no fluxo atual.
 
@@ -110,8 +110,8 @@ depende de UI; o core não conhece UI, janela, device ou ciclo de vida de app.
 - Crate versions podem acompanhar o produto, mas a tag e o CHANGELOG são únicos.
 - `main` é trunk; branches curtas; um PR vira um commit por squash.
 - Release: push de tag `v*` dispara `.github/workflows/release.yml`, que builda
-  Windows e macOS no mesmo SHA e publica no `talune-app` com
-  `TALUNE_RELEASE_TOKEN`. O updater monta `latest.json` no job `manifest`.
+  Windows e macOS no mesmo SHA e publica no próprio repo com
+  `GITHUB_TOKEN`. O updater monta `latest.json` no job `manifest`.
 - Nenhum push de tag ou release sem ordem do dono. Não reescreva tag publicada.
 
 ## 6. Docs e skills
