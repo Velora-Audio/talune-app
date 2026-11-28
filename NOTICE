@@ -1,0 +1,28 @@
+Talune
+Copyright 2026 Velora Audio
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+---
+
+Atribuicoes de terceiros (third-party notices):
+
+- Fontes Geist, Geist Mono e Geist Pixel em marca/: Copyright 2024 The Geist
+  Project Authors, licenciadas sob a SIL Open Font License 1.1. Textos integrais
+  em marca/Geist/OFL.txt, marca/Geist_Mono/OFL.txt e marca/Geist_Pixel/OFL.txt.
+  As fontes seguem a licenca propria (OFL), nao a Apache-2.0.
+- Crates Rust de terceiros: ver core/THIRD-PARTY.md (inclui excecao rastreada
+  MPL-2.0 para symphonia/option-ext, dados Unicode sob Unicode-3.0 e fixtures
+  de teste sob MIT em core/crates/talune-playback/tests/fixtures/NOTICE.md).
+- Nenhuma dependencia Apache-2.0 exigia aviso em NOTICE proprio ate esta revisao;
+  se uma versao futura exigir, registre-a aqui.
