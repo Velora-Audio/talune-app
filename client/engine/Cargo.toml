@@ -2,7 +2,7 @@
 name = "taluned-win"
 version = "1.0.0"
 edition = "2021"
-license = "LicenseRef-Proprietary"
+license = "Apache-2.0"
 description = "Composition root do engine no Windows e Linux: liga dispatch, áudio nativo e cofre"
 publish = false
 
