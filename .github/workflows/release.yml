@@ -11,7 +11,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
@@ -22,7 +22,17 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: valida formato da tag
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "tag invalida: $TAG (esperado vX.Y.Z)"; exit 1
+          fi
+
   windows:
+    needs: validar
     runs-on: windows-2022
     env:
       TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
@@ -80,10 +90,10 @@ jobs:
             $secretOk = $ascii.Contains($env:TALUNE_LASTFM_API_SECRET) -or $utf16.Contains($env:TALUNE_LASTFM_API_SECRET)
             if (-not $secretOk) { throw "sidecar sem secret last.fm embutido" }
           }
-      - name: anexar no talune-app
+      - name: anexar no release
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = $env:TAG
           $bundle = "target/release/bundle"
@@ -92,16 +102,17 @@ jobs:
           $nsis = Get-ChildItem "$bundle/nsis" -Filter *-setup.exe | Select-Object -First 1
           $sig = Get-ChildItem "$bundle/nsis" -Filter *-setup.exe.sig | Select-Object -First 1
           if (-not $msi -or -not $msiSig -or -not $nsis -or -not $sig) { throw "instaladores ou assinatura ausentes" }
-          gh release upload $tag $msi.FullName $msiSig.FullName $nsis.FullName $sig.FullName --repo Velora-Audio/talune-app --clobber
+          gh release upload $tag $msi.FullName $msiSig.FullName $nsis.FullName $sig.FullName --clobber
           $versao = $tag.TrimStart('v')
-          $notas = gh release view $tag --repo Velora-Audio/talune-app --json body --jq .body 2>$null
+          $notas = gh release view $tag --json body --jq .body 2>$null
           if (-not $notas) { $notas = "Talune $versao" }
           node client/scripts/updater-latest.mjs --tag $tag --platform windows-x86_64-nsis --bundle-dir "$bundle/nsis" --version $versao --notes $notas --out latest-windows.json
           node client/scripts/updater-latest.mjs --tag $tag --platform windows-x86_64 --bundle-dir "$bundle/nsis" --version $versao --notes $notas --in latest-windows.json --out latest-windows.json
           node client/scripts/updater-latest.mjs --tag $tag --platform windows-x86_64-msi --bundle-dir "$bundle/msi" --version $versao --notes $notas --in latest-windows.json --out latest-windows.json
-          gh release upload $tag latest-windows.json --repo Velora-Audio/talune-app --clobber
+          gh release upload $tag latest-windows.json --clobber
 
   macos:
+    needs: validar
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -158,9 +169,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --target universal-apple-darwin
-      - name: anexar no talune-app
+      - name: anexar no release
         env:
-          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           tag="$TAG"
@@ -168,16 +179,16 @@ jobs:
           dmg=$(find "$bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
           tar=$(find "$bundle/macos" -maxdepth 1 -name '*.app.tar.gz' -print -quit)
           [ -n "$dmg" ] && [ -n "$tar" ] && [ -f "$tar.sig" ] || { echo "instaladores ou assinatura ausentes"; exit 1; }
-          gh release upload "$tag" "$dmg" "$tar" "$tar.sig" --repo Velora-Audio/talune-app --clobber
+          gh release upload "$tag" "$dmg" "$tar" "$tar.sig" --clobber
           versao="${tag#v}"
-          notas=$(gh release view "$tag" --repo Velora-Audio/talune-app --json body --jq .body 2>/dev/null || true)
+          notas=$(gh release view "$tag" --json body --jq .body 2>/dev/null || true)
           [ -n "$notas" ] || notas="Talune $versao"
           node client/scripts/updater-latest.mjs --tag "$tag" --platform darwin-aarch64 --bundle-dir "$bundle/macos" --version "$versao" --notes "$notas" --out latest-darwin.json
           node client/scripts/updater-latest.mjs --tag "$tag" --platform darwin-x86_64 --bundle-dir "$bundle/macos" --version "$versao" --notes "$notas" --in latest-darwin.json --out latest-darwin.json
-          gh release upload "$tag" latest-darwin.json --repo Velora-Audio/talune-app --clobber
+          gh release upload "$tag" latest-darwin.json --clobber
 
   manifest:
-    needs: [windows, macos]
+    needs: [validar, windows, macos]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -188,12 +199,12 @@ jobs:
           node-version: 22
       - name: remontar latest.json
         env:
-          GH_TOKEN: ${{ secrets.TALUNE_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release download "$TAG" --repo Velora-Audio/talune-app --pattern 'latest-*.json' --clobber
+          gh release download "$TAG" --pattern 'latest-*.json' --clobber
           node client/scripts/updater-manifest.mjs \
             --fragment latest-windows.json \
             --fragment latest-darwin.json \
             --out latest.json
-          gh release upload "$TAG" latest.json --repo Velora-Audio/talune-app --clobber
+          gh release upload "$TAG" latest.json --clobber
