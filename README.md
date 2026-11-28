@@ -59,6 +59,9 @@ O gate de release é por pacote (`cargo build --release -p <crate>`); não use
 `--workspace` para release. O Windows usa MSVC; o Linux do engine é a fase 7
 (Unix socket + Secret Service).
 
+Com nix (flakes): `nix develop` (shell com rust + node 22 + libs do Tauri),
+`nix build .#talune` (app Linux) — detalhes em [docs/nix.md](docs/nix.md).
+
 ## Estado
 
 - `protocol`: crate `1.1.0`, wire `1.25`, com schema, fixtures e `FakeDaemon`.
