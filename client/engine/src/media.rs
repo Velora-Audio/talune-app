@@ -89,6 +89,7 @@ pub fn library_path() -> Option<PathBuf> {
     macos_library(std::env::var_os("HOME"))
 }
 
+#[cfg(target_os = "linux")]
 fn linux_cache_base() -> Option<PathBuf> {
     std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
@@ -101,6 +102,7 @@ fn linux_cache_base() -> Option<PathBuf> {
         })
 }
 
+#[cfg(target_os = "linux")]
 fn linux_config_base() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
