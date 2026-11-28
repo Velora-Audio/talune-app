@@ -54,5 +54,5 @@ python generators/preview/build.py --check
 
 ## Licença
 
-Proprietária. Ver [LICENSE](LICENSE); as fontes seguem a OFL em
-`assets/fonts/`.
+Licenciada sob a Apache License, Version 2.0. Ver [LICENSE](LICENSE); as fontes seguem a OFL em
+`assets/fonts/` (licença própria, ver NOTICE na raiz).

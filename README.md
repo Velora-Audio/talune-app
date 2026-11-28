@@ -4,7 +4,7 @@ Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil 
 áudio nativo por plataforma. O produto vive num monorepo: um `Cargo.lock`, um
 `CHANGELOG.md` e uma tag `vX.Y.Z` por release.
 
-> Repositório privado: https://github.com/Velora-Audio/velora-audio
+> Repositório público: https://github.com/Velora-Audio/talune-app
 
 ## Layout
 
@@ -88,5 +88,13 @@ O gate de release é por pacote (`cargo build --release -p <crate>`); não use
 
 ## Licença
 
-Proprietária. Ver [LICENSE](LICENSE). As fontes Geist carregam a SIL OFL 1.1 em
-`design/assets/fonts/`.
+Licenciada sob a Apache License, Version 2.0. Ver [LICENSE](LICENSE) e
+[NOTICE](NOTICE). As fontes Geist carregam a SIL OFL 1.1 em
+`design/assets/fonts/` (licença própria, ver NOTICE).
+
+## Marca
+
+O código é Apache-2.0; a marca, não. "Talune", "Velora Audio", logos e ícones
+(`marca/`, `*.svg` de ícone, assets de marca em `design/`) não são licenciados
+para uso como marca — ver a cláusula 6 da Apache-2.0. Não use o nome, os logos
+ou os ícones para sugerir endosso ou origem oficial sem permissão escrita.

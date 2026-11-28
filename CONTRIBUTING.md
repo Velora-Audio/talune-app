@@ -46,7 +46,7 @@ libsoup 3, librsvg e appindicator). O `client/engine` no Linux só entra na fase
 
 ## Licença e segredo
 
-- Proprietária. Nenhum código GPL/AGPL/BUSL no produto.
+- Apache-2.0. Nenhum código GPL/AGPL/BUSL no produto.
 - Nenhum segredo em código, log, fixture, doc ou issue.
 - `TALUNE_RELEASE_TOKEN` é o único PAT de publicação, usado só pelo
   `release.yml` para escrever no `talune-app`.

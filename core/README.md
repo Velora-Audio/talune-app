@@ -133,8 +133,8 @@ cargo run --release -p talune-cli -- sync-token
 
 ## Licença
 
-Proprietária. Ver [LICENSE](LICENSE) e
-[ADR 0004](docs/adr/0004-proprietary-license.md).
+Licenciada sob a Apache License, Version 2.0. Ver [LICENSE](LICENSE) e
+[ADR 0004](docs/adr/0004-proprietary-license.md) (histórico, anterior à adoção da Apache-2.0).
 
 ## Documentação
 

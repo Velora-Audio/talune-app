@@ -56,4 +56,4 @@ python protocol/scripts/validate_fixtures.py
 
 ## Licença
 
-Proprietária. Ver [LICENSE](LICENSE).
+Licenciada sob a Apache License, Version 2.0. Ver [LICENSE](LICENSE).
