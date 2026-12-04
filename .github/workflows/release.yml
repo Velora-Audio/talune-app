@@ -38,7 +38,7 @@ jobs:
       TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
       TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
@@ -115,7 +115,7 @@ jobs:
     needs: validar
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
@@ -191,7 +191,7 @@ jobs:
     needs: [validar, windows, macos]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
