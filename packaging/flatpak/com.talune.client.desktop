@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Talune
+Comment=Desktop client for Talune
+Exec=talune-client
+Icon=com.talune.client
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=com.talune.client

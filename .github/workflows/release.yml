@@ -187,8 +187,108 @@ jobs:
           node client/scripts/updater-latest.mjs --tag "$tag" --platform darwin-x86_64 --bundle-dir "$bundle/macos" --version "$versao" --notes "$notas" --in latest-darwin.json --out latest-darwin.json
           gh release upload "$tag" latest-darwin.json --clobber
 
+  linux:
+    needs: validar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: credencial git (deps privadas talune-*)
+        shell: bash
+        env:
+          TALUNE_REPOS_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TALUNE_REPOS_TOKEN}@github.com/".insteadOf "https://github.com/"
+      - name: sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config curl wget file \
+            libasound2-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev libfuse2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: install
+        working-directory: client
+        run: npm ci
+      - name: check
+        working-directory: client
+        run: npm run check
+      - name: test
+        working-directory: client
+        run: npm run test
+      - name: engine test
+        run: cargo test -p taluned-win
+      - name: build
+        working-directory: client
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+          TALUNE_LASTFM_API_KEY: ${{ secrets.TALUNE_LASTFM_API_KEY }}
+          TALUNE_LASTFM_API_SECRET: ${{ secrets.TALUNE_LASTFM_API_SECRET }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles appimage,deb
+      - name: anexar no release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$TAG"
+          bundle="target/release/bundle"
+          appimage=$(find "$bundle/appimage" -maxdepth 1 -name '*.AppImage' -print -quit)
+          deb=$(find "$bundle/deb" -maxdepth 1 -name '*.deb' -print -quit)
+          [ -n "$appimage" ] && [ -f "$appimage.sig" ] && [ -n "$deb" ] || { echo "AppImage/deb ou assinatura ausentes"; exit 1; }
+          versao="${tag#v}"
+          tarball="Talune_${versao}_linux_x64.tar.gz"
+          tar -czf "$tarball" -C "$bundle/appimage" "$(basename "$appimage")"
+          gh release upload "$tag" "$appimage" "$appimage.sig" "$deb" "$tarball" --clobber
+          notas=$(gh release view "$tag" --json body --jq .body 2>/dev/null || true)
+          [ -n "$notas" ] || notas="Talune $versao"
+          node client/scripts/updater-latest.mjs --tag "$tag" --platform linux-x86_64 --bundle-dir "$bundle/appimage" --version "$versao" --notes "$notas" --out latest-linux.json
+          gh release upload "$tag" latest-linux.json --clobber
+
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: baixar AppImage do release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p flatpak-asset
+          gh release download "$TAG" --pattern '*.AppImage' --dir flatpak-asset
+          appimage=$(find flatpak-asset -name '*.AppImage' -print -quit)
+          sha=$(sha256sum "$appimage" | cut -d' ' -f1)
+          sed -i "s/__APPIMAGE_SHA256__/$sha/" packaging/flatpak/com.talune.client.yml
+          sed -i "s|__APPIMAGE_URL__|https://github.com/Velora-Audio/talune-app/releases/download/$TAG/$(basename "$appimage")|" packaging/flatpak/com.talune.client.yml
+      - name: build do bundle flatpak
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install-deps-from=flathub --force-clean build-dir packaging/flatpak/com.talune.client.yml
+          flatpak build-bundle ~/.local/share/flatpak/repo "Talune_${TAG#v}_linux_x64.flatpak" com.talune.client
+          gh release upload "$TAG" "Talune_${TAG#v}_linux_x64.flatpak" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   manifest:
-    needs: [validar, windows, macos]
+    needs: [validar, windows, macos, linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -206,5 +306,6 @@ jobs:
           node client/scripts/updater-manifest.mjs \
             --fragment latest-windows.json \
             --fragment latest-darwin.json \
+            --fragment latest-linux.json \
             --out latest.json
           gh release upload "$TAG" latest.json --clobber
