@@ -1060,6 +1060,52 @@ pub fn auth_cancelar_embutido(app: AppHandle) -> Result<(), EngineError> {
     Ok(())
 }
 
+fn comando_abrir_navegador(url: &str) -> (String, Vec<String>) {
+    #[cfg(windows)]
+    {
+        (
+            String::from("cmd"),
+            vec![
+                String::from("/C"),
+                String::from("start"),
+                String::new(),
+                url.to_owned(),
+            ],
+        )
+    }
+    #[cfg(target_os = "macos")]
+    {
+        (String::from("open"), vec![url.to_owned()])
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        (String::from("xdg-open"), vec![url.to_owned()])
+    }
+}
+
+#[tauri::command]
+pub fn auth_abrir_navegador(verification_uri: String) -> Result<(), EngineError> {
+    if !verification_uri_valida(&verification_uri) {
+        return Err(EngineError::new(
+            "invalid_request",
+            "endereço de autorização inválido",
+            false,
+        ));
+    }
+    let (programa, args) = comando_abrir_navegador(&verification_uri);
+    std::process::Command::new(programa)
+        .args(args)
+        .spawn()
+        .map(|_| ())
+        .map_err(|_| {
+            EngineError::new(
+                "browser_unavailable",
+                "não foi possível abrir o navegador",
+                true,
+            )
+        })
+}
+
 #[tauri::command]
 pub async fn auth_logout() -> Result<AuthStatus, EngineError> {
     if engine::fake_enabled() {
@@ -2420,6 +2466,54 @@ mod tests {
         ));
         assert!(!verification_uri_valida("ftp://login.tidal.com/authorize"));
         assert!(!verification_uri_valida("não é url"));
+    }
+
+    #[test]
+    fn comando_abrir_navegador_usa_programa_do_sistema() {
+        let url = "https://login.tidal.com/authorize";
+        let (programa, args) = comando_abrir_navegador(url);
+        #[cfg(windows)]
+        {
+            assert_eq!(programa, "cmd");
+            assert_eq!(
+                args,
+                vec![
+                    String::from("/C"),
+                    String::from("start"),
+                    String::new(),
+                    String::from(url),
+                ]
+            );
+        }
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(programa, "open");
+            assert_eq!(args, vec![String::from(url)]);
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            assert_eq!(programa, "xdg-open");
+            assert_eq!(args, vec![String::from(url)]);
+        }
+    }
+
+    #[test]
+    fn comando_abrir_navegador_passa_a_url_como_argumento_unico() {
+        let url = "https://login.tidal.com/authorize?response_type=code";
+        let (programa, args) = comando_abrir_navegador(url);
+
+        assert!(!programa.is_empty());
+        assert!(!programa.contains(url));
+        assert!(args.iter().any(|arg| arg == url));
+    }
+
+    #[test]
+    fn auth_abrir_navegador_rejeita_uri_invalida_sem_tocar_no_so() {
+        let erro = auth_abrir_navegador(String::from("https://example.com/entrar"))
+            .expect_err("host fora do tidal");
+
+        assert_eq!(erro.code, "invalid_request");
+        assert!(!erro.retryable);
     }
 
     #[test]

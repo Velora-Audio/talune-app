@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { agruparHistorico } from '../historico';
 import { itemDoUltimoOuvido } from '../recentes';
 import type {
+  AuthChallenge,
   CatalogDetailPage,
   CatalogHomePage,
   CollectionFeedPage,
@@ -250,6 +251,27 @@ describe('respostas simuladas do modo navegador', () => {
     expect(feed.entries.some((entrada) => !entrada.seen)).toBe(true);
     expect(feed.unseenTotal).toBe(feed.entries.filter((entrada) => !entrada.seen).length);
     expect(feed.entries[0]?.item.type).toBe('album');
+  });
+
+  it('auth_login com device devolve desafio coerente com código e endereço completo', () => {
+    const device = responderComando('auth_login', { flow: 'device' }) as AuthChallenge;
+
+    expect(device.flow).toBe('device');
+    expect(device.loginId.length).toBeGreaterThan(0);
+    expect(device.userCode.trim().length).toBeGreaterThan(0);
+    expect(device.verificationUri).toMatch(/^https:\/\//);
+    expect(device.verificationUriComplete).toMatch(/^https:\/\//);
+    expect(device.verificationUriComplete).toContain(device.userCode);
+    expect(device.expiresIn).toBeGreaterThan(0);
+    expect(device.interval).toBeGreaterThan(0);
+  });
+
+  it('auth_login sem device mantém o desafio external do navegador', () => {
+    const external = responderComando('auth_login', { flow: 'external' }) as AuthChallenge;
+    const padrao = responderComando('auth_login', {}) as AuthChallenge;
+
+    expect(external.flow).toBe('external');
+    expect(padrao.flow).toBe('external');
   });
 
   it('queue_play_list reinicia a faixa mesmo quando o índice é o mesmo', () => {

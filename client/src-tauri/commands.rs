@@ -7,6 +7,7 @@ pub const COMMANDS: &[&str] = &[
     "auth_complete_colado",
     "auth_autorizar_embutido",
     "auth_cancelar_embutido",
+    "auth_abrir_navegador",
     "auth_logout",
     "catalog_search",
     "catalog_home",

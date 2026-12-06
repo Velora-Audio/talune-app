@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    authAbrirNavegador,
     authAutorizarEmbutido,
     authCancelarEmbutido,
     authComplete,
@@ -10,18 +11,24 @@
     authStatus,
   } from '../lib/ipc/commands';
   import {
+    FLUXO_PADRAO,
+    enderecoAutorizacaoDevice,
     estadoExibido,
     estadoInicial,
     expirou,
     formatarPrazo,
+    intervaloSonda,
     mensagemDeErro,
     podeAutorizarEmbutido,
+    podeCancelarDispositivo,
     podeCompletar,
     podeCompletarColado,
+    podeDispositivo,
     podeIniciar,
     segundosRestantes,
     temCampo,
     type EstadoAuth,
+    type FluxoAuth,
   } from '../lib/ipc/authFluxo';
   import type { AuthChallenge } from '../lib/ipc/types';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
@@ -30,6 +37,7 @@
   const dicio = $derived(dicionarioAtivo());
 
   let estado = $state<EstadoAuth>('ocioso');
+  let fluxo = $state<FluxoAuth>(FLUXO_PADRAO);
   let desafio = $state<AuthChallenge | null>(null);
   let emitidoEm = $state(0);
   let agora = $state(Date.now());
@@ -42,6 +50,8 @@
 
   let relogio: ReturnType<typeof setInterval> | null = null;
   let limpezaCopia: ReturnType<typeof setTimeout> | null = null;
+  let sondagem: ReturnType<typeof setInterval> | null = null;
+  let sondaAtual = 0;
   let embutidaAtual = 0;
 
   let venceu = $derived(expirou(emitidoEm, desafio, agora));
@@ -56,6 +66,14 @@
     podeCompletarColado('external', desafio, ocupada, venceu),
   );
   let embutidoLiberado = $derived(podeAutorizarEmbutido('external', desafio, ocupada, venceu));
+  let codigo = $derived(desafio?.userCode ?? '');
+  let dispositivoAtivo = $derived(
+    fluxo === 'device' && desafio !== null && temCampo(codigo),
+  );
+  let abrirDeviceLiberado = $derived(podeDispositivo(fluxo, desafio, ocupada, venceu));
+  let cancelarDeviceLiberado = $derived(
+    podeCancelarDispositivo(fluxo, desafio, ocupada, venceu),
+  );
   let aviso = $derived.by(() => {
     if (exibicao === 'expirado') return t(dicio, 'auth.aviso.expirado');
     if (mensagem) return mensagem;
@@ -82,17 +100,118 @@
 
     return () => {
       ativo = false;
+      pararSonda();
         if (relogio !== null) clearInterval(relogio);
       if (limpezaCopia !== null) clearTimeout(limpezaCopia);
     };
   });
 
-  async function iniciar() {
+  function pararSonda() {
+    if (sondagem !== null) {
+      clearInterval(sondagem);
+      sondagem = null;
+    }
+    sondaAtual += 1;
+  }
+
+  function programarSonda() {
+    pararSonda();
+    const sessao = sondaAtual;
+    const esperaMs = intervaloSonda(desafio) * 1000;
+
+    sondagem = setInterval(async () => {
+      if (sessao !== sondaAtual) return;
+      if (expirou(emitidoEm, desafio, Date.now())) {
+        pararSonda();
+        estado = 'expirado';
+        return;
+      }
+      try {
+        const atual = await authStatus();
+        if (sessao !== sondaAtual) return;
+        if (atual.signedIn) {
+          pararSonda();
+          sessaoAuth.concluirLogin(atual);
+          estado = 'logado';
+          desafio = null;
+          callbackUrl = '';
+          copiado = '';
+        }
+      } catch {
+        // Transitório: mantém a sonda até expirar ou cancelar.
+      }
+    }, esperaMs);
+  }
+
+  async function iniciarDevice() {
     if (!iniciarLiberado) return;
+    pararSonda();
     ocupada = true;
     mensagem = '';
     copiado = '';
     estado = 'carregando';
+    fluxo = 'device';
+    try {
+      const resposta = await authLogin({ flow: 'device' });
+      const inicio = Date.now();
+      desafio = resposta;
+      emitidoEm = inicio;
+      agora = inicio;
+      callbackUrl = '';
+      estado = 'pendente';
+      try {
+        await authAbrirNavegador({
+          verificationUri: resposta.verificationUriComplete ?? resposta.verificationUri,
+        });
+      } catch {
+        // A pessoa abre pela tecla; a sonda segue até expirar ou cancelar.
+      }
+      programarSonda();
+    } catch (erro) {
+      desafio = null;
+      estado = 'erro';
+      mensagem = mensagemDeErro(erro);
+    } finally {
+      ocupada = false;
+    }
+  }
+
+  async function abrirPaginaDevice() {
+    if (!abrirDeviceLiberado || desafio === null) return;
+    ocupada = true;
+    mensagem = '';
+    try {
+      await authAbrirNavegador({ verificationUri: enderecoAutorizacaoDevice(desafio) });
+    } catch (erro) {
+      mensagem = mensagemDeErro(erro);
+    } finally {
+      ocupada = false;
+    }
+  }
+
+  function cancelarDevice() {
+    if (!cancelarDeviceLiberado) return;
+    pararSonda();
+    desafio = null;
+    callbackUrl = '';
+    copiado = '';
+    estado = 'ocioso';
+    mensagem = t(dicio, 'auth.codigo.cancelada');
+  }
+
+  function reiniciar() {
+    if (fluxo === 'device') void iniciarDevice();
+    else void iniciar();
+  }
+
+  async function iniciar() {
+    if (!iniciarLiberado) return;
+    pararSonda();
+    ocupada = true;
+    mensagem = '';
+    copiado = '';
+    estado = 'carregando';
+    fluxo = 'external';
     try {
       const resposta = await authLogin({ flow: 'external' });
       const inicio = Date.now();
@@ -101,7 +220,11 @@
       agora = inicio;
       callbackUrl = '';
       estado = 'pendente';
-      await autorizarEmbutido(resposta);
+      try {
+        await authAbrirNavegador({ verificationUri: resposta.verificationUri });
+      } catch {
+        await autorizarEmbutido(resposta);
+      }
     } catch (erro) {
       desafio = null;
       estado = 'erro';
@@ -219,6 +342,7 @@
 
   async function sair() {
     if (ocupada) return;
+    pararSonda();
     ocupada = true;
     mensagem = '';
     try {
@@ -297,7 +421,7 @@
             <button
               type="button"
               class="botao primario"
-              onclick={iniciar}
+              onclick={reiniciar}
               disabled={!iniciarLiberado}
             >
               {t(dicio, 'auth.novo.codigo')}
@@ -306,7 +430,39 @@
         {:else}
           <p class="prazo">{t(dicio, 'auth.prazo.rotulo')} <span class="contagem">{restante}</span></p>
 
-          {#if esperandoEmbutido}
+          {#if dispositivoAtivo}
+            <div class="bloco">
+              <p class="rotulo">{t(dicio, 'auth.codigo.rotulo')}</p>
+              <p class="codigo">{codigo}</p>
+              <button
+                type="button"
+                class="botao"
+                onclick={() => copiar(codigo, 'codigo')}
+                disabled={ocupada}
+              >
+                {copiado === 'codigo' ? t(dicio, 'auth.codigo.copiado') : t(dicio, 'auth.codigo.copiar')}
+              </button>
+            </div>
+            <p class="dica">{t(dicio, 'auth.codigo.aguardando')}</p>
+            <div class="acoes">
+              <button
+                type="button"
+                class="botao primario"
+                onclick={abrirPaginaDevice}
+                disabled={!abrirDeviceLiberado}
+              >
+                {t(dicio, 'auth.codigo.abrir')}
+              </button>
+              <button
+                type="button"
+                class="botao fantasma"
+                onclick={cancelarDevice}
+                disabled={!cancelarDeviceLiberado}
+              >
+                {t(dicio, 'auth.cancelar')}
+              </button>
+            </div>
+          {:else if esperandoEmbutido}
             <p class="dica">{t(dicio, 'auth.aguardando')}</p>
             <div class="acoes">
               <button
@@ -381,18 +537,36 @@
         {/if}
       {:else}
         <p class="dica">
-          {t(dicio, 'auth.dica.navegador')}
+          {t(dicio, 'auth.codigo.dica')}
         </p>
         <div class="acoes">
           <button
             type="button"
             class="botao primario"
-            onclick={iniciar}
+            onclick={iniciarDevice}
             disabled={!iniciarLiberado}
           >
-            {exibicao === 'carregando' ? t(dicio, 'auth.aguarde') : t(dicio, 'entrar-tidal')}
+            {exibicao === 'carregando' ? t(dicio, 'auth.aguarde') : t(dicio, 'auth.codigo.entrar')}
           </button>
         </div>
+        <details class="navegador">
+          <summary class="resumo">{t(dicio, 'auth.outro.resumo')}</summary>
+          <div class="alternativa">
+            <p class="dica">
+              {t(dicio, 'auth.dica.navegador')}
+            </p>
+            <div class="acoes">
+              <button
+                type="button"
+                class="botao"
+                onclick={iniciar}
+                disabled={!iniciarLiberado}
+              >
+                {t(dicio, 'entrar-tidal')}
+              </button>
+            </div>
+          </div>
+        </details>
       {/if}
     {/if}
 
@@ -404,7 +578,7 @@
       {aviso}
     </p>
     <span class="tl-visualmente-oculto" aria-live="polite">
-      {#if copiado === 'endereco'}{t(dicio, 'auth.copiado.anuncio')}{/if}
+      {#if copiado === 'endereco'}{t(dicio, 'auth.copiado.anuncio')}{:else if copiado === 'codigo'}{t(dicio, 'auth.codigo.copiado.anuncio')}{/if}
     </span>
   </div>
 </section>
@@ -463,6 +637,16 @@
     font-family: var(--tl-font-mono);
     font-size: var(--tl-type-caption-size);
     line-height: var(--tl-type-caption-line-height);
+  }
+
+  .codigo {
+    overflow-wrap: anywhere;
+    color: var(--tl-color-text-primary);
+    font-family: var(--tl-font-mono);
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
   }
 
   .contagem {

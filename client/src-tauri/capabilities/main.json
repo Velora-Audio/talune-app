@@ -14,6 +14,7 @@
     "allow-auth-complete-colado",
     "allow-auth-autorizar-embutido",
     "allow-auth-cancelar-embutido",
+    "allow-auth-abrir-navegador",
     "allow-auth-logout",
     "allow-catalog-search",
     "allow-catalog-home",

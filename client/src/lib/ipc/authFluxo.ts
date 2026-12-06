@@ -11,6 +11,8 @@ export type CodigoErro =
 
 export const FLUXO_PADRAO: FluxoAuth = 'device';
 
+export const INTERVALO_SONDA_PADRAO_S = 5;
+
 const MENSAGEM_PADRAO = 'Não foi possível concluir o login. Tente novamente.';
 
 export function estadoInicial(status: AuthStatus): EstadoAuth {
@@ -55,6 +57,59 @@ export function estadoExibido(estado: EstadoAuth, venceu: boolean): EstadoAuth {
 
 export function podeIniciar(estado: EstadoAuth, ocupada: boolean): boolean {
   return !ocupada && estado !== 'carregando' && estado !== 'logado';
+}
+
+export function intervaloSonda(desafio: AuthChallenge | null): number {
+  const bruto = desafio?.interval;
+
+  if (typeof bruto === 'number' && Number.isFinite(bruto) && bruto > 0) {
+    return Math.trunc(bruto);
+  }
+
+  return INTERVALO_SONDA_PADRAO_S;
+}
+
+export function enderecoAutorizacaoDevice(desafio: AuthChallenge | null): string {
+  if (desafio === null) {
+    return '';
+  }
+
+  if (temCampo(desafio.verificationUriComplete)) {
+    return (desafio.verificationUriComplete as string).trim();
+  }
+
+  return desafio.verificationUri ?? '';
+}
+
+export function podeDispositivo(
+  fluxo: FluxoAuth,
+  desafio: AuthChallenge | null,
+  ocupada: boolean,
+  venceu: boolean,
+): boolean {
+  return (
+    fluxo === 'device' &&
+    desafio !== null &&
+    temCampo(desafio.userCode) &&
+    temCampo(enderecoAutorizacaoDevice(desafio)) &&
+    !ocupada &&
+    !venceu
+  );
+}
+
+export function podeCancelarDispositivo(
+  fluxo: FluxoAuth,
+  desafio: AuthChallenge | null,
+  ocupada: boolean,
+  venceu: boolean,
+): boolean {
+  return (
+    fluxo === 'device' &&
+    desafio !== null &&
+    temCampo(desafio.loginId) &&
+    !ocupada &&
+    !venceu
+  );
 }
 
 export function podeVerificar(

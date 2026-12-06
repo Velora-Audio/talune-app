@@ -6,10 +6,12 @@ import Auth from './Auth.svelte';
 const fonte = readFileSync(new URL('./Auth.svelte', import.meta.url), 'utf8');
 
 describe('tela de auth', () => {
-  it('abre com um único convite: Entrar com TIDAL', () => {
+  it('abre com o device code como convite principal e o TIDAL como alternativa', () => {
     const { body } = render(Auth);
 
+    expect(body).toContain('Entrar com código');
     expect(body).toContain('Entrar com TIDAL');
+    expect(body).toContain('Outras formas de entrar');
     expect(body).toContain('data-focus-key="route-auth"');
     expect(body).not.toContain('Criar conta');
   });
@@ -23,10 +25,10 @@ describe('tela de auth', () => {
     expect(body.match(/<h1/g)).toHaveLength(1);
   });
 
-  it('oferece só o modo janela do app (device removido: sem direito no TIDAL)', () => {
+  it('oferece o device code como caminho principal, sem alternador', () => {
     const { body } = render(Auth);
 
-    expect(body).toContain('Entrar com TIDAL');
+    expect(body).toContain('Entrar com código');
     expect(body).not.toContain('Usar código');
     expect(body).not.toContain('aria-pressed');
   });
@@ -44,8 +46,8 @@ describe('tela de auth', () => {
     expect(fonte).toContain('auth.completar');
   });
 
-  it('os três caminhos que concluem o login registram a entrada; o status da abertura só lê', () => {
-    expect(fonte.match(/sessaoAuth\.concluirLogin\(atual\)/g)).toHaveLength(3);
+  it('os quatro caminhos que concluem o login registram a entrada; o status da abertura só lê', () => {
+    expect(fonte.match(/sessaoAuth\.concluirLogin\(atual\)/g)).toHaveLength(4);
     expect(fonte.match(/sessaoAuth\.aplicar\(atual\)/g)).toHaveLength(1);
     expect(fonte).toContain('estado = estadoInicial(atual);\n        sessaoAuth.aplicar(atual);');
   });
@@ -54,10 +56,38 @@ describe('tela de auth', () => {
     expect(fonte).toContain(".catch(() => {\n        if (ativo) estado = 'ocioso';");
   });
 
-  it('mantém a janela embutida como caminho primário e o cancelamento real', () => {
+  it('mantém a janela embutida como alternativa secundária e o cancelamento real', () => {
     expect(fonte).toContain('auth.reabrir');
     expect(fonte).toContain('auth.aguardando');
     expect(fonte).toContain('onclick={cancelarEmbutido}');
     expect(fonte).toContain('authCancelarEmbutido');
+  });
+
+  it('inicia o device code como fluxo padrão e abre a página completa', () => {
+    expect(fonte).toContain('FLUXO_PADRAO');
+    expect(fonte).toContain("authLogin({ flow: 'device' })");
+    expect(fonte).toContain('auth.codigo.entrar');
+    expect(fonte).toContain('auth.codigo.rotulo');
+    expect(fonte).toContain('auth.codigo.abrir');
+    expect(fonte).toContain('auth.codigo.aguardando');
+    expect(fonte).toContain('verificationUriComplete ?? resposta.verificationUri');
+    expect(fonte).toContain('enderecoAutorizacaoDevice(desafio)');
+  });
+
+  it('sonda o status no intervalo do desafio (5 s de padrão) até logar ou expirar', () => {
+    expect(fonte).toContain('intervaloSonda(desafio)');
+    expect(fonte).toContain('setInterval');
+    expect(fonte).toMatch(/sondagem = setInterval/);
+  });
+
+  it('cancelar a sonda para o timer, limpa o desafio e volta ao convite', () => {
+    expect(fonte).toContain('onclick={cancelarDevice}');
+    expect(fonte).toContain('auth.codigo.cancelada');
+    expect(fonte).toMatch(/function cancelarDevice\(\) \{[^}]*pararSonda\(\)/s);
+    expect(fonte).toContain('clearInterval(sondagem)');
+  });
+
+  it('limpa a sonda ao desmontar, trocar de fluxo e sair', () => {
+    expect(fonte.match(/pararSonda\(\)/g)!.length).toBeGreaterThanOrEqual(5);
   });
 });

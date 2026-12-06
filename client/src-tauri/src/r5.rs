@@ -11,6 +11,7 @@ const LOCAL_COMMANDS: &[&str] = &[
     "client_info",
     "accent_sistema",
     "auth_cancelar_embutido",
+    "auth_abrir_navegador",
     "janela_fechar_oculta_set",
     "janela_fechar_oculta_get",
     "updater_estado",

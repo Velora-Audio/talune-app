@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  enderecoAutorizacaoDevice,
   estadoExibido,
   estadoInicial,
   expirou,
   formatarPrazo,
+  intervaloSonda,
   mensagemDeErro,
   podeAutorizarEmbutido,
+  podeCancelarDispositivo,
   podeCompletar,
   podeCompletarColado,
+  podeDispositivo,
   podeIniciar,
   podeVerificar,
   segundosRestantes,
@@ -119,6 +123,47 @@ describe('estado da tela de auth', () => {
     expect(
       podeCompletar('external', desafio({ verificationUri: '' }), 'https://127.0.0.1/cb', false, false),
     ).toBe(false);
+  });
+
+  it('sonda no intervalo do desafio e cai em 5 s quando ausente', () => {
+    expect(intervaloSonda(desafio())).toBe(5);
+    expect(intervaloSonda(desafio({ interval: 9 }))).toBe(9);
+    expect(intervaloSonda(desafio({ interval: 0 }))).toBe(5);
+    expect(intervaloSonda(null)).toBe(5);
+  });
+
+  it('prefere o endereço completo do device e nunca estoura sem desafio', () => {
+    expect(enderecoAutorizacaoDevice(null)).toBe('');
+    expect(enderecoAutorizacaoDevice(desafio())).toBe('https://login.tidal.com/authorize');
+    expect(
+      enderecoAutorizacaoDevice(
+        desafio({ verificationUriComplete: 'https://login.tidal.com/device/ABCDE' }),
+      ),
+    ).toBe('https://login.tidal.com/device/ABCDE');
+    expect(
+      enderecoAutorizacaoDevice(desafio({ verificationUriComplete: '   ' })),
+    ).toBe('https://login.tidal.com/authorize');
+  });
+
+  it('device code só abre com código, endereço vivo e sem chamada em curso', () => {
+    expect(podeDispositivo('device', desafio(), false, false)).toBe(true);
+    expect(podeDispositivo('external', desafio(), false, false)).toBe(false);
+    expect(podeDispositivo('device', null, false, false)).toBe(false);
+    expect(podeDispositivo('device', desafio({ userCode: '  ' }), false, false)).toBe(false);
+    expect(
+      podeDispositivo('device', desafio({ verificationUri: '', verificationUriComplete: null }), false, false),
+    ).toBe(false);
+    expect(podeDispositivo('device', desafio(), true, false)).toBe(false);
+    expect(podeDispositivo('device', desafio(), false, true)).toBe(false);
+  });
+
+  it('cancelar a sonda só com device vivo e sem chamada em curso', () => {
+    expect(podeCancelarDispositivo('device', desafio(), false, false)).toBe(true);
+    expect(podeCancelarDispositivo('external', desafio(), false, false)).toBe(false);
+    expect(podeCancelarDispositivo('device', null, false, false)).toBe(false);
+    expect(podeCancelarDispositivo('device', desafio({ loginId: '' }), false, false)).toBe(false);
+    expect(podeCancelarDispositivo('device', desafio(), true, false)).toBe(false);
+    expect(podeCancelarDispositivo('device', desafio(), false, true)).toBe(false);
   });
 
   it('reconhece campo presente para exibir controle', () => {

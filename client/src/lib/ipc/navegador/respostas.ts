@@ -91,6 +91,16 @@ const DESAFIO: AuthChallenge = {
   interval: 5,
 };
 
+const DESAFIO_DEVICE: AuthChallenge = {
+  loginId: 'navegador-login-device',
+  flow: 'device',
+  userCode: 'ABCD-EFGH',
+  verificationUri: 'https://link.example/device',
+  verificationUriComplete: 'https://link.example/device/ABCD-EFGH',
+  expiresIn: 300,
+  interval: 5,
+};
+
 const DISPOSITIVOS: DeviceSummary[] = [
   { id: 'navegador', name: 'Saída do navegador', isDefault: true },
 ];
@@ -373,13 +383,12 @@ const RESPOSTAS: Record<string, Resposta> = {
   client_info: () => CLIENTE,
   trace_ui: () => undefined,
   auth_status: () => AUTENTICADO,
-  auth_login: (parametros) => ({
-    ...DESAFIO,
-    flow: texto(parametros.flow) ?? DESAFIO.flow,
-  }),
+  auth_login: (parametros) =>
+    texto(parametros.flow) === 'device' ? { ...DESAFIO_DEVICE } : { ...DESAFIO },
   auth_complete: () => AUTENTICADO,
   auth_complete_colado: () => AUTENTICADO,
   auth_autorizar_embutido: () => AUTENTICADO,
+  auth_abrir_navegador: () => undefined,
   auth_cancelar_embutido: () => undefined,
   auth_logout: () => ({ signedIn: false, displayName: null }),
   catalog_search: () => paginaDeBusca(),

@@ -115,6 +115,12 @@ export function authAutorizarEmbutido(params: AuthEmbutidoParams): Promise<AuthS
   });
 }
 
+export function authAbrirNavegador(params: { verificationUri: string }): Promise<void> {
+  return invoke<void>('auth_abrir_navegador', {
+    verificationUri: params.verificationUri,
+  });
+}
+
 export function authCancelarEmbutido(): Promise<void> {
   return invoke<void>('auth_cancelar_embutido');
 }
