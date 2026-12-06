@@ -259,10 +259,10 @@
   import SettingsEmpty from '../components/configuracoes/SettingsEmpty.svelte';
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
-  import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands';
+  import { authLogout, authStatus, clientInfo, contaGet } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
-  import type { ClientInfo, PlaybackQuality } from '../lib/ipc/types';
+  import type { ClientInfo, ContaInfo, PlaybackQuality } from '../lib/ipc/types';
   import { VARIANTES_TOCADOR, modoTocador } from '../lib/ipc/modoTocador.svelte';
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
   import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
@@ -299,6 +299,7 @@
   let nome = $state<string | null>(null);
   let contaOcupada = $state(false);
   let contaErro = $state<string | null>(null);
+  let contaInfo = $state<ContaInfo | null>(null);
   let info = $state<ClientInfo | null>(null);
   let infoErro = $state<string | null>(null);
 
@@ -391,8 +392,10 @@
       const estado = await authStatus();
       logada = estado.signedIn;
       nome = estado.displayName;
+      contaInfo = estado.signedIn ? await contaGet().catch(() => null) : null;
     } catch {
       logada = false;
+      contaInfo = null;
       contaErro = t(dicio, 'ajustes.conta.erro');
     }
   }
@@ -622,6 +625,23 @@
                 <a class="link" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
               {/if}
             </SettingRow>
+            {#if logada && contaInfo}
+              <SettingRow
+                id="conta.detalhes"
+                titulo={t(dicio, 'ajustes.conta.detalhes')}
+                descricao={[
+                  contaInfo.email,
+                  contaInfo.subscriptionTier
+                    ? t(dicio, 'ajustes.conta.assinatura', { plano: contaInfo.subscriptionTier })
+                    : t(dicio, 'ajustes.conta.sem-assinatura'),
+                  t(dicio, 'ajustes.conta.pais', { pais: contaInfo.country }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              >
+                <span>{contaInfo.displayName ?? nome ?? ''}</span>
+              </SettingRow>
+            {/if}
           </SettingsSection>
         {/if}
 

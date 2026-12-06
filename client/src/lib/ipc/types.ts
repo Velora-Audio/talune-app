@@ -264,6 +264,32 @@ export interface CollectionFeedPage {
   images: CatalogImageTemplate | null;
 }
 
+export interface ContaInfo {
+  userId: number;
+  displayName: string | null;
+  email: string | null;
+  country: string;
+  subscriptionTier: string | null;
+  subscriptionStatus: string | null;
+  validUntil: string | null;
+  highestQuality: string | null;
+}
+
+export interface LetraLinha {
+  atMs: number | null;
+  text: string;
+}
+
+export interface LetraPagina {
+  trackId: number;
+  text: string;
+  lines: LetraLinha[];
+  synced: boolean;
+  instrumental: boolean;
+  provider: string | null;
+  rtl: boolean;
+}
+
 export interface CollectionFeedParams {
   limit?: number;
 }

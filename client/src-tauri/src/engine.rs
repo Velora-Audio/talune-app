@@ -26,11 +26,12 @@ use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 use super::commands::{
     AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
     CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CollectionFeedEntry, CollectionFeedPage, CoverAnimated, DeviceSummary, FallbackStatus,
-    LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry,
-    LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats,
-    LibrarySync, QueueSourceDto, QueueStatus, QueueView, ScrobbleChallenge, ScrobbleEnabled,
-    ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary,
+    CollectionFeedEntry, CollectionFeedPage, ContaInfo, CoverAnimated, DeviceSummary,
+    FallbackStatus, LetraLinha, LetraPagina, LibraryHistoryEntry, LibraryHistoryPage, LibraryItem,
+    LibraryPage, LibraryRecentAlbumEntry, LibraryRecentAlbumsPage, LibraryRecentDay,
+    LibraryRecentEntry, LibrarySaveResult, LibraryStats, LibrarySync, QueueSourceDto, QueueStatus,
+    QueueView, ScrobbleChallenge, ScrobbleEnabled, ScrobbleStatus, TrackArtistDto, TrackRef,
+    TrackSummary,
 };
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -1557,6 +1558,83 @@ pub fn collection_feed_of(page: &Value) -> Result<CollectionFeedPage, EngineErro
         unseen_total: feed.unseen_total,
         images: feed.images.map(catalog_home_images),
     })
+}
+
+pub fn conta_of(value: &Value) -> Result<ContaInfo, EngineError> {
+    let conta: payloads::AccountResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("account.me fora do contrato"))?;
+    Ok(ContaInfo {
+        user_id: conta.user_id,
+        display_name: conta.display_name,
+        email: conta.email,
+        country: conta.country,
+        subscription_tier: conta.subscription.as_ref().map(|sub| sub.tier.clone()),
+        subscription_status: value["subscription"]["status"].as_str().map(str::to_string),
+        valid_until: value["subscription"]["valid_until"]
+            .as_str()
+            .map(str::to_string),
+        highest_quality: value["subscription"]["highest_quality"]
+            .as_str()
+            .map(str::to_string),
+    })
+}
+
+pub fn letra_of(value: &Value) -> Result<LetraPagina, EngineError> {
+    let lines = value["lines"]
+        .as_array()
+        .map(|lines| {
+            lines
+                .iter()
+                .map(|line| LetraLinha {
+                    at_ms: line["at_ms"].as_u64().map(|ms| ms as u32),
+                    text: line["text"].as_str().unwrap_or_default().to_string(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(LetraPagina {
+        track_id: value["track_id"].as_i64().unwrap_or_default(),
+        text: value["text"].as_str().unwrap_or_default().to_string(),
+        lines,
+        synced: value["synced"].as_bool().unwrap_or(false),
+        instrumental: value["instrumental"].as_bool().unwrap_or(false),
+        provider: value["provider"].as_str().map(str::to_string),
+        rtl: value["rtl"].as_bool().unwrap_or(false),
+    })
+}
+
+pub fn fake_conta() -> ContaInfo {
+    ContaInfo {
+        user_id: 42,
+        display_name: Some("Conta Fixture".to_string()),
+        email: Some("fixture@talune.audio".to_string()),
+        country: "BR".to_string(),
+        subscription_tier: Some("HIFI".to_string()),
+        subscription_status: Some("ACTIVE".to_string()),
+        valid_until: None,
+        highest_quality: Some("HI_RES_LOSSLESS".to_string()),
+    }
+}
+
+pub fn fake_letra(track_id: i64) -> LetraPagina {
+    LetraPagina {
+        track_id,
+        text: "primeira linha\nsegunda linha".to_string(),
+        lines: vec![
+            LetraLinha {
+                at_ms: Some(0),
+                text: "primeira linha".to_string(),
+            },
+            LetraLinha {
+                at_ms: Some(5_000),
+                text: "segunda linha".to_string(),
+            },
+        ],
+        synced: true,
+        instrumental: false,
+        provider: Some("FIXTURE".to_string()),
+        rtl: false,
+    }
 }
 
 pub fn collection_mixes_of(page: &Value) -> Result<CatalogDetailPage, EngineError> {

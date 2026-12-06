@@ -415,6 +415,8 @@ pub fn run() {
             commands::catalog_more,
             commands::collection_mixes,
             commands::collection_feed,
+            commands::conta_get,
+            commands::letra_get,
             commands::cover_animated_get,
             commands::cover_animated_set,
             commands::scrobble_status,

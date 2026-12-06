@@ -324,6 +324,38 @@ pub struct CollectionFeedPage {
     pub images: Option<CatalogImageTemplate>,
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ContaInfo {
+    pub user_id: i64,
+    pub display_name: Option<String>,
+    pub email: Option<String>,
+    pub country: String,
+    pub subscription_tier: Option<String>,
+    pub subscription_status: Option<String>,
+    pub valid_until: Option<String>,
+    pub highest_quality: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LetraLinha {
+    pub at_ms: Option<u32>,
+    pub text: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LetraPagina {
+    pub track_id: i64,
+    pub text: String,
+    pub lines: Vec<LetraLinha>,
+    pub synced: bool,
+    pub instrumental: bool,
+    pub provider: Option<String>,
+    pub rtl: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct QueueScopeDto {
     pub kind: String,
@@ -1354,6 +1386,24 @@ pub async fn collection_feed(limit: Option<u32>) -> Result<CollectionFeedPage, E
     }
     let page = engine::request(methods::COLLECTION_FEED, params).await?;
     engine::collection_feed_of(&page)
+}
+
+#[tauri::command]
+pub async fn conta_get() -> Result<ContaInfo, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_conta());
+    }
+    let value = engine::request(methods::ACCOUNT_ME, json!({})).await?;
+    engine::conta_of(&value)
+}
+
+#[tauri::command]
+pub async fn letra_get(track_id: i64) -> Result<LetraPagina, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_letra(track_id));
+    }
+    let value = engine::request(methods::LYRICS, json!({ "track_id": track_id })).await?;
+    engine::letra_of(&value)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]

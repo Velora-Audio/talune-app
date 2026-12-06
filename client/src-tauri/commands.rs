@@ -47,6 +47,8 @@ pub const COMMANDS: &[&str] = &[
     "catalog_more",
     "collection_mixes",
     "collection_feed",
+    "conta_get",
+    "letra_get",
     "cover_animated_get",
     "cover_animated_set",
     "scrobble_status",

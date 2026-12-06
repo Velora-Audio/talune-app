@@ -13,6 +13,8 @@ import type {
   CatalogResults,
   ClientInfo,
   CollectionFeedPage,
+  ContaInfo,
+  LetraPagina,
   CollectionFeedParams,
   CollectionMixesParams,
   CoverAnimated,
@@ -216,6 +218,14 @@ export function collectionFeed(params?: CollectionFeedParams): Promise<Collectio
   return invoke<CollectionFeedPage>('collection_feed', {
     limit: params?.limit ?? null,
   });
+}
+
+export function contaGet(): Promise<ContaInfo> {
+  return invoke<ContaInfo>('conta_get');
+}
+
+export function letraGet(trackId: number): Promise<LetraPagina> {
+  return invoke<LetraPagina>('letra_get', { trackId });
 }
 
 export function coverAnimatedGet(): Promise<CoverAnimated> {
