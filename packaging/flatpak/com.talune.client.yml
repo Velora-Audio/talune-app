@@ -1,0 +1,37 @@
+# Empacota o AppImage oficial do release (que ja traz as libs do Tauri)
+# extraindo-o dentro do sandbox. URL e sha sao substituidos pelo job
+# `flatpak` do release.yml a cada release.
+app-id: com.talune.client
+runtime: org.freedesktop.Platform
+runtime-version: "24.08"
+sdk: org.freedesktop.Sdk
+command: talune-client
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --share=network
+  - --device=dri
+  - --filesystem=xdg-music:ro
+modules:
+  - name: talune
+    buildsystem: simple
+    build-commands:
+      - chmod +x talune.AppImage
+      - ./talune.AppImage --appimage-extract
+      - cp -a squashfs-root/usr/bin/. /app/bin/
+      - cp -a squashfs-root/usr/lib/. /app/lib/ 2>/dev/null || true
+      - cp -a squashfs-root/usr/share/. /app/share/ 2>/dev/null || true
+      - install -Dm644 com.talune.client.desktop /app/share/applications/com.talune.client.desktop
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/com.talune.client.png
+    sources:
+      - type: file
+        url: __APPIMAGE_URL__
+        sha256: __APPIMAGE_SHA256__
+        dest-filename: talune.AppImage
+      - type: file
+        path: com.talune.client.desktop
+      - type: file
+        path: ../../client/src-tauri/icons/icon.png
+        dest-filename: icon.png
