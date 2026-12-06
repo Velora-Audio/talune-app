@@ -236,6 +236,20 @@ export function playlistCreate(name: string, description?: string): Promise<Play
   return invoke<PlaylistResultado>('playlist_create', { name, description: description ?? null });
 }
 
+export function playlistUpdate(
+  playlistId: string,
+  etag: string,
+  name?: string,
+  description?: string,
+): Promise<PlaylistResultado> {
+  return invoke<PlaylistResultado>('playlist_update', {
+    playlistId,
+    etag,
+    name: name ?? null,
+    description: description ?? null,
+  });
+}
+
 export function playlistDelete(playlistId: string, etag: string): Promise<boolean> {
   return invoke<boolean>('playlist_delete', { playlistId, etag });
 }
