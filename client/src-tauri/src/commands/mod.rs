@@ -1547,6 +1547,7 @@ pub struct JanelaFecharOculta {
 
 pub struct FecharOcultaJanela(pub Mutex<bool>);
 
+#[cfg(any(windows, target_os = "linux", test))]
 pub fn deve_ocultar_janela(label: &str, oculta: bool) -> bool {
     label == super::JANELA_PRINCIPAL && oculta
 }
