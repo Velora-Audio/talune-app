@@ -1,5 +1,14 @@
 <script module lang="ts">
-  import { catalogAlbum, catalogArtist, catalogPlaylist, queuePlay, queueTrack } from '../lib/ipc/commands';
+  import {
+    catalogAlbum,
+    catalogArtist,
+    catalogPlaylist,
+    playlistDelete,
+    playlistUpdate,
+    queuePlay,
+    queueTrack,
+  } from '../lib/ipc/commands';
+  import Botao from '../components/comum/Botao.svelte';
   import { formatarDuracaoTotal } from '../components/comum/CabecalhoAlbum.svelte';
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
@@ -164,6 +173,41 @@
     if (idDaPlaylist === null) return;
     tentativasSalvar += 1;
     await salvos.alternar('playlist', idDaPlaylist, itemPrincipal?.saved ?? false);
+  }
+
+  let editandoPlaylist = $state(false);
+  let nomeEditado = $state('');
+  let erroEdicao = $state<string | null>(null);
+  let editandoOcupado = $state(false);
+
+  async function renomearPlaylist(): Promise<void> {
+    const nome = nomeEditado.trim();
+    if (idDaPlaylist === null || !nome || editandoOcupado) return;
+    editandoOcupado = true;
+    erroEdicao = null;
+    try {
+      await playlistUpdate(idDaPlaylist, '', nome);
+      editandoPlaylist = false;
+      window.location.reload();
+    } catch {
+      erroEdicao = 'Não foi possível renomear (a playlist pode não ser sua).';
+    } finally {
+      editandoOcupado = false;
+    }
+  }
+
+  async function apagarPlaylist(): Promise<void> {
+    if (idDaPlaylist === null || editandoOcupado) return;
+    editandoOcupado = true;
+    erroEdicao = null;
+    try {
+      await playlistDelete(idDaPlaylist, '');
+      window.location.hash = '#/library';
+    } catch {
+      erroEdicao = 'Não foi possível apagar (a playlist pode não ser sua).';
+    } finally {
+      editandoOcupado = false;
+    }
   }
 
   const lancamento = $derived(ehArtista ? secaoLancamento(secoes) : null);
@@ -423,6 +467,44 @@
         />
       {/if}
 
+      {#if ehPlaylist && idDaPlaylist !== null}
+        <div class="edicao-playlist">
+          {#if editandoPlaylist}
+            <input
+              type="text"
+              bind:value={nomeEditado}
+              placeholder={itemPrincipal?.title ?? 'Nome da playlist'}
+              disabled={editandoOcupado}
+            />
+            <Botao desabilitado={editandoOcupado} aoClicar={() => void renomearPlaylist()}>
+              Salvar nome
+            </Botao>
+            <Botao
+              desabilitado={editandoOcupado}
+              aoClicar={() => (editandoPlaylist = false)}
+            >
+              Cancelar
+            </Botao>
+          {:else}
+            <Botao
+              desabilitado={editandoOcupado}
+              aoClicar={() => {
+                nomeEditado = itemPrincipal?.title ?? '';
+                editandoPlaylist = true;
+              }}
+            >
+              Renomear
+            </Botao>
+            <Botao desabilitado={editandoOcupado} aoClicar={() => void apagarPlaylist()}>
+              Apagar playlist
+            </Botao>
+          {/if}
+          {#if erroEdicao}
+            <p class="erro" role="alert">{erroEdicao}</p>
+          {/if}
+        </div>
+      {/if}
+
       {#if ehPlaylist && idDaPlaylist !== null && (exigeLoginSalvar || falhaSalvar)}
         <p class="aviso-salvar" role="alert">
           {#if exigeLoginSalvar}
@@ -652,5 +734,17 @@
     display: block grid;
     gap: var(--tl-space-xxl);
     min-inline-size: 0;
+  }
+  .edicao-playlist {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-md);
+    padding-block: var(--tl-space-md);
+    padding-inline: var(--tl-space-page);
+  }
+
+  .edicao-playlist input {
+    padding-block: var(--tl-space-sm);
+    padding-inline: var(--tl-space-md);
   }
 </style>
