@@ -32,7 +32,7 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-window-state = "2"
 
 [target.'cfg(windows)'.dependencies]
-talune-engine-pipe = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.4.4", version = "1.4.4" }
+talune-engine-pipe = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.4.5", version = "1.4.5" }
 windows = { version = "0.62", features = [
   "UI_ViewManagement",
   "Win32_Foundation",
@@ -48,7 +48,7 @@ objc2-foundation = { version = "0.3.2", features = ["NSString", "NSUserDefaults"
 taluned-win = { path = "../engine" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-talune-engine-pipe = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.4.4", version = "1.4.4" }
+talune-engine-pipe = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.4.5", version = "1.4.5" }
 
 [dev-dependencies]
 serde_json = "1"
