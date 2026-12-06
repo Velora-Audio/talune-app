@@ -13,8 +13,12 @@ import type {
   CatalogResults,
   ClientInfo,
   CollectionFeedPage,
+  AtividadeArtistas,
+  AtividadeMes,
   ContaInfo,
   LetraPagina,
+  PlaylistResultado,
+  UploadsPagina,
   CollectionFeedParams,
   CollectionMixesParams,
   CoverAnimated,
@@ -226,6 +230,38 @@ export function contaGet(): Promise<ContaInfo> {
 
 export function letraGet(trackId: number): Promise<LetraPagina> {
   return invoke<LetraPagina>('letra_get', { trackId });
+}
+
+export function playlistCreate(name: string, description?: string): Promise<PlaylistResultado> {
+  return invoke<PlaylistResultado>('playlist_create', { name, description: description ?? null });
+}
+
+export function playlistDelete(playlistId: string, etag: string): Promise<boolean> {
+  return invoke<boolean>('playlist_delete', { playlistId, etag });
+}
+
+export function playlistAdd(playlistId: string, etag: string, trackIds: number[]): Promise<PlaylistResultado> {
+  return invoke<PlaylistResultado>('playlist_add', { playlistId, etag, trackIds });
+}
+
+export function playlistRemove(playlistId: string, etag: string, trackIds: number[]): Promise<PlaylistResultado> {
+  return invoke<PlaylistResultado>('playlist_remove', { playlistId, etag, trackIds });
+}
+
+export function uploadsList(cursor?: string): Promise<UploadsPagina> {
+  return invoke<UploadsPagina>('uploads_list', { cursor: cursor ?? null });
+}
+
+export function uploadsDeleteRelease(id: string): Promise<boolean> {
+  return invoke<boolean>('uploads_delete_release', { id });
+}
+
+export function activityTimeline(): Promise<AtividadeMes[]> {
+  return invoke<AtividadeMes[]>('activity_timeline');
+}
+
+export function activityTopArtists(period: string): Promise<AtividadeArtistas> {
+  return invoke<AtividadeArtistas>('activity_top_artists', { period });
 }
 
 export function coverAnimatedGet(): Promise<CoverAnimated> {

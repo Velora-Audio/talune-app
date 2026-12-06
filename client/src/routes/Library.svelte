@@ -694,6 +694,8 @@
       <p class="nota-explorar">{t(dicio, 'biblioteca.explorar.convite')} <a href="#/explore">{t(dicio, 'biblioteca.explorar.link')}</a>.</p>
       <nav class="mais-colecoes" aria-label={t(dicio, 'biblioteca.maisColecoes')}>
         <a class="ver-colecoes" href="#/library/mixes">{t(dicio, 'biblioteca.mixes.link')}</a>
+        <a class="ver-colecoes" href="#/library/uploads">Envios</a>
+        <a class="ver-colecoes" href="#/library/atividade">Minha atividade</a>
       </nav>
     {:else}
     <div class="carrosseis">
@@ -769,6 +771,8 @@
 
       <nav class="mais-colecoes" aria-label={t(dicio, 'biblioteca.maisColecoes')}>
         <a class="ver-colecoes" href="#/library/mixes">{t(dicio, 'biblioteca.mixes.link')}</a>
+        <a class="ver-colecoes" href="#/library/uploads">Envios</a>
+        <a class="ver-colecoes" href="#/library/atividade">Minha atividade</a>
       </nav>
     </div>
     {/if}

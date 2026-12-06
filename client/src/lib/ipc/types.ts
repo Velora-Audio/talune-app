@@ -290,6 +290,34 @@ export interface LetraPagina {
   rtl: boolean;
 }
 
+export interface PlaylistResultado {
+  playlistId: string;
+  etag: string;
+}
+
+export interface UploadLancamento {
+  id: string;
+  title: string;
+  artistName: string;
+  public: boolean;
+  tracks: number;
+}
+
+export interface UploadsPagina {
+  items: UploadLancamento[];
+  next: string | null;
+}
+
+export interface AtividadeMes {
+  month: string;
+  kind: string;
+}
+
+export interface AtividadeArtistas {
+  artists: CatalogDetailItem[];
+  period: string;
+}
+
 export interface CollectionFeedParams {
   limit?: number;
 }

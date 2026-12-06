@@ -24,14 +24,14 @@ use tauri::{AppHandle, Emitter};
 use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 
 use super::commands::{
-    AuthChallenge, AuthStatus, CatalogDetailItem, CatalogDetailPage, CatalogDetailSection,
-    CatalogHomeItem, CatalogHomePage, CatalogHomeSection, CatalogImageTemplate, CatalogResults,
-    CollectionFeedEntry, CollectionFeedPage, ContaInfo, CoverAnimated, DeviceSummary,
-    FallbackStatus, LetraLinha, LetraPagina, LibraryHistoryEntry, LibraryHistoryPage, LibraryItem,
-    LibraryPage, LibraryRecentAlbumEntry, LibraryRecentAlbumsPage, LibraryRecentDay,
-    LibraryRecentEntry, LibrarySaveResult, LibraryStats, LibrarySync, QueueSourceDto, QueueStatus,
-    QueueView, ScrobbleChallenge, ScrobbleEnabled, ScrobbleStatus, TrackArtistDto, TrackRef,
-    TrackSummary,
+    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CatalogDetailItem,
+    CatalogDetailPage, CatalogDetailSection, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
+    CatalogImageTemplate, CatalogResults, CollectionFeedEntry, CollectionFeedPage, ContaInfo,
+    CoverAnimated, DeviceSummary, FallbackStatus, LetraLinha, LetraPagina, LibraryHistoryEntry,
+    LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry, LibraryRecentAlbumsPage,
+    LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats, LibrarySync,
+    PlaylistResultado, QueueSourceDto, QueueStatus, QueueView, ScrobbleChallenge, ScrobbleEnabled,
+    ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary, UploadLancamento, UploadsPagina,
 };
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -1601,6 +1601,94 @@ pub fn letra_of(value: &Value) -> Result<LetraPagina, EngineError> {
         provider: value["provider"].as_str().map(str::to_string),
         rtl: value["rtl"].as_bool().unwrap_or(false),
     })
+}
+
+pub fn playlist_resultado_of(value: &Value) -> Result<PlaylistResultado, EngineError> {
+    let resultado: payloads::PlaylistEditResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("playlist fora do contrato"))?;
+    Ok(PlaylistResultado {
+        playlist_id: resultado.playlist_id,
+        etag: resultado.etag,
+    })
+}
+
+pub fn uploads_of(value: &Value) -> Result<UploadsPagina, EngineError> {
+    let pagina: payloads::UploadsListResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("uploads fora do contrato"))?;
+    Ok(UploadsPagina {
+        items: pagina
+            .items
+            .into_iter()
+            .map(|item| UploadLancamento {
+                id: item.id,
+                title: item.title,
+                artist_name: item.artist_name,
+                public: item.public,
+                tracks: item.tracks,
+            })
+            .collect(),
+        next: pagina.next,
+    })
+}
+
+pub fn atividade_meses_of(value: &Value) -> Result<Vec<AtividadeMes>, EngineError> {
+    let resultado: payloads::ActivityTimelineResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("activity fora do contrato"))?;
+    Ok(resultado
+        .entries
+        .into_iter()
+        .map(|entry| AtividadeMes {
+            month: entry.month,
+            kind: entry.kind,
+        })
+        .collect())
+}
+
+pub fn atividade_artistas_of(value: &Value) -> Result<AtividadeArtistas, EngineError> {
+    let resultado: payloads::ActivityTopArtistsResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("activity top fora do contrato"))?;
+    Ok(AtividadeArtistas {
+        artists: resultado
+            .artists
+            .into_iter()
+            .map(catalog_detail_item)
+            .collect(),
+        period: resultado.period,
+    })
+}
+
+pub fn fake_playlist_resultado() -> PlaylistResultado {
+    PlaylistResultado {
+        playlist_id: "fake-playlist".to_string(),
+        etag: "fake-etag".to_string(),
+    }
+}
+
+pub fn fake_uploads() -> UploadsPagina {
+    UploadsPagina {
+        items: vec![UploadLancamento {
+            id: "fake-release".to_string(),
+            title: "Single Fixture".to_string(),
+            artist_name: "Artista Fixture".to_string(),
+            public: false,
+            tracks: 1,
+        }],
+        next: None,
+    }
+}
+
+pub fn fake_atividade_meses() -> Vec<AtividadeMes> {
+    vec![AtividadeMes {
+        month: "2026-10".to_string(),
+        kind: "month".to_string(),
+    }]
+}
+
+pub fn fake_atividade_artistas(period: String) -> AtividadeArtistas {
+    AtividadeArtistas {
+        artists: Vec::new(),
+        period,
+    }
 }
 
 pub fn fake_conta() -> ContaInfo {

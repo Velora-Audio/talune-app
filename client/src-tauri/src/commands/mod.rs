@@ -1397,6 +1397,180 @@ pub async fn conta_get() -> Result<ContaInfo, EngineError> {
     engine::conta_of(&value)
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistResultado {
+    pub playlist_id: String,
+    pub etag: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadLancamento {
+    pub id: String,
+    pub title: String,
+    pub artist_name: String,
+    pub public: bool,
+    pub tracks: u32,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadsPagina {
+    pub items: Vec<UploadLancamento>,
+    pub next: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AtividadeMes {
+    pub month: String,
+    pub kind: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AtividadeArtistas {
+    pub artists: Vec<CatalogDetailItem>,
+    pub period: String,
+}
+
+#[tauri::command]
+pub async fn playlist_create(
+    name: String,
+    description: Option<String>,
+) -> Result<PlaylistResultado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_playlist_resultado());
+    }
+    let value = engine::request(
+        methods::PLAYLIST_CREATE,
+        json!({ "name": name, "description": description }),
+    )
+    .await?;
+    engine::playlist_resultado_of(&value)
+}
+
+#[tauri::command]
+pub async fn playlist_update(
+    playlist_id: String,
+    name: Option<String>,
+    description: Option<String>,
+    etag: String,
+) -> Result<PlaylistResultado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_playlist_resultado());
+    }
+    let value = engine::request(
+        methods::PLAYLIST_UPDATE,
+        json!({ "playlist_id": playlist_id, "etag": etag, "name": name, "description": description }),
+    )
+    .await?;
+    engine::playlist_resultado_of(&value)
+}
+
+#[tauri::command]
+pub async fn playlist_delete(playlist_id: String, etag: String) -> Result<bool, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(true);
+    }
+    let value = engine::request(
+        methods::PLAYLIST_DELETE,
+        json!({ "playlist_id": playlist_id, "etag": etag }),
+    )
+    .await?;
+    Ok(value["deleted"].as_bool().unwrap_or(false))
+}
+
+#[tauri::command]
+pub async fn playlist_add(
+    playlist_id: String,
+    etag: String,
+    track_ids: Vec<i64>,
+) -> Result<PlaylistResultado, EngineError> {
+    playlist_tracks(methods::PLAYLIST_ADD, playlist_id, etag, track_ids).await
+}
+
+#[tauri::command]
+pub async fn playlist_remove(
+    playlist_id: String,
+    etag: String,
+    track_ids: Vec<i64>,
+) -> Result<PlaylistResultado, EngineError> {
+    playlist_tracks(methods::PLAYLIST_REMOVE, playlist_id, etag, track_ids).await
+}
+
+#[tauri::command]
+pub async fn playlist_reorder(
+    playlist_id: String,
+    etag: String,
+    track_ids: Vec<i64>,
+) -> Result<PlaylistResultado, EngineError> {
+    playlist_tracks(methods::PLAYLIST_REORDER, playlist_id, etag, track_ids).await
+}
+
+async fn playlist_tracks(
+    method: &str,
+    playlist_id: String,
+    etag: String,
+    track_ids: Vec<i64>,
+) -> Result<PlaylistResultado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_playlist_resultado());
+    }
+    let value = engine::request(
+        method,
+        json!({ "playlist_id": playlist_id, "etag": etag, "track_ids": track_ids }),
+    )
+    .await?;
+    engine::playlist_resultado_of(&value)
+}
+
+#[tauri::command]
+pub async fn uploads_list(cursor: Option<String>) -> Result<UploadsPagina, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_uploads());
+    }
+    let value = engine::request(methods::UPLOADS_LIST, json!({ "cursor": cursor })).await?;
+    engine::uploads_of(&value)
+}
+
+#[tauri::command]
+pub async fn uploads_delete_release(id: String) -> Result<bool, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(true);
+    }
+    let value = engine::request(methods::UPLOADS_DELETE_RELEASE, json!({ "id": id })).await?;
+    Ok(value["deleted"].as_bool().unwrap_or(false))
+}
+
+#[tauri::command]
+pub async fn uploads_delete_track(id: String) -> Result<bool, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(true);
+    }
+    let value = engine::request(methods::UPLOADS_DELETE_TRACK, json!({ "id": id })).await?;
+    Ok(value["deleted"].as_bool().unwrap_or(false))
+}
+
+#[tauri::command]
+pub async fn activity_timeline() -> Result<Vec<AtividadeMes>, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_atividade_meses());
+    }
+    let value = engine::request(methods::ACTIVITY_TIMELINE, json!({})).await?;
+    engine::atividade_meses_of(&value)
+}
+
+#[tauri::command]
+pub async fn activity_top_artists(period: String) -> Result<AtividadeArtistas, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_atividade_artistas(period));
+    }
+    let value = engine::request(methods::ACTIVITY_TOP_ARTISTS, json!({ "period": period })).await?;
+    engine::atividade_artistas_of(&value)
+}
+
 #[tauri::command]
 pub async fn letra_get(track_id: i64) -> Result<LetraPagina, EngineError> {
     if engine::fake_enabled() {
