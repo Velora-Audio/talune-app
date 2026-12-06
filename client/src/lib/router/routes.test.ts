@@ -11,6 +11,8 @@ const required = [
   '/library/recentes',
   '/library/recentes/:albumId',
   '/library/mixes',
+  '/library/uploads',
+  '/library/atividade',
   '/library/historico',
   '/library/:colecao/tudo',
   '/library/:colecao',
