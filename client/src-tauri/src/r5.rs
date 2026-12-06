@@ -70,6 +70,8 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("catalog_more", methods::CATALOG_MORE),
     ("collection_mixes", methods::COLLECTION_MIXES),
     ("collection_feed", methods::COLLECTION_FEED),
+    ("conta_get", methods::ACCOUNT_ME),
+    ("letra_get", methods::LYRICS),
     ("cover_animated_get", methods::SETTINGS_GET),
     ("cover_animated_set", methods::SETTINGS_SET),
     ("scrobble_status", methods::SCROBBLE_STATUS),

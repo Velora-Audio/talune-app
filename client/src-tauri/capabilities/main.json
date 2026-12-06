@@ -54,6 +54,8 @@
     "allow-catalog-more",
     "allow-collection-mixes",
     "allow-collection-feed",
+    "allow-conta-get",
+    "allow-letra-get",
     "allow-cover-animated-get",
     "allow-cover-animated-set",
     "allow-scrobble-status",

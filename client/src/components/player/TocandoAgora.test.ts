@@ -144,13 +144,14 @@ describe('TocandoAgora', () => {
     expect(css).not.toContain('overflow: auto');
   });
 
-  it('as abas ficam no topo à direita, como no TIDAL: fila como texto e Letras desabilitada', () => {
+  it('as abas ficam no topo à direita, como no TIDAL: fila como texto e Letras alternável', () => {
     const { body } = tela();
 
     expect(body).toContain('>Fila de reprodução<');
     expect(body).toContain('>Letras<');
-    expect(body).toMatch(/disabled[^>]*>Letras</);
-    expect(fonte).toContain('player.tocando-agora.letras-em-breve');
+    expect(body).not.toMatch(/disabled[^>]*>Letras</);
+    expect(fonte).toContain('letraGet');
+    expect(fonte).toContain('linhaAtiva');
     expect(fonte).not.toContain('nome="fila"');
   });
 

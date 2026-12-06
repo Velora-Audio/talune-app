@@ -438,7 +438,7 @@ describe('tela de configurações', () => {
   });
 
   it('a saída da conta passa pelo comando real e confirma num diálogo', () => {
-    expect(fonte).toContain("import { authLogout, authStatus, clientInfo } from '../lib/ipc/commands'");
+    expect(fonte).toContain("import { authLogout, authStatus, clientInfo, contaGet } from '../lib/ipc/commands'");
     expect(fonte).toContain('await authLogout()');
     expect(fonte).toContain('<DangerAction');
     expect(fonte).toContain('ajustes.sair.titulo');

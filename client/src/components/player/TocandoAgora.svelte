@@ -1,6 +1,8 @@
 <script lang="ts">
   import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
+  import { letraGet } from '../../lib/ipc/commands';
+  import type { LetraPagina } from '../../lib/ipc/types';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import type { TocadorDaTela } from '../../lib/tocador/tocandoAgora.svelte';
@@ -24,6 +26,43 @@
   let caixa = $state<HTMLElement | null>(null);
   let fundoSrc = $state<string | null>(null);
   let fundoAlbum = $state<string | null>(null);
+  let letrasAbertas = $state(false);
+  let letra = $state<LetraPagina | null>(null);
+  let letraFaixa = $state<string | null>(null);
+  let letraCarregando = $state(false);
+
+  $effect(() => {
+    if (!aberta || !letrasAbertas) return;
+    const faixa = tocador.faixaId;
+    if (!faixa || faixa === letraFaixa) return;
+    letraFaixa = faixa;
+    letra = null;
+    letraCarregando = true;
+    const id = Number.parseInt(faixa, 10);
+    if (Number.isNaN(id)) {
+      letraCarregando = false;
+      return;
+    }
+    void letraGet(id)
+      .then((pagina) => {
+        if (letraFaixa === faixa) letra = pagina;
+      })
+      .catch(() => {
+        if (letraFaixa === faixa) letra = null;
+      })
+      .finally(() => {
+        if (letraFaixa === faixa) letraCarregando = false;
+      });
+  });
+
+  const linhaAtiva = $derived.by(() => {
+    if (!letra?.synced) return -1;
+    let ativa = -1;
+    letra.lines.forEach((linha, indice) => {
+      if (linha.atMs !== null && linha.atMs <= tocador.exibicaoMs) ativa = indice;
+    });
+    return ativa;
+  });
 
   let versaoFundo = 0;
 
@@ -142,8 +181,8 @@
       <button
         type="button"
         class="aba"
-        disabled
-        title={t(dicio, 'player.tocando-agora.letras-em-breve')}
+        aria-pressed={letrasAbertas}
+        onclick={() => (letrasAbertas = !letrasAbertas)}
       >
         {t(dicio, 'player.tocando-agora.letras')}
       </button>
@@ -159,6 +198,24 @@
     </div>
 
     <div class="painel">
+      {#if letrasAbertas}
+        <div class="letras" dir={letra?.rtl ? 'rtl' : 'ltr'}>
+          {#if letraCarregando}
+            <p class="letras-estado">{t(dicio, 'player.tocando-agora.letras-carregando')}</p>
+          {:else if letra?.instrumental}
+            <p class="letras-estado">{t(dicio, 'player.tocando-agora.letras-instrumental')}</p>
+          {:else if letra && letra.lines.length > 0}
+            {#each letra.lines as linha, indice}
+              <p class="letras-linha" class:ativa={indice === linhaAtiva}>{linha.text}</p>
+            {/each}
+            {#if letra.provider}
+              <p class="letras-fonte">{letra.provider}</p>
+            {/if}
+          {:else}
+            <p class="letras-estado">{t(dicio, 'player.tocando-agora.letras-vazia')}</p>
+          {/if}
+        </div>
+      {/if}
       <div class="miolo">
         <div class="capa">
           {#if capa}
@@ -390,5 +447,29 @@
         scale: 1.26;
       }
     }
+  }
+
+  .letras {
+    max-block-size: var(--tl-size-lyrics-panel);
+    overflow-block: scroll;
+    padding: var(--tl-space-lg);
+    text-align: center;
+  }
+
+  .letras-linha {
+    margin: 0;
+    padding-block: var(--tl-space-xxs);
+    opacity: 0.55;
+    font-size: var(--tl-type-body-small-size);
+  }
+
+  .letras-linha.ativa {
+    opacity: 1;
+    font-weight: 600;
+  }
+
+  .letras-estado,
+  .letras-fonte {
+    opacity: 0.7;
   }
 </style>
