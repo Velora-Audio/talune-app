@@ -4751,8 +4751,8 @@ dependencies = [
 
 [[package]]
 name = "talune-api"
-version = "1.4.4"
-source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.4#f205805c1757246b0d3a2290079c9478b6e44486"
+version = "1.4.5"
+source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.5#620c17290f1d32335e2a566f492eb43fa8e8c60e"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4870,8 +4870,8 @@ dependencies = [
 
 [[package]]
 name = "talune-engine-dispatch"
-version = "1.4.4"
-source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.4#f205805c1757246b0d3a2290079c9478b6e44486"
+version = "1.4.5"
+source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.5#620c17290f1d32335e2a566f492eb43fa8e8c60e"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4888,8 +4888,8 @@ dependencies = [
 
 [[package]]
 name = "talune-engine-pipe"
-version = "1.4.4"
-source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.4#f205805c1757246b0d3a2290079c9478b6e44486"
+version = "1.4.5"
+source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.5#620c17290f1d32335e2a566f492eb43fa8e8c60e"
 dependencies = [
  "libc",
  "serde_json",
@@ -4901,8 +4901,8 @@ dependencies = [
 
 [[package]]
 name = "talune-library"
-version = "1.4.4"
-source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.4#f205805c1757246b0d3a2290079c9478b6e44486"
+version = "1.4.5"
+source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.5#620c17290f1d32335e2a566f492eb43fa8e8c60e"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4918,8 +4918,8 @@ dependencies = [
 
 [[package]]
 name = "talune-playback"
-version = "1.4.4"
-source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.4#f205805c1757246b0d3a2290079c9478b6e44486"
+version = "1.4.5"
+source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.5#620c17290f1d32335e2a566f492eb43fa8e8c60e"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -4936,8 +4936,8 @@ dependencies = [
 
 [[package]]
 name = "talune-player"
-version = "1.4.4"
-source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.4#f205805c1757246b0d3a2290079c9478b6e44486"
+version = "1.4.5"
+source = "git+https://github.com/Velora-Audio/talune-core?tag=v1.4.5#620c17290f1d32335e2a566f492eb43fa8e8c60e"
 dependencies = [
  "anyhow",
  "rand 0.8.8",
