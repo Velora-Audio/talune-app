@@ -37,6 +37,10 @@
           alsa-lib
           dbus
           glib
+          # Backend TLS do GIO (libgiognutls): sem ele o WebKitGTK
+          # responde "TLS support is not available" em qualquer HTTPS,
+          # incluindo a janela de login do TIDAL.
+          glib-networking
           cairo
           pango
           gdk-pixbuf
@@ -183,6 +187,7 @@
             echo "rust:     cargo build -p talune-client   # dist/ precisa existir; rode o build do frontend antes"
           '' + lib.optionalString isLinux ''
             export LD_LIBRARY_PATH="${lib.makeLibraryPath (tauriSystemLibs ++ taluneRuntimeLibs)}:$LD_LIBRARY_PATH"
+            export GIO_MODULE_DIR="${pkgs.glib-networking}/lib/gio/modules''${GIO_MODULE_DIR:+:$GIO_MODULE_DIR}"
             # `nix develop` exporta $out=./outputs/out e injeta `-rpath $out/lib`
             # no NIX_LDFLAGS; com espaço no caminho do repo ("Velora Audio") isso
             # quebra o linker (word splitting). Remove só essa entrada.
