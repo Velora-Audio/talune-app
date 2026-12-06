@@ -1,8 +1,10 @@
 # Velora Audio
 
 Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil e
-áudio nativo por plataforma. O produto vive num monorepo: um `Cargo.lock`, um
-`CHANGELOG.md` e uma tag `vX.Y.Z` por release.
+áudio nativo por plataforma. Este repo é o canal de distribuição: releases
+`vX.Y.Z`, instaladores, Flatpak, Casks do Homebrew, `flake.nix` e updater. O
+frontend canônico vive em `client/` (Svelte 5 + Tauri 2 + `engine/`); o
+`talune-client` standalone foi arquivado.
 
 > Repositório público: https://github.com/Velora-Audio/talune-app
 
@@ -10,70 +12,73 @@ Cliente TIDAL third-party com UI Svelte 5 sobre Tauri 2, núcleo Rust portátil 
 
 | Caminho | Papel |
 | --- | --- |
-| `protocol/` | contrato versionado, schema e fixtures |
-| `core/` | auth, catálogo, biblioteca, fila, decode, transporte (`talune-engine-pipe`) e despacho (`talune-engine-dispatch`) |
-| `audio/` | áudio nativo: `interface/`, WASAPI em `windows/`, CoreAudio em `apple/` |
-| `client/` | shell Tauri (`src-tauri/`), UI Svelte (`src/`) e composition root (`engine/`) |
-| `design/` | tokens, tipografia, cor, movimento e assets |
-| `docs/` | ADRs e specs da raiz |
-| `scripts/` | ferramentas do monorepo |
-| `Cargo.toml` / `Cargo.lock` | workspace único |
-| `project-map.json` | mapa de responsabilidades, arquivos e camadas |
-
-`talune-app` fica fora: é o canal público de releases, do updater e do
-`latest.json`.
+| `client/` | frontend canônico: UI Svelte (`src/`), shell Tauri (`src-tauri/`) e composition root (`engine/`, binário `taluned-win`) |
+| `client/scripts/` | `sync-tokens.mjs`, `build-sidecar`, builds Windows/MSIX |
+| `packaging/flatpak` | Flatpak (`com.talune.client.*`) |
+| `Casks/` | Cask do Homebrew (`talune.rb`) |
+| `docs/` | ADRs e specs do app |
+| `scripts/` | ferramentas (`check-layers.py`, ...) |
+| `Cargo.toml` / `Cargo.lock` | workspace: `client/engine` + `client/src-tauri` |
+| `flake.nix` | shell e pacotes Nix (`nix develop`, `nix build .#talune`) |
 
 ## Modelo
 
 ```
-protocol
-   │
-   ├── core       domínio Rust, transporte e despacho
-   ├── audio      sidecar WASAPI, cofre e CoreAudio
-   ├── client     Svelte 5 + Tauri 2; root Windows e MacEngine
-   └── design     tokens e assets consumidos pelo client
+talune-core v1.4.5 ─────────────────┐
+talune-protocol v1.27.0 (wire 1.27) ─┼─▶ engine/ (taluned-win) ◀──▶ client/ (Svelte 5 + Tauri 2)
+talune-audio v1.2.0 ────────────────┘               ▲
+talune-design generated/ ──sync-tokens.mjs──▶ client/src/styles
 ```
 
-O composition root injeta dispatch e áudio. O core não conhece UI, janela,
-device ou ciclo de vida de app; o áudio não depende de UI; o cliente não
-implementa regra de domínio.
+O app consome os repos privados só por `{ git, tag, version }`, sem `path`
+entre repos (pins em `Cargo.toml`, `client/engine/Cargo.toml` e
+`client/src-tauri/Cargo.toml`). O único `path` é o interno
+`taluned-win = { path = "../engine" }` no `src-tauri`.
+
+O composition root (`engine/`) injeta dispatch e áudio. O core não conhece UI,
+janela, device ou ciclo de vida de app; o áudio não depende de UI; o cliente
+não implementa regra de domínio. Tokens do design entram como cópia
+vendorizada (`client/src/styles`), não como dependência.
 
 ## Começo
 
-Leia [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) e o
-[ADR 0006](docs/adr/0006-monorepo-um-repositorio-uma-tag.md).
+Leia [AGENTS.md](AGENTS.md) e [CONTRIBUTING.md](CONTRIBUTING.md).
+
+As deps privadas (`talune-core`, `talune-protocol`, `talune-audio`) exigem
+credencial git (`TALUNE_REPOS_TOKEN`, ver `.github/workflows/ci.yml`).
 
 ```bash
-cargo test -p talune-protocol
-cargo test -p talune-player
-cargo build --release -p talune-client --features custom-protocol
-
-cd client
+# frontend (em `client/`)
 npm ci
 npm run check
 npm run test
 npm run build
-```
+npm run lint:css
+npm run sync:tokens  # exige o talune-design em ../design (ou TALUNE_DESIGN_DIR)
 
-O gate de release é por pacote (`cargo build --release -p <crate>`); não use
-`--workspace` para release. O Windows usa MSVC; o Linux do engine é a fase 7
-(Unix socket + Secret Service).
+# rust (na raiz)
+cargo fmt --all --check
+cargo clippy -p taluned-win --all-targets -- -D warnings
+cargo clippy -p talune-client --all-targets -- -D warnings
+cargo test -p taluned-win
+cargo test -p talune-client
+```
 
 Com nix (flakes): `nix develop` (shell com rust + node 22 + libs do Tauri),
 `nix build .#talune` (app Linux) — detalhes em [docs/nix.md](docs/nix.md).
 
 ## Estado
 
-- `protocol`: crate `1.1.0`, wire `1.25`, com schema, fixtures e `FakeDaemon`.
-- `core`: crates `1.1.0`; auth PKCE/device/external, catálogo, biblioteca
-  SQLite, streaming DASH, decode FLAC/AAC, player compartilhado, transporte e
-  despacho.
-- `audio`: `1.1.0`; sidecar WASAPI, DPAPI, CoreAudio, cofre Keychain e
-  servidor de sessão do pipe.
-- `client`: `1.1.1`; Svelte 5, Tauri 2, shell, UI, composition roots e updater.
-- `design`: tokens v3, kit e geradores XAML/Swift/Kotlin; a exportação CSS é
-  trabalho da branch `feat/TAURI-SVELTE-css-export`.
-- Linux: backend ALSA em `audio/linux`, cofre Secret Service, root `taluned-win` com Unix socket e shell conectando pelo `UnixConnector`; falta o empacotamento e a troca de dispositivo/quantum ao vivo.
+- `client/engine` (`taluned-win`): composition root sobre `talune-core`
+  `v1.4.5`, `talune-protocol` `v1.27.0` (wire 1.27) e `talune-audio` `v1.2.0`;
+  Windows (WASAPI/DPAPI/pipe), macOS (CoreAudio) e Linux (ALSA/Secret
+  Service/Unix socket).
+- `client/src-tauri` (`talune-client` `1.1.1`): shell Tauri 2, UI Svelte 5 e
+  updater (`latest.json` do release); Conta, Letras, Envios, Minha Atividade,
+  renomear/apagar playlist.
+- Distribuição: releases por tag `vX.Y.Z` (pipeline `release.yml`), Flatpak em
+  `packaging/flatpak`, Cask em `Casks/talune.rb`.
+- `talune-client` standalone: arquivado (somente leitura); não editar.
 
 ## Documentação
 
@@ -85,9 +90,9 @@ Com nix (flakes): `nix develop` (shell com rust + node 22 + libs do Tauri),
   versão única e CI.
 - [Spec da fusão](docs/specs/2026-11-26-fusao-monorepo.md).
 - [project-map.json](project-map.json): mapa de funções e camadas.
-- [core/docs/status.md](core/docs/status.md): estado real do core.
 - [client/docs/status.md](client/docs/status.md): estado real do cliente.
-- [design/docs/README.md](design/docs/README.md): tokens e kit.
+- [talune-core/docs/status.md](https://github.com/Velora-Audio/talune-core/blob/main/docs/status.md): estado real do core.
+- [talune-design/docs](https://github.com/Velora-Audio/talune-design/blob/main/docs/README.md): tokens e kit.
 
 ## Licença
 
