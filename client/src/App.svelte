@@ -135,23 +135,32 @@
       return;
     }
     let ativo = true;
-    untrack(() => tocadosRecentemente.iniciar());
-    libraryStats()
-      .then((stats) => {
-        if (ativo) contagens = stats;
-      })
-      .catch(() => undefined);
-    libraryPlaylists()
-      .then((itens) => {
-        if (!ativo) return;
-        playlists = itens.map((item) => ({
-          id: item.id,
-          rotulo: item.title,
-          rota: `/detail/${encodeURIComponent(item.id)}?tipo=playlist`,
-          imageId: item.imageId,
-        }));
-      })
-      .catch(() => undefined);
+    function carregarSidebar(): void {
+      untrack(() => tocadosRecentemente.iniciar());
+      libraryStats()
+        .then((stats) => {
+          if (ativo) contagens = stats;
+        })
+        .catch(() => undefined);
+      libraryPlaylists()
+        .then((itens) => {
+          if (!ativo) return;
+          playlists = itens.map((item) => ({
+            id: item.id,
+            rotulo: item.title,
+            rota: `/detail/${encodeURIComponent(item.id)}?tipo=playlist`,
+            imageId: item.imageId,
+          }));
+        })
+        .catch(() => undefined);
+    }
+    carregarSidebar();
+    untrack(() =>
+      void colecaoSync.garantir().then((resposta) => {
+        if (resposta === null || !ativo) return;
+        carregarSidebar();
+      }),
+    );
     return () => {
       ativo = false;
       untrack(() => tocadosRecentemente.parar());

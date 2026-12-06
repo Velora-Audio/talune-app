@@ -355,4 +355,34 @@ describe('app', () => {
     expect(regra('.reprodutor')).toContain('align-self: end');
     expect(regra(".casca[data-variante='compacta'] .reprodutor")).not.toContain('grid-column');
   });
+
+  it('a carga da sidebar vive em carregarSidebar(), lida na hora do login', () => {
+    const inicio = fonte.indexOf('function carregarSidebar()');
+    expect(inicio).toBeGreaterThan(-1);
+    expect(fonte.indexOf('let ativo = true;')).toBeLessThan(inicio);
+    const corpo = fonte.slice(inicio, fonte.indexOf('colecaoSync.garantir()'));
+    expect(corpo).toContain('tocadosRecentemente.iniciar()');
+    expect(corpo).toContain('libraryStats()');
+    expect(corpo).toContain('libraryPlaylists()');
+    expect(fonte.indexOf('carregarSidebar();')).toBeLessThan(
+      fonte.indexOf('colecaoSync.garantir()'),
+    );
+  });
+
+  it('após o login, relê stats/playlists quando o sync da coleção resolver', () => {
+    expect(fonte).toContain("import { colecaoSync } from './lib/colecaoSync.svelte'");
+    expect(fonte).toContain('colecaoSync.garantir()');
+    const cadeia = fonte.slice(fonte.indexOf('colecaoSync.garantir()'));
+    expect(cadeia).toContain('resposta === null');
+    expect(cadeia).toContain('carregarSidebar();');
+  });
+
+  it('a releitura tardia do sync não ressuscita dados após logout nem duplica assinatura', () => {
+    const cadeia = fonte.slice(fonte.indexOf('colecaoSync.garantir()'));
+    expect(cadeia).toContain('!ativo');
+    expect(cadeia.slice(cadeia.indexOf('carregarSidebar();'))).toContain('ativo = false;');
+    expect(cadeia.slice(cadeia.indexOf('carregarSidebar();'))).toContain(
+      'tocadosRecentemente.parar()',
+    );
+  });
 });
