@@ -17,7 +17,7 @@ anyhow = "1"
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-talune-protocol = { git = "https://github.com/Velora-Audio/talune-protocol", tag = "v1.25.1", version = "1.1.0" }
+talune-protocol = { git = "https://github.com/Velora-Audio/talune-protocol", tag = "v1.27.0", version = "1.1.0" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
 url = "2"
 talune-audio-interface = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
