@@ -248,6 +248,7 @@
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import { itemDoRecente, rotaDoAlbumRecente } from './LibraryRecentes.svelte';
+  import { playlistCreate } from '../lib/ipc/commands';
 
   let { params }: { params?: { colecao?: string } } = $props();
 
@@ -262,6 +263,25 @@
 
   let ordenacao = $state<LibrarySort>('added');
   let itens = $state<LibraryItem[]>([]);
+  let novaPlaylistNome = $state('');
+  let criandoPlaylist = $state(false);
+  let erroPlaylist = $state<string | null>(null);
+
+  async function criarPlaylist(): Promise<void> {
+    const nome = novaPlaylistNome.trim();
+    if (!nome || criandoPlaylist) return;
+    criandoPlaylist = true;
+    erroPlaylist = null;
+    try {
+      await playlistCreate(nome);
+      novaPlaylistNome = '';
+      await carregarHub(true);
+    } catch {
+      erroPlaylist = 'Não foi possível criar a playlist.';
+    } finally {
+      criandoPlaylist = false;
+    }
+  }
   let total = $state(0);
   let carregando = $state(false);
   let carregandoMais = $state(false);
@@ -658,6 +678,33 @@
 {#if definicao === null}
   <section class="rota" aria-labelledby="library-title">
     <h1 id="library-title" class="tl-visualmente-oculto" data-focus-key="route-library" tabindex="-1">{t(dicio, 'biblioteca.titulo')}</h1>
+
+    {#if !semSessaoHub}
+      <form
+        class="nova-playlist"
+        onsubmit={(evento) => {
+          evento.preventDefault();
+          void criarPlaylist();
+        }}
+      >
+        <label>
+          Nova playlist
+          <input
+            type="text"
+            bind:value={novaPlaylistNome}
+            placeholder="Nome da playlist"
+            disabled={criandoPlaylist}
+          />
+        </label>
+        <Botao
+          desabilitado={criandoPlaylist || novaPlaylistNome.trim() === ''}
+          aoClicar={() => void criarPlaylist()}
+        >Criar</Botao>
+        {#if erroPlaylist}
+          <p class="erro" role="alert">{erroPlaylist}</p>
+        {/if}
+      </form>
+    {/if}
 
     {#if sincronizando}
       <div class="sincronizacao" role="status">
@@ -1263,5 +1310,20 @@
     .convite-acao {
       min-block-size: var(--tl-size-control-height-mobile);
     }
+  }
+
+  .nova-playlist {
+    display: block flex;
+    align-items: end;
+    gap: var(--tl-space-md);
+    padding-block: var(--tl-space-md);
+    padding-inline: var(--tl-space-page);
+  }
+
+  .nova-playlist input {
+    display: block flow;
+    margin-block-start: var(--tl-space-xs);
+    padding-block: var(--tl-space-sm);
+    padding-inline: var(--tl-space-md);
   }
 </style>
