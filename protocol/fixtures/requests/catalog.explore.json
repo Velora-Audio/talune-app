@@ -1,8 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "catalog.explore",
-  "params": {
-    "limit": 20
-  }
-}

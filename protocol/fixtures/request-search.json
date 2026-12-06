@@ -1,6 +1,0 @@
-{
-  "type": "request",
-  "id": 7,
-  "method": "search",
-  "params": { "query": "bob dylan", "limit": 5 }
-}

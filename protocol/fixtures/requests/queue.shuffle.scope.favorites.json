@@ -1,8 +1,0 @@
-{
-  "type": "request",
-  "id": 2,
-  "method": "queue.shuffle",
-  "params": {
-    "scope": { "kind": "favorites" }
-  }
-}

@@ -1,8 +1,0 @@
-{
-  "type": "request",
-  "id": 2,
-  "method": "quality.set",
-  "params": {
-    "quality": "HI_RES"
-  }
-}

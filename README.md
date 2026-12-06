@@ -59,6 +59,9 @@ O gate de release é por pacote (`cargo build --release -p <crate>`); não use
 `--workspace` para release. O Windows usa MSVC; o Linux do engine é a fase 7
 (Unix socket + Secret Service).
 
+Com nix (flakes): `nix develop` (shell com rust + node 22 + libs do Tauri),
+`nix build .#talune` (app Linux) — detalhes em [docs/nix.md](docs/nix.md).
+
 ## Estado
 
 - `protocol`: crate `1.1.0`, wire `1.25`, com schema, fixtures e `FakeDaemon`.
@@ -88,16 +91,19 @@ O gate de release é por pacote (`cargo build --release -p <crate>`); não use
 
 ## Licença
 
-Licenciada sob a Apache License, Version 2.0. Ver [LICENSE](LICENSE) e
-[NOTICE](NOTICE). As fontes Geist carregam a SIL OFL 1.1 em
-`design/assets/fonts/` (licença própria, ver NOTICE).
+Licenciada sob a Functional Source License, Version 1.1, ALv2 Future License
+(FSL-1.1-ALv2). Ver [LICENSE](LICENSE) e [NOTICE](NOTICE). Código
+source-available: cada versão se converte em Apache License, Version 2.0 no
+segundo aniversário da sua disponibilização. As fontes Geist carregam a SIL
+OFL 1.1 em `design/assets/fonts/` (licença própria, ver NOTICE).
 
 ## Marca
 
-O código é Apache-2.0; a marca, não. "Talune", "Velora Audio", logos e ícones
-(`marca/`, `*.svg` de ícone, assets de marca em `design/`) não são licenciados
-para uso como marca — ver a cláusula 6 da Apache-2.0. Não use o nome, os logos
-ou os ícones para sugerir endosso ou origem oficial sem permissão escrita.
+O código é FSL-1.1-ALv2 (source-available, converte para Apache-2.0 após
+2 anos); a marca, não. "Talune", "Velora Audio", logos e ícones (`marca/`,
+`*.svg` de ícone, assets de marca em `design/`) não são licenciados para uso
+como marca — a FSL reserva marcas ao titular. Não use o nome, os logos ou os
+ícones para sugerir endosso ou origem oficial sem permissão escrita.
 
 ---
 

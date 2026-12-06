@@ -1,9 +1,0 @@
-{
-  "type": "request",
-  "id": 2,
-  "method": "library.history",
-  "params": {
-    "limit": 1,
-    "cursor": "1759990000000:41"
-  }
-}

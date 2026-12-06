@@ -1,9 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "suggest",
-  "params": {
-    "query": "bob",
-    "limit": 5
-  }
-}

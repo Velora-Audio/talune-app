@@ -1,9 +1,0 @@
-{
-  "type": "response",
-  "id": 12,
-  "error": {
-    "code": "device_disconnected",
-    "message": "device removido",
-    "retryable": true
-  }
-}

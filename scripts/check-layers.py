@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Trava as arestas internas do workspace (R1-R8 do ADR 0005)."""
+"""Trava as arestas do workspace (R1-R8 do ADR 0005).
+
+protocol, engine-pipe e audio-* agora sao deps externas git por tag; a
+checagem continua por nome de crate, entao as arestas proibidas valem
+para deps externas e internas. O workspace local tem so taluned-win e
+talune-client.
+"""
 
 from __future__ import annotations
 

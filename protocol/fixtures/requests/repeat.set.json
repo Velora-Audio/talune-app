@@ -1,6 +1,0 @@
-{
-  "type": "request",
-  "id": 4,
-  "method": "repeat.set",
-  "params": { "mode": "All" }
-}

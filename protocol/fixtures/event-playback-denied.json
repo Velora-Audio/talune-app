@@ -1,8 +1,0 @@
-{
-  "type": "event",
-  "method": "playback.denied",
-  "params": {
-    "reason": "tier_too_low",
-    "detail": "4033"
-  }
-}

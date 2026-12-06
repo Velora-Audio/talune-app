@@ -1,8 +1,0 @@
-{
-  "type": "response",
-  "id": 1,
-  "method": "library.recentsRemove",
-  "result": {
-    "removed": true
-  }
-}

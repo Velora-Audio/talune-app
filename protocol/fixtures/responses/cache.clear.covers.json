@@ -1,8 +1,0 @@
-{
-  "type": "response",
-  "id": 1,
-  "method": "cache.clear",
-  "result": {
-    "removed": 12
-  }
-}

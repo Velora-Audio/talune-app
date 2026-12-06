@@ -7,6 +7,9 @@
 /dist/
 /target/
 /wt/
+.cargo/
+result
+result-*
 
 *.log
 __pycache__/
@@ -15,3 +18,4 @@ __pycache__/
 Thumbs.db
 
 /.agents/skills-backup-*/
+velora-audio/

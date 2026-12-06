@@ -1,9 +1,0 @@
-{
-  "type": "response",
-  "id": 1,
-  "method": "image.get",
-  "result": {
-    "mime": "image/png",
-    "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
-  }
-}

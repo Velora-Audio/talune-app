@@ -1,9 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "collection.saveLaterAdd",
-  "params": {
-    "kind": "album",
-    "id": "2001"
-  }
-}

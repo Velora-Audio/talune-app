@@ -1,5 +1,0 @@
-{
-  "type": "event",
-  "method": "device.lost",
-  "params": { "device_id": "usb-dac-uid" }
-}

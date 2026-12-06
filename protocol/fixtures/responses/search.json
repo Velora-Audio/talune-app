@@ -1,9 +1,0 @@
-{
-  "type": "response",
-  "id": 1,
-  "method": "search",
-  "result": {
-    "query": "bob dylan",
-    "total": 5
-  }
-}

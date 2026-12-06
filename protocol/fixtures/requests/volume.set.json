@@ -1,6 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "volume.set",
-  "params": { "volume": 0.8 }
-}

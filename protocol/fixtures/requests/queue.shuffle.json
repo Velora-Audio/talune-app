@@ -1,9 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "queue.shuffle",
-  "params": {
-    "seed": 42,
-    "pivot": 2
-  }
-}

@@ -2,7 +2,7 @@
 name = "taluned-win"
 version = "1.0.0"
 edition = "2021"
-license = "Apache-2.0"
+license = "FSL-1.1-ALv2"
 description = "Composition root do engine no Windows e Linux: liga dispatch, áudio nativo e cofre"
 publish = false
 
@@ -17,25 +17,25 @@ path = "src/lib.rs"
 [dependencies]
 anyhow = "1"
 serde_json = "1"
-talune-api = { path = "../../core/crates/talune-api" }
-talune-engine-dispatch = { path = "../../core/crates/talune-engine-dispatch" }
-talune-playback = { path = "../../core/crates/talune-playback" }
-talune-player = { path = "../../core/crates/talune-player" }
-talune-protocol = { path = "../../protocol", version = "1.0.0" }
+talune-api = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.2.0", version = "1.2.0" }
+talune-engine-dispatch = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.2.0", version = "1.2.0" }
+talune-playback = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.2.0", version = "1.2.0" }
+talune-player = { git = "https://github.com/Velora-Audio/talune-core", tag = "v1.2.0", version = "1.2.0" }
+talune-protocol = { git = "https://github.com/Velora-Audio/talune-protocol", tag = "v1.25.1", version = "1.1.0" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
 
 [target.'cfg(windows)'.dependencies]
-talune-audio-interface = { path = "../../audio/interface" }
-talune-audio-secret = { path = "../../audio/windows/secret" }
-talune-audio-sidecar = { path = "../../audio/windows/sidecar" }
+talune-audio-interface = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
+talune-audio-secret = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
+talune-audio-sidecar = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-talune-audio-interface = { path = "../../audio/interface" }
-talune-audio-apple = { path = "../../audio/apple/apple-audio" }
+talune-audio-interface = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
+talune-audio-apple = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.0.0" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
-talune-audio-interface = { path = "../../audio/interface" }
-talune-audio-linux = { path = "../../audio/linux" }
-talune-audio-linux-secret = { path = "../../audio/linux/secret" }
-talune-audio-session = { path = "../../audio/session" }
+talune-audio-interface = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
+talune-audio-linux = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
+talune-audio-linux-secret = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
+talune-audio-session = { git = "https://github.com/Velora-Audio/talune-audio", tag = "v1.2.0", version = "1.2.0" }
