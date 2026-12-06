@@ -1,8 +1,0 @@
-{
-  "type": "request",
-  "id": 4,
-  "method": "queue.shuffle",
-  "params": {
-    "scope": { "kind": "artists" }
-  }
-}

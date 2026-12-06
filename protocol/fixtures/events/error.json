@@ -1,9 +1,0 @@
-{
-  "type": "event",
-  "seq": 11,
-  "method": "error",
-  "params": {
-    "message": "falha recuperável",
-    "code": "playback_failed"
-  }
-}

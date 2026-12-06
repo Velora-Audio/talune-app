@@ -1,9 +1,0 @@
-{
-  "type": "response",
-  "id": 8,
-  "error": {
-    "code": "unsupported_method",
-    "message": "método não suportado",
-    "retryable": false
-  }
-}

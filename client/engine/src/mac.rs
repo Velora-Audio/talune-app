@@ -53,6 +53,7 @@ impl MacEngine {
                     token_type: String::from("Bearer"),
                     scope: None,
                     client_id: config.client_id.clone(),
+                    client_unique_key: None,
                 }
             }
         };

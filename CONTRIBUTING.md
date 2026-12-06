@@ -46,7 +46,7 @@ libsoup 3, librsvg e appindicator). O `client/engine` no Linux só entra na fase
 
 ## Licença e segredo
 
-- Apache-2.0. Nenhum código GPL/AGPL/BUSL no produto.
+- FSL-1.1-ALv2. Nenhum código GPL/AGPL/BUSL no produto.
 - Nenhum segredo em código, log, fixture, doc ou issue.
 - `GITHUB_TOKEN` (contents:write) publica o release no próprio repo; sem PAT
   dedicado e sem escrita cross-repo.

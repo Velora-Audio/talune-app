@@ -1,9 +1,0 @@
-{
-  "type": "response",
-  "id": 1,
-  "method": "settings.set",
-  "result": {
-    "key": "cover.cache_budget_mb",
-    "value": 10240
-  }
-}

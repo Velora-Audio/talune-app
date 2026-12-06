@@ -1,8 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "collection.mixes",
-  "params": {
-    "limit": 20
-  }
-}

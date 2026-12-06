@@ -14,8 +14,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CORE_PKGS: -p talune-api -p talune-cli -p talune-engine-dispatch -p talune-engine-pipe -p talune-library -p talune-playback -p talune-player
-  AUDIO_PKGS: -p talune-audio-interface -p talune-audio-linux -p talune-audio-linux-secret -p talune-audio-session -p talune-audio-sidecar -p talune-audio-secret -p talune-audio-apple -p talune-audio-secret-apple
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
 
 jobs:
   meta:
@@ -65,20 +64,14 @@ jobs:
         with:
           filters: |
             windows:
-              - 'audio/windows/**'
               - 'client/engine/**'
               - 'client/src-tauri/**'
-              - 'core/**'
-              - 'protocol/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.github/workflows/ci.yml'
             macos:
-              - 'audio/apple/**'
               - 'client/engine/**'
               - 'client/src-tauri/**'
-              - 'core/**'
-              - 'protocol/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.github/workflows/ci.yml'
@@ -99,13 +92,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: client/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
@@ -119,51 +108,19 @@ jobs:
           npm run lint:css
       - name: fmt
         run: cargo fmt --all --check
+      - name: credencial git (deps privadas talune-*)
+        env:
+          TALUNE_REPOS_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TALUNE_REPOS_TOKEN}@github.com/".insteadOf "https://github.com/"
       - name: clippy
         run: |
-          set -euo pipefail
-          read -r -a CORE <<< "$CORE_PKGS"
-          read -r -a AUDIO <<< "$AUDIO_PKGS"
-          cargo clippy -p talune-protocol --all-targets -- -D warnings
-          cargo clippy "${CORE[@]}" --all-targets -- -D warnings
-          cargo clippy "${AUDIO[@]}" --all-targets -- -D warnings
           cargo clippy -p taluned-win --all-targets -- -D warnings
           cargo clippy -p talune-client --all-targets -- -D warnings
       - name: test
         run: |
-          set -euo pipefail
-          read -r -a CORE <<< "$CORE_PKGS"
-          read -r -a AUDIO <<< "$AUDIO_PKGS"
-          cargo test -p talune-protocol
-          cargo test "${CORE[@]}"
-          cargo test "${AUDIO[@]}"
           cargo test -p taluned-win
           cargo test -p talune-client
-      - name: fake
-        run: |
-          cargo test -p talune-protocol --features fake
-          cargo clippy -p talune-protocol --all-targets --features fake -- -D warnings
-      - name: fixtures
-        working-directory: protocol
-        run: |
-          python -m pip install --quiet jsonschema
-          python scripts/validate_fixtures.py
-      - name: tokens
-        run: |
-          python design/generators/validate.py
-          python design/generators/gen_tokens.py
-          python design/generators/preview/build.py --check
-      - name: cross-check Android
-        run: |
-          set -euo pipefail
-          read -r -a CORE <<< "$CORE_PKGS"
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          NDK="${ANDROID_NDK_HOME:-$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1)}"
-          [ -n "$NDK" ] || { echo "Android NDK ausente"; exit 1; }
-          export ANDROID_NDK_HOME="$NDK"
-          export PATH="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
-          cargo check --target aarch64-linux-android \
-            -p talune-protocol "${CORE[@]}"
 
   deny:
     runs-on: ubuntu-latest
@@ -175,6 +132,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
+      - name: credencial git (deps privadas talune-*)
+        env:
+          TALUNE_REPOS_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TALUNE_REPOS_TOKEN}@github.com/".insteadOf "https://github.com/"
       - name: licenses e bans
         run: cargo deny check licenses bans
       - name: grafo de camadas
@@ -207,6 +169,11 @@ jobs:
       - name: sidecar
         working-directory: client
         run: npm run build:sidecar
+      - name: credencial git (deps privadas talune-*)
+        env:
+          TALUNE_REPOS_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TALUNE_REPOS_TOKEN}@github.com/".insteadOf "https://github.com/"
       - name: clippy
         run: |
           cargo clippy -p taluned-win --all-targets -- -D warnings
@@ -230,7 +197,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: aarch64-apple-ios
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
@@ -241,6 +207,11 @@ jobs:
           npm run check
           npm run test
           npm run build
+      - name: credencial git (deps privadas talune-*)
+        env:
+          TALUNE_REPOS_TOKEN: ${{ secrets.TALUNE_REPOS_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TALUNE_REPOS_TOKEN}@github.com/".insteadOf "https://github.com/"
       - name: clippy
         run: |
           cargo clippy -p taluned-win --all-targets -- -D warnings
@@ -249,9 +220,3 @@ jobs:
         run: |
           cargo test -p taluned-win
           cargo test -p talune-client
-      - name: cross-check iOS
-        run: |
-          set -euo pipefail
-          read -r -a CORE <<< "$CORE_PKGS"
-          cargo check --target aarch64-apple-ios \
-            -p talune-protocol "${CORE[@]}"

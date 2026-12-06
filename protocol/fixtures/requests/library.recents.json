@@ -1,9 +1,0 @@
-{
-  "type": "request",
-  "id": 1,
-  "method": "library.recents",
-  "params": {
-    "day_limit": 7,
-    "entry_limit": 50
-  }
-}

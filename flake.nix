@@ -47,8 +47,8 @@
         # Fonte Cargo: workspace inteiro, mas só o que o compilador lê.
         # O filtro padrão do crane descarta tauri.conf.json, capabilities
         # e ícones, que o build script do Tauri precisa — por isso o filtro
-        # extra para tudo sob src-tauri/. Idem para protocol/fixtures e
-        # protocol/schema, embutidos via include_str! nos testes.
+        # extra para tudo sob src-tauri/ (inclui tests/fixtures, embutidos
+        # via include_str! nos testes).
         cargoSrc = lib.cleanSourceWith {
           src = ./.;
           filter = path: type:
@@ -63,8 +63,6 @@
             && (
               craneLib.filterCargoSources path type
               || (type == "regular" && lib.hasInfix "/src-tauri/" strPath)
-              || (type == "regular" && lib.hasInfix "/protocol/fixtures/" strPath)
-              || (type == "regular" && lib.hasInfix "/protocol/schema/" strPath)
             );
         };
 
@@ -175,25 +173,6 @@
             };
           };
           default = self.packages.${system}.talune;
-        };
-
-        checks = lib.optionalAttrs isLinux {
-          # Gate mínimo da área protocol, igual ao CI (`cargo test -p talune-protocol`).
-          protocol =
-            let
-              protocolDeps = craneLib.buildDepsOnly {
-                src = cargoSrc;
-                strictDeps = true;
-                pname = "talune-protocol";
-                cargoExtraArgs = "-p talune-protocol";
-              };
-            in
-            craneLib.cargoTest {
-              src = cargoSrc;
-              strictDeps = true;
-              cargoArtifacts = protocolDeps;
-              cargoExtraArgs = "-p talune-protocol";
-            };
         };
 
         devShells.default = pkgs.mkShell ({
