@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import { dicionarioAtivo, t } from '../../lib/i18n/index';
+  import { ocultarExplicito } from '../../lib/configuracoes/explicito.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import { iniciaisDe } from '../../lib/iniciais';
@@ -44,9 +45,11 @@
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
   const iniciais = $derived(tipo === 'artist' ? iniciaisDe(titulo) : '');
   const temLinkArtista = $derived(tipo !== 'artist' && (Boolean(artistaId) || Boolean(aoAbrirArtista)));
+  const oculto = $derived(ocultarExplicito(explicito));
   const dicio = $derived(dicionarioAtivo());
 </script>
 
+{#if !oculto}
 <div class="cartao" data-tipo={tipo} data-selo-fixo={seloExtremo ? '' : undefined}>
   <div class="arte">
     <div class="capa" aria-hidden="true" data-imagem-id={imagemId ?? undefined}>
@@ -109,6 +112,7 @@
 
   <button class="abrir" type="button" aria-label={t(dicio, 'comum.abrir-titulo', { titulo })} onclick={aoAbrir}></button>
 </div>
+{/if}
 
 <style>
   .cartao {

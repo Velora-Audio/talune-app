@@ -248,13 +248,45 @@ describe('home carregando, vazia e com falha', () => {
   });
 });
 
+describe('grade compacta', () => {
+  it('renderiza a seção contínua como grade com os itens da seção', () => {
+    estadoHome.pagina = pagina({
+      sections: [secao({ id: 'novidades', title: 'Novidades', nextCursor: 'cur-1' })],
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('grade-paginada');
+    expect(body).toContain('Novidades');
+    expect(body).toContain('Álbum Um');
+    expect(body).not.toContain('class="trilho ');
+  });
+
+  it('mantém a seção sem cursor no trilho', () => {
+    estadoHome.pagina = pagina({ sections: [secao()] });
+
+    const body = corpo();
+
+    expect(body).toContain('class="trilho ');
+    expect(body).not.toContain('grade-paginada');
+  });
+});
+
+describe('snapshot da home', () => {
+  it('restaura o disco ao montar e salva a página ao carregar', () => {
+    expect(fonte).toContain("from '../lib/homeSnapshot.svelte'");
+    expect(fonte).toContain('homeSnapshot.restaurar(estadoHome.aba)');
+    expect(fonte).toContain('homeSnapshot.salvar(feed, pagina)');
+  });
+});
+
 describe('trilho com paginação', () => {
   it('só oferece ver tudo quando o core manda next_cursor', () => {
     estadoHome.pagina = pagina({
       sections: [secao({ id: 'popular_artists', title: 'Artistas populares', nextCursor: 'cur-1' }), secao()],
     });
 
-    expect(corpo().match(/>Ver tudo<\/a>/g)).toHaveLength(1);
+    expect(corpo().match(/>Ver todos<\/a>/g)).toHaveLength(1);
   });
 
   it('abre a listagem real da seção pelo cursor, nunca a busca', () => {
@@ -278,6 +310,24 @@ describe('trilho com paginação', () => {
 
     expect(body).toContain('href="#/library/mixes"');
     expect(body).not.toContain('view-all');
+  });
+});
+
+describe('tile minhas músicas', () => {
+  it('mostra atalho para as faixas da coleção quando logado', () => {
+    sessaoAuth.aplicar({ signedIn: true, displayName: 'Ana Souza' });
+    estadoHome.pagina = pagina({ audience: 'user', sections: [secao()] });
+
+    const body = corpo();
+
+    expect(body).toContain('href="#/library/faixas"');
+    expect(body).toContain('Minhas músicas');
+  });
+
+  it('esconde o atalho das faixas quando deslogado', () => {
+    estadoHome.pagina = pagina({ sections: [secao()] });
+
+    expect(corpo()).not.toContain('href="#/library/faixas"');
   });
 });
 

@@ -116,6 +116,9 @@ export const FRAG_PTB: Dicionario = {
   'ajustes.audio.exclusivo.titulo': 'Modo exclusivo',
   'ajustes.audio.exclusivo.descricao':
     'Pede a saída exclusiva ao engine. O modo confirmado aparece quando o core responde.',
+  'ajustes.audio.explicito.titulo': 'Ocultar faixas explícitas',
+  'ajustes.audio.explicito.descricao':
+    'Esconde das listas e trilhos as faixas marcadas como explícitas neste aparelho.',
   'ajustes.capas.animadas.titulo': 'Capas animadas',
   'ajustes.capas.animadas.descricao':
     'Mostra o clipe em qualidade máxima no cabeçalho do álbum quando disponível. O player continua com a capa estática.',
@@ -145,6 +148,10 @@ export const FRAG_PTB: Dicionario = {
   'ajustes.sobre.secao': 'Informações do cliente.',
   'ajustes.sobre.versao.titulo': 'Versão',
   'ajustes.sobre.versao.descricao': 'Versão do cliente e plataforma em uso.',
+  'ajustes.sobre.cache.titulo': 'Cache',
+  'ajustes.sobre.cache.descricao': 'Espaço ocupado pelos dados temporários do cliente, sem apagar nada.',
+  'ajustes.sobre.cache.arquivos': '{total} arquivos',
+  'ajustes.sobre.cache.erro': 'Não foi possível medir o cache.',
   'ajustes.info.erro': 'Não foi possível ler as informações do cliente.',
   'ajustes.sobre.atualizacao.titulo': 'Atualização',
   'ajustes.sobre.atualizacao.descricao': 'Acompanha a versão nova; nada instala nem reinicia sem o seu toque.',
@@ -301,6 +308,9 @@ export const FRAG_EN: Dicionario = {
   'ajustes.audio.exclusivo.titulo': 'Exclusive mode',
   'ajustes.audio.exclusivo.descricao':
     'Requests exclusive output from the engine. The confirmed mode appears when the core responds.',
+  'ajustes.audio.explicito.titulo': 'Hide explicit tracks',
+  'ajustes.audio.explicito.descricao':
+    'Hides tracks marked as explicit from lists and rails on this device.',
   'ajustes.capas.animadas.titulo': 'Animated artwork',
   'ajustes.capas.animadas.descricao':
     'Shows the clip in top quality in the album header when available. The player keeps the still cover.',
@@ -330,6 +340,10 @@ export const FRAG_EN: Dicionario = {
   'ajustes.sobre.secao': 'Client information.',
   'ajustes.sobre.versao.titulo': 'Version',
   'ajustes.sobre.versao.descricao': 'Client version and platform in use.',
+  'ajustes.sobre.cache.titulo': 'Cache',
+  'ajustes.sobre.cache.descricao': 'Space used by the client temporary data; nothing is deleted.',
+  'ajustes.sobre.cache.arquivos': '{total} files',
+  'ajustes.sobre.cache.erro': 'Could not measure the cache.',
   'ajustes.info.erro': 'Could not read the client information.',
   'ajustes.sobre.atualizacao.titulo': 'Update',
   'ajustes.sobre.atualizacao.descricao': 'Tracks the new version; nothing installs or restarts without your tap.',
@@ -487,6 +501,9 @@ export const FRAG_ES: Dicionario = {
   'ajustes.audio.exclusivo.titulo': 'Modo exclusivo',
   'ajustes.audio.exclusivo.descricao':
     'Pide la salida exclusiva al motor. El modo confirmado aparece cuando el núcleo responde.',
+  'ajustes.audio.explicito.titulo': 'Ocultar pistas explícitas',
+  'ajustes.audio.explicito.descricao':
+    'Oculta de las listas y carriles las pistas marcadas como explícitas en este aparato.',
   'ajustes.capas.animadas.titulo': 'Portadas animadas',
   'ajustes.capas.animadas.descricao':
     'Muestra el clip en máxima calidad en la cabecera del álbum cuando está disponible. El reproductor sigue con la portada estática.',
@@ -516,6 +533,10 @@ export const FRAG_ES: Dicionario = {
   'ajustes.sobre.secao': 'Información del cliente.',
   'ajustes.sobre.versao.titulo': 'Versión',
   'ajustes.sobre.versao.descricao': 'Versión del cliente y plataforma en uso.',
+  'ajustes.sobre.cache.titulo': 'Caché',
+  'ajustes.sobre.cache.descricao': 'Espacio ocupado por los datos temporales del cliente, sin borrar nada.',
+  'ajustes.sobre.cache.arquivos': '{total} archivos',
+  'ajustes.sobre.cache.erro': 'No se pudo medir la caché.',
   'ajustes.info.erro': 'No se pudo leer la información del cliente.',
   'ajustes.sobre.atualizacao.titulo': 'Actualización',
   'ajustes.sobre.atualizacao.descricao': 'Sigue la versión nueva; nada se instala ni se reinicia sin tu toque.',

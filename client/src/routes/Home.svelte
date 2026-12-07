@@ -18,6 +18,7 @@
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
   import { destinoDaSecaoHome } from '../lib/verTudo';
+  import { homeSnapshot } from '../lib/homeSnapshot.svelte';
 
   export interface EstadoHome {
     carregando: boolean;
@@ -174,6 +175,7 @@
     cache[feed] = pagina;
     estadoHome.pagina = pagina;
     estadoHome.carregando = false;
+    homeSnapshot.salvar(feed, pagina);
   }
 </script>
 
@@ -188,6 +190,7 @@
   import { recargaDeCapas } from '../lib/ipc/recargaDeCapas.svelte';
   import { getTocador } from '../lib/tocador/Tocador.svelte';
   import Trilho, { destinoFaixaNoAlbum } from '../components/comum/Trilho.svelte';
+  import GradePaginada from '../components/comum/GradePaginada.svelte';
   import type { CatalogHomeSection } from '../lib/ipc/types';
   import { dicionarioAtivo, t } from '../lib/i18n/index';
 
@@ -317,6 +320,13 @@
 
   $effect(() => {
     recargaDeCapas.rearmar();
+    if (!estadoHome.pagina && !estadoHome.erro) {
+      homeSnapshot.restaurar(estadoHome.aba);
+      if (homeSnapshot.pagina) {
+        estadoHome.pagina = homeSnapshot.pagina;
+        estadoHome.carregando = false;
+      }
+    }
     void carregarHome(estadoHome.aba);
   });
 
@@ -424,16 +434,43 @@
           />
         {/if}
 
+        {#if logada}
+          <article class="convite" aria-labelledby="home-musicas">
+            <p class="convite-chamada">{t(dicio, 'home.musicas.chamada')}</p>
+
+            <div class="convite-corpo">
+              <h2 id="home-musicas" class="convite-titulo">{t(dicio, 'home.musicas.titulo')}</h2>
+
+              <p class="convite-texto">{t(dicio, 'home.musicas.texto')}</p>
+
+              <a class="convite-acao" href="#/library/faixas">{t(dicio, 'home.musicas.acao')}</a>
+            </div>
+          </article>
+        {/if}
+
         {#each trilhos as secao (secao.id)}
-          <Trilho
-            titulo={secao.title}
-            subtitulo={secao.subtitle}
-            itens={itensDe(secao)}
-            verTudo={destinoDaSecaoHome(secao)}
-            aoAbrirItem={abrirItem}
-            aoTocarItem={(item) => void tocarCartao(item, secao.title)}
-            cartao={cartao}
-          />
+          {#if secao.nextCursor}
+            <GradePaginada
+              titulo={secao.title}
+              subtitulo={secao.subtitle}
+              itens={itensDe(secao)}
+              images={imagens}
+              verTudo={destinoDaSecaoHome(secao)}
+              aoAbrirItem={abrirItem}
+              aoTocarItem={(item) => void tocarCartao(item, secao.title)}
+            />
+          {:else}
+            <Trilho
+              titulo={secao.title}
+              subtitulo={secao.subtitle}
+              itens={itensDe(secao)}
+              images={imagens}
+              verTudo={destinoDaSecaoHome(secao)}
+              aoAbrirItem={abrirItem}
+              aoTocarItem={(item) => void tocarCartao(item, secao.title)}
+              cartao={cartao}
+            />
+          {/if}
         {/each}
 
         {#if convite}

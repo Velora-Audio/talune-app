@@ -9,6 +9,12 @@
   import { tierConhecido } from '../../lib/tocador/qualidades';
   import BotaoIcone from './BotaoIcone.svelte';
   import BotaoSalvarFaixa from './BotaoSalvarFaixa.svelte';
+  import MenuContexto, { type EntradaMenu } from '../comum/MenuContexto.svelte';
+  import DeviceList from '../configuracoes/DeviceList.svelte';
+  import { textoFallbackSaida } from '../../lib/configuracoes/saida';
+  import { saidaAudio } from '../../lib/configuracoes/saida.svelte';
+  import { tocandoAgora } from '../../lib/tocador/tocandoAgora.svelte';
+  import { artistasDaFaixa, destinoDoAlbum } from '../../lib/tocador/linksDaFaixa';
   import Controles from './Controles.svelte';
   import { estadoCaixa } from './estadoCaixa';
   import FaixaAtual from './FaixaAtual.svelte';
@@ -26,13 +32,89 @@
 
   const tocador = getTocador();
   let folhaQualidadeAberta = $state(false);
+  let dispositivoAberto = $state(false);
+  let menuAberto = $state(false);
+  let menuPosicao = $state({ x: 0, y: 0 });
   const dicio = $derived(dicionarioAtivo());
   const vazio = $derived(tocador.faixaId === '');
+  const motivoVazio = $derived(vazio ? t(dicio, 'player.nada-tocando') : undefined);
+  const tituloFaixaAtual = $derived(
+    tocador.foto?.titulo ?? t(dicio, 'player.titulo-indisponivel'),
+  );
+  const itensMenuAcoes = $derived.by((): EntradaMenu[] => {
+    const itens: EntradaMenu[] = [];
+    if (destinoDoAlbum(tocador.foto) !== null) {
+      itens.push({ tipo: 'item', id: 'ir-album', rotulo: t(dicio, 'player.menu.ir-album'), icone: 'album' });
+    }
+    for (const artista of artistasDaFaixa(tocador.foto)) {
+      itens.push({
+        tipo: 'item',
+        id: `ir-artista:${artista.destino}`,
+        rotulo: artista.nome,
+        icone: 'artista',
+      });
+    }
+    if (itens.length > 0) return itens;
+    return [
+      {
+        tipo: 'item',
+        id: 'sem-destino',
+        rotulo: t(dicio, 'player.menu.sem-album'),
+        desabilitado: true,
+        motivo: t(dicio, 'player.menu.sem-album'),
+      },
+    ];
+  });
   const estado = $derived(estadoCaixa(tocador.faixaId));
   const tierSelo = $derived(tierConhecido(tocador.qualidadeTier));
   const seloCarregando = $derived(
     !vazio && tocador.qualidadeRotulo === null && tocador.foto?.idFaixa !== tocador.faixaId,
   );
+
+  function alternarDispositivos(): void {
+    if (dispositivoAberto) {
+      dispositivoAberto = false;
+      return;
+    }
+    dispositivoAberto = true;
+    menuAberto = false;
+    void saidaAudio.carregarDispositivos();
+    void saidaAudio.lerEstado();
+  }
+
+  function posicaoDoBotao(chave: string): { x: number; y: number } {
+    if (typeof document === 'undefined') return { x: 0, y: 0 };
+    const no = document.querySelector(`[data-focus-key="${chave}"]`);
+    const caixa = no instanceof HTMLElement ? no.getBoundingClientRect() : null;
+    if (caixa === null) return { x: 0, y: 0 };
+    return { x: caixa.left, y: caixa.bottom };
+  }
+
+  function abrirMenuAcoes(): void {
+    if (menuAberto) {
+      menuAberto = false;
+      return;
+    }
+    menuPosicao = posicaoDoBotao('tocador-acoes');
+    menuAberto = true;
+    dispositivoAberto = false;
+  }
+
+  function acionarMenuAcoes(id: string): void {
+    menuAberto = false;
+    if (id === 'ir-album') {
+      const destino = destinoDoAlbum(tocador.foto);
+      if (destino !== null) location.hash = destino;
+      return;
+    }
+    if (id.startsWith('ir-artista:')) {
+      location.hash = id.slice('ir-artista:'.length);
+    }
+  }
+
+  function aoTeclarPainel(evento: KeyboardEvent): void {
+    if (evento.key === 'Escape') dispositivoAberto = false;
+  }
 </script>
 
 <div
@@ -63,12 +145,13 @@
     <div class="acoes-faixa">
       <BotaoSalvarFaixa />
       <BotaoIcone
-        rotulo="Mais ações"
+        rotulo={t(dicio, 'comum.mais-acoes-para', { titulo: tituloFaixaAtual })}
         nome="reticencias"
         foco="tocador-acoes"
-        desabilitado
-        motivo="Menu de ações ainda não existe"
-        aoAcionar={() => {}}
+        desabilitado={vazio}
+        motivo={motivoVazio}
+        pressionado={menuAberto}
+        aoAcionar={() => abrirMenuAcoes()}
       />
     </div>
   </div>
@@ -100,20 +183,21 @@
   </div>
   <div class="lateral">
     <BotaoIcone
-      rotulo="Letra"
+      rotulo={t(dicio, 'player.tocando-agora.abrir')}
       nome="letra"
       foco="tocador-letra"
-      desabilitado
-      motivo="Sem comando de letra no shell; lyrics do core ainda vem cru"
-      aoAcionar={() => {}}
+      desabilitado={vazio}
+      motivo={motivoVazio}
+      aoAcionar={() => tocandoAgora.abrir()}
     />
     <BotaoIcone
-      rotulo="Dispositivo"
+      rotulo={t(dicio, 'ajustes.audio.dispositivo')}
       nome="dispositivo"
       foco="tocador-dispositivo"
-      desabilitado
-      motivo="Seletor de dispositivo depende da UI; devices.list já está no IPC"
-      aoAcionar={() => {}}
+      desabilitado={vazio}
+      motivo={motivoVazio}
+      pressionado={dispositivoAberto}
+      aoAcionar={() => alternarDispositivos()}
     />
     <Volume
       nivel={tocador.volume}
@@ -156,6 +240,52 @@
     />
   </div>
 </div>
+
+{#if dispositivoAberto}
+  <div
+    class="painel-flutuante"
+    role="dialog"
+    tabindex={-1}
+    aria-label={t(dicio, 'ajustes.audio.saida.titulo')}
+    onkeydown={aoTeclarPainel}
+  >
+    <DeviceList
+      rotulo={t(dicio, 'ajustes.audio.dispositivo')}
+      dispositivos={saidaAudio.dispositivos}
+      selecionado={saidaAudio.selecionado}
+      carregando={saidaAudio.carregando}
+      erro={saidaAudio.erro}
+      fallback={textoFallbackSaida(saidaAudio.fallback)}
+      aoSelecionar={(id) => void saidaAudio.selecionar(id)}
+      aoRecarregar={() => void saidaAudio.carregarDispositivos()}
+    />
+    <div class="painel-acoes">
+      <BotaoIcone
+        rotulo={t(dicio, 'player.dispositivo.fechar')}
+        nome="fechar"
+        foco="tocador-dispositivo-fechar"
+        aoAcionar={() => {
+          dispositivoAberto = false;
+        }}
+      />
+    </div>
+  </div>
+{/if}
+
+{#if menuAberto}
+  <MenuContexto
+    rotulo={t(dicio, 'comum.mais-acoes-para', { titulo: tituloFaixaAtual })}
+    titulo={tituloFaixaAtual}
+    subtitulo={tocador.foto?.artista}
+    itens={itensMenuAcoes}
+    x={menuPosicao.x}
+    y={menuPosicao.y}
+    aoAcionar={acionarMenuAcoes}
+    aoFechar={() => {
+      menuAberto = false;
+    }}
+  />
+{/if}
 
 <style>
   .tocador {
@@ -264,6 +394,26 @@
     font-size: var(--tl-type-caption-size);
     text-align: center;
     text-wrap: pretty;
+  }
+
+  .painel-flutuante {
+    position: fixed;
+    inset-inline-end: var(--tl-space-lg);
+    inset-block-end: calc(var(--tl-size-player-bar) + var(--tl-space-sm));
+    z-index: var(--tl-z-dialog);
+    display: block grid;
+    gap: var(--tl-space-sm);
+    inline-size: min(calc(var(--tl-size-content-max) / 2), calc(100dvi - var(--tl-space-xl)));
+    padding: var(--tl-space-md);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-lg);
+    background-color: var(--tl-color-surface-overlay);
+    box-shadow: var(--tl-elevation-3);
+  }
+
+  .painel-acoes {
+    display: block flex;
+    justify-content: end;
   }
 
   /* erro estoura o piso de altura da pill: a linha de progresso sai da conta

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
+  import { ocultarExplicito } from '../../lib/configuracoes/explicito.svelte';
   import MenuContexto, { type EntradaMenu } from '../comum/MenuContexto.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
@@ -41,6 +42,7 @@
   const capaUrl = $derived(urlDaCapa(images, imagemId, TAMANHO_CAPA));
   const metaTexto = $derived(meta?.trim() ?? '');
   const aoClicarLinha = $derived(aoSelecionar ?? aoTocar);
+  const oculto = $derived(ocultarExplicito(explicito));
   const dicio = $derived(dicionarioAtivo());
   const reproduzirRotulo = $derived(t(dicio, 'artista.reproduzir'));
   const abrirAlbumRotulo = $derived(t(dicio, 'artista.abrir-album'));
@@ -75,6 +77,7 @@
   });
 </script>
 
+{#if !oculto}
 <div
   class="faixa-popular"
   bind:this={raiz}
@@ -134,6 +137,7 @@
     <Icone nome="reticencias" tamanho="pequeno" />
   </button>
 </div>
+{/if}
 
 {#if menu}
   <MenuContexto

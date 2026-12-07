@@ -101,6 +101,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { dicionarioAtivo, t } from '../../lib/i18n/index';
+  import { urlDaCapa } from '../../lib/ipc/capas';
   import Cartao from './Cartao.svelte';
   import SetaNavegacao from './SetaNavegacao.svelte';
   import Segmentado from './Segmentado.svelte';
@@ -161,6 +162,12 @@
   const colunas = $derived(tamanhoPagina ?? calcularColunasDinamicas(containerLargura, viewportLargura));
 
   const subtituloVisivel = $derived((subtitulo?.trim().length ?? 0) > 0);
+
+  const TAMANHO_CAPA_CABECALHO = 160;
+
+  const capaDoCabecalho = $derived(
+    urlDaCapa(images, itens.find((item) => item.imagemId)?.imagemId ?? null, TAMANHO_CAPA_CABECALHO),
+  );
   const itensExibidos = $derived(itens.slice(0, maximoItens));
   const podeVoltar = $derived(rolagem > 0);
   const podeAvancar = $derived(rolagem < Math.max(0, larguraTotal - larguraVisivel));
@@ -256,6 +263,9 @@
 {#if itens.length > 0}
   <section class="trilho" aria-label={titulo}>
     <div class="cabecalho">
+      {#if capaDoCabecalho}
+        <img class="capa" src={capaDoCabecalho} alt="" loading="lazy" />
+      {/if}
       {#if tituloVisivel}
         <div class="rotulos">
           <h2 class="titulo">{titulo}</h2>
@@ -351,6 +361,14 @@
     align-items: center;
     gap: var(--tl-space-sm);
     margin-inline-start: auto;
+  }
+
+  .capa {
+    flex: none;
+    inline-size: var(--tl-size-control-height-desktop);
+    block-size: var(--tl-size-control-height-desktop);
+    border-radius: var(--tl-radius-md);
+    object-fit: cover;
   }
 
   .titulo {

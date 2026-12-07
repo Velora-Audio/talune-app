@@ -534,3 +534,25 @@ describe('comando de busca', () => {
     expect(estadoBusca.carregando).toBe(false);
   });
 });
+
+describe('top-hit', () => {
+  it('renderiza o melhor resultado como cartão-destaque antes das listas', () => {
+    semearCompleto();
+    estadoBusca.resultados = resultados({
+      artists: [itemDetalhe({ type: 'artist', id: 'art-1', title: 'Artista Alfa', subtitle: null, artistId: null })],
+      top: itemDetalhe({ type: 'artist', id: 'art-top', title: 'Artista Top', subtitle: null, artistId: null }),
+    });
+
+    const body = corpo();
+
+    expect(body).toContain('Melhor resultado');
+    expect(body).toContain('Artista Top');
+    expect(body.indexOf('Melhor resultado')).toBeLessThan(body.indexOf('aria-label="Artistas"'));
+  });
+
+  it('não renderiza destaque quando não há top', () => {
+    semearCompleto();
+
+    expect(corpo()).not.toContain('Melhor resultado');
+  });
+});

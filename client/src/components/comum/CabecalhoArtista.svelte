@@ -38,6 +38,8 @@
     aoReproduzir: () => void;
     aoEmbaralhar?: (() => void) | null;
     aoSeguir?: (() => void) | null;
+    seguindo?: boolean;
+    seguirDesabilitado?: boolean;
     aoCompartilhar?: (() => void) | null;
     aoReportar?: (() => void) | null;
     aoAbrirMenu?: (() => void) | null;
@@ -51,6 +53,8 @@
     aoReproduzir,
     aoEmbaralhar = null,
     aoSeguir = null,
+    seguindo = false,
+    seguirDesabilitado = false,
     aoCompartilhar = null,
     aoReportar = null,
     aoAbrirMenu = null,
@@ -106,8 +110,8 @@
       {/if}
 
       {#if aoSeguir}
-        <Botao variante="secundario" aoClicar={aoSeguir}>
-          <span>{t(dicio, 'comum.seguir')}</span>
+        <Botao variante="secundario" desabilitado={seguirDesabilitado} aoClicar={aoSeguir}>
+          <span>{t(dicio, seguindo ? 'comum.seguindo' : 'comum.seguir')}</span>
         </Botao>
       {/if}
 

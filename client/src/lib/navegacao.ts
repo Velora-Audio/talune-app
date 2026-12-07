@@ -93,6 +93,24 @@ function colecaoLocalizada(dicio?: Dicionario): ItemColecao[] {
       rotulo: texto(dicio, 'rail.faixas', 'Músicas'),
       icone: 'musica',
     },
+    {
+      id: 'mixes',
+      rota: '/library/mixes',
+      rotulo: texto(dicio, 'rail.mixes', 'Mixes'),
+      icone: 'radio',
+    },
+    {
+      id: 'playlists',
+      rota: '/library/playlists',
+      rotulo: texto(dicio, 'rail.playlists', 'Playlists'),
+      icone: 'lista-musica',
+    },
+    {
+      id: 'baixados',
+      rota: '/library/baixados',
+      rotulo: texto(dicio, 'rail.baixados', 'Baixados'),
+      icone: 'baixados',
+    },
   ];
 }
 
@@ -107,6 +125,9 @@ export const COLECAO: readonly ItemColecao[] = [
   { id: 'artistas', rota: '/library/artistas', rotulo: 'Artistas', icone: 'artista' },
   { id: 'albuns', rota: '/library/albuns', rotulo: 'Álbuns', icone: 'album' },
   { id: 'faixas', rota: '/library/faixas', rotulo: 'Músicas', icone: 'musica' },
+  { id: 'mixes', rota: '/library/mixes', rotulo: 'Mixes', icone: 'radio' },
+  { id: 'playlists', rota: '/library/playlists', rotulo: 'Playlists', icone: 'lista-musica' },
+  { id: 'baixados', rota: '/library/baixados', rotulo: 'Baixados', icone: 'baixados' },
 ];
 
 const AJUSTES: Destino = { rota: '/settings', rotulo: 'Ajustes', icone: 'ajustes' };

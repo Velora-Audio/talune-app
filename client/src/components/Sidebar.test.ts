@@ -392,7 +392,7 @@ describe('Sidebar sem as props novas', () => {
     expect(body).not.toContain('class="contagem');
   });
 
-  it('logada, a coleção lista só as quatro areas da barra, na ordem do dono', () => {
+  it('logada, a coleção lista só as sete areas da barra, na ordem do dono', () => {
     const { body } = render(Sidebar, { props: { logada: true } });
 
     expect(body).toContain('Coleção');
@@ -400,16 +400,19 @@ describe('Sidebar sem as props novas', () => {
     expect(body).toContain('>Artistas<');
     expect(body).toContain('>Álbuns<');
     expect(body).toContain('>Músicas<');
+    expect(body).toContain('>Mixes<');
+    expect(body).toContain('>Playlists</span>');
+    expect(body).toContain('>Baixados<');
     expect(body).not.toContain('>Mixes e rádios<');
     expect(body).not.toContain('>Vídeos<');
     expect(body).not.toContain('>Compras<');
     expect(body).not.toContain('>Salvar para depois<');
-    expect(body).not.toContain('>Baixados<');
     expect(body).not.toContain('>Biblioteca<');
     expect(body).not.toContain('class="contagem');
 
-    const ordem = ['Adições recentes', 'Artistas', 'Álbuns', 'Músicas'];
-    const posicoes = ordem.map((rotulo) => body.indexOf(`>${rotulo}<`));
+    const ordem = ['Adições recentes', 'Artistas', 'Álbuns', 'Músicas', 'Mixes', 'Playlists</span', 'Baixados'];
+    const posicoes = ordem.map((rotulo) => body.indexOf(`>${rotulo}`));
+    expect(posicoes.every((posicao) => posicao > -1)).toBe(true);
     expect(posicoes).toEqual([...posicoes].sort((a, b) => a - b));
   });
 
@@ -427,6 +430,22 @@ describe('Sidebar sem as props novas', () => {
 });
 
 describe('Sidebar com contagens', () => {
+  it('baixados mostra o selo offline com a contagem do contrato', () => {
+    const { body } = render(Sidebar, {
+      props: {
+        logada: true,
+        contagens: { tracks: 10, albums: 4, artists: 3, playlists: 2, downloads: 4 },
+      },
+    });
+    const inicio = body.indexOf('href="#/library/baixados"');
+    const item = body.slice(inicio, body.indexOf('</a>', inicio));
+
+    expect(inicio).toBeGreaterThan(-1);
+    expect(item).toContain('aria-label="Baixados"');
+    expect(item).toContain('class="contagem');
+    expect(item).toContain('>4<');
+  });
+
   it('contagem do contrato aparece nos itens da coleção', () => {
     const { body } = render(Sidebar, {
       props: {
@@ -435,10 +454,12 @@ describe('Sidebar com contagens', () => {
       },
     });
 
-    expect(classe(body, 'contagem')).toBe(3);
+    expect(classe(body, 'contagem')).toBe(5);
     expect(body).toContain('224');
     expect(body).toContain('261');
     expect(body).toContain('213');
+    expect(body).toContain('>11<');
+    expect(body).toContain('>4<');
   });
 
   it('contagem só nasce com número, inclusive zero', () => {
@@ -449,7 +470,7 @@ describe('Sidebar com contagens', () => {
       },
     });
 
-    expect(classe(body, 'contagem')).toBe(3);
+    expect(classe(body, 'contagem')).toBe(5);
     expect(body).toContain('>0<');
   });
 });
@@ -457,11 +478,11 @@ describe('Sidebar com contagens', () => {
 describe('Sidebar com playlists', () => {
   it('só desenha playlists quando recebe as linhas', () => {
     const semPlaylists = render(Sidebar, { props: { logada: true } });
-    expect(semPlaylists.body).not.toContain('aria-label="Playlists"');
+    expect(semPlaylists.body).not.toContain('>Playlists</p>');
 
     const { body } = render(Sidebar, { props: { logada: true, playlists } });
 
-    expect(body).toContain('>Playlists<');
+    expect(body).toContain('>Playlists</p>');
     expect(body).toContain('Sessão da madrugada');
     expect(body).toContain('Para ler no trem');
   });
@@ -549,7 +570,7 @@ describe('Sidebar com tocados recentemente', () => {
 
     expect(body).toContain('>Tocados recentemente<');
     expect(body.indexOf('>Coleção<')).toBeLessThan(body.indexOf('>Tocados recentemente<'));
-    expect(body.indexOf('>Tocados recentemente<')).toBeLessThan(body.indexOf('>Playlists<'));
+    expect(body.indexOf('>Tocados recentemente<')).toBeLessThan(body.indexOf('>Playlists</p>'));
   });
 
   it('com imagem, o glifo fica sob a capa para a falha', () => {

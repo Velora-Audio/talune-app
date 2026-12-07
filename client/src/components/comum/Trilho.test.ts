@@ -188,6 +188,17 @@ describe('Trilho', () => {
     expect(link).toContain('text-decoration: underline');
   });
 
+  it('mostra a capa no cabeçalho quando o molde chega, e nada quando falta', () => {
+    const cabecalhoSemMolde = corpo().split('<ul')[0];
+
+    expect(cabecalhoSemMolde).not.toContain('<img');
+
+    const cabecalhoComMolde = corpo({ images: { url: '', sizes: [160, 320] } }).split('<ul')[0];
+
+    expect(cabecalhoComMolde).toContain('<img');
+    expect(cabecalhoComMolde).toContain('image%2F160%2Fcapa%2Fb');
+  });
+
   it('repassa o molde de capa aos cartões: sem molde não há imagem, com molde há', () => {
     expect(corpo()).not.toContain('<img');
 

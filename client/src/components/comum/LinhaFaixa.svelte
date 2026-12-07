@@ -26,6 +26,7 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import { dicionarioAtivo, t } from '../../lib/i18n/index';
+  import { ocultarExplicito } from '../../lib/configuracoes/explicito.svelte';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import type { CatalogImageTemplate } from '../../lib/ipc/types';
@@ -92,6 +93,7 @@
   let temAdicionar = $derived(aoAdicionar !== null);
   let raiz: HTMLElement | undefined = $state(undefined);
   const aoClicarLinha = $derived(aoSelecionar ?? aoTocar);
+  const oculto = $derived(ocultarExplicito(explicito));
   const dicio = $derived(dicionarioAtivo());
   const reproduzirTitulo = $derived(t(dicio, 'comum.reproduzir-titulo', { titulo }));
 
@@ -108,6 +110,7 @@
   });
 </script>
 
+{#if !oculto}
 <div class="linha-faixa" bind:this={raiz} data-tocando={tocando ? '' : undefined} data-destacada={destacada ? '' : undefined} data-selecionada={selecionada ? '' : undefined} data-colunas={colunas ? '' : undefined}>
   <div class="conteudo-principal">
     {#if capaUrl}
@@ -239,6 +242,7 @@
     {/if}
   </div>
 </div>
+{/if}
 
 <style>
   .linha-faixa {

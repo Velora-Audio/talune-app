@@ -2,8 +2,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import LinhaFaixa, { formatarDuracao, formatarNumero } from './LinhaFaixa.svelte';
+import { filtrarExplicito, ocultarExplicito } from '../../lib/configuracoes/explicito.svelte';
+
+afterEach(() => {
+  filtrarExplicito.definir(false);
+});
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
@@ -280,5 +285,43 @@ describe('play sobre a capa', () => {
     const { body } = render(LinhaFaixa, { props: { ...base, numero: 3 } });
     expect(temClasse(body, 'gatilho-numero')).toBe(true);
     expect(temClasse(body, 'gatilho-capa')).toBe(false);
+  });
+});
+
+describe('filtro de explicit', () => {
+  const base = { id: 'faixa-9', titulo: 'Faixa Quente', aoTocar: () => {} };
+
+  it('o predicado só oculta explícito com o filtro ligado', () => {
+    expect(ocultarExplicito(true)).toBe(false);
+
+    filtrarExplicito.definir(true);
+
+    expect(ocultarExplicito(true)).toBe(true);
+    expect(ocultarExplicito(false)).toBe(false);
+    expect(ocultarExplicito(null)).toBe(false);
+  });
+
+  it('com o filtro ligado o item explícito some da lista', () => {
+    filtrarExplicito.definir(true);
+
+    const { body } = render(LinhaFaixa, { props: { ...base, explicito: true } });
+
+    expect(body).not.toContain('Faixa Quente');
+    expect(temClasse(body, 'linha-faixa')).toBe(false);
+  });
+
+  it('com o filtro desligado o item explícito continua na lista', () => {
+    const { body } = render(LinhaFaixa, { props: { ...base, explicito: true } });
+
+    expect(body).toContain('Faixa Quente');
+    expect(temClasse(body, 'linha-faixa')).toBe(true);
+  });
+
+  it('o filtro não esconde faixa limpa', () => {
+    filtrarExplicito.definir(true);
+
+    const { body } = render(LinhaFaixa, { props: { ...base, explicito: false } });
+
+    expect(body).toContain('Faixa Quente');
   });
 });

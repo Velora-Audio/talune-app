@@ -117,11 +117,11 @@ describe('PlayerBar', () => {
     expect(fonte).not.toContain('Favoritar chega com o contrato novo');
   });
 
-  it('reticências abrem o lugar do menu de ações, ainda desabilitado', () => {
+  it('reticências abrem o menu de ações da faixa atual', () => {
     expect(fonte).toContain('nome="reticencias"');
-    expect(fonte).toContain('rotulo="Mais ações"');
     expect(fonte).toContain('foco="tocador-acoes"');
-    expect(fonte).toContain('Menu de ações ainda não existe');
+    expect(fonte).toContain('MenuContexto');
+    expect(fonte).not.toContain('Menu de ações ainda não existe');
   });
 
   it('play da biblioteca saiu da barra: foi para a rota Biblioteca', () => {
@@ -187,6 +187,33 @@ describe('PlayerBar', () => {
   it('não esconde o selo quando a barra fica estreita', () => {
     expect(fonte).not.toContain('@container tocador (inline-size < 56rem)');
     expect(fonte).not.toMatch(/\.ancora-qualidade\s*\{\s*display:\s*none/);
+  });
+
+  it('a letra abre o Tocando agora pelo mecanismo existente', () => {
+    expect(fonte).toContain('foco="tocador-letra"');
+    expect(fonte).toContain('tocandoAgora.abrir()');
+    expect(fonte).not.toContain('Sem comando de letra');
+  });
+
+  it('o dispositivo abre a lista de saída do Settings', () => {
+    expect(fonte).toContain('foco="tocador-dispositivo"');
+    expect(fonte).toContain('DeviceList');
+    expect(fonte).toContain('saidaAudio.carregarDispositivos()');
+    expect(fonte).toContain('saidaAudio.selecionar(');
+    expect(fonte).not.toContain('depende da UI');
+  });
+
+  it('nenhum dos três fica desabilitado sem motivo', () => {
+    expect(fonte.match(/desabilitado=\{vazio\}/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(fonte.match(/motivo=\{motivoVazio\}/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(fonte).toContain("t(dicio, 'player.nada-tocando')");
+  });
+
+  it('o menu de ações navega ao álbum e ao artista da faixa atual', () => {
+    expect(fonte).toContain('destinoDoAlbum(tocador.foto)');
+    expect(fonte).toContain('artistasDaFaixa(tocador.foto)');
+    expect(fonte).toContain('player.menu.ir-album');
+    expect(fonte).toContain('rotulo: artista.nome');
   });
 
   it('não mostra o ícone Master no player e deixa a folha com as quatro opções', () => {

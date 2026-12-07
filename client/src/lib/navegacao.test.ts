@@ -17,24 +17,34 @@ describe('secoesVisiveis', () => {
       'Artistas',
       'Álbuns',
       'Músicas',
+      'Mixes',
+      'Playlists',
+      'Baixados',
     ]);
     expect(colecao.map((item) => item.rota)).toEqual([
       '/library/recentes',
       '/library/artistas',
       '/library/albuns',
       '/library/faixas',
+      '/library/mixes',
+      '/library/playlists',
+      '/library/baixados',
     ]);
+  });
+
+  it('mostra mixes com a rota propria quando logada, e nada quando deslogada', () => {
+    const mixes = secoesVisiveis(true).colecao.find((item) => item.id === 'mixes');
+
+    expect(mixes?.rota).toBe('/library/mixes');
+    expect(secoesVisiveis(false).colecao.some((item) => item.id === 'mixes')).toBe(false);
   });
 
   it('a colecao da barra nao carrega o restante da biblioteca', () => {
     const ids = COLECAO.map((item) => item.id);
 
-    expect(ids).not.toContain('mixes');
-    expect(ids).not.toContain('playlists');
     expect(ids).not.toContain('videos');
     expect(ids).not.toContain('compras');
     expect(ids).not.toContain('salvar');
-    expect(ids).not.toContain('baixados');
   });
 
   it('cada area leva o icone pedido pelo dono', () => {
@@ -45,6 +55,9 @@ describe('secoesVisiveis', () => {
       artistas: 'artista',
       albuns: 'album',
       faixas: 'musica',
+      mixes: 'radio',
+      playlists: 'lista-musica',
+      baixados: 'baixados',
     });
   });
 
@@ -101,6 +114,9 @@ describe('secoesVisiveis', () => {
     expect(contagem('Álbuns')).toBe(224);
     expect(contagem('Artistas')).toBe(261);
     expect(contagem('Músicas')).toBe(213);
+    expect(contagem('Playlists')).toBe(11);
+    expect(contagem('Baixados')).toBe(4);
+    expect(contagem('Mixes')).toBeNull();
     expect(contagem('Adições recentes')).toBeNull();
   });
 

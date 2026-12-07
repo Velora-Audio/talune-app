@@ -40,4 +40,32 @@ describe('CabecalhoArtista render', () => {
     expect(body).not.toContain('talune-cover');
     expect(body).toContain('avatar');
   });
+
+  it('só mostra o seguir com aoSeguir e reflete o estado seguindo', () => {
+    const { body: semAcao } = render(CabecalhoArtista, { props: { ...base } });
+
+    expect(semAcao).not.toContain('>Seguir<');
+    expect(semAcao).not.toContain('Seguindo');
+
+    const { body: segue } = render(CabecalhoArtista, {
+      props: { ...base, aoSeguir: () => undefined },
+    });
+
+    expect(segue).toContain('>Seguir<');
+
+    const { body: seguindo } = render(CabecalhoArtista, {
+      props: { ...base, aoSeguir: () => undefined, seguindo: true },
+    });
+
+    expect(seguindo).toContain('Seguindo');
+    expect(seguindo).not.toContain('>Seguir<');
+  });
+
+  it('desabilita o seguir enquanto o toggle está pendente', () => {
+    const { body } = render(CabecalhoArtista, {
+      props: { ...base, aoSeguir: () => undefined, seguirDesabilitado: true },
+    });
+
+    expect(body).toContain('disabled');
+  });
 });

@@ -1,7 +1,26 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/ipc/commands', () => ({
+  catalogAlbum: vi.fn(),
+  catalogArtist: vi.fn(),
+  catalogPlaylist: vi.fn(),
+  playlistDelete: vi.fn(),
+  playlistUpdate: vi.fn(),
+  queuePlay: vi.fn(),
+  queueTrack: vi.fn(),
+  librarySave: vi.fn(),
+  libraryRemove: vi.fn(),
+}));
+
+import { libraryRemove, librarySave } from '../lib/ipc/commands';
+import { salvos } from '../lib/salvos.svelte';
 import { coletarFaixas, descreverErroDetalhe } from './Detail.svelte';
-import type { CatalogDetailSection } from '../lib/ipc/types';
+import type { CatalogDetailSection, LibrarySaveResult } from '../lib/ipc/types';
+
+function respostaSalva(saved: boolean): LibrarySaveResult {
+  return { kind: 'artist', id: 'art-1', saved };
+}
 
 const fonte = readFileSync(new URL('./Detail.svelte', import.meta.url), 'utf8');
 
@@ -195,4 +214,35 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toMatch(/\{#if ehAlbum\}\s*<p class="copyright"/);
   });
 
+});
+
+describe('seguir artista', () => {
+  it('passa o seguir ao cabeçalho chamando o toggle de salvos do artista', () => {
+    expect(fonte).toContain('aoSeguir={alternarArtista}');
+    expect(fonte).toContain("salvos.alternar('artist', idDoArtista");
+    expect(fonte).toContain("salvos.estado('artist', idDoArtista");
+    expect(fonte).toContain("salvos.pendente('artist', idDoArtista");
+    expect(fonte).toContain('seguindo={artistaSalvo}');
+    expect(fonte).toContain('seguirDesabilitado=');
+  });
+
+  it('clicar em Seguir salva o artista e clicar de novo remove', async () => {
+    salvos.esquecer();
+    vi.mocked(librarySave).mockReset();
+    vi.mocked(libraryRemove).mockReset();
+    vi.mocked(librarySave).mockResolvedValue(respostaSalva(true));
+    vi.mocked(libraryRemove).mockResolvedValue(respostaSalva(false));
+
+    await salvos.alternar('artist', 'art-1', false);
+
+    expect(vi.mocked(librarySave)).toHaveBeenCalledWith('artist', 'art-1');
+    expect(vi.mocked(libraryRemove)).not.toHaveBeenCalled();
+    expect(salvos.estado('artist', 'art-1', false)).toBe(true);
+
+    await salvos.alternar('artist', 'art-1', true);
+
+    expect(vi.mocked(libraryRemove)).toHaveBeenCalledWith('artist', 'art-1');
+    expect(salvos.estado('artist', 'art-1', true)).toBe(false);
+    salvos.esquecer();
+  });
 });

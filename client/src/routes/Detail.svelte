@@ -163,6 +163,7 @@
     idDaPlaylist === null ? true : salvos.pendente('playlist', idDaPlaylist),
   );
   let tentativasSalvar = $state(0);
+  let tentativasSeguir = $state(0);
   const exigeLoginSalvar = $derived(tentativasSalvar > 0 && salvos.codigo === 'unauthorized');
   const falhaSalvar = $derived(
     tentativasSalvar > 0 && !exigeLoginSalvar ? salvos.erro : null,
@@ -242,6 +243,7 @@
       estado.tipo = rotaTipo;
       selecionada = null;
       tentativasSalvar = 0;
+      tentativasSeguir = 0;
     }
 
     try {
@@ -328,6 +330,22 @@
   const idDoArtista = $derived(
     ehArtista ? (itemPrincipal?.id ?? (rotaId === '' ? null : rotaId)) : null,
   );
+  const artistaSalvo = $derived(
+    idDoArtista === null ? false : salvos.estado('artist', idDoArtista, itemPrincipal?.saved ?? false),
+  );
+  const artistaPendente = $derived(
+    idDoArtista === null ? true : salvos.pendente('artist', idDoArtista),
+  );
+  const exigeLoginSeguir = $derived(tentativasSeguir > 0 && salvos.codigo === 'unauthorized');
+  const falhaSeguir = $derived(
+    tentativasSeguir > 0 && !exigeLoginSeguir ? salvos.erro : null,
+  );
+
+  async function alternarArtista(): Promise<void> {
+    if (idDoArtista === null) return;
+    tentativasSeguir += 1;
+    await salvos.alternar('artist', idDoArtista, itemPrincipal?.saved ?? false);
+  }
 
   async function embaralharArtista(): Promise<void> {
     if (idDoArtista === null) {
@@ -443,6 +461,9 @@
           seguidores={itemPrincipal?.itemCount}
           aoReproduzir={() => reproduzirFaixas(faixas)}
           aoEmbaralhar={embaralharArtista}
+          aoSeguir={alternarArtista}
+          seguindo={artistaSalvo}
+          seguirDesabilitado={artistaPendente || idDoArtista === null}
           aoCompartilhar={compartilhar}
         />
       {:else}
@@ -512,6 +533,17 @@
             <a class="convite-salvar" href="#/auth">{t(dicio, 'detalhe.entrar')}</a>
           {:else}
             <span>{falhaSalvar}</span>
+          {/if}
+        </p>
+      {/if}
+
+      {#if ehArtista && idDoArtista !== null && (exigeLoginSeguir || falhaSeguir)}
+        <p class="aviso-salvar" role="alert">
+          {#if exigeLoginSeguir}
+            <span>{t(dicio, 'detalhe.seguir.login')}</span>
+            <a class="convite-salvar" href="#/auth">{t(dicio, 'detalhe.entrar')}</a>
+          {:else}
+            <span>{falhaSeguir}</span>
           {/if}
         </p>
       {/if}

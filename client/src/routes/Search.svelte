@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { catalogSearch } from '../lib/ipc/commands';
   import { codigoDoErro, engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
+  import { buscasRecentes } from '../lib/busca/buscasRecentes.svelte';
   import type { CatalogResults, SearchScope } from '../lib/ipc/types';
 
   export type FiltroBusca = 'tudo' | 'artists' | 'albums' | 'playlists' | 'tracks';
@@ -74,6 +75,7 @@
       estadoBusca.resultados = null;
       return;
     }
+    buscasRecentes.registrar(termo);
     estadoBusca.carregando = true;
     estadoBusca.erro = null;
     estadoBusca.offline = false;
@@ -103,6 +105,7 @@
     destinoFaixaNoAlbum,
     type ItemTrilho,
   } from '../components/comum/GradePaginada.svelte';
+  import Cartao from '../components/comum/Cartao.svelte';
   import LinhaFaixa from '../components/comum/LinhaFaixa.svelte';
   import Filtros from '../components/comum/Filtros.svelte';
   import Esqueleto from '../components/comum/Esqueleto.svelte';
@@ -133,6 +136,7 @@
   const albums = $derived(resultados?.albums ?? []);
   const playlists = $derived(resultados?.playlists ?? []);
   const tracks = $derived(resultados?.tracks ?? []);
+  const topo = $derived(resultados?.top ?? null);
   const dicio = $derived(dicionarioAtivo());
   const escopos = $derived(
     ESCOPOS_BUSCA.map((opcao) => ({ ...opcao, rotulo: t(dicio, `busca.escopo.${opcao.id}`) })),
@@ -156,7 +160,7 @@
   const mostrarFaixas = $derived(filtro === 'tudo' || filtro === 'tracks');
 
   const temResultados = $derived(
-    artists.length > 0 || albums.length > 0 || playlists.length > 0 || tracks.length > 0,
+    topo !== null || artists.length > 0 || albums.length > 0 || playlists.length > 0 || tracks.length > 0,
   );
 
   const contagens = $derived<Record<FiltroBusca, number>>({
@@ -221,6 +225,19 @@
     if (!opcao || !proxima) return;
     trocarEscopo(opcao.id);
     proxima.focus();
+  }
+
+  function itemDeTopo(item: CatalogDetailItem): ItemTrilho {
+    return {
+      id: item.id,
+      titulo: item.title,
+      subtitulo: item.subtitle,
+      imagemId: item.imageId,
+      tipo: item.type,
+      artistaId: item.artistId ?? null,
+      albumId: item.albumId ?? null,
+      explicito: item.explicit,
+    };
   }
 
   function itensDe(itens: CatalogDetailItem[]): ItemTrilho[] {
@@ -359,6 +376,25 @@
       <Vazio titulo={filtroVazio} corpo={categoriaVaziaCorpo} />
     {:else}
       <div class="secoes">
+        {#if topo}
+          <section class="top-hit" aria-label={t(dicio, 'busca.top.titulo')}>
+            <h2 class="subtitulo-secao">{t(dicio, 'busca.top.titulo')}</h2>
+            <div class="top-hit-cartao">
+              <Cartao
+                titulo={topo.title}
+                subtitulo={topo.subtitle}
+                imagemId={topo.imageId}
+                images={imagens}
+                tipo={topo.type}
+                artistaId={topo.artistId}
+                explicito={topo.explicit}
+                aoAbrir={() => abrirItem(topo.id, topo.type, topo.albumId)}
+                aoAbrirArtista={topo.artistId ? () => abrirItem(topo.artistId!, 'artist') : null}
+                aoTocar={() => void tocarItem(itemDeTopo(topo))}
+              />
+            </div>
+          </section>
+        {/if}
         {#if mostrarArtistas && artists.length > 0}
           <GradePaginada
             titulo={t(dicio, 'busca.filtro.artists')}
@@ -565,6 +601,17 @@
   .secao-faixas {
     display: block grid;
     gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .top-hit {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .top-hit-cartao {
+    max-inline-size: var(--tl-size-cover-row);
     min-inline-size: 0;
   }
 
