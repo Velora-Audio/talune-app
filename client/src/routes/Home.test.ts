@@ -275,8 +275,13 @@ describe('grade compacta', () => {
 describe('snapshot da home', () => {
   it('restaura o disco ao montar e salva a página ao carregar', () => {
     expect(fonte).toContain("from '../lib/homeSnapshot.svelte'");
-    expect(fonte).toContain('homeSnapshot.restaurar(estadoHome.aba)');
+    expect(fonte).toContain('homeSnapshot.restaurar(aba)');
     expect(fonte).toContain('homeSnapshot.salvar(feed, pagina)');
+  });
+
+  it('restaura uma vez fora do tracking para não afogar o engine em loop', () => {
+    expect(fonte).toContain('snapshotRestaurado');
+    expect(fonte).toContain('untrack(() => {');
   });
 });
 

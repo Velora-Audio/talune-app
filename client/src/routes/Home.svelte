@@ -180,6 +180,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
   import Icone from '../components/Icone.svelte';
   import Segmentado from '../components/comum/Segmentado.svelte';
@@ -318,17 +319,27 @@
   }
 
   let geracaoDeCapas = recargaDeCapas.geracao;
+  // O snapshot restaura uma vez por montagem, fora do tracking: restaurar a
+  // cada run recria o objeto (JSON.parse) e re-dispara o efeito em loop,
+  // afogando o engine com catalog.home.
+  let snapshotRestaurado = false;
 
   $effect(() => {
     recargaDeCapas.rearmar();
-    if (!estadoHome.pagina && !estadoHome.erro) {
-      homeSnapshot.restaurar(estadoHome.aba);
-      if (homeSnapshot.pagina) {
-        estadoHome.pagina = homeSnapshot.pagina;
-        estadoHome.carregando = false;
-      }
+    const aba = estadoHome.aba;
+    if (!snapshotRestaurado) {
+      snapshotRestaurado = true;
+      untrack(() => {
+        if (!estadoHome.pagina && !estadoHome.erro) {
+          homeSnapshot.restaurar(aba);
+          if (homeSnapshot.pagina) {
+            estadoHome.pagina = homeSnapshot.pagina;
+            estadoHome.carregando = false;
+          }
+        }
+      });
     }
-    void carregarHome(estadoHome.aba);
+    void carregarHome(aba);
   });
 
   $effect(() => {
