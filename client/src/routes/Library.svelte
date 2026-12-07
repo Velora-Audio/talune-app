@@ -3,13 +3,70 @@
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { libraryQuery } from '../lib/ipc/commands';
   import { codigoDoErro, engineIndisponivel } from '../lib/ipc/falha';
+  import type { ItemSalvarMaisTarde } from '../lib/ipc/salvarMaisTarde';
   import { baixados } from '../lib/baixados.svelte';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
   import { descreverErroBiblioteca, rotuloTotal } from '../lib/colecaoTexto';
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { t as traduzir } from '../lib/i18n/dicionario';
   import { rotuloDeTitulo } from '../lib/rotulo';
   import type { LibraryItem, LibraryKind, LibrarySort } from '../lib/ipc/types';
 
-  export type ModoColecao = 'grade' | 'lista' | 'wip';
+  export type ModoColecao = 'grade' | 'lista' | 'wip' | 'salvar';
+
+  export const ACAO_SALVAR = 'salvar-mais-tarde';
+
+  export type IdAbaSalvar = 'todas' | 'albuns' | 'faixas' | 'artistas' | 'playlists' | 'videos';
+
+  export interface AbaSalvar {
+    id: IdAbaSalvar;
+    kind: string | null;
+  }
+
+  export const ABAS_SALVAR: readonly AbaSalvar[] = [
+    { id: 'todas', kind: null },
+    { id: 'albuns', kind: 'albums' },
+    { id: 'faixas', kind: 'tracks' },
+    { id: 'artistas', kind: 'artists' },
+    { id: 'playlists', kind: 'playlists' },
+    { id: 'videos', kind: 'videos' },
+  ];
+
+  export function filtrarSalvar(
+    itens: readonly ItemSalvarMaisTarde[],
+    aba: IdAbaSalvar,
+  ): ItemSalvarMaisTarde[] {
+    const definicao = ABAS_SALVAR.find((candidata) => candidata.id === aba);
+    if (!definicao || !definicao.kind) return [...itens];
+    return itens.filter((item) => item.kind === definicao.kind);
+  }
+
+  export function entradasSalvarFaixa(salva: boolean, dicio: Dicionario): EntradaMenu[] {
+    return [
+      { tipo: 'separador', id: 'separador-salvar' },
+      {
+        tipo: 'item',
+        id: ACAO_SALVAR,
+        rotulo: traduzir(dicio, salva ? 'salvar.menu.remover' : 'salvar.menu.adicionar'),
+      },
+    ];
+  }
+
+  export type SecaoOffline = 'albums' | 'artists' | 'tracks' | 'playlists';
+
+  // Chip offline por seção: conta só o pronto (baixados.itens), sem persistir.
+  export function contarOfflinePorSecao(
+    itens: readonly { type: string | null }[],
+  ): Record<SecaoOffline, number> {
+    const contas: Record<SecaoOffline, number> = { albums: 0, artists: 0, tracks: 0, playlists: 0 };
+    for (const item of itens) {
+      if (item.type === 'album') contas.albums += 1;
+      else if (item.type === 'artist') contas.artists += 1;
+      else if (item.type === 'track') contas.tracks += 1;
+      else if (item.type === 'playlist') contas.playlists += 1;
+    }
+    return contas;
+  }
 
   export interface DefinicaoColecao {
     id: string;
@@ -100,9 +157,9 @@
     salvar: {
       id: 'salvar',
       rotulo: 'Salvar para depois',
-      descricao: 'Salvar para depois ainda não tem método no contrato da biblioteca.',
+      descricao: 'Itens guardados para ouvir mais tarde.',
       kind: null,
-      modo: 'wip',
+      modo: 'salvar',
     },
     baixados: {
       id: 'baixados',
@@ -232,7 +289,9 @@
     entradasDoMenuFaixa,
   } from '../lib/colecaoMenu';
   import Filtros from '../components/comum/Filtros.svelte';
-  import { dicionarioAtivo, idiomaAtual, t } from '../lib/i18n/index';
+  import { dicionarioAtivo, formatarNumero, idiomaAtual, t } from '../lib/i18n/index';
+  import { salvarMaisTardeDefinir, salvarMaisTardeListar } from '../lib/ipc/salvarMaisTarde';
+  import { TIPO_CARGA, cargaParaTexto } from '../components/nav/PastaArvore.svelte';
   import {
     abaDoSlug,
     contagensDaColecao,
@@ -297,6 +356,16 @@
   let erroFila = $state<string | null>(null);
   let ocupadoId = $state<string | null>(null);
   let pedidoAtual = 0;
+  let salvarItens = $state<{ kind: string; id: string }[]>([]);
+  let salvarNext = $state<string | null>(null);
+  let salvarCarregando = $state(false);
+  let salvarCarregandoMais = $state(false);
+  let salvarErro = $state<string | null>(null);
+  let salvarOffline = $state(false);
+  let salvarAba = $state<IdAbaSalvar>('todas');
+  let salvarIds = $state<Set<string>>(new Set());
+  let salvarIdsProntos = $state(false);
+  let offlinePronto = $state(false);
 
   let exigeLoginLista = $state(false);
 
@@ -327,6 +396,21 @@
     filtrosDasAbas(abaAtiva ?? '', contagens, (id) => t(dicio, `biblioteca.colecao.${id}`)),
   );
   const temMais = $derived(itens.length < total);
+  const offlinePorSecao = $derived(contarOfflinePorSecao(baixados.itens));
+  const offlineDaLista = $derived(
+    definicao?.kind && definicao.kind !== 'favorites'
+      ? (offlinePorSecao[definicao.kind] ?? 0)
+      : 0,
+  );
+  const salvarFiltrados = $derived(filtrarSalvar(salvarItens, salvarAba));
+  const filtrosSalvar = $derived(
+    ABAS_SALVAR.map((aba) => ({
+      id: aba.id,
+      rotulo: t(dicio, `salvar.aba.${aba.id}`),
+      ativo: aba.id === salvarAba,
+      contagem: filtrarSalvar(salvarItens, aba.id).length,
+    })),
+  );
 
   function abrirAba(id: string): void {
     const aba = abaDoSlug(id);
@@ -358,7 +442,10 @@
   $effect(() => {
     const colecao = definicao;
     const ordem = ordenacaoEfetiva;
-    if (colecao === null || (colecao.kind === null && colecao.id !== 'baixados')) {
+    if (
+      colecao === null ||
+      (colecao.kind === null && colecao.id !== 'baixados' && colecao.id !== 'salvar')
+    ) {
       pedidoAtual += 1;
       itens = [];
       total = 0;
@@ -369,12 +456,26 @@
       exigeLoginLista = false;
       return;
     }
+    if (colecao.id === 'salvar') {
+      pedidoAtual += 1;
+      itens = [];
+      total = 0;
+      untrack(() => void carregarSalvar());
+      return;
+    }
     const kind = colecao.kind;
     if (kind === null) {
       untrack(() => void baixados.carregar());
       return;
     }
-    untrack(() => void prepararLista(kind, ordem));
+    offlinePronto = false;
+    untrack(() => {
+      void baixados.carregar().finally(() => {
+        offlinePronto = true;
+      });
+      if (kind === 'tracks') void garantirSalvarIds();
+      void prepararLista(kind, ordem);
+    });
   });
 
   function sincronizacaoPendente(): boolean {
@@ -386,7 +487,7 @@
     if (preparando) return;
     preparando = true;
     try {
-      await Promise.all([recentesAlbum.carregarPrimeira(), carregarHub()]);
+      await Promise.all([recentesAlbum.carregarPrimeira(), carregarHub(), baixados.carregar()]);
       if (sincronizacaoPendente()) {
         const resposta = await colecaoSync.garantir();
         if (resposta !== null) {
@@ -427,8 +528,109 @@
       void tocarFaixa(itens.findIndex((candidata) => candidata.id === aberto.faixa.id));
       return;
     }
+    if (acao === ACAO_SALVAR) {
+      void alternarSalvarFaixa(aberto.faixa);
+      return;
+    }
     const destino = destinoDaAcaoDoMenu(acao, aberto.faixa);
     if (destino) location.hash = destino;
+  }
+
+  function chaveSalvar(kind: string, id: string): string {
+    return `${kind}:${id}`;
+  }
+
+  async function garantirSalvarIds(): Promise<void> {
+    if (salvarIdsProntos) return;
+    salvarIdsProntos = true;
+    try {
+      const pagina = await salvarMaisTardeListar();
+      salvarIds = new Set(pagina.items.map((item) => chaveSalvar(item.kind, item.id)));
+    } catch {
+      salvarIdsProntos = false;
+    }
+  }
+
+  async function alternarSalvarFaixa(faixa: LibraryItem): Promise<void> {
+    const chave = chaveSalvar('tracks', faixa.id);
+    const salvar = !salvarIds.has(chave);
+    try {
+      await salvarMaisTardeDefinir('tracks', faixa.id, salvar);
+      const proximos = new Set(salvarIds);
+      if (salvar) proximos.add(chave);
+      else proximos.delete(chave);
+      salvarIds = proximos;
+    } catch {
+      erroFila = t(dicio, 'salvar.erro');
+    }
+  }
+
+  async function carregarSalvar(): Promise<void> {
+    salvarCarregando = true;
+    salvarErro = null;
+    salvarOffline = false;
+    try {
+      const pagina = await salvarMaisTardeListar();
+      salvarItens = pagina.items;
+      salvarNext = pagina.next;
+      salvarIds = new Set(pagina.items.map((item) => chaveSalvar(item.kind, item.id)));
+      salvarIdsProntos = pagina.next === null;
+    } catch (falha) {
+      salvarErro = descreverErroBiblioteca(falha);
+      salvarOffline = engineIndisponivel(falha, salvarErro);
+    } finally {
+      salvarCarregando = false;
+    }
+  }
+
+  async function carregarMaisSalvar(): Promise<void> {
+    if (!salvarNext || salvarCarregandoMais) return;
+    salvarCarregandoMais = true;
+    try {
+      const pagina = await salvarMaisTardeListar(salvarNext);
+      salvarItens = [...salvarItens, ...pagina.items];
+      salvarNext = pagina.next;
+      const proximos = new Set(salvarIds);
+      for (const item of pagina.items) proximos.add(chaveSalvar(item.kind, item.id));
+      salvarIds = proximos;
+      if (pagina.next === null) salvarIdsProntos = true;
+    } catch (falha) {
+      salvarErro = descreverErroBiblioteca(falha);
+      salvarOffline = engineIndisponivel(falha, salvarErro);
+    } finally {
+      salvarCarregandoMais = false;
+    }
+  }
+
+  async function tirarSalvar(item: { kind: string; id: string }): Promise<void> {
+    try {
+      await salvarMaisTardeDefinir(item.kind, item.id, false);
+      salvarItens = salvarItens.filter(
+        (candidato) => !(candidato.kind === item.kind && candidato.id === item.id),
+      );
+      const proximos = new Set(salvarIds);
+      proximos.delete(chaveSalvar(item.kind, item.id));
+      salvarIds = proximos;
+    } catch (falha) {
+      salvarErro = descreverErroBiblioteca(falha);
+      salvarOffline = engineIndisponivel(falha, salvarErro);
+    }
+  }
+
+  function rotuloKindSalvar(kind: string): string {
+    const aba = ABAS_SALVAR.find((candidata) => candidata.kind === kind);
+    if (!aba) return kind;
+    return t(dicio, `salvar.aba.${aba.id}`);
+  }
+
+  function aoArrastarFaixa(evento: DragEvent, id: string): void {
+    evento.dataTransfer?.setData(TIPO_CARGA, cargaParaTexto({ tipo: 'faixa', id }));
+    if (evento.dataTransfer) evento.dataTransfer.effectAllowed = 'copy';
+  }
+
+  function aoArrastarPlaylist(evento: DragEvent, id: string): void {
+    evento.dataTransfer?.setData(TIPO_CARGA, cargaParaTexto({ tipo: 'playlist', id }));
+    if (evento.dataTransfer) evento.dataTransfer.effectAllowed = 'move';
   }
 
   function abrirRecente(id: string): void {
@@ -656,6 +858,13 @@
   }
 </script>
 
+{#snippet chipOffline(n: number)}
+  <p class="chip-offline">
+    <Icone nome="baixados" tamanho="pequeno" />
+    <span>{t(dicio, 'colecao.offline.chip', { n: formatarNumero(n, idioma) })}</span>
+  </p>
+{/snippet}
+
 {#snippet carrossel(
   titulo: string,
   rotaTudo: string,
@@ -669,34 +878,41 @@
   aguardando = false,
   corpoVazio: string,
   ocupado: string | null = null,
+  offlineProntos: number | null = null,
 )}
   {#if (carregando || aguardando) && itens.length === 0}
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
+      {#if (offlineProntos ?? 0) > 0}{@render chipOffline(offlineProntos ?? 0)}{/if}
       <Esqueleto variante="grade" rotulo={t(dicio, 'biblioteca.carrossel.carregando', { titulo })} quantidade={4} />
     </div>
   {:else if erro}
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
+      {#if (offlineProntos ?? 0) > 0}{@render chipOffline(offlineProntos ?? 0)}{/if}
       <Falha mensagem={erro} offline={offline} aoTentarDeNovo={aoRecarregar} />
       <VerTudo href={rotaTudo} rotulo={t(dicio, 'comum.ver-tudo-em', { titulo })} />
     </div>
   {:else if itens.length === 0}
     <div class="grupo">
       <h2 class="titulo-grupo">{titulo}</h2>
+      {#if (offlineProntos ?? 0) > 0}{@render chipOffline(offlineProntos ?? 0)}{/if}
       <Vazio titulo={t(dicio, 'biblioteca.carrossel.vazio', { titulo })} corpo={corpoVazio} />
       <VerTudo href={rotaTudo} rotulo={t(dicio, 'comum.ver-tudo-em', { titulo })} />
     </div>
   {:else}
-    <Trilho
-      titulo={titulo}
-      itens={itens}
-      images={MOLDE_DE_CAPA_LOCAL}
-      verTudo={rotaTudo}
-      aoAbrirItem={aoAbrirItem}
-      aoTocarItem={aoTocarItem}
-      ocupadoId={ocupado}
-    />
+    <div class="grupo">
+      {#if (offlineProntos ?? 0) > 0}{@render chipOffline(offlineProntos ?? 0)}{/if}
+      <Trilho
+        titulo={titulo}
+        itens={itens}
+        images={MOLDE_DE_CAPA_LOCAL}
+        verTudo={rotaTudo}
+        aoAbrirItem={aoAbrirItem}
+        aoTocarItem={aoTocarItem}
+        ocupadoId={ocupado}
+      />
+    </div>
   {/if}
 {/snippet}
 
@@ -784,6 +1000,7 @@
         sincronizando || preparando,
         t(dicio, 'biblioteca.carrossel.semItensRecentes'),
         ocupadoId,
+        null,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.artistas'),
@@ -798,6 +1015,7 @@
         sincronizando || preparando,
         t(dicio, 'biblioteca.carrossel.semItens'),
         ocupadoId,
+        offlinePorSecao.artists,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.albuns'),
@@ -812,6 +1030,7 @@
         sincronizando || preparando,
         t(dicio, 'biblioteca.carrossel.semItens'),
         ocupadoId,
+        offlinePorSecao.albums,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.faixas'),
@@ -825,6 +1044,8 @@
         (item) => void tocarHub(item),
         sincronizando || preparando,
         t(dicio, 'biblioteca.carrossel.semItens'),
+        undefined,
+        offlinePorSecao.tracks,
       )}
       {@render carrossel(
         t(dicio, 'biblioteca.grupo.playlists'),
@@ -839,6 +1060,7 @@
         sincronizando || preparando,
         t(dicio, 'biblioteca.carrossel.semItens'),
         ocupadoId,
+        offlinePorSecao.playlists,
       )}
 
       <nav class="mais-colecoes" aria-label={t(dicio, 'biblioteca.maisColecoes')}>
@@ -859,6 +1081,11 @@
         <p class="total">{rotuloTotal(total, dicio, idioma)}</p>
       {:else if definicao.id === 'baixados' && baixados.total > 0}
         <p class="total">{rotuloTotal(baixados.total, dicio, idioma)}</p>
+      {/if}
+      {#if definicao.kind && offlineDaLista > 0}
+        {@render chipOffline(offlineDaLista)}
+      {:else if definicao.kind && offlinePronto && !baixados.erro}
+        <p class="offline-vazio">{t(dicio, 'colecao.offline.vazio')}</p>
       {/if}
     </div>
 
@@ -951,6 +1178,67 @@
   >
   {#if definicao.modo === 'wip'}
     <Vazio titulo={t(dicio, 'biblioteca.emConstrucao')} corpo={descricaoColecao} glifo="aviso" />
+  {:else if definicao.id === 'salvar'}
+    <Filtros
+      filtros={filtrosSalvar}
+      aoAlternar={(id) => {
+        salvarAba = id as IdAbaSalvar;
+      }}
+      rotulo={rotuloColecao ?? ''}
+      idPrefixo="salvar-aba"
+      painelId="salvar-painel"
+    />
+    <div class="painel-salvar" id="salvar-painel" role="tabpanel" aria-labelledby={`salvar-aba-${salvarAba}`}>
+      {#if salvarCarregando && salvarItens.length === 0}
+        <Esqueleto variante="lista" rotulo={t(dicio, 'carregando')} quantidade={6} />
+      {:else if salvarErro && salvarItens.length === 0}
+        <Falha
+          mensagem={salvarErro}
+          offline={salvarOffline}
+          aoTentarDeNovo={() => void carregarSalvar()}
+        />
+      {:else if salvarFiltrados.length === 0}
+        <Vazio titulo={t(dicio, 'salvar.vazio.titulo')} corpo={t(dicio, 'salvar.vazio.corpo')} />
+      {:else if salvarAba === 'videos'}
+        <ul class="salvar-videos">
+          {#each salvarFiltrados as item (item.id)}
+            <li class="salvar-video">
+              <span class="salvar-video-id">{item.id}</span>
+              <Botao
+                variante="secundario"
+                rotulo={t(dicio, 'salvar.menu.remover')}
+                aoClicar={() => void tirarSalvar(item)}
+              >
+                {t(dicio, 'salvar.menu.remover')}
+              </Botao>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <ul class="salvar-lista">
+          {#each salvarFiltrados as item (item.id)}
+            <li class="salvar-linha">
+              <span class="salvar-kind">{rotuloKindSalvar(item.kind)}</span>
+              <span class="salvar-id">{item.id}</span>
+              <Botao
+                variante="secundario"
+                rotulo={t(dicio, 'salvar.menu.remover')}
+                aoClicar={() => void tirarSalvar(item)}
+              >
+                {t(dicio, 'salvar.menu.remover')}
+              </Botao>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if salvarNext}
+        <div class="mais">
+          <Botao desabilitado={salvarCarregandoMais} aoClicar={() => void carregarMaisSalvar()}>
+            {salvarCarregandoMais ? t(dicio, 'carregando') : t(dicio, 'carregar-mais')}
+          </Botao>
+        </div>
+      {/if}
+    </div>
   {:else if definicao.id === 'baixados'}
     {#if (baixados.carregando || sincronizando) && baixados.itens.length === 0}
       <Esqueleto variante="lista" rotulo={t(dicio, 'carregando')} quantidade={6} />
@@ -985,7 +1273,13 @@
       <CabecalhoColunas album={false} />
       <div class="lista-faixas">
         {#each baixados.itens as faixa, indice (faixa.id)}
-          <div class="linha-baixado">
+          <div
+            class="linha-baixado"
+            role="group"
+            aria-label={rotuloDeTitulo(faixa.id, faixa.title)}
+            draggable="true"
+            ondragstart={(evento) => aoArrastarFaixa(evento, faixa.id)}
+          >
             <LinhaFaixa
               id={faixa.id}
               titulo={rotuloDeTitulo(faixa.id, faixa.title)}
@@ -1069,28 +1363,36 @@
       <CabecalhoColunas album={false} favorito menu />
       <div class="lista-faixas">
         {#each itens as faixa, indice (faixa.id)}
-          <LinhaFaixa
-            id={faixa.id}
-            titulo={rotuloDeTitulo(faixa.id, faixa.title)}
-            numero={indice + 1}
-            artista={faixa.subtitle}
-            imagemId={faixa.imageId}
-            images={MOLDE_DE_CAPA_LOCAL}
-            duracaoMs={faixa.durationMs}
-            artistaId={faixa.artistId}
-            explicito={faixa.explicit}
-            colunas
-            mostrarAlbum={false}
-            favorita={salvos.estado('track', faixa.id, faixa.saved)}
-            aoFavoritar={(id) => void salvos.alternar('track', id, faixa.saved)}
-            aoAbrirMenu={abrirMenu}
-            tocando={tocador.faixaId === faixa.id && tocador.tocando}
-            selecionada={selecionada === faixa.id}
-            aoSelecionar={(id) => {
-              selecionada = id;
-            }}
-            aoTocar={() => void tocarFaixa(indice)}
-          />
+          <div
+            class="arrastavel"
+            role="group"
+            aria-label={rotuloDeTitulo(faixa.id, faixa.title)}
+            draggable="true"
+            ondragstart={(evento) => aoArrastarFaixa(evento, faixa.id)}
+          >
+            <LinhaFaixa
+              id={faixa.id}
+              titulo={rotuloDeTitulo(faixa.id, faixa.title)}
+              numero={indice + 1}
+              artista={faixa.subtitle}
+              imagemId={faixa.imageId}
+              images={MOLDE_DE_CAPA_LOCAL}
+              duracaoMs={faixa.durationMs}
+              artistaId={faixa.artistId}
+              explicito={faixa.explicit}
+              colunas
+              mostrarAlbum={false}
+              favorita={salvos.estado('track', faixa.id, faixa.saved)}
+              aoFavoritar={(id) => void salvos.alternar('track', id, faixa.saved)}
+              aoAbrirMenu={abrirMenu}
+              tocando={tocador.faixaId === faixa.id && tocador.tocando}
+              selecionada={selecionada === faixa.id}
+              aoSelecionar={(id) => {
+                selecionada = id;
+              }}
+              aoTocar={() => void tocarFaixa(indice)}
+            />
+          </div>
         {/each}
       </div>
 
@@ -1100,7 +1402,10 @@
           rotulo={t(dicio, 'biblioteca.acoes.faixa', { titulo: rotuloDeTitulo(aberto.faixa.id, aberto.faixa.title) })}
           titulo={rotuloDeTitulo(aberto.faixa.id, aberto.faixa.title)}
           subtitulo={aberto.faixa.subtitle}
-          itens={entradasDoMenuFaixa(aberto.faixa)}
+          itens={[
+            ...entradasDoMenuFaixa(aberto.faixa),
+            ...entradasSalvarFaixa(salvarIds.has(chaveSalvar('tracks', aberto.faixa.id)), dicio),
+          ]}
           x={aberto.x}
           y={aberto.y}
           aoAcionar={acionarMenu}
@@ -1112,21 +1417,31 @@
     {:else}
       <div class="grade">
         {#each itens as item (item.id)}
-          <Cartao
-            titulo={rotuloDeTitulo(item.id, item.title)}
-            subtitulo={item.type === 'album' ? subtituloDoAlbum(item) : item.subtitle}
-            imagemId={item.imageId}
-            images={MOLDE_DE_CAPA_LOCAL}
-            tipo={item.type}
-            artistaId={item.artistId}
-            explicito={item.explicit}
-            aoAbrir={() => abrirItem(item)}
-            aoAbrirArtista={item.artistId
-              ? () => {
-                  location.hash = `#/detail/${encodeURIComponent(item.artistId!)}?tipo=artist`;
-                }
-              : null}
-          />
+          <div
+            class="arrastavel"
+            role="group"
+            aria-label={rotuloDeTitulo(item.id, item.title)}
+            draggable={item.type === 'playlist'}
+            ondragstart={(evento) => {
+              if (item.type === 'playlist') aoArrastarPlaylist(evento, item.id);
+            }}
+          >
+            <Cartao
+              titulo={rotuloDeTitulo(item.id, item.title)}
+              subtitulo={item.type === 'album' ? subtituloDoAlbum(item) : item.subtitle}
+              imagemId={item.imageId}
+              images={MOLDE_DE_CAPA_LOCAL}
+              tipo={item.type}
+              artistaId={item.artistId}
+              explicito={item.explicit}
+              aoAbrir={() => abrirItem(item)}
+              aoAbrirArtista={item.artistId
+                ? () => {
+                    location.hash = `#/detail/${encodeURIComponent(item.artistId!)}?tipo=artist`;
+                  }
+                : null}
+            />
+          </div>
         {/each}
       </div>
     {/if}
@@ -1428,5 +1743,101 @@
     margin-block-start: var(--tl-space-xs);
     padding-block: var(--tl-space-sm);
     padding-inline: var(--tl-space-md);
+  }
+
+  .chip-offline {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xs);
+    inline-size: fit-content;
+    margin: 0;
+    padding-block: var(--tl-space-xxs);
+    padding-inline: var(--tl-space-sm);
+    border-radius: var(--tl-radius-pill);
+    background-color: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-size-micro);
+  }
+
+  .offline-vazio {
+    margin: 0;
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-size-micro);
+  }
+
+  .arrastavel {
+    display: block flow;
+    min-inline-size: 0;
+  }
+
+  .painel-salvar {
+    display: block grid;
+    gap: var(--tl-space-md);
+    min-inline-size: 0;
+  }
+
+  .salvar-lista {
+    display: block grid;
+    gap: var(--tl-space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .salvar-linha {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+    padding-block: var(--tl-space-xs);
+    padding-inline: var(--tl-space-sm);
+    border-radius: var(--tl-radius-md);
+  }
+
+  .salvar-kind {
+    flex: none;
+    padding-block: var(--tl-space-xxs);
+    padding-inline: var(--tl-space-sm);
+    border-radius: var(--tl-radius-pill);
+    background-color: var(--tl-color-surface-raised);
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-size-micro);
+  }
+
+  .salvar-id {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
+  }
+
+  .salvar-videos {
+    display: block grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tl-size-rail-collapsed), 1fr));
+    gap: var(--tl-space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .salvar-video {
+    display: block grid;
+    gap: var(--tl-space-xs);
+    align-content: end;
+    padding: var(--tl-space-sm);
+    border-radius: var(--tl-radius-md);
+    background-color: var(--tl-color-surface-raised);
+    aspect-ratio: 16 / 9;
+  }
+
+  .salvar-video-id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-size-micro);
   }
 </style>

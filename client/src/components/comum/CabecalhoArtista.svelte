@@ -25,6 +25,7 @@
 <script lang="ts">
   import Icone from '../Icone.svelte';
   import Botao from './Botao.svelte';
+  import ModalCompartilhar from './ModalCompartilhar.svelte';
   import { dicionarioAtivo, t } from '../../lib/i18n/index';
   import { urlDaCapa } from '../../lib/ipc/capas';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
@@ -41,6 +42,9 @@
     seguindo?: boolean;
     seguirDesabilitado?: boolean;
     aoCompartilhar?: (() => void) | null;
+    compartilharAberto?: boolean;
+    linkCompartilhar?: string | null;
+    aoFecharCompartilhar?: (() => void) | null;
     aoReportar?: (() => void) | null;
     aoAbrirMenu?: (() => void) | null;
   }
@@ -56,6 +60,9 @@
     seguindo = false,
     seguirDesabilitado = false,
     aoCompartilhar = null,
+    compartilharAberto = false,
+    linkCompartilhar = null,
+    aoFecharCompartilhar = null,
     aoReportar = null,
     aoAbrirMenu = null,
   }: Propriedades = $props();
@@ -149,6 +156,15 @@
       {/if}
     </div>
   </div>
+
+  {#if compartilharAberto && aoFecharCompartilhar}
+    <ModalCompartilhar
+      link={linkCompartilhar ?? ''}
+      embed={`<iframe src="${linkCompartilhar ?? ''}"></iframe>`}
+      aberto={compartilharAberto}
+      aoFechar={aoFecharCompartilhar}
+    />
+  {/if}
 </header>
 
 <style>
@@ -305,4 +321,5 @@
         color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
   }
+
 </style>

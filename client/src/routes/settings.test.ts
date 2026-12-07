@@ -548,4 +548,47 @@ describe('tela de configurações', () => {
   it('não injeta HTML cru', () => {
     expect(fonte).not.toContain('{@html}');
   });
+
+  it('o crossfade mora na linha de qualidade e trava no modo exclusivo', () => {
+    const { body } = render(Settings);
+
+    expect(fonte).toContain('CrossfadeControle');
+    expect(fonte).toContain('desabilitado={saidaAudio.exclusivo ?? false}');
+    expect(body).toContain('>Crossfade<');
+    expect(body.indexOf('id="audio.qualidade"')).toBeLessThan(body.indexOf('>Crossfade<'));
+    expect(body.indexOf('>Crossfade<')).toBeLessThan(body.indexOf('id="audio.saida"'));
+    expect(idsVisiveis(itens, 'crossfade').has('audio.qualidade')).toBe(true);
+  });
+
+  it('o armazenamento esvazia e otimiza o cache com tamanho do shell', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="sobre.armazenamento"');
+    expect(body).toContain('Esvaziar cache');
+    expect(body).toContain('Otimizar cache');
+    expect(fonte).toContain('cacheLimpar()');
+    expect(fonte).toContain('cachePodar()');
+    expect(fonte).toContain('cache.esvaziado');
+    expect(fonte).toContain('cache.otimizado');
+    expect(fonte).toContain('cache.erro');
+    expect(idsVisiveis(itens, 'armazenamento').has('sobre.armazenamento')).toBe(true);
+    expect(idsVisiveis(itens, 'esvaziar').has('sobre.armazenamento')).toBe(true);
+    expect(idsVisiveis(itens, 'otimizar').has('sobre.armazenamento')).toBe(true);
+  });
+
+  it('a janela oferece iniciar com o sistema e minimizado', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="janela.autostart"');
+    expect(body).toContain('id="janela.minimizado"');
+    expect(body).toContain('Iniciar com o sistema');
+    expect(body).toContain('Iniciar minimizado');
+    expect(fonte).toContain('autostart.carregar()');
+    expect(fonte).toContain('autostart.definir(ligado)');
+    expect(fonte).toContain('marcado={autostart.ligado}');
+    expect(fonte).toContain('marcado={fecharContinuaTocando.ligado}');
+    expect(idsVisiveis(itens, 'autostart').has('janela.autostart')).toBe(true);
+    expect(idsVisiveis(itens, 'minimizado').has('janela.minimizado')).toBe(true);
+    expect(idsVisiveis(itens, 'iniciar com o sistema').has('janela.autostart')).toBe(true);
+  });
 });

@@ -80,6 +80,8 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("catalog_playlist", methods::CATALOG_PLAYLIST),
     ("catalog_more", methods::CATALOG_MORE),
     ("catalog_album_credits", methods::CATALOG_ALBUM_CREDITS),
+    ("catalog_album_review", methods::CATALOG_ALBUM_REVIEW),
+    ("catalog_artist_bio", methods::CATALOG_ARTIST_BIO),
     ("collection_mixes", methods::COLLECTION_MIXES),
     ("collection_feed", methods::COLLECTION_FEED),
     ("conta_get", methods::ACCOUNT_ME),
@@ -95,6 +97,9 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("activity_timeline", methods::ACTIVITY_TIMELINE),
     ("activity_top_artists", methods::ACTIVITY_TOP_ARTISTS),
     ("letra_get", methods::LYRICS),
+    ("video_get", methods::VIDEO_GET),
+    ("cache_limpar", methods::CACHE_CLEAR),
+    ("cache_podar", methods::CACHE_PRUNE),
     ("cover_animated_get", methods::SETTINGS_GET),
     ("cover_animated_set", methods::SETTINGS_SET),
     ("scrobble_status", methods::SCROBBLE_STATUS),
@@ -105,6 +110,16 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("scrobble_enabled_set", methods::SETTINGS_SET),
     ("explicit_allow_get", methods::SETTINGS_GET),
     ("explicit_allow_set", methods::SETTINGS_SET),
+    ("salvar_mais_tarde_listar", methods::COLLECTION_SAVE_LATER),
+    // definir alterna ADD/REMOVE; o mapa registra a direção primária.
+    ("salvar_mais_tarde_definir", methods::COLLECTION_SAVE_LATER_ADD),
+    ("pastas_listar", methods::FOLDERS_LIST),
+    ("pastas_criar", methods::FOLDERS_CREATE),
+    ("pastas_apagar", methods::FOLDERS_DELETE),
+    ("pastas_mover", methods::FOLDERS_MOVE),
+    ("playlist_definir_capa", methods::PLAYLIST_COVER),
+    ("uploads_criar_release", methods::UPLOADS_CREATE_RELEASE),
+    ("uploads_criar_faixa", methods::UPLOADS_CREATE_TRACK),
 ];
 
 #[test]

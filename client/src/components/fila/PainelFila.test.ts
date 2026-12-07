@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import PainelFila from './PainelFila.svelte';
+import PainelFila, { comAcoesRicas } from './PainelFila.svelte';
 import { FilaPainel, type ItemFila } from '../../lib/fila/filaPainel.svelte';
 import type { LibraryHistoryEntry, QueueStatus, QueueView, TrackRef } from '../../lib/ipc/types';
 
@@ -538,5 +538,60 @@ describe('PainelFila', () => {
     expect(origem).toContain('fila.painel-rotulo');
     expect(origem).toContain('var(--tl-size-queue-panel)');
     expect(origem).toContain('prefers-reduced-motion: no-preference');
+  });
+});
+
+describe('PainelFila rica', () => {
+  it('o rodapé oferece pular ocorrência e restaurar junto do limpar', () => {
+    const { body } = render(PainelFila, { props: { fila: painelAberto() } });
+
+    expect(body).toContain('Limpar fila');
+    expect(body).toContain('Pular ocorrência');
+    expect(body).toContain('Restaurar');
+  });
+
+  it('pular e restaurar chamam o core e recarregam a fila, com erro próprio', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('queueSkipOccurrence()');
+    expect(origem).toContain('queueRestore()');
+    expect(origem).toContain('fila.carregar()');
+    expect(origem).toContain('fila.rica.erro');
+  });
+
+  it('bloquear/desbloquear artista chama o core com id e nome e recarrega', () => {
+    const origem = fonte();
+
+    expect(origem).toContain('queueBlockArtist(');
+    expect(origem).toContain('queueUnblockArtist(');
+    expect(origem).toContain('bloquear-artista');
+    expect(origem).toContain('desbloquear-artista');
+  });
+
+  it('anexa não-tocar-este-artista ao menu da linha, com separador', () => {
+    const base = [{ tipo: 'item', id: 'tocar', rotulo: 'Tocar' }] as const;
+    const faixa = item('11', 'Fio de Luz', 252_000);
+
+    const comBloqueio = comAcoesRicas([...base], faixa, false);
+    const ultimo = comBloqueio.at(-1);
+
+    expect(comBloqueio.map((entrada) => entrada.id)).toEqual([
+      'tocar',
+      'separador-fila-rica',
+      'bloquear-artista',
+    ]);
+    expect(ultimo?.tipo).toBe('item');
+    expect(comAcoesRicas([...base], faixa, true).at(-1)?.id).toBe('desbloquear-artista');
+  });
+
+  it('sem artistaId não anexa nada e sem base não separa', () => {
+    const faixa = item('11', 'Fio de Luz', 252_000);
+    const semArtista = { ...faixa, artistaId: null };
+    const base = [{ tipo: 'item', id: 'tocar', rotulo: 'Tocar' }] as const;
+
+    expect(comAcoesRicas([...base], semArtista, false)).toEqual([...base]);
+    expect(comAcoesRicas([], faixa, false).map((entrada) => entrada.id)).toEqual([
+      'bloquear-artista',
+    ]);
   });
 });

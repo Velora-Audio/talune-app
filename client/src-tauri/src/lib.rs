@@ -238,6 +238,11 @@ pub fn run() {
         )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--minimized"]),
+        ))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -378,6 +383,8 @@ pub fn run() {
             commands::auth_abrir_navegador,
             commands::auth_logout,
             commands::cache_tamanho,
+            commands::cache_limpar,
+            commands::cache_podar,
             commands::catalog_search,
             commands::catalog_suggest,
             commands::catalog_home,
@@ -425,10 +432,13 @@ pub fn run() {
             commands::catalog_playlist,
             commands::catalog_more,
             commands::catalog_album_credits,
+            commands::catalog_album_review,
+            commands::catalog_artist_bio,
             commands::collection_mixes,
             commands::collection_feed,
             commands::conta_get,
             commands::letra_get,
+            commands::video_get,
             commands::playlist_create,
             commands::playlist_update,
             commands::playlist_delete,
@@ -460,7 +470,16 @@ pub fn run() {
             commands::updater_adiar,
             commands::updater_auto_get,
             commands::updater_auto_set,
-            commands::trace_ui
+            commands::trace_ui,
+            commands::salvar_mais_tarde_listar,
+            commands::salvar_mais_tarde_definir,
+            commands::pastas_listar,
+            commands::pastas_criar,
+            commands::pastas_apagar,
+            commands::pastas_mover,
+            commands::playlist_definir_capa,
+            commands::uploads_criar_release,
+            commands::uploads_criar_faixa
         ])
         .build(tauri::generate_context!())
         .expect("failed to build talune client")

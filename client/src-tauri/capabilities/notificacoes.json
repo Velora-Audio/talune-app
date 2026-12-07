@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "notificacoes",
+  "description": "Notificações de troca de faixa e início com o sistema",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "autostart:default",
+    "notification:default"
+  ]
+}

@@ -45,6 +45,7 @@
   import { tocadosRecentemente } from './lib/tocadosRecentemente.svelte';
   import { ehFlutuante, modoTocador } from './lib/ipc/modoTocador.svelte';
   import { plataforma } from './lib/janela/plataforma.svelte';
+  import { notificarTroca } from './lib/janela/notificacao.svelte';
   import { observarAlturaReprodutor } from './lib/janela/reprodutorAltura';
   import { EVENTO_IR_PARA, pedirNavegacao } from './lib/janela/navegacao';
   import { rememberFocus, restoreFocus } from './lib/router/focus';
@@ -106,6 +107,7 @@
     definirFila: queueSet,
     tocarLista: queuePlayList,
     assinar: onQueueStatus,
+    notificar: (faixa) => void notificarTroca(faixa).catch(() => undefined),
   });
   setTocador(tocador);
 

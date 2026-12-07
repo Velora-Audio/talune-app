@@ -31,9 +31,9 @@
       ],
     },
     { id: 'idioma', itens: ['idioma.preferencia'] },
-    { id: 'janela', itens: ['janela.fechar'] },
+    { id: 'janela', itens: ['janela.autostart', 'janela.minimizado', 'janela.fechar'] },
     { id: 'integracoes', itens: ['scrobble.lastfm'] },
-    { id: 'sobre', itens: ['sobre.versao', 'sobre.cache', 'sobre.atualizacao'] },
+    { id: 'sobre', itens: ['sobre.versao', 'sobre.cache', 'sobre.armazenamento', 'sobre.atualizacao'] },
   ];
 
   export const CATALOGO_CONFIGURACAO: readonly ItemCatalogoConfiguracao[] = [
@@ -58,9 +58,9 @@
       chavesDescricao: ['ajustes.audio.qualidade.pendente'],
       secao: 'audio',
       palavras: {
-        'pt-BR': ['lossless', 'hi-res', 'qualidade', 'aac', 'flac', 'formato'],
-        en: ['lossless', 'hi-res', 'quality', 'aac', 'flac', 'format'],
-        es: ['lossless', 'hi-res', 'calidad', 'aac', 'flac', 'formato'],
+        'pt-BR': ['lossless', 'hi-res', 'qualidade', 'aac', 'flac', 'formato', 'crossfade', 'emenda', 'transição'],
+        en: ['lossless', 'hi-res', 'quality', 'aac', 'flac', 'format', 'crossfade', 'fade', 'transition'],
+        es: ['lossless', 'hi-res', 'calidad', 'aac', 'flac', 'formato', 'crossfade', 'fundido', 'transición'],
       },
     },
     {
@@ -201,6 +201,28 @@
       },
     },
     {
+      id: 'janela.autostart',
+      chaveTitulo: 'notif.autostart.titulo',
+      chavesDescricao: ['notif.autostart.descricao'],
+      secao: 'janela',
+      palavras: {
+        'pt-BR': ['autostart', 'iniciar', 'sistema', 'iniciar com o sistema', 'boot', 'login', 'ligar'],
+        en: ['autostart', 'start', 'system', 'start with the system', 'boot', 'login'],
+        es: ['autostart', 'iniciar', 'sistema', 'iniciar con el sistema', 'boot', 'login'],
+      },
+    },
+    {
+      id: 'janela.minimizado',
+      chaveTitulo: 'notif.minimizado.titulo',
+      chavesDescricao: ['notif.minimizado.descricao'],
+      secao: 'janela',
+      palavras: {
+        'pt-BR': ['minimizado', 'iniciar minimizado', 'oculto', 'bandeja', 'tray', 'minimizar'],
+        en: ['minimized', 'start minimized', 'hidden', 'tray', 'minimize'],
+        es: ['minimizado', 'iniciar minimizado', 'oculto', 'bandeja', 'minimizar'],
+      },
+    },
+    {
       id: 'scrobble.lastfm',
       chaveTitulo: 'ajustes.scrobble.titulo',
       chavesDescricao: ['ajustes.scrobble.descricao', 'ajustes.indisponivel'],
@@ -231,6 +253,17 @@
         'pt-BR': ['cache', 'tamanho', 'espaço', 'disco', 'temporário', 'dados'],
         en: ['cache', 'size', 'space', 'disk', 'temporary', 'data'],
         es: ['caché', 'cache', 'tamaño', 'espacio', 'disco', 'temporal', 'datos'],
+      },
+    },
+    {
+      id: 'sobre.armazenamento',
+      chaveTitulo: 'cache.titulo',
+      chavesDescricao: ['cache.descricao'],
+      secao: 'sobre',
+      palavras: {
+        'pt-BR': ['armazenamento', 'cache', 'esvaziar', 'otimizar', 'limpar', 'espaço', 'capas', 'desfoques', 'vídeo', 'mp4'],
+        en: ['storage', 'cache', 'empty', 'optimize', 'clear', 'space', 'artwork', 'video', 'mp4'],
+        es: ['almacenamiento', 'caché', 'cache', 'vaciar', 'optimizar', 'limpiar', 'espacio', 'portadas', 'vídeo', 'mp4'],
       },
     },
     {
@@ -282,6 +315,9 @@
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
   import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet, explicitAllowSet } from '../lib/ipc/commands';
+  import { cacheLimpar, cachePodar } from '../lib/ipc/commands';
+  import { autostart } from '../lib/janela/notificacao.svelte';
+  import CrossfadeControle from '../components/player/CrossfadeControle.svelte';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import type { CacheTamanho, ClientInfo, ContaInfo, PlaybackQuality } from '../lib/ipc/types';
@@ -328,6 +364,9 @@
   let infoErro = $state<string | null>(null);
   let cache = $state<CacheTamanho | null>(null);
   let cacheErro = $state<string | null>(null);
+  let cacheOcupado = $state(false);
+  let cacheAcaoErro = $state<string | null>(null);
+  let cacheAcaoOk = $state<string | null>(null);
 
   const dicio = $derived(dicionarioAtivo());
   const itens = $derived(itensConfiguracao(dicio, idiomaAtual.atual));
@@ -387,6 +426,7 @@
     void preferenciasDeCapa.carregar();
     void scrobble.carregar().catch(() => undefined);
     void fecharContinuaTocando.sincronizar();
+    void autostart.carregar();
     void atualizador.carregar();
     void carregarConta();
     void carregarInfo();
@@ -559,6 +599,45 @@
     return fecharContinuaTocando.definir(ligada);
   }
 
+  function alternarAutostart(ligado: boolean): Promise<boolean> {
+    return autostart.definir(ligado);
+  }
+
+  async function esvaziarCache(): Promise<void> {
+    if (cacheOcupado) return;
+    cacheOcupado = true;
+    cacheAcaoErro = null;
+    cacheAcaoOk = null;
+    try {
+      const resultado = await cacheLimpar();
+      cacheAcaoOk = t(dicio, 'cache.esvaziado', { total: String(resultado.removed) });
+      await carregarCache();
+    } catch {
+      cacheAcaoErro = t(dicio, 'cache.erro');
+    } finally {
+      cacheOcupado = false;
+    }
+  }
+
+  async function otimizarCache(): Promise<void> {
+    if (cacheOcupado) return;
+    cacheOcupado = true;
+    cacheAcaoErro = null;
+    cacheAcaoOk = null;
+    try {
+      const resultado = await cachePodar();
+      cacheAcaoOk = t(dicio, 'cache.otimizado', {
+        total: String(resultado.removed),
+        bytes: formatarBytes(resultado.freedBytes, idiomaAtual.atual),
+      });
+      await carregarCache();
+    } catch {
+      cacheAcaoErro = t(dicio, 'cache.erro');
+    } finally {
+      cacheOcupado = false;
+    }
+  }
+
   function alternarExplicito(ligado: boolean): void {
     filtrarExplicito.definir(ligado);
     // Sincroniza o motor (regra 14): filtrar na UI = não permitir no motor.
@@ -701,16 +780,19 @@
                 erro={tocador.erroQualidade}
                 controleLargo
               >
-                <SettingSegmented
-                  rotulo={t(dicio, 'ajustes.audio.nivel')}
-                  opcoes={opcoesQualidade.map((opcao) => ({
-                    valor: opcao.valor,
-                    rotulo: opcao.rotulo,
-                    descricao: opcao.descricao,
-                  }))}
-                  valor={tocador.qualidadePedida}
-                  aoEscolher={escolherQualidade}
-                />
+                <div class="bloco">
+                  <SettingSegmented
+                    rotulo={t(dicio, 'ajustes.audio.nivel')}
+                    opcoes={opcoesQualidade.map((opcao) => ({
+                      valor: opcao.valor,
+                      rotulo: opcao.rotulo,
+                      descricao: opcao.descricao,
+                    }))}
+                    valor={tocador.qualidadePedida}
+                    aoEscolher={escolherQualidade}
+                  />
+                  <CrossfadeControle desabilitado={saidaAudio.exclusivo ?? false} />
+                </div>
               </SettingRow>
             {/if}
 
@@ -875,6 +957,34 @@
 
         {#if secaoTemItemVisivel(itensDaSecao('janela'), visiveis)}
           <SettingsSection id="janela" titulo={t(dicio, 'ajustes.secao.janela')} descricao={t(dicio, 'ajustes.janela.secao')}>
+            {#if visivel('janela.autostart')}
+              <SettingRow
+                id="janela.autostart"
+                titulo={t(dicio, 'notif.autostart.titulo')}
+                descricao={t(dicio, 'notif.autostart.descricao')}
+                erro={autostart.erro ? t(dicio, 'notif.erro') : null}
+              >
+                <SettingToggle
+                  rotulo={t(dicio, 'notif.autostart.titulo')}
+                  marcado={autostart.ligado}
+                  aoAlternar={alternarAutostart}
+                />
+              </SettingRow>
+            {/if}
+            {#if visivel('janela.minimizado')}
+              <SettingRow
+                id="janela.minimizado"
+                titulo={t(dicio, 'notif.minimizado.titulo')}
+                descricao={t(dicio, 'notif.minimizado.descricao')}
+                erro={fecharContinuaTocando.erro ? t(dicio, 'ajustes.janela.fechar.erro') : null}
+              >
+                <SettingToggle
+                  rotulo={t(dicio, 'notif.minimizado.titulo')}
+                  marcado={fecharContinuaTocando.ligado}
+                  aoAlternar={alternarFecharContinua}
+                />
+              </SettingRow>
+            {/if}
             {#if visivel('janela.fechar')}
               <SettingRow
                 id="janela.fechar"
@@ -975,6 +1085,43 @@
                     )}</span
                   >
                 {/if}
+              </SettingRow>
+            {/if}
+            {#if visivel('sobre.armazenamento')}
+              <SettingRow
+                id="sobre.armazenamento"
+                titulo={t(dicio, 'cache.titulo')}
+                descricao={t(dicio, 'cache.descricao')}
+                erro={cacheAcaoErro}
+                controleLargo
+              >
+                <div class="bloco">
+                  {#if cache}
+                    <span class="valor-versao"
+                      >{formatarBytes(cache.bytes, idiomaAtual.atual)} · {t(
+                        dicio,
+                        'ajustes.sobre.cache.arquivos',
+                        {
+                          total: String(cache.arquivos),
+                        },
+                      )}</span
+                    >
+                  {/if}
+                  <div class="acoes-linha">
+                    <Botao variante="secundario" desabilitado={cacheOcupado} aoClicar={esvaziarCache}>
+                      {t(dicio, 'cache.esvaziar')}
+                    </Botao>
+                    <Botao variante="secundario" desabilitado={cacheOcupado} aoClicar={otimizarCache}>
+                      {t(dicio, 'cache.otimizar')}
+                    </Botao>
+                  </div>
+                  {#if cacheOcupado}
+                    <p class="nota" role="status">{t(dicio, 'cache.ocupado')}</p>
+                  {/if}
+                  {#if cacheAcaoOk !== null}
+                    <p class="nota" role="status">{cacheAcaoOk}</p>
+                  {/if}
+                </div>
               </SettingRow>
             {/if}
             {#if visivel('sobre.atualizacao')}
@@ -1154,6 +1301,12 @@
     display: block grid;
     gap: var(--tl-space-md);
     inline-size: 100%;
+  }
+
+  .acoes-linha {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-sm);
   }
 
   .nota {

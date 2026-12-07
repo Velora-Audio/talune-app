@@ -4,6 +4,8 @@ import { FRAG_EN as FRAG_EXPLORAR_FEED_AUTH_EN } from './fragmentos/explorar-fee
 import { FRAG_EN as FRAG_FILA_NAV_AJUSTES_EN } from './fragmentos/fila-nav-ajustes';
 import { FRAG_EN as FRAG_HOME_BUSCA_DETALHE_EN } from './fragmentos/home-busca-detalhe';
 import { FRAG_EN as FRAG_PLAYER_COMUM_EN } from './fragmentos/player-comum';
+import { FRAG_EN as FRAG_TELAS_A_EN } from './fragmentos/telas-a';
+import { FRAG_EN as FRAG_TELAS_B_EN } from './fragmentos/telas-b';
 
 export const en: Dicionario = {
 'falha.engine': 'Engine unavailable',
@@ -56,4 +58,6 @@ export const en: Dicionario = {
   ...FRAG_FILA_NAV_AJUSTES_EN,
   ...FRAG_HOME_BUSCA_DETALHE_EN,
   ...FRAG_PLAYER_COMUM_EN,
+  ...FRAG_TELAS_A_EN,
+  ...FRAG_TELAS_B_EN,
 };

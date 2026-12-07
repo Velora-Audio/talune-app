@@ -4,6 +4,8 @@ import { FRAG_PTB as FRAG_EXPLORAR_FEED_AUTH_PTB } from './fragmentos/explorar-f
 import { FRAG_PTB as FRAG_FILA_NAV_AJUSTES_PTB } from './fragmentos/fila-nav-ajustes';
 import { FRAG_PTB as FRAG_HOME_BUSCA_DETALHE_PTB } from './fragmentos/home-busca-detalhe';
 import { FRAG_PTB as FRAG_PLAYER_COMUM_PTB } from './fragmentos/player-comum';
+import { FRAG_PTB as FRAG_TELAS_A_PTB } from './fragmentos/telas-a';
+import { FRAG_PTB as FRAG_TELAS_B_PTB } from './fragmentos/telas-b';
 
 export const ptBR: Dicionario = {
 'falha.engine': 'Engine indisponível',
@@ -56,4 +58,6 @@ export const ptBR: Dicionario = {
   ...FRAG_FILA_NAV_AJUSTES_PTB,
   ...FRAG_HOME_BUSCA_DETALHE_PTB,
   ...FRAG_PLAYER_COMUM_PTB,
+  ...FRAG_TELAS_A_PTB,
+  ...FRAG_TELAS_B_PTB,
 };

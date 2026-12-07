@@ -1,4 +1,18 @@
 <script module lang="ts">
+  import type { EntradaMenu } from './comum/MenuContexto.svelte';
+  import type { Dicionario } from '../lib/i18n/dicionario';
+  import { t as traduzir } from '../lib/i18n/dicionario';
+  import type { Pasta } from '../lib/ipc/pastas';
+  import {
+    analisarCargaArrastada,
+    cargaParaTexto,
+    idFaixaNumerico,
+    type CargaArrastada,
+  } from './nav/PastaArvore.svelte';
+
+  export type { CargaArrastada };
+  export { analisarCargaArrastada, cargaParaTexto };
+
   export interface ItemPlaylist {
     id: string;
     rotulo: string;
@@ -21,18 +35,86 @@
   export function contagemVisivel(contagem: number | null | undefined): contagem is number {
     return typeof contagem === 'number' && Number.isFinite(contagem);
   }
+
+  export interface DepsPasta {
+    criar: (nome: string) => Promise<{ folder: Pasta }>;
+    mover: (playlistId: string, folderId: string | null) => Promise<unknown>;
+    apagar: (id: string) => Promise<unknown>;
+  }
+
+  // Sem renomear no dispatch: cria a nova, move as playlists e apaga a antiga.
+  export async function renomearPasta(
+    deps: DepsPasta,
+    pasta: Pasta,
+    novoNome: string,
+  ): Promise<void> {
+    const nome = novoNome.trim();
+    if (nome === '' || nome === pasta.name) return;
+    const criada = await deps.criar(nome);
+    for (const playlistId of pasta.playlistIds) {
+      await deps.mover(playlistId, criada.folder.id);
+    }
+    await deps.apagar(pasta.id);
+  }
+
+  export function entradasMenuPastas(pastas: readonly Pasta[], dicio: Dicionario): EntradaMenu[] {
+    return [
+      { tipo: 'item', id: 'pasta:', rotulo: traduzir(dicio, 'pastas.sem-pasta') },
+      { tipo: 'separador', id: 'sep-pastas' },
+      ...pastas.map((pasta): EntradaMenu => ({ tipo: 'item', id: `pasta:${pasta.id}`, rotulo: pasta.name })),
+    ];
+  }
+
+  export function pastaDoMenu(acao: string): string | null | undefined {
+    if (!acao.startsWith('pasta:')) return undefined;
+    const id = acao.slice('pasta:'.length);
+    return id === '' ? null : id;
+  }
+
+  export function entradasMenuOrdem(
+    secoes: readonly { id: string; rotulo: string }[],
+    dicio: Dicionario,
+  ): EntradaMenu[] {
+    return secoes.flatMap((secao): EntradaMenu[] => [
+      {
+        tipo: 'item',
+        id: `subir:${secao.id}`,
+        rotulo: traduzir(dicio, 'sidebar.pins.subir', { secao: secao.rotulo }),
+      },
+      {
+        tipo: 'item',
+        id: `descer:${secao.id}`,
+        rotulo: traduzir(dicio, 'sidebar.pins.descer', { secao: secao.rotulo }),
+      },
+    ]);
+  }
+
+  export function acaoOrdem(acao: string): { id: string; delta: -1 | 1 } | null {
+    if (acao.startsWith('subir:')) return { id: acao.slice('subir:'.length), delta: -1 };
+    if (acao.startsWith('descer:')) return { id: acao.slice('descer:'.length), delta: 1 };
+    return null;
+  }
+
+  export function faixaParaAdicionar(carga: CargaArrastada | null): number | null {
+    if (carga?.tipo !== 'faixa') return null;
+    return idFaixaNumerico(carga.id);
+  }
 </script>
 
 <script lang="ts">
   import { router } from 'svelte-spa-router';
   import Icone from './Icone.svelte';
   import Simbolo from './Simbolo.svelte';
-  import { barraLateral } from '../lib/barraLateral.svelte';
+  import { aplicarOrdemSecoes, barraLateral } from '../lib/barraLateral.svelte';
   import { idiomaAtual } from '../lib/i18n/idioma.svelte';
   import { dicionarioAtivo, formatarNumero, t } from '../lib/i18n/index';
   import { plataforma } from '../lib/janela/plataforma.svelte';
   import { MOLDE_DE_CAPA_LOCAL, urlDaCapa } from '../lib/ipc/capas';
-  import { catalogAlbum, catalogArtist, catalogPlaylist } from '../lib/ipc/commands';
+  import { catalogAlbum, catalogArtist, catalogPlaylist, playlistAdd } from '../lib/ipc/commands';
+  import { pastasApagar, pastasCriar, pastasListar, pastasMover } from '../lib/ipc/pastas';
+  import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
+  import MenuContexto from './comum/MenuContexto.svelte';
+  import PastaArvore, { TIPO_CARGA } from './nav/PastaArvore.svelte';
   import { falhaDeCapa } from '../lib/ipc/capaFalha';
   import { ROTA_HISTORICO_COMPLETO, type ItemRecente } from '../lib/ipc/recentes';
   import { iniciaisDe } from '../lib/iniciais';
@@ -67,6 +149,12 @@
   const secoes = $derived(
     secoesVisiveis(logada, contagens, dicionarioAtivo()),
   );
+  const colecaoOrdenada = $derived(
+    aplicarOrdemSecoes(secoes.colecao, barraLateral.pins, barraLateral.ordem),
+  );
+  const nomesPlaylists = $derived(
+    Object.fromEntries(playlists.map((item) => [item.id, item.rotulo])),
+  );
   const playlistsVisiveis = $derived(playlists.filter((item) => itemVisivel(item, logada)));
   const convitePlaylists = $derived(precisaEntrar(playlists, logada));
   const dicio = $derived(dicionarioAtivo());
@@ -77,6 +165,30 @@
   let navegacao: HTMLElement | undefined = $state(undefined);
   let rolagem = $state(false);
   let erroFila = $state<string | null>(null);
+  let menuOrdem = $state<{ x: number; y: number } | null>(null);
+  let menuPasta = $state<{ playlistId: string; x: number; y: number } | null>(null);
+  let pastas = $state<Pasta[]>([]);
+  let pastasCarregando = $state(false);
+  let pastasErro = $state<string | null>(null);
+  let alvoPlaylist = $state<string | null>(null);
+  let erroDnd = $state<string | null>(null);
+
+  const entradasOrdem = $derived(
+    entradasMenuOrdem(colecaoOrdenada, dicionarioAtivo()),
+  );
+  const entradasPasta = $derived(entradasMenuPastas(pastas, dicionarioAtivo()));
+
+  $effect(() => {
+    barraLateral.definirConta(sessaoAuth.nome);
+  });
+
+  $effect(() => {
+    if (logada) void carregarPastas();
+    else {
+      pastas = [];
+      pastasErro = null;
+    }
+  });
 
   $effect(() => {
     navegacao?.addEventListener('keydown', moverFoco);
@@ -169,6 +281,107 @@
       erroFila = mensagemDeFila(falha, dicio);
     }
   }
+
+  function ancoraDoBotao(evento: MouseEvent): { x: number; y: number } {
+    const alvo = evento.currentTarget;
+    if (alvo instanceof HTMLElement) {
+      const caixa = alvo.getBoundingClientRect();
+      return { x: caixa.left, y: caixa.bottom };
+    }
+    return { x: 0, y: 0 };
+  }
+
+  function acionarOrdem(acao: string): void {
+    menuOrdem = null;
+    const ordem = acaoOrdem(acao);
+    if (ordem) barraLateral.moverSecao(ordem.id, ordem.delta);
+  }
+
+  function fixado(id: string): boolean {
+    return barraLateral.pins.includes(id);
+  }
+
+  async function carregarPastas(): Promise<void> {
+    if (pastasCarregando) return;
+    pastasCarregando = true;
+    pastasErro = null;
+    try {
+      pastas = (await pastasListar()).folders;
+    } catch {
+      pastasErro = t(dicio, 'pastas.erro');
+    } finally {
+      pastasCarregando = false;
+    }
+  }
+
+  async function criarPasta(nome: string): Promise<void> {
+    try {
+      await pastasCriar(nome);
+      await carregarPastas();
+    } catch {
+      pastasErro = t(dicio, 'pastas.erro');
+    }
+  }
+
+  async function apagarPasta(id: string): Promise<void> {
+    try {
+      await pastasApagar(id);
+      await carregarPastas();
+    } catch {
+      pastasErro = t(dicio, 'pastas.erro');
+    }
+  }
+
+  async function renomearPastaUi(id: string, nome: string): Promise<void> {
+    const pasta = pastas.find((candidata) => candidata.id === id);
+    if (!pasta) return;
+    try {
+      await renomearPasta({ criar: pastasCriar, mover: pastasMover, apagar: pastasApagar }, pasta, nome);
+      await carregarPastas();
+    } catch {
+      pastasErro = t(dicio, 'pastas.erro');
+    }
+  }
+
+  async function moverParaPasta(playlistId: string, folderId: string | null): Promise<void> {
+    try {
+      await pastasMover(playlistId, folderId);
+      await carregarPastas();
+    } catch {
+      pastasErro = t(dicio, 'pastas.erro');
+    }
+  }
+
+  function acionarMenuPasta(acao: string): void {
+    const aberto = menuPasta;
+    menuPasta = null;
+    if (!aberto) return;
+    const destino = pastaDoMenu(acao);
+    if (destino === undefined) return;
+    void moverParaPasta(aberto.playlistId, destino);
+  }
+
+  function textoDaCarga(evento: DragEvent): string | null {
+    const dados = evento.dataTransfer;
+    if (!dados) return null;
+    return dados.getData(TIPO_CARGA) || null;
+  }
+
+  function aoArrastarPlaylist(evento: DragEvent, playlistId: string): void {
+    evento.dataTransfer?.setData(TIPO_CARGA, cargaParaTexto({ tipo: 'playlist', id: playlistId }));
+    if (evento.dataTransfer) evento.dataTransfer.effectAllowed = 'move';
+  }
+
+  function aoSoltarNaPlaylist(evento: DragEvent, playlistId: string): void {
+    evento.preventDefault();
+    alvoPlaylist = null;
+    erroDnd = null;
+    const trackId = faixaParaAdicionar(analisarCargaArrastada(textoDaCarga(evento)));
+    if (trackId === null) return;
+    playlistAdd(playlistId, '', [trackId]).catch(() => {
+      erroDnd = t(dicio, 'dnd.soltar-playlist');
+    });
+  }
 </script>
 
 {#snippet destino(item: Destino)}
@@ -209,6 +422,17 @@
     href={'#' + item.rota}
     aria-label={item.rotulo}
     title={barraLateral.recolhida ? item.rotulo : undefined}
+    draggable="true"
+    data-alvo={alvoPlaylist === item.id ? '' : undefined}
+    ondragstart={(evento) => aoArrastarPlaylist(evento, item.id)}
+    ondragover={(evento) => {
+      evento.preventDefault();
+      alvoPlaylist = item.id;
+    }}
+    ondragleave={() => {
+      if (alvoPlaylist === item.id) alvoPlaylist = null;
+    }}
+    ondrop={(evento) => aoSoltarNaPlaylist(evento, item.id)}
   >
     <span class="playlist-arte" aria-hidden="true">
       <Icone nome="lista-musica" tamanho="pequeno" />
@@ -301,20 +525,66 @@
 
     {#if secoes.colecao.length > 0}
       <div class="secao">
-        <a
-          class="titulo-grupo titulo-hub"
-          href="#/library"
-          aria-label={t(dicio, 'rail.ver-colecoes')}
-          aria-current={rotaAtual('/library')}
-          title={barraLateral.recolhida ? t(dicio, 'rail.ver-colecoes') : undefined}
-        >
-          {t(dicio, 'rail.colecao')}
-        </a>
+        <div class="titulo-linha">
+          <a
+            class="titulo-grupo titulo-hub"
+            href="#/library"
+            aria-label={t(dicio, 'rail.ver-colecoes')}
+            aria-current={rotaAtual('/library')}
+            title={barraLateral.recolhida ? t(dicio, 'rail.ver-colecoes') : undefined}
+          >
+            {t(dicio, 'rail.colecao')}
+          </a>
+          <button
+            type="button"
+            class="ordem-secoes"
+            aria-label={t(dicio, 'sidebar.pins.ordem')}
+            aria-haspopup="menu"
+            onclick={(evento) => {
+              menuOrdem = ancoraDoBotao(evento);
+            }}
+          >
+            <Icone nome="reticencias" tamanho="pequeno" />
+          </button>
+        </div>
         <ul class="grupo" aria-label={t(dicio, 'rail.colecao')}>
-          {#each secoes.colecao as item (item.id)}
-            <li>{@render itemColecao(item)}</li>
+          {#each colecaoOrdenada as item (item.id)}
+            <li>
+              <div class="colecao-linha">
+                {@render itemColecao(item)}
+                <button
+                  type="button"
+                  class="fixar"
+                  aria-pressed={fixado(item.id)}
+                  aria-label={t(
+                    dicio,
+                    fixado(item.id) ? 'sidebar.pins.desafixar' : 'sidebar.pins.fixar',
+                    { secao: item.rotulo },
+                  )}
+                  onclick={() => barraLateral.alternarPin(item.id)}
+                >
+                  <Icone nome="favorito" tamanho="pequeno" preenchido={fixado(item.id)} />
+                </button>
+              </div>
+            </li>
           {/each}
         </ul>
+      </div>
+    {/if}
+
+    {#if logada}
+      <div class="secao">
+        <PastaArvore
+          pastas={pastas}
+          nomesPlaylists={nomesPlaylists}
+          carregando={pastasCarregando}
+          erro={pastasErro}
+          aoCriar={(nome) => void criarPasta(nome)}
+          aoApagar={(id) => void apagarPasta(id)}
+          aoRenomear={(id, nome) => void renomearPastaUi(id, nome)}
+          aoMoverPlaylist={(playlistId, pastaId) => void moverParaPasta(playlistId, pastaId)}
+          aoRecarregar={() => void carregarPastas()}
+        />
       </div>
     {/if}
 
@@ -345,18 +615,65 @@
     {#if playlists.length > 0}
       <div class="secao">
         <p class="titulo-grupo">{t(dicio, 'rail.playlists')}</p>
+        {#if erroDnd}<p class="erro" role="alert">{erroDnd}</p>{/if}
         <ul class="grupo" aria-label={t(dicio, 'rail.playlists')}>
           {#if convitePlaylists}
             {@render convite(t(dicio, 'rail.entrar-playlists'))}
           {/if}
           {#each playlistsVisiveis as item (item.id)}
             {@const capa = capaDaPlaylist(item)}
-            <li>{@render linhaPlaylist(item, capa)}</li>
+            <li>
+              <div class="playlist-linha">
+                {@render linhaPlaylist(item, capa)}
+                <button
+                  type="button"
+                  class="mover-pasta"
+                  aria-label={t(dicio, 'pastas.mover-para')}
+                  aria-haspopup="menu"
+                  onclick={(evento) => {
+                    menuPasta = { playlistId: item.id, ...ancoraDoBotao(evento) };
+                  }}
+                >
+                  <Icone nome="reticencias" tamanho="pequeno" />
+                </button>
+              </div>
+              {#if alvoPlaylist === item.id}
+                <p class="dica-alvo" role="status">{t(dicio, 'dnd.soltar-playlist')}</p>
+              {/if}
+            </li>
           {/each}
         </ul>
       </div>
     {/if}
   </nav>
+
+  {#if menuOrdem}
+    <MenuContexto
+      rotulo={t(dicio, 'sidebar.pins.ordem')}
+      titulo={t(dicio, 'sidebar.pins.ordem')}
+      itens={entradasOrdem}
+      x={menuOrdem.x}
+      y={menuOrdem.y}
+      aoAcionar={acionarOrdem}
+      aoFechar={() => {
+        menuOrdem = null;
+      }}
+    />
+  {/if}
+
+  {#if menuPasta}
+    <MenuContexto
+      rotulo={t(dicio, 'pastas.mover-para')}
+      titulo={t(dicio, 'pastas.mover-para')}
+      itens={entradasPasta}
+      x={menuPasta.x}
+      y={menuPasta.y}
+      aoAcionar={acionarMenuPasta}
+      aoFechar={() => {
+        menuPasta = null;
+      }}
+    />
+  {/if}
 
   <ul class="grupo rodape">
     {#each secoes.rodape as item (item.rota)}
@@ -490,6 +807,8 @@
   }
 
   .titulo-hub {
+    flex: 1 1 auto;
+    min-inline-size: 0;
     text-decoration: none;
 
     &:hover,
@@ -681,6 +1000,71 @@
     padding-block-start: var(--tl-space-sm);
   }
 
+  .titulo-linha {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+  }
+
+  .ordem-secoes,
+  .fixar,
+  .mover-pasta {
+    display: block flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--tl-size-player-action);
+    block-size: var(--tl-size-player-action);
+    flex: none;
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-color-text-muted);
+
+    &:hover {
+      color: var(--tl-color-text-primary);
+    }
+  }
+
+  .fixar[aria-pressed='true'] {
+    color: var(--tl-color-focus);
+  }
+
+  .colecao-linha {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .colecao-linha .item {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .playlist-linha {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .playlist-linha .playlist {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .playlist[data-alvo] {
+    outline: var(--tl-size-focus-ring) solid var(--tl-color-focus);
+    outline-offset: calc(var(--tl-size-focus-ring) * -1);
+    background-color: var(--tl-color-surface-raised);
+  }
+
+  .dica-alvo {
+    margin: 0;
+    padding-block: var(--tl-space-xs);
+    padding-inline: var(--tl-space-sm);
+    color: var(--tl-color-focus);
+    font-size: var(--tl-type-size-micro);
+  }
+
   .trilho[data-recolhida='true'] {
     inline-size: var(--tl-size-rail-collapsed);
     border-inline-end: none;
@@ -689,7 +1073,11 @@
     .titulo-grupo,
     .contagem,
     .playlist-texto,
-    .tocar {
+    .tocar,
+    .fixar,
+    .ordem-secoes,
+    .mover-pasta,
+    .dica-alvo {
       display: none;
     }
 
@@ -796,4 +1184,5 @@
       }
     }
   }
+
 </style>

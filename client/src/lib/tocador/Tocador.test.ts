@@ -3,6 +3,7 @@ import type { QueueScope, QueueSource, QueueStatus, QueueView, TrackRef } from '
 import { INTERVALO_ENVIO_VOLUME_MS } from './maquinaVolume';
 import { PreferenciaVolume } from './preferenciaVolume.svelte';
 import { Tocador, type DependenciasTocador } from './Tocador.svelte';
+import type { FaixaNotificada } from '../janela/notificacao.svelte';
 
 function status(parcial: Partial<QueueStatus> = {}): QueueStatus {
   return {
@@ -82,6 +83,7 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
   const filas: Array<{ faixas: string[]; indice: number }> = [];
   const listas: Array<{ faixas: string[]; indice: number }> = [];
   const pedidosFaixa: string[] = [];
+  const notificadas: FaixaNotificada[] = [];
   const qualidades: string[] = [];
   const origens: Array<QueueSource | null> = [];
   const escopos: Array<QueueScope> = [];
@@ -176,6 +178,9 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
       });
     },
     preferencia,
+    notificar: (faixa) => {
+      notificadas.push(faixa);
+    },
   };
   return {
     tocador: new Tocador(deps),
@@ -186,6 +191,7 @@ function bancada(agora = { ms: 1_000 }, preferencia = new PreferenciaVolume(() =
     filas,
     listas,
     pedidosFaixa,
+    notificadas,
     qualidades,
     origens,
     escopos,
@@ -221,6 +227,28 @@ describe('Tocador', () => {
     await esvaziar();
     expect(pedidosFaixa).toEqual(['11']);
     expect(tocador.foto?.titulo).toBe('Título 11');
+  });
+
+  it('notifica uma vez por faixa nova, com título, artista e capa', async () => {
+    const { tocador, notificadas, emitir } = bancada();
+    await tocador.atualizar();
+    await esvaziar();
+    expect(notificadas).toEqual([
+      {
+        titulo: 'Título 11',
+        artista: 'Vidro',
+        capa: 'talune-cover://localhost/image%2F160%2Fab%2Fcd',
+      },
+    ]);
+    tocador.assinarEventos();
+    await esvaziar();
+    emitir(status({ positionMs: 4_000 }));
+    await esvaziar();
+    expect(notificadas).toHaveLength(1);
+    emitir(status({ trackId: '12' }));
+    await esvaziar();
+    expect(notificadas).toHaveLength(2);
+    expect(notificadas[1]?.titulo).toBe('Título 12');
   });
 
   it('evento parcial de faixa nova hidrata a faixa e preserva o que não veio', async () => {

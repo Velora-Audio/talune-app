@@ -7,6 +7,8 @@
   import { plataforma } from '../../lib/janela/plataforma.svelte';
   import type { TocadorDaTela } from '../../lib/tocador/tocandoAgora.svelte';
   import Icone from '../Icone.svelte';
+  import ModalCompartilhar from '../comum/ModalCompartilhar.svelte';
+  import PainelLetras from './PainelLetras.svelte';
 
   interface Propriedades {
     tocador: TocadorDaTela;
@@ -30,30 +32,61 @@
   let letra = $state<LetraPagina | null>(null);
   let letraFaixa = $state<string | null>(null);
   let letraCarregando = $state(false);
+  let letraFalhou = $state(false);
+  let compartilharAberto = $state(false);
+  let linkCompartilhar = $state('');
+  let embedCompartilhar = $state('');
 
   $effect(() => {
     if (!aberta || !letrasAbertas) return;
     const faixa = tocador.faixaId;
     if (!faixa || faixa === letraFaixa) return;
+    void carregarLetra(faixa);
+  });
+
+  async function carregarLetra(faixa: string): Promise<void> {
     letraFaixa = faixa;
     letra = null;
+    letraFalhou = false;
     letraCarregando = true;
     const id = Number.parseInt(faixa, 10);
     if (Number.isNaN(id)) {
       letraCarregando = false;
       return;
     }
-    void letraGet(id)
-      .then((pagina) => {
-        if (letraFaixa === faixa) letra = pagina;
-      })
-      .catch(() => {
-        if (letraFaixa === faixa) letra = null;
-      })
-      .finally(() => {
-        if (letraFaixa === faixa) letraCarregando = false;
-      });
-  });
+    try {
+      const pagina = await letraGet(id);
+      if (letraFaixa === faixa) letra = pagina;
+    } catch {
+      if (letraFaixa === faixa) {
+        letra = null;
+        letraFalhou = true;
+      }
+    } finally {
+      if (letraFaixa === faixa) letraCarregando = false;
+    }
+  }
+
+  function recarregarLetra(): void {
+    if (!tocador.faixaId) return;
+    void carregarLetra(tocador.faixaId);
+  }
+
+  function buscarNaLetra(atMs: number): void {
+    if (tocador.duracaoMs <= 0) return;
+    tocador.confirmarSeek(atMs / tocador.duracaoMs);
+  }
+
+  function abrirCompartilhar(): void {
+    const faixa = tocador.faixaId;
+    const albumId = atual?.albumId ?? null;
+    const rota = albumId ? `#/detail/${albumId}?tipo=album&faixa=${faixa}` : '#/queue';
+    const base =
+      typeof window === 'undefined' ? '' : window.location.href.split('#')[0] ?? '';
+    linkCompartilhar = `${base}${rota}`;
+    embedCompartilhar = `<iframe src="${linkCompartilhar}"></iframe>`;
+    compartilharAberto = true;
+  }
 
   const linhaAtiva = $derived.by(() => {
     if (!letra?.synced) return -1;
@@ -132,6 +165,16 @@
   function aoTeclar(evento: KeyboardEvent): void {
     if (!aberta || evento.defaultPrevented) return;
     if (evento.key === 'Escape') {
+      if (compartilharAberto) {
+        evento.preventDefault();
+        compartilharAberto = false;
+        return;
+      }
+      if (letrasAbertas) {
+        evento.preventDefault();
+        letrasAbertas = false;
+        return;
+      }
       const ativo = document.activeElement;
       if (ativo !== null && !escAlcanca(ativo)) return;
       evento.preventDefault();
@@ -186,6 +229,9 @@
       >
         {t(dicio, 'player.tocando-agora.letras')}
       </button>
+      <button type="button" class="aba" onclick={abrirCompartilhar}>
+        {t(dicio, 'share.abrir')}
+      </button>
       <button
         type="button"
         class="fechar"
@@ -199,21 +245,17 @@
 
     <div class="painel">
       {#if letrasAbertas}
-        <div class="letras" dir={letra?.rtl ? 'rtl' : 'ltr'}>
-          {#if letraCarregando}
-            <p class="letras-estado">{t(dicio, 'player.tocando-agora.letras-carregando')}</p>
-          {:else if letra?.instrumental}
-            <p class="letras-estado">{t(dicio, 'player.tocando-agora.letras-instrumental')}</p>
-          {:else if letra && letra.lines.length > 0}
-            {#each letra.lines as linha, indice}
-              <p class="letras-linha" class:ativa={indice === linhaAtiva}>{linha.text}</p>
-            {/each}
-            {#if letra.provider}
-              <p class="letras-fonte">{letra.provider}</p>
-            {/if}
-          {:else}
-            <p class="letras-estado">{t(dicio, 'player.tocando-agora.letras-vazia')}</p>
-          {/if}
+        <div class="letras-moldura">
+          <PainelLetras
+            letra={letra}
+            linhaAtiva={linhaAtiva}
+            carregando={letraCarregando}
+            semFaixa={tocador.faixaId === ''}
+            falha={letraFalhou}
+            aoFechar={() => (letrasAbertas = false)}
+            aoBuscar={buscarNaLetra}
+            aoRecarregar={recarregarLetra}
+          />
         </div>
       {/if}
       <div class="miolo">
@@ -232,6 +274,12 @@
         <p class="erro" role="alert">{tocador.erro}</p>
       {/if}
     </div>
+    <ModalCompartilhar
+      link={linkCompartilhar}
+      embed={embedCompartilhar}
+      aberto={compartilharAberto}
+      aoFechar={() => (compartilharAberto = false)}
+    />
   </div>
 {/if}
 
@@ -449,27 +497,8 @@
     }
   }
 
-  .letras {
-    max-block-size: var(--tl-size-lyrics-panel);
-    overflow-block: scroll;
-    padding: var(--tl-space-lg);
-    text-align: center;
-  }
-
-  .letras-linha {
-    margin: 0;
-    padding-block: var(--tl-space-xxs);
-    opacity: 0.55;
-    font-size: var(--tl-type-body-small-size);
-  }
-
-  .letras-linha.ativa {
-    opacity: 1;
-    font-weight: 600;
-  }
-
-  .letras-estado,
-  .letras-fonte {
-    opacity: 0.7;
+  .letras-moldura {
+    display: block grid;
+    justify-items: center;
   }
 </style>

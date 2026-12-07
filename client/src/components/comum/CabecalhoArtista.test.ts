@@ -69,3 +69,40 @@ describe('CabecalhoArtista render', () => {
     expect(body).toContain('disabled');
   });
 });
+
+describe('CabecalhoArtista compartilhar (modal)', () => {
+  const base = { nome: 'Íris Cobalto', aoReproduzir: () => undefined };
+
+  it('botão compartilhar chama a ação do pai', () => {
+    const { body } = render(CabecalhoArtista, {
+      props: { ...base, aoCompartilhar: () => undefined },
+    });
+
+    expect(body).toContain('aria-label="Compartilhar artista"');
+  });
+
+  it('modal mostra o link com copiar e fechar', () => {
+    const { body } = render(CabecalhoArtista, {
+      props: {
+        ...base,
+        aoCompartilhar: () => undefined,
+        compartilharAberto: true,
+        linkCompartilhar: 'https://talune/detail/art-1',
+        aoFecharCompartilhar: () => undefined,
+      },
+    });
+
+    expect(body).toContain('https://talune/detail/art-1');
+    expect(body).toContain('Compartilhe com quem quiser');
+    expect(body).toContain('Copiar');
+    expect(body).toContain('Fechar compartilhamento');
+  });
+
+  it('fechado não renderiza o modal', () => {
+    const { body } = render(CabecalhoArtista, {
+      props: { ...base, aoCompartilhar: () => undefined },
+    });
+
+    expect(body).not.toContain('Compartilhe com quem quiser');
+  });
+});

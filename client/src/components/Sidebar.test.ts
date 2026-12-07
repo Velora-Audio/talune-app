@@ -3,9 +3,15 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BarraLateral, barraLateral } from '../lib/barraLateral.svelte';
 import Sidebar, {
+  acaoOrdem,
   contagemVisivel,
+  entradasMenuOrdem,
+  entradasMenuPastas,
+  faixaParaAdicionar,
   itemVisivel,
+  pastaDoMenu,
   precisaEntrar,
+  renomearPasta,
   type ItemPlaylist,
 } from './Sidebar.svelte';
 import type { ItemRecente } from '../lib/ipc/recentes';
@@ -805,5 +811,143 @@ describe('reserva da barra de rolagem', () => {
     const { body } = render(Sidebar, { props: { logada: false } });
 
     expect(body).toContain('data-rolagem="false"');
+  });
+});
+
+describe('pins e ordem da coleção (lote B)', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    barraLateral.definirConta('lote-b');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    barraLateral.definirConta('lote-b');
+  });
+
+  it('fixada sobe para o topo com o estado pressionado', () => {
+    barraLateral.alternarPin('faixas');
+
+    const { body } = render(Sidebar, { props: { logada: true } });
+
+    expect(body.indexOf('>Músicas<')).toBeLessThan(body.indexOf('>Adições recentes<'));
+    expect(body).toContain('aria-pressed="true"');
+    expect(body).toContain('Desafixar Músicas');
+    expect(body).toContain('Fixar Artistas');
+  });
+
+  it('ordem manual reordena os não fixados', () => {
+    barraLateral.moverSecao('baixados', -1);
+    barraLateral.moverSecao('baixados', -1);
+
+    const { body } = render(Sidebar, { props: { logada: true } });
+
+    expect(body.indexOf('>Baixados<')).toBeLessThan(body.indexOf('>Mixes<'));
+  });
+
+  it('menu de ordem lista subir e descer por seção', () => {
+    expect(fonte).toContain('sidebar.pins.ordem');
+    expect(fonte).toContain('MenuContexto');
+
+    const entradas = entradasMenuOrdem(
+      [
+        { id: 'a', rotulo: 'A' },
+        { id: 'b', rotulo: 'B' },
+      ],
+      { 'sidebar.pins.subir': 'Subir {secao}', 'sidebar.pins.descer': 'Descer {secao}' },
+    );
+
+    expect(entradas).toHaveLength(4);
+    expect(acaoOrdem('subir:a')).toEqual({ id: 'a', delta: -1 });
+    expect(acaoOrdem('descer:b')).toEqual({ id: 'b', delta: 1 });
+    expect(acaoOrdem('nada')).toBeNull();
+  });
+});
+
+describe('pastas na sidebar (lote B)', () => {
+  it('logada mostra a seção de pastas vazia sem dado simulado', () => {
+    const { body } = render(Sidebar, { props: { logada: true } });
+
+    expect(body).toContain('Pastas');
+    expect(body).toContain('Nenhuma pasta ainda. Crie uma para organizar as playlists.');
+  });
+
+  it('deslogada esconde as pastas', () => {
+    const { body } = render(Sidebar, { props: { logada: false } });
+
+    expect(body).not.toContain('Pastas');
+  });
+
+  it('renomear cria, move as playlists e apaga a antiga', async () => {
+    const chamadas: string[] = [];
+    await renomearPasta(
+      {
+        criar: async (nome: string) => {
+          chamadas.push(`criar:${nome}`);
+          return { folder: { id: 'nova', name: nome, playlistIds: [] } };
+        },
+        mover: async (playlistId: string, folderId: string | null) => {
+          chamadas.push(`mover:${playlistId}:${folderId}`);
+        },
+        apagar: async (id: string) => {
+          chamadas.push(`apagar:${id}`);
+        },
+      },
+      { id: 'antiga', name: 'Antiga', playlistIds: ['pl1', 'pl2'] },
+      'Nova',
+    );
+
+    expect(chamadas).toEqual([
+      'criar:Nova',
+      'mover:pl1:nova',
+      'mover:pl2:nova',
+      'apagar:antiga',
+    ]);
+  });
+
+  it('renomear ignora nome vazio ou igual', async () => {
+    const criar = vi.fn();
+    await renomearPasta(
+      { criar, mover: vi.fn(), apagar: vi.fn() },
+      { id: 'a', name: 'A', playlistIds: [] },
+      '  ',
+    );
+    await renomearPasta(
+      { criar, mover: vi.fn(), apagar: vi.fn() },
+      { id: 'a', name: 'A', playlistIds: [] },
+      'A',
+    );
+
+    expect(criar).not.toHaveBeenCalled();
+  });
+
+  it('menu mover-para-pasta lista sem pasta e as pastas', () => {
+    const entradas = entradasMenuPastas(
+      [{ id: 'p1', name: 'Treino', playlistIds: [] }],
+      { 'pastas.sem-pasta': 'Sem pasta' },
+    );
+
+    expect(entradas.map((entrada) => entrada.id)).toEqual(['pasta:', 'sep-pastas', 'pasta:p1']);
+    expect(pastaDoMenu('pasta:')).toBeNull();
+    expect(pastaDoMenu('pasta:p1')).toBe('p1');
+    expect(pastaDoMenu('outra')).toBeUndefined();
+  });
+});
+
+describe('arraste para playlist (lote B)', () => {
+  it('linha da playlist é arrastável e alvo de faixa', () => {
+    const { body } = render(Sidebar, { props: { logada: true, playlists } });
+
+    expect(body).toContain('draggable="true"');
+    expect(fonte).toContain('playlistAdd');
+    expect(fonte).toContain('dnd.soltar-playlist');
+    expect(fonte).toContain('pastas.mover-para');
+  });
+
+  it('só faixa numérica do core entra na playlist', () => {
+    expect(faixaParaAdicionar({ tipo: 'faixa', id: '568804359' })).toBe(568804359);
+    expect(faixaParaAdicionar({ tipo: 'faixa', id: 'abc' })).toBeNull();
+    expect(faixaParaAdicionar({ tipo: 'playlist', id: 'pl1' })).toBeNull();
+    expect(faixaParaAdicionar(null)).toBeNull();
   });
 });

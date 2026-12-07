@@ -181,6 +181,7 @@
 
 <script lang="ts">
   import HeroContinuar from '../components/comum/HeroContinuar.svelte';
+  import Icone from '../components/Icone.svelte';
   import Segmentado from '../components/comum/Segmentado.svelte';
   import BotaoSegmentado from '../components/comum/BotaoSegmentado.svelte';
   import Cartao from '../components/comum/Cartao.svelte';
@@ -435,17 +436,20 @@
         {/if}
 
         {#if logada}
-          <article class="convite" aria-labelledby="home-musicas">
-            <p class="convite-chamada">{t(dicio, 'home.musicas.chamada')}</p>
-
-            <div class="convite-corpo">
-              <h2 id="home-musicas" class="convite-titulo">{t(dicio, 'home.musicas.titulo')}</h2>
-
-              <p class="convite-texto">{t(dicio, 'home.musicas.texto')}</p>
-
-              <a class="convite-acao" href="#/library/faixas">{t(dicio, 'home.musicas.acao')}</a>
-            </div>
-          </article>
+          <a
+            class="tile-musicas"
+            href="#/library/faixas"
+            aria-label={t(dicio, 'home.musicas.acao')}
+          >
+            <span class="tile-capa" aria-hidden="true">
+              <Icone nome="favorito" tamanho="grande" preenchido />
+            </span>
+            <span class="tile-texto">
+              <span class="tile-chamada">{t(dicio, 'home.musicas.chamada')}</span>
+              <span class="tile-titulo">{t(dicio, 'home.musicas.titulo')}</span>
+              <span class="tile-desc">{t(dicio, 'home.musicas.texto')}</span>
+            </span>
+          </a>
         {/if}
 
         {#each trilhos as secao (secao.id)}
@@ -572,5 +576,65 @@
     .convite-acao {
       transition: background-color var(--tl-motion-fast) var(--tl-motion-easing-standard);
     }
+  }
+
+  .tile-musicas {
+    display: block flex;
+    align-items: center;
+    gap: var(--tl-space-md);
+    padding-block: var(--tl-space-md);
+    padding-inline: var(--tl-space-md);
+    border: var(--tl-size-hairline) solid var(--tl-color-border);
+    border-radius: var(--tl-radius-md);
+    text-decoration: none;
+
+    &:hover {
+      background-color: var(--tl-color-overlay-hover);
+    }
+  }
+
+  .tile-capa {
+    display: block grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--tl-size-cover-row);
+    block-size: var(--tl-size-cover-row);
+    border-radius: var(--tl-radius-art);
+    background:
+      linear-gradient(
+        to bottom right,
+        var(--tl-accent-efetivo),
+        color-mix(in oklab, var(--tl-accent-efetivo) 35%, var(--tl-color-surface-raised))
+      );
+    color: var(--tl-color-text-primary);
+  }
+
+  .tile-texto {
+    display: block grid;
+    gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .tile-chamada {
+    color: var(--tl-color-accent);
+    font-size: var(--tl-type-label-size);
+    font-weight: var(--tl-type-label-weight);
+    letter-spacing: var(--tl-type-label-tracking);
+    line-height: var(--tl-type-label-line-height);
+    text-transform: var(--tl-type-label-transform);
+  }
+
+  .tile-titulo {
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-body-size);
+    font-weight: var(--tl-type-weight-semibold);
+  }
+
+  .tile-desc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-small-size);
   }
 </style>

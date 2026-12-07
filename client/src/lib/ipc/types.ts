@@ -87,6 +87,25 @@ export interface CacheTamanho {
   arquivos: number;
 }
 
+export interface CacheLimparResultado {
+  removed: number;
+}
+
+export interface CachePodarResultado {
+  removed: number;
+  freedBytes: number;
+}
+
+export interface CatalogArtistBio {
+  source: string;
+  text: string;
+}
+
+export interface VideoResultado {
+  mime: string;
+  dataBase64: string;
+}
+
 export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track' | 'video';
 
 export interface CatalogImageTemplate {

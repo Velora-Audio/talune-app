@@ -1,5 +1,40 @@
+<script module lang="ts">
+  import type { Dicionario } from '../../lib/i18n/dicionario';
+  import { t as traduzir } from '../../lib/i18n/dicionario';
+  import type { ItemFila } from '../../lib/fila/filaPainel.svelte';
+  import type { EntradaMenu, ItemMenu } from '../comum/MenuContexto.svelte';
+
+  export const ID_BLOQUEAR_ARTISTA = 'bloquear-artista';
+  export const ID_DESBLOQUEAR_ARTISTA = 'desbloquear-artista';
+
+  export function comAcoesRicas(
+    base: EntradaMenu[],
+    item: ItemFila,
+    bloqueado: boolean,
+    dicio?: Dicionario,
+  ): EntradaMenu[] {
+    if (item.artistaId === null) return base;
+    const texto = (chave: string, padrao: string): string =>
+      dicio ? traduzir(dicio, chave) : padrao;
+    const rica: ItemMenu = bloqueado
+      ? {
+          tipo: 'item',
+          id: ID_DESBLOQUEAR_ARTISTA,
+          rotulo: texto('fila.rica.desbloquear', 'Voltar a tocar este artista'),
+        }
+      : {
+          tipo: 'item',
+          id: ID_BLOQUEAR_ARTISTA,
+          rotulo: texto('fila.rica.bloquear', 'Não tocar este artista'),
+        };
+    if (base.length === 0) return [rica];
+    return [...base, { tipo: 'separador', id: 'separador-fila-rica' }, rica];
+  }
+</script>
+
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import Icone from '../Icone.svelte';
   import Botao from '../comum/Botao.svelte';
   import Dialogo from '../comum/Dialogo.svelte';
@@ -7,6 +42,12 @@
   import Vazio from '../comum/Vazio.svelte';
   import { falhaDeCapa } from '../../lib/ipc/capaFalha';
   import { urlDaCapa } from '../../lib/ipc/capas';
+  import {
+    queueBlockArtist,
+    queueRestore,
+    queueSkipOccurrence,
+    queueUnblockArtist,
+  } from '../../lib/ipc/commands';
   import { deveAlternarFila } from '../../lib/fila/atalhoFila';
   import {
     descricaoLimpeza,
@@ -15,7 +56,6 @@
     tituloDoItem,
     type EntradaFila,
     type FilaPainel,
-    type ItemFila,
   } from '../../lib/fila/filaPainel.svelte';
   import { filaPainel } from '../../lib/fila/filaPainelInstancia';
   import { focoDentroDoPainel } from '../../lib/fila/focoPainel';
@@ -71,6 +111,8 @@
   let menu = $state<MenuAberto | null>(null);
   let candidato: CandidatoAArrasto | null = null;
   let cliqueSuprimido = false;
+  let erroRica = $state<string | null>(null);
+  const bloqueados = new SvelteSet<string>();
 
   const itens = $derived(fila.itens);
   const atual = $derived(itens[fila.indice] ?? null);
@@ -263,6 +305,45 @@
     else if (id === 'remover') void removerEFocar(entrada.indice);
     else if (id === 'abrir-album') irPara(rotaDoAlbum(entrada.item));
     else if (id === 'abrir-artista') irPara(rotaDoArtista(entrada.item));
+    else if (id === ID_BLOQUEAR_ARTISTA) void alternarBloqueio(entrada.item, true);
+    else if (id === ID_DESBLOQUEAR_ARTISTA) void alternarBloqueio(entrada.item, false);
+  }
+
+  async function pularOcorrencia(): Promise<void> {
+    erroRica = null;
+    try {
+      await queueSkipOccurrence();
+      await fila.carregar();
+    } catch {
+      erroRica = t(dicio, 'fila.rica.erro');
+    }
+  }
+
+  async function restaurarFila(): Promise<void> {
+    erroRica = null;
+    try {
+      await queueRestore();
+      await fila.carregar();
+    } catch {
+      erroRica = t(dicio, 'fila.rica.erro');
+    }
+  }
+
+  async function alternarBloqueio(item: ItemFila, bloquear: boolean): Promise<void> {
+    if (item.artistaId === null) return;
+    erroRica = null;
+    try {
+      if (bloquear) {
+        await queueBlockArtist(item.artistaId, item.artista);
+        bloqueados.add(item.artistaId);
+      } else {
+        await queueUnblockArtist(item.artistaId, item.artista);
+        bloqueados.delete(item.artistaId);
+      }
+      await fila.carregar();
+    } catch {
+      erroRica = t(dicio, 'fila.rica.erro');
+    }
   }
 
   function irPara(rota: string | null): void {
@@ -301,7 +382,12 @@
 {#snippet linha(entrada: EntradaFila, secao: SecaoFila)}
   {@const item = entrada.item}
   {@const capa = urlDaCapa(item.images, item.imagemId, TAMANHO_CAPA)}
-  {@const acoes = entradasDoMenu(entrada, { indiceAtual: fila.indice, total: itens.length }, secao === 'historico' ? 'historico' : undefined, dicio)}
+  {@const acoes = comAcoesRicas(
+    entradasDoMenu(entrada, { indiceAtual: fila.indice, total: itens.length }, secao === 'historico' ? 'historico' : undefined, dicio),
+    item,
+    item.artistaId !== null && bloqueados.has(item.artistaId),
+    dicio,
+  )}
   {@const reordenavel = secao === 'proxima'}
   <li
     class="item"
@@ -461,6 +547,9 @@
       </div>
 
       <footer class="rodape">
+        {#if erroRica !== null}
+          <p class="erro" role="alert">{erroRica}</p>
+        {/if}
         {#if itens.length > 0}
           <Botao
             variante="secundario"
@@ -469,6 +558,22 @@
           >
             {t(dicio, 'fila.limpar')}
           </Botao>
+          <div class="acoes-rapidas">
+            <Botao
+              variante="secundario"
+              desabilitado={fila.ocupada}
+              aoClicar={() => void pularOcorrencia()}
+            >
+              {t(dicio, 'fila.rica.pular')}
+            </Botao>
+            <Botao
+              variante="secundario"
+              desabilitado={fila.ocupada}
+              aoClicar={() => void restaurarFila()}
+            >
+              {t(dicio, 'fila.rica.restaurar')}
+            </Botao>
+          </div>
         {/if}
       </footer>
     </aside>
@@ -481,7 +586,12 @@
     rotulo={t(dicio, 'fila.acoes-titulo', { titulo: tituloDoItem(aberto.entrada.item) })}
     titulo={tituloDoItem(aberto.entrada.item)}
     subtitulo={aberto.entrada.item.artista}
-    itens={entradasDoMenu(aberto.entrada, { indiceAtual: fila.indice, total: itens.length }, aberto.secao === 'historico' ? 'historico' : undefined, dicio)}
+    itens={comAcoesRicas(
+      entradasDoMenu(aberto.entrada, { indiceAtual: fila.indice, total: itens.length }, aberto.secao === 'historico' ? 'historico' : undefined, dicio),
+      aberto.entrada.item,
+      aberto.entrada.item.artistaId !== null && bloqueados.has(aberto.entrada.item.artistaId),
+      dicio,
+    )}
     x={aberto.x}
     y={aberto.y}
     aoAcionar={(id) => acionar(id, aberto)}
@@ -794,6 +904,12 @@
     padding-inline: var(--tl-space-lg);
     padding-block: var(--tl-space-md);
     border-block-start: var(--tl-size-hairline) solid var(--tl-color-border);
+  }
+
+  .acoes-rapidas {
+    display: block flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-sm);
   }
 
   @media (width < 64rem) { /* token-pendente: limiar do painel sobreposto, pedir token ao talune-design */

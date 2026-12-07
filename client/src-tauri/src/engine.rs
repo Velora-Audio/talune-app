@@ -24,9 +24,10 @@ use tauri::{AppHandle, Emitter};
 use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 
 use super::commands::{
-    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CacheTamanho, CatalogAlbumCredits,
-    CatalogAlbumReview, CatalogCreditContributor, CatalogCreditRole, CatalogDetailItem,
-    CatalogDetailPage, CatalogDetailSection, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
+    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CacheLimparResultado,
+    CachePodarResultado, CacheTamanho, CatalogAlbumCredits, CatalogAlbumReview, CatalogArtistBio,
+    CatalogCreditContributor, CatalogCreditRole, CatalogDetailItem, CatalogDetailPage,
+    CatalogDetailSection, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
     CatalogImageTemplate, CatalogResults, CatalogSuggestion, CollectionFeedEntry,
     CollectionFeedPage, ContaInfo, CoverAnimated, CrossfadeState, DeviceSummary,
     DownloadsRemoveResult, ExplicitAllow, FallbackStatus, LetraLinha, LetraPagina,
@@ -34,7 +35,7 @@ use super::commands::{
     LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats,
     LibrarySync, PlaylistResultado, QueueSourceDto, QueueStatus, QueueView, ScrobbleChallenge,
     ScrobbleEnabled, ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary, UploadLancamento,
-    UploadsPagina,
+    UploadsPagina, VideoResultado,
 };
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -93,7 +94,7 @@ impl EngineError {
         )
     }
 
-    fn protocol(message: impl Into<String>) -> Self {
+    pub(crate) fn protocol(message: impl Into<String>) -> Self {
         Self::new("engine_protocol", message, false)
     }
 
@@ -1971,6 +1972,88 @@ pub fn fake_catalog_album_credits() -> CatalogAlbumCredits {
                 ],
             },
         ],
+    }
+}
+
+pub fn cache_limpar_of(value: &Value) -> Result<CacheLimparResultado, EngineError> {
+    let result: payloads::CacheClearResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("cache clear fora do contrato"))?;
+    Ok(CacheLimparResultado {
+        removed: result.removed,
+    })
+}
+
+pub fn fake_cache_limpar() -> CacheLimparResultado {
+    CacheLimparResultado { removed: 0 }
+}
+
+pub fn cache_podar_of(value: &Value) -> Result<CachePodarResultado, EngineError> {
+    let result: payloads::CachePruneResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("cache prune fora do contrato"))?;
+    Ok(CachePodarResultado {
+        removed: result.removed,
+        freed_bytes: result.freed_bytes,
+    })
+}
+
+pub fn fake_cache_podar() -> CachePodarResultado {
+    CachePodarResultado {
+        removed: 0,
+        freed_bytes: 0,
+    }
+}
+
+pub fn catalog_album_review_of(
+    value: &Value,
+) -> Result<Option<CatalogAlbumReview>, EngineError> {
+    let review: Option<payloads::AlbumReview> = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("catalog review fora do contrato"))?;
+    Ok(review.map(|review| CatalogAlbumReview {
+        source: review.source,
+        text: review.text,
+    }))
+}
+
+pub fn fake_catalog_album_review() -> Option<CatalogAlbumReview> {
+    Some(CatalogAlbumReview {
+        source: String::from("TiVo"),
+        text: String::from(
+            "Maré de Vidro é um mergulho fictício em guitarras costeiras, feito para exercitar a resenha sem rede.",
+        ),
+    })
+}
+
+pub fn catalog_artist_bio_of(value: &Value) -> Result<Option<CatalogArtistBio>, EngineError> {
+    let bio: Option<payloads::ArtistBio> = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("catalog bio fora do contrato"))?;
+    Ok(bio.map(|bio| CatalogArtistBio {
+        source: bio.source,
+        text: bio.text,
+    }))
+}
+
+pub fn fake_catalog_artist_bio() -> Option<CatalogArtistBio> {
+    Some(CatalogArtistBio {
+        source: String::from("TiVo"),
+        text: String::from(
+            "Íris Cobalto é uma voz fictícia do litoral, feita para exercitar a bio sem rede.",
+        ),
+    })
+}
+
+pub fn video_get_of(value: &Value) -> Result<VideoResultado, EngineError> {
+    let video: payloads::VideoGetResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("video get fora do contrato"))?;
+    Ok(VideoResultado {
+        mime: video.mime,
+        data_base64: video.data_base64,
+    })
+}
+
+pub fn fake_video_get() -> VideoResultado {
+    VideoResultado {
+        mime: String::from("video/mp4"),
+        data_base64: String::new(),
     }
 }
 

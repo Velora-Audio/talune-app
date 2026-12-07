@@ -19,12 +19,17 @@ import { recentesAlbum } from '../lib/recentesAlbum.svelte';
 import type { ItemTrilho } from '../components/comum/Trilho.svelte';
 import type { ItemMenu } from '../components/comum/MenuContexto.svelte';
 import Library, {
+  ABAS_SALVAR,
+  ACAO_SALVAR,
   carregarGrupoHub,
   carregarHub,
+  contarOfflinePorSecao,
   definirColecao,
   entradasDeOrdenacao,
+  entradasSalvarFaixa,
   estadoHub,
   esvaziarHub,
+  filtrarSalvar,
   GRUPOS_HUB,
   itemDaBiblioteca,
   LIMITE_CARROSSEL,
@@ -33,6 +38,7 @@ import Library, {
   ordenacoesDe,
   sessaoHub,
 } from './Library.svelte';
+import { FRAG_PTB } from '../lib/i18n/fragmentos/telas-b';
 
 const fonte = readFileSync(new URL('./Library.svelte', import.meta.url), 'utf8');
 
@@ -110,7 +116,7 @@ describe('definição da coleção', () => {
   });
 
   it('as areas sem contrato ficam em construção, sem dado simulado', () => {
-    for (const slug of ['videos', 'compras', 'salvar']) {
+    for (const slug of ['videos', 'compras']) {
       const definicao = definirColecao(slug);
       expect(definicao.kind).toBeNull();
       expect(definicao.modo).toBe('wip');
@@ -921,5 +927,104 @@ describe('abas da coleção na página', () => {
   it('navega por hash e usa o subtítulo com ano nos álbuns', () => {
     expect(fonte).toContain('rotaDaAba');
     expect(fonte).toContain('subtituloDoAlbum');
+  });
+});
+
+describe('chip offline por seção (lote B)', () => {
+  it('conta só os prontos por tipo do contrato', () => {
+    expect(
+      contarOfflinePorSecao([
+        { type: 'track' },
+        { type: 'track' },
+        { type: 'album' },
+        { type: 'video' },
+        { type: null },
+      ]),
+    ).toEqual({ albums: 1, artists: 0, tracks: 2, playlists: 0 });
+  });
+
+  it('hub mostra o chip nas seções com offline, sem chip no zero', () => {
+    baixados.itens = [
+      item({ id: 't1', type: 'track' }),
+      item({ id: 't2', type: 'track' }),
+      item({ id: 'a1', type: 'album' }),
+    ];
+    estadoHub.tracks.itens = [trilho({ id: 'faixa-1', titulo: 'Faixa Um', tipo: 'track' })];
+
+    const { body } = render(Library, { props: { params: {} } });
+
+    expect(body.match(/chip-offline/g)).toHaveLength(2);
+    expect(body).toContain('2 offline');
+    expect(body).toContain('1 offline');
+  });
+
+  it('listagem mostra o chip da seção e o vazio explicativo quando zerado', () => {
+    baixados.itens = [item({ id: 't1', type: 'track' })];
+
+    const { body } = render(Library, { props: { params: { colecao: 'faixas' } } });
+
+    expect(body).toContain('chip-offline');
+    expect(fonte).toContain('colecao.offline.vazio');
+    expect(fonte).toContain('baixados.carregar()');
+  });
+});
+
+describe('salvar para depois (lote B)', () => {
+  it('salvar sai do wip com modo próprio', () => {
+    expect(definirColecao('salvar')).toMatchObject({ kind: null, modo: 'salvar' });
+  });
+
+  it('filtra os itens pela aba de kind', () => {
+    const itens = [
+      { kind: 'tracks', id: 't1' },
+      { kind: 'albums', id: 'a1' },
+      { kind: 'videos', id: 'v1' },
+    ];
+
+    expect(filtrarSalvar(itens, 'todas')).toHaveLength(3);
+    expect(filtrarSalvar(itens, 'faixas')).toEqual([{ kind: 'tracks', id: 't1' }]);
+    expect(filtrarSalvar(itens, 'videos')).toEqual([{ kind: 'videos', id: 'v1' }]);
+    expect(filtrarSalvar(itens, 'artistas')).toEqual([]);
+    expect(ABAS_SALVAR.map((aba) => aba.id)).toEqual([
+      'todas',
+      'albuns',
+      'faixas',
+      'artistas',
+      'playlists',
+      'videos',
+    ]);
+  });
+
+  it('seção usa Filtros com as 6 abas e vazios por aba', () => {
+    expect(fonte).toContain('salvar.aba.${aba.id}');
+    expect(fonte).toContain('idPrefixo="salvar-aba"');
+    expect(fonte).toContain('salvarMaisTardeListar');
+    expect(fonte).toContain('salvar.vazio.titulo');
+    expect(fonte).toContain('salvar.vazio.corpo');
+  });
+
+  it('vídeos em grade 16:9', () => {
+    const css = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(css).toContain('aspect-ratio: 16 / 9');
+  });
+
+  it('menu da faixa ganha salvar para mais tarde com alternância', () => {
+    const adicionar = entradasSalvarFaixa(false, FRAG_PTB);
+    const remover = entradasSalvarFaixa(true, FRAG_PTB);
+
+    expect(adicionar.at(-1)).toMatchObject({ id: ACAO_SALVAR, rotulo: 'Salvar para mais tarde' });
+    expect(remover.at(-1)).toMatchObject({
+      id: ACAO_SALVAR,
+      rotulo: 'Tirar de Salvar para mais tarde',
+    });
+    expect(fonte).toContain('salvarMaisTardeDefinir');
+    expect(fonte).toContain('entradasSalvarFaixa');
+  });
+
+  it('linhas e cartões viram origem de arraste para a sidebar', () => {
+    expect(fonte).toContain('draggable="true"');
+    expect(fonte).toContain('cargaParaTexto');
+    expect(fonte).toContain('TIPO_CARGA');
   });
 });

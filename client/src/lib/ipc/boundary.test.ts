@@ -166,7 +166,7 @@ describe('capas: fronteira de URL e de CSP', () => {
     const local = ['talune-cover://localhost', 'http://talune-cover.localhost'];
 
     expect(diretiva('img-src')).toEqual(["'self'", 'data:', ...local]);
-    expect(diretiva('media-src')).toEqual(local);
+    expect(diretiva('media-src')).toEqual([...local, 'data:']);
   });
 
   it('a CSP não abre host externo, wildcard, blob nem https em lugar nenhum', () => {

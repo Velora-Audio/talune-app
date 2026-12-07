@@ -4,6 +4,8 @@ import { FRAG_ES as FRAG_EXPLORAR_FEED_AUTH_ES } from './fragmentos/explorar-fee
 import { FRAG_ES as FRAG_FILA_NAV_AJUSTES_ES } from './fragmentos/fila-nav-ajustes';
 import { FRAG_ES as FRAG_HOME_BUSCA_DETALHE_ES } from './fragmentos/home-busca-detalhe';
 import { FRAG_ES as FRAG_PLAYER_COMUM_ES } from './fragmentos/player-comum';
+import { FRAG_ES as FRAG_TELAS_A_ES } from './fragmentos/telas-a';
+import { FRAG_ES as FRAG_TELAS_B_ES } from './fragmentos/telas-b';
 
 export const es: Dicionario = {
 'falha.engine': 'Motor no disponible',
@@ -56,4 +58,6 @@ export const es: Dicionario = {
   ...FRAG_FILA_NAV_AJUSTES_ES,
   ...FRAG_HOME_BUSCA_DETALHE_ES,
   ...FRAG_PLAYER_COMUM_ES,
+  ...FRAG_TELAS_A_ES,
+  ...FRAG_TELAS_B_ES,
 };

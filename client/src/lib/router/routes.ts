@@ -16,6 +16,9 @@ import ArtistSection from '../../routes/ArtistSection.svelte';
 import ViewAll from '../../routes/ViewAll.svelte';
 import Queue from '../../routes/Queue.svelte';
 import Settings from '../../routes/Settings.svelte';
+import Profile from '../../routes/Profile.svelte';
+import Video from '../../routes/Video.svelte';
+import Creditos from '../../routes/Creditos.svelte';
 
 export const routes: Record<string, Component> = {
   '/': Home,
@@ -38,6 +41,9 @@ export const routes: Record<string, Component> = {
   '/queue': Queue,
   '/settings': Settings,
   '/settings/:secao': Settings,
+  '/profile': Profile,
+  '/video/:id': Video,
+  '/creditos/:albumId': Creditos,
 };
 
 export const routePaths = Object.keys(routes);

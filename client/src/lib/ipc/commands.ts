@@ -6,8 +6,12 @@ import type {
   AuthEmbutidoParams,
   AuthLoginParams,
   AuthStatus,
+  CacheLimparResultado,
+  CachePodarResultado,
   CacheTamanho,
   CatalogAlbumCredits,
+  CatalogAlbumReview,
+  CatalogArtistBio,
   CatalogDetailPage,
   CatalogExploreParams,
   CatalogHomePage,
@@ -55,6 +59,7 @@ import type {
   TrackRef,
   UpdaterAutomatico,
   UpdaterEstado,
+  VideoResultado,
 } from './types';
 import {
   LIBRARY_HISTORY_CHANGED_EVENT,
@@ -241,6 +246,26 @@ export function catalogMore(cursor: string, limit?: number): Promise<CatalogDeta
 
 export function catalogAlbumCredits(id: string): Promise<CatalogAlbumCredits> {
   return invoke<CatalogAlbumCredits>('catalog_album_credits', { id });
+}
+
+export function cacheLimpar(): Promise<CacheLimparResultado> {
+  return invoke<CacheLimparResultado>('cache_limpar');
+}
+
+export function cachePodar(): Promise<CachePodarResultado> {
+  return invoke<CachePodarResultado>('cache_podar');
+}
+
+export function catalogAlbumReview(albumId: string): Promise<CatalogAlbumReview | null> {
+  return invoke<CatalogAlbumReview | null>('catalog_album_review', { albumId });
+}
+
+export function catalogArtistBio(artistId: string): Promise<CatalogArtistBio | null> {
+  return invoke<CatalogArtistBio | null>('catalog_artist_bio', { artistId });
+}
+
+export function videoGet(videoId: string): Promise<VideoResultado> {
+  return invoke<VideoResultado>('video_get', { videoId });
 }
 
 export function collectionMixes(params?: CollectionMixesParams): Promise<CatalogDetailPage> {

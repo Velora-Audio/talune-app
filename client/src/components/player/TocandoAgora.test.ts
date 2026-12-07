@@ -261,4 +261,38 @@ describe('TocandoAgora', () => {
     expect(css).toContain('@keyframes');
     expect(css).toContain('var(--tl-motion-');
   });
+
+  it('as letras montam o painel lateral com busca e retry', () => {
+    const { body } = tela();
+
+    expect(body).toContain('>Letras<');
+    expect(fonte).toContain('PainelLetras');
+    expect(fonte).toContain('letraGet');
+    expect(fonte).toContain('linhaAtiva');
+    expect(fonte).toContain('aoBuscar');
+    expect(fonte).toContain('aoRecarregar');
+    expect(fonte).toContain('confirmarSeek');
+    expect(body).not.toContain('data-linha-ativa');
+  });
+
+  it('o botão Compartilhar monta o modal com link e incorporação', () => {
+    const { body } = tela();
+
+    expect(body).toContain('>Compartilhar<');
+    expect(fonte).toContain('ModalCompartilhar');
+    expect(fonte).toContain('share.abrir');
+    expect(fonte).toContain('<iframe');
+    expect(fonte).not.toContain('encodeURIComponent');
+    expect(body.match(/role="dialog"/g)).toHaveLength(1);
+  });
+
+  it('o Esc fecha na ordem modal, letras e tela', () => {
+    const modal = fonte.indexOf('compartilharAberto = false');
+    const letras = fonte.indexOf('letrasAbertas = false');
+    const fechar = fonte.indexOf('aoFechar()', modal);
+
+    expect(modal).toBeGreaterThan(-1);
+    expect(letras).toBeGreaterThan(modal);
+    expect(fechar).toBeGreaterThan(letras);
+  });
 });

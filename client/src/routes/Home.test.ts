@@ -329,6 +329,20 @@ describe('tile minhas músicas', () => {
 
     expect(corpo()).not.toContain('href="#/library/faixas"');
   });
+
+  it('tile tem capa em degradê com coração, só com tokens', () => {
+    sessaoAuth.aplicar({ signedIn: true, displayName: 'Ana Souza' });
+    estadoHome.pagina = pagina({ audience: 'user', sections: [secao()] });
+
+    const body = corpo();
+    const css = fonte.slice(fonte.indexOf('<style>'));
+
+    expect(body).toContain('tile-musicas');
+    expect(body).toContain('bx-heart');
+    expect(body).toContain('aria-label="Abrir minhas músicas"');
+    expect(css).toContain('linear-gradient');
+    expect(css).toContain('var(--tl-accent-efetivo)');
+  });
 });
 
 describe('item de trilho', () => {

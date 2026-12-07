@@ -22,6 +22,9 @@ const required = [
   '/queue',
   '/settings',
   '/settings/:secao',
+  '/profile',
+  '/video/:id',
+  '/creditos/:albumId',
 ];
 
 describe('route contract', () => {

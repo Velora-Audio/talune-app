@@ -2,7 +2,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{json, Value};
 use talune_protocol::{content_settings, cover_settings, methods, payloads, scrobble_settings};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -1434,6 +1434,37 @@ pub async fn cache_tamanho(app: AppHandle) -> Result<CacheTamanho, EngineError> 
     Ok(engine::somar_cache(&diretorio))
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheLimparResultado {
+    pub removed: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CachePodarResultado {
+    pub removed: u64,
+    pub freed_bytes: u64,
+}
+
+#[tauri::command]
+pub async fn cache_limpar() -> Result<CacheLimparResultado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_cache_limpar());
+    }
+    let result = engine::request(methods::CACHE_CLEAR, json!({})).await?;
+    engine::cache_limpar_of(&result)
+}
+
+#[tauri::command]
+pub async fn cache_podar() -> Result<CachePodarResultado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_cache_podar());
+    }
+    let result = engine::request(methods::CACHE_PRUNE, json!({})).await?;
+    engine::cache_podar_of(&result)
+}
+
 #[tauri::command]
 pub async fn library_sync(mode: Option<String>) -> Result<LibrarySync, EngineError> {
     let params = library_sync_params(mode);
@@ -1531,6 +1562,33 @@ pub async fn catalog_album_credits(id: String) -> Result<CatalogAlbumCredits, En
     }
     let credits = engine::request(methods::CATALOG_ALBUM_CREDITS, params).await?;
     engine::catalog_album_credits_of(&credits)
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogArtistBio {
+    pub source: String,
+    pub text: String,
+}
+
+#[tauri::command]
+pub async fn catalog_album_review(album_id: String) -> Result<Option<CatalogAlbumReview>, EngineError> {
+    let params = engine::catalog_detail_params(album_id)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_album_review());
+    }
+    let review = engine::request(methods::CATALOG_ALBUM_REVIEW, params).await?;
+    engine::catalog_album_review_of(&review)
+}
+
+#[tauri::command]
+pub async fn catalog_artist_bio(artist_id: String) -> Result<Option<CatalogArtistBio>, EngineError> {
+    let params = engine::catalog_detail_params(artist_id)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_artist_bio());
+    }
+    let bio = engine::request(methods::CATALOG_ARTIST_BIO, params).await?;
+    engine::catalog_artist_bio_of(&bio)
 }
 
 #[tauri::command]
@@ -1746,6 +1804,30 @@ pub async fn letra_get(track_id: i64) -> Result<LetraPagina, EngineError> {
     }
     let value = engine::request(methods::LYRICS, json!({ "track_id": track_id })).await?;
     engine::letra_of(&value)
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoResultado {
+    pub mime: String,
+    pub data_base64: String,
+}
+
+#[tauri::command]
+pub async fn video_get(video_id: String) -> Result<VideoResultado, EngineError> {
+    let video_id = video_id.trim();
+    if video_id.is_empty() {
+        return Err(EngineError::new(
+            "video_invalid_id",
+            "video_id é obrigatório",
+            false,
+        ));
+    }
+    if engine::fake_enabled() {
+        return Ok(engine::fake_video_get());
+    }
+    let value = engine::request(methods::VIDEO_GET, json!({ "video_id": video_id })).await?;
+    engine::video_get_of(&value)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -2698,6 +2780,307 @@ pub fn updater_auto_set(app: AppHandle, automatico: bool) -> crate::updater::Upd
     }
 }
 
+// Comandos do lote B (coleção, pastas, capa, uploads).
+
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PastaDto {
+    pub id: String,
+    pub name: String,
+    pub playlist_ids: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PastasPagina {
+    pub folders: Vec<PastaDto>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PastaCriada {
+    pub folder: PastaDto,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PastaApagada {
+    pub folder_id: String,
+    pub deleted: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PastaMovida {
+    pub playlist_id: String,
+    pub folder_id: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SalvarItem {
+    pub kind: String,
+    pub id: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SalvarPagina {
+    pub items: Vec<SalvarItem>,
+    pub next: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadCriado {
+    pub id: String,
+}
+
+fn pasta_de(valor: &payloads::PlaylistFolder) -> PastaDto {
+    PastaDto {
+        id: valor.id.clone(),
+        name: valor.name.clone(),
+        playlist_ids: valor.playlist_ids.clone(),
+    }
+}
+
+fn pastas_of(value: &Value) -> Result<PastasPagina, EngineError> {
+    let resultado: payloads::FoldersListResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("pastas fora do contrato"))?;
+    Ok(PastasPagina {
+        folders: resultado.folders.iter().map(pasta_de).collect(),
+    })
+}
+
+fn pasta_criada_of(value: &Value) -> Result<PastaCriada, EngineError> {
+    let resultado: payloads::FolderCreateResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("pastas fora do contrato"))?;
+    Ok(PastaCriada {
+        folder: pasta_de(&resultado.folder),
+    })
+}
+
+fn pasta_apagada_of(value: &Value) -> Result<PastaApagada, EngineError> {
+    let resultado: payloads::FolderDeleteResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("pastas fora do contrato"))?;
+    Ok(PastaApagada {
+        folder_id: resultado.folder_id,
+        deleted: resultado.deleted,
+    })
+}
+
+fn pasta_movida_of(value: &Value) -> Result<PastaMovida, EngineError> {
+    let resultado: payloads::FolderMoveResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("pastas fora do contrato"))?;
+    Ok(PastaMovida {
+        playlist_id: resultado.playlist_id,
+        folder_id: resultado.folder_id,
+    })
+}
+
+fn salvar_of(value: &Value) -> Result<SalvarPagina, EngineError> {
+    let itens = value["items"]
+        .as_array()
+        .ok_or_else(|| EngineError::protocol("salvar fora do contrato"))?;
+    let mut items = Vec::with_capacity(itens.len());
+    for item in itens {
+        let kind = item["kind"]
+            .as_str()
+            .ok_or_else(|| EngineError::protocol("salvar fora do contrato"))?;
+        let id = item["id"]
+            .as_str()
+            .ok_or_else(|| EngineError::protocol("salvar fora do contrato"))?;
+        items.push(SalvarItem {
+            kind: kind.to_string(),
+            id: id.to_string(),
+        });
+    }
+    Ok(SalvarPagina {
+        items,
+        next: value["next"].as_str().map(str::to_string),
+    })
+}
+
+fn upload_criado_of(value: &Value) -> Result<UploadCriado, EngineError> {
+    let resultado: payloads::UploadCreateResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("uploads fora do contrato"))?;
+    Ok(UploadCriado { id: resultado.id })
+}
+
+pub fn fake_pastas() -> PastasPagina {
+    PastasPagina {
+        folders: vec![PastaDto {
+            id: "fake-pasta".to_string(),
+            name: "Pasta Fixture".to_string(),
+            playlist_ids: vec!["fake-playlist".to_string()],
+        }],
+    }
+}
+
+pub fn fake_pasta_criada(name: &str) -> PastaCriada {
+    PastaCriada {
+        folder: PastaDto {
+            id: "fake-pasta".to_string(),
+            name: name.to_string(),
+            playlist_ids: vec![],
+        },
+    }
+}
+
+pub fn fake_salvar() -> SalvarPagina {
+    SalvarPagina {
+        items: vec![SalvarItem {
+            kind: "track".to_string(),
+            id: "fake-track".to_string(),
+        }],
+        next: None,
+    }
+}
+
+pub fn fake_upload_criado() -> UploadCriado {
+    UploadCriado {
+        id: "fake-upload".to_string(),
+    }
+}
+
+#[tauri::command]
+pub async fn salvar_mais_tarde_listar(cursor: Option<String>) -> Result<SalvarPagina, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(fake_salvar());
+    }
+    let value =
+        engine::request(methods::COLLECTION_SAVE_LATER, json!({ "cursor": cursor })).await?;
+    salvar_of(&value)
+}
+
+#[tauri::command]
+pub async fn salvar_mais_tarde_definir(
+    kind: String,
+    id: String,
+    salvar: bool,
+) -> Result<(), EngineError> {
+    if engine::fake_enabled() {
+        return Ok(());
+    }
+    let method = if salvar {
+        methods::COLLECTION_SAVE_LATER_ADD
+    } else {
+        methods::COLLECTION_SAVE_LATER_REMOVE
+    };
+    engine::request(method, json!({ "kind": kind, "id": id })).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn pastas_listar() -> Result<PastasPagina, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(fake_pastas());
+    }
+    let value = engine::request(methods::FOLDERS_LIST, json!({})).await?;
+    pastas_of(&value)
+}
+
+#[tauri::command]
+pub async fn pastas_criar(name: String) -> Result<PastaCriada, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(fake_pasta_criada(&name));
+    }
+    let value = engine::request(methods::FOLDERS_CREATE, json!({ "name": name })).await?;
+    pasta_criada_of(&value)
+}
+
+#[tauri::command]
+pub async fn pastas_apagar(folder_id: String) -> Result<PastaApagada, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(PastaApagada {
+            folder_id,
+            deleted: true,
+        });
+    }
+    let value = engine::request(methods::FOLDERS_DELETE, json!({ "folder_id": folder_id })).await?;
+    pasta_apagada_of(&value)
+}
+
+#[tauri::command]
+pub async fn pastas_mover(
+    playlist_id: String,
+    folder_id: Option<String>,
+) -> Result<PastaMovida, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(PastaMovida {
+            playlist_id,
+            folder_id,
+        });
+    }
+    let value = engine::request(
+        methods::FOLDERS_MOVE,
+        json!({ "playlist_id": playlist_id, "folder_id": folder_id }),
+    )
+    .await?;
+    pasta_movida_of(&value)
+}
+
+#[tauri::command]
+pub async fn playlist_definir_capa(
+    playlist_id: String,
+    etag: String,
+    image_base64: String,
+    content_type: Option<String>,
+) -> Result<PlaylistResultado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_playlist_resultado());
+    }
+    let value = engine::request(
+        methods::PLAYLIST_COVER,
+        json!({
+            "playlist_id": playlist_id,
+            "etag": etag,
+            "image_base64": image_base64,
+            "content_type": content_type,
+        }),
+    )
+    .await?;
+    engine::playlist_resultado_of(&value)
+}
+
+#[tauri::command]
+pub async fn uploads_criar_release(
+    title: String,
+    artist_id: String,
+) -> Result<UploadCriado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(fake_upload_criado());
+    }
+    let value = engine::request(
+        methods::UPLOADS_CREATE_RELEASE,
+        json!({ "title": title, "artist_id": artist_id }),
+    )
+    .await?;
+    upload_criado_of(&value)
+}
+
+#[tauri::command]
+pub async fn uploads_criar_faixa(
+    title: String,
+    release_id: String,
+    artist_id: String,
+) -> Result<UploadCriado, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(fake_upload_criado());
+    }
+    let value = engine::request(
+        methods::UPLOADS_CREATE_TRACK,
+        json!({
+            "title": title,
+            "release_id": release_id,
+            "artist_id": artist_id,
+        }),
+    )
+    .await?;
+    upload_criado_of(&value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3087,5 +3470,60 @@ mod tests {
         assert!(app.get_webview_window(JANELA_AUTH).is_some());
 
         assert!(fechar_janela_auth(app.handle()));
+    }
+
+    #[test]
+    fn salvar_parseia_itens_e_cursor_do_dispatch() {
+        let pagina = salvar_of(&json!({
+            "items": [{ "kind": "track", "id": "t1" }, { "kind": "album", "id": "a1" }],
+            "next": "cur-1",
+        }))
+        .expect("salvar no contrato");
+
+        assert_eq!(pagina.items.len(), 2);
+        assert_eq!(pagina.items[0].kind, "track");
+        assert_eq!(pagina.next.as_deref(), Some("cur-1"));
+    }
+
+    #[test]
+    fn salvar_rejeita_item_sem_kind() {
+        assert!(salvar_of(&json!({ "items": [{ "id": "t1" }], "next": None::<String> })).is_err());
+    }
+
+    #[test]
+    fn pastas_parseiam_lista_criacao_remocao_e_movimento() {
+        let lista = pastas_of(&json!({
+            "folders": [{ "id": "p1", "name": "Treino", "playlist_ids": ["pl1"] }],
+        }))
+        .expect("pastas no contrato");
+        assert_eq!(lista.folders[0].playlist_ids, vec!["pl1"]);
+
+        let criada = pasta_criada_of(&json!({
+            "folder": { "id": "p2", "name": "Nova", "playlist_ids": [] },
+        }))
+        .expect("criação no contrato");
+        assert_eq!(criada.folder.name, "Nova");
+
+        let apagada = pasta_apagada_of(&json!({ "folder_id": "p1", "deleted": true }))
+            .expect("remoção no contrato");
+        assert!(apagada.deleted);
+
+        let movida = pasta_movida_of(&json!({ "playlist_id": "pl1", "folder_id": None::<String> }))
+            .expect("movimento no contrato");
+        assert!(movida.folder_id.is_none());
+    }
+
+    #[test]
+    fn upload_criado_traz_o_id() {
+        let criado = upload_criado_of(&json!({ "id": "r1" })).expect("upload no contrato");
+        assert_eq!(criado.id, "r1");
+    }
+
+    #[test]
+    fn fakes_locais_nunca_vazam_vazio() {
+        assert!(!fake_pastas().folders.is_empty());
+        assert!(!fake_salvar().items.is_empty());
+        assert!(!fake_upload_criado().id.is_empty());
+        assert!(!fake_pasta_criada("X").folder.name.is_empty());
     }
 }

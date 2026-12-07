@@ -23,6 +23,7 @@ import {
 } from './maquinaSeek';
 import { deveEnviarVolumeAgora, INTERVALO_ENVIO_VOLUME_MS, limitarVolume01 } from './maquinaVolume';
 import type { Dicionario } from '../i18n/dicionario';
+import type { FaixaNotificada } from '../janela/notificacao.svelte';
 import { t } from '../i18n/dicionario';
 import { ptBR } from '../i18n/pt-BR';
 import { interpolarPonteiro } from './ponteiro';
@@ -77,6 +78,7 @@ export interface DependenciasTocador {
   assinar: (handler: (status: QueueStatus) => void) => Promise<() => void>;
   preferencia?: PreferenciaVolume;
   dicio?: Dicionario | null;
+  notificar?: (faixa: FaixaNotificada) => void;
 }
 
 export const [getTocador, setTocador] = createContext<Tocador>();
@@ -454,6 +456,15 @@ export class Tocador {
           capaGrande: urlDaCapa(ref.images, ref.imageId, TAMANHO_CAPA_TELA),
           qualidades: ref.qualities ?? [],
         };
+        try {
+          this.deps.notificar?.({
+            titulo: ref.title ?? trackId,
+            artista: ref.artist ?? null,
+            capa: urlDaCapa(ref.images, ref.imageId, TAMANHO_CAPA_TOCADOR),
+          });
+        } catch {
+          // Notificação é melhor-esforço e nunca quebra a reprodução.
+        }
       },
       () => undefined,
     );

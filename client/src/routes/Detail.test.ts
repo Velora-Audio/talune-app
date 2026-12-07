@@ -16,7 +16,14 @@ vi.mock('../lib/ipc/commands', () => ({
 
 import { libraryRemove, librarySave } from '../lib/ipc/commands';
 import { salvos } from '../lib/salvos.svelte';
-import { coletarFaixas, descreverErroDetalhe, nomesDosCreditos } from './Detail.svelte';
+import {
+  coletarFaixas,
+  descreverErroDetalhe,
+  idsNumericosParaReordem,
+  nomesDosCreditos,
+  ordemAposMover,
+  ordemAposSoltar,
+} from './Detail.svelte';
 import type {
   CatalogCreditContributor,
   CatalogDetailSection,
@@ -279,5 +286,62 @@ describe('seguir artista', () => {
     expect(vi.mocked(libraryRemove)).toHaveBeenCalledWith('artist', 'art-1');
     expect(salvos.estado('artist', 'art-1', true)).toBe(false);
     salvos.esquecer();
+  });
+});
+
+describe('reordenar playlist (lote B)', () => {
+  it('move a faixa com trava nas pontas', () => {
+    expect(ordemAposMover(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
+    expect(ordemAposMover(['a', 'b', 'c'], 'b', 1)).toEqual(['a', 'c', 'b']);
+    expect(ordemAposMover(['a', 'b'], 'a', -1)).toEqual(['a', 'b']);
+    expect(ordemAposMover(['a', 'b'], 'x', 1)).toEqual(['a', 'b']);
+  });
+
+  it('soltar move a faixa para antes do alvo', () => {
+    expect(ordemAposSoltar(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b']);
+    expect(ordemAposSoltar(['a', 'b'], 'a', 'a')).toEqual(['a', 'b']);
+    expect(ordemAposSoltar(['a', 'b'], 'x', 'a')).toEqual(['a', 'b']);
+  });
+
+  it('só reordena com ids numéricos do core', () => {
+    expect(idsNumericosParaReordem(['1', '2'])).toEqual([1, 2]);
+    expect(idsNumericosParaReordem(['1', 'x'])).toBeNull();
+    expect(idsNumericosParaReordem([])).toEqual([]);
+  });
+
+  it('playlist própria ganha grips e chama o reorder do contrato', () => {
+    expect(fonte).toContain('playlistReorder');
+    expect(fonte).toContain('playlist.reordem.subir');
+    expect(fonte).toContain('playlist.reordem.descer');
+    expect(fonte).toContain('playlist.reordem.erro');
+    expect(fonte).toContain('draggable="true"');
+    expect(fonte).toContain('ehPlaylist');
+  });
+});
+
+describe('capa da playlist (lote B)', () => {
+  it('diálogo de edição ganha campo de imagem só para playlist', () => {
+    expect(fonte).toContain('DialogoCapa');
+    expect(fonte).toContain('playlistDefinirCapa');
+    expect(fonte).toContain('playlist.capa.titulo');
+  });
+});
+
+describe('compartilhar (modal)', () => {
+  it('monta o ModalCompartilhar sem stub', () => {
+    expect(fonte).not.toContain('USAR_MODAL_LOTE_A');
+    expect(fonte).toContain('ModalCompartilhar');
+    expect(fonte).toContain('link={textoLink}');
+  });
+
+  it('cabeçalho do artista recebe o modal; álbum e playlist usam o da página', () => {
+    expect(fonte).toContain('compartilharAberto={compartilharAberto}');
+    expect(fonte).toContain('{#if compartilharAberto && !ehArtista}');
+  });
+});
+
+describe('link de créditos (lote B)', () => {
+  it('álbum aponta para a rota de créditos do lote A', () => {
+    expect(fonte).toContain('/creditos/');
   });
 });
