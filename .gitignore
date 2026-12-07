@@ -19,3 +19,6 @@ Thumbs.db
 
 /.agents/skills-backup-*/
 velora-audio/
+
+/node_modules/
+/.vitest/
