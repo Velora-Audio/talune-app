@@ -28,6 +28,7 @@ function item(extra: Partial<CatalogDetailItem> = {}): CatalogDetailItem {
     available: true,
     artistId: null,
     albumId: null,
+    description: null,
     ...extra,
   };
 }

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use talune_protocol::{cover_settings, methods, payloads, scrobble_settings};
+use talune_protocol::{content_settings, cover_settings, methods, payloads, scrobble_settings};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -304,6 +304,35 @@ pub struct CatalogDetailItem {
     pub artist_id: Option<String>,
     pub album_id: Option<String>,
     pub video_cover_id: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogAlbumReview {
+    pub source: String,
+    pub text: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogCreditContributor {
+    pub name: String,
+    pub artist_id: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogCreditRole {
+    pub role: String,
+    pub contributors: Vec<CatalogCreditContributor>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogAlbumCredits {
+    pub review: Option<CatalogAlbumReview>,
+    pub roles: Vec<CatalogCreditRole>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -508,6 +537,8 @@ pub struct FakePlayer {
     volume: f64,
     volume_forced: bool,
     muted: bool,
+    crossfade_ms: u32,
+    blocked_artists: Vec<String>,
     sem_faixa: bool,
     shuffled: bool,
     quality_label: Option<String>,
@@ -527,6 +558,7 @@ impl Default for FakePlayer {
             volume: 1.0,
             volume_forced: false,
             muted: false,
+            crossfade_ms: 0,
             sem_faixa: false,
             shuffled: false,
             quality_label: None,
@@ -535,6 +567,7 @@ impl Default for FakePlayer {
             exclusive: false,
             device_id: Some(String::from("fake-device")),
             source: None,
+            blocked_artists: Vec::new(),
         }
     }
 }
@@ -1491,6 +1524,16 @@ pub async fn catalog_more(
 }
 
 #[tauri::command]
+pub async fn catalog_album_credits(id: String) -> Result<CatalogAlbumCredits, EngineError> {
+    let params = engine::catalog_detail_params(id)?;
+    if engine::fake_enabled() {
+        return Ok(engine::fake_catalog_album_credits());
+    }
+    let credits = engine::request(methods::CATALOG_ALBUM_CREDITS, params).await?;
+    engine::catalog_album_credits_of(&credits)
+}
+
+#[tauri::command]
 pub async fn collection_mixes(
     limit: Option<u32>,
     cursor: Option<String>,
@@ -1711,6 +1754,12 @@ pub struct CoverAnimated {
     pub animated: bool,
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossfadeState {
+    pub ms: u32,
+}
+
 static FAKE_COVER_ANIMATED: Mutex<Option<bool>> = Mutex::new(None);
 
 #[tauri::command]
@@ -1886,6 +1935,47 @@ pub async fn scrobble_enabled_set(enabled: bool) -> Result<ScrobbleEnabled, Engi
     )
     .await?;
     engine::scrobble_enabled_of(&result)
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExplicitAllow {
+    pub allowed: bool,
+}
+
+static FAKE_EXPLICIT_ALLOW: Mutex<bool> = Mutex::new(true);
+
+#[tauri::command]
+pub async fn explicit_allow_get() -> Result<ExplicitAllow, EngineError> {
+    if engine::fake_enabled() {
+        let allowed = FAKE_EXPLICIT_ALLOW
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        return Ok(ExplicitAllow { allowed: *allowed });
+    }
+    let result = engine::request(
+        methods::SETTINGS_GET,
+        json!({"key": content_settings::KEY_ALLOW_EXPLICIT}),
+    )
+    .await?;
+    engine::explicit_allow_of(&result)
+}
+
+#[tauri::command]
+pub async fn explicit_allow_set(allowed: bool) -> Result<ExplicitAllow, EngineError> {
+    if engine::fake_enabled() {
+        let mut guarda = FAKE_EXPLICIT_ALLOW
+            .lock()
+            .unwrap_or_else(|erro| erro.into_inner());
+        *guarda = allowed;
+        return Ok(ExplicitAllow { allowed });
+    }
+    let result = engine::request(
+        methods::SETTINGS_SET,
+        json!({"key": content_settings::KEY_ALLOW_EXPLICIT, "value": allowed}),
+    )
+    .await?;
+    engine::explicit_allow_of(&result)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -2200,6 +2290,39 @@ pub async fn player_volume(
 }
 
 #[tauri::command]
+pub async fn player_crossfade_set(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    ms: u32,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player.crossfade_ms = ms.min(12_000);
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request(methods::CROSSFADE_SET, json!({"ms": ms})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn player_crossfade_get(
+    state: State<'_, Mutex<FakePlayer>>,
+) -> Result<CrossfadeState, EngineError> {
+    if engine::fake_enabled() {
+        let player = lock_player(&state)?;
+        return Ok(CrossfadeState {
+            ms: player.crossfade_ms,
+        });
+    }
+    let result = engine::request(methods::CROSSFADE_GET, json!({})).await?;
+    engine::crossfade_of(&result)
+}
+
+#[tauri::command]
 pub async fn queue_track(track_id: String) -> Result<TrackRef, EngineError> {
     if engine::fake_enabled() || track_id.starts_with("fake-") {
         return Ok(fake_track_ref(&track_id));
@@ -2284,6 +2407,99 @@ pub async fn queue_unshuffle(
         return Ok(status);
     }
     engine::request("queue.unshuffle", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_skip_occurrence(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            let catalog = fake_catalog();
+            player.index = (player.index + 1) % catalog.len();
+            player.position_ms = 0;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("queue.skip_occurrence", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_restore(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let player = lock_player(&state)?;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    engine::request("queue.restore", json!({})).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_block_artist(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    artist_id: String,
+    artist_name: Option<String>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            if !player.blocked_artists.contains(&artist_id) {
+                player.blocked_artists.push(artist_id.clone());
+            }
+            let _ = artist_name;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    let mut params = serde_json::Map::new();
+    params.insert("artist_id".to_owned(), json!(artist_id));
+    if let Some(name) = artist_name {
+        params.insert("artist_name".to_owned(), json!(name));
+    }
+    engine::request("queue.block_artist", serde_json::Value::Object(params)).await?;
+    refresh_and_emit(&app).await
+}
+
+#[tauri::command]
+pub async fn queue_unblock_artist(
+    app: AppHandle,
+    state: State<'_, Mutex<FakePlayer>>,
+    artist_id: String,
+    artist_name: Option<String>,
+) -> Result<QueueStatus, EngineError> {
+    if engine::fake_enabled() {
+        let status = {
+            let mut player = lock_player(&state)?;
+            player
+                .blocked_artists
+                .retain(|blocked| blocked != &artist_id);
+            let _ = artist_name;
+            status_for(&player)?
+        };
+        emit_status(&app, &status)?;
+        return Ok(status);
+    }
+    let mut params = serde_json::Map::new();
+    params.insert("artist_id".to_owned(), json!(artist_id));
+    if let Some(name) = artist_name {
+        params.insert("artist_name".to_owned(), json!(name));
+    }
+    engine::request("queue.unblock_artist", serde_json::Value::Object(params)).await?;
     refresh_and_emit(&app).await
 }
 

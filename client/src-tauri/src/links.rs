@@ -115,12 +115,21 @@ mod tests {
     #[test]
     fn rejeita_browse_fora_do_dominio_ou_sem_termo() {
         assert_eq!(rota_do_link("https://evil.com/browse/track/1"), None);
-        assert_eq!(rota_do_link("https://tidal.com.evil.net/browse/track/1"), None);
+        assert_eq!(
+            rota_do_link("https://tidal.com.evil.net/browse/track/1"),
+            None
+        );
         assert_eq!(rota_do_link("https://tidal.com/ouvir/track/1"), None);
         assert_eq!(rota_do_link("https://tidal.com/browse/track/"), None);
         assert_eq!(rota_do_link("https://tidal.com/browse/track"), None);
-        assert_eq!(rota_do_link("https://tidal.com/browse/track/1%2F..%2F"), None);
-        assert_eq!(rota_do_link("https://tidal.com/browse/track/<script>"), None);
+        assert_eq!(
+            rota_do_link("https://tidal.com/browse/track/1%2F..%2F"),
+            None
+        );
+        assert_eq!(
+            rota_do_link("https://tidal.com/browse/track/<script>"),
+            None
+        );
         assert_eq!(rota_do_link("https://tidal.com/browse/genre/"), None);
     }
 

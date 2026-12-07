@@ -162,6 +162,7 @@ describe('tela de configurações', () => {
     expect(idsVisiveis(itens, 'ocultar').has('audio.explicito')).toBe(true);
     expect(fonte).toContain('marcado={filtrarExplicito.ligado}');
     expect(fonte).toContain('filtrarExplicito.definir(ligado)');
+    expect(fonte).toContain('explicitAllowSet(!ligado)');
 
     const gravados = new Map<string, string>();
     vi.stubGlobal('localStorage', {
@@ -473,7 +474,7 @@ describe('tela de configurações', () => {
   });
 
   it('a saída da conta passa pelo comando real e confirma num diálogo', () => {
-    expect(fonte).toContain("import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet } from '../lib/ipc/commands'");
+    expect(fonte).toContain("import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet, explicitAllowSet } from '../lib/ipc/commands'");
     expect(fonte).toContain('await authLogout()');
     expect(fonte).toContain('<DangerAction');
     expect(fonte).toContain('ajustes.sair.titulo');

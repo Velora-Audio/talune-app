@@ -1,6 +1,7 @@
 <script module lang="ts">
   import {
     catalogAlbum,
+    catalogAlbumCredits,
     catalogArtist,
     catalogPlaylist,
     playlistDelete,
@@ -13,6 +14,9 @@
   import { engineIndisponivel, mensagemDoErro } from '../lib/ipc/falha';
   import { origemDaColecao, origemDaSecao } from '../lib/tocador/origem';
   import type {
+    CatalogAlbumReview,
+    CatalogCreditContributor,
+    CatalogCreditRole,
     CatalogDetailPage,
     CatalogDetailSection,
     CatalogDetailItem,
@@ -30,6 +34,10 @@
 
   export function descreverErroDetalhe(erro: unknown): string {
     return mensagemDoErro(erro, 'Não foi possível carregar as informações do catálogo.');
+  }
+
+  export function nomesDosCreditos(contribuidores: CatalogCreditContributor[]): string {
+    return contribuidores.map((pessoa) => pessoa.name).join(', ');
   }
 
   export function coletarFaixas(secoes: CatalogDetailSection[]): CatalogDetailItem[] {
@@ -85,6 +93,10 @@
 
   let pedidoAtual = 0;
   let selecionada: string | null = $state(null);
+  let creditos = $state<{ review: CatalogAlbumReview | null; roles: CatalogCreditRole[] }>({
+    review: null,
+    roles: [],
+  });
 
   const rotaId = $derived(params?.id?.trim() ?? '');
   const tipo = $derived(new URLSearchParams(router.querystring ?? '').get('tipo'));
@@ -215,6 +227,10 @@
   const dataDoLancamento = $derived(formatarDataLancamento(lancamento?.releaseDate));
   const tipoDoLancamento = $derived(rotuloDoTipo(lancamento?.type));
 
+  const bioDoArtista = $derived(
+    ehArtista ? (itemPrincipal?.description?.trim() || null) : null,
+  );
+
   const secoesExtras = $derived(
     secoes.filter(
       (s) =>
@@ -244,6 +260,7 @@
       selecionada = null;
       tentativasSalvar = 0;
       tentativasSeguir = 0;
+      creditos = { review: null, roles: [] };
     }
 
     try {
@@ -269,6 +286,7 @@
       if (pedido === pedidoAtual) {
         estado.pagina = resultado;
         estado.carregando = false;
+        void carregarCreditos(pedido, resultado);
       }
     } catch (erro) {
       if (pedido === pedidoAtual && !recarga) {
@@ -277,6 +295,19 @@
         estado.offline = engineIndisponivel(erro, estado.erro);
         estado.carregando = false;
       }
+    }
+  }
+
+  async function carregarCreditos(pedido: number, pagina: CatalogDetailPage): Promise<void> {
+    const item = pagina.item;
+    if (item?.type !== 'album') return;
+    try {
+      const resposta = await catalogAlbumCredits(item.id);
+      if (pedido === pedidoAtual) {
+        creditos = { review: resposta.review, roles: resposta.roles };
+      }
+    } catch {
+      // Sem créditos: as seções somem e a página segue igual.
     }
   }
 
@@ -645,6 +676,37 @@
         </div>
       {/if}
 
+      {#if ehAlbum && creditos.review}
+        <section class="secao-editorial" aria-label={t(dicio, 'detalhe.resenha.titulo')}>
+          <h2 class="subtitulo-secao">{t(dicio, 'detalhe.resenha.titulo')}</h2>
+          <p class="texto-editorial">{creditos.review.text}</p>
+          <p class="fonte-editorial">
+            {t(dicio, 'detalhe.resenha.fonte', { fonte: creditos.review.source })}
+          </p>
+        </section>
+      {/if}
+
+      {#if ehAlbum && creditos.roles.length > 0}
+        <section class="secao-editorial" aria-label={t(dicio, 'detalhe.creditos.titulo')}>
+          <h2 class="subtitulo-secao">{t(dicio, 'detalhe.creditos.titulo')}</h2>
+          <dl class="creditos">
+            {#each creditos.roles as papel (papel.role)}
+              <div class="credito">
+                <dt class="papel">{papel.role}</dt>
+                <dd class="nomes">{nomesDosCreditos(papel.contributors)}</dd>
+              </div>
+            {/each}
+          </dl>
+        </section>
+      {/if}
+
+      {#if ehArtista && bioDoArtista}
+        <section class="secao-editorial" aria-label={t(dicio, 'detalhe.bio.titulo')}>
+          <h2 class="subtitulo-secao">{t(dicio, 'detalhe.bio.titulo')}</h2>
+          <p class="texto-editorial">{bioDoArtista}</p>
+        </section>
+      {/if}
+
       {#if secoesExtras.length > 0}
         <div class="secoes-adicionais">
           {#each secoesExtras as secao (secao.id)}
@@ -683,6 +745,49 @@
     display: block grid;
     gap: var(--tl-space-sm);
     min-inline-size: 0;
+  }
+
+  .secao-editorial {
+    display: block grid;
+    gap: var(--tl-space-sm);
+    min-inline-size: 0;
+  }
+
+  .texto-editorial {
+    color: var(--tl-color-text-secondary);
+    font-size: var(--tl-type-body-size);
+    line-height: var(--tl-type-body-line-height);
+    max-inline-size: 70ch;
+  }
+
+  .fonte-editorial {
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+  }
+
+  .creditos {
+    display: block grid;
+    gap: var(--tl-space-xs);
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .credito {
+    display: block grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--tl-space-md);
+  }
+
+  .papel {
+    color: var(--tl-color-text-muted);
+    font-size: var(--tl-type-caption-size);
+  }
+
+  .nomes {
+    margin: 0;
+    color: var(--tl-color-text-primary);
+    font-size: var(--tl-type-body-size);
   }
 
   .aviso-salvar {

@@ -58,10 +58,16 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("queue_stop", methods::STOP),
     ("player_seek", methods::SEEK),
     ("player_volume", methods::VOLUME_SET),
+    ("player_crossfade_set", methods::CROSSFADE_SET),
+    ("player_crossfade_get", methods::CROSSFADE_GET),
     ("mute_set", methods::MUTE_SET),
     ("queue_track", methods::TRACK),
     ("queue_shuffle", methods::QUEUE_SHUFFLE),
     ("queue_unshuffle", methods::QUEUE_UNSHUFFLE),
+    ("queue_skip_occurrence", methods::QUEUE_SKIP_OCCURRENCE),
+    ("queue_restore", methods::QUEUE_RESTORE),
+    ("queue_block_artist", methods::QUEUE_BLOCK_ARTIST),
+    ("queue_unblock_artist", methods::QUEUE_UNBLOCK_ARTIST),
     ("repeat_set", methods::REPEAT_SET),
     ("quality_set", methods::QUALITY_SET),
     ("exclusive_set", methods::EXCLUSIVE_SET),
@@ -73,6 +79,7 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("catalog_artist", methods::CATALOG_ARTIST),
     ("catalog_playlist", methods::CATALOG_PLAYLIST),
     ("catalog_more", methods::CATALOG_MORE),
+    ("catalog_album_credits", methods::CATALOG_ALBUM_CREDITS),
     ("collection_mixes", methods::COLLECTION_MIXES),
     ("collection_feed", methods::COLLECTION_FEED),
     ("conta_get", methods::ACCOUNT_ME),
@@ -96,6 +103,8 @@ const COMMAND_METHODS: &[(&str, &str)] = &[
     ("scrobble_logout", methods::SCROBBLE_LOGOUT),
     ("scrobble_enabled_get", methods::SETTINGS_GET),
     ("scrobble_enabled_set", methods::SETTINGS_SET),
+    ("explicit_allow_get", methods::SETTINGS_GET),
+    ("explicit_allow_set", methods::SETTINGS_SET),
 ];
 
 #[test]

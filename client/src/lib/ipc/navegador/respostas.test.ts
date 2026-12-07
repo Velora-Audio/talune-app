@@ -3,6 +3,7 @@ import { agruparHistorico } from '../historico';
 import { itemDoUltimoOuvido } from '../recentes';
 import type {
   AuthChallenge,
+  CatalogAlbumCredits,
   CatalogDetailPage,
   CatalogHomePage,
   CatalogSuggestion,
@@ -244,6 +245,25 @@ describe('respostas simuladas do modo navegador', () => {
     expect(segunda.sections[0]?.nextCursor).toBeNull();
   });
 
+  it('devolve créditos do álbum com resenha e papéis', () => {
+    const creditos = responderComando('catalog_album_credits', {
+      id: 'fake-alb-01',
+    }) as CatalogAlbumCredits;
+
+    expect(creditos.review?.source).toBe('TiVo');
+    expect(creditos.review?.text.length).toBeGreaterThan(0);
+    expect(creditos.roles.length).toBeGreaterThan(0);
+    expect(creditos.roles[0]?.contributors.length).toBeGreaterThan(0);
+    expect(creditos.roles[0]?.contributors[0]?.name.length).toBeGreaterThan(0);
+  });
+
+  it('a página simulada do artista traz bio', () => {
+    const pagina = responderComando('catalog_artist', { id: 'fake-art-01' }) as CatalogDetailPage;
+
+    expect(pagina.item?.type).toBe('artist');
+    expect(pagina.item?.description?.length).toBeGreaterThan(0);
+  });
+
   it('devolve feed no formato do contrato com selo de nao visto', () => {
     const feed = responderComando('collection_feed', { limit: 50 }) as CollectionFeedPage;
 
@@ -343,5 +363,56 @@ describe('respostas simuladas do modo navegador', () => {
       source: null,
     });
     responderComando('queue_pause');
+  });
+
+  it('player_crossfade_set prende em 12 s e get devolve o valor', () => {
+    const antes = responderComando('player_crossfade_get') as { ms: number };
+    expect(antes.ms).toBe(0);
+
+    const status = responderComando('player_crossfade_set', { ms: 2000 }) as QueueStatus;
+    expect(typeof status.positionMs).toBe('number');
+
+    const lido = responderComando('player_crossfade_get') as { ms: number };
+    expect(lido.ms).toBe(2000);
+
+    responderComando('player_crossfade_set', { ms: 99_999 });
+    const preso = responderComando('player_crossfade_get') as { ms: number };
+    expect(preso.ms).toBe(12_000);
+
+    responderComando('player_crossfade_set', { ms: 0 });
+  });
+
+  it('explicit_allow alterna e persiste no modo navegador', () => {
+    const antes = responderComando('explicit_allow_get') as { allowed: boolean };
+    expect(antes.allowed).toBe(true);
+
+    const desligado = responderComando('explicit_allow_set', { allowed: false }) as {
+      allowed: boolean;
+    };
+    expect(desligado.allowed).toBe(false);
+
+    const lido = responderComando('explicit_allow_get') as { allowed: boolean };
+    expect(lido.allowed).toBe(false);
+
+    responderComando('explicit_allow_set', { allowed: true });
+  });
+
+  it('fila rica simulada avança, restaura e bloqueia sem erro', () => {
+    const pulado = responderComando('queue_skip_occurrence') as QueueStatus;
+    expect(typeof pulado.positionMs).toBe('number');
+
+    const restaurado = responderComando('queue_restore') as QueueStatus;
+    expect(typeof restaurado.positionMs).toBe('number');
+
+    const bloqueado = responderComando('queue_block_artist', {
+      artistId: '42',
+      artistName: 'X',
+    }) as QueueStatus;
+    expect(typeof bloqueado.positionMs).toBe('number');
+
+    const desbloqueado = responderComando('queue_unblock_artist', {
+      artistId: '42',
+    }) as QueueStatus;
+    expect(typeof desbloqueado.positionMs).toBe('number');
   });
 });

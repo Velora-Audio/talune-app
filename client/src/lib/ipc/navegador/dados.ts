@@ -101,6 +101,7 @@ export const ALBUNS: CatalogDetailItem[] = [
     available: true,
     artistId: 'fake-art-01',
     albumId: null,
+    description: null,
   },
   {
     type: 'album',
@@ -119,6 +120,7 @@ export const ALBUNS: CatalogDetailItem[] = [
     available: true,
     artistId: 'fake-art-01',
     albumId: null,
+    description: null,
   },
   {
     type: 'album',
@@ -137,6 +139,7 @@ export const ALBUNS: CatalogDetailItem[] = [
     available: true,
     artistId: 'fake-art-02',
     albumId: null,
+    description: null,
   },
 ];
 
@@ -160,6 +163,8 @@ export const ARTISTAS: CatalogDetailItem[] = [
     available: true,
     artistId: null,
     albumId: null,
+    description:
+      'Íris Cobalto é um projeto fictício de dream pop costeiro, feito para exercitar a bio do artista sem rede.',
   },
   {
     type: 'artist',
@@ -178,6 +183,7 @@ export const ARTISTAS: CatalogDetailItem[] = [
     available: true,
     artistId: null,
     albumId: null,
+    description: null,
   },
   {
     type: 'artist',
@@ -196,6 +202,7 @@ export const ARTISTAS: CatalogDetailItem[] = [
     available: true,
     artistId: null,
     albumId: null,
+    description: null,
   },
 ];
 
@@ -218,6 +225,7 @@ export const ITEM_PLAYLIST: CatalogDetailItem = {
   available: true,
   artistId: null,
   albumId: null,
+  description: null,
 };
 
 export const MIXES: CatalogDetailItem[] = [
@@ -238,6 +246,7 @@ export const MIXES: CatalogDetailItem[] = [
     available: true,
     artistId: null,
     albumId: null,
+    description: null,
   },
   {
     type: 'playlist',
@@ -256,6 +265,7 @@ export const MIXES: CatalogDetailItem[] = [
     available: true,
     artistId: null,
     albumId: null,
+    description: null,
   },
 ];
 
@@ -305,6 +315,7 @@ export const DETALHES_DAS_FAIXAS: CatalogDetailItem[] = FAIXAS.map((faixa, indic
   available: true,
   artistId: faixa.artistId ?? null,
   albumId: faixa.albumId ?? null,
+  description: null,
 }));
 
 export function itemDaHome(item: CatalogDetailItem): CatalogHomeItem {
@@ -393,6 +404,7 @@ export const VIDEOS: CatalogDetailItem[] = [
     available: true,
     artistId: 'fake-art-01',
     albumId: null,
+    description: null,
   },
   {
     type: 'video',
@@ -411,6 +423,7 @@ export const VIDEOS: CatalogDetailItem[] = [
     available: true,
     artistId: 'fake-art-02',
     albumId: null,
+    description: null,
   },
 ];
 

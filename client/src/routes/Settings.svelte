@@ -281,7 +281,7 @@
   import SettingsEmpty from '../components/configuracoes/SettingsEmpty.svelte';
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
-  import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet } from '../lib/ipc/commands';
+  import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet, explicitAllowSet } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
   import type { CacheTamanho, ClientInfo, ContaInfo, PlaybackQuality } from '../lib/ipc/types';
@@ -561,6 +561,9 @@
 
   function alternarExplicito(ligado: boolean): void {
     filtrarExplicito.definir(ligado);
+    // Sincroniza o motor (regra 14): filtrar na UI = não permitir no motor.
+    // Falha aqui não desfaz o filtro local.
+    void explicitAllowSet(!ligado).catch(() => {});
   }
 
   function nomeNativoDoIdioma(opcao: string): string {

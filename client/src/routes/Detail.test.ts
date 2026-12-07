@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/ipc/commands', () => ({
   catalogAlbum: vi.fn(),
+  catalogAlbumCredits: vi.fn(),
   catalogArtist: vi.fn(),
   catalogPlaylist: vi.fn(),
   playlistDelete: vi.fn(),
@@ -15,8 +16,12 @@ vi.mock('../lib/ipc/commands', () => ({
 
 import { libraryRemove, librarySave } from '../lib/ipc/commands';
 import { salvos } from '../lib/salvos.svelte';
-import { coletarFaixas, descreverErroDetalhe } from './Detail.svelte';
-import type { CatalogDetailSection, LibrarySaveResult } from '../lib/ipc/types';
+import { coletarFaixas, descreverErroDetalhe, nomesDosCreditos } from './Detail.svelte';
+import type {
+  CatalogCreditContributor,
+  CatalogDetailSection,
+  LibrarySaveResult,
+} from '../lib/ipc/types';
 
 function respostaSalva(saved: boolean): LibrarySaveResult {
   return { kind: 'artist', id: 'art-1', saved };
@@ -88,6 +93,7 @@ describe('tela de detalhe (album e artista)', () => {
             available: true,
             artistId: null,
             albumId: null,
+            description: null,
           },
         ],
         nextCursor: null,
@@ -214,6 +220,35 @@ describe('tela de detalhe (album e artista)', () => {
     expect(fonte).toMatch(/\{#if ehAlbum\}\s*<p class="copyright"/);
   });
 
+  it('carrega resenha e créditos do álbum em chamada separada com geração', () => {
+    expect(fonte).toContain('catalogAlbumCredits');
+    expect(fonte).toContain('carregarCreditos');
+    expect(fonte).toContain('pedido === pedidoAtual');
+  });
+
+  it('só mostra resenha e créditos quando há conteúdo', () => {
+    expect(fonte).toContain('detalhe.resenha.titulo');
+    expect(fonte).toContain('detalhe.resenha.fonte');
+    expect(fonte).toContain('detalhe.creditos.titulo');
+    expect(fonte).toContain('creditos.review');
+    expect(fonte).toContain('creditos.roles');
+    expect(fonte).toContain('ehAlbum');
+  });
+
+  it('mostra a bio do artista quando a página traz descrição', () => {
+    expect(fonte).toContain('detalhe.bio.titulo');
+    expect(fonte).toContain('bioDoArtista');
+    expect(fonte).toContain('itemPrincipal?.description');
+  });
+
+  it('helper nomesDosCreditos junta os nomes com vírgula', () => {
+    const contribuidores: CatalogCreditContributor[] = [
+      { name: 'Ana', artistId: '7' },
+      { name: 'Bia', artistId: null },
+    ];
+    expect(nomesDosCreditos(contribuidores)).toBe('Ana, Bia');
+    expect(nomesDosCreditos([])).toBe('');
+  });
 });
 
 describe('seguir artista', () => {

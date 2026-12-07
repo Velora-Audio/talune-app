@@ -24,15 +24,17 @@ use tauri::{AppHandle, Emitter};
 use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 
 use super::commands::{
-    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CacheTamanho, CatalogDetailItem,
+    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CacheTamanho, CatalogAlbumCredits,
+    CatalogAlbumReview, CatalogCreditContributor, CatalogCreditRole, CatalogDetailItem,
     CatalogDetailPage, CatalogDetailSection, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
-    CatalogImageTemplate, CatalogResults, CatalogSuggestion, CollectionFeedEntry, CollectionFeedPage,
-    ContaInfo, CoverAnimated, DeviceSummary, DownloadsRemoveResult, FallbackStatus, LetraLinha,
-    LetraPagina, LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage,
-    LibraryRecentAlbumEntry, LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry,
-    LibrarySaveResult, LibraryStats, LibrarySync, PlaylistResultado, QueueSourceDto, QueueStatus,
-    QueueView, ScrobbleChallenge, ScrobbleEnabled, ScrobbleStatus, TrackArtistDto, TrackRef,
-    TrackSummary, UploadLancamento, UploadsPagina,
+    CatalogImageTemplate, CatalogResults, CatalogSuggestion, CollectionFeedEntry,
+    CollectionFeedPage, ContaInfo, CoverAnimated, CrossfadeState, DeviceSummary,
+    DownloadsRemoveResult, ExplicitAllow, FallbackStatus, LetraLinha, LetraPagina,
+    LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry,
+    LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats,
+    LibrarySync, PlaylistResultado, QueueSourceDto, QueueStatus, QueueView, ScrobbleChallenge,
+    ScrobbleEnabled, ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary, UploadLancamento,
+    UploadsPagina,
 };
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -882,6 +884,7 @@ fn search_detail_item(item_type: &str, entry: &Value) -> CatalogDetailItem {
         available: Some(true),
         artist_id: text_field(entry, "artist_id"),
         album_id: text_field(entry, "album_id"),
+        description: None,
     }
 }
 
@@ -955,6 +958,7 @@ pub fn fake_catalog_search(
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: None,
+            description: None,
         },
         CatalogDetailItem {
             video_cover_id: None,
@@ -974,6 +978,7 @@ pub fn fake_catalog_search(
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: None,
+            description: None,
         },
     ];
     let all_artists = vec![
@@ -995,6 +1000,7 @@ pub fn fake_catalog_search(
             available: Some(true),
             artist_id: None,
             album_id: None,
+            description: None,
         },
         CatalogDetailItem {
             video_cover_id: None,
@@ -1014,6 +1020,7 @@ pub fn fake_catalog_search(
             available: Some(true),
             artist_id: None,
             album_id: None,
+            description: None,
         },
     ];
     let all_playlists = vec![CatalogDetailItem {
@@ -1034,6 +1041,7 @@ pub fn fake_catalog_search(
         available: Some(true),
         artist_id: None,
         album_id: None,
+        description: None,
     }];
     let matches_text = |title: &str, subtitle: Option<&str>| {
         needle.is_empty()
@@ -1091,6 +1099,7 @@ pub fn fake_catalog_search(
             available: Some(true),
             artist_id: track.artist_id.clone(),
             album_id: track.album_id.clone(),
+            description: None,
         })
     } else {
         artists
@@ -1449,9 +1458,24 @@ pub fn fake_catalog_suggest(query: &str, limit: u32) -> Vec<CatalogSuggestion> {
         ("artist", "fake-art-01", "Íris Cobalto", "Artista"),
         ("album", "fake-alb-01", "Maré de Vidro", "Íris Cobalto"),
         ("album", "fake-alb-03", "Poeira Fina", "Íris Cobalto"),
-        ("track", "fake-trk-01", "Fio de Luz", "Íris Cobalto — Maré de Vidro"),
-        ("track", "fake-trk-02", "Maré de Vidro", "Íris Cobalto — Maré de Vidro"),
-        ("track", "fake-trk-05", "Horizonte", "Íris Cobalto — Poeira Fina"),
+        (
+            "track",
+            "fake-trk-01",
+            "Fio de Luz",
+            "Íris Cobalto — Maré de Vidro",
+        ),
+        (
+            "track",
+            "fake-trk-02",
+            "Maré de Vidro",
+            "Íris Cobalto — Maré de Vidro",
+        ),
+        (
+            "track",
+            "fake-trk-05",
+            "Horizonte",
+            "Íris Cobalto — Poeira Fina",
+        ),
         ("playlist", "fake-pl-01", "Maré alta", "Íris Cobalto"),
     ];
     todas
@@ -1890,6 +1914,66 @@ pub fn collection_mixes_of(page: &Value) -> Result<CatalogDetailPage, EngineErro
     })
 }
 
+pub fn catalog_album_credits_of(value: &Value) -> Result<CatalogAlbumCredits, EngineError> {
+    let credits: payloads::AlbumCredits = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("catalog credits fora do contrato"))?;
+
+    Ok(CatalogAlbumCredits {
+        review: credits.review.map(|review| CatalogAlbumReview {
+            source: review.source,
+            text: review.text,
+        }),
+        roles: credits
+            .roles
+            .into_iter()
+            .map(|role| CatalogCreditRole {
+                role: role.role,
+                contributors: role
+                    .contributors
+                    .into_iter()
+                    .map(|contributor| CatalogCreditContributor {
+                        name: contributor.name,
+                        artist_id: contributor.artist_id,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    })
+}
+
+pub fn fake_catalog_album_credits() -> CatalogAlbumCredits {
+    CatalogAlbumCredits {
+        review: Some(CatalogAlbumReview {
+            source: String::from("TiVo"),
+            text: String::from(
+                "Maré de Vidro é um mergulho fictício em guitarras costeiras, feito para exercitar a resenha sem rede.",
+            ),
+        }),
+        roles: vec![
+            CatalogCreditRole {
+                role: String::from("Main Artist"),
+                contributors: vec![CatalogCreditContributor {
+                    name: String::from("Íris Cobalto"),
+                    artist_id: Some(String::from("fake-art-01")),
+                }],
+            },
+            CatalogCreditRole {
+                role: String::from("Producer"),
+                contributors: vec![
+                    CatalogCreditContributor {
+                        name: String::from("Téo Vento"),
+                        artist_id: Some(String::from("fake-art-02")),
+                    },
+                    CatalogCreditContributor {
+                        name: String::from("Marina Sala"),
+                        artist_id: None,
+                    },
+                ],
+            },
+        ],
+    }
+}
+
 pub fn catalog_detail_of(page: &Value) -> Result<CatalogDetailPage, EngineError> {
     let page: payloads::CatalogPage = serde_json::from_value(page.clone())
         .map_err(|_| EngineError::protocol("catalog detail fora do contrato"))?;
@@ -1943,6 +2027,7 @@ fn catalog_detail_item(item: payloads::CatalogItem) -> CatalogDetailItem {
         available: item.available,
         artist_id: item.artist_id,
         album_id: item.album_id,
+        description: item.description,
     }
 }
 
@@ -1969,6 +2054,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
         available: Some(true),
         artist_id: Some(String::from("fake-art-01")),
         album_id: None,
+        description: None,
     };
 
     let faixas = vec![
@@ -1990,6 +2076,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: Some(fake_id.to_owned()),
+            description: None,
         },
         CatalogDetailItem {
             video_cover_id: None,
@@ -2009,6 +2096,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: Some(fake_id.to_owned()),
+            description: None,
         },
         CatalogDetailItem {
             video_cover_id: None,
@@ -2028,6 +2116,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: Some(fake_id.to_owned()),
+            description: None,
         },
         CatalogDetailItem {
             video_cover_id: None,
@@ -2047,6 +2136,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: Some(fake_id.to_owned()),
+            description: None,
         },
         CatalogDetailItem {
             video_cover_id: None,
@@ -2066,6 +2156,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(String::from("fake-art-01")),
             album_id: Some(fake_id.to_owned()),
+            description: None,
         },
     ];
 
@@ -2106,6 +2197,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(String::from("fake-art-01")),
                 album_id: None,
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2125,6 +2217,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(String::from("fake-art-01")),
                 album_id: None,
+                description: None,
             },
         ],
         next_cursor: None,
@@ -2157,6 +2250,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: None,
                 album_id: None,
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2176,6 +2270,7 @@ pub fn fake_catalog_album(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: None,
                 album_id: None,
+                description: None,
             },
         ],
         next_cursor: None,
@@ -2216,6 +2311,9 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
         available: Some(true),
         artist_id: None,
         album_id: None,
+        description: Some(String::from(
+            "Íris Cobalto é um projeto fictício de dream pop costeiro, feito para exercitar a bio do artista sem rede.",
+        )),
     };
 
     let top_tracks = CatalogDetailSection {
@@ -2243,6 +2341,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: Some(String::from("fake-alb-01")),
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2262,6 +2361,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: Some(String::from("fake-alb-01")),
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2281,6 +2381,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: Some(String::from("fake-alb-01")),
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2300,6 +2401,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: Some(String::from("fake-alb-02")),
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2319,6 +2421,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: Some(String::from("fake-alb-03")),
+                description: None,
             },
         ],
         next_cursor: None,
@@ -2351,6 +2454,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: None,
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2370,6 +2474,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: None,
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2389,6 +2494,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: None,
+                description: None,
             },
         ],
         next_cursor: None,
@@ -2421,6 +2527,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: None,
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2440,6 +2547,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: Some(fake_id.to_owned()),
                 album_id: None,
+                description: None,
             },
         ],
         next_cursor: None,
@@ -2471,6 +2579,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(fake_id.to_owned()),
             album_id: None,
+            description: None,
         }],
         next_cursor: None,
         total: None,
@@ -2501,6 +2610,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
             available: Some(true),
             artist_id: Some(fake_id.to_owned()),
             album_id: None,
+            description: None,
         }],
         next_cursor: None,
         total: None,
@@ -2532,6 +2642,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: None,
                 album_id: None,
+                description: None,
             },
             CatalogDetailItem {
                 video_cover_id: None,
@@ -2551,6 +2662,7 @@ pub fn fake_catalog_artist(id: &str) -> Result<CatalogDetailPage, EngineError> {
                 available: Some(true),
                 artist_id: None,
                 album_id: None,
+                description: None,
             },
         ],
         next_cursor: None,
@@ -2613,6 +2725,7 @@ pub fn fake_collection_mixes(cursor: Option<&str>) -> CatalogDetailPage {
         available: Some(true),
         artist_id: None,
         album_id: None,
+        description: None,
     };
     let section = CatalogDetailSection {
         id: String::from("mod-my-mixes"),
@@ -2657,6 +2770,7 @@ pub fn fake_collection_feed() -> CollectionFeedPage {
         available: Some(true),
         artist_id: Some(String::from("1001")),
         album_id: None,
+        description: None,
     };
     let mix = CatalogDetailItem {
         video_cover_id: None,
@@ -2676,6 +2790,7 @@ pub fn fake_collection_feed() -> CollectionFeedPage {
         available: Some(true),
         artist_id: None,
         album_id: None,
+        description: None,
     };
     CollectionFeedPage {
         entries: vec![
@@ -3078,6 +3193,22 @@ pub fn scrobble_enabled_of(result: &Value) -> Result<ScrobbleEnabled, EngineErro
         Value::Bool(enabled) => Ok(ScrobbleEnabled { enabled }),
         _ => Err(EngineError::protocol("scrobble.enabled inválido")),
     }
+}
+
+pub fn explicit_allow_of(result: &Value) -> Result<ExplicitAllow, EngineError> {
+    match cover_setting_of(
+        result,
+        talune_protocol::content_settings::KEY_ALLOW_EXPLICIT,
+    )? {
+        Value::Bool(allowed) => Ok(ExplicitAllow { allowed }),
+        _ => Err(EngineError::protocol("content.allow_explicit inválido")),
+    }
+}
+
+pub fn crossfade_of(result: &Value) -> Result<CrossfadeState, EngineError> {
+    let parsed: payloads::CrossfadeGetResult = serde_json::from_value(result.clone())
+        .map_err(|_| EngineError::protocol("crossfade.get fora do contrato"))?;
+    Ok(CrossfadeState { ms: parsed.ms })
 }
 
 pub fn auth_of(state: &Value) -> AuthStatus {
@@ -4609,6 +4740,76 @@ mod tests {
     }
 
     #[test]
+    fn catalog_album_credits_of_mapeia_review_e_papeis() {
+        let credits = catalog_album_credits_of(&json!({
+            "review": {"source": "TiVo", "text": "Resenha curta."},
+            "roles": [
+                {"role": "Producer", "contributors": [
+                    {"name": "Ana", "artist_id": "7"},
+                    {"name": "Bia"}
+                ]}
+            ],
+            "tracks": [{"track_id": 1, "roles": []}]
+        }))
+        .expect("créditos");
+
+        let review = credits.review.expect("review");
+        assert_eq!(review.source, "TiVo");
+        assert_eq!(review.text, "Resenha curta.");
+        assert_eq!(credits.roles.len(), 1);
+        assert_eq!(credits.roles[0].role, "Producer");
+        assert_eq!(
+            credits.roles[0].contributors[0].artist_id.as_deref(),
+            Some("7")
+        );
+        assert_eq!(credits.roles[0].contributors[1].artist_id, None);
+    }
+
+    #[test]
+    fn catalog_album_credits_of_aceita_resenha_ausente_e_recusa_fora_do_contrato() {
+        let credits =
+            catalog_album_credits_of(&json!({"roles": [], "tracks": []})).expect("sem resenha");
+        assert!(credits.review.is_none());
+        assert!(credits.roles.is_empty());
+
+        let error = catalog_album_credits_of(&json!({"roles": "x"})).expect_err("contrato");
+        assert_eq!(error.code, "engine_protocol");
+    }
+
+    #[test]
+    fn fake_catalog_album_credits_traz_review_e_papeis() {
+        let credits = fake_catalog_album_credits();
+        assert!(credits.review.is_some());
+        assert!(!credits.roles.is_empty());
+        assert!(credits
+            .roles
+            .iter()
+            .any(|role| !role.contributors.is_empty()));
+    }
+
+    #[test]
+    fn catalog_detail_item_carrega_a_descricao_do_contrato() {
+        let page = catalog_detail_of(&json!({
+            "item": {"type": "artist", "id": "7", "title": "Ada", "description": "Bio da Ada."},
+            "sections": []
+        }))
+        .expect("page");
+
+        assert_eq!(
+            page.item.expect("item").description.as_deref(),
+            Some("Bio da Ada.")
+        );
+    }
+
+    #[test]
+    fn fake_catalog_artist_traz_bio() {
+        let page = fake_catalog_artist("fake-art-01").expect("artista");
+        let item = page.item.expect("item");
+        assert_eq!(item.item_type, "artist");
+        assert!(item.description.is_some());
+    }
+
+    #[test]
     fn fake_catalog_more_ends_without_items() {
         let page = fake_catalog_more();
 
@@ -4942,10 +5143,7 @@ mod tests {
     #[test]
     fn suggest_params_exigem_termo_e_faixa_de_limite() {
         let params = catalog_suggest_params(String::from("  maré  "), None).expect("params");
-        assert_eq!(
-            params.get("query").and_then(Value::as_str),
-            Some("maré")
-        );
+        assert_eq!(params.get("query").and_then(Value::as_str), Some("maré"));
         assert_eq!(
             params.get("limit").and_then(Value::as_u64),
             Some(u64::from(talune_protocol::search_limits::DEFAULT))
@@ -5005,16 +5203,10 @@ mod tests {
     #[test]
     fn downloads_remove_params_rejeitam_id_invalido() {
         let params = downloads_remove_params(42).expect("params");
-        assert_eq!(
-            params.get("track_id").and_then(Value::as_i64),
-            Some(42)
-        );
+        assert_eq!(params.get("track_id").and_then(Value::as_i64), Some(42));
 
         for errado in [downloads_remove_params(0), downloads_remove_params(-7)] {
-            assert_eq!(
-                errado.expect_err("id inválido").code,
-                "invalid_request"
-            );
+            assert_eq!(errado.expect_err("id inválido").code, "invalid_request");
         }
     }
 

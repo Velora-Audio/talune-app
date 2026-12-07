@@ -145,6 +145,27 @@ export interface CatalogDetailItem {
   albumId: string | null;
   videoCoverId?: string | null;
   saved?: boolean | null;
+  description: string | null;
+}
+
+export interface CatalogAlbumReview {
+  source: string;
+  text: string;
+}
+
+export interface CatalogCreditContributor {
+  name: string;
+  artistId: string | null;
+}
+
+export interface CatalogCreditRole {
+  role: string;
+  contributors: CatalogCreditContributor[];
+}
+
+export interface CatalogAlbumCredits {
+  review: CatalogAlbumReview | null;
+  roles: CatalogCreditRole[];
 }
 
 export interface CatalogDetailSection {
@@ -456,6 +477,10 @@ export interface CoverAnimated {
   animated: boolean;
 }
 
+export interface CrossfadeState {
+  ms: number;
+}
+
 export type UpdaterFase =
   | 'ocioso'
   | 'verificando'
@@ -492,6 +517,10 @@ export interface ScrobbleChallenge {
 
 export interface ScrobbleEnabled {
   enabled: boolean;
+}
+
+export interface ExplicitAllow {
+  allowed: boolean;
 }
 
 export interface JanelaFecharOculta {

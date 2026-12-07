@@ -7,6 +7,7 @@ import type {
   AuthLoginParams,
   AuthStatus,
   CacheTamanho,
+  CatalogAlbumCredits,
   CatalogDetailPage,
   CatalogExploreParams,
   CatalogHomePage,
@@ -25,6 +26,7 @@ import type {
   CollectionFeedParams,
   CollectionMixesParams,
   CoverAnimated,
+  CrossfadeState,
   DeviceSummary,
   LibraryHistoryPage,
   LibraryHistoryParams,
@@ -47,6 +49,7 @@ import type {
   ScrobbleChallenge,
   ScrobbleEnabled,
   ScrobbleStatus,
+  ExplicitAllow,
   JanelaFecharOculta,
   SearchScope,
   TrackRef,
@@ -236,6 +239,10 @@ export function catalogMore(cursor: string, limit?: number): Promise<CatalogDeta
   return invoke<CatalogDetailPage>('catalog_more', { cursor, limit: limit ?? null });
 }
 
+export function catalogAlbumCredits(id: string): Promise<CatalogAlbumCredits> {
+  return invoke<CatalogAlbumCredits>('catalog_album_credits', { id });
+}
+
 export function collectionMixes(params?: CollectionMixesParams): Promise<CatalogDetailPage> {
   return invoke<CatalogDetailPage>('collection_mixes', {
     limit: params?.limit ?? null,
@@ -333,6 +340,14 @@ export function scrobbleEnabledGet(): Promise<ScrobbleEnabled> {
 
 export function scrobbleEnabledSet(enabled: boolean): Promise<ScrobbleEnabled> {
   return invoke<ScrobbleEnabled>('scrobble_enabled_set', { enabled });
+}
+
+export function explicitAllowGet(): Promise<ExplicitAllow> {
+  return invoke<ExplicitAllow>('explicit_allow_get');
+}
+
+export function explicitAllowSet(allowed: boolean): Promise<ExplicitAllow> {
+  return invoke<ExplicitAllow>('explicit_allow_set', { allowed });
 }
 
 export function janelaFecharOcultaSet(oculta: boolean): Promise<JanelaFecharOculta> {
@@ -463,6 +478,14 @@ export function playerVolume(volume: number, force: boolean): Promise<QueueStatu
   return invoke<QueueStatus>('player_volume', { volume, force });
 }
 
+export function playerCrossfadeSet(ms: number): Promise<QueueStatus> {
+  return invoke<QueueStatus>('player_crossfade_set', { ms });
+}
+
+export function playerCrossfadeGet(): Promise<CrossfadeState> {
+  return invoke<CrossfadeState>('player_crossfade_get');
+}
+
 export function muteSet(muted: boolean): Promise<QueueStatus> {
   return invoke<QueueStatus>('mute_set', { muted });
 }
@@ -485,6 +508,28 @@ export function queuePlayScope(scope: QueueScope): Promise<QueueStatus> {
 
 export function queueUnshuffle(): Promise<QueueStatus> {
   return invoke<QueueStatus>('queue_unshuffle');
+}
+
+export function queueSkipOccurrence(): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_skip_occurrence');
+}
+
+export function queueRestore(): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_restore');
+}
+
+export function queueBlockArtist(artistId: string, artistName?: string | null): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_block_artist', {
+    artistId,
+    artistName: artistName ?? null,
+  });
+}
+
+export function queueUnblockArtist(artistId: string, artistName?: string | null): Promise<QueueStatus> {
+  return invoke<QueueStatus>('queue_unblock_artist', {
+    artistId,
+    artistName: artistName ?? null,
+  });
 }
 
 export function repeatSet(mode: string): Promise<QueueStatus> {

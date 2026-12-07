@@ -32,6 +32,7 @@ function faixa(id: string): CatalogDetailItem {
     artistId: null,
     albumId: null,
     available: null,
+    description: null,
   };
 }
 

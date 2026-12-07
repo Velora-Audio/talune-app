@@ -27,6 +27,7 @@ function item(id: string, releaseDate: string | null = null): CatalogDetailItem 
     available: true,
     artistId: null,
     albumId: null,
+    description: null,
   };
 }
 

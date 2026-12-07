@@ -1,6 +1,7 @@
 import type {
   AuthChallenge,
   AuthStatus,
+  CatalogAlbumCredits,
   CatalogDetailItem,
   CatalogDetailPage,
   CatalogDetailSection,
@@ -107,6 +108,12 @@ const DISPOSITIVOS: DeviceSummary[] = [
 ];
 
 const capaAnimada = { animated: false };
+
+const crossfadeSimulado = { ms: 0 };
+
+const explicitoPermitido = { allowed: true };
+
+const artistasBloqueados = new Set<string>();
 
 function parametrosDe(valor: unknown): Parametros {
   if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) return {};
@@ -412,6 +419,28 @@ function paginaExplorar(): CatalogHomePage {
   };
 }
 
+function paginaDeCreditos(): CatalogAlbumCredits {
+  return {
+    review: {
+      source: 'TiVo',
+      text: 'Maré de Vidro é um mergulho fictício em guitarras costeiras, feito para exercitar a resenha sem rede.',
+    },
+    roles: [
+      {
+        role: 'Main Artist',
+        contributors: [{ name: 'Íris Cobalto', artistId: 'fake-art-01' }],
+      },
+      {
+        role: 'Producer',
+        contributors: [
+          { name: 'Téo Vento', artistId: 'fake-art-02' },
+          { name: 'Marina Sala', artistId: null },
+        ],
+      },
+    ],
+  };
+}
+
 function erroDoComando(comando: string): EngineError {
   return {
     code: 'comando_desconhecido',
@@ -445,6 +474,7 @@ const RESPOSTAS: Record<string, Resposta> = {
   catalog_artist: (parametros) => paginaDeArtista(texto(parametros.id)),
   catalog_playlist: () => paginaDePlaylist(),
   catalog_more: () => paginaDeMais(),
+  catalog_album_credits: () => paginaDeCreditos(),
   collection_mixes: (parametros) => paginaDeMixes(parametros),
   collection_feed: () => paginaDoFeed(),
   library_query: (parametros) => paginaDaBiblioteca(parametros),
@@ -468,6 +498,11 @@ const RESPOSTAS: Record<string, Resposta> = {
     capaAnimada.animated = parametros.animated === true;
     return { animated: capaAnimada.animated };
   },
+  explicit_allow_get: () => ({ allowed: explicitoPermitido.allowed }),
+  explicit_allow_set: (parametros) => {
+    explicitoPermitido.allowed = parametros.allowed !== false;
+    return { allowed: explicitoPermitido.allowed };
+  },
   queue_status: () => statusDaFila(),
   queue_play: (parametros) => tocar(texto(parametros.trackId)),
   queue_play_list: (parametros) =>
@@ -486,10 +521,27 @@ const RESPOSTAS: Record<string, Resposta> = {
   player_seek: (parametros) => buscar(numero(parametros.seconds, 0)),
   player_volume: (parametros) =>
     ajustarVolume(numero(parametros.volume, 1), parametros.force === true),
+  player_crossfade_set: (parametros) => {
+    crossfadeSimulado.ms = Math.min(12_000, Math.max(0, Math.round(numero(parametros.ms, 0))));
+    return statusDaFila();
+  },
+  player_crossfade_get: () => ({ ms: crossfadeSimulado.ms }),
   mute_set: (parametros) => definirMudo(parametros.muted === true),
   queue_track: (parametros) => faixaDaFila(texto(parametros.trackId) ?? ''),
   queue_shuffle: () => embaralhar(),
   queue_unshuffle: () => desembaralhar(),
+  queue_skip_occurrence: () => proxima(),
+  queue_restore: () => statusDaFila(),
+  queue_block_artist: (parametros) => {
+    const id = texto(parametros.artistId);
+    if (id) artistasBloqueados.add(id);
+    return statusDaFila();
+  },
+  queue_unblock_artist: (parametros) => {
+    const id = texto(parametros.artistId);
+    if (id) artistasBloqueados.delete(id);
+    return statusDaFila();
+  },
   repeat_set: (parametros) => definirRepeticao(texto(parametros.mode) ?? ''),
   quality_set: (parametros) => definirQualidade(texto(parametros.quality) ?? ''),
   exclusive_set: (parametros) => definirExclusivo(parametros.enabled === true),

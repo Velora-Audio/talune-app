@@ -72,6 +72,10 @@ export const FRAG_PTB: Dicionario = {
   'detalhe.resumo.sem-duracao': '{faixas}',
   'detalhe.copyright': '© {ano} {nome}',
   'detalhe.sem-id': 'Identificador não fornecido.',
+  'detalhe.resenha.titulo': 'Resenha',
+  'detalhe.resenha.fonte': 'Fonte: {fonte}',
+  'detalhe.creditos.titulo': 'Créditos',
+  'detalhe.bio.titulo': 'Sobre o artista',
 };
 
 export const FRAG_EN: Dicionario = {
@@ -145,6 +149,10 @@ export const FRAG_EN: Dicionario = {
   'detalhe.resumo.sem-duracao': '{faixas}',
   'detalhe.copyright': '© {ano} {nome}',
   'detalhe.sem-id': 'No identifier provided.',
+  'detalhe.resenha.titulo': 'Review',
+  'detalhe.resenha.fonte': 'Source: {fonte}',
+  'detalhe.creditos.titulo': 'Credits',
+  'detalhe.bio.titulo': 'About the artist',
 };
 
 export const FRAG_ES: Dicionario = {
@@ -218,4 +226,8 @@ export const FRAG_ES: Dicionario = {
   'detalhe.resumo.sem-duracao': '{faixas}',
   'detalhe.copyright': '© {ano} {nome}',
   'detalhe.sem-id': 'Identificador no proporcionado.',
+  'detalhe.resenha.titulo': 'Reseña',
+  'detalhe.resenha.fonte': 'Fuente: {fonte}',
+  'detalhe.creditos.titulo': 'Créditos',
+  'detalhe.bio.titulo': 'Sobre el artista',
 };

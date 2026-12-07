@@ -290,6 +290,7 @@ describe('tocar e embaralhar por cartão de adição recente', () => {
               artistId: null,
               albumId: null,
               available: null,
+              description: null,
             };
           }),
           nextCursor: null,
