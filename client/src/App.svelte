@@ -190,7 +190,7 @@
     let parar: (() => void) | null = null;
     let ativo = true;
     onLink((rota) => {
-      if (rota.startsWith('/detail/')) pedirNavegacao(rota);
+      if (rota.startsWith('/detail/') || rota.startsWith('/search')) pedirNavegacao(rota);
     })
       .then((desinscrever) => {
         if (!ativo) {

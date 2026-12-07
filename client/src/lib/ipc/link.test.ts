@@ -22,8 +22,22 @@ describe('deep link tidal://', () => {
     expect(app.indexOf('return avisarPronto()')).toBeGreaterThan(app.indexOf('parar = desinscrever'));
   });
 
-  it('só navega para rotas de detalhe e usa o caminho do menu', () => {
-    expect(app).toContain("if (rota.startsWith('/detail/')) pedirNavegacao(rota);");
+  it('só navega para rotas de detalhe e de busca vindas do link', () => {
+    expect(app).toContain("rota.startsWith('/detail/')");
+    expect(app).toContain("rota.startsWith('/search')");
+    expect(app).toContain('pedirNavegacao(rota)');
+  });
+
+  it('o shell mapeia o browse do tidal para detalhe ou busca', () => {
+    const links = readFileSync(
+      new URL('../../../src-tauri/src/links.rs', import.meta.url),
+      'utf8',
+    );
+
+    expect(links).toContain('tidal.com');
+    expect(links).toContain("Some(\"browse\")");
+    expect(links).toContain('"/detail/');
+    expect(links).toContain('"/search?q=');
   });
 
   it('o detalhe mostra o tipo recebido pela query', () => {

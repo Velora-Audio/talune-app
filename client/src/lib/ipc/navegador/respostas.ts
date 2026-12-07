@@ -6,6 +6,7 @@ import type {
   CatalogDetailSection,
   CatalogHomePage,
   CatalogResults,
+  CatalogSuggestion,
   ClientInfo,
   CollectionFeedPage,
   DeviceSummary,
@@ -334,6 +335,48 @@ function paginaDeAlbunsRecentes(parametros: Parametros): LibraryRecentAlbumsPage
   };
 }
 
+function sugestoesDoCatalogo(): CatalogSuggestion[] {
+  return [...ARTISTAS, ...ALBUNS, ...DETALHES_DAS_FAIXAS, ITEM_PLAYLIST].map((item) => ({
+    kind: item.type,
+    id: item.id,
+    title: item.title,
+    subtitle: item.subtitle ?? '',
+  }));
+}
+
+function paginaDeSugestoes(parametros: Parametros): CatalogSuggestion[] {
+  const termo = (texto(parametros.query) ?? '').trim().toLowerCase();
+  const limite = Math.max(1, Math.trunc(numero(parametros.limit, 5)));
+
+  return sugestoesDoCatalogo()
+    .filter(
+      (item) =>
+        termo === '' || `${item.title} ${item.subtitle}`.toLowerCase().includes(termo),
+    )
+    .slice(0, limite);
+}
+
+const BAIXADOS: LibraryItem[] = DETALHES_DAS_FAIXAS.slice(0, 2).map((faixa, indice) => ({
+  ...itemDaBiblioteca(faixa),
+  id: String(9001 + indice),
+}));
+
+function paginaDeBaixados(): LibraryPage {
+  return { items: [...BAIXADOS], total: BAIXADOS.length };
+}
+
+function removerBaixado(parametros: Parametros): { trackId: number; removed: boolean } {
+  const trackId = numero(parametros.trackId, Number.NaN);
+  const indice = Number.isSafeInteger(trackId)
+    ? BAIXADOS.findIndex((item) => item.id === String(trackId))
+    : -1;
+  if (indice < 0) return { trackId, removed: false };
+  BAIXADOS.splice(indice, 1);
+  return { trackId, removed: true };
+}
+
+const TAMANHO_CACHE_SIMULADO = { bytes: 12_582_912, arquivos: 128 };
+
 function paginaDeBusca(): CatalogResults {
   return {
     tracks: FAIXAS,
@@ -392,6 +435,10 @@ const RESPOSTAS: Record<string, Resposta> = {
   auth_cancelar_embutido: () => undefined,
   auth_logout: () => ({ signedIn: false, displayName: null }),
   catalog_search: () => paginaDeBusca(),
+  catalog_suggest: (parametros) => paginaDeSugestoes(parametros),
+  downloads_list: () => paginaDeBaixados(),
+  downloads_remove: (parametros) => removerBaixado(parametros),
+  cache_tamanho: () => ({ ...TAMANHO_CACHE_SIMULADO }),
   catalog_home: () => paginaHome(),
   catalog_explore: () => paginaExplorar(),
   catalog_album: (parametros) => paginaDeAlbum(texto(parametros.id)),

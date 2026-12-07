@@ -70,6 +70,23 @@ export interface CatalogResults {
 
 export type SearchScope = 'catalog' | 'library';
 
+export interface CatalogSuggestion {
+  kind: string;
+  id: string;
+  title: string;
+  subtitle: string;
+}
+
+export interface DownloadsRemoveResult {
+  trackId: number;
+  removed: boolean;
+}
+
+export interface CacheTamanho {
+  bytes: number;
+  arquivos: number;
+}
+
 export type CatalogItemType = 'artist' | 'album' | 'playlist' | 'track' | 'video';
 
 export interface CatalogImageTemplate {

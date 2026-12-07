@@ -22,6 +22,7 @@ import { plataforma } from '../lib/janela/plataforma.svelte';
 import { modoTocador } from '../lib/ipc/modoTocador.svelte';
 import { scrobble } from '../lib/ipc/scrobble.svelte';
 import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
+import { filtrarExplicito } from '../lib/configuracoes/explicito.svelte';
 import { en, es, ptBR } from '../lib/i18n/index';
 import Settings, { SECOES_CONFIGURACAO, itensConfiguracao, secaoDaRota } from './Settings.svelte';
 
@@ -41,6 +42,7 @@ afterEach(() => {
   plataforma.material = null;
   accentDoSistema.definir(true);
   seloDeQualidade.definir(true);
+  filtrarExplicito.definir(false);
   scrobble.disponivel = true;
   termoBuscaConfiguracoes.valor = '';
 });
@@ -107,6 +109,7 @@ describe('tela de configurações', () => {
     expect(body).toContain('id="aparencia.tocador"');
     expect(body).toContain('id="sobre"');
     expect(body).toContain('id="sobre.versao"');
+    expect(body).toContain('id="sobre.cache"');
     expect(body).toContain('id="sobre.atualizacao"');
   });
 
@@ -147,11 +150,43 @@ describe('tela de configurações', () => {
     for (const id of ids) expect(body).toContain(`id="${id}"`);
   });
 
+  it('o filtro de explicit é uma linha própria da seção de áudio e persiste', () => {
+    const { body } = render(Settings);
+    const audio = SECOES_CONFIGURACAO.find((secao) => secao.id === 'audio');
+
+    expect(audio?.itens).toContain('audio.explicito');
+    expect(body).toContain('id="audio.explicito"');
+    expect(body).toContain('Ocultar faixas explícitas');
+    expect(body.indexOf('id="audio.exclusivo"')).toBeLessThan(body.indexOf('id="audio.explicito"'));
+    expect(idsVisiveis(itens, 'explicito').has('audio.explicito')).toBe(true);
+    expect(idsVisiveis(itens, 'ocultar').has('audio.explicito')).toBe(true);
+    expect(fonte).toContain('marcado={filtrarExplicito.ligado}');
+    expect(fonte).toContain('filtrarExplicito.definir(ligado)');
+
+    const gravados = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (chave: string) => gravados.get(chave) ?? null,
+      setItem: (chave: string, valor: string) => {
+        gravados.set(chave, valor);
+      },
+    });
+
+    filtrarExplicito.definir(true);
+
+    expect(gravados.get('talune.filtrar-explicito')).toBe('ligado');
+    expect(filtrarExplicito.ligado).toBe(true);
+
+    filtrarExplicito.definir(false);
+
+    expect(gravados.get('talune.filtrar-explicito')).toBe('desligado');
+    vi.unstubAllGlobals();
+  });
+
   it('o modo exclusivo é uma linha própria da seção de áudio', () => {
     const { body } = render(Settings);
     const audio = SECOES_CONFIGURACAO.find((secao) => secao.id === 'audio');
 
-    expect(audio?.itens).toEqual(['audio.qualidade', 'audio.saida', 'audio.exclusivo']);
+    expect(audio?.itens).toEqual(['audio.qualidade', 'audio.saida', 'audio.exclusivo', 'audio.explicito']);
     expect(body).toContain('id="audio.exclusivo"');
     expect(body.indexOf('id="audio.saida"')).toBeLessThan(body.indexOf('id="audio.exclusivo"'));
     expect(idsVisiveis(itens, 'exclusivo').has('audio.exclusivo')).toBe(true);
@@ -438,7 +473,7 @@ describe('tela de configurações', () => {
   });
 
   it('a saída da conta passa pelo comando real e confirma num diálogo', () => {
-    expect(fonte).toContain("import { authLogout, authStatus, clientInfo, contaGet } from '../lib/ipc/commands'");
+    expect(fonte).toContain("import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet } from '../lib/ipc/commands'");
     expect(fonte).toContain('await authLogout()');
     expect(fonte).toContain('<DangerAction');
     expect(fonte).toContain('ajustes.sair.titulo');
@@ -448,6 +483,17 @@ describe('tela de configurações', () => {
     expect(fonte).toContain('await clientInfo()');
     expect(fonte).toContain('opcoesDeQualidade(info?.qualities)');
     expect(fonte).toContain('info.version');
+  });
+
+  it('mostra o tamanho do cache medido pelo shell, sem apagar nada', () => {
+    const { body } = render(Settings);
+
+    expect(body).toContain('id="sobre.cache"');
+    expect(body).toContain('Espaço ocupado pelos dados temporários do cliente');
+    expect(fonte).toContain('await cacheTamanho()');
+    expect(fonte).toContain('formatarBytes(cache.bytes');
+    expect(fonte).toContain('ajustes.sobre.cache.arquivos');
+    expect(fonte).not.toContain('remover');
   });
 
   it('o Sobre oferece a atualização conduzida pelo shell', () => {
@@ -485,6 +531,7 @@ describe('tela de configurações', () => {
     expect(secaoDaRota('janela')).toBe('janela');
     expect(secaoDaRota('janela.fechar')).toBe('janela');
     expect(secaoDaRota('sobre.versao')).toBe('sobre');
+    expect(secaoDaRota('sobre.cache')).toBe('sobre');
     expect(secaoDaRota('sobre.atualizacao')).toBe('sobre');
     expect(secaoDaRota('desconhecida')).toBeNull();
     expect(secaoDaRota('')).toBeNull();

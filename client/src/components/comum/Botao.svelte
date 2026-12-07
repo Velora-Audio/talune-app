@@ -7,6 +7,7 @@
     variante?: VarianteBotao;
     autofocus?: boolean;
     desabilitado?: boolean;
+    rotulo?: string | null;
     aoClicar?: ((evento: MouseEvent) => void) | null;
     children: Snippet;
   }
@@ -15,13 +16,22 @@
     variante = 'secundario',
     autofocus = false,
     desabilitado = false,
+    rotulo = null,
     aoClicar = null,
     children,
   }: Propriedades = $props();
 </script>
 
 <!-- svelte-ignore a11y_autofocus -->
-<button type="button" class="botao" data-variante={variante} {autofocus} disabled={desabilitado} onclick={aoClicar}>
+<button
+  type="button"
+  class="botao"
+  data-variante={variante}
+  {autofocus}
+  disabled={desabilitado}
+  aria-label={rotulo}
+  onclick={aoClicar}
+>
   {@render children()}
 </button>
 

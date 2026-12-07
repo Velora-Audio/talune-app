@@ -19,7 +19,7 @@
 
   export const SECOES_CONFIGURACAO: readonly SecaoConfiguracao[] = [
     { id: 'conta', itens: ['conta'] },
-    { id: 'audio', itens: ['audio.qualidade', 'audio.saida', 'audio.exclusivo'] },
+    { id: 'audio', itens: ['audio.qualidade', 'audio.saida', 'audio.exclusivo', 'audio.explicito'] },
     {
       id: 'aparencia',
       itens: [
@@ -33,7 +33,7 @@
     { id: 'idioma', itens: ['idioma.preferencia'] },
     { id: 'janela', itens: ['janela.fechar'] },
     { id: 'integracoes', itens: ['scrobble.lastfm'] },
-    { id: 'sobre', itens: ['sobre.versao', 'sobre.atualizacao'] },
+    { id: 'sobre', itens: ['sobre.versao', 'sobre.cache', 'sobre.atualizacao'] },
   ];
 
   export const CATALOGO_CONFIGURACAO: readonly ItemCatalogoConfiguracao[] = [
@@ -83,6 +83,17 @@
         'pt-BR': ['exclusivo', 'wasapi', 'bit-perfect', 'saída'],
         en: ['exclusive', 'wasapi', 'bit-perfect', 'output'],
         es: ['exclusivo', 'wasapi', 'bit-perfect', 'salida'],
+      },
+    },
+    {
+      id: 'audio.explicito',
+      chaveTitulo: 'ajustes.audio.explicito.titulo',
+      chavesDescricao: ['ajustes.audio.explicito.descricao'],
+      secao: 'audio',
+      palavras: {
+        'pt-BR': ['explícito', 'explicito', 'ocultar', 'esconder', 'filtro', 'faixa'],
+        en: ['explicit', 'hide', 'filter', 'track', 'content'],
+        es: ['explícito', 'explicito', 'ocultar', 'filtro', 'pista'],
       },
     },
     {
@@ -212,6 +223,17 @@
       },
     },
     {
+      id: 'sobre.cache',
+      chaveTitulo: 'ajustes.sobre.cache.titulo',
+      chavesDescricao: ['ajustes.sobre.cache.descricao'],
+      secao: 'sobre',
+      palavras: {
+        'pt-BR': ['cache', 'tamanho', 'espaço', 'disco', 'temporário', 'dados'],
+        en: ['cache', 'size', 'space', 'disk', 'temporary', 'data'],
+        es: ['caché', 'cache', 'tamaño', 'espacio', 'disco', 'temporal', 'datos'],
+      },
+    },
+    {
       id: 'sobre.atualizacao',
       chaveTitulo: 'ajustes.sobre.atualizacao.titulo',
       chavesDescricao: ['ajustes.sobre.atualizacao.descricao'],
@@ -259,10 +281,11 @@
   import SettingsEmpty from '../components/configuracoes/SettingsEmpty.svelte';
   import SettingsSearch from '../components/configuracoes/SettingsSearch.svelte';
   import SettingsSection from '../components/configuracoes/SettingsSection.svelte';
-  import { authLogout, authStatus, clientInfo, contaGet } from '../lib/ipc/commands';
+  import { authLogout, authStatus, cacheTamanho, clientInfo, contaGet } from '../lib/ipc/commands';
   import { sessaoAuth } from '../lib/ipc/sessaoAuth.svelte';
   import { preferenciasDeCapa } from '../lib/ipc/preferenciasDeCapa.svelte';
-  import type { ClientInfo, ContaInfo, PlaybackQuality } from '../lib/ipc/types';
+  import type { CacheTamanho, ClientInfo, ContaInfo, PlaybackQuality } from '../lib/ipc/types';
+  import { formatarBytes } from '../lib/formatarBytes';
   import { VARIANTES_TOCADOR, modoTocador } from '../lib/ipc/modoTocador.svelte';
   import { opcoesDeQualidade } from '../lib/tocador/qualidades';
   import { motivoVolumeBloqueado } from '../lib/tocador/maquinaVolume';
@@ -274,6 +297,7 @@
     definirTransparencia,
   } from '../lib/configuracoes/aparencia';
   import { accentDoSistema, seloDeQualidade } from '../lib/configuracoes/preferenciaLocal.svelte';
+  import { filtrarExplicito } from '../lib/configuracoes/explicito.svelte';
   import { contarItensVisiveis, idsVisiveis, secaoTemItemVisivel } from '../lib/configuracoes/busca';
   import { termoBuscaConfiguracoes } from '../lib/configuracoes/buscaTermo.svelte';
   import {
@@ -302,6 +326,8 @@
   let contaInfo = $state<ContaInfo | null>(null);
   let info = $state<ClientInfo | null>(null);
   let infoErro = $state<string | null>(null);
+  let cache = $state<CacheTamanho | null>(null);
+  let cacheErro = $state<string | null>(null);
 
   const dicio = $derived(dicionarioAtivo());
   const itens = $derived(itensConfiguracao(dicio, idiomaAtual.atual));
@@ -364,6 +390,7 @@
     void atualizador.carregar();
     void carregarConta();
     void carregarInfo();
+    void carregarCache();
     return () => {
       atualizador.parar();
       pararSaida();
@@ -407,6 +434,16 @@
     } catch {
       info = null;
       infoErro = t(dicio, 'ajustes.info.erro');
+    }
+  }
+
+  async function carregarCache(): Promise<void> {
+    cacheErro = null;
+    try {
+      cache = await cacheTamanho();
+    } catch {
+      cache = null;
+      cacheErro = t(dicio, 'ajustes.sobre.cache.erro');
     }
   }
 
@@ -520,6 +557,10 @@
 
   function alternarFecharContinua(ligada: boolean): Promise<boolean> {
     return fecharContinuaTocando.definir(ligada);
+  }
+
+  function alternarExplicito(ligado: boolean): void {
+    filtrarExplicito.definir(ligado);
   }
 
   function nomeNativoDoIdioma(opcao: string): string {
@@ -709,6 +750,20 @@
                 />
               </SettingRow>
             {/if}
+
+            {#if visivel('audio.explicito')}
+              <SettingRow
+                id="audio.explicito"
+                titulo={t(dicio, 'ajustes.audio.explicito.titulo')}
+                descricao={t(dicio, 'ajustes.audio.explicito.descricao')}
+              >
+                <SettingToggle
+                  rotulo={t(dicio, 'ajustes.audio.explicito.titulo')}
+                  marcado={filtrarExplicito.ligado}
+                  aoAlternar={alternarExplicito}
+                />
+              </SettingRow>
+            {/if}
           </SettingsSection>
         {/if}
 
@@ -895,6 +950,27 @@
               >
                 {#if info}
                   <span class="valor-versao">{info.version} · {info.plataforma}</span>
+                {/if}
+              </SettingRow>
+            {/if}
+            {#if visivel('sobre.cache')}
+              <SettingRow
+                id="sobre.cache"
+                titulo={t(dicio, 'ajustes.sobre.cache.titulo')}
+                descricao={t(dicio, 'ajustes.sobre.cache.descricao')}
+                disponivel={cache === null && cacheErro === null ? null : true}
+                erro={cacheErro}
+              >
+                {#if cache}
+                  <span class="valor-versao"
+                    >{formatarBytes(cache.bytes, idiomaAtual.atual)} · {t(
+                      dicio,
+                      'ajustes.sobre.cache.arquivos',
+                      {
+                        total: String(cache.arquivos),
+                      },
+                    )}</span
+                  >
                 {/if}
               </SettingRow>
             {/if}

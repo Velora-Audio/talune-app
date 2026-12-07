@@ -3,6 +3,7 @@
   import type { ItemTrilho } from '../components/comum/Trilho.svelte';
   import { libraryQuery } from '../lib/ipc/commands';
   import { codigoDoErro, engineIndisponivel } from '../lib/ipc/falha';
+  import { baixados } from '../lib/baixados.svelte';
   import { colecaoSync } from '../lib/colecaoSync.svelte';
   import { descreverErroBiblioteca, rotuloTotal } from '../lib/colecaoTexto';
   import { rotuloDeTitulo } from '../lib/rotulo';
@@ -106,9 +107,9 @@
     baixados: {
       id: 'baixados',
       rotulo: 'Baixados',
-      descricao: 'Baixados ainda não têm método no contrato da biblioteca.',
+      descricao: 'Faixas disponíveis offline neste dispositivo.',
       kind: null,
-      modo: 'wip',
+      modo: 'lista',
     },
   };
 
@@ -357,7 +358,7 @@
   $effect(() => {
     const colecao = definicao;
     const ordem = ordenacaoEfetiva;
-    if (colecao === null || colecao.kind === null) {
+    if (colecao === null || (colecao.kind === null && colecao.id !== 'baixados')) {
       pedidoAtual += 1;
       itens = [];
       total = 0;
@@ -369,6 +370,10 @@
       return;
     }
     const kind = colecao.kind;
+    if (kind === null) {
+      untrack(() => void baixados.carregar());
+      return;
+    }
     untrack(() => void prepararLista(kind, ordem));
   });
 
@@ -558,7 +563,9 @@
   async function sincronizar(): Promise<void> {
     if (colecaoSync.estado === 'sincronizando') return;
     await colecaoSync.atualizar();
-    if (definicao?.kind) {
+    if (definicao?.id === 'baixados') {
+      await baixados.carregar(true);
+    } else if (definicao?.kind) {
       await carregarPrimeira(definicao.kind, ordenacaoEfetiva, true);
     }
     await Promise.all([recentesAlbum.carregarPrimeira(true), carregarHub(true)]);
@@ -628,6 +635,24 @@
       indice,
       ORIGEM_MUSICAS,
     );
+  }
+
+  async function tocarBaixado(indice: number): Promise<void> {
+    const faixa = baixados.itens[indice];
+    if (!faixa) return;
+    if (faixa.id === tocador.faixaId) {
+      await tocador.alternarReproducao();
+      return;
+    }
+    await tocador.tocarLista(
+      baixados.itens.map((item) => item.id),
+      indice,
+      ORIGEM_MUSICAS,
+    );
+  }
+
+  function removerBaixado(id: string): void {
+    void baixados.remover(id);
   }
 </script>
 
@@ -832,6 +857,8 @@
       <h1 id="library-title" class="titulo-colecao" data-focus-key="route-library" tabindex="-1">{rotuloColecao}</h1>
       {#if definicao.kind && itens.length > 0}
         <p class="total">{rotuloTotal(total, dicio, idioma)}</p>
+      {:else if definicao.id === 'baixados' && baixados.total > 0}
+        <p class="total">{rotuloTotal(baixados.total, dicio, idioma)}</p>
       {/if}
     </div>
 
@@ -924,6 +951,74 @@
   >
   {#if definicao.modo === 'wip'}
     <Vazio titulo={t(dicio, 'biblioteca.emConstrucao')} corpo={descricaoColecao} glifo="aviso" />
+  {:else if definicao.id === 'baixados'}
+    {#if (baixados.carregando || sincronizando) && baixados.itens.length === 0}
+      <Esqueleto variante="lista" rotulo={t(dicio, 'carregando')} quantidade={6} />
+    {:else if baixados.erro && baixados.itens.length === 0}
+      <Falha
+        mensagem={baixados.erro}
+        offline={baixados.offline}
+        aoTentarDeNovo={() => void baixados.carregar()}
+      />
+    {:else if baixados.itens.length === 0}
+      {#if baixados.exigeLogin || colecaoSync.exigeLogin}
+        <article class="convite" aria-labelledby="library-convite-lista">
+          <p class="convite-chamada">{t(dicio, 'so-com-sessao')}</p>
+          <div class="convite-corpo">
+            <h2 id="library-convite-lista" class="convite-titulo">{t(dicio, 'entre-sincronizar')}</h2>
+            <p class="convite-texto">
+              {t(dicio, 'biblioteca.convite.colecao')}
+            </p>
+            <a class="convite-acao" href="#/auth">{t(dicio, 'entrar-tidal')}</a>
+          </div>
+        </article>
+      {:else}
+        <Vazio
+          titulo={t(dicio, 'nada-por-aqui')}
+          corpo={t(dicio, 'biblioteca.vazia.corpo')}
+        />
+      {/if}
+    {:else}
+      {#if baixados.erro}
+        <p class="erro" role="alert">{baixados.erro}</p>
+      {/if}
+      <CabecalhoColunas album={false} />
+      <div class="lista-faixas">
+        {#each baixados.itens as faixa, indice (faixa.id)}
+          <div class="linha-baixado">
+            <LinhaFaixa
+              id={faixa.id}
+              titulo={rotuloDeTitulo(faixa.id, faixa.title)}
+              numero={indice + 1}
+              artista={faixa.subtitle}
+              imagemId={faixa.imageId}
+              images={MOLDE_DE_CAPA_LOCAL}
+              duracaoMs={faixa.durationMs}
+              artistaId={faixa.artistId}
+              explicito={faixa.explicit}
+              colunas
+              mostrarAlbum={false}
+              tocando={tocador.faixaId === faixa.id && tocador.tocando}
+              selecionada={selecionada === faixa.id}
+              aoSelecionar={(id) => {
+                selecionada = id;
+              }}
+              aoTocar={() => void tocarBaixado(indice)}
+            />
+            <Botao
+              variante="secundario"
+              desabilitado={baixados.removendo !== null}
+              rotulo={t(dicio, 'biblioteca.baixados.remover-titulo', {
+                titulo: rotuloDeTitulo(faixa.id, faixa.title),
+              })}
+              aoClicar={() => removerBaixado(faixa.id)}
+            >
+              {t(dicio, 'biblioteca.baixados.remover')}
+            </Botao>
+          </div>
+        {/each}
+      </div>
+    {/if}
   {:else if (preparandoLista || carregando || sincronizando) && itens.length === 0}
     <Esqueleto
       variante={definicao.modo === 'lista' ? 'lista' : 'grade'}
@@ -1284,6 +1379,14 @@
   .lista-faixas {
     display: block grid;
     gap: var(--tl-space-xxs);
+    min-inline-size: 0;
+  }
+
+  .linha-baixado {
+    display: block grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--tl-space-sm);
     min-inline-size: 0;
   }
 

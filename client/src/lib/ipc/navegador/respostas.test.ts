@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { agruparHistorico } from '../historico';
 import { itemDoUltimoOuvido } from '../recentes';
 import type {
   AuthChallenge,
   CatalogDetailPage,
   CatalogHomePage,
+  CatalogSuggestion,
   CollectionFeedPage,
   LibraryHistoryPage,
   LibraryPage,
@@ -272,6 +273,55 @@ describe('respostas simuladas do modo navegador', () => {
 
     expect(external.flow).toBe('external');
     expect(padrao.flow).toBe('external');
+  });
+
+  it('suggest filtra pelo termo e respeita o limite', () => {
+    const todas = responderComando('catalog_suggest', { query: '', limit: 10 }) as CatalogSuggestion[];
+    expect(todas.length).toBeGreaterThan(0);
+
+    const filtradas = responderComando('catalog_suggest', {
+      query: 'maré',
+      limit: 10,
+    }) as CatalogSuggestion[];
+    expect(filtradas.length).toBeGreaterThan(0);
+    for (const item of filtradas) {
+      expect(`${item.title} ${item.subtitle}`.toLowerCase()).toContain('maré');
+      expect(['track', 'album', 'artist', 'playlist']).toContain(item.kind);
+    }
+
+    const uma = responderComando('catalog_suggest', { query: '', limit: 1 }) as CatalogSuggestion[];
+    expect(uma).toHaveLength(1);
+  });
+
+  it('downloads lista os baixados e remove por track_id', async () => {
+    vi.resetModules();
+    const fresco = (await import('./respostas')) as typeof import('./respostas');
+
+    const lista = fresco.responderComando('downloads_list') as LibraryPage;
+    expect(lista.total).toBe(lista.items.length);
+    expect(lista.items.length).toBeGreaterThan(0);
+    const [primeiro] = lista.items;
+    expect(primeiro?.type).toBe('track');
+
+    const removido = fresco.responderComando('downloads_remove', {
+      trackId: Number(primeiro?.id),
+    }) as { trackId: number; removed: boolean };
+    expect(removido.removed).toBe(true);
+
+    const depois = fresco.responderComando('downloads_list') as LibraryPage;
+    expect(depois.items.map((item) => item.id)).not.toContain(primeiro?.id);
+
+    const ausente = fresco.responderComando('downloads_remove', {
+      trackId: 999_999_999,
+    }) as { trackId: number; removed: boolean };
+    expect(ausente.removed).toBe(false);
+  });
+
+  it('cache_tamanho devolve bytes e arquivos sem apagar nada', () => {
+    const tamanho = responderComando('cache_tamanho') as { bytes: number; arquivos: number };
+
+    expect(tamanho.bytes).toBeGreaterThan(0);
+    expect(tamanho.arquivos).toBeGreaterThan(0);
   });
 
   it('queue_play_list reinicia a faixa mesmo quando o índice é o mesmo', () => {

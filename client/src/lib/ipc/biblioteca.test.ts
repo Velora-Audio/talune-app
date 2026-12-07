@@ -6,6 +6,8 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen }));
 
 import {
+  downloadsList,
+  downloadsRemove,
   libraryHistory,
   libraryPlaylists,
   libraryQuery,
@@ -50,6 +52,21 @@ describe('wrappers da biblioteca', () => {
       offset: 0,
       sort: null,
     });
+  });
+
+  it('lista os baixados sem paginar no cliente', async () => {
+    invoke.mockResolvedValue({ items: [], total: 0 });
+
+    await expect(downloadsList()).resolves.toEqual({ items: [], total: 0 });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('downloads_list');
+  });
+
+  it('remove o baixado pelo track_id numérico do contrato', async () => {
+    invoke.mockResolvedValue({ trackId: 9001, removed: true });
+
+    await expect(downloadsRemove(9001)).resolves.toEqual({ trackId: 9001, removed: true });
+    expect(invoke).toHaveBeenCalledWith('downloads_remove', { trackId: 9001 });
   });
 
   it('salva e remove 1:1 com o tipo e o id, devolvendo o estado do core', async () => {

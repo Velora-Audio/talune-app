@@ -6,16 +6,19 @@ import type {
   AuthEmbutidoParams,
   AuthLoginParams,
   AuthStatus,
+  CacheTamanho,
   CatalogDetailPage,
   CatalogExploreParams,
   CatalogHomePage,
   CatalogHomeParams,
   CatalogResults,
+  CatalogSuggestion,
   ClientInfo,
   CollectionFeedPage,
   AtividadeArtistas,
   AtividadeMes,
   ContaInfo,
+  DownloadsRemoveResult,
   LetraPagina,
   PlaylistResultado,
   UploadsPagina,
@@ -131,6 +134,22 @@ export function authLogout(): Promise<AuthStatus> {
 
 export function catalogSearch(query: string, scope?: SearchScope): Promise<CatalogResults> {
   return invoke<CatalogResults>('catalog_search', { query, scope: scope ?? null });
+}
+
+export function catalogSuggest(query: string, limit?: number): Promise<CatalogSuggestion[]> {
+  return invoke<CatalogSuggestion[]>('catalog_suggest', { query, limit: limit ?? null });
+}
+
+export function downloadsList(): Promise<LibraryPage> {
+  return invoke<LibraryPage>('downloads_list');
+}
+
+export function downloadsRemove(trackId: number): Promise<DownloadsRemoveResult> {
+  return invoke<DownloadsRemoveResult>('downloads_remove', { trackId });
+}
+
+export function cacheTamanho(): Promise<CacheTamanho> {
+  return invoke<CacheTamanho>('cache_tamanho');
 }
 
 export function libraryQuery(params: LibraryQueryParams): Promise<LibraryPage> {

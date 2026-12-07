@@ -12,6 +12,7 @@ vi.mock('../lib/tocador/Tocador.svelte', () => ({
   setTocador: () => undefined,
 }));
 
+import { baixados } from '../lib/baixados.svelte';
 import { colecaoSync } from '../lib/colecaoSync.svelte';
 import { descreverErroBiblioteca, rotuloTotal } from '../lib/colecaoTexto';
 import { recentesAlbum } from '../lib/recentesAlbum.svelte';
@@ -93,6 +94,7 @@ beforeEach(() => {
   invoke.mockReset();
   repousarHub();
   colecaoSync.reiniciar();
+  baixados.reiniciar();
 });
 
 describe('definição da coleção', () => {
@@ -108,11 +110,15 @@ describe('definição da coleção', () => {
   });
 
   it('as areas sem contrato ficam em construção, sem dado simulado', () => {
-    for (const slug of ['videos', 'compras', 'salvar', 'baixados']) {
+    for (const slug of ['videos', 'compras', 'salvar']) {
       const definicao = definirColecao(slug);
       expect(definicao.kind).toBeNull();
       expect(definicao.modo).toBe('wip');
     }
+  });
+
+  it('baixados usa a lista real de downloads, sem contrato de biblioteca', () => {
+    expect(definirColecao('baixados')).toMatchObject({ kind: null, modo: 'lista' });
   });
 });
 
@@ -582,6 +588,36 @@ describe('listagem da coleção', () => {
     expect(body).toContain('Em construção');
     expect(body).toContain('Vídeos ainda não têm método no contrato da biblioteca.');
     expect(body.match(/Vídeos ainda não têm método no contrato da biblioteca\./g)).toHaveLength(1);
+  });
+
+  it('baixados não usa mais o estado em construção', () => {
+    const { body } = render(Library, { props: { params: { colecao: 'baixados' } } });
+
+    expect(body).not.toContain('Em construção');
+    expect(body).toContain('Nada por aqui');
+  });
+
+  it('baixados lista os itens do estado com remover por faixa', () => {
+    baixados.itens = [item({ type: 'track', id: '9001', title: 'Fio de Luz' })];
+    baixados.total = 1;
+
+    const { body } = render(Library, { props: { params: { colecao: 'baixados' } } });
+
+    expect(body).toContain('Fio de Luz');
+    expect(body).toContain('Remover');
+    expect(body).toContain('aria-label="Remover Fio de Luz dos baixados"');
+    expect(fonte).toContain('baixados.carregar()');
+    expect(fonte).toContain('baixados.remover(');
+    expect(fonte).toContain('biblioteca.baixados.remover');
+  });
+
+  it('baixados mostra a falha do estado com tentar de novo', () => {
+    baixados.erro = 'rede caiu';
+    baixados.offline = false;
+
+    const { body } = render(Library, { props: { params: { colecao: 'baixados' } } });
+
+    expect(body).toContain('rede caiu');
   });
 });
 

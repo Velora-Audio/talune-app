@@ -1,6 +1,6 @@
 use serde::Serialize;
 use serde_json::{json, Value};
-use talune_protocol::{payloads, playback_states};
+use talune_protocol::{payloads, playback_states, search_limits};
 
 #[cfg(target_os = "macos")]
 use std::sync::{Arc, OnceLock};
@@ -24,14 +24,15 @@ use tauri::{AppHandle, Emitter};
 use talune_engine_pipe::{channel, Client, ClientEvent, Subscription};
 
 use super::commands::{
-    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CatalogDetailItem,
+    AtividadeArtistas, AtividadeMes, AuthChallenge, AuthStatus, CacheTamanho, CatalogDetailItem,
     CatalogDetailPage, CatalogDetailSection, CatalogHomeItem, CatalogHomePage, CatalogHomeSection,
-    CatalogImageTemplate, CatalogResults, CollectionFeedEntry, CollectionFeedPage, ContaInfo,
-    CoverAnimated, DeviceSummary, FallbackStatus, LetraLinha, LetraPagina, LibraryHistoryEntry,
-    LibraryHistoryPage, LibraryItem, LibraryPage, LibraryRecentAlbumEntry, LibraryRecentAlbumsPage,
-    LibraryRecentDay, LibraryRecentEntry, LibrarySaveResult, LibraryStats, LibrarySync,
-    PlaylistResultado, QueueSourceDto, QueueStatus, QueueView, ScrobbleChallenge, ScrobbleEnabled,
-    ScrobbleStatus, TrackArtistDto, TrackRef, TrackSummary, UploadLancamento, UploadsPagina,
+    CatalogImageTemplate, CatalogResults, CatalogSuggestion, CollectionFeedEntry, CollectionFeedPage,
+    ContaInfo, CoverAnimated, DeviceSummary, DownloadsRemoveResult, FallbackStatus, LetraLinha,
+    LetraPagina, LibraryHistoryEntry, LibraryHistoryPage, LibraryItem, LibraryPage,
+    LibraryRecentAlbumEntry, LibraryRecentAlbumsPage, LibraryRecentDay, LibraryRecentEntry,
+    LibrarySaveResult, LibraryStats, LibrarySync, PlaylistResultado, QueueSourceDto, QueueStatus,
+    QueueView, ScrobbleChallenge, ScrobbleEnabled, ScrobbleStatus, TrackArtistDto, TrackRef,
+    TrackSummary, UploadLancamento, UploadsPagina,
 };
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -1349,6 +1350,23 @@ pub fn fake_library_page(kind: &str, limit: u32, offset: u32) -> LibraryPage {
     }
 }
 
+pub fn fake_downloads_page() -> LibraryPage {
+    let results = fake_catalog_search("", None, None);
+    let items: Vec<LibraryItem> = results
+        .tracks
+        .into_iter()
+        .take(2)
+        .enumerate()
+        .map(|(indice, track)| {
+            let mut item = library_item_from_track(track);
+            item.id = format!("{}", 9001 + indice as u64);
+            item
+        })
+        .collect();
+    let total = items.len() as u64;
+    LibraryPage { items, total }
+}
+
 pub fn fake_library_stats() -> LibraryStats {
     let results = fake_catalog_search("", None, None);
     LibraryStats {
@@ -1369,6 +1387,136 @@ pub fn fake_library_sync() -> LibrarySync {
         artists: stats.artists,
         playlists: stats.playlists,
     }
+}
+
+pub fn catalog_suggest_params(query: String, limit: Option<u32>) -> Result<Value, EngineError> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Err(EngineError::new(
+            "invalid_request",
+            "query é obrigatória",
+            false,
+        ));
+    }
+    let limit = limit.unwrap_or(search_limits::DEFAULT);
+    if !(search_limits::MIN..=search_limits::MAX).contains(&limit) {
+        return Err(EngineError::new(
+            "catalog_limit",
+            format!(
+                "limite fora da faixa {}..{}",
+                search_limits::MIN,
+                search_limits::MAX
+            ),
+            false,
+        ));
+    }
+    Ok(json!({ "query": query, "limit": limit }))
+}
+
+pub fn catalog_suggest_of(value: &Value) -> Vec<CatalogSuggestion> {
+    let itens = value
+        .as_array()
+        .map(|entries| entries.as_slice())
+        .or_else(|| {
+            value
+                .get("items")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+        })
+        .unwrap_or_default();
+    itens.iter().filter_map(suggest_item).collect()
+}
+
+fn suggest_item(entry: &Value) -> Option<CatalogSuggestion> {
+    let kind = entry
+        .get("kind")
+        .and_then(Value::as_str)
+        .map(|kind| kind.to_ascii_lowercase())
+        .filter(|kind| !kind.is_empty())?;
+    let id = text_field(entry, "id").filter(|id| !id.is_empty())?;
+    let title = text_field(entry, "title").filter(|title| !title.is_empty())?;
+    Some(CatalogSuggestion {
+        kind,
+        id,
+        title,
+        subtitle: text_field(entry, "subtitle").unwrap_or_default(),
+    })
+}
+
+pub fn fake_catalog_suggest(query: &str, limit: u32) -> Vec<CatalogSuggestion> {
+    let needle = query.trim().to_lowercase();
+    let todas = [
+        ("artist", "fake-art-01", "Íris Cobalto", "Artista"),
+        ("album", "fake-alb-01", "Maré de Vidro", "Íris Cobalto"),
+        ("album", "fake-alb-03", "Poeira Fina", "Íris Cobalto"),
+        ("track", "fake-trk-01", "Fio de Luz", "Íris Cobalto — Maré de Vidro"),
+        ("track", "fake-trk-02", "Maré de Vidro", "Íris Cobalto — Maré de Vidro"),
+        ("track", "fake-trk-05", "Horizonte", "Íris Cobalto — Poeira Fina"),
+        ("playlist", "fake-pl-01", "Maré alta", "Íris Cobalto"),
+    ];
+    todas
+        .iter()
+        .filter(|(_, _, title, subtitle)| {
+            needle.is_empty()
+                || format!("{title} {subtitle}")
+                    .to_lowercase()
+                    .contains(&needle)
+        })
+        .take(limit.max(1) as usize)
+        .map(|(kind, id, title, subtitle)| CatalogSuggestion {
+            kind: String::from(*kind),
+            id: String::from(*id),
+            title: String::from(*title),
+            subtitle: String::from(*subtitle),
+        })
+        .collect()
+}
+
+pub fn downloads_remove_params(track_id: i64) -> Result<Value, EngineError> {
+    if track_id <= 0 {
+        return Err(EngineError::new(
+            "invalid_request",
+            "track_id é obrigatório",
+            false,
+        ));
+    }
+    Ok(json!({ "track_id": track_id }))
+}
+
+pub fn downloads_remove_of(value: &Value) -> Result<DownloadsRemoveResult, EngineError> {
+    let result: payloads::DownloadRemoveResult = serde_json::from_value(value.clone())
+        .map_err(|_| EngineError::protocol("downloads.remove fora do contrato"))?;
+    Ok(DownloadsRemoveResult {
+        track_id: result.track_id,
+        removed: result.removed,
+    })
+}
+
+pub fn somar_cache(diretorio: &std::path::Path) -> CacheTamanho {
+    let mut bytes = 0u64;
+    let mut arquivos = 0u64;
+    let mut pilha = vec![diretorio.to_path_buf()];
+    while let Some(atual) = pilha.pop() {
+        let Ok(entradas) = std::fs::read_dir(&atual) else {
+            continue;
+        };
+        for entrada in entradas.flatten() {
+            let caminho = entrada.path();
+            let Ok(meta) = std::fs::symlink_metadata(&caminho) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_dir() {
+                pilha.push(caminho);
+            } else if meta.is_file() {
+                bytes = bytes.saturating_add(meta.len());
+                arquivos = arquivos.saturating_add(1);
+            }
+        }
+    }
+    CacheTamanho { bytes, arquivos }
 }
 
 pub fn catalog_home_params(
@@ -4789,6 +4937,119 @@ mod tests {
         .expect("ended");
         assert!(!ended.is_playing);
         assert!(apply_event(&base, "queue.changed", &json!({})).is_none());
+    }
+
+    #[test]
+    fn suggest_params_exigem_termo_e_faixa_de_limite() {
+        let params = catalog_suggest_params(String::from("  maré  "), None).expect("params");
+        assert_eq!(
+            params.get("query").and_then(Value::as_str),
+            Some("maré")
+        );
+        assert_eq!(
+            params.get("limit").and_then(Value::as_u64),
+            Some(u64::from(talune_protocol::search_limits::DEFAULT))
+        );
+
+        let params = catalog_suggest_params(String::from("maré"), Some(7)).expect("params");
+        assert_eq!(params.get("limit").and_then(Value::as_u64), Some(7));
+
+        for errado in [
+            catalog_suggest_params(String::new(), None),
+            catalog_suggest_params(String::from("   "), None),
+            catalog_suggest_params(String::from("maré"), Some(0)),
+            catalog_suggest_params(String::from("maré"), Some(101)),
+        ] {
+            let erro = errado.expect_err("suggest inválido");
+            assert!(!erro.retryable);
+        }
+    }
+
+    #[test]
+    fn suggest_of_mapeia_a_lista_do_dispatch_e_pula_entradas_sem_id_ou_titulo() {
+        let sugestoes = catalog_suggest_of(&json!([
+            {"kind": "Artist", "id": "art-1", "title": "Íris Cobalto", "subtitle": "Artista"},
+            {"kind": "TRACK", "id": "trk-9", "title": "Maré", "subtitle": "Íris"},
+            {"kind": "Artist", "id": "", "title": "Sem id", "subtitle": ""},
+            {"kind": "Album", "id": "alb-2", "title": "", "subtitle": ""},
+            {"id": "x", "title": "Sem kind", "subtitle": ""},
+        ]));
+
+        assert_eq!(sugestoes.len(), 2);
+        assert_eq!(sugestoes[0].kind, "artist");
+        assert_eq!(sugestoes[0].id, "art-1");
+        assert_eq!(sugestoes[0].title, "Íris Cobalto");
+        assert_eq!(sugestoes[1].kind, "track");
+        assert_eq!(sugestoes[1].id, "trk-9");
+        assert!(catalog_suggest_of(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn fake_suggest_filtra_pelo_termo_e_respeita_o_limite() {
+        let todas = fake_catalog_suggest("", 10);
+        assert!(!todas.is_empty());
+
+        let filtradas = fake_catalog_suggest("maré", 10);
+        assert!(!filtradas.is_empty());
+        assert!(filtradas.iter().all(|sugestao| {
+            format!("{} {}", sugestao.title, sugestao.subtitle)
+                .to_lowercase()
+                .contains("maré")
+        }));
+
+        let limitadas = fake_catalog_suggest("", 1);
+        assert_eq!(limitadas.len(), 1);
+        assert!(fake_catalog_suggest("zzz-sem-nada", 10).is_empty());
+    }
+
+    #[test]
+    fn downloads_remove_params_rejeitam_id_invalido() {
+        let params = downloads_remove_params(42).expect("params");
+        assert_eq!(
+            params.get("track_id").and_then(Value::as_i64),
+            Some(42)
+        );
+
+        for errado in [downloads_remove_params(0), downloads_remove_params(-7)] {
+            assert_eq!(
+                errado.expect_err("id inválido").code,
+                "invalid_request"
+            );
+        }
+    }
+
+    #[test]
+    fn downloads_remove_of_mapeia_track_id_e_removed() {
+        let resultado =
+            downloads_remove_of(&json!({"track_id": 42, "removed": true})).expect("remove");
+        assert_eq!(resultado.track_id, 42);
+        assert!(resultado.removed);
+
+        assert_eq!(
+            downloads_remove_of(&json!({"track_id": 42}))
+                .expect_err("sem removed")
+                .code,
+            "engine_protocol"
+        );
+    }
+
+    #[test]
+    fn somar_cache_soma_arquivos_e_ignora_diretorio_ausente() {
+        let base = std::env::temp_dir().join(format!("talune-cache-teste-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("capas")).expect("pastas");
+        std::fs::write(base.join("a.bin"), [0u8; 100]).expect("a");
+        std::fs::write(base.join("capas").join("b.bin"), [0u8; 56]).expect("b");
+
+        let tamanho = somar_cache(&base);
+        assert_eq!(tamanho.bytes, 156);
+        assert_eq!(tamanho.arquivos, 2);
+
+        let ausente = somar_cache(&base.join("nao-existe"));
+        assert_eq!(ausente.bytes, 0);
+        assert_eq!(ausente.arquivos, 0);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[cfg(windows)]

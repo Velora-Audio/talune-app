@@ -129,6 +129,29 @@ pub struct LibrarySaveResult {
     pub saved: bool,
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogSuggestion {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadsRemoveResult {
+    pub track_id: i64,
+    pub removed: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheTamanho {
+    pub bytes: u64,
+    pub arquivos: u64,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryPage {
@@ -1323,6 +1346,62 @@ pub async fn library_remove(kind: String, id: String) -> Result<LibrarySaveResul
 }
 
 #[tauri::command]
+pub async fn catalog_suggest(
+    query: String,
+    limit: Option<u32>,
+) -> Result<Vec<CatalogSuggestion>, EngineError> {
+    let params = engine::catalog_suggest_params(query, limit)?;
+    if engine::fake_enabled() {
+        let query = params
+            .get("query")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let limit = params
+            .get("limit")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(u64::from(talune_protocol::search_limits::DEFAULT))
+            as u32;
+        return Ok(engine::fake_catalog_suggest(query, limit));
+    }
+    let result = engine::request(methods::SUGGEST, params).await?;
+    Ok(engine::catalog_suggest_of(&result))
+}
+
+#[tauri::command]
+pub async fn downloads_list() -> Result<LibraryPage, EngineError> {
+    if engine::fake_enabled() {
+        return Ok(engine::fake_downloads_page());
+    }
+    let page = engine::request(methods::DOWNLOADS_LIST, json!({})).await?;
+    engine::library_page_of(&page)
+}
+
+#[tauri::command]
+pub async fn downloads_remove(track_id: i64) -> Result<DownloadsRemoveResult, EngineError> {
+    let params = engine::downloads_remove_params(track_id)?;
+    if engine::fake_enabled() {
+        return Ok(DownloadsRemoveResult {
+            track_id,
+            removed: true,
+        });
+    }
+    let result = engine::request(methods::DOWNLOADS_REMOVE, params).await?;
+    engine::downloads_remove_of(&result)
+}
+
+#[tauri::command]
+pub async fn cache_tamanho(app: AppHandle) -> Result<CacheTamanho, EngineError> {
+    let diretorio = app.path().app_cache_dir().map_err(|_| {
+        EngineError::new(
+            "cache_indisponivel",
+            "diretório de cache indisponível",
+            false,
+        )
+    })?;
+    Ok(engine::somar_cache(&diretorio))
+}
+
+#[tauri::command]
 pub async fn library_sync(mode: Option<String>) -> Result<LibrarySync, EngineError> {
     let params = library_sync_params(mode);
     if engine::fake_enabled() {
@@ -2511,6 +2590,24 @@ mod tests {
     fn auth_abrir_navegador_rejeita_uri_invalida_sem_tocar_no_so() {
         let erro = auth_abrir_navegador(String::from("https://example.com/entrar"))
             .expect_err("host fora do tidal");
+
+        assert_eq!(erro.code, "invalid_request");
+        assert!(!erro.retryable);
+    }
+
+    #[tokio::test]
+    async fn suggest_rejeita_consulta_vazia_sem_chamar_o_engine() {
+        let erro = catalog_suggest(String::new(), None)
+            .await
+            .expect_err("consulta vazia");
+
+        assert_eq!(erro.code, "invalid_request");
+        assert!(!erro.retryable);
+    }
+
+    #[tokio::test]
+    async fn downloads_remove_rejeita_id_invalido_sem_chamar_o_engine() {
+        let erro = downloads_remove(0).await.expect_err("id zero");
 
         assert_eq!(erro.code, "invalid_request");
         assert!(!erro.retryable);
