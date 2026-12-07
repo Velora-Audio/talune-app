@@ -5,5 +5,17 @@ export default {
     'declaration-no-important': true,
     'block-no-empty': true,
     'shorthand-property-no-redundant-values': true,
+    'media-feature-range-notation': 'context',
+    'declaration-block-no-duplicate-properties': [
+      true,
+      { ignore: ['consecutive-duplicates-with-different-syntaxes'] },
+    ],
+    'property-no-unknown': true,
   },
+  overrides: [
+    {
+      files: ['**/*.svelte'],
+      customSyntax: 'postcss-html',
+    },
+  ],
 };

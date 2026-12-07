@@ -643,9 +643,9 @@
     overflow-wrap: anywhere;
     color: var(--tl-color-text-primary);
     font-family: var(--tl-font-mono);
-    font-size: 2rem;
+    font-size: var(--tl-type-size-title);
     font-weight: 700;
-    letter-spacing: 0.12em;
+    letter-spacing: var(--tl-type-label-tracking);
     line-height: 1.2;
   }
 
