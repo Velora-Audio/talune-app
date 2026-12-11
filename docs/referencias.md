@@ -10,6 +10,18 @@
 | `Velora Audio/talune-design` | Tokens e design system (fonte do CSS) |
 | `Velora Audio/talune-app` | Cliente Svelte atual: referência visual 1:1 (CSS + `.svelte`) |
 
+Arquitetura alvo (ruling 2026-12-11): **tudo é crate separado, reutilizável
+por qualquer projeto terceiro.** O Talune-GPUI é só a casca GPUI que consome
+esses crates (path dep por repo, cada um no seu git); nada de copiar código
+deles para dentro deste repo. As cópias internas atuais
+(`crates/{model,tidal,engine,audio-out,library,platform}`, portadas do
+TidalGPUI) são transitórias até a troca pelas fontes canônicas:
+
+- `talune-core/crates/{talune-api,talune-player,talune-playback,talune-library,talune-engine-dispatch,talune-engine-pipe}` — API, player, playback, biblioteca.
+- `talune-protocol` — payloads de fio versionados.
+- `talune-audio/{interface,linux,session,...}` — saída de áudio por plataforma.
+- `talune-design` — tokens (fonte do CSS).
+
 ## Labs locais
 
 - `TidalGPUI/labs/{GPUI-KIT,TidalFast,tidal-rs}` e `TidalGPUI/source/docs/` — molde GPUI provado (F0–F8).
