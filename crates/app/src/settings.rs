@@ -32,6 +32,9 @@ pub struct Settings {
     /// Filtrar conteúdo explícito e de IA.
     #[serde(default)]
     pub filter_explicit: bool,
+    /// Sidebar recolhida (só ícones, 72px) — preferência da F5.
+    #[serde(default)]
+    pub sidebar_recolhida: bool,
 }
 
 fn default_quality() -> String {
@@ -47,6 +50,7 @@ impl Default for Settings {
             quality: default_quality(),
             crossfade_secs: 0,
             filter_explicit: false,
+            sidebar_recolhida: false,
         }
     }
 }

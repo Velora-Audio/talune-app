@@ -1,11 +1,27 @@
 //! Dados falsos da Fase V: a Home desenha sem rede, login ou áudio.
 
+/// Tipo visual do cartão (espelha `TipoCartao` do Svelte): decide a forma
+/// da capa — artista redonda, vídeo 16:9, resto quadrada.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardTipo {
+    Album,
+    Artist,
+    Playlist,
+    Track,
+    Video,
+    Mix,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Card {
     pub id: String,
     pub title: String,
     pub subtitle: String,
     pub image: Option<String>,
+    pub tipo: CardTipo,
+    pub explicito: bool,
+    /// Duração em segundos quando o cartão é faixa/vídeo; `None` nos demais.
+    pub duration_secs: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,93 +30,82 @@ pub struct Rail {
     pub cards: Vec<Card>,
 }
 
+fn card(
+    id: &str,
+    title: &str,
+    subtitle: &str,
+    tipo: CardTipo,
+    explicito: bool,
+    duration_secs: Option<u32>,
+) -> Card {
+    Card {
+        id: id.into(),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        image: None,
+        tipo,
+        explicito,
+        duration_secs,
+    }
+}
+
 pub fn home() -> Vec<Rail> {
+    use CardTipo::*;
     vec![
         Rail {
             title: "Para você".into(),
             cards: vec![
-                Card {
-                    id: "a1".into(),
-                    title: "Hurricane".into(),
-                    subtitle: "Álbum · 2024".into(),
-                    image: None,
-                },
-                Card {
-                    id: "a2".into(),
-                    title: "Meia-Noite em Lisboa".into(),
-                    subtitle: "Álbum · 2023".into(),
-                    image: None,
-                },
-                Card {
-                    id: "a3".into(),
-                    title: "Sinal Verde".into(),
-                    subtitle: "Single · 2025".into(),
-                    image: None,
-                },
-                Card {
-                    id: "a4".into(),
-                    title: "Costa Norte".into(),
-                    subtitle: "Álbum · 2022".into(),
-                    image: None,
-                },
-                Card {
-                    id: "a5".into(),
-                    title: "Vidro Fumê".into(),
-                    subtitle: "EP · 2024".into(),
-                    image: None,
-                },
+                card("a1", "Hurricane", "Álbum · 2024", Album, true, None),
+                card(
+                    "a2",
+                    "Meia-Noite em Lisboa",
+                    "Álbum · 2023",
+                    Album,
+                    false,
+                    None,
+                ),
+                card("a3", "Sinal Verde", "Single · 2025", Album, false, None),
+                card("a4", "Costa Norte", "Álbum · 2022", Album, false, None),
+                card("a5", "Vidro Fumê", "EP · 2024", Album, false, None),
             ],
         },
         Rail {
             title: "Seleções dos Editores".into(),
             cards: vec![
-                Card {
-                    id: "b1".into(),
-                    title: "Maré Alta".into(),
-                    subtitle: "Playlist · TIDAL".into(),
-                    image: None,
-                },
-                Card {
-                    id: "b2".into(),
-                    title: "Noite Elétrica".into(),
-                    subtitle: "Playlist · TIDAL".into(),
-                    image: None,
-                },
-                Card {
-                    id: "b3".into(),
-                    title: "Acústico Íntimo".into(),
-                    subtitle: "Playlist · TIDAL".into(),
-                    image: None,
-                },
-                Card {
-                    id: "b4".into(),
-                    title: "Horizonte".into(),
-                    subtitle: "Álbum · 2025".into(),
-                    image: None,
-                },
+                card("b1", "Maré Alta", "Playlist · TIDAL", Playlist, false, None),
+                card(
+                    "b2",
+                    "Noite Elétrica",
+                    "Playlist · TIDAL",
+                    Playlist,
+                    false,
+                    None,
+                ),
+                card(
+                    "b3",
+                    "Acústico Íntimo",
+                    "Playlist · TIDAL",
+                    Playlist,
+                    false,
+                    None,
+                ),
+                card("b4", "Horizonte", "Artista", Artist, false, None),
             ],
         },
         Rail {
             title: "Tocadas recentemente".into(),
             cards: vec![
-                Card {
-                    id: "c1".into(),
-                    title: "Hurricane".into(),
-                    subtitle: "Álbum · 2024".into(),
-                    image: None,
-                },
-                Card {
-                    id: "c2".into(),
-                    title: "Deriva".into(),
-                    subtitle: "Single · 2021".into(),
-                    image: None,
-                },
-                Card {
-                    id: "c3".into(),
-                    title: "Farol".into(),
-                    subtitle: "Álbum · 2020".into(),
-                    image: None,
-                },
+                card("c1", "Hurricane", "Álbum · 2024", Album, false, None),
+                card("c2", "Deriva", "Single · 2021", Track, false, Some(214)),
+                card("c3", "Farol", "Álbum · 2020", Track, false, Some(187)),
+                card(
+                    "c4",
+                    "Maré Alta (Clipe)",
+                    "Vídeo · 2024",
+                    Video,
+                    false,
+                    Some(243),
+                ),
             ],
         },
     ]
@@ -116,7 +121,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
     for shelf in shelves {
         let mut cards = Vec::new();
         for card in &shelf.items {
-            let (id, title, subtitle, image) = match &card.item {
+            let (id, title, subtitle, image, tipo, explicito, duration_secs) = match &card.item {
                 ShelfItem::Track(t) => (
                     format!("track-{}", t.id.0),
                     t.title.clone(),
@@ -128,6 +133,9 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                         .as_ref()
                         .and_then(|a| a.cover.as_ref())
                         .map(|c| c.url(340, 340)),
+                    CardTipo::Track,
+                    t.explicit,
+                    Some(t.duration_secs),
                 ),
                 ShelfItem::Album(a) => (
                     format!("album-{}", a.id.0),
@@ -137,12 +145,18 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                         .map(|x| x.name.clone())
                         .unwrap_or_default(),
                     a.cover.as_ref().map(|c| c.url(340, 340)),
+                    CardTipo::Album,
+                    a.explicit,
+                    None,
                 ),
                 ShelfItem::Artist(a) => (
                     format!("artist-{}", a.id.0),
                     a.name.clone(),
                     "Artista".into(),
                     a.picture.as_ref().map(|c| c.url(340, 340)),
+                    CardTipo::Artist,
+                    false,
+                    None,
                 ),
                 ShelfItem::Playlist(p) => (
                     format!("playlist-{}", p.id),
@@ -152,18 +166,27 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                         .as_ref()
                         .or(p.image.as_ref())
                         .map(|c| c.url(340, 340)),
+                    CardTipo::Playlist,
+                    false,
+                    None,
                 ),
                 ShelfItem::Mix(m) => (
                     format!("mix-{}", m.id.0),
                     m.title.clone(),
                     m.subtitle.clone().unwrap_or_else(|| "Mix".into()),
                     m.image_url.clone(),
+                    CardTipo::Mix,
+                    false,
+                    None,
                 ),
                 ShelfItem::Video(v) => (
                     format!("video-{}", v.id.0),
                     v.title.clone(),
                     "Vídeo".into(),
                     v.cover.as_ref().map(|c| c.url(340, 340)),
+                    CardTipo::Video,
+                    false,
+                    Some(v.duration_secs),
                 ),
                 _ => continue,
             };
@@ -175,6 +198,9 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                 title,
                 subtitle,
                 image,
+                tipo,
+                explicito,
+                duration_secs,
             });
         }
         if !cards.is_empty() {
@@ -187,7 +213,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
     rails
 }
 
-/// Faixas falsas de um álbum (Detail): título, artista, duração.
+/// Faixas falsas de um álbum (Detail/Fila enquanto não há Detail real).
 pub fn album_tracks() -> Vec<(String, String, String)> {
     (1..=12)
         .map(|i| {
@@ -217,5 +243,17 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), total, "ids de card devem ser únicos");
         assert_eq!(home(), first, "dados falsos devem ser estáveis");
+    }
+
+    #[test]
+    fn home_covers_artist_and_video_tipos() {
+        let tipos: Vec<CardTipo> = home()
+            .iter()
+            .flat_map(|r| r.cards.iter().map(|c| c.tipo))
+            .collect();
+        assert!(tipos.contains(&CardTipo::Artist));
+        assert!(tipos.contains(&CardTipo::Video));
+        assert!(tipos.contains(&CardTipo::Track));
+        assert!(tipos.contains(&CardTipo::Album));
     }
 }

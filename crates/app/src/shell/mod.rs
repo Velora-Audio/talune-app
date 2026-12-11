@@ -73,9 +73,13 @@ fn tracked_caps(text: &str) -> String {
 }
 
 fn icon(name: &str, tint: u32) -> Icon {
+    icon_sized(name, tint, 16.0)
+}
+
+fn icon_sized(name: &str, tint: u32, size_px: f32) -> Icon {
     Icon::empty()
         .path(format!("talune/icons/{name}.svg"))
-        .with_size(px(18.0))
+        .with_size(px(size_px))
         .text_color(gpui_kit::rgba(tint))
 }
 
@@ -177,16 +181,21 @@ impl Shell {
                 }
             }))
             .child(icon(name, tint))
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .font_weight(gpui_kit::FontWeight::MEDIUM)
-                    .text_color(gpui_kit::rgba(tint))
-                    .child(label.to_string()),
-            )
+            .when(!self.settings.sidebar_recolhida, |d| {
+                d.child(
+                    div()
+                        .text_size(px(14.0))
+                        .font_weight(gpui_kit::FontWeight::MEDIUM)
+                        .text_color(gpui_kit::rgba(tint))
+                        .child(label.to_string()),
+                )
+            })
     }
 
     fn section_title(&self, text: &str) -> impl IntoElement {
+        if self.settings.sidebar_recolhida {
+            return div().h(px(8.0));
+        }
         div()
             .px(px(8.0))
             .pt(px(8.0))
@@ -200,7 +209,11 @@ impl Shell {
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.strings;
         v_flex()
-            .w(px(size::RAIL))
+            .w(if self.settings.sidebar_recolhida {
+                px(72.0)
+            } else {
+                px(size::RAIL)
+            })
             .h_full()
             .flex_shrink_0()
             .bg(gpui_kit::rgba(color::BACKGROUND))
@@ -216,8 +229,20 @@ impl Shell {
                     .justify_between()
                     .items_center()
                     .pb(px(12.0))
-                    .child(icon("simbolo", color::TEXT_PRIMARY))
-                    .child(icon("bx-arrow-from-left", color::TEXT_MUTED)),
+                    .child(icon_sized("simbolo", color::TEXT_PRIMARY, 24.0))
+                    .child(
+                        div()
+                            .id("toggle-sidebar")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.settings.sidebar_recolhida = !this.settings.sidebar_recolhida;
+                                if let Some(dirs) = &this.dirs {
+                                    let _ = this.settings.save(dirs);
+                                }
+                                cx.notify();
+                            }))
+                            .child(icon("bx-arrow-from-left", color::TEXT_MUTED)),
+                    ),
             )
             .child(
                 v_flex()
@@ -465,7 +490,10 @@ impl Shell {
     fn rails_owned(&self, rails: Vec<fake::Rail>, cx: &mut Context<Self>) -> impl IntoElement {
         let mut content = v_flex().w_full().gap(px(24.0));
         for rail in &rails {
-            let mut cards = h_flex().gap(px(16.0));
+            let mut cards = h_flex()
+                .id(format!("rail-{}", rail.title))
+                .gap(px(12.0))
+                .overflow_x_scroll();
             for card in &rail.cards {
                 cards = cards.child(
                     v_flex()
@@ -484,18 +512,34 @@ impl Shell {
                         .child(match &card.image {
                             Some(url) => div()
                                 .w(px(176.0))
-                                .h(px(176.0))
-                                .rounded(px(8.0))
+                                .h(if card.tipo == fake::CardTipo::Video {
+                                    px(99.0)
+                                } else {
+                                    px(176.0)
+                                })
+                                .rounded(if card.tipo == fake::CardTipo::Artist {
+                                    px(999.0)
+                                } else {
+                                    px(8.0)
+                                })
                                 .overflow_hidden()
                                 .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
                                 .into_any_element(),
                             None => div()
                                 .w(px(176.0))
-                                .h(px(176.0))
+                                .h(if card.tipo == fake::CardTipo::Video {
+                                    px(99.0)
+                                } else {
+                                    px(176.0)
+                                })
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded(px(8.0))
+                                .rounded(if card.tipo == fake::CardTipo::Artist {
+                                    px(999.0)
+                                } else {
+                                    px(8.0)
+                                })
                                 .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                                 .text_size(px(24.0))
                                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
@@ -504,16 +548,33 @@ impl Shell {
                                 .into_any_element(),
                         })
                         .child(
-                            div()
-                                .text_size(px(14.0))
-                                .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                .child(card.title.clone()),
+                            h_flex()
+                                .gap(px(6.0))
+                                .items_center()
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                        .child(card.title.clone()),
+                                )
+                                .when(card.explicito, |d| {
+                                    d.child(
+                                        div()
+                                            .px(px(3.0))
+                                            .rounded(px(2.0))
+                                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                            .text_size(px(9.0))
+                                            .font_weight(gpui_kit::FontWeight::BOLD)
+                                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                            .child("E"),
+                                    )
+                                }),
                         )
                         .child(
                             div()
                                 .text_size(px(12.0))
-                                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                 .child(card.subtitle.clone()),
                         ),
                 );
@@ -548,7 +609,15 @@ impl Shell {
                                                     cx.notify();
                                                 }
                                             }))
-                                            .child(icon("bx-chevron-right", color::TEXT_SECONDARY)),
+                                            .child(
+                                                div()
+                                                    .text_size(px(12.0))
+                                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                    .text_color(gpui_kit::rgba(
+                                                        color::TEXT_SECONDARY,
+                                                    ))
+                                                    .child("Ver tudo"),
+                                            ),
                                     ),
                             ),
                     )
@@ -1197,7 +1266,7 @@ impl Shell {
             .gap(px(16.0))
             .border_t_1()
             .border_color(gpui_kit::rgba(color::BORDER))
-            .bg(gpui_kit::rgba(color::BACKGROUND))
+            .bg(gpui_kit::rgba(color::SURFACE))
             .child(
                 h_flex()
                     .flex_1()
@@ -1255,18 +1324,19 @@ impl Shell {
                             .child(
                                 div()
                                     .id("player-toggle")
-                                    .w(px(40.0))
-                                    .h(px(40.0))
+                                    .w(px(48.0))
+                                    .h(px(48.0))
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .rounded(px(999.0))
+                                    .rounded(px(8.0))
                                     .cursor_pointer()
-                                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .hover(|st| st.bg(gpui_kit::rgba(0xFFFFFF0F)))
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx)))
-                                    .child(icon(
+                                    .child(icon_sized(
                                         if self.playing { "bx-pause" } else { "bx-play" },
-                                        color::BACKGROUND,
+                                        color::TEXT_PRIMARY,
+                                        24.0,
                                     )),
                             )
                             .child(ctrl("bx-skip-next", color::TEXT_PRIMARY))
