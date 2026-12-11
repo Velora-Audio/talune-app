@@ -1,5 +1,6 @@
 mod fake;
 mod gpu;
+mod http;
 mod i18n;
 mod play;
 mod runtime;

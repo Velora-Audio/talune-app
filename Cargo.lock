@@ -7095,6 +7095,7 @@ dependencies = [
 name = "talune-app"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-channel",
  "audio-out",
  "env_logger",

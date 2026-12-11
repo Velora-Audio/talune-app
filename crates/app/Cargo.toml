@@ -24,6 +24,7 @@ async-channel = { workspace = true }
 tokio = { workspace = true }
 reqwest = { workspace = true }
 open = { workspace = true }
+anyhow = { workspace = true }
 
 [dev-dependencies]
 ttf-parser = { workspace = true }

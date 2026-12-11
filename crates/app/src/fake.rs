@@ -5,6 +5,7 @@ pub struct Card {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    pub image: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,26 +23,31 @@ pub fn home() -> Vec<Rail> {
                     id: "a1".into(),
                     title: "Hurricane".into(),
                     subtitle: "Álbum · 2024".into(),
+                    image: None,
                 },
                 Card {
                     id: "a2".into(),
                     title: "Meia-Noite em Lisboa".into(),
                     subtitle: "Álbum · 2023".into(),
+                    image: None,
                 },
                 Card {
                     id: "a3".into(),
                     title: "Sinal Verde".into(),
                     subtitle: "Single · 2025".into(),
+                    image: None,
                 },
                 Card {
                     id: "a4".into(),
                     title: "Costa Norte".into(),
                     subtitle: "Álbum · 2022".into(),
+                    image: None,
                 },
                 Card {
                     id: "a5".into(),
                     title: "Vidro Fumê".into(),
                     subtitle: "EP · 2024".into(),
+                    image: None,
                 },
             ],
         },
@@ -52,21 +58,25 @@ pub fn home() -> Vec<Rail> {
                     id: "b1".into(),
                     title: "Maré Alta".into(),
                     subtitle: "Playlist · TIDAL".into(),
+                    image: None,
                 },
                 Card {
                     id: "b2".into(),
                     title: "Noite Elétrica".into(),
                     subtitle: "Playlist · TIDAL".into(),
+                    image: None,
                 },
                 Card {
                     id: "b3".into(),
                     title: "Acústico Íntimo".into(),
                     subtitle: "Playlist · TIDAL".into(),
+                    image: None,
                 },
                 Card {
                     id: "b4".into(),
                     title: "Horizonte".into(),
                     subtitle: "Álbum · 2025".into(),
+                    image: None,
                 },
             ],
         },
@@ -77,16 +87,19 @@ pub fn home() -> Vec<Rail> {
                     id: "c1".into(),
                     title: "Hurricane".into(),
                     subtitle: "Álbum · 2024".into(),
+                    image: None,
                 },
                 Card {
                     id: "c2".into(),
                     title: "Deriva".into(),
                     subtitle: "Single · 2021".into(),
+                    image: None,
                 },
                 Card {
                     id: "c3".into(),
                     title: "Farol".into(),
                     subtitle: "Álbum · 2020".into(),
+                    image: None,
                 },
             ],
         },
@@ -103,7 +116,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
     for shelf in shelves {
         let mut cards = Vec::new();
         for card in &shelf.items {
-            let (id, title, subtitle) = match &card.item {
+            let (id, title, subtitle, image) = match &card.item {
                 ShelfItem::Track(t) => (
                     format!("track-{}", t.id.0),
                     t.title.clone(),
@@ -111,6 +124,10 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                         .first()
                         .map(|a| a.name.clone())
                         .unwrap_or_default(),
+                    t.album
+                        .as_ref()
+                        .and_then(|a| a.cover.as_ref())
+                        .map(|c| c.url(340, 340)),
                 ),
                 ShelfItem::Album(a) => (
                     format!("album-{}", a.id.0),
@@ -119,25 +136,35 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                         .first()
                         .map(|x| x.name.clone())
                         .unwrap_or_default(),
+                    a.cover.as_ref().map(|c| c.url(340, 340)),
                 ),
                 ShelfItem::Artist(a) => (
                     format!("artist-{}", a.id.0),
                     a.name.clone(),
                     "Artista".into(),
+                    a.picture.as_ref().map(|c| c.url(340, 340)),
                 ),
                 ShelfItem::Playlist(p) => (
                     format!("playlist-{}", p.id),
                     p.title.clone(),
                     p.creator_name.clone().unwrap_or_else(|| "Playlist".into()),
+                    p.square_image
+                        .as_ref()
+                        .or(p.image.as_ref())
+                        .map(|c| c.url(340, 340)),
                 ),
                 ShelfItem::Mix(m) => (
                     format!("mix-{}", m.id.0),
                     m.title.clone(),
                     m.subtitle.clone().unwrap_or_else(|| "Mix".into()),
+                    m.image_url.clone(),
                 ),
-                ShelfItem::Video(v) => {
-                    (format!("video-{}", v.id.0), v.title.clone(), "Vídeo".into())
-                }
+                ShelfItem::Video(v) => (
+                    format!("video-{}", v.id.0),
+                    v.title.clone(),
+                    "Vídeo".into(),
+                    v.cover.as_ref().map(|c| c.url(340, 340)),
+                ),
                 _ => continue,
             };
             if title.is_empty() {
@@ -147,6 +174,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                 id,
                 title,
                 subtitle,
+                image,
             });
         }
         if !cards.is_empty() {

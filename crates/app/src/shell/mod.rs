@@ -4,8 +4,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Task, Window, div, px,
+    AppContext, Context, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement, Render,
+    StatefulInteractiveElement, Styled, StyledImage, Task, Window, div, img, px,
 };
 use talune_tidal::api::TidalApi;
 
@@ -445,8 +445,15 @@ impl Shell {
                                 cx.notify();
                             }
                         }))
-                        .child(
-                            div()
+                        .child(match &card.image {
+                            Some(url) => div()
+                                .w(px(176.0))
+                                .h(px(176.0))
+                                .rounded(px(8.0))
+                                .overflow_hidden()
+                                .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
+                                .into_any_element(),
+                            None => div()
                                 .w(px(176.0))
                                 .h(px(176.0))
                                 .flex()
@@ -457,8 +464,9 @@ impl Shell {
                                 .text_size(px(24.0))
                                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                .child(card.title.chars().next().unwrap_or('?').to_string()),
-                        )
+                                .child(card.title.chars().next().unwrap_or('?').to_string())
+                                .into_any_element(),
+                        })
                         .child(
                             div()
                                 .text_size(px(14.0))
