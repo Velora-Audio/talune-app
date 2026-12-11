@@ -20,6 +20,11 @@ fn main() {
     )
     .init();
 
+    log::info!(
+        "talune-protocol {}.{} plugado (core Velora Audio)",
+        talune_protocol::PROTOCOL_MAJOR,
+        talune_protocol::PROTOCOL_MINOR
+    );
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     // `--login`: fluxo de código de dispositivo, sem janela.

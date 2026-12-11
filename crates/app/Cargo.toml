@@ -14,6 +14,11 @@ rust-embed = { workspace = true }
 log = { workspace = true }
 env_logger = { workspace = true }
 talune-model = { workspace = true }
+talune-api = { workspace = true }
+talune-player-core = { workspace = true }
+talune-playback = { workspace = true }
+talune-protocol = { workspace = true }
+talune-audio-interface = { workspace = true }
 talune-tidal = { workspace = true }
 talune-engine = { workspace = true }
 talune-platform = { workspace = true }
