@@ -286,10 +286,8 @@ mod tests {
         const CHILD: &str = "TIDALGPUI_RESERVE_PRIVATE_BUS";
         if std::env::var_os(CHILD).is_none() {
             let slug = test.replace(':', "-");
-            let root = std::env::temp_dir().join(format!(
-                "talune-reserve-bus-{}-{slug}",
-                std::process::id()
-            ));
+            let root = std::env::temp_dir()
+                .join(format!("talune-reserve-bus-{}-{slug}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir(&root).ok()?;
             let config = root.join("session.conf");

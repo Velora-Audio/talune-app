@@ -1,21 +1,42 @@
+use std::sync::Arc;
+
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
+use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Task, Window, div, px};
+use talune_tidal::api::TidalApi;
 
 use crate::fake;
+use crate::i18n;
 use crate::theme::tokens::{color, size};
 
 pub struct Shell {
     rails: Vec<fake::Rail>,
     tracks: Vec<fake::Track>,
+    _home_task: Option<Task<()>>,
 }
 
 impl Shell {
-    pub fn new(_window: &mut Window, _cx: &mut Context<Self>) -> Self {
-        Self {
+    pub fn new(_window: &mut Window, cx: &mut Context<Self>, api: Option<Arc<TidalApi>>) -> Self {
+        let mut this = Self {
             rails: fake::home(),
             tracks: fake::tracks(20),
+            _home_task: None,
+        };
+        if let Some(api) = api {
+            let load = crate::runtime::spawn(async move { api.home().await });
+            this._home_task = Some(cx.spawn(async move |this, cx| {
+                if let Ok(Ok(shelves)) = load.await {
+                    let rails = fake::rails_from_shelves(shelves);
+                    if !rails.is_empty() {
+                        let _ = this.update(cx, |shell, cx| {
+                            shell.rails = rails;
+                            cx.notify();
+                        });
+                    }
+                }
+            }));
         }
+        this
     }
 
     fn sidebar(&self) -> impl IntoElement {
@@ -47,12 +68,12 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::ACCENT))
                     .child("Talune"),
             )
-            .child(item("Música", true))
-            .child(item("Explorar", false))
-            .child(item("Feed", false))
-            .child(item("Coleção", false))
-            .child(item("Playlists", false))
-            .child(item("Tocados recentemente", false))
+            .child(item(i18n::MUSIC, true))
+            .child(item(i18n::EXPLORE, false))
+            .child(item(i18n::FEED, false))
+            .child(item(i18n::COLLECTION, false))
+            .child(item(i18n::PLAYLISTS, false))
+            .child(item(i18n::RECENTLY_PLAYED, false))
     }
 
     fn top_bar(&self) -> impl IntoElement {
@@ -72,13 +93,13 @@ impl Shell {
                     .rounded(px(16.0))
                     .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Buscar músicas, álbuns, artistas…"),
+                    .child(i18n::SEARCH_PLACEHOLDER),
             )
             .child(div().flex_1())
             .child(
                 div()
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child("Entrar"),
+                    .child(i18n::SIGN_IN),
             )
     }
 
@@ -101,13 +122,13 @@ impl Shell {
                         .child(
                             div()
                                 .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                .child(card.title),
+                                .child(card.title.clone()),
                         )
                         .child(
                             div()
                                 .text_size(px(12.0))
                                 .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                .child(card.subtitle),
+                                .child(card.subtitle.clone()),
                         ),
                 );
             }
@@ -118,7 +139,7 @@ impl Shell {
                         div()
                             .text_size(px(18.0))
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child(rail.title),
+                            .child(rail.title.clone()),
                     )
                     .child(cards),
             );
@@ -169,7 +190,7 @@ impl Shell {
                     div()
                         .text_size(px(18.0))
                         .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                        .child("Músicas"),
+                        .child(i18n::TRACKS),
                 )
                 .child(rows),
         )

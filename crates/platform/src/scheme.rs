@@ -215,8 +215,8 @@ mod tests {
         assert!(first, "a primeira execução escreve");
         assert!(!second, "conteúdo igual não reescreve");
         assert!(moved, "o executável mudou de lugar: refaz");
-        let text = std::fs::read_to_string(applications.join("talune.desktop"))
-            .expect("arquivo gravado");
+        let text =
+            std::fs::read_to_string(applications.join("talune.desktop")).expect("arquivo gravado");
         assert!(text.starts_with("[Desktop Entry]\n"));
         assert!(text.contains("\nMimeType=x-scheme-handler/tidal;\n"));
         assert!(text.contains("\nExec=\"/usr/bin/talune\" %u\n"));

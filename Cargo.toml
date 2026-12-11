@@ -50,7 +50,7 @@ talune-tidal = { path = "crates/tidal" }
 talune-library = { path = "crates/library" }
 talune-engine = { path = "crates/engine" }
 audio-out = { path = "crates/audio-out" }
-talune-platform = { path = "crates/talune-platform" }
+talune-platform = { path = "crates/platform" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
