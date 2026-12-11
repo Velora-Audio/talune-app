@@ -57,6 +57,8 @@ pub struct Shell {
     queue_open: bool,
     lyrics: Vec<String>,
     detail_tracks: Vec<(String, String, String)>,
+    feed_rails: Vec<fake::Rail>,
+    search_rails: Vec<fake::Rail>,
     scroll: gpui_kit::ScrollHandle,
     last_view_key: String,
     muted: bool,
@@ -119,6 +121,20 @@ impl Shell {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.search_query = this.search_input.read(cx).value().to_string();
                 this.view = View::Search;
+                if let Some(api) = this.api.clone() {
+                    let query = this.search_query.clone();
+                    let load = crate::runtime::spawn(async move { api.search(&query, 20).await });
+                    cx.spawn(async move |this, cx| {
+                        if let Ok(Ok(results)) = load.await {
+                            let rails = fake::rails_from_search(results);
+                            let _ = this.update(cx, |shell, cx| {
+                                shell.search_rails = rails;
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .detach();
+                }
                 cx.notify();
             }
         })
@@ -145,6 +161,8 @@ impl Shell {
             queue_open: false,
             lyrics: Vec::new(),
             detail_tracks: Vec::new(),
+            feed_rails: Vec::new(),
+            search_rails: Vec::new(),
             scroll: gpui_kit::ScrollHandle::new(),
             last_view_key: String::new(),
             muted: false,
@@ -154,6 +172,20 @@ impl Shell {
             _play_task: None,
         };
         if let Some(api) = api {
+            {
+                let api = api.clone();
+                let load = crate::runtime::spawn(async move { api.feed().await });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(feed)) = load.await {
+                        let rails = fake::rails_from_feed(feed);
+                        let _ = this.update(cx, |shell, cx| {
+                            shell.feed_rails = rails;
+                            cx.notify();
+                        });
+                    }
+                })
+                .detach();
+            }
             let load = crate::runtime::spawn(async move { api.home().await });
             this._home_task = Some(cx.spawn(async move |this, cx| {
                 if let Ok(Ok(shelves)) = load.await {
@@ -645,16 +677,27 @@ impl Shell {
             .child(self.home_rails(cx))
     }
 
-    fn feed(&self) -> impl IntoElement {
-        v_flex()
-            .w_full()
-            .gap(px(16.0))
-            .child(self.page_title(self.strings.feed))
-            .child(
-                div()
-                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child("Nenhuma novidade por aqui ainda."),
-            )
+    fn feed(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.feed_rails.is_empty() {
+            v_flex()
+                .w_full()
+                .gap(px(16.0))
+                .child(self.page_title(self.strings.feed))
+                .child(
+                    div()
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child("Nenhuma novidade por aqui ainda."),
+                )
+                .into_any_element()
+        } else {
+            let rails = self.feed_rails.clone();
+            v_flex()
+                .w_full()
+                .gap(px(24.0))
+                .child(self.page_title(self.strings.feed))
+                .child(self.rails_owned(rails, cx))
+                .into_any_element()
+        }
     }
 
     fn collection(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -828,7 +871,11 @@ impl Shell {
 
     fn search(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.search_query.to_lowercase();
-        let mut rails = self.rails.clone();
+        let mut rails = if self.search_rails.is_empty() {
+            self.rails.clone()
+        } else {
+            self.search_rails.clone()
+        };
         if !query.is_empty() {
             for rail in &mut rails {
                 rail.cards.retain(|c| {
@@ -1545,7 +1592,7 @@ impl Render for Shell {
                                     .child(match &self.view {
                                         View::Settings => self.settings_view(cx).into_any_element(),
                                         View::Explore => self.explore(cx).into_any_element(),
-                                        View::Feed => self.feed().into_any_element(),
+                                        View::Feed => self.feed(cx).into_any_element(),
                                         View::Collection => self.collection(cx).into_any_element(),
                                         View::Search => self.search(cx).into_any_element(),
                                         View::NowPlaying => self.now_playing().into_any_element(),

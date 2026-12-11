@@ -257,3 +257,155 @@ mod tests {
         assert!(tipos.contains(&CardTipo::Album));
     }
 }
+
+/// Converte o resultado real da busca em trilhos por tipo.
+pub fn rails_from_search(results: talune_model::SearchResults) -> Vec<Rail> {
+    let mut rails = Vec::new();
+    let mut push = |title: &str, cards: Vec<Card>| {
+        if !cards.is_empty() {
+            rails.push(Rail {
+                title: title.into(),
+                cards,
+            });
+        }
+    };
+    push(
+        "Músicas",
+        results
+            .tracks
+            .items
+            .iter()
+            .map(|t| Card {
+                id: format!("track-{}", t.id.0),
+                title: t.title.clone(),
+                subtitle: t
+                    .artists
+                    .first()
+                    .map(|a| a.name.clone())
+                    .unwrap_or_default(),
+                image: t
+                    .album
+                    .as_ref()
+                    .and_then(|a| a.cover.as_ref())
+                    .map(|c| c.url(340, 340)),
+                tipo: CardTipo::Track,
+                explicito: t.explicit,
+                duration_secs: Some(t.duration_secs),
+            })
+            .collect(),
+    );
+    push(
+        "Álbuns",
+        results
+            .albums
+            .items
+            .iter()
+            .map(|a| Card {
+                id: format!("album-{}", a.id.0),
+                title: a.title.clone(),
+                subtitle: a
+                    .artists
+                    .first()
+                    .map(|x| x.name.clone())
+                    .unwrap_or_default(),
+                image: a.cover.as_ref().map(|c| c.url(340, 340)),
+                tipo: CardTipo::Album,
+                explicito: a.explicit,
+                duration_secs: None,
+            })
+            .collect(),
+    );
+    push(
+        "Artistas",
+        results
+            .artists
+            .items
+            .iter()
+            .map(|a| Card {
+                id: format!("artist-{}", a.id.0),
+                title: a.name.clone(),
+                subtitle: "Artista".into(),
+                image: a.picture.as_ref().map(|c| c.url(340, 340)),
+                tipo: CardTipo::Artist,
+                explicito: false,
+                duration_secs: None,
+            })
+            .collect(),
+    );
+    push(
+        "Playlists",
+        results
+            .playlists
+            .items
+            .iter()
+            .map(|p| Card {
+                id: format!("playlist-{}", p.id),
+                title: p.title.clone(),
+                subtitle: p.creator_name.clone().unwrap_or_else(|| "Playlist".into()),
+                image: p
+                    .square_image
+                    .as_ref()
+                    .or(p.image.as_ref())
+                    .map(|c| c.url(340, 340)),
+                tipo: CardTipo::Playlist,
+                explicito: false,
+                duration_secs: None,
+            })
+            .collect(),
+    );
+    rails
+}
+
+/// Agrupa o feed real nos 3 grupos do Svelte (Este mês / Mês passado / Anteriores).
+/// O mês de referência é o da entrada mais recente (o feed vem do mais novo).
+pub fn rails_from_feed(feed: talune_model::Feed) -> Vec<Rail> {
+    use talune_model::FeedItem;
+    fn month_key(date: &str) -> Option<i64> {
+        let y: i64 = date.get(0..4)?.parse().ok()?;
+        let m: i64 = date.get(5..7)?.parse().ok()?;
+        Some(y * 12 + m)
+    }
+    let reference = feed.entries.iter().filter_map(|e| month_key(&e.date)).max();
+    let mut groups: Vec<(String, Vec<Card>)> = vec![
+        ("Este mês".into(), Vec::new()),
+        ("Mês passado".into(), Vec::new()),
+        ("Anteriores".into(), Vec::new()),
+    ];
+    for entry in &feed.entries {
+        let idx = match (reference, month_key(&entry.date)) {
+            (Some(r), Some(k)) if k == r => 0,
+            (Some(r), Some(k)) if k == r - 1 => 1,
+            _ => 2,
+        };
+        let card = match &entry.item {
+            FeedItem::Release { album, .. } => Card {
+                id: format!("album-{}", album.id.0),
+                title: album.title.clone(),
+                subtitle: album
+                    .artists
+                    .first()
+                    .map(|x| x.name.clone())
+                    .unwrap_or_default(),
+                image: album.cover.as_ref().map(|c| c.url(340, 340)),
+                tipo: CardTipo::Album,
+                explicito: album.explicit,
+                duration_secs: None,
+            },
+            FeedItem::Mix(m) => Card {
+                id: format!("mix-{}", m.id.0),
+                title: m.title.clone(),
+                subtitle: m.subtitle.clone().unwrap_or_else(|| "Mix".into()),
+                image: m.image_url.clone(),
+                tipo: CardTipo::Mix,
+                explicito: false,
+                duration_secs: None,
+            },
+        };
+        groups[idx].1.push(card);
+    }
+    groups
+        .into_iter()
+        .filter(|(_, cards)| !cards.is_empty())
+        .map(|(title, cards)| Rail { title, cards })
+        .collect()
+}
