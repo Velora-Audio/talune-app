@@ -226,38 +226,6 @@ pub fn album_tracks() -> Vec<(String, String, String)> {
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn home_has_unique_stable_ids() {
-        let first = home();
-        assert!(first.len() >= 3);
-        let mut ids: Vec<&String> = first
-            .iter()
-            .flat_map(|r| r.cards.iter().map(|c| &c.id))
-            .collect();
-        let total = ids.len();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), total, "ids de card devem ser únicos");
-        assert_eq!(home(), first, "dados falsos devem ser estáveis");
-    }
-
-    #[test]
-    fn home_covers_artist_and_video_tipos() {
-        let tipos: Vec<CardTipo> = home()
-            .iter()
-            .flat_map(|r| r.cards.iter().map(|c| c.tipo))
-            .collect();
-        assert!(tipos.contains(&CardTipo::Artist));
-        assert!(tipos.contains(&CardTipo::Video));
-        assert!(tipos.contains(&CardTipo::Track));
-        assert!(tipos.contains(&CardTipo::Album));
-    }
-}
-
 /// Converte o resultado real da busca em trilhos por tipo.
 pub fn rails_from_search(results: talune_model::SearchResults) -> Vec<Rail> {
     let mut rails = Vec::new();
@@ -408,4 +376,36 @@ pub fn rails_from_feed(feed: talune_model::Feed) -> Vec<Rail> {
         .filter(|(_, cards)| !cards.is_empty())
         .map(|(title, cards)| Rail { title, cards })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_has_unique_stable_ids() {
+        let first = home();
+        assert!(first.len() >= 3);
+        let mut ids: Vec<&String> = first
+            .iter()
+            .flat_map(|r| r.cards.iter().map(|c| &c.id))
+            .collect();
+        let total = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "ids de card devem ser únicos");
+        assert_eq!(home(), first, "dados falsos devem ser estáveis");
+    }
+
+    #[test]
+    fn home_covers_artist_and_video_tipos() {
+        let tipos: Vec<CardTipo> = home()
+            .iter()
+            .flat_map(|r| r.cards.iter().map(|c| c.tipo))
+            .collect();
+        assert!(tipos.contains(&CardTipo::Artist));
+        assert!(tipos.contains(&CardTipo::Video));
+        assert!(tipos.contains(&CardTipo::Track));
+        assert!(tipos.contains(&CardTipo::Album));
+    }
 }
