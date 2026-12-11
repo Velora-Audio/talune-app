@@ -2,8 +2,6 @@
 //! Sem `set_http_client`, toda capa remota falha. As chamadas da API
 //! TIDAL continuam no `talune_tidal` (tokens próprios).
 
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 

@@ -80,6 +80,7 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
             theme::init(cx);
+            http::install(cx);
 
             let bounds = gpui_kit::Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
             let open = |cx: &mut gpui_kit::App, fell_back: bool| {
