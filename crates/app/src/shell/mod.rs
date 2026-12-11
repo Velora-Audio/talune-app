@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    Context, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
-    Styled, Task, Window, div, px,
+    AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    StatefulInteractiveElement, Styled, Task, Window, div, px,
 };
 use talune_tidal::api::TidalApi;
 
@@ -18,6 +19,7 @@ enum View {
     Explore,
     Feed,
     Collection,
+    Search,
     Settings,
     Detail(String),
 }
@@ -33,7 +35,12 @@ pub struct Shell {
     dirs: Option<talune_platform::paths::AppDirs>,
     ui_scale: f32,
     rails: Vec<fake::Rail>,
+    search_input: Entity<InputState>,
+    search_query: String,
+    api: Option<Arc<TidalApi>>,
+    playing: bool,
     _home_task: Option<Task<()>>,
+    _play_task: Option<Task<()>>,
 }
 
 /// Maiúsculas com respiro (o GPUI não expõe tracking): hair space entre letras.
@@ -72,6 +79,16 @@ impl Shell {
         gpu_label: String,
     ) -> Self {
         let locale = settings.locale;
+        let search_input =
+            cx.new(|cx| InputState::new(_window, cx).placeholder(i18n::rail(locale).search));
+        cx.subscribe(&search_input, |this, _, event, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.search_query = this.search_input.read(cx).value().to_string();
+                this.view = View::Search;
+                cx.notify();
+            }
+        })
+        .detach();
         let mut this = Self {
             view: View::Home,
             fell_back,
@@ -87,7 +104,12 @@ impl Shell {
             settings,
             dirs,
             rails: fake::home(),
+            search_input,
+            search_query: String::new(),
+            api: api.clone(),
+            playing: false,
             _home_task: None,
+            _play_task: None,
         };
         if let Some(api) = api {
             let load = crate::runtime::spawn(async move { api.home().await });
@@ -344,9 +366,8 @@ impl Shell {
                             .child(icon("bx-search", color::TEXT_MUTED))
                             .child(
                                 div()
-                                    .text_size(px(14.0))
-                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                    .child(self.strings.search),
+                                    .flex_1()
+                                    .child(Input::new(&self.search_input).appearance(false)),
                             ),
                     )
                     .child(pill(
@@ -398,8 +419,13 @@ impl Shell {
     }
 
     fn home_rails(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let rails = self.rails.clone();
+        self.rails_owned(rails, cx)
+    }
+
+    fn rails_owned(&self, rails: Vec<fake::Rail>, cx: &mut Context<Self>) -> impl IntoElement {
         let mut content = v_flex().w_full().gap(px(24.0));
-        for rail in &self.rails {
+        for rail in &rails {
             let mut cards = h_flex().gap(px(16.0));
             for card in &rail.cards {
                 cards = cards.child(
@@ -602,6 +628,32 @@ impl Shell {
             .child(rows)
     }
 
+    fn search(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let query = self.search_query.to_lowercase();
+        let mut rails = self.rails.clone();
+        if !query.is_empty() {
+            for rail in &mut rails {
+                rail.cards.retain(|c| {
+                    c.title.to_lowercase().contains(&query)
+                        || c.subtitle.to_lowercase().contains(&query)
+                });
+            }
+            rails.retain(|r| !r.cards.is_empty());
+        }
+        let mut content = v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(self.page_title(self.strings.search));
+        if rails.is_empty() {
+            content = content.child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Nada encontrado."),
+            );
+        }
+        content.child(self.rails_owned(rails, cx))
+    }
+
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let row = |label: String, value: String| {
             h_flex()
@@ -670,7 +722,39 @@ impl Shell {
             })
     }
 
-    fn player_bar(&self) -> impl IntoElement {
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        if self.playing {
+            return;
+        }
+        self.playing = true;
+        cx.notify();
+        let track_id = self
+            .rails
+            .iter()
+            .flat_map(|r| &r.cards)
+            .find_map(|c| {
+                c.id.strip_prefix("track-")
+                    .and_then(|n| n.parse::<u64>().ok())
+            })
+            .unwrap_or(77646168);
+        let (tx, rx) = async_channel::bounded::<bool>(1);
+        std::thread::spawn(move || {
+            let heard = crate::play::play_track(api, track_id, 30);
+            let _ = tx.try_send(heard);
+        });
+        self._play_task = Some(cx.spawn(async move |this, cx| {
+            let _ = rx.recv().await;
+            let _ = this.update(cx, |shell, cx| {
+                shell.playing = false;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn player_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ctrl = |name: &str, tint: u32| icon(name, tint);
         h_flex()
             .h(px(size::PLAYER_BAR))
@@ -730,14 +814,20 @@ impl Shell {
                             .child(ctrl("bx-skip-previous", color::TEXT_PRIMARY))
                             .child(
                                 div()
+                                    .id("player-toggle")
                                     .w(px(40.0))
                                     .h(px(40.0))
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     .rounded(px(999.0))
+                                    .cursor_pointer()
                                     .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                    .child(icon("bx-play", color::BACKGROUND)),
+                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx)))
+                                    .child(icon(
+                                        if self.playing { "bx-pause" } else { "bx-play" },
+                                        color::BACKGROUND,
+                                    )),
                             )
                             .child(ctrl("bx-skip-next", color::TEXT_PRIMARY))
                             .child(ctrl("bx-repeat", color::TEXT_SECONDARY)),
@@ -852,6 +942,7 @@ impl Render for Shell {
                                         View::Explore => self.explore(cx).into_any_element(),
                                         View::Feed => self.feed().into_any_element(),
                                         View::Collection => self.collection(cx).into_any_element(),
+                                        View::Search => self.search(cx).into_any_element(),
                                         View::Detail(title) => {
                                             let title = title.clone();
                                             self.detail(&title).into_any_element()
@@ -861,6 +952,6 @@ impl Render for Shell {
                             ),
                     ),
             )
-            .child(self.player_bar())
+            .child(self.player_bar(cx))
     }
 }
