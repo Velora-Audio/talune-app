@@ -4,6 +4,7 @@ mod i18n;
 mod play;
 mod runtime;
 mod session;
+mod settings;
 mod shell;
 mod theme;
 
@@ -58,11 +59,15 @@ fn main() {
     }
 
     // GPU dedicada antes de qualquer janela (o Mesa lê o ambiente cedo).
-    if gpu::apply_discrete_gpu_env(true) {
+    let app_settings = talune_platform::paths::AppDirs::for_app("com", "talune", "Talune")
+        .map(|dirs| settings::Settings::load(&dirs))
+        .unwrap_or_default();
+    if gpu::apply_discrete_gpu_env(app_settings.prefer_discrete_gpu) {
         log::info!(target: "talune_app::perf", "GPU dedicada preferida: DRI_PRIME=1 aplicado");
     }
 
-    gpui_kit::application().run(|cx| {
+    let locale = app_settings.locale;
+    gpui_kit::application().run(move |cx| {
         gpui_kit::init(cx);
         theme::init(cx);
 
@@ -73,7 +78,7 @@ fn main() {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| Shell::new(window, cx, session::restore_api()))
+            cx.new(|cx| Shell::new(window, cx, session::restore_api(), locale))
         })
         .expect("failed to open window");
     });

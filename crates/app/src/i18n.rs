@@ -1,12 +1,72 @@
-//! Strings da interface (pt-BR, idioma do autor nesta fase).
-//! Os códigos seguem as chaves `rail.*` do dicionário Svelte.
+//! Strings da interface por idioma. As chaves seguem o dicionário
+//! Svelte (`rail.*`, busca, entrar); pt-BR é o idioma do autor.
 
-pub const MUSIC: &str = "Música";
-pub const EXPLORE: &str = "Explorar";
-pub const FEED: &str = "Feed";
-pub const COLLECTION: &str = "Coleção";
-pub const PLAYLISTS: &str = "Playlists";
-pub const RECENTLY_PLAYED: &str = "Tocados recentemente";
-pub const SEARCH_PLACEHOLDER: &str = "Buscar músicas, álbuns, artistas…";
-pub const SIGN_IN: &str = "Entrar";
-pub const TRACKS: &str = "Músicas";
+use crate::settings::Locale;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RailStrings {
+    pub music: &'static str,
+    pub explore: &'static str,
+    pub feed: &'static str,
+    pub collection: &'static str,
+    pub playlists: &'static str,
+    pub recently: &'static str,
+    pub search: &'static str,
+    pub sign_in: &'static str,
+    pub tracks: &'static str,
+    pub settings: &'static str,
+}
+
+pub fn rail(locale: Locale) -> RailStrings {
+    match locale {
+        Locale::PtBr => RailStrings {
+            music: "Música",
+            explore: "Explorar",
+            feed: "Feed",
+            collection: "Coleção",
+            playlists: "Playlists",
+            recently: "Tocados recentemente",
+            search: "Buscar músicas, álbuns, artistas…",
+            sign_in: "Entrar",
+            tracks: "Músicas",
+            settings: "Ajustes",
+        },
+        Locale::En => RailStrings {
+            music: "Music",
+            explore: "Explore",
+            feed: "Feed",
+            collection: "Collection",
+            playlists: "Playlists",
+            recently: "Recently played",
+            search: "Search music, albums, artists…",
+            sign_in: "Sign in",
+            tracks: "Tracks",
+            settings: "Settings",
+        },
+        Locale::Es => RailStrings {
+            music: "Música",
+            explore: "Explorar",
+            feed: "Feed",
+            collection: "Colección",
+            playlists: "Playlists",
+            recently: "Escuchados recientemente",
+            search: "Buscar música, álbumes, artistas…",
+            sign_in: "Entrar",
+            tracks: "Canciones",
+            settings: "Ajustes",
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locale_switches_strings() {
+        assert_eq!(rail(Locale::PtBr).collection, "Coleção");
+        assert_eq!(rail(Locale::En).collection, "Collection");
+        assert_eq!(rail(Locale::Es).collection, "Colección");
+        assert_ne!(rail(Locale::PtBr).search, rail(Locale::En).search);
+    }
+}

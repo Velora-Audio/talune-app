@@ -7108,6 +7108,7 @@ dependencies = [
  "talune-model",
  "talune-platform",
  "talune-tidal",
+ "tempfile",
  "tokio",
  "ttf-parser",
 ]

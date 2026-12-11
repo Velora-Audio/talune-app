@@ -1,0 +1,137 @@
+//! Configurações do usuário persistidas em `settings.json`.
+//!
+//! Arquivo ausente ou corrompido cai para os padrões, sem panic e sem
+//! apagar o arquivo — a próxima gravação consciente o substitui.
+
+use serde::{Deserialize, Serialize};
+use talune_platform::paths::AppDirs;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum Locale {
+    #[default]
+    #[serde(rename = "pt-BR")]
+    PtBr,
+    #[serde(rename = "en")]
+    En,
+    #[serde(rename = "es")]
+    Es,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub prefer_discrete_gpu: bool,
+    pub locale: Locale,
+    pub ui_scale: f32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { prefer_discrete_gpu: true, locale: Locale::default(), ui_scale: 1.0 }
+    }
+}
+
+impl Settings {
+    pub fn load(dirs: &AppDirs) -> Settings {
+        let path = dirs.config.join("settings.json");
+        let Ok(text) = std::fs::read_to_string(&path) else { return Settings::default() };
+        serde_json::from_str(&text).unwrap_or_else(|_| {
+            log::warn!("settings.json ilegível; usando padrões (arquivo preservado)");
+            Settings::default()
+        })
+    }
+
+    pub fn save(&self, dirs: &AppDirs) -> std::io::Result<()> {
+        std::fs::create_dir_all(&dirs.config)?;
+        let tmp = dirs.config.join("settings.json.tmp");
+        let text = serde_json::to_string_pretty(self).expect("settings serializável");
+        std::fs::write(&tmp, text)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+        }
+        std::fs::rename(&tmp, dirs.config.join("settings.json"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use talune_platform::paths::AppDirs;
+
+    use super::{Locale, Settings};
+
+    #[test]
+    fn roundtrip_preserves_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            prefer_discrete_gpu: false,
+            locale: Locale::En,
+            ui_scale: 1.25,
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert!(dirs.config.join("settings.json").is_file());
+        assert_eq!(Settings::load(&dirs), settings);
+    }
+
+    #[test]
+    fn missing_file_yields_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+
+        let settings = Settings::load(&dirs);
+
+        assert!(settings.prefer_discrete_gpu);
+        assert_eq!(settings.locale, Locale::PtBr);
+        assert_eq!(settings.ui_scale, 1.0);
+    }
+
+    #[test]
+    fn corrupt_json_yields_defaults_and_keeps_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        fs::create_dir_all(&dirs.config).unwrap();
+        let path = dirs.config.join("settings.json");
+        fs::write(&path, "{isto nao e json").unwrap();
+
+        assert_eq!(Settings::load(&dirs), Settings::default());
+        // O arquivo corrompido fica como está: nada de apagar às cegas.
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{isto nao e json");
+    }
+
+    #[test]
+    fn partial_json_fills_missing_fields_with_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        fs::create_dir_all(&dirs.config).unwrap();
+        fs::write(dirs.config.join("settings.json"), r#"{"locale":"es"}"#).unwrap();
+
+        let settings = Settings::load(&dirs);
+
+        assert_eq!(settings.locale, Locale::Es);
+        assert!(settings.prefer_discrete_gpu);
+        assert_eq!(settings.ui_scale, 1.0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saved_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+
+        Settings::default().save(&dirs).unwrap();
+
+        let mode = fs::metadata(dirs.config.join("settings.json"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+}

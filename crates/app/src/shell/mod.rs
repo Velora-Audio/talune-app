@@ -10,14 +10,16 @@ use crate::i18n;
 use crate::theme::tokens::{color, size};
 
 pub struct Shell {
+    strings: i18n::RailStrings,
     rails: Vec<fake::Rail>,
     tracks: Vec<fake::Track>,
     _home_task: Option<Task<()>>,
 }
 
 impl Shell {
-    pub fn new(_window: &mut Window, cx: &mut Context<Self>, api: Option<Arc<TidalApi>>) -> Self {
+    pub fn new(_window: &mut Window, cx: &mut Context<Self>, api: Option<Arc<TidalApi>>, locale: crate::settings::Locale) -> Self {
         let mut this = Self {
+            strings: i18n::rail(locale),
             rails: fake::home(),
             tracks: fake::tracks(20),
             _home_task: None,
@@ -68,12 +70,12 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::ACCENT))
                     .child("Talune"),
             )
-            .child(item(i18n::MUSIC, true))
-            .child(item(i18n::EXPLORE, false))
-            .child(item(i18n::FEED, false))
-            .child(item(i18n::COLLECTION, false))
-            .child(item(i18n::PLAYLISTS, false))
-            .child(item(i18n::RECENTLY_PLAYED, false))
+            .child(item(self.strings.music, true))
+            .child(item(self.strings.explore, false))
+            .child(item(self.strings.feed, false))
+            .child(item(self.strings.collection, false))
+            .child(item(self.strings.playlists, false))
+            .child(item(self.strings.recently, false))
     }
 
     fn top_bar(&self) -> impl IntoElement {
@@ -93,13 +95,13 @@ impl Shell {
                     .rounded(px(16.0))
                     .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(i18n::SEARCH_PLACEHOLDER),
+                    .child(self.strings.search),
             )
             .child(div().flex_1())
             .child(
                 div()
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child(i18n::SIGN_IN),
+                    .child(self.strings.sign_in),
             )
     }
 
@@ -190,7 +192,7 @@ impl Shell {
                     div()
                         .text_size(px(18.0))
                         .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                        .child(i18n::TRACKS),
+                        .child(self.strings.tracks),
                 )
                 .child(rows),
         )
