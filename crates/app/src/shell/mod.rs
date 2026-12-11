@@ -25,6 +25,9 @@ pub struct Shell {
     discrete_label: String,
     locale_name: String,
     strings: i18n::RailStrings,
+    settings: crate::settings::Settings,
+    dirs: Option<talune_platform::paths::AppDirs>,
+    ui_scale: f32,
     rails: Vec<fake::Rail>,
     tracks: Vec<fake::Track>,
     _home_task: Option<Task<()>>,
@@ -35,22 +38,26 @@ impl Shell {
         _window: &mut Window,
         cx: &mut Context<Self>,
         api: Option<Arc<TidalApi>>,
-        locale: crate::settings::Locale,
+        settings: crate::settings::Settings,
+        dirs: Option<talune_platform::paths::AppDirs>,
         fell_back: bool,
         gpu_label: String,
-        discrete_label: String,
     ) -> Self {
+        let locale = settings.locale;
         let mut this = Self {
             view: View::Home,
             fell_back,
             gpu_label,
-            discrete_label,
-            locale_name: match locale {
-                crate::settings::Locale::PtBr => "Português (Brasil)".into(),
-                crate::settings::Locale::En => "English".into(),
-                crate::settings::Locale::Es => "Español".into(),
+            discrete_label: if settings.prefer_discrete_gpu {
+                "ligada".into()
+            } else {
+                "desligada".into()
             },
+            locale_name: i18n::locale_name(locale).into(),
             strings: i18n::rail(locale),
+            ui_scale: settings.ui_scale,
+            settings,
+            dirs,
             rails: fake::home(),
             tracks: fake::tracks(20),
             _home_task: None,
@@ -73,9 +80,9 @@ impl Shell {
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let item = |label: &str, active: bool, view: View, cx: &mut Context<Self>| {
+        let item = |id: &str, label: &str, active: bool, view: View, cx: &mut Context<Self>| {
             div()
-                .id(label.to_string())
+                .id(id.to_string())
                 .h(px(size::SIDEBAR_ROW))
                 .flex()
                 .items_center()
@@ -107,18 +114,44 @@ impl Shell {
                     .child("Talune"),
             )
             .child(item(
+                "nav-music",
                 self.strings.music,
                 self.view == View::Home,
                 View::Home,
                 cx,
             ))
-            .child(item(self.strings.explore, false, View::Home, cx))
-            .child(item(self.strings.feed, false, View::Home, cx))
-            .child(item(self.strings.collection, false, View::Home, cx))
-            .child(item(self.strings.playlists, false, View::Home, cx))
-            .child(item(self.strings.recently, false, View::Home, cx))
+            .child(item(
+                "nav-explore",
+                self.strings.explore,
+                false,
+                View::Home,
+                cx,
+            ))
+            .child(item("nav-feed", self.strings.feed, false, View::Home, cx))
+            .child(item(
+                "nav-collection",
+                self.strings.collection,
+                false,
+                View::Home,
+                cx,
+            ))
+            .child(item(
+                "nav-playlists",
+                self.strings.playlists,
+                false,
+                View::Home,
+                cx,
+            ))
+            .child(item(
+                "nav-recently",
+                self.strings.recently,
+                false,
+                View::Home,
+                cx,
+            ))
             .child(div().flex_1())
             .child(item(
+                "nav-settings",
                 self.strings.settings,
                 self.view == View::Settings,
                 View::Settings,
@@ -126,7 +159,7 @@ impl Shell {
             ))
     }
 
-    fn settings_view(&self) -> impl IntoElement {
+    fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let row = |label: String, value: String| {
             h_flex()
                 .w_full()
@@ -155,10 +188,35 @@ impl Shell {
                     .child(self.strings.settings),
             )
             .child(row("GPU".into(), self.gpu_label.clone()))
-            .child(row(
-                "Aceleração por GPU dedicada".into(),
-                self.discrete_label.clone(),
-            ))
+            .child(
+                h_flex()
+                    .id("toggle-discrete-gpu")
+                    .w_full()
+                    .justify_between()
+                    .py(px(8.0))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.settings.prefer_discrete_gpu = !this.settings.prefer_discrete_gpu;
+                        this.discrete_label = if this.settings.prefer_discrete_gpu {
+                            "ligada".into()
+                        } else {
+                            "desligada".into()
+                        };
+                        if let Some(dirs) = &this.dirs {
+                            let _ = this.settings.save(dirs);
+                        }
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child("Aceleração por GPU dedicada"),
+                    )
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .child(self.discrete_label.clone()),
+                    ),
+            )
             .child(row("Idioma".into(), self.locale_name.clone()))
             .when(self.fell_back, |d| {
                 d.child(
@@ -339,7 +397,13 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if (self.ui_scale - 1.0).abs() > f32::EPSILON {
+            let rem = px(16.0 * self.ui_scale);
+            if window.rem_size() != rem {
+                window.set_rem_size(rem);
+            }
+        }
         v_flex()
             .size_full()
             .bg(gpui_kit::rgba(color::BACKGROUND))
@@ -356,7 +420,7 @@ impl Render for Shell {
                             .h_full()
                             .child(self.top_bar())
                             .child(if self.view == View::Settings {
-                                self.settings_view().into_any_element()
+                                self.settings_view(cx).into_any_element()
                             } else {
                                 self.home().into_any_element()
                             }),

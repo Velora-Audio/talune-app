@@ -51,10 +51,18 @@ pub fn rail(locale: Locale) -> RailStrings {
             playlists: "Playlists",
             recently: "Escuchados recientemente",
             search: "Buscar música, álbumes, artistas…",
-            sign_in: "Entrar",
+            sign_in: "Iniciar sesión",
             tracks: "Canciones",
             settings: "Ajustes",
         },
+    }
+}
+
+pub fn locale_name(locale: Locale) -> &'static str {
+    match locale {
+        Locale::PtBr => "Português (Brasil)",
+        Locale::En => "English",
+        Locale::Es => "Español",
     }
 }
 

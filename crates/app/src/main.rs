@@ -59,20 +59,16 @@ fn main() {
     }
 
     // GPU dedicada antes de qualquer janela (o Mesa lê o ambiente cedo).
-    let app_settings = talune_platform::paths::AppDirs::for_app("com", "talune", "Talune")
-        .map(|dirs| settings::Settings::load(&dirs))
+    let app_dirs = talune_platform::paths::AppDirs::for_app("com", "talune", "Talune");
+    let app_settings = app_dirs
+        .as_ref()
+        .map(settings::Settings::load)
         .unwrap_or_default();
     let applied_dri_prime = gpu::apply_discrete_gpu_env(app_settings.prefer_discrete_gpu);
     if applied_dri_prime {
         log::info!(target: "talune_app::perf", "GPU dedicada preferida: DRI_PRIME=1 aplicado");
     }
 
-    let locale = app_settings.locale;
-    let discrete_label = if app_settings.prefer_discrete_gpu {
-        "ligada".to_string()
-    } else {
-        "desligada".to_string()
-    };
     let gpu_label = if applied_dri_prime {
         "automática (DRI_PRIME=1)".to_string()
     } else {
@@ -85,7 +81,8 @@ fn main() {
         let bounds = gpui_kit::Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
         let open = |cx: &mut gpui_kit::App, fell_back: bool| {
             let gpu_label = gpu_label.clone();
-            let discrete_label = discrete_label.clone();
+            let app_settings = app_settings.clone();
+            let app_dirs = app_dirs.clone();
             let options = gpui_kit::WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: None,
@@ -97,10 +94,10 @@ fn main() {
                         window,
                         cx,
                         session::restore_api(),
-                        locale,
+                        app_settings.clone(),
+                        app_dirs.clone(),
                         fell_back,
                         gpu_label,
-                        discrete_label,
                     )
                 })
             })

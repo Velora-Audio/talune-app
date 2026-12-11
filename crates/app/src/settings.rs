@@ -48,7 +48,6 @@ impl Settings {
     }
 
     /// Grava as configurações (a página Ajustes grava ao alternar).
-    #[allow(dead_code)] // ligado à página Ajustes quando os toggles editarem
     pub fn save(&self, dirs: &AppDirs) -> std::io::Result<()> {
         std::fs::create_dir_all(&dirs.config)?;
         let tmp = dirs.config.join("settings.json.tmp");
