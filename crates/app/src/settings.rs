@@ -23,6 +23,19 @@ pub struct Settings {
     pub prefer_discrete_gpu: bool,
     pub locale: Locale,
     pub ui_scale: f32,
+    /// Qualidade pedida: "low" | "lossless" | "hi_res" (default lossless).
+    #[serde(default = "default_quality")]
+    pub quality: String,
+    /// Crossfade entre faixas, em segundos (0 = desligado).
+    #[serde(default)]
+    pub crossfade_secs: u8,
+    /// Filtrar conteúdo explícito e de IA.
+    #[serde(default)]
+    pub filter_explicit: bool,
+}
+
+fn default_quality() -> String {
+    "lossless".into()
 }
 
 impl Default for Settings {
@@ -31,6 +44,9 @@ impl Default for Settings {
             prefer_discrete_gpu: true,
             locale: Locale::default(),
             ui_scale: 1.0,
+            quality: default_quality(),
+            crossfade_secs: 0,
+            filter_explicit: false,
         }
     }
 }
@@ -78,6 +94,7 @@ mod tests {
             prefer_discrete_gpu: false,
             locale: Locale::En,
             ui_scale: 1.25,
+            ..Settings::default()
         };
 
         settings.save(&dirs).unwrap();

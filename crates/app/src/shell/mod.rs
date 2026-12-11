@@ -713,6 +713,62 @@ impl Shell {
                     ),
             )
             .child(row("Idioma / Language".into(), self.locale_name.clone()))
+            .child(
+                h_flex()
+                    .id("cycle-quality")
+                    .w_full()
+                    .justify_between()
+                    .py(px(8.0))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.settings.quality = match this.settings.quality.as_str() {
+                            "low" => "lossless".into(),
+                            "lossless" => "hi_res".into(),
+                            _ => "low".into(),
+                        };
+                        if let Some(dirs) = &this.dirs {
+                            let _ = this.settings.save(dirs);
+                        }
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child("Qualidade de áudio (clique troca)"),
+                    )
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .child(self.settings.quality.clone()),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .id("toggle-explicit")
+                    .w_full()
+                    .justify_between()
+                    .py(px(8.0))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.settings.filter_explicit = !this.settings.filter_explicit;
+                        if let Some(dirs) = &this.dirs {
+                            let _ = this.settings.save(dirs);
+                        }
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child("Filtrar conteúdo explícito"),
+                    )
+                    .child(div().text_color(gpui_kit::rgba(color::TEXT_PRIMARY)).child(
+                        if self.settings.filter_explicit {
+                            "ligado"
+                        } else {
+                            "desligado"
+                        },
+                    )),
+            )
             .when(self.fell_back, |d| {
                 d.child(
                     div()
