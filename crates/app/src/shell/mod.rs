@@ -21,6 +21,7 @@ enum View {
     Collection,
     Search,
     Settings,
+    NowPlaying,
     Detail(String),
 }
 
@@ -39,6 +40,7 @@ pub struct Shell {
     search_query: String,
     api: Option<Arc<TidalApi>>,
     playing: bool,
+    queue_open: bool,
     _home_task: Option<Task<()>>,
     _play_task: Option<Task<()>>,
 }
@@ -108,6 +110,7 @@ impl Shell {
             search_query: String::new(),
             api: api.clone(),
             playing: false,
+            queue_open: false,
             _home_task: None,
             _play_task: None,
         };
@@ -810,6 +813,100 @@ impl Shell {
         }));
     }
 
+    fn queue_panel(&self) -> impl IntoElement {
+        let mut rows = v_flex().w_full().gap(px(2.0));
+        for (name, artist, duration) in fake::album_tracks().into_iter().take(6) {
+            rows = rows.child(
+                h_flex()
+                    .w_full()
+                    .h(px(size::TRACK_ROW))
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(8.0))
+                    .child(
+                        div()
+                            .w(px(size::COVER_ROW))
+                            .h(px(size::COVER_ROW))
+                            .flex_shrink_0()
+                            .rounded(px(8.0))
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(name),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child(artist),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(duration),
+                    ),
+            );
+        }
+        v_flex()
+            .w(px(size::QUEUE_PANEL))
+            .h_full()
+            .flex_shrink_0()
+            .border_l_1()
+            .border_color(gpui_kit::rgba(color::BORDER))
+            .p(px(16.0))
+            .gap(px(12.0))
+            .child(
+                div()
+                    .text_size(px(18.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child("Fila"),
+            )
+            .child(rows)
+    }
+
+    fn now_playing(&self) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .items_center()
+            .gap(px(20.0))
+            .pt(px(24.0))
+            .child(
+                div()
+                    .w(px(320.0))
+                    .h(px(320.0))
+                    .rounded(px(12.0))
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+            )
+            .child(
+                div()
+                    .text_size(px(24.0))
+                    .font_weight(gpui_kit::FontWeight::BOLD)
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child("Hurricane"),
+            )
+            .child(
+                div()
+                    .text_size(px(16.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Artista Falso"),
+            )
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                    .child("Letra sincronizada aparece aqui quando a faixa toca."),
+            )
+    }
+
     fn player_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ctrl = |name: &str, tint: u32| icon(name, tint);
         h_flex()
@@ -831,11 +928,20 @@ impl Shell {
                     .gap(px(12.0))
                     .child(
                         div()
-                            .w(px(size::COVER_PLAYER))
-                            .h(px(size::COVER_PLAYER))
-                            .flex_shrink_0()
-                            .rounded(px(8.0))
-                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                            .id("open-now-playing")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.view = View::NowPlaying;
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .w(px(size::COVER_PLAYER))
+                                    .h(px(size::COVER_PLAYER))
+                                    .flex_shrink_0()
+                                    .rounded(px(8.0))
+                                    .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                            ),
                     )
                     .child(
                         v_flex()
@@ -956,7 +1062,16 @@ impl Shell {
                             .text_color(gpui_kit::rgba(color::ACCENT))
                             .child("LOSSLESS"),
                     )
-                    .child(ctrl("bx-queue", color::TEXT_SECONDARY)),
+                    .child(
+                        div()
+                            .id("toggle-queue")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.queue_open = !this.queue_open;
+                                cx.notify();
+                            }))
+                            .child(ctrl("bx-queue", color::TEXT_SECONDARY)),
+                    ),
             )
     }
 }
@@ -999,6 +1114,7 @@ impl Render for Shell {
                                         View::Feed => self.feed().into_any_element(),
                                         View::Collection => self.collection(cx).into_any_element(),
                                         View::Search => self.search(cx).into_any_element(),
+                                        View::NowPlaying => self.now_playing().into_any_element(),
                                         View::Detail(title) => {
                                             let title = title.clone();
                                             self.detail(&title).into_any_element()
@@ -1006,7 +1122,8 @@ impl Render for Shell {
                                         View::Home => self.home(cx).into_any_element(),
                                     }),
                             ),
-                    ),
+                    )
+                    .when(self.queue_open, |d| d.child(self.queue_panel())),
             )
             .child(self.player_bar(cx))
     }
