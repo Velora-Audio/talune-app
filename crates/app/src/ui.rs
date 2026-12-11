@@ -3,7 +3,7 @@
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement, Styled,
+    InteractiveElement, IntoElement, ObjectFit, ParentElement, Styled,
     StyledImage, div, img, px,
 };
 
