@@ -4,8 +4,9 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AppContext, Context, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement, Render,
-    StatefulInteractiveElement, Styled, StyledImage, Task, Window, div, img, px,
+    AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ObjectFit,
+    ParentElement, Render, StatefulInteractiveElement, Styled, StyledImage, Task, Window, div, img,
+    px,
 };
 use talune_tidal::api::TidalApi;
 
@@ -30,7 +31,12 @@ enum View {
     Profile,
     Credits,
     All(String),
-    Detail(String),
+    Detail {
+        title: String,
+        subtitle: String,
+        image: Option<String>,
+        tipo: fake::CardTipo,
+    },
 }
 
 pub struct Shell {
@@ -50,6 +56,12 @@ pub struct Shell {
     playing: bool,
     queue_open: bool,
     lyrics: Vec<String>,
+    detail_tracks: Vec<(String, String, String)>,
+    scroll: gpui_kit::ScrollHandle,
+    last_view_key: String,
+    muted: bool,
+    search_focused: bool,
+    focus: FocusHandle,
     _home_task: Option<Task<()>>,
     _play_task: Option<Task<()>>,
 }
@@ -85,7 +97,7 @@ fn icon_sized(name: &str, tint: u32, size_px: f32) -> Icon {
 
 impl Shell {
     pub fn new(
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
         api: Option<Arc<TidalApi>>,
         settings: crate::settings::Settings,
@@ -94,9 +106,16 @@ impl Shell {
         gpu_label: String,
     ) -> Self {
         let locale = settings.locale;
+        let focus_handle = cx.focus_handle();
+        window.focus(&focus_handle, cx);
         let search_input =
-            cx.new(|cx| InputState::new(_window, cx).placeholder(i18n::rail(locale).search));
+            cx.new(|cx| InputState::new(window, cx).placeholder(i18n::rail(locale).search));
         cx.subscribe(&search_input, |this, _, event, cx| {
+            match event {
+                InputEvent::Focus => this.search_focused = true,
+                InputEvent::Blur => this.search_focused = false,
+                _ => {}
+            }
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.search_query = this.search_input.read(cx).value().to_string();
                 this.view = View::Search;
@@ -125,6 +144,12 @@ impl Shell {
             playing: false,
             queue_open: false,
             lyrics: Vec::new(),
+            detail_tracks: Vec::new(),
+            scroll: gpui_kit::ScrollHandle::new(),
+            last_view_key: String::new(),
+            muted: false,
+            search_focused: false,
+            focus: focus_handle,
             _home_task: None,
             _play_task: None,
         };
@@ -503,9 +528,9 @@ impl Shell {
                         .gap(px(8.0))
                         .cursor_pointer()
                         .on_click(cx.listener({
-                            let title = card.title.clone();
+                            let card = card.clone();
                             move |this, _, _, cx| {
-                                this.view = View::Detail(title.clone());
+                                this.open_detail(&card, cx);
                                 cx.notify();
                             }
                         }))
@@ -627,6 +652,52 @@ impl Shell {
         content
     }
 
+    fn open_detail(&mut self, card: &fake::Card, cx: &mut Context<Self>) {
+        self.detail_tracks = Vec::new();
+        self.view = View::Detail {
+            title: card.title.clone(),
+            subtitle: card.subtitle.clone(),
+            image: card.image.clone(),
+            tipo: card.tipo,
+        };
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        let Some(id) = card
+            .id
+            .strip_prefix("album-")
+            .and_then(|n| n.parse::<u64>().ok())
+        else {
+            return;
+        };
+        let load = crate::runtime::spawn(async move {
+            api.album_tracks(talune_model::AlbumId(id), 0, 100).await
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(page)) = load.await {
+                let rows: Vec<(String, String, String)> = page
+                    .items
+                    .iter()
+                    .map(|t| {
+                        (
+                            t.title.clone(),
+                            t.artists
+                                .first()
+                                .map(|a| a.name.clone())
+                                .unwrap_or_default(),
+                            format!("{}:{:02}", t.duration_secs / 60, t.duration_secs % 60),
+                        )
+                    })
+                    .collect();
+                let _ = this.update(cx, |shell, cx| {
+                    shell.detail_tracks = rows;
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
     fn page_title(&self, text: &str) -> impl IntoElement {
         div()
             .text_size(px(24.0))
@@ -663,9 +734,70 @@ impl Shell {
             .child(self.home_rails(cx))
     }
 
-    fn detail(&self, title: &str, cx: &mut Context<Self>) -> impl IntoElement {
+    fn detail(
+        &self,
+        title: &str,
+        subtitle: &str,
+        image: &Option<String>,
+        tipo: fake::CardTipo,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let tracks: Vec<(String, String, String)> = if self.detail_tracks.is_empty() {
+            fake::album_tracks()
+        } else {
+            self.detail_tracks.clone()
+        };
+        let is_artist = tipo == fake::CardTipo::Artist;
+        let cover = match image {
+            Some(url) => div()
+                .w(px(224.0))
+                .h(px(224.0))
+                .flex_shrink_0()
+                .rounded(if is_artist { px(999.0) } else { px(8.0) })
+                .overflow_hidden()
+                .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
+                .into_any_element(),
+            None => div()
+                .w(px(224.0))
+                .h(px(224.0))
+                .flex_shrink_0()
+                .rounded(if is_artist { px(999.0) } else { px(8.0) })
+                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                .into_any_element(),
+        };
         let mut rows = v_flex().w_full().gap(px(2.0));
-        for (i, (name, artist, duration)) in fake::album_tracks().into_iter().enumerate() {
+        // CabecalhoColunas: # | Título | Duração
+        rows = rows.child(
+            h_flex()
+                .w_full()
+                .h(px(32.0))
+                .items_center()
+                .gap(px(12.0))
+                .px(px(8.0))
+                .border_b_1()
+                .border_color(gpui_kit::rgba(color::BORDER))
+                .child(
+                    div()
+                        .w(px(32.0))
+                        .text_size(px(12.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child("#"),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(12.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child(tracked_caps("Título")),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child(tracked_caps("Duração")),
+                ),
+        );
+        for (i, (name, artist, duration)) in tracks.into_iter().enumerate() {
             rows = rows.child(
                 h_flex()
                     .w_full()
@@ -674,19 +806,20 @@ impl Shell {
                     .gap(px(12.0))
                     .px(px(8.0))
                     .rounded(px(8.0))
+                    .hover(|st| st.bg(gpui_kit::rgba(0xFFFFFF0F)))
                     .child(
                         div()
-                            .w(px(24.0))
+                            .w(px(32.0))
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(format!("{}", i + 1)),
+                            .child(format!("{:02}", i + 1)),
                     )
                     .child(
                         div()
-                            .w(px(size::COVER_ROW))
-                            .h(px(size::COVER_ROW))
+                            .w(px(32.0))
+                            .h(px(32.0))
                             .flex_shrink_0()
-                            .rounded(px(8.0))
+                            .rounded(px(4.0))
                             .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
                     )
                     .child(
@@ -695,6 +828,7 @@ impl Shell {
                             .child(
                                 div()
                                     .text_size(px(14.0))
+                                    .font_weight(gpui_kit::FontWeight::MEDIUM)
                                     .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
                                     .child(name),
                             )
@@ -718,76 +852,93 @@ impl Shell {
             .w_full()
             .gap(px(24.0))
             .child(
-                h_flex()
-                    .gap(px(20.0))
-                    .items_end()
-                    .child(
-                        div()
-                            .w(px(200.0))
-                            .h(px(200.0))
-                            .flex_shrink_0()
-                            .rounded(px(8.0))
-                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
-                    )
-                    .child(
-                        v_flex()
-                            .gap(px(8.0))
-                            .child(
-                                div()
-                                    .text_size(px(11.0))
-                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                    .child(tracked_caps("Álbum")),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(32.0))
-                                    .font_weight(gpui_kit::FontWeight::BOLD)
-                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                    .child(title.to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(14.0))
-                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                    .child("Artista Falso · 2024 · 12 músicas"),
-                            )
-                            .child(
-                                h_flex()
-                                    .gap(px(8.0))
-                                    .child(
-                                        div()
-                                            .id("detail-credits")
-                                            .px(px(12.0))
-                                            .py(px(6.0))
-                                            .rounded(px(999.0))
-                                            .border_1()
-                                            .border_color(gpui_kit::rgba(color::BORDER))
-                                            .cursor_pointer()
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.view = View::Credits;
-                                                cx.notify();
-                                            }))
-                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                            .child("Créditos"),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("detail-videos")
-                                            .px(px(12.0))
-                                            .py(px(6.0))
-                                            .rounded(px(999.0))
-                                            .border_1()
-                                            .border_color(gpui_kit::rgba(color::BORDER))
-                                            .cursor_pointer()
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.view = View::Videos;
-                                                cx.notify();
-                                            }))
-                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                            .child("Vídeos"),
-                                    ),
-                            ),
-                    ),
+                h_flex().gap(px(24.0)).items_end().child(cover).child(
+                    v_flex()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .text_size(px(11.0))
+                                .text_color(gpui_kit::rgba(color::ACCENT))
+                                .child(tracked_caps(if is_artist { "Artista" } else { "Álbum" })),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(32.0))
+                                .font_weight(gpui_kit::FontWeight::BOLD)
+                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                .child(title.to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                .child(subtitle.to_string()),
+                        )
+                        .child(
+                            h_flex()
+                                .gap(px(8.0))
+                                .pt(px(8.0))
+                                .child(
+                                    div()
+                                        .id("detail-play")
+                                        .px(px(16.0))
+                                        .py(px(8.0))
+                                        .rounded(px(999.0))
+                                        .cursor_pointer()
+                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                        .text_color(gpui_kit::rgba(color::BACKGROUND))
+                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.toggle_play(cx)),
+                                        )
+                                        .child("Reproduzir"),
+                                )
+                                .child(
+                                    div()
+                                        .id("detail-shuffle")
+                                        .px(px(16.0))
+                                        .py(px(8.0))
+                                        .rounded(px(999.0))
+                                        .border_1()
+                                        .border_color(gpui_kit::rgba(color::BORDER))
+                                        .cursor_pointer()
+                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                        .child("Aleatório"),
+                                )
+                                .child(
+                                    div()
+                                        .id("detail-credits")
+                                        .px(px(16.0))
+                                        .py(px(8.0))
+                                        .rounded(px(999.0))
+                                        .border_1()
+                                        .border_color(gpui_kit::rgba(color::BORDER))
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.view = View::Credits;
+                                            cx.notify();
+                                        }))
+                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                        .child("Créditos"),
+                                )
+                                .child(
+                                    div()
+                                        .id("detail-videos")
+                                        .px(px(16.0))
+                                        .py(px(8.0))
+                                        .rounded(px(999.0))
+                                        .border_1()
+                                        .border_color(gpui_kit::rgba(color::BORDER))
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.view = View::Videos;
+                                            cx.notify();
+                                        }))
+                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                        .child("Vídeos"),
+                                ),
+                        ),
+                ),
             )
             .child(rows)
     }
@@ -970,6 +1121,18 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                     .child("Este endereço não existe no Talune."),
             )
+    }
+
+    fn all_grid(&self, title: &str, cx: &mut Context<Self>) -> impl IntoElement {
+        let rails: Vec<fake::Rail> = vec![fake::Rail {
+            title: title.to_string(),
+            cards: self.rails.iter().flat_map(|r| r.cards.clone()).collect(),
+        }];
+        v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(self.page_title(title))
+            .child(self.rails_owned(rails, cx))
     }
 
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1426,6 +1589,29 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // F6: troca de vista volta ao topo.
+        let view_key = match &self.view {
+            View::Detail { title, .. } => format!("detail-{title}"),
+            View::All(title) => format!("all-{title}"),
+            View::Home => "home".to_string(),
+            View::Explore => "explore".to_string(),
+            View::Feed => "feed".to_string(),
+            View::Collection => "collection".to_string(),
+            View::Search => "search".to_string(),
+            View::Settings => "settings".to_string(),
+            View::NowPlaying => "now".to_string(),
+            View::Auth => "auth".to_string(),
+            View::Mixes => "mixes".to_string(),
+            View::Uploads => "uploads".to_string(),
+            View::Videos => "videos".to_string(),
+            View::Activity => "activity".to_string(),
+            View::Profile => "profile".to_string(),
+            View::Credits => "credits".to_string(),
+        };
+        if view_key != self.last_view_key {
+            self.last_view_key = view_key;
+            self.scroll.set_offset(gpui_kit::point(px(0.0), px(0.0)));
+        }
         if (self.ui_scale - 1.0).abs() > f32::EPSILON {
             let rem = px(16.0 * self.ui_scale);
             if window.rem_size() != rem {
@@ -1434,6 +1620,22 @@ impl Render for Shell {
         }
         v_flex()
             .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(
+                cx.listener(|this, event: &gpui_kit::KeyDownEvent, _window, cx| {
+                    if this.search_focused || event.keystroke.modifiers.modified() {
+                        return;
+                    }
+                    match event.keystroke.key.as_str() {
+                        "space" => this.toggle_play(cx),
+                        "m" => {
+                            this.muted = !this.muted;
+                            cx.notify();
+                        }
+                        _ => {}
+                    }
+                }),
+            )
             .bg(gpui_kit::rgba(color::BACKGROUND))
             .child(
                 h_flex()
@@ -1454,6 +1656,7 @@ impl Render for Shell {
                                     .min_h_0()
                                     .w_full()
                                     .overflow_y_scroll()
+                                    .track_scroll(&self.scroll)
                                     .px(px(size::PAGE_PADDING))
                                     .py(px(24.0))
                                     .child(match &self.view {
@@ -1472,11 +1675,18 @@ impl Render for Shell {
                                         View::Credits => self.credits().into_any_element(),
                                         View::All(title) => {
                                             let title = title.clone();
-                                            self.detail(&title, cx).into_any_element()
+                                            self.all_grid(&title, cx).into_any_element()
                                         }
-                                        View::Detail(title) => {
-                                            let title = title.clone();
-                                            self.detail(&title, cx).into_any_element()
+                                        View::Detail {
+                                            title,
+                                            subtitle,
+                                            image,
+                                            tipo,
+                                        } => {
+                                            let (title, subtitle, image) =
+                                                (title.clone(), subtitle.clone(), image.clone());
+                                            self.detail(&title, &subtitle, &image, *tipo, cx)
+                                                .into_any_element()
                                         }
                                         View::Home => self.home(cx).into_any_element(),
                                     }),
