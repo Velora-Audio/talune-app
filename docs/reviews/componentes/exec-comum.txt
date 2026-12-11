@@ -1,0 +1,41 @@
+Escopo lido por inteiro: S=23 arquivos de [comum/](</home/gusmunix/Developer/Velora Audio/talune-app/client/src/components/comum/>), G=[shell/mod.rs](</home/gusmunix/Developer/Talune-GPUI/crates/app/src/shell/mod.rs>) (1699 l.), F=[fake.rs](</home/gusmunix/Developer/Talune-GPUI/crates/app/src/fake.rs>) (fica em `src/`, não em `shell/`), T=[theme/tokens.rs](</home/gusmunix/Developer/Talune-GPUI/crates/app/src/theme/tokens.rs>).
+Base comum: T traduz cores/espaços/raios fiéis ao CSS (teste `tokens_match_css` T:193); 1rem=16px, body-small=14 ([fonts.css](</home/gusmunix/Developer/Velora Audio/talune-app/client/src/styles/fonts.css>):67), caption=12 (:71), heading=clamp(20–24) (:86).
+Divergência estrutural: não há nenhum componente reutilizável em G — tudo é `div` ad hoc com 193 literais `px(número)`; `DANGER` e `CONTEXT_MENU` existem em T:29,117 mas têm 0 usos em G/F (grep).
+
+Botao | PARCIAL | raio `md=8px`, min-h `32px`, px `16`, 14px/600, variante `perigo` fundo `#FF5A5F` (S:43-49,72-78) vs botões `rounded 999px` py8 sem perigo/disabled (G:884-894,901-907)
+BotaoSegmentado | PARCIAL | valores batem (h32, px12, pill, sel. `#33FFEE1A`/`#33FFEE`, 14/500; S:54-59,79-82 = G:472-485) mas sem hover `#FFFFFF0F` (S:63-66 vs G:470-487) e só a aba Uploads clica (G:497-504)
+Segmentado | PARCIAL | gap2/p2/pill/bg `#242429` batem (S:28-33 = G:490-493), mas falta a borda hairline `1px #FFFFFF14` (S:31 vs G:488-493, sem `border_1`)
+Cartao | PARCIAL | botão tocar 36px pill `#FFF/#000` opacity 0→hover sobre a capa (S:65-76,165-188) vs card inteiro clicável sem play (G:523-536); bônus: selo explícito vira texto “E” 9px muted (G:589-595) vs ícone `#FFF` (S:84-86,241-245)
+Trilho | PARCIAL | controles = pill Segmentado com 2 setas funcionais+disabled (S:278-295) vs 1 chevron-left morto, sem clique/scroll/disabled (G:622-647); largura fixa 176px (G:526) vs fluida por colunas (S:409)
+LinhaFaixa | PARCIAL | base bate (48px, r8, px8, 14/12; S:260-268 = G:804-808,830-839) mas estado `tocando` (bg accent-tint + equalizer 3 barras, S:276-284,577-601) inexiste (G:800-850, só hover:809) e há thumb vazio extra 32px (G:817-824)
+CabecalhoAlbum | PARCIAL | capa 224px fixa, título 32px fixo (G:753,866) vs clamp(192,20vi,240) e clamp(24,…,32) (S:298,399); ações viram 4 pills 999px c/ Créditos+Vídeos inventados (G:881-939) vs Botao r8 + fav/menu 32px (S:214-253,453-458)
+CabecalhoArtista | NAO-BATE | fundido no `detail()` genérico (G:737-767,851-855): sem container borda/r16/p24/min-h clamp(288,28vb,432) (S:178-182), sem seguidores (S:98-100; F:16-25 nem tem o campo)
+CabecalhoColunas | PARCIAL | grade `32|2fr|1fr|[1fr álbum]|auto` (S:62-91) vs header `#|Título|Duração` (G:770-799): faltam Artista/Álbum e a duração 56px à direita (S:146-150 vs G:793-798)
+Dialogo | NAO-BATE | `<dialog>` modal scrim, foco devolvido, Esc cancela, caixa máx-60ch/p24/r12 (S:47-63,87-93,169-181) vs 0 ocorrências de dialog/overlay em G (render G:1590-1699)
+DialogoCapa | NAO-BATE | upload png/jpeg/webp + prévia máx240px r8 (S:2,116-123,138-144) vs inexistente em G (sem file-picker/prévia)
+Esqueleto | NAO-BATE | 4 variantes shimmer gradient raised→overlay→raised 200% (S:2,12,74-84,169-183) vs 0 skeleton em G; home carrega sem placeholder (G:140,156-169)
+Falha | NAO-BATE | `role=alert`, glifo aviso borda danger-40%, retry primário (S:20-35; Vazio:62-65) vs 0 componente de erro; substitutos são texto corrido sem ícone/botão (G:717-726,1022-1031)
+Vazio | NAO-BATE | glifo pill 44px, título clamp(20–24)/600 centrado, corpo máx60ch, py32 (S:43-81) vs só texto secondary sem glifo/estrutura (G:722-726,1112-1124)
+FilaPainel | PARCIAL | sem contagem mono (S:60-62,121-126), sem bloco origem (S:65-70,128-148) e sem scroll/r12/bg-mix (S:96-105,150-158): painel `w350 p16` título 18px, 6 fakes fixos (G:1311-1368)
+Filtros | NAO-BATE | abas pill h32 sel. accent-tint+borda50%, contagem mono10, select de ordem h32 r8, setas/Home/End (S:73-101,161-226) vs 0 filtros em G (só `filter_explicit` de settings, G:1234)
+FolhaEmbaralhar | NAO-BATE | Dialogo radiogroup de escopos r8 sel. accent-tint + selo semente mono (S:101-136,146-167,184-195) vs botão “Aleatório” pill morto sem `on_click` (G:896-907)
+GradePaginada | NAO-BATE | slider translate(-inicio×passo) + expandido em grade `auto-fill minmax(192px,1fr)` (S:201-206,336-341) vs `all_grid` que réusa o trilho horizontal rolável (G:1126-1136 → G:515-521), título 24/700 (G:701-707)
+HeroContinuar | NAO-BATE | grid capa192|1fr p24 r16 borda, progresso `%` trilha4/fill accent, Continuar+Ver detalhe (S:76-124,129-139,196-225) vs inexistente em G (home G:468-508 sem herói)
+MenuContexto | NAO-BATE | popover w280 p4 r8 bg `#303036`, item h32, teclado ↑↓HomeEndEnterEscTab, flip margem8 (S:84-134,390-490) vs 0 menu/clique-direito em G (`CONTEXT_MENU` T:117 sem uso)
+ModalCompartilhar | NAO-BATE | camada scrim68%, modal w345 p16 r12 bg surface, copiar/focus-trap/Esc (S:51-105,160-181) vs 0 modal compartilhar em G
+SetaNavegacao | PARCIAL | alvo 36×36px (46−8−1−1; S:31-38), cor secondary, disabled opacity0.4 (S:40-58) vs ícones chevron 16px muted soltos sem clique/hover/disabled (G:416-421; trilho G:625)
+VerTudo | PARCIAL | min-h32, caption12/600 secondary, hover primary+underline (S:42-55) vs texto 12/600 sem min-h/hover/foco (G:637-645), embora clique p/ All exista (G:627-636)
+
+Resultado: 0 BATE, 11 PARCIAL, 12 NAO-BATE.
+
+Top-8 (estado final exato):
+1. Criar `Botao`: min-h32 (48 coarse), px16, r8, 14/600; primário `#FFF/#000` hover mix84%, secundário `#18181B`+borda`#FFFFFF14` hover`#303036`, perigo`#FF5A5F/#000`; disabled opacity0.4. Aplicar trocando os pills 999 de G:886,901,913,929.
+2. Criar overlays Dialogo/Menu/ModalCompartilhar: Dialogo scrim`#000000B3`, máx60ch p24 r12 bg`#242429`, Cancelar autofocus+Confirmar à direita; Menu w280 p4 r8 bg`#303036` item h32 px8 r4 margem8; Modal w345 p16 r12 bg`#18181B` scrim68%. Esc fecha e devolve foco nos três.
+3. Trilho/Seta/VerTudo funcionais: pill gap2/p2+borda bg`#242429`, setas 36×36 disabled opacity0.4, rolar 1 passo (larg.+12) smooth; VerTudo min-h32 hover underline; colunas 5@≤1520→10@≥1880, teto50, item `(100%-(n-1)12)/n`; tabs home com hover/clique nas 3.
+4. LinhaFaixa: gap 12→8; slot único 32 (capa 80px r4 OU número mono12; remover thumb G:817-824); tocando bg`#33FFEE1A`+equalizer (barras 2px h6/12/8, gap2, caixa12); favorito ativo`#33FFEE` preenchido; ações 32 r8 + menu clique-direito; duração mono12 min-w32 (56 em colunas).
+5. CabecalhoColunas+LinhaFaixa-colunas: grid `32|2fr|1fr|[1fr se >800px]|auto`, gap8 px8, caption12 muted uppercase; remover “#” (G:784).
+6. Headers Album/Artista: capa álbum clamp(192,20vi,240), artista clamp(144,16vi,192) pill, fundo+gradient 0%/70%@55/25%@100; artista = borda1 r16 p24 min-h clamp(288,28vb,432)+badge10/700 accent+seguidores formatados; álbum = meta caption12 `ano·faixas·duração`; ações Botao r8+icon-btns32 (fav accent/menu; seguir/compartilhar/reportar/menu); apagar Créditos/Vídeos (G:909-939); stack centrado <640px.
+7. Vazio/Falha/Esqueleto: Vazio glifo44 pill, título clamp(20–24)/600, corpo máx60ch, py32, ação sec./prim.; Falha alert+glifo aviso danger+borda danger40%+retry; Esqueleto 4 variantes shimmer, cartão192 r8, faixa48 r8.
+8. GradePaginada real: título clamp(18–20)/500, slider gap12 translate por passo, botões-redondos32 pill hover scale1.05/active0.95, expandido `auto-fill minmax(192px,1fr)` gap12 (≤480px: 2col gap8), teto50.
+
+Fora do top-8, valores finais: Filtros = aba h32 px8 pill borda hairline, sel. tint+borda50%, contagem mono10, select h32 r8 bg raised; HeroContinuar = grid192|1fr p24 r16, progresso trilha4 fill% accent, tempos mono12; FilaPainel = header h56 px16/8 título16, contagem mono12, origem label+nome, r12 bg surface42%, lista rolável gap2; DialogoCapa = prévia240 r8 + erro danger (sobre o Dialogo do item 2); FolhaEmbaralhar = escopos r8 checked tint + selo semente mono10 pill.
