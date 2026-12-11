@@ -50,6 +50,7 @@ pub struct Shell {
     dirs: Option<talune_platform::paths::AppDirs>,
     ui_scale: f32,
     rails: Vec<fake::Rail>,
+    rails_real: bool,
     search_input: Entity<InputState>,
     search_query: String,
     api: Option<Arc<TidalApi>>,
@@ -163,6 +164,7 @@ impl Shell {
             settings,
             dirs,
             rails: fake::home(),
+            rails_real: false,
             search_input,
             search_query: String::new(),
             api: api.clone(),
@@ -201,27 +203,40 @@ impl Shell {
             {
                 let api = api.clone();
                 let load = crate::runtime::spawn(async move { api.feed().await });
-                cx.spawn(async move |this, cx| {
-                    if let Ok(Ok(feed)) = load.await {
+                cx.spawn(async move |this, cx| match load.await {
+                    Ok(Ok(feed)) => {
                         let rails = fake::rails_from_feed(feed);
                         let _ = this.update(cx, |shell, cx| {
                             shell.feed_rails = rails;
                             cx.notify();
                         });
                     }
+                    Ok(Err(error)) => {
+                        log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
+                    }
+                    Err(error) => {
+                        log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
+                    }
                 })
                 .detach();
             }
             let load = crate::runtime::spawn(async move { api.home().await });
-            this._home_task = Some(cx.spawn(async move |this, cx| {
-                if let Ok(Ok(shelves)) = load.await {
+            this._home_task = Some(cx.spawn(async move |this, cx| match load.await {
+                Ok(Ok(shelves)) => {
                     let rails = fake::rails_from_shelves(shelves);
                     if !rails.is_empty() {
                         let _ = this.update(cx, |shell, cx| {
                             shell.rails = rails;
+                            shell.rails_real = true;
                             cx.notify();
                         });
                     }
+                }
+                Ok(Err(error)) => {
+                    log::warn!("home TIDAL falhou; mantendo trilhos falsos: {error}")
+                }
+                Err(error) => {
+                    log::warn!("home TIDAL falhou; mantendo trilhos falsos: {error}")
                 }
             }));
         }
@@ -675,7 +690,7 @@ impl Shell {
                 .child(label.to_string())
         };
         let mut content = v_flex().w_full().gap(px(24.0));
-        if self.api.is_none() {
+        if self.api.is_none() || !self.rails_real {
             content = content.child(self.convite(cx));
         } else if let Some(hero) = self.hero(cx) {
             content = content.child(hero);
@@ -1074,27 +1089,40 @@ impl Shell {
         {
             let api = api.clone();
             let load = crate::runtime::spawn(async move { api.feed().await });
-            cx.spawn(async move |this, cx| {
-                if let Ok(Ok(feed)) = load.await {
+            cx.spawn(async move |this, cx| match load.await {
+                Ok(Ok(feed)) => {
                     let rails = fake::rails_from_feed(feed);
                     let _ = this.update(cx, |shell, cx| {
                         shell.feed_rails = rails;
                         cx.notify();
                     });
                 }
+                Ok(Err(error)) => {
+                    log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
+                }
+                Err(error) => {
+                    log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
+                }
             })
             .detach();
         }
         let load = crate::runtime::spawn(async move { api.home().await });
-        self._home_task = Some(cx.spawn(async move |this, cx| {
-            if let Ok(Ok(shelves)) = load.await {
+        self._home_task = Some(cx.spawn(async move |this, cx| match load.await {
+            Ok(Ok(shelves)) => {
                 let rails = fake::rails_from_shelves(shelves);
                 if !rails.is_empty() {
                     let _ = this.update(cx, |shell, cx| {
                         shell.rails = rails;
+                        shell.rails_real = true;
                         cx.notify();
                     });
                 }
+            }
+            Ok(Err(error)) => {
+                log::warn!("home TIDAL falhou; mantendo trilhos falsos: {error}")
+            }
+            Err(error) => {
+                log::warn!("home TIDAL falhou; mantendo trilhos falsos: {error}")
             }
         }));
     }
@@ -1934,7 +1962,7 @@ impl Shell {
                     .gap(px(8.0))
                     .child(ctrl("bx-captions", color::TEXT_SECONDARY))
                     .child(ctrl("bx-speaker", color::TEXT_SECONDARY))
-                    .child(ctrl("volume2", color::TEXT_SECONDARY))
+                    .child(ctrl("bx-volume-full", color::TEXT_SECONDARY))
                     .child(
                         div()
                             .w(px(80.0))

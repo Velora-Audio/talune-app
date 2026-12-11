@@ -49,6 +49,10 @@ fn card(
     }
 }
 
+fn cover_url(image: &talune_model::Image) -> String {
+    image.url(320, 320)
+}
+
 pub fn home() -> Vec<Rail> {
     use CardTipo::*;
     vec![
@@ -132,7 +136,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     t.album
                         .as_ref()
                         .and_then(|a| a.cover.as_ref())
-                        .map(|c| c.url(340, 340)),
+                        .map(cover_url),
                     CardTipo::Track,
                     t.explicit,
                     Some(t.duration_secs),
@@ -144,7 +148,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                         .first()
                         .map(|x| x.name.clone())
                         .unwrap_or_default(),
-                    a.cover.as_ref().map(|c| c.url(340, 340)),
+                    a.cover.as_ref().map(cover_url),
                     CardTipo::Album,
                     a.explicit,
                     None,
@@ -153,7 +157,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     format!("artist-{}", a.id.0),
                     a.name.clone(),
                     "Artista".into(),
-                    a.picture.as_ref().map(|c| c.url(340, 340)),
+                    a.picture.as_ref().map(cover_url),
                     CardTipo::Artist,
                     false,
                     None,
@@ -162,10 +166,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     format!("playlist-{}", p.id),
                     p.title.clone(),
                     p.creator_name.clone().unwrap_or_else(|| "Playlist".into()),
-                    p.square_image
-                        .as_ref()
-                        .or(p.image.as_ref())
-                        .map(|c| c.url(340, 340)),
+                    p.square_image.as_ref().or(p.image.as_ref()).map(cover_url),
                     CardTipo::Playlist,
                     false,
                     None,
@@ -183,7 +184,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     format!("video-{}", v.id.0),
                     v.title.clone(),
                     "Vídeo".into(),
-                    v.cover.as_ref().map(|c| c.url(340, 340)),
+                    v.cover.as_ref().map(cover_url),
                     CardTipo::Video,
                     false,
                     Some(v.duration_secs),
@@ -255,7 +256,7 @@ pub fn rails_from_search(results: talune_model::SearchResults) -> Vec<Rail> {
                     .album
                     .as_ref()
                     .and_then(|a| a.cover.as_ref())
-                    .map(|c| c.url(340, 340)),
+                    .map(cover_url),
                 tipo: CardTipo::Track,
                 explicito: t.explicit,
                 duration_secs: Some(t.duration_secs),
@@ -276,7 +277,7 @@ pub fn rails_from_search(results: talune_model::SearchResults) -> Vec<Rail> {
                     .first()
                     .map(|x| x.name.clone())
                     .unwrap_or_default(),
-                image: a.cover.as_ref().map(|c| c.url(340, 340)),
+                image: a.cover.as_ref().map(cover_url),
                 tipo: CardTipo::Album,
                 explicito: a.explicit,
                 duration_secs: None,
@@ -293,7 +294,7 @@ pub fn rails_from_search(results: talune_model::SearchResults) -> Vec<Rail> {
                 id: format!("artist-{}", a.id.0),
                 title: a.name.clone(),
                 subtitle: "Artista".into(),
-                image: a.picture.as_ref().map(|c| c.url(340, 340)),
+                image: a.picture.as_ref().map(cover_url),
                 tipo: CardTipo::Artist,
                 explicito: false,
                 duration_secs: None,
@@ -310,11 +311,7 @@ pub fn rails_from_search(results: talune_model::SearchResults) -> Vec<Rail> {
                 id: format!("playlist-{}", p.id),
                 title: p.title.clone(),
                 subtitle: p.creator_name.clone().unwrap_or_else(|| "Playlist".into()),
-                image: p
-                    .square_image
-                    .as_ref()
-                    .or(p.image.as_ref())
-                    .map(|c| c.url(340, 340)),
+                image: p.square_image.as_ref().or(p.image.as_ref()).map(cover_url),
                 tipo: CardTipo::Playlist,
                 explicito: false,
                 duration_secs: None,
@@ -354,7 +351,7 @@ pub fn rails_from_feed(feed: talune_model::Feed) -> Vec<Rail> {
                     .first()
                     .map(|x| x.name.clone())
                     .unwrap_or_default(),
-                image: album.cover.as_ref().map(|c| c.url(340, 340)),
+                image: album.cover.as_ref().map(cover_url),
                 tipo: CardTipo::Album,
                 explicito: album.explicit,
                 duration_secs: None,

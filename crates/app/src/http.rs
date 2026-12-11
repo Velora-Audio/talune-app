@@ -44,13 +44,33 @@ impl HttpClient for AppHttpClient {
             let method = reqwest::Method::from_bytes(parts.method.as_str().as_bytes())?;
             let url = parts.uri.to_string();
             crate::runtime::spawn(async move {
-                let mut request = client.request(method, url);
+                let mut request = client.request(method, url.clone());
                 for (name, value) in parts.headers.iter() {
                     request = request.header(name.as_str(), value.as_bytes());
                 }
                 let response = request.send().await?;
                 let status = response.status().as_u16();
+                if !(200..300).contains(&status) {
+                    anyhow::bail!("imagem HTTP {status} para {url}");
+                }
                 let headers = response.headers().clone();
+                let content_type = headers
+                    .get(reqwest::header::CONTENT_TYPE)
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or_default()
+                    .split(';')
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase();
+                if !matches!(
+                    content_type.as_str(),
+                    "image/jpeg" | "image/png" | "image/webp"
+                ) {
+                    anyhow::bail!(
+                        "content-type de imagem não suportado: {content_type} para {url}"
+                    );
+                }
                 let bytes = response.bytes().await?;
                 let mut builder = Response::builder().status(status);
                 builder
