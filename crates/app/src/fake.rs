@@ -159,6 +159,19 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
     rails
 }
 
+/// Faixas falsas de um álbum (Detail): título, artista, duração.
+pub fn album_tracks() -> Vec<(String, String, String)> {
+    (1..=12)
+        .map(|i| {
+            (
+                format!("Faixa {i}"),
+                "Artista Falso".to_string(),
+                "3:42".to_string(),
+            )
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

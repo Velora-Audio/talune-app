@@ -12,10 +12,14 @@ use crate::fake;
 use crate::i18n;
 use crate::theme::tokens::{color, size};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum View {
     Home,
+    Explore,
+    Feed,
+    Collection,
     Settings,
+    Detail(String),
 }
 
 pub struct Shell {
@@ -130,9 +134,12 @@ impl Shell {
                     .border_l_2()
                     .border_color(gpui_kit::rgba(color::ACCENT))
             })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.view = view;
-                cx.notify();
+            .on_click(cx.listener({
+                let view = view.clone();
+                move |this, _, _, cx| {
+                    this.view = view.clone();
+                    cx.notify();
+                }
             }))
             .child(icon(name, tint))
             .child(
@@ -197,16 +204,16 @@ impl Shell {
                                 "nav-explore",
                                 s.explore,
                                 "bx-globe",
-                                false,
-                                View::Home,
+                                self.view == View::Explore,
+                                View::Explore,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-feed",
                                 s.feed,
                                 "bx-bell",
-                                false,
-                                View::Home,
+                                self.view == View::Feed,
+                                View::Feed,
                                 cx,
                             )),
                     )
@@ -218,56 +225,56 @@ impl Shell {
                                 "nav-recent-add",
                                 s.recent_additions,
                                 "bx-history",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-artists",
                                 s.artists,
                                 "bx-microphone-alt-2",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-albums",
                                 s.albums,
                                 "bx-album-covers",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-tracks",
                                 s.tracks,
                                 "bx-music",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-mixes",
                                 s.mixes,
                                 "bx-radio",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-playlists",
                                 s.playlists,
                                 "bx-list-music",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             ))
                             .child(self.nav_item(
                                 "nav-downloads",
                                 s.downloads,
                                 "bx-arrow-to-bottom",
-                                false,
-                                View::Home,
+                                self.view == View::Collection,
+                                View::Collection,
                                 cx,
                             )),
                     ),
@@ -357,7 +364,7 @@ impl Shell {
             )
     }
 
-    fn home(&self) -> impl IntoElement {
+    fn home(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.strings;
         let tab = |label: &str, selected: bool| {
             div()
@@ -387,14 +394,28 @@ impl Shell {
                 .child(tab(s.editorial, false))
                 .child(tab("Uploads", false)),
         );
+        content.child(self.home_rails(cx))
+    }
+
+    fn home_rails(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut content = v_flex().w_full().gap(px(24.0));
         for rail in &self.rails {
             let mut cards = h_flex().gap(px(16.0));
             for card in &rail.cards {
                 cards = cards.child(
                     v_flex()
+                        .id(card.id.clone())
                         .w(px(176.0))
                         .flex_shrink_0()
                         .gap(px(8.0))
+                        .cursor_pointer()
+                        .on_click(cx.listener({
+                            let title = card.title.clone();
+                            move |this, _, _, cx| {
+                                this.view = View::Detail(title.clone());
+                                cx.notify();
+                            }
+                        }))
                         .child(
                             div()
                                 .w(px(176.0))
@@ -450,6 +471,135 @@ impl Shell {
             );
         }
         content
+    }
+
+    fn page_title(&self, text: &str) -> impl IntoElement {
+        div()
+            .text_size(px(24.0))
+            .font_weight(gpui_kit::FontWeight::BOLD)
+            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+            .child(text.to_string())
+    }
+
+    fn explore(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(self.page_title(self.strings.explore))
+            .child(self.home_rails(cx))
+    }
+
+    fn feed(&self) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(16.0))
+            .child(self.page_title(self.strings.feed))
+            .child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Nenhuma novidade por aqui ainda."),
+            )
+    }
+
+    fn collection(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(self.page_title(self.strings.collection))
+            .child(self.home_rails(cx))
+    }
+
+    fn detail(&self, title: &str) -> impl IntoElement {
+        let mut rows = v_flex().w_full().gap(px(2.0));
+        for (i, (name, artist, duration)) in fake::album_tracks().into_iter().enumerate() {
+            rows = rows.child(
+                h_flex()
+                    .w_full()
+                    .h(px(size::TRACK_ROW))
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(8.0))
+                    .rounded(px(8.0))
+                    .child(
+                        div()
+                            .w(px(24.0))
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(format!("{}", i + 1)),
+                    )
+                    .child(
+                        div()
+                            .w(px(size::COVER_ROW))
+                            .h(px(size::COVER_ROW))
+                            .flex_shrink_0()
+                            .rounded(px(8.0))
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(name),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child(artist),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(duration),
+                    )
+                    .child(icon("bx-heart", color::TEXT_SECONDARY)),
+            );
+        }
+        v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(
+                h_flex()
+                    .gap(px(20.0))
+                    .items_end()
+                    .child(
+                        div()
+                            .w(px(200.0))
+                            .h(px(200.0))
+                            .flex_shrink_0()
+                            .rounded(px(8.0))
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .text_size(px(11.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child(tracked_caps("Álbum")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(32.0))
+                                    .font_weight(gpui_kit::FontWeight::BOLD)
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(title.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                    .child("Artista Falso · 2024 · 12 músicas"),
+                            ),
+                    ),
+            )
+            .child(rows)
     }
 
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -697,10 +847,16 @@ impl Render for Shell {
                                     .overflow_y_scroll()
                                     .px(px(size::PAGE_PADDING))
                                     .py(px(24.0))
-                                    .child(if self.view == View::Settings {
-                                        self.settings_view(cx).into_any_element()
-                                    } else {
-                                        self.home().into_any_element()
+                                    .child(match &self.view {
+                                        View::Settings => self.settings_view(cx).into_any_element(),
+                                        View::Explore => self.explore(cx).into_any_element(),
+                                        View::Feed => self.feed().into_any_element(),
+                                        View::Collection => self.collection(cx).into_any_element(),
+                                        View::Detail(title) => {
+                                            let title = title.clone();
+                                            self.detail(&title).into_any_element()
+                                        }
+                                        View::Home => self.home(cx).into_any_element(),
                                     }),
                             ),
                     ),
