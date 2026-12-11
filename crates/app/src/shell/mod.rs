@@ -384,7 +384,7 @@ impl Shell {
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
                 .child(label.to_string())
         };
-        let mut content = v_flex().w_full().gap(px(24.0)).child(
+        let content = v_flex().w_full().gap(px(24.0)).child(
             h_flex()
                 .gap(px(2.0))
                 .p(px(2.0))
