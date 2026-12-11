@@ -19,6 +19,9 @@ talune-player-core = { workspace = true }
 talune-playback = { workspace = true }
 talune-protocol = { workspace = true }
 talune-audio-interface = { workspace = true }
+talune-library-core = { workspace = true }
+talune-engine-dispatch = { workspace = true }
+talune-engine-pipe = { workspace = true }
 talune-tidal = { workspace = true }
 talune-engine = { workspace = true }
 talune-platform = { workspace = true }

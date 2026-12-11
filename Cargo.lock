@@ -7205,6 +7205,9 @@ dependencies = [
  "talune-api",
  "talune-audio-interface",
  "talune-engine",
+ "talune-engine-dispatch",
+ "talune-engine-pipe",
+ "talune-library 1.4.11",
  "talune-model",
  "talune-platform",
  "talune-playback",
@@ -7237,6 +7240,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "talune-engine-dispatch"
+version = "1.4.11"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "talune-api",
+ "talune-library 1.4.11",
+ "talune-player",
+ "talune-protocol 1.1.0 (git+https://github.com/Velora-Audio/talune-protocol?tag=v1.30.0)",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "talune-engine-pipe"
+version = "1.4.11"
+dependencies = [
+ "libc",
+ "serde_json",
+ "talune-protocol 1.1.0 (git+https://github.com/Velora-Audio/talune-protocol?tag=v1.30.0)",
+ "thiserror 2.0.21",
+ "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "talune-library"
 version = "0.1.0"
 dependencies = [
@@ -7251,6 +7283,22 @@ dependencies = [
  "talune-model",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "talune-library"
+version = "1.4.11"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "dirs 6.0.0",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "talune-api",
+ "talune-protocol 1.1.0 (git+https://github.com/Velora-Audio/talune-protocol?tag=v1.30.0)",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

@@ -20,9 +20,14 @@ Esqueleto, HeroContinuar), seek/volume/letras sincronizadas no player,
 BotaoHistorico/PastaArvore, Settings com 7 seções e rotas de conteúdo
 (ArtistSection, Atividade real, Créditos reais, Library*, Video).
 
-Crates plugados nesta rodada (path deps, cada um no seu git):
-`talune-api`, `talune-player`, `talune-playback`, `talune-protocol`
-(PROTOCOL 1.30 logado no arranque) e `talune-audio-interface` do
-`Velora Audio/talune-core` + `talune-audio`. `talune-library` do core ficou
-fora por conflito de `libsqlite3-sys` com a `talune-library` interna
-(rusqlite 0.32 × 0.43) — registrado como pendência de unificação.
+Crates plugados (path deps, cada um no seu git): `talune-api`,
+`talune-player`, `talune-playback`, `talune-protocol` (1.30),
+`talune-audio-interface`, `talune-library` (core), `talune-engine-dispatch`,
+`talune-engine-pipe`, `talune-audio-linux`, `talune-audio-session`.
+Unificação: rusqlite 0.32→0.43 nos dois crates do core que o usavam
+(commit `c73bf98` no talune-core, 307 testes verdes), resolvendo o
+conflito de `libsqlite3-sys`. Conteúdo real ligado: stats da biblioteca
+do core (`Library::stats`) na tela Coleção.
+Fora por natureza: `talune-cli` (binário, não biblioteca),
+`talune-windows/apple/android` (casca de plataforma, fora do alvo Linux)
+e `talune-design` (tokens gerados; já consumidos via CSS→tokens.rs).

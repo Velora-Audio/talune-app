@@ -59,6 +59,7 @@ pub struct Shell {
     detail_tracks: Vec<(String, String, String)>,
     feed_rails: Vec<fake::Rail>,
     search_rails: Vec<fake::Rail>,
+    library_stats: Option<String>,
     scroll: gpui_kit::ScrollHandle,
     last_view_key: String,
     muted: bool,
@@ -165,6 +166,15 @@ impl Shell {
             detail_tracks: Vec::new(),
             feed_rails: Vec::new(),
             search_rails: Vec::new(),
+            library_stats: crate::session::load_grant().and_then(|grant| {
+                let library =
+                    talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
+                let stats = library.stats().ok()?;
+                Some(format!(
+                    "{} músicas · {} álbuns · {} artistas · {} playlists · {} no histórico",
+                    stats.tracks, stats.albums, stats.artists, stats.playlists, stats.history
+                ))
+            }),
             scroll: gpui_kit::ScrollHandle::new(),
             last_view_key: String::new(),
             muted: false,
@@ -705,11 +715,19 @@ impl Shell {
     }
 
     fn collection(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex()
+        let mut content = v_flex()
             .w_full()
             .gap(px(24.0))
-            .child(self.page_title(self.strings.collection))
-            .child(self.home_rails(cx))
+            .child(self.page_title(self.strings.collection));
+        if let Some(stats) = &self.library_stats {
+            content = content.child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child(stats.clone()),
+            );
+        }
+        content.child(self.home_rails(cx))
     }
 
     fn detail(

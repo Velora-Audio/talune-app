@@ -59,6 +59,11 @@ talune-protocol = { path = "../Velora Audio/talune-protocol" }
 talune-audio-interface = { path = "../Velora Audio/talune-audio/interface" }
 talune-audio-linux = { path = "../Velora Audio/talune-audio/linux" }
 
+talune-library-core = { package = "talune-library", path = "../Velora Audio/talune-core/crates/talune-library" }
+talune-engine-dispatch = { path = "../Velora Audio/talune-core/crates/talune-engine-dispatch" }
+talune-engine-pipe = { path = "../Velora Audio/talune-core/crates/talune-engine-pipe" }
+talune-audio-session = { path = "../Velora Audio/talune-audio/session" }
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 
