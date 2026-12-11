@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     Context, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
@@ -29,8 +29,32 @@ pub struct Shell {
     dirs: Option<talune_platform::paths::AppDirs>,
     ui_scale: f32,
     rails: Vec<fake::Rail>,
-    tracks: Vec<fake::Track>,
     _home_task: Option<Task<()>>,
+}
+
+/// Maiúsculas com respiro (o GPUI não expõe tracking): hair space entre letras.
+fn tracked_caps(text: &str) -> String {
+    let upper = text.to_uppercase();
+    let mut out = String::with_capacity(upper.len() * 2);
+    let mut prev: Option<char> = None;
+    for c in upper.chars() {
+        if let Some(p) = prev
+            && p != ' '
+            && c != ' '
+        {
+            out.push('\u{200a}');
+        }
+        out.push(c);
+        prev = Some(c);
+    }
+    out
+}
+
+fn icon(name: &str, tint: u32) -> Icon {
+    Icon::empty()
+        .path(format!("talune/icons/{name}.svg"))
+        .with_size(px(18.0))
+        .text_color(gpui_kit::rgba(tint))
 }
 
 impl Shell {
@@ -59,7 +83,6 @@ impl Shell {
             settings,
             dirs,
             rails: fake::home(),
-            tracks: fake::tracks(20),
             _home_task: None,
         };
         if let Some(api) = api {
@@ -79,84 +102,354 @@ impl Shell {
         this
     }
 
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let item = |id: &str, label: &str, active: bool, view: View, cx: &mut Context<Self>| {
-            div()
-                .id(id.to_string())
-                .h(px(size::SIDEBAR_ROW))
-                .flex()
-                .items_center()
-                .px(px(12.0))
-                .rounded(px(size::RADIUS_ART))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.view = view;
-                    cx.notify();
-                }))
-                .when(active, |d| d.bg(gpui_kit::rgba(color::SURFACE_RAISED)))
-                .text_color(gpui_kit::rgba(if active {
-                    color::TEXT_PRIMARY
-                } else {
-                    color::TEXT_SECONDARY
-                }))
-                .child(label.to_string())
+    fn nav_item(
+        &self,
+        id: &str,
+        label: &str,
+        name: &str,
+        active: bool,
+        view: View,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let tint = if active {
+            color::TEXT_PRIMARY
+        } else {
+            color::TEXT_SECONDARY
         };
+        div()
+            .id(id.to_string())
+            .h(px(size::SIDEBAR_ROW))
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .px(px(8.0))
+            .rounded(px(size::RADIUS_ART * 2.0))
+            .cursor_pointer()
+            .when(active, |d| {
+                d.bg(gpui_kit::rgba(0xFFFFFF26))
+                    .border_l_2()
+                    .border_color(gpui_kit::rgba(color::ACCENT))
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.view = view;
+                cx.notify();
+            }))
+            .child(icon(name, tint))
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                    .text_color(gpui_kit::rgba(tint))
+                    .child(label.to_string()),
+            )
+    }
+
+    fn section_title(&self, text: &str) -> impl IntoElement {
+        div()
+            .px(px(8.0))
+            .pt(px(8.0))
+            .pb(px(4.0))
+            .text_size(px(11.0))
+            .font_weight(gpui_kit::FontWeight::MEDIUM)
+            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+            .child(tracked_caps(text))
+    }
+
+    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = self.strings;
         v_flex()
             .w(px(size::RAIL))
             .h_full()
             .flex_shrink_0()
-            .bg(gpui_kit::rgba(color::SURFACE))
-            .p(px(12.0))
-            .gap(px(4.0))
+            .bg(gpui_kit::rgba(color::BACKGROUND))
+            .border_r_1()
+            .border_color(gpui_kit::rgba(color::BORDER))
+            .px(px(12.0))
+            .pt(px(16.0))
+            .pb(px(12.0))
+            .gap(px(16.0))
             .child(
-                div()
-                    .text_size(px(20.0))
-                    .text_color(gpui_kit::rgba(color::ACCENT))
-                    .child("Talune"),
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .items_center()
+                    .pb(px(12.0))
+                    .child(icon("simbolo", color::TEXT_PRIMARY))
+                    .child(icon("bx-arrow-from-left", color::TEXT_MUTED)),
             )
-            .child(item(
-                "nav-music",
-                self.strings.music,
-                self.view == View::Home,
-                View::Home,
-                cx,
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(16.0))
+                    .child(
+                        v_flex()
+                            .gap(px(2.0))
+                            .child(self.nav_item(
+                                "nav-music",
+                                s.music,
+                                "bx-music",
+                                self.view == View::Home,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-explore",
+                                s.explore,
+                                "bx-globe",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-feed",
+                                s.feed,
+                                "bx-bell",
+                                false,
+                                View::Home,
+                                cx,
+                            )),
+                    )
+                    .child(
+                        v_flex()
+                            .gap(px(2.0))
+                            .child(self.section_title(s.collection))
+                            .child(self.nav_item(
+                                "nav-recent-add",
+                                s.recent_additions,
+                                "bx-history",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-artists",
+                                s.artists,
+                                "bx-microphone-alt-2",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-albums",
+                                s.albums,
+                                "bx-album-covers",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-tracks",
+                                s.tracks,
+                                "bx-music",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-mixes",
+                                s.mixes,
+                                "bx-radio",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-playlists",
+                                s.playlists,
+                                "bx-list-music",
+                                false,
+                                View::Home,
+                                cx,
+                            ))
+                            .child(self.nav_item(
+                                "nav-downloads",
+                                s.downloads,
+                                "bx-arrow-to-bottom",
+                                false,
+                                View::Home,
+                                cx,
+                            )),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap(px(2.0))
+                    .child(self.nav_item(
+                        "nav-signin",
+                        s.sign_in,
+                        "bx-enter",
+                        false,
+                        View::Home,
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-settings",
+                        s.settings,
+                        "bx-cog",
+                        self.view == View::Settings,
+                        View::Settings,
+                        cx,
+                    )),
+            )
+    }
+
+    fn top_bar(&self) -> impl IntoElement {
+        let pill = |content: gpui_kit::AnyElement| {
+            h_flex()
+                .items_center()
+                .gap(px(4.0))
+                .p(px(4.0))
+                .rounded(px(999.0))
+                .border_1()
+                .border_color(gpui_kit::rgba(color::BORDER))
+                .bg(gpui_kit::rgba(color::SURFACE))
+                .child(content)
+        };
+        h_flex()
+            .w_full()
+            .flex_shrink_0()
+            .justify_between()
+            .items_center()
+            .px(px(size::PAGE_PADDING))
+            .py(px(16.0))
+            .child(pill(
+                h_flex()
+                    .child(icon("bx-chevron-left", color::TEXT_MUTED))
+                    .child(icon("bx-chevron-right", color::TEXT_MUTED))
+                    .into_any_element(),
             ))
-            .child(item(
-                "nav-explore",
-                self.strings.explore,
-                false,
-                View::Home,
-                cx,
-            ))
-            .child(item("nav-feed", self.strings.feed, false, View::Home, cx))
-            .child(item(
-                "nav-collection",
-                self.strings.collection,
-                false,
-                View::Home,
-                cx,
-            ))
-            .child(item(
-                "nav-playlists",
-                self.strings.playlists,
-                false,
-                View::Home,
-                cx,
-            ))
-            .child(item(
-                "nav-recently",
-                self.strings.recently,
-                false,
-                View::Home,
-                cx,
-            ))
-            .child(div().flex_1())
-            .child(item(
-                "nav-settings",
-                self.strings.settings,
-                self.view == View::Settings,
-                View::Settings,
-                cx,
-            ))
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap(px(12.0))
+                    .child(
+                        h_flex()
+                            .w(px(320.0))
+                            .h(px(46.0))
+                            .items_center()
+                            .gap(px(8.0))
+                            .px(px(12.0))
+                            .rounded(px(999.0))
+                            .border_1()
+                            .border_color(gpui_kit::rgba(color::BORDER))
+                            .bg(gpui_kit::rgba(color::SURFACE))
+                            .child(icon("bx-search", color::TEXT_MUTED))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child(self.strings.search),
+                            ),
+                    )
+                    .child(pill(
+                        div()
+                            .h(px(32.0))
+                            .flex()
+                            .items_center()
+                            .px(px(12.0))
+                            .text_size(px(14.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(self.strings.sign_in)
+                            .into_any_element(),
+                    )),
+            )
+    }
+
+    fn home(&self) -> impl IntoElement {
+        let s = self.strings;
+        let tab = |label: &str, selected: bool| {
+            div()
+                .h(px(32.0))
+                .flex()
+                .items_center()
+                .px(px(12.0))
+                .rounded(px(999.0))
+                .when(selected, |d| {
+                    d.bg(gpui_kit::rgba(0x33FFEE1A))
+                        .text_color(gpui_kit::rgba(color::ACCENT))
+                })
+                .when(!selected, |d| {
+                    d.text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                })
+                .text_size(px(14.0))
+                .font_weight(gpui_kit::FontWeight::MEDIUM)
+                .child(label.to_string())
+        };
+        let mut content = v_flex().w_full().gap(px(24.0)).child(
+            h_flex()
+                .gap(px(2.0))
+                .p(px(2.0))
+                .rounded(px(999.0))
+                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                .child(tab(s.for_you, true))
+                .child(tab(s.editorial, false))
+                .child(tab("Uploads", false)),
+        );
+        for rail in &self.rails {
+            let mut cards = h_flex().gap(px(16.0));
+            for card in &rail.cards {
+                cards = cards.child(
+                    v_flex()
+                        .w(px(176.0))
+                        .flex_shrink_0()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .w(px(176.0))
+                                .h(px(176.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(8.0))
+                                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                .text_size(px(24.0))
+                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                .child(card.title.chars().next().unwrap_or('?').to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                .child(card.title.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.0))
+                                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                .child(card.subtitle.clone()),
+                        ),
+                );
+            }
+            content = content.child(
+                v_flex()
+                    .gap(px(12.0))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .justify_between()
+                            .items_end()
+                            .child(
+                                div()
+                                    .text_size(px(20.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(rail.title.clone()),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap(px(8.0))
+                                    .child(icon("bx-chevron-left", color::TEXT_MUTED))
+                                    .child(icon("bx-chevron-right", color::TEXT_SECONDARY)),
+                            ),
+                    )
+                    .child(cards),
+            );
+        }
+        content
     }
 
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -177,13 +470,12 @@ impl Shell {
                 )
         };
         v_flex()
-            .flex_1()
             .w_full()
-            .p(px(20.0))
             .gap(px(8.0))
             .child(
                 div()
-                    .text_size(px(18.0))
+                    .text_size(px(20.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                     .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
                     .child(self.strings.settings),
             )
@@ -194,6 +486,7 @@ impl Shell {
                     .w_full()
                     .justify_between()
                     .py(px(8.0))
+                    .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.settings.prefer_discrete_gpu = !this.settings.prefer_discrete_gpu;
                         this.discrete_label = if this.settings.prefer_discrete_gpu {
@@ -217,7 +510,7 @@ impl Shell {
                             .child(self.discrete_label.clone()),
                     ),
             )
-            .child(row("Idioma".into(), self.locale_name.clone()))
+            .child(row("Idioma / Language".into(), self.locale_name.clone()))
             .when(self.fell_back, |d| {
                 d.child(
                     div()
@@ -227,171 +520,147 @@ impl Shell {
             })
     }
 
-    fn top_bar(&self) -> impl IntoElement {
-        h_flex()
-            .h(px(size::TOP_BAR))
-            .w_full()
-            .items_center()
-            .px(px(20.0))
-            .gap(px(12.0))
-            .child(
-                div()
-                    .w(px(320.0))
-                    .h(px(32.0))
-                    .flex()
-                    .items_center()
-                    .px(px(12.0))
-                    .rounded(px(16.0))
-                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.search),
-            )
-            .child(div().flex_1())
-            .child(
-                div()
-                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child(self.strings.sign_in),
-            )
-    }
-
-    fn home(&self) -> impl IntoElement {
-        let mut content = v_flex().flex_1().w_full().p(px(20.0)).gap(px(24.0));
-        for rail in &self.rails {
-            let mut cards = h_flex().gap(px(16.0));
-            for card in &rail.cards {
-                cards = cards.child(
-                    v_flex()
-                        .w(px(160.0))
-                        .gap(px(8.0))
-                        .child(
-                            div()
-                                .w(px(160.0))
-                                .h(px(160.0))
-                                .rounded(px(size::RADIUS_ART))
-                                .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
-                        )
-                        .child(
-                            div()
-                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                .child(card.title.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                .child(card.subtitle.clone()),
-                        ),
-                );
-            }
-            content = content.child(
-                v_flex()
-                    .gap(px(12.0))
-                    .child(
-                        div()
-                            .text_size(px(18.0))
-                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child(rail.title.clone()),
-                    )
-                    .child(cards),
-            );
-        }
-        let mut rows = v_flex().gap(px(2.0));
-        for track in &self.tracks {
-            rows = rows.child(
-                h_flex()
-                    .h(px(size::TRACK_ROW))
-                    .items_center()
-                    .px(px(8.0))
-                    .gap(px(12.0))
-                    .child(
-                        div()
-                            .w(px(size::COVER_ROW))
-                            .h(px(size::COVER_ROW))
-                            .flex_shrink_0()
-                            .rounded(px(size::RADIUS_ART))
-                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
-                    )
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                    .child(track.title.clone()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                    .child(track.artist.clone()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(track.duration),
-                    ),
-            );
-        }
-        content.child(
-            v_flex()
-                .gap(px(12.0))
-                .child(
-                    div()
-                        .text_size(px(18.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                        .child(self.strings.tracks),
-                )
-                .child(rows),
-        )
-    }
-
     fn player_bar(&self) -> impl IntoElement {
+        let ctrl = |name: &str, tint: u32| icon(name, tint);
         h_flex()
             .h(px(size::PLAYER_BAR))
             .w_full()
             .flex_shrink_0()
             .items_center()
             .px(px(16.0))
+            .py(px(8.0))
             .gap(px(16.0))
-            .bg(gpui_kit::rgba(color::NOW_PLAYING_TINT))
             .border_t_1()
             .border_color(gpui_kit::rgba(color::BORDER))
+            .bg(gpui_kit::rgba(color::BACKGROUND))
             .child(
-                div()
-                    .w(px(size::COVER_PLAYER))
-                    .h(px(size::COVER_PLAYER))
-                    .flex_shrink_0()
-                    .rounded(px(size::RADIUS_ART))
-                    .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(12.0))
+                    .child(
+                        div()
+                            .w(px(size::COVER_PLAYER))
+                            .h(px(size::COVER_PLAYER))
+                            .flex_shrink_0()
+                            .rounded(px(8.0))
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap(px(2.0))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child("Hurricane"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child("Artista Falso"),
+                            ),
+                    )
+                    .child(ctrl("bx-heart", color::TEXT_SECONDARY))
+                    .child(ctrl("bx-dots-horizontal", color::TEXT_SECONDARY)),
             )
             .child(
                 v_flex()
-                    .gap(px(2.0))
+                    .flex_1()
+                    .items_center()
+                    .gap(px(4.0))
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap(px(16.0))
+                            .child(ctrl("bx-shuffle", color::TEXT_SECONDARY))
+                            .child(ctrl("bx-skip-previous", color::TEXT_PRIMARY))
+                            .child(
+                                div()
+                                    .w(px(40.0))
+                                    .h(px(40.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(999.0))
+                                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(icon("bx-play", color::BACKGROUND)),
+                            )
+                            .child(ctrl("bx-skip-next", color::TEXT_PRIMARY))
+                            .child(ctrl("bx-repeat", color::TEXT_SECONDARY)),
+                    )
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child("1:12"),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .h(px(4.0))
+                                    .rounded(px(999.0))
+                                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                    .child(
+                                        div()
+                                            .w(px(120.0))
+                                            .h(px(4.0))
+                                            .rounded(px(999.0))
+                                            .bg(gpui_kit::rgba(color::ACCENT)),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child("3:42"),
+                            ),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .flex_1()
+                    .justify_end()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(ctrl("bx-captions", color::TEXT_SECONDARY))
+                    .child(ctrl("bx-speaker", color::TEXT_SECONDARY))
+                    .child(ctrl("volume2", color::TEXT_SECONDARY))
                     .child(
                         div()
-                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child("Hurricane"),
+                            .w(px(80.0))
+                            .h(px(4.0))
+                            .rounded(px(999.0))
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                            .child(
+                                div()
+                                    .w(px(52.0))
+                                    .h(px(4.0))
+                                    .rounded(px(999.0))
+                                    .bg(gpui_kit::rgba(color::TEXT_SECONDARY)),
+                            ),
                     )
                     .child(
                         div()
-                            .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child("Artista Falso"),
-                    ),
-            )
-            .child(div().flex_1())
-            .child(div().text_color(gpui_kit::rgba(color::ACCENT)).child("❚❚"))
-            .child(
-                div()
-                    .px(px(8.0))
-                    .rounded(px(999.0))
-                    .border_1()
-                    .border_color(gpui_kit::rgba(color::ACCENT))
-                    .text_size(px(11.0))
-                    .text_color(gpui_kit::rgba(color::ACCENT))
-                    .child("LOSSLESS"),
+                            .px(px(8.0))
+                            .py(px(2.0))
+                            .rounded(px(999.0))
+                            .border_1()
+                            .border_color(gpui_kit::rgba(color::ACCENT))
+                            .text_size(px(10.0))
+                            .font_weight(gpui_kit::FontWeight::BOLD)
+                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .child("LOSSLESS"),
+                    )
+                    .child(ctrl("bx-queue", color::TEXT_SECONDARY)),
             )
     }
 }
@@ -419,11 +688,21 @@ impl Render for Shell {
                             .min_w_0()
                             .h_full()
                             .child(self.top_bar())
-                            .child(if self.view == View::Settings {
-                                self.settings_view(cx).into_any_element()
-                            } else {
-                                self.home().into_any_element()
-                            }),
+                            .child(
+                                div()
+                                    .id("content-scroll")
+                                    .flex_1()
+                                    .min_h_0()
+                                    .w_full()
+                                    .overflow_y_scroll()
+                                    .px(px(size::PAGE_PADDING))
+                                    .py(px(24.0))
+                                    .child(if self.view == View::Settings {
+                                        self.settings_view(cx).into_any_element()
+                                    } else {
+                                        self.home().into_any_element()
+                                    }),
+                            ),
                     ),
             )
             .child(self.player_bar())

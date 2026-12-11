@@ -15,6 +15,13 @@ pub struct RailStrings {
     pub sign_in: &'static str,
     pub tracks: &'static str,
     pub settings: &'static str,
+    pub recent_additions: &'static str,
+    pub artists: &'static str,
+    pub albums: &'static str,
+    pub mixes: &'static str,
+    pub downloads: &'static str,
+    pub for_you: &'static str,
+    pub editorial: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -30,6 +37,13 @@ pub fn rail(locale: Locale) -> RailStrings {
             sign_in: "Entrar",
             tracks: "Músicas",
             settings: "Ajustes",
+            recent_additions: "Adições recentes",
+            artists: "Artistas",
+            albums: "Álbuns",
+            mixes: "Mixes",
+            downloads: "Baixados",
+            for_you: "Para você",
+            editorial: "Seleções dos Editores",
         },
         Locale::En => RailStrings {
             music: "Music",
@@ -42,6 +56,13 @@ pub fn rail(locale: Locale) -> RailStrings {
             sign_in: "Sign in",
             tracks: "Tracks",
             settings: "Settings",
+            recent_additions: "Recent additions",
+            artists: "Artists",
+            albums: "Albums",
+            mixes: "Mixes",
+            downloads: "Downloads",
+            for_you: "For you",
+            editorial: "Editorial",
         },
         Locale::Es => RailStrings {
             music: "Música",
@@ -54,6 +75,13 @@ pub fn rail(locale: Locale) -> RailStrings {
             sign_in: "Iniciar sesión",
             tracks: "Canciones",
             settings: "Ajustes",
+            recent_additions: "Adições recentes",
+            artists: "Artistas",
+            albums: "Álbuns",
+            mixes: "Mixes",
+            downloads: "Baixados",
+            for_you: "Para você",
+            editorial: "Seleções dos Editores",
         },
     }
 }

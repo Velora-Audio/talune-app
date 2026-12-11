@@ -3,7 +3,7 @@ pub mod tokens;
 use std::borrow::Cow;
 
 use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
-use gpui_kit::{App, SharedString};
+use gpui_kit::{App, AssetSource, Result, SharedString};
 
 const EMBEDDED_FONTS: [&[u8]; 4] = [
     include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
@@ -58,5 +58,35 @@ mod tests {
             .and_then(|n| n.to_string())
             .expect("família presente");
         assert_eq!(name, "Geist");
+    }
+}
+
+/// Ícones próprios em `assets/icons/*.svg`, servidos como
+/// `talune/icons/<nome>.svg`; o resto delega aos assets do kit.
+#[derive(rust_embed::RustEmbed)]
+#[folder = "assets"]
+#[include = "icons/*.svg"]
+#[prefix = "talune/"]
+struct AppFiles;
+
+pub struct AppAssets;
+
+impl AssetSource for AppAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path.is_empty() {
+            return Ok(None);
+        }
+        if let Some(file) = AppFiles::get(path) {
+            return Ok(Some(file.data));
+        }
+        gpui_kit::assets::Assets.load(path)
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut paths = gpui_kit::assets::Assets.list(path)?;
+        paths.extend(AppFiles::iter().filter_map(|p| p.starts_with(path).then(|| p.into())));
+        paths.sort();
+        paths.dedup();
+        Ok(paths)
     }
 }

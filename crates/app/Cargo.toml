@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 gpui-kit = { workspace = true }
+rust-embed = { workspace = true }
 log = { workspace = true }
 env_logger = { workspace = true }
 talune-model = { workspace = true }

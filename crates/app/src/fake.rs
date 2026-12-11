@@ -13,14 +13,6 @@ pub struct Rail {
     pub cards: Vec<Card>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Track {
-    pub id: String,
-    pub title: String,
-    pub artist: String,
-    pub duration: &'static str,
-}
-
 pub fn home() -> Vec<Rail> {
     vec![
         Rail {
@@ -99,17 +91,6 @@ pub fn home() -> Vec<Rail> {
             ],
         },
     ]
-}
-
-pub fn tracks(count: usize) -> Vec<Track> {
-    (0..count)
-        .map(|i| Track {
-            id: format!("track-{i}"),
-            title: format!("Faixa {}", i + 1),
-            artist: "Artista Falso".to_string(),
-            duration: "3:42",
-        })
-        .collect()
 }
 
 /// Converte as prateleiras reais da Home (`TidalApi::home`) nos trilhos
@@ -195,13 +176,5 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), total, "ids de card devem ser únicos");
         assert_eq!(home(), first, "dados falsos devem ser estáveis");
-    }
-
-    #[test]
-    fn tracks_have_unique_ids() {
-        let list = tracks(1000);
-        assert_eq!(list.len(), 1000);
-        assert_eq!(list[0].id, "track-0");
-        assert_eq!(list[999].id, "track-999");
     }
 }

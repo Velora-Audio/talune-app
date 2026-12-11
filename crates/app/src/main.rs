@@ -74,43 +74,45 @@ fn main() {
     } else {
         "padrão do sistema".to_string()
     };
-    gpui_kit::application().run(move |cx| {
-        gpui_kit::init(cx);
-        theme::init(cx);
+    gpui_kit::application()
+        .with_assets(theme::AppAssets)
+        .run(move |cx| {
+            gpui_kit::init(cx);
+            theme::init(cx);
 
-        let bounds = gpui_kit::Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
-        let open = |cx: &mut gpui_kit::App, fell_back: bool| {
-            let gpu_label = gpu_label.clone();
-            let app_settings = app_settings.clone();
-            let app_dirs = app_dirs.clone();
-            let options = gpui_kit::WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: None,
-                ..Default::default()
-            };
-            gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| {
-                    Shell::new(
-                        window,
-                        cx,
-                        session::restore_api(),
-                        app_settings.clone(),
-                        app_dirs.clone(),
-                        fell_back,
-                        gpu_label,
-                    )
+            let bounds = gpui_kit::Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
+            let open = |cx: &mut gpui_kit::App, fell_back: bool| {
+                let gpu_label = gpu_label.clone();
+                let app_settings = app_settings.clone();
+                let app_dirs = app_dirs.clone();
+                let options = gpui_kit::WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: None,
+                    ..Default::default()
+                };
+                gpui_kit::open_window(options, cx, move |window, cx| {
+                    cx.new(|cx| {
+                        Shell::new(
+                            window,
+                            cx,
+                            session::restore_api(),
+                            app_settings.clone(),
+                            app_dirs.clone(),
+                            fell_back,
+                            gpu_label,
+                        )
+                    })
                 })
-            })
-        };
-        if let Err(error) = open(cx, false) {
-            if gpu::should_retry_without_dri_prime(applied_dri_prime, true) {
-                log::warn!("GPU dedicada indisponível; usando a GPU padrão ({error})");
-                // SAFETY: ainda não há janela; o carregador relê o ambiente.
-                unsafe { std::env::remove_var(gpu::DRI_PRIME_VAR) };
-                open(cx, true).expect("failed to open window");
-            } else {
-                panic!("failed to open window: {error}");
+            };
+            if let Err(error) = open(cx, false) {
+                if gpu::should_retry_without_dri_prime(applied_dri_prime, true) {
+                    log::warn!("GPU dedicada indisponível; usando a GPU padrão ({error})");
+                    // SAFETY: ainda não há janela; o carregador relê o ambiente.
+                    unsafe { std::env::remove_var(gpu::DRI_PRIME_VAR) };
+                    open(cx, true).expect("failed to open window");
+                } else {
+                    panic!("failed to open window: {error}");
+                }
             }
-        }
-    });
+        });
 }

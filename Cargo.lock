@@ -7102,6 +7102,7 @@ dependencies = [
  "log",
  "open",
  "reqwest",
+ "rust-embed",
  "serde",
  "serde_json",
  "talune-engine",
