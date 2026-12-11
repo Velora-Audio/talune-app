@@ -22,6 +22,14 @@ enum View {
     Search,
     Settings,
     NowPlaying,
+    Auth,
+    Mixes,
+    Uploads,
+    Videos,
+    Activity,
+    Profile,
+    Credits,
+    All(String),
     Detail(String),
 }
 
@@ -41,6 +49,7 @@ pub struct Shell {
     api: Option<Arc<TidalApi>>,
     playing: bool,
     queue_open: bool,
+    lyrics: Vec<String>,
     _home_task: Option<Task<()>>,
     _play_task: Option<Task<()>>,
 }
@@ -111,6 +120,7 @@ impl Shell {
             api: api.clone(),
             playing: false,
             queue_open: false,
+            lyrics: Vec::new(),
             _home_task: None,
             _play_task: None,
         };
@@ -282,8 +292,8 @@ impl Shell {
                                 "nav-mixes",
                                 s.mixes,
                                 "bx-radio",
-                                self.view == View::Collection,
-                                View::Collection,
+                                self.view == View::Mixes,
+                                View::Mixes,
                                 cx,
                             ))
                             .child(self.nav_item(
@@ -311,8 +321,16 @@ impl Shell {
                         "nav-signin",
                         s.sign_in,
                         "bx-enter",
-                        false,
-                        View::Home,
+                        self.view == View::Auth,
+                        View::Auth,
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-activity",
+                        "Atividade",
+                        "bx-captions",
+                        self.view == View::Activity,
+                        View::Activity,
                         cx,
                     ))
                     .child(self.nav_item(
@@ -326,7 +344,7 @@ impl Shell {
             )
     }
 
-    fn top_bar(&self) -> impl IntoElement {
+    fn top_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let pill = |content: gpui_kit::AnyElement| {
             h_flex()
                 .items_center()
@@ -373,18 +391,27 @@ impl Shell {
                                     .child(Input::new(&self.search_input).appearance(false)),
                             ),
                     )
-                    .child(pill(
+                    .child(
                         div()
-                            .h(px(32.0))
-                            .flex()
-                            .items_center()
-                            .px(px(12.0))
-                            .text_size(px(14.0))
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                            .child(self.strings.sign_in)
-                            .into_any_element(),
-                    )),
+                            .id("top-profile")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.view = View::Profile;
+                                cx.notify();
+                            }))
+                            .child(pill(
+                                div()
+                                    .h(px(32.0))
+                                    .flex()
+                                    .items_center()
+                                    .px(px(12.0))
+                                    .text_size(px(14.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                    .child(self.strings.sign_in)
+                                    .into_any_element(),
+                            )),
+                    ),
             )
     }
 
@@ -416,7 +443,16 @@ impl Shell {
                 .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                 .child(tab(s.for_you, true))
                 .child(tab(s.editorial, false))
-                .child(tab("Uploads", false)),
+                .child(
+                    div()
+                        .id("tab-uploads")
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.view = View::Uploads;
+                            cx.notify();
+                        }))
+                        .child(tab("Uploads", false)),
+                ),
         );
         content.child(self.home_rails(cx))
     }
@@ -501,7 +537,19 @@ impl Shell {
                                 h_flex()
                                     .gap(px(8.0))
                                     .child(icon("bx-chevron-left", color::TEXT_MUTED))
-                                    .child(icon("bx-chevron-right", color::TEXT_SECONDARY)),
+                                    .child(
+                                        div()
+                                            .id(format!("all-{}", rail.title))
+                                            .cursor_pointer()
+                                            .on_click(cx.listener({
+                                                let title = rail.title.clone();
+                                                move |this, _, _, cx| {
+                                                    this.view = View::All(title.clone());
+                                                    cx.notify();
+                                                }
+                                            }))
+                                            .child(icon("bx-chevron-right", color::TEXT_SECONDARY)),
+                                    ),
                             ),
                     )
                     .child(cards),
@@ -546,7 +594,7 @@ impl Shell {
             .child(self.home_rails(cx))
     }
 
-    fn detail(&self, title: &str) -> impl IntoElement {
+    fn detail(&self, title: &str, cx: &mut Context<Self>) -> impl IntoElement {
         let mut rows = v_flex().w_full().gap(px(2.0));
         for (i, (name, artist, duration)) in fake::album_tracks().into_iter().enumerate() {
             rows = rows.child(
@@ -633,6 +681,42 @@ impl Shell {
                                     .text_size(px(14.0))
                                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                     .child("Artista Falso · 2024 · 12 músicas"),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap(px(8.0))
+                                    .child(
+                                        div()
+                                            .id("detail-credits")
+                                            .px(px(12.0))
+                                            .py(px(6.0))
+                                            .rounded(px(999.0))
+                                            .border_1()
+                                            .border_color(gpui_kit::rgba(color::BORDER))
+                                            .cursor_pointer()
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.view = View::Credits;
+                                                cx.notify();
+                                            }))
+                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                            .child("Créditos"),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("detail-videos")
+                                            .px(px(12.0))
+                                            .py(px(6.0))
+                                            .rounded(px(999.0))
+                                            .border_1()
+                                            .border_color(gpui_kit::rgba(color::BORDER))
+                                            .cursor_pointer()
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.view = View::Videos;
+                                                cx.notify();
+                                            }))
+                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                            .child("Vídeos"),
+                                    ),
                             ),
                     ),
             )
@@ -656,13 +740,167 @@ impl Shell {
             .gap(px(24.0))
             .child(self.page_title(self.strings.search));
         if rails.is_empty() {
-            content = content.child(
-                div()
-                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child("Nada encontrado."),
-            );
+            content = content.child(self.not_found());
+            return content;
         }
         content.child(self.rails_owned(rails, cx))
+    }
+
+    fn auth(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .items_center()
+            .gap(px(16.0))
+            .pt(px(48.0))
+            .child(icon("simbolo", color::ACCENT))
+            .child(self.page_title("Entrar no TIDAL"))
+            .child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Abra o link, confirme o código e volte — a sessão fica guardada no cofre do sistema."),
+            )
+            .child(
+                div()
+                    .id("start-login")
+                    .px(px(20.0))
+                    .py(px(10.0))
+                    .rounded(px(999.0))
+                    .cursor_pointer()
+                    .bg(gpui_kit::rgba(color::ACCENT))
+                    .text_color(gpui_kit::rgba(color::BACKGROUND))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let (tx, rx) = async_channel::bounded::<bool>(1);
+                        std::thread::spawn(move || {
+                            let ok = crate::runtime::runtime()
+                                .block_on(crate::session::login_device())
+                                .is_ok();
+                            let _ = tx.try_send(ok);
+                        });
+                        this._play_task = Some(cx.spawn(async move |this, cx| {
+                            if rx.recv().await == Ok(true) {
+                                let _ = this.update(cx, |shell, cx| {
+                                    shell.api = crate::session::restore_api();
+                                    shell.view = View::Home;
+                                    cx.notify();
+                                });
+                            }
+                        }));
+                    }))
+                    .child("Entrar com código"),
+            )
+    }
+
+    fn mixes(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(self.page_title("Mixes"))
+            .child(self.home_rails(cx))
+    }
+
+    fn uploads(&self) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(16.0))
+            .child(self.page_title("Uploads"))
+            .child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Seus uploads aparecem aqui quando a conta envia faixas."),
+            )
+    }
+
+    fn videos(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(24.0))
+            .child(self.page_title("Vídeos"))
+            .child(self.home_rails(cx))
+    }
+
+    fn activity(&self) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(16.0))
+            .child(self.page_title("Atividade"))
+            .child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Seu histórico de escuta por mês aparece aqui."),
+            )
+    }
+
+    fn profile(&self) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(16.0))
+            .child(self.page_title("Perfil"))
+            .child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Conta, plano e dispositivos da sua assinatura TIDAL."),
+            )
+    }
+
+    fn credits(&self) -> impl IntoElement {
+        let mut rows = v_flex().w_full().gap(px(2.0));
+        for (name, role) in [
+            ("Artista Falso", "Artista principal"),
+            ("Produtor Falso", "Produção"),
+            ("Compositor Falso", "Composição"),
+        ] {
+            rows = rows.child(
+                h_flex()
+                    .w_full()
+                    .h(px(size::TRACK_ROW))
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(8.0))
+                    .child(
+                        div()
+                            .w(px(size::COVER_ROW))
+                            .h(px(size::COVER_ROW))
+                            .flex_shrink_0()
+                            .rounded(px(999.0))
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(name),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child(role),
+                            ),
+                    ),
+            );
+        }
+        v_flex()
+            .w_full()
+            .gap(px(16.0))
+            .child(self.page_title("Créditos"))
+            .child(rows)
+    }
+
+    fn not_found(&self) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .items_center()
+            .gap(px(12.0))
+            .pt(px(48.0))
+            .child(self.page_title("Página não encontrada"))
+            .child(
+                div()
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Este endereço não existe no Talune."),
+            )
     }
 
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -807,6 +1045,23 @@ impl Shell {
                     .and_then(|n| n.parse::<u64>().ok())
             })
             .unwrap_or(77646168);
+        {
+            let api = api.clone();
+            let load =
+                crate::runtime::spawn(
+                    async move { api.lyrics(talune_model::TrackId(track_id)).await },
+                );
+            cx.spawn(async move |this, cx| {
+                if let Ok(Ok(Some(lyrics))) = load.await {
+                    let lines: Vec<String> = lyrics.lines.iter().map(|l| l.text.clone()).collect();
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.lyrics = lines;
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        }
         let (tx, rx) = async_channel::bounded::<bool>(1);
         std::thread::spawn(move || {
             let heard = crate::play::play_track(api, track_id, 30);
@@ -907,12 +1162,27 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                     .child("Artista Falso"),
             )
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Letra sincronizada aparece aqui quando a faixa toca."),
-            )
+            .children(if self.lyrics.is_empty() {
+                vec![
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child("Letra sincronizada aparece aqui quando a faixa toca.")
+                        .into_any_element(),
+                ]
+            } else {
+                self.lyrics
+                    .iter()
+                    .take(12)
+                    .map(|line| {
+                        div()
+                            .text_size(px(16.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(line.clone())
+                            .into_any_element()
+                    })
+                    .collect()
+            })
     }
 
     fn player_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1106,7 +1376,7 @@ impl Render for Shell {
                             .flex_1()
                             .min_w_0()
                             .h_full()
-                            .child(self.top_bar())
+                            .child(self.top_bar(cx))
                             .child(
                                 div()
                                     .id("content-scroll")
@@ -1123,9 +1393,20 @@ impl Render for Shell {
                                         View::Collection => self.collection(cx).into_any_element(),
                                         View::Search => self.search(cx).into_any_element(),
                                         View::NowPlaying => self.now_playing().into_any_element(),
+                                        View::Auth => self.auth(cx).into_any_element(),
+                                        View::Mixes => self.mixes(cx).into_any_element(),
+                                        View::Uploads => self.uploads().into_any_element(),
+                                        View::Videos => self.videos(cx).into_any_element(),
+                                        View::Activity => self.activity().into_any_element(),
+                                        View::Profile => self.profile().into_any_element(),
+                                        View::Credits => self.credits().into_any_element(),
+                                        View::All(title) => {
+                                            let title = title.clone();
+                                            self.detail(&title, cx).into_any_element()
+                                        }
                                         View::Detail(title) => {
                                             let title = title.clone();
-                                            self.detail(&title).into_any_element()
+                                            self.detail(&title, cx).into_any_element()
                                         }
                                         View::Home => self.home(cx).into_any_element(),
                                     }),
