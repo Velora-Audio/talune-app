@@ -60,6 +60,12 @@ pub struct Shell {
     feed_rails: Vec<fake::Rail>,
     search_rails: Vec<fake::Rail>,
     library_stats: Option<String>,
+    auth_code: Option<talune_tidal::auth::DeviceCode>,
+    auth_cancel: Option<tokio::sync::watch::Sender<bool>>,
+    auth_deadline: Option<std::time::Instant>,
+    auth_error: Option<String>,
+    auth_busy: bool,
+    _auth_task: Option<Task<()>>,
     scroll: gpui_kit::ScrollHandle,
     last_view_key: String,
     muted: bool,
@@ -166,6 +172,12 @@ impl Shell {
             detail_tracks: Vec::new(),
             feed_rails: Vec::new(),
             search_rails: Vec::new(),
+            auth_code: None,
+            auth_cancel: None,
+            auth_deadline: None,
+            auth_error: None,
+            auth_busy: false,
+            _auth_task: None,
             library_stats: crate::session::load_grant().and_then(|grant| {
                 let library =
                     talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
@@ -511,6 +523,137 @@ impl Shell {
             )
     }
 
+    fn convite(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .gap(px(8.0))
+            .p(px(24.0))
+            .rounded(px(16.0))
+            .border_1()
+            .border_color(gpui_kit::rgba(color::BORDER))
+            .bg(gpui_kit::rgba(color::SURFACE))
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .child(tracked_caps("Música")),
+            )
+            .child(
+                div()
+                    .text_size(px(20.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child("Entre para ouvir"),
+            )
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child("Sua biblioteca, playlists e lançamentos dos artistas que você segue — com a sua conta TIDAL."),
+            )
+            .child(
+                h_flex().child(
+                div()
+                    .id("home-entrar")
+                    .px(px(16.0))
+                    .py(px(8.0))
+                    .rounded(px(8.0))
+                    .cursor_pointer()
+                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .text_color(gpui_kit::rgba(color::BACKGROUND))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.view = View::Auth;
+                        cx.notify();
+                    }))
+                    .child("Entrar com TIDAL"),
+                ),
+            )
+    }
+
+    fn hero(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let card = self.rails.first()?.cards.first()?.clone();
+        Some(
+            h_flex()
+                .w_full()
+                .gap(px(24.0))
+                .p(px(24.0))
+                .rounded(px(16.0))
+                .border_1()
+                .border_color(gpui_kit::rgba(color::BORDER))
+                .bg(gpui_kit::rgba(color::SURFACE))
+                .child(match &card.image {
+                    Some(url) => div()
+                        .w(px(192.0))
+                        .h(px(192.0))
+                        .flex_shrink_0()
+                        .rounded(px(8.0))
+                        .overflow_hidden()
+                        .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
+                        .into_any_element(),
+                    None => div()
+                        .w(px(192.0))
+                        .h(px(192.0))
+                        .flex_shrink_0()
+                        .rounded(px(8.0))
+                        .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                        .into_any_element(),
+                })
+                .child(
+                    v_flex()
+                        .gap(px(8.0))
+                        .justify_center()
+                        .child(
+                            div()
+                                .text_size(px(11.0))
+                                .text_color(gpui_kit::rgba(color::ACCENT))
+                                .child(tracked_caps("Continuar ouvindo")),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(24.0))
+                                .font_weight(gpui_kit::FontWeight::BOLD)
+                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                .child(card.title.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                .child(card.subtitle.clone()),
+                        )
+                        .child(
+                            h_flex()
+                                .gap(px(8.0))
+                                .pt(px(8.0))
+                                .child(crate::ui::botao(
+                                    "hero-continuar",
+                                    "Continuar",
+                                    crate::ui::BotaoVariante::Primario,
+                                ))
+                                .child(
+                                    div()
+                                        .id("hero-detalhe")
+                                        .cursor_pointer()
+                                        .on_click(cx.listener({
+                                            let card = card.clone();
+                                            move |this, _, _, cx| {
+                                                this.open_detail(&card, cx);
+                                                cx.notify();
+                                            }
+                                        }))
+                                        .child(crate::ui::botao(
+                                            "hero-detalhe-inner",
+                                            "Ver detalhe",
+                                            crate::ui::BotaoVariante::Secundario,
+                                        )),
+                                ),
+                        ),
+                ),
+        )
+    }
+
     fn home(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.strings;
         let tab = |label: &str, selected: bool| {
@@ -531,7 +674,13 @@ impl Shell {
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
                 .child(label.to_string())
         };
-        let content = v_flex().w_full().gap(px(24.0)).child(
+        let mut content = v_flex().w_full().gap(px(24.0));
+        if self.api.is_none() {
+            content = content.child(self.convite(cx));
+        } else if let Some(hero) = self.hero(cx) {
+            content = content.child(hero);
+        }
+        let content = content.child(
             h_flex()
                 .gap(px(2.0))
                 .p(px(2.0))
@@ -918,49 +1067,268 @@ impl Shell {
         content.child(self.rails_owned(rails, cx))
     }
 
+    fn load_real(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        {
+            let api = api.clone();
+            let load = crate::runtime::spawn(async move { api.feed().await });
+            cx.spawn(async move |this, cx| {
+                if let Ok(Ok(feed)) = load.await {
+                    let rails = fake::rails_from_feed(feed);
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.feed_rails = rails;
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        }
+        let load = crate::runtime::spawn(async move { api.home().await });
+        self._home_task = Some(cx.spawn(async move |this, cx| {
+            if let Ok(Ok(shelves)) = load.await {
+                let rails = fake::rails_from_shelves(shelves);
+                if !rails.is_empty() {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.rails = rails;
+                        cx.notify();
+                    });
+                }
+            }
+        }));
+    }
+
+    fn start_login(&mut self, cx: &mut Context<Self>) {
+        if self.auth_busy {
+            return;
+        }
+        self.auth_busy = true;
+        self.auth_error = None;
+        cx.notify();
+        let begin = crate::runtime::spawn(crate::session::device_begin());
+        cx.spawn(async move |this, cx| {
+            match begin.await {
+                Ok(Ok((code, cancel))) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.auth_deadline = Some(
+                            std::time::Instant::now()
+                                + std::time::Duration::from_secs(code.expires_in),
+                        );
+                        if let Err(error) = open::that(&code.verification_uri_complete) {
+                            shell.auth_error = Some(format!(
+                                "Não abri o navegador ({error}). Abra: {}",
+                                code.verification_uri_complete
+                            ));
+                        }
+                        shell.auth_code = Some(code.clone());
+                        shell.auth_cancel = Some(cancel.clone());
+                        cx.notify();
+                        // O poll roda numa thread (block_on fora da UI).
+                        let (tx, rx) = async_channel::bounded::<Result<(), String>>(1);
+                        let rx_cancel = cancel.subscribe();
+                        std::thread::spawn(move || {
+                            let result = crate::runtime::runtime()
+                                .block_on(crate::session::device_finish(code, rx_cancel))
+                                .map(|_| ())
+                                .map_err(|e| e.to_string());
+                            let _ = tx.try_send(result);
+                        });
+                        shell._auth_task =
+                            Some(cx.spawn(async move |this, cx| match rx.recv().await {
+                                Ok(Ok(())) => {
+                                    let _ = this.update(cx, |shell, cx| {
+                                        shell.auth_busy = false;
+                                        shell.auth_code = None;
+                                        shell.api = crate::session::restore_api();
+                                        shell.load_real(cx);
+                                        shell.view = View::Home;
+                                        cx.notify();
+                                    });
+                                }
+                                Ok(Err(error)) => {
+                                    let _ = this.update(cx, |shell, cx| {
+                                        shell.auth_busy = false;
+                                        shell.auth_error = Some(error);
+                                        cx.notify();
+                                    });
+                                }
+                                Err(_) => {}
+                            }));
+                        // Tick de 1s para a contagem regressiva.
+                        let (tick_tx, tick_rx) = async_channel::bounded::<()>(1);
+                        std::thread::spawn(move || {
+                            loop {
+                                std::thread::sleep(std::time::Duration::from_secs(1));
+                                if tick_tx.try_send(()).is_err() {
+                                    break;
+                                }
+                            }
+                        });
+                        cx.spawn(async move |this, cx| {
+                            while tick_rx.recv().await.is_ok() {
+                                let alive = this
+                                    .update(cx, |shell, cx| {
+                                        let alive = shell.auth_code.is_some();
+                                        if alive {
+                                            cx.notify();
+                                        }
+                                        alive
+                                    })
+                                    .unwrap_or(false);
+                                if !alive {
+                                    break;
+                                }
+                            }
+                        })
+                        .detach();
+                    });
+                }
+                Ok(Err(error)) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.auth_busy = false;
+                        shell.auth_error = Some(error.to_string());
+                        cx.notify();
+                    });
+                }
+                Err(error) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.auth_busy = false;
+                        shell.auth_error = Some(error.to_string());
+                        cx.notify();
+                    });
+                }
+            }
+        })
+        .detach();
+    }
+
     fn auth(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex()
+        let mut content = v_flex()
             .w_full()
             .items_center()
             .gap(px(16.0))
             .pt(px(48.0))
-            .child(icon("simbolo", color::ACCENT))
-            .child(self.page_title("Entrar no TIDAL"))
-            .child(
+            .child(icon_sized("simbolo", color::ACCENT, 24.0))
+            .child(self.page_title("Entrar no TIDAL"));
+        if let Some(code) = &self.auth_code {
+            let remaining = self
+                .auth_deadline
+                .map(|d| {
+                    d.saturating_duration_since(std::time::Instant::now())
+                        .as_secs()
+                })
+                .unwrap_or(0);
+            content = content
+                .child(
+                    div()
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child("Confira no navegador e confirme este código:"),
+                )
+                .child(
+                    div()
+                        .text_size(px(32.0))
+                        .font_weight(gpui_kit::FontWeight::BOLD)
+                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                        .child(code.user_code.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::ACCENT))
+                        .child(code.verification_uri_complete.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child(format!(
+                            "Expira em {}:{:02} — aguardando você confirmar…",
+                            remaining / 60,
+                            remaining % 60
+                        )),
+                )
+                .child(
+                    h_flex()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .id("auth-open")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(code) = &this.auth_code
+                                        && let Err(error) =
+                                            open::that(&code.verification_uri_complete)
+                                    {
+                                        this.auth_error = Some(format!(
+                                            "Não abri o navegador ({error}). Abra: {}",
+                                            code.verification_uri_complete
+                                        ));
+                                        cx.notify();
+                                    }
+                                }))
+                                .child(crate::ui::botao(
+                                    "auth-open-inner",
+                                    "Abrir página",
+                                    crate::ui::BotaoVariante::Primario,
+                                )),
+                        )
+                        .child(
+                            div()
+                                .id("auth-cancel")
+                                .px(px(16.0))
+                                .py(px(8.0))
+                                .rounded(px(8.0))
+                                .border_1()
+                                .border_color(gpui_kit::rgba(color::BORDER))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(cancel) = &this.auth_cancel {
+                                        cancel.send_replace(true);
+                                    }
+                                    this.auth_code = None;
+                                    this.auth_busy = false;
+                                    cx.notify();
+                                }))
+                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                .child("Cancelar"),
+                        ),
+                );
+        } else if self.auth_busy {
+            content = content.child(
                 div()
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child("Abra o link, confirme o código e volte — a sessão fica guardada no cofre do sistema."),
-            )
-            .child(
+                    .child("Gerando código…"),
+            );
+        } else {
+            content = content
+                .child(
+                    div()
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child("Abra o link, confirme o código e volte — a sessão fica guardada no cofre do sistema."),
+                )
+                .child(
+                    div()
+                        .id("start-login")
+                        .px(px(20.0))
+                        .py(px(10.0))
+                        .rounded(px(999.0))
+                        .cursor_pointer()
+                        .bg(gpui_kit::rgba(color::ACCENT))
+                        .text_color(gpui_kit::rgba(color::BACKGROUND))
+                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                        .on_click(cx.listener(|this, _, _, cx| this.start_login(cx)))
+                        .child("Entrar com código"),
+                );
+        }
+        if let Some(error) = &self.auth_error {
+            content = content.child(
                 div()
-                    .id("start-login")
-                    .px(px(20.0))
-                    .py(px(10.0))
-                    .rounded(px(999.0))
-                    .cursor_pointer()
-                    .bg(gpui_kit::rgba(color::ACCENT))
-                    .text_color(gpui_kit::rgba(color::BACKGROUND))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let (tx, rx) = async_channel::bounded::<bool>(1);
-                        std::thread::spawn(move || {
-                            let ok = crate::runtime::runtime()
-                                .block_on(crate::session::login_device())
-                                .is_ok();
-                            let _ = tx.try_send(ok);
-                        });
-                        this._play_task = Some(cx.spawn(async move |this, cx| {
-                            if rx.recv().await == Ok(true) {
-                                let _ = this.update(cx, |shell, cx| {
-                                    shell.api = crate::session::restore_api();
-                                    shell.view = View::Home;
-                                    cx.notify();
-                                });
-                            }
-                        }));
-                    }))
-                    .child("Entrar com código"),
-            )
+                    .text_color(gpui_kit::rgba(0xFF5A5FFF))
+                    .child(error.clone()),
+            );
+        }
+        content
     }
 
     fn mixes(&self, cx: &mut Context<Self>) -> impl IntoElement {

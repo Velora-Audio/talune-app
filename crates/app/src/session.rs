@@ -53,22 +53,47 @@ pub fn restore_api() -> Option<Arc<TidalApi>> {
     load_grant().map(api_from_grant)
 }
 
-/// Login por código de dispositivo: imprime a URL, abre no navegador e
-/// espera a autorização. Devolve a API pronta.
-pub async fn login_device() -> Result<Arc<TidalApi>, Box<dyn std::error::Error + Send + Sync>> {
+/// Começa um login por código de dispositivo: devolve o código para a UI
+/// mostrar e o canal de cancelamento (`send_replace(true)` cancela).
+pub async fn device_begin() -> Result<
+    (
+        talune_tidal::auth::DeviceCode,
+        tokio::sync::watch::Sender<bool>,
+    ),
+    Box<dyn std::error::Error + Send + Sync>,
+> {
     let http = http_client();
     let ep = Endpoints::default();
     let cfg = ClientConfig::device(&ClientIds::default());
     let code = device_start(&http, &ep, &cfg).await?;
-    println!(
-        "Abra {} e confirme o código {}",
-        code.verification_uri, code.user_code
-    );
-    let _ = open::that(&code.verification_uri);
-    let (_tx, rx) = tokio::sync::watch::channel(false);
-    let grant = device_poll(&http, &ep, &cfg, &code, rx).await?;
+    let (tx, _rx) = tokio::sync::watch::channel(false);
+    Ok((code, tx))
+}
+
+/// Espera a autorização de um `device_begin`, guarda a sessão e devolve
+/// a API pronta. Cancelar pelo `Sender` encerra com erro.
+pub async fn device_finish(
+    code: talune_tidal::auth::DeviceCode,
+    cancel: tokio::sync::watch::Receiver<bool>,
+) -> Result<Arc<TidalApi>, Box<dyn std::error::Error + Send + Sync>> {
+    let http = http_client();
+    let ep = Endpoints::default();
+    let cfg = ClientConfig::device(&ClientIds::default());
+    let grant = device_poll(&http, &ep, &cfg, &code, cancel).await?;
     save_grant(&grant);
     Ok(api_from_grant(grant))
+}
+
+/// Login por código de dispositivo: imprime a URL, abre no navegador e
+/// espera a autorização. Devolve a API pronta.
+pub async fn login_device() -> Result<Arc<TidalApi>, Box<dyn std::error::Error + Send + Sync>> {
+    let (code, tx) = device_begin().await?;
+    println!(
+        "Abra {} e confirme o código {}",
+        code.verification_uri_complete, code.user_code
+    );
+    let _ = open::that(&code.verification_uri_complete);
+    device_finish(code, tx.subscribe()).await
 }
 
 #[cfg(test)]
