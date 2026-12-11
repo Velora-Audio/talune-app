@@ -521,11 +521,9 @@ impl Shell {
                 .overflow_x_scroll();
             for card in &rail.cards {
                 cards = cards.child(
-                    v_flex()
+                    div()
                         .id(card.id.clone())
-                        .w(px(176.0))
                         .flex_shrink_0()
-                        .gap(px(8.0))
                         .cursor_pointer()
                         .on_click(cx.listener({
                             let card = card.clone();
@@ -534,74 +532,7 @@ impl Shell {
                                 cx.notify();
                             }
                         }))
-                        .child(match &card.image {
-                            Some(url) => div()
-                                .w(px(176.0))
-                                .h(if card.tipo == fake::CardTipo::Video {
-                                    px(99.0)
-                                } else {
-                                    px(176.0)
-                                })
-                                .rounded(if card.tipo == fake::CardTipo::Artist {
-                                    px(999.0)
-                                } else {
-                                    px(8.0)
-                                })
-                                .overflow_hidden()
-                                .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
-                                .into_any_element(),
-                            None => div()
-                                .w(px(176.0))
-                                .h(if card.tipo == fake::CardTipo::Video {
-                                    px(99.0)
-                                } else {
-                                    px(176.0)
-                                })
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(if card.tipo == fake::CardTipo::Artist {
-                                    px(999.0)
-                                } else {
-                                    px(8.0)
-                                })
-                                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                .text_size(px(24.0))
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                .child(card.title.chars().next().unwrap_or('?').to_string())
-                                .into_any_element(),
-                        })
-                        .child(
-                            h_flex()
-                                .gap(px(6.0))
-                                .items_center()
-                                .child(
-                                    div()
-                                        .text_size(px(14.0))
-                                        .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                        .child(card.title.clone()),
-                                )
-                                .when(card.explicito, |d| {
-                                    d.child(
-                                        div()
-                                            .px(px(3.0))
-                                            .rounded(px(2.0))
-                                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                            .text_size(px(9.0))
-                                            .font_weight(gpui_kit::FontWeight::BOLD)
-                                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                            .child("E"),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                .child(card.subtitle.clone()),
-                        ),
+                        .child(crate::ui::cartao(card, &format!("card-{}", card.id))),
                 );
             }
             content = content.child(
@@ -798,55 +729,7 @@ impl Shell {
                 ),
         );
         for (i, (name, artist, duration)) in tracks.into_iter().enumerate() {
-            rows = rows.child(
-                h_flex()
-                    .w_full()
-                    .h(px(size::TRACK_ROW))
-                    .items_center()
-                    .gap(px(12.0))
-                    .px(px(8.0))
-                    .rounded(px(8.0))
-                    .hover(|st| st.bg(gpui_kit::rgba(0xFFFFFF0F)))
-                    .child(
-                        div()
-                            .w(px(32.0))
-                            .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(format!("{:02}", i + 1)),
-                    )
-                    .child(
-                        div()
-                            .w(px(32.0))
-                            .h(px(32.0))
-                            .flex_shrink_0()
-                            .rounded(px(4.0))
-                            .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
-                    )
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_size(px(14.0))
-                                    .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                    .child(name),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                    .child(artist),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(duration),
-                    )
-                    .child(icon("bx-heart", color::TEXT_SECONDARY)),
-            );
+            rows = rows.child(crate::ui::linha_faixa(i, &name, &artist, &duration, false));
         }
         v_flex()
             .w_full()

@@ -8,6 +8,7 @@ mod session;
 mod settings;
 mod shell;
 mod theme;
+mod ui;
 
 use gpui_kit::{AppContext, WindowBounds, px, size};
 use shell::Shell;
