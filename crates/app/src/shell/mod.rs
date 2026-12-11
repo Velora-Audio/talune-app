@@ -62,6 +62,8 @@ pub struct Shell {
     scroll: gpui_kit::ScrollHandle,
     last_view_key: String,
     muted: bool,
+    shuffle: bool,
+    repeat_on: bool,
     search_focused: bool,
     focus: FocusHandle,
     _home_task: Option<Task<()>>,
@@ -166,6 +168,8 @@ impl Shell {
             scroll: gpui_kit::ScrollHandle::new(),
             last_view_key: String::new(),
             muted: false,
+            shuffle: false,
+            repeat_on: false,
             search_focused: false,
             focus: focus_handle,
             _home_task: None,
@@ -1092,6 +1096,7 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
                     .child(self.strings.settings),
             )
+            .child(self.section_title("Áudio"))
             .child(row("GPU".into(), self.gpu_label.clone()))
             .child(
                 h_flex()
@@ -1123,7 +1128,10 @@ impl Shell {
                             .child(self.discrete_label.clone()),
                     ),
             )
+            .child(self.section_title("Idioma"))
             .child(row("Idioma / Language".into(), self.locale_name.clone()))
+            .child(self.section_title("Sistema"))
+            .child(row("Versão".into(), "0.1.0".into()))
             .child(
                 h_flex()
                     .id("cycle-quality")
@@ -1305,6 +1313,38 @@ impl Shell {
             .gap(px(20.0))
             .pt(px(24.0))
             .child(
+                h_flex()
+                    .gap(px(2.0))
+                    .p(px(2.0))
+                    .rounded(px(999.0))
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .child(
+                        div()
+                            .px(px(12.0))
+                            .py(px(6.0))
+                            .rounded(px(999.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child("Fila"),
+                    )
+                    .child(
+                        div()
+                            .px(px(12.0))
+                            .py(px(6.0))
+                            .rounded(px(999.0))
+                            .bg(gpui_kit::rgba(0x33FFEE1A))
+                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .child("Letras"),
+                    )
+                    .child(
+                        div()
+                            .px(px(12.0))
+                            .py(px(6.0))
+                            .rounded(px(999.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child("Compartilhar"),
+                    ),
+            )
+            .child(
                 div()
                     .w(px(320.0))
                     .h(px(320.0))
@@ -1412,7 +1452,23 @@ impl Shell {
                         h_flex()
                             .items_center()
                             .gap(px(16.0))
-                            .child(ctrl("bx-shuffle", color::TEXT_SECONDARY))
+                            .child(
+                                div()
+                                    .id("toggle-shuffle")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.shuffle = !this.shuffle;
+                                        cx.notify();
+                                    }))
+                                    .child(ctrl(
+                                        "bx-shuffle",
+                                        if self.shuffle {
+                                            color::ACCENT
+                                        } else {
+                                            color::TEXT_SECONDARY
+                                        },
+                                    )),
+                            )
                             .child(ctrl("bx-skip-previous", color::TEXT_PRIMARY))
                             .child(
                                 div()
@@ -1433,7 +1489,23 @@ impl Shell {
                                     )),
                             )
                             .child(ctrl("bx-skip-next", color::TEXT_PRIMARY))
-                            .child(ctrl("bx-repeat", color::TEXT_SECONDARY)),
+                            .child(
+                                div()
+                                    .id("toggle-repeat")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.repeat_on = !this.repeat_on;
+                                        cx.notify();
+                                    }))
+                                    .child(ctrl(
+                                        "bx-repeat",
+                                        if self.repeat_on {
+                                            color::ACCENT
+                                        } else {
+                                            color::TEXT_SECONDARY
+                                        },
+                                    )),
+                            ),
                     )
                     .child(
                         h_flex()
@@ -1493,15 +1565,38 @@ impl Shell {
                     )
                     .child(
                         div()
+                            .id("quality-pill")
                             .px(px(8.0))
                             .py(px(2.0))
                             .rounded(px(999.0))
                             .border_1()
-                            .border_color(gpui_kit::rgba(color::ACCENT))
+                            .border_color(gpui_kit::rgba(match self.settings.quality.as_str() {
+                                "hi_res" => 0xFFD432FF,
+                                _ => color::ACCENT,
+                            }))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.settings.quality = match this.settings.quality.as_str() {
+                                    "low" => "lossless".into(),
+                                    "lossless" => "hi_res".into(),
+                                    _ => "low".into(),
+                                };
+                                if let Some(dirs) = &this.dirs {
+                                    let _ = this.settings.save(dirs);
+                                }
+                                cx.notify();
+                            }))
                             .text_size(px(10.0))
                             .font_weight(gpui_kit::FontWeight::BOLD)
-                            .text_color(gpui_kit::rgba(color::ACCENT))
-                            .child("LOSSLESS"),
+                            .text_color(gpui_kit::rgba(match self.settings.quality.as_str() {
+                                "hi_res" => 0xFFD432FF,
+                                _ => color::ACCENT,
+                            }))
+                            .child(match self.settings.quality.as_str() {
+                                "low" => "LOW",
+                                "hi_res" => "HI-RES",
+                                _ => "LOSSLESS",
+                            }),
                     )
                     .child(
                         div()
