@@ -1,0 +1,20 @@
+[package]
+name = "talune-app"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "talune"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = { workspace = true }
+log = { workspace = true }
+env_logger = { workspace = true }
+
+[dev-dependencies]
+ttf-parser = { workspace = true }
+
+[lints]
+workspace = true

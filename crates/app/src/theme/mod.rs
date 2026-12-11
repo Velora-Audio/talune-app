@@ -1,0 +1,62 @@
+pub mod tokens;
+
+use std::borrow::Cow;
+
+use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
+use gpui_kit::{App, SharedString};
+
+const EMBEDDED_FONTS: [&[u8]; 4] = [
+    include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
+    include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
+    include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+    include_bytes!("../../assets/fonts/Geist-Bold.ttf"),
+];
+
+fn hex(c: u32) -> SharedString {
+    format!("#{c:08x}").into()
+}
+
+/// Registra a Geist e aplica o tema escuro do Talune.
+/// Deve rodar depois de `gpui_kit::init` e antes de abrir qualquer janela.
+pub fn init(cx: &mut App) {
+    cx.text_system()
+        .add_fonts(EMBEDDED_FONTS.iter().copied().map(Cow::Borrowed).collect())
+        .expect("falha ao registrar a fonte Geist");
+
+    let mut config = ThemeConfig::default();
+    config.name = "Talune Dark".into();
+    config.mode = ThemeMode::Dark;
+    config.font_family = Some("Geist".into());
+    config.font_size = Some(14.0);
+    config.radius = Some(tokens::size::RADIUS_ART as usize);
+    let colors = &mut config.colors;
+    colors.background = Some(hex(tokens::color::BACKGROUND));
+    colors.foreground = Some(hex(tokens::color::TEXT_PRIMARY));
+    colors.muted_foreground = Some(hex(tokens::color::TEXT_MUTED));
+    colors.muted = Some(hex(tokens::color::SURFACE));
+    colors.border = Some(hex(tokens::color::BORDER));
+    colors.primary = Some(hex(tokens::color::ACCENT));
+    colors.primary_foreground = Some(hex(tokens::color::BACKGROUND));
+    colors.secondary = Some(hex(tokens::color::SURFACE_RAISED));
+    colors.accent = Some(hex(tokens::color::SURFACE_RAISED));
+    colors.accent_foreground = Some(hex(tokens::color::TEXT_PRIMARY));
+
+    let config = std::rc::Rc::new(config);
+    Theme::update(cx, |theme| theme.apply_config(&config));
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn font_family_is_geist() {
+        let data = include_bytes!("../../assets/fonts/Geist-Regular.ttf");
+        let face = ttf_parser::Face::parse(data, 0).expect("TTF Geist válido");
+        let name = face
+            .names()
+            .into_iter()
+            .find(|n| n.name_id == ttf_parser::name_id::FAMILY)
+            .and_then(|n| n.to_string())
+            .expect("família presente");
+        assert_eq!(name, "Geist");
+    }
+}
