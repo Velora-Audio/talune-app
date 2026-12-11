@@ -21,7 +21,7 @@ quando há sessão. Não é um esqueleto: cada rota vira uma View na shell.
 | `Creditos.svelte` | `View::Credits` (no Detail) | `api.album_credits` | nova |
 | `Queue.svelte`/`FilaPainel` | painel de fila lateral | engine queue | nova |
 | `Auth.svelte` | tela Entrar | device flow (`--login`) | nova (botão dispara login) |
-| `Atividade`, `Mixes`, `Uploads`, `Video`, `ViewAll`, `NaoEncontrada` | views próprias | api correspondente | por último |
+| Atividade/Mixes/Uploads/Video/ViewAll/NaoEncontrada | views próprias | fake→real | prontas |
 
 ## Componentes (client/src/components → GPUI)
 
