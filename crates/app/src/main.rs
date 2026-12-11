@@ -62,24 +62,58 @@ fn main() {
     let app_settings = talune_platform::paths::AppDirs::for_app("com", "talune", "Talune")
         .map(|dirs| settings::Settings::load(&dirs))
         .unwrap_or_default();
-    if gpu::apply_discrete_gpu_env(app_settings.prefer_discrete_gpu) {
+    let applied_dri_prime = gpu::apply_discrete_gpu_env(app_settings.prefer_discrete_gpu);
+    if applied_dri_prime {
         log::info!(target: "talune_app::perf", "GPU dedicada preferida: DRI_PRIME=1 aplicado");
     }
 
     let locale = app_settings.locale;
+    let discrete_label = if app_settings.prefer_discrete_gpu {
+        "ligada".to_string()
+    } else {
+        "desligada".to_string()
+    };
+    let gpu_label = if applied_dri_prime {
+        "automática (DRI_PRIME=1)".to_string()
+    } else {
+        "padrão do sistema".to_string()
+    };
     gpui_kit::application().run(move |cx| {
         gpui_kit::init(cx);
         theme::init(cx);
 
         let bounds = gpui_kit::Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: None,
-            ..Default::default()
+        let open = |cx: &mut gpui_kit::App, fell_back: bool| {
+            let gpu_label = gpu_label.clone();
+            let discrete_label = discrete_label.clone();
+            let options = gpui_kit::WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: None,
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, move |window, cx| {
+                cx.new(|cx| {
+                    Shell::new(
+                        window,
+                        cx,
+                        session::restore_api(),
+                        locale,
+                        fell_back,
+                        gpu_label,
+                        discrete_label,
+                    )
+                })
+            })
         };
-        gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| Shell::new(window, cx, session::restore_api(), locale))
-        })
-        .expect("failed to open window");
+        if let Err(error) = open(cx, false) {
+            if gpu::should_retry_without_dri_prime(applied_dri_prime, true) {
+                log::warn!("GPU dedicada indisponível; usando a GPU padrão ({error})");
+                // SAFETY: ainda não há janela; o carregador relê o ambiente.
+                unsafe { std::env::remove_var(gpu::DRI_PRIME_VAR) };
+                open(cx, true).expect("failed to open window");
+            } else {
+                panic!("failed to open window: {error}");
+            }
+        }
     });
 }

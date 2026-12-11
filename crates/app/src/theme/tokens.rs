@@ -1,6 +1,7 @@
 //! Tokens do Talune, traduzidos de `talune-app/client/src/styles/tokens.css`.
 //! Valores hex são o contrato visual: mudá-los exige mudar o CSS antes.
 
+#[allow(dead_code)] // contrato visual completo: nem todo token tem uso ainda
 pub mod color {
     /// `--tl-color-accent: #33FFEE`
     pub const ACCENT: u32 = 0x33FFEEFF;
@@ -74,6 +75,7 @@ pub mod color {
     pub const QUALITY_MASTER_STROKE: u32 = 0xFFD43280;
 }
 
+#[allow(dead_code)] // idem: contrato do CSS, uso cresce com as telas
 pub mod size {
     /// `--tl-size-rail: 15rem`
     pub const RAIL: f32 = 240.0;
@@ -155,6 +157,7 @@ pub mod size {
     pub const WINDOW_MIN_WIDTH: f32 = 960.0;
 }
 
+#[allow(dead_code)] // idem: contrato do CSS
 pub mod space {
     /// `--tl-space-xxs: 0.125rem`
     pub const XXS: f32 = 2.0;

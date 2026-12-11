@@ -2,14 +2,28 @@ use std::sync::Arc;
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Task, Window, div, px};
+use gpui_kit::{
+    Context, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
+    Styled, Task, Window, div, px,
+};
 use talune_tidal::api::TidalApi;
 
 use crate::fake;
 use crate::i18n;
 use crate::theme::tokens::{color, size};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View {
+    Home,
+    Settings,
+}
+
 pub struct Shell {
+    view: View,
+    fell_back: bool,
+    gpu_label: String,
+    discrete_label: String,
+    locale_name: String,
     strings: i18n::RailStrings,
     rails: Vec<fake::Rail>,
     tracks: Vec<fake::Track>,
@@ -17,8 +31,25 @@ pub struct Shell {
 }
 
 impl Shell {
-    pub fn new(_window: &mut Window, cx: &mut Context<Self>, api: Option<Arc<TidalApi>>, locale: crate::settings::Locale) -> Self {
+    pub fn new(
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+        api: Option<Arc<TidalApi>>,
+        locale: crate::settings::Locale,
+        fell_back: bool,
+        gpu_label: String,
+        discrete_label: String,
+    ) -> Self {
         let mut this = Self {
+            view: View::Home,
+            fell_back,
+            gpu_label,
+            discrete_label,
+            locale_name: match locale {
+                crate::settings::Locale::PtBr => "Português (Brasil)".into(),
+                crate::settings::Locale::En => "English".into(),
+                crate::settings::Locale::Es => "Español".into(),
+            },
             strings: i18n::rail(locale),
             rails: fake::home(),
             tracks: fake::tracks(20),
@@ -41,14 +72,19 @@ impl Shell {
         this
     }
 
-    fn sidebar(&self) -> impl IntoElement {
-        let item = |label: &str, active: bool| {
+    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let item = |label: &str, active: bool, view: View, cx: &mut Context<Self>| {
             div()
+                .id(label.to_string())
                 .h(px(size::SIDEBAR_ROW))
                 .flex()
                 .items_center()
                 .px(px(12.0))
                 .rounded(px(size::RADIUS_ART))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.view = view;
+                    cx.notify();
+                }))
                 .when(active, |d| d.bg(gpui_kit::rgba(color::SURFACE_RAISED)))
                 .text_color(gpui_kit::rgba(if active {
                     color::TEXT_PRIMARY
@@ -70,12 +106,67 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::ACCENT))
                     .child("Talune"),
             )
-            .child(item(self.strings.music, true))
-            .child(item(self.strings.explore, false))
-            .child(item(self.strings.feed, false))
-            .child(item(self.strings.collection, false))
-            .child(item(self.strings.playlists, false))
-            .child(item(self.strings.recently, false))
+            .child(item(
+                self.strings.music,
+                self.view == View::Home,
+                View::Home,
+                cx,
+            ))
+            .child(item(self.strings.explore, false, View::Home, cx))
+            .child(item(self.strings.feed, false, View::Home, cx))
+            .child(item(self.strings.collection, false, View::Home, cx))
+            .child(item(self.strings.playlists, false, View::Home, cx))
+            .child(item(self.strings.recently, false, View::Home, cx))
+            .child(div().flex_1())
+            .child(item(
+                self.strings.settings,
+                self.view == View::Settings,
+                View::Settings,
+                cx,
+            ))
+    }
+
+    fn settings_view(&self) -> impl IntoElement {
+        let row = |label: String, value: String| {
+            h_flex()
+                .w_full()
+                .justify_between()
+                .py(px(8.0))
+                .child(
+                    div()
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                        .child(value),
+                )
+        };
+        v_flex()
+            .flex_1()
+            .w_full()
+            .p(px(20.0))
+            .gap(px(8.0))
+            .child(
+                div()
+                    .text_size(px(18.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child(self.strings.settings),
+            )
+            .child(row("GPU".into(), self.gpu_label.clone()))
+            .child(row(
+                "Aceleração por GPU dedicada".into(),
+                self.discrete_label.clone(),
+            ))
+            .child(row("Idioma".into(), self.locale_name.clone()))
+            .when(self.fell_back, |d| {
+                d.child(
+                    div()
+                        .text_color(gpui_kit::rgba(color::ACCENT))
+                        .child("GPU dedicada indisponível; usando a GPU padrão."),
+                )
+            })
     }
 
     fn top_bar(&self) -> impl IntoElement {
@@ -248,7 +339,7 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         v_flex()
             .size_full()
             .bg(gpui_kit::rgba(color::BACKGROUND))
@@ -257,14 +348,18 @@ impl Render for Shell {
                     .flex_1()
                     .w_full()
                     .min_h_0()
-                    .child(self.sidebar())
+                    .child(self.sidebar(cx))
                     .child(
                         v_flex()
                             .flex_1()
                             .min_w_0()
                             .h_full()
                             .child(self.top_bar())
-                            .child(self.home()),
+                            .child(if self.view == View::Settings {
+                                self.settings_view().into_any_element()
+                            } else {
+                                self.home().into_any_element()
+                            }),
                     ),
             )
             .child(self.player_bar())

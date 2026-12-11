@@ -27,20 +27,28 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { prefer_discrete_gpu: true, locale: Locale::default(), ui_scale: 1.0 }
+        Self {
+            prefer_discrete_gpu: true,
+            locale: Locale::default(),
+            ui_scale: 1.0,
+        }
     }
 }
 
 impl Settings {
     pub fn load(dirs: &AppDirs) -> Settings {
         let path = dirs.config.join("settings.json");
-        let Ok(text) = std::fs::read_to_string(&path) else { return Settings::default() };
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return Settings::default();
+        };
         serde_json::from_str(&text).unwrap_or_else(|_| {
             log::warn!("settings.json ilegível; usando padrões (arquivo preservado)");
             Settings::default()
         })
     }
 
+    /// Grava as configurações (a página Ajustes grava ao alternar).
+    #[allow(dead_code)] // ligado à página Ajustes quando os toggles editarem
     pub fn save(&self, dirs: &AppDirs) -> std::io::Result<()> {
         std::fs::create_dir_all(&dirs.config)?;
         let tmp = dirs.config.join("settings.json.tmp");

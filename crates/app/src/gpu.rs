@@ -49,3 +49,36 @@ pub fn apply_discrete_gpu_env(prefer_discrete: bool) -> bool {
     }
     false
 }
+
+/// Decide o retry da abertura da janela: só quando o app aplicou
+/// `DRI_PRIME=1` e a primeira abertura falhou — aí tenta uma vez sem ele
+/// (a discreta pode sumir no Wayland híbrido). Pura, para teste.
+pub fn should_retry_without_dri_prime(applied_dri_prime: bool, first_open_failed: bool) -> bool {
+    applied_dri_prime && first_open_failed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sem `DRI_PRIME` aplicado pelo app, nunca há retry — mesmo que a
+    /// abertura tenha falhado (a falha é de outra causa).
+    #[test]
+    fn sem_dri_prime_aplicado_nao_tenta_de_novo() {
+        assert!(!should_retry_without_dri_prime(false, false));
+        assert!(!should_retry_without_dri_prime(false, true));
+    }
+
+    /// Com o `DRI_PRIME` aplicado mas a janela abrindo bem, nada a refazer.
+    #[test]
+    fn dri_prime_aplicado_e_janela_ok_nao_tenta_de_novo() {
+        assert!(!should_retry_without_dri_prime(true, false));
+    }
+
+    /// Com o `DRI_PRIME` aplicado e a primeira abertura falhando, tenta de
+    /// novo sem ele (uma vez, no `main`).
+    #[test]
+    fn dri_prime_aplicado_e_janela_falhou_tenta_sem_ele() {
+        assert!(should_retry_without_dri_prime(true, true));
+    }
+}
