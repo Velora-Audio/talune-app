@@ -272,6 +272,7 @@ struct WgpuRendererCore {
     backdrop_small_a: Option<wgpu::Texture>,
     backdrop_small_b: Option<wgpu::Texture>,
     backdrop_size: (u32, u32),
+    backdrop_fingerprint: Option<u64>,
     backdrop_bg_full: Option<wgpu::BindGroup>,
     backdrop_bg_small_a: Option<wgpu::BindGroup>,
     backdrop_bg_small_b: Option<wgpu::BindGroup>,
@@ -1360,15 +1361,25 @@ impl WgpuRenderer {
                 size.width.0 as u32,
                 size.height.0 as u32,
             );
-            core.skip_backdrops = true;
-            let full_view = core
-                .backdrop_full
-                .as_ref()
-                .unwrap()
-                .create_view(&wgpu::TextureViewDescriptor::default());
-            let _ = core.render_frame(scene, &full_view, size, wgpu::Color::TRANSPARENT);
-            core.skip_backdrops = false;
-            core.blur_backdrops(scene);
+            let fingerprint = WgpuRendererCore::backdrop_fingerprint(
+                scene,
+                size.width.0 as u32,
+                size.height.0 as u32,
+            );
+            if core.backdrop_blur_view.is_none()
+                || core.backdrop_fingerprint != Some(fingerprint)
+            {
+                core.skip_backdrops = true;
+                let full_view = core
+                    .backdrop_full
+                    .as_ref()
+                    .unwrap()
+                    .create_view(&wgpu::TextureViewDescriptor::default());
+                let _ = core.render_frame(scene, &full_view, size, wgpu::Color::TRANSPARENT);
+                core.skip_backdrops = false;
+                core.blur_backdrops(scene);
+                core.backdrop_fingerprint = Some(fingerprint);
+            }
         }
         if let Err(error) = core.render_frame(scene, &frame_view, size, wgpu::Color::TRANSPARENT) {
             log::error!("{error:#}");
@@ -1517,6 +1528,7 @@ impl WgpuRendererCore {
             backdrop_small_a: None,
             backdrop_small_b: None,
             backdrop_size: (0, 0),
+            backdrop_fingerprint: None,
             backdrop_bg_full: None,
             backdrop_bg_small_a: None,
             backdrop_bg_small_b: None,
@@ -1572,6 +1584,107 @@ impl WgpuRendererCore {
         })
     }
 
+    fn backdrop_fingerprint(scene: &Scene, width: u32, height: u32) -> u64 {
+        // FNV-1a só das primitivas sob os backdrops (expandidos em 128px):
+        // hover fora da topbar (play nos cards, fundo das linhas) não
+        // invalida o borrão; rolagem e cor dentro da região invalidam.
+        let rects: Vec<(f32, f32, f32, f32)> = scene
+            .backdrops
+            .iter()
+            .map(|b| {
+                let x0 = b.bounds.origin.x.as_f32() - 128.0;
+                let y0 = b.bounds.origin.y.as_f32() - 128.0;
+                let x1 = b.bounds.origin.x.as_f32() + b.bounds.size.width.as_f32() + 128.0;
+                let y1 = b.bounds.origin.y.as_f32() + b.bounds.size.height.as_f32() + 128.0;
+                (x0, y0, x1, y1)
+            })
+            .collect();
+        let hits = |bounds: &gpui::Bounds<gpui::ScaledPixels>| {
+            let (x, y) = (bounds.origin.x.as_f32(), bounds.origin.y.as_f32());
+            let (x1, y1) = (
+                x + bounds.size.width.as_f32(),
+                y + bounds.size.height.as_f32(),
+            );
+            rects
+                .iter()
+                .any(|&(rx0, ry0, rx1, ry1)| x < rx1 && x1 > rx0 && y < ry1 && y1 > ry0)
+        };
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut mix = |v: u64| {
+            h ^= v;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        };
+        mix(u64::from(width));
+        mix(u64::from(height));
+        for quad in &scene.quads {
+            if hits(&quad.bounds) {
+                mix(u64::from(quad.order));
+                mix(u64::from(quad.bounds.origin.x.as_f32().to_bits()));
+                mix(u64::from(quad.bounds.origin.y.as_f32().to_bits()));
+                mix(u64::from(quad.bounds.size.width.as_f32().to_bits()));
+                mix(u64::from(quad.bounds.size.height.as_f32().to_bits()));
+                match quad.background.as_solid() {
+                    Some(c) => {
+                        mix(u64::from(c.h.to_bits()));
+                        mix(u64::from(c.s.to_bits()));
+                        mix(u64::from(c.l.to_bits()));
+                        mix(u64::from(c.a.to_bits()));
+                    }
+                    None => mix(0xfeed),
+                }
+            }
+        }
+        for sprite in &scene.monochrome_sprites {
+            if hits(&sprite.bounds) {
+                mix(u64::from(sprite.order));
+                mix(sprite.tile.texture_id.index as u64);
+                mix(u64::from(sprite.bounds.origin.x.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.origin.y.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.size.width.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.size.height.as_f32().to_bits()));
+                mix(u64::from(sprite.color.h.to_bits()));
+                mix(u64::from(sprite.color.s.to_bits()));
+                mix(u64::from(sprite.color.l.to_bits()));
+                mix(u64::from(sprite.color.a.to_bits()));
+            }
+        }
+        for sprite in &scene.subpixel_sprites {
+            if hits(&sprite.bounds) {
+                mix(u64::from(sprite.order));
+                mix(sprite.tile.texture_id.index as u64);
+                mix(u64::from(sprite.bounds.origin.x.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.origin.y.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.size.width.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.size.height.as_f32().to_bits()));
+                mix(u64::from(sprite.color.h.to_bits()));
+                mix(u64::from(sprite.color.s.to_bits()));
+                mix(u64::from(sprite.color.l.to_bits()));
+                mix(u64::from(sprite.color.a.to_bits()));
+            }
+        }
+        for sprite in &scene.polychrome_sprites {
+            if hits(&sprite.bounds) {
+                mix(u64::from(sprite.order));
+                mix(sprite.tile.texture_id.index as u64);
+                mix(u64::from(sprite.bounds.origin.x.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.origin.y.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.size.width.as_f32().to_bits()));
+                mix(u64::from(sprite.bounds.size.height.as_f32().to_bits()));
+                mix(u64::from(sprite.opacity.to_bits()));
+            }
+        }
+        mix(scene.backdrops.len() as u64);
+        for backdrop in &scene.backdrops {
+            mix(u64::from(backdrop.order));
+            mix(u64::from(backdrop.bounds.origin.x.as_f32().to_bits()));
+            mix(u64::from(backdrop.bounds.origin.y.as_f32().to_bits()));
+            mix(u64::from(backdrop.bounds.size.width.as_f32().to_bits()));
+            mix(u64::from(backdrop.bounds.size.height.as_f32().to_bits()));
+            mix(u64::from(backdrop.blur.as_f32().to_bits()));
+        }
+        h
+    }
+
     fn prepare_backdrop(&mut self, format: wgpu::TextureFormat, width: u32, height: u32) {
         if self.backdrop_size == (width, height) && self.backdrop_full.is_some() {
             return;
@@ -1591,6 +1704,7 @@ impl WgpuRendererCore {
         ));
         self.backdrop_bg_full = None;
         self.backdrop_bg_small_a = None;
+        self.backdrop_fingerprint = None;
         self.backdrop_bg_small_b = None;
         self.backdrop_size = (width, height);
     }

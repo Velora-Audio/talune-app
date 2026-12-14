@@ -84,6 +84,7 @@ impl Scene {
         self.polychrome_sprites.clear();
         self.surfaces.clear();
         self.native_views.clear();
+        self.backdrops.clear();
         self.animations.clear();
     }
 

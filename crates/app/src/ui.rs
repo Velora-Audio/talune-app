@@ -153,13 +153,14 @@ pub fn linha_faixa(
     curtido: bool,
 ) -> impl IntoElement {
     h_flex()
+        .id(format!("linha-faixa-{idx}"))
         .w_full()
         .h(px(48.0))
         .items_center()
         .gap(px(12.0))
         .px(px(8.0))
         .rounded(px(8.0))
-        .when(tocando, |d| d.bg(gpui_kit::rgba(0x33FFEE1A)))
+        .when(tocando, |d| d.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
         .when(selecionada && !tocando, |d| {
             d.bg(gpui_kit::rgba(color::OVERLAY_SELECTED))
         })
@@ -206,7 +207,11 @@ pub fn linha_faixa(
                         .overflow_hidden()
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
-                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                        .text_color(if tocando {
+                            gpui_kit::rgba(color::ACCENT)
+                        } else {
+                            gpui_kit::rgba(color::TEXT_PRIMARY)
+                        })
                         .child(name.to_string()),
                 )
                 .when(artist.is_some(), |d| {

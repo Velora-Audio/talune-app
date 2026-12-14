@@ -2668,10 +2668,18 @@ impl Shell {
         cx.notify();
     }
 
-    fn context_menu_overlay(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn context_menu_overlay(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(menu) = &self.context_menu else {
             return div().into_any_element();
         };
+        // Dropdown nunca cortado: encosta na borda (abre para a esquerda/cima).
+        let viewport = window.viewport_size();
+        let menu_x = menu
+            .x
+            .clamp(0.0, (viewport.width.as_f32() - 280.0).max(0.0));
+        let menu_y = menu
+            .y
+            .clamp(0.0, (viewport.height.as_f32() - 420.0).max(0.0));
         let mut lista = v_flex().w_full().gap(px(2.0));
         if let Some(confirm) = &menu.confirm {
             let (titulo, descricao) = match confirm {
@@ -3085,8 +3093,8 @@ impl Shell {
                 div()
                     .id("context-menu")
                     .absolute()
-                    .left(px(menu.x))
-                    .top(px(menu.y))
+                    .left(px(menu_x))
+                    .top(px(menu_y))
                     .w(px(280.0))
                     .max_h(px(420.0))
                     .overflow_y_scroll()
@@ -5722,10 +5730,11 @@ impl Shell {
                     .rounded(px(size::RADIUS_SM))
                     .border_b_1()
                     .border_color(gpui_kit::rgba(color::BORDER))
-                    .when(tocando, |d| d.bg(gpui_kit::rgba(color::ACCENT_TINT)))
+                    .when(tocando, |d| d.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
                     .when(selecionada && !tocando, |d| {
                         d.bg(gpui_kit::rgba(color::OVERLAY_HOVER))
                     })
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
                     .child(
                         h_flex()
                             .w_full()
@@ -9570,7 +9579,7 @@ impl Render for Shell {
                 d.child(self.player_pill(cx))
             })
             .when(self.context_menu.is_some(), |d| {
-                d.child(self.context_menu_overlay(cx))
+                d.child(self.context_menu_overlay(window, cx))
             })
             .when(self.share_open.is_some(), |d| {
                 d.child(self.share_overlay(cx))
