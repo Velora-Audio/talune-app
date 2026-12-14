@@ -2672,14 +2672,29 @@ impl Shell {
         let Some(menu) = &self.context_menu else {
             return div().into_any_element();
         };
-        // Dropdown nunca cortado: encosta na borda (abre para a esquerda/cima).
+        // Dropdown inteiro, sem corte nem scroll: vira para a esquerda/cima
+        // quando não cabe a partir do clique.
         let viewport = window.viewport_size();
         let menu_x = menu
             .x
             .clamp(0.0, (viewport.width.as_f32() - 280.0).max(0.0));
-        let menu_y = menu
-            .y
-            .clamp(0.0, (viewport.height.as_f32() - 420.0).max(0.0));
+        let mut altura = 8.0f32;
+        for item in self.menu_itens(&menu.alvo) {
+            altura += match item {
+                MenuEntrada::Item(_, _) => 34.0,
+                MenuEntrada::Separador => 9.0,
+            };
+        }
+        if menu.confirm.is_some() {
+            altura += 72.0;
+        }
+        if menu.prompt.is_some() {
+            altura += 44.0;
+        }
+        if menu.picker.is_some() || menu.folder_picker.is_some() {
+            altura += 240.0;
+        }
+        let menu_y = menu.y.min((viewport.height.as_f32() - altura).max(0.0));
         let mut lista = v_flex().w_full().gap(px(2.0));
         if let Some(confirm) = &menu.confirm {
             let (titulo, descricao) = match confirm {
@@ -3096,7 +3111,7 @@ impl Shell {
                     .left(px(menu_x))
                     .top(px(menu_y))
                     .w(px(280.0))
-                    .max_h(px(420.0))
+                    .max_h(px(viewport.height.as_f32()))
                     .overflow_y_scroll()
                     .track_scroll(&self.context_menu_scroll)
                     .rounded(px(size::RADIUS_MD))
