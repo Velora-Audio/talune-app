@@ -129,9 +129,8 @@ fn main() {
                         appears_transparent: true,
                         traffic_light_position: Some(gpui_kit::point(px(22.0), px(30.0))),
                     }),
-                    // Moldura própria em todos os sistemas (como no
-                    // Tauri no Windows): Linux pede Client e desenha a
-                    // barra; macOS usa traffic lights nativas em (22, 30).
+                    // Como no Tauri no Windows: Linux desenha a barra;
+                    // macOS usa traffic lights nativas em (22, 30).
                     window_decorations: Some(gpui_kit::WindowDecorations::Client),
                     app_owns_titlebar_drag: true,
                     // Mesmo app_id do Tauri: Plasma/GNOME casam ícone,
