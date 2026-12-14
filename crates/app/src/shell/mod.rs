@@ -1420,8 +1420,10 @@ impl Shell {
                 .await;
             let _ = this.update(cx, |shell, _| {
                 shell.settings.window_state = Some(atual);
-                if let Some(dirs) = &shell.dirs {
-                    let _ = shell.settings.save(dirs);
+                if let Some(dirs) = &shell.dirs
+                    && let Err(error) = shell.settings.save(dirs)
+                {
+                    log::warn!("geometria da janela não salva: {error}");
                 }
             });
         }));
