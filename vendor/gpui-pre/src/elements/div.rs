@@ -3462,22 +3462,25 @@ impl Interactivity {
 
                     let mut delta_x = match overflow.x {
                         Overflow::Scroll if !delta.x.is_zero() => delta.x,
-                        Overflow::Scroll
-                            if !restrict_scroll_to_axis && overflow.y != Overflow::Scroll =>
-                        {
-                            delta.y
-                        }
                         _ => Pixels::ZERO,
                     };
                     let mut delta_y = match overflow.y {
                         Overflow::Scroll if !delta.y.is_zero() => delta.y,
-                        Overflow::Scroll
-                            if !restrict_scroll_to_axis && overflow.x != Overflow::Scroll =>
-                        {
-                            delta.x
-                        }
                         _ => Pixels::ZERO,
                     };
+                    // Eixo único: gesto dominante no outro eixo passa para o ancestral.
+                    if overflow.x == Overflow::Scroll
+                        && overflow.y != Overflow::Scroll
+                        && delta.y.abs() > delta.x.abs()
+                    {
+                        delta_x = Pixels::ZERO;
+                    }
+                    if overflow.y == Overflow::Scroll
+                        && overflow.x != Overflow::Scroll
+                        && delta.x.abs() >= delta.y.abs()
+                    {
+                        delta_y = Pixels::ZERO;
+                    }
                     if !allow_concurrent_scroll && !delta_x.is_zero() && !delta_y.is_zero() {
                         if delta_x.abs() > delta_y.abs() {
                             delta_y = Pixels::ZERO;
@@ -3488,6 +3491,9 @@ impl Interactivity {
                     scroll_offset.y += delta_y;
                     scroll_offset.x += delta_x;
                     if *scroll_offset != old_scroll_offset {
+                        if !allow_concurrent_scroll {
+                            cx.stop_propagation();
+                        }
                         cx.notify(current_view);
                     }
                 }
