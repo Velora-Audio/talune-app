@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use gpui_kit::Focusable;
 use gpui_kit::base::ElementExt;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
@@ -310,6 +311,9 @@ pub struct Shell {
     section_tracks: Vec<DetailTrack>,
     share_open: Option<(String, String)>,
     liked_tracks: std::collections::HashSet<u64>,
+    user_picture: Option<String>,
+    user_nome: String,
+    rail_scrolls: std::cell::RefCell<std::collections::HashMap<String, gpui_kit::ScrollHandle>>,
     liked_albums: std::collections::HashSet<u64>,
     liked_artists: std::collections::HashSet<u64>,
     liked_playlists: std::collections::HashSet<String>,
@@ -335,6 +339,7 @@ pub struct Shell {
     shuffle: bool,
     repeat_mode: talune_engine::RepeatMode,
     search_focused: bool,
+    search_expanded: bool,
     focus: FocusHandle,
     _home_task: Option<Task<()>>,
     _play_task: Option<Task<()>>,
@@ -384,7 +389,7 @@ pub(crate) fn card_of_album(album: &talune_model::Album) -> fake::Card {
             .map(|a| a.name.clone())
             .collect::<Vec<_>>()
             .join(", "),
-        image: album.cover.as_ref().map(|img| img.url(1280, 1280)),
+        image: album.cover.as_ref().map(|img| img.url(640, 640)),
         tipo: fake::CardTipo::Album,
         explicito: album.explicit,
         duration_secs: None,
@@ -396,7 +401,7 @@ pub(crate) fn card_of_artist(artist: &talune_model::Artist) -> fake::Card {
         id: format!("artist-{}", artist.id.0),
         title: artist.name.clone(),
         subtitle: String::new(),
-        image: artist.picture.as_ref().map(|img| img.url(1280, 1280)),
+        image: artist.picture.as_ref().map(|img| img.url(480, 480)),
         tipo: fake::CardTipo::Artist,
         explicito: false,
         duration_secs: None,
@@ -428,7 +433,7 @@ fn card_of_track(track: &talune_model::Track) -> fake::Card {
             .album
             .as_ref()
             .and_then(|a| a.cover.as_ref())
-            .map(|img| img.url(1280, 1280)),
+            .map(|img| img.url(640, 640)),
         tipo: fake::CardTipo::Track,
         explicito: track.explicit,
         duration_secs: Some(track.duration_secs),
@@ -444,7 +449,7 @@ fn card_of_playlist(playlist: &talune_model::Playlist) -> fake::Card {
             .square_image
             .as_ref()
             .or(playlist.image.as_ref())
-            .map(|img| img.url(1280, 1280)),
+            .map(|img| img.url(480, 480)),
         tipo: fake::CardTipo::Playlist,
         explicito: false,
         duration_secs: None,
@@ -555,7 +560,7 @@ fn rows_of(tracks: &[talune_model::Track]) -> Vec<DetailTrack> {
                 .album
                 .as_ref()
                 .and_then(|a| a.cover.as_ref())
-                .map(|img| img.url(1280, 1280)),
+                .map(|img| img.url(640, 640)),
             explicito: t.explicit,
             ai: t.ai,
         })
@@ -670,7 +675,7 @@ fn montar_atividade(itens: Vec<talune_model::RecentItem>) -> Vec<(String, Sideba
                         let texto = nomes.join(", ");
                         if texto.is_empty() { None } else { Some(texto) }
                     },
-                    cover: album.cover.as_ref().map(|img| img.url(1280, 1280)),
+                    cover: album.cover.as_ref().map(|img| img.url(640, 640)),
                     destino: RecentDestino::Album(album.id.0),
                     eh_artista: false,
                 },
@@ -680,7 +685,7 @@ fn montar_atividade(itens: Vec<talune_model::RecentItem>) -> Vec<(String, Sideba
                 SidebarRecent {
                     title: artist.name.clone(),
                     subtipo: None,
-                    cover: artist.picture.as_ref().map(|img| img.url(1280, 1280)),
+                    cover: artist.picture.as_ref().map(|img| img.url(480, 480)),
                     destino: RecentDestino::Artist(artist.id.0),
                     eh_artista: true,
                 },
@@ -697,7 +702,7 @@ fn montar_atividade(itens: Vec<talune_model::RecentItem>) -> Vec<(String, Sideba
                         .square_image
                         .as_ref()
                         .or(playlist.image.as_ref())
-                        .map(|img| img.url(1280, 1280)),
+                        .map(|img| img.url(480, 480)),
                     destino: RecentDestino::Playlist(playlist.id.0.clone()),
                     eh_artista: false,
                 },
@@ -747,7 +752,7 @@ fn montar_recentes(itens: Vec<talune_model::RecentItem>) -> Vec<SidebarRecent> {
                     } else {
                         Some(subtipo)
                     },
-                    cover: album.cover.as_ref().map(|img| img.url(1280, 1280)),
+                    cover: album.cover.as_ref().map(|img| img.url(640, 640)),
                     destino: RecentDestino::Album(album.id.0),
                     eh_artista: false,
                 }
@@ -761,7 +766,7 @@ fn montar_recentes(itens: Vec<talune_model::RecentItem>) -> Vec<SidebarRecent> {
                 SidebarRecent {
                     title: artist.name.clone(),
                     subtipo: None,
-                    cover: artist.picture.as_ref().map(|img| img.url(1280, 1280)),
+                    cover: artist.picture.as_ref().map(|img| img.url(480, 480)),
                     destino: RecentDestino::Artist(artist.id.0),
                     eh_artista: true,
                 }
@@ -782,7 +787,7 @@ fn montar_recentes(itens: Vec<talune_model::RecentItem>) -> Vec<SidebarRecent> {
                         .square_image
                         .as_ref()
                         .or(playlist.image.as_ref())
-                        .map(|img| img.url(1280, 1280)),
+                        .map(|img| img.url(480, 480)),
                     destino: RecentDestino::Playlist(playlist.id.0.clone()),
                     eh_artista: false,
                 }
@@ -831,7 +836,12 @@ impl Shell {
         cx.subscribe(&search_input, |this, _, event, cx| {
             match event {
                 InputEvent::Focus => this.search_focused = true,
-                InputEvent::Blur => this.search_focused = false,
+                InputEvent::Blur => {
+                    this.search_focused = false;
+                    if this.search_query.is_empty() {
+                        this.search_expanded = false;
+                    }
+                }
                 _ => {}
             }
             if matches!(event, InputEvent::PressEnter { .. }) {
@@ -946,6 +956,9 @@ impl Shell {
             section_tracks: Vec::new(),
             share_open: None,
             liked_tracks: std::collections::HashSet::new(),
+            user_picture: None,
+            user_nome: String::new(),
+            rail_scrolls: std::cell::RefCell::new(std::collections::HashMap::new()),
             liked_albums: std::collections::HashSet::new(),
             liked_artists: std::collections::HashSet::new(),
             liked_playlists: std::collections::HashSet::new(),
@@ -968,6 +981,7 @@ impl Shell {
             shuffle: false,
             repeat_mode: talune_engine::RepeatMode::Off,
             search_focused: false,
+            search_expanded: false,
             focus: focus_handle,
             _home_task: None,
             _play_task: None,
@@ -1017,6 +1031,20 @@ impl Shell {
                             if let Ok(ids) = artistas {
                                 shell.liked_artists = ids.ids.into_iter().collect();
                             }
+                            cx.notify();
+                        });
+                    }
+                })
+                .detach();
+            }
+            {
+                let api = api.clone();
+                let load = crate::runtime::spawn(async move { api.me().await });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(user)) = load.await {
+                        let _ = this.update(cx, |shell, cx| {
+                            shell.user_picture = user.picture.as_ref().map(|img| img.url(160, 160));
+                            shell.user_nome = user.name.clone();
                             cx.notify();
                         });
                     }
@@ -3165,7 +3193,7 @@ impl Shell {
                             .square_image
                             .as_ref()
                             .or(p.image.as_ref())
-                            .map(|img| img.url(1280, 1280)),
+                            .map(|img| img.url(480, 480)),
                     })
                     .collect();
                 let _ = this.update(cx, |shell, cx| {
@@ -3459,7 +3487,11 @@ impl Shell {
             .bg(gpui_kit::rgba(color::SURFACE_RAISED));
         match cover {
             Some(url) => base
-                .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
+                .child(
+                    img(crate::ui::url_redimensionada(url, 160))
+                        .size_full()
+                        .object_fit(ObjectFit::Cover),
+                )
                 .into_any_element(),
             None => base
                 .flex()
@@ -3901,13 +3933,21 @@ impl Shell {
                 .border_color(gpui_kit::rgba(color::BORDER))
                 .when(self.settings.transparency, |d| {
                     d.backdrop_blur(px(24.0))
-                        .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
+                        .backdrop_tint(gpui_kit::rgba(color::TOPBAR_TINT), 0.62)
                 })
                 .when(!self.settings.transparency, |d| {
-                    d.bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
+                    d.bg(gpui_kit::rgba(color::SURFACE_RAISED))
                 })
                 .child(content)
         };
+        let expandida = self.search_expanded || !self.search_input.read(cx).value().is_empty();
+        let iniciais: String = self
+            .user_nome
+            .split_whitespace()
+            .take(2)
+            .filter_map(|parte| parte.chars().next())
+            .collect::<String>()
+            .to_uppercase();
         h_flex()
             .w_full()
             .flex_shrink_0()
@@ -3967,31 +4007,71 @@ impl Shell {
                 h_flex()
                     .items_center()
                     .gap(px(12.0))
-                    .child(
-                        h_flex()
-                            .w(px(320.0))
-                            .h(px(46.0))
-                            .items_center()
-                            .gap(px(8.0))
-                            .px(px(12.0))
-                            .rounded(px(999.0))
-                            .border_1()
-                            .border_color(gpui_kit::rgba(color::BORDER))
-                            .when(self.settings.transparency, |d| {
-                                d.backdrop_blur(px(24.0))
-                                    .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
-                            })
-                            .when(!self.settings.transparency, |d| {
-                                d.bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
-                            })
-                            .block_mouse_except_scroll()
-                            .child(icon("bx-search", color::TEXT_MUTED))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(Input::new(&self.search_input).appearance(false)),
-                            ),
-                    )
+                    .when(expandida, |d| {
+                        d.child(
+                            h_flex()
+                                .w(px(320.0))
+                                .h(px(46.0))
+                                .items_center()
+                                .gap(px(8.0))
+                                .px(px(12.0))
+                                .rounded(px(999.0))
+                                .border_1()
+                                .border_color(gpui_kit::rgba(color::BORDER))
+                                .when(self.settings.transparency, |d| {
+                                    d.backdrop_blur(px(24.0))
+                                        .backdrop_tint(gpui_kit::rgba(color::TOPBAR_TINT), 0.62)
+                                })
+                                .when(!self.settings.transparency, |d| {
+                                    d.bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                })
+                                .block_mouse_except_scroll()
+                                .child(icon("bx-search", color::TEXT_MUTED))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .flex_1()
+                                        .child(Input::new(&self.search_input).appearance(false)),
+                                ),
+                        )
+                    })
+                    .when(!expandida, |d| {
+                        d.child(
+                            div()
+                                .id("search-chip")
+                                .h(px(46.0))
+                                .w(px(200.0))
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .px(px(16.0))
+                                .rounded(px(999.0))
+                                .border_1()
+                                .border_color(gpui_kit::rgba(color::BORDER))
+                                .when(self.settings.transparency, |d| {
+                                    d.backdrop_blur(px(24.0))
+                                        .backdrop_tint(gpui_kit::rgba(color::TOPBAR_TINT), 0.62)
+                                })
+                                .when(!self.settings.transparency, |d| {
+                                    d.bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                })
+                                .block_mouse_except_scroll()
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.search_expanded = true;
+                                    let handle = this.search_input.read(cx).focus_handle(cx);
+                                    window.focus(&handle, cx);
+                                    cx.notify();
+                                }))
+                                .child(icon("bx-search", color::TEXT_MUTED))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                        .child(self.strings.search_short),
+                                ),
+                        )
+                    })
                     .child(
                         div()
                             .id("top-profile")
@@ -4001,18 +4081,57 @@ impl Shell {
                                 this.go_to(View::Profile, cx);
                                 cx.notify();
                             }))
-                            .child(pill(
-                                div()
-                                    .h(px(32.0))
-                                    .flex()
-                                    .items_center()
-                                    .px(px(12.0))
-                                    .text_size(px(14.0))
-                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                    .child(self.strings.sign_in)
-                                    .into_any_element(),
-                            )),
+                            .when(self.logada() && self.user_picture.is_some(), |d| {
+                                d.child(
+                                    div()
+                                        .w(px(32.0))
+                                        .h(px(32.0))
+                                        .flex_shrink_0()
+                                        .rounded(px(999.0))
+                                        .overflow_hidden()
+                                        .child(
+                                            img(self.user_picture.clone().unwrap_or_default())
+                                                .size_full()
+                                                .object_fit(ObjectFit::Cover)
+                                                .rounded(px(999.0)),
+                                        ),
+                                )
+                            })
+                            .when(self.logada() && self.user_picture.is_none(), |d| {
+                                d.child(
+                                    div()
+                                        .w(px(32.0))
+                                        .h(px(32.0))
+                                        .flex_shrink_0()
+                                        .rounded(px(999.0))
+                                        .bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .text_size(px(12.0))
+                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                        .child(if iniciais.is_empty() {
+                                            "?".to_string()
+                                        } else {
+                                            iniciais.clone()
+                                        }),
+                                )
+                            })
+                            .when(!self.logada(), |d| {
+                                d.child(pill(
+                                    div()
+                                        .h(px(32.0))
+                                        .flex()
+                                        .items_center()
+                                        .px(px(12.0))
+                                        .text_size(px(14.0))
+                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                        .child(self.strings.sign_in)
+                                        .into_any_element(),
+                                ))
+                            }),
                     ),
             )
     }
@@ -4076,7 +4195,7 @@ impl Shell {
                 .rounded(px(16.0))
                 .border_1()
                 .border_color(gpui_kit::rgba(color::BORDER))
-                .bg(gpui_kit::rgba(color::SURFACE))
+                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                 .child(match &card.image {
                     Some(url) => div()
                         .w(px(192.0))
@@ -4291,12 +4410,55 @@ impl Shell {
     }
 
     fn rails_owned(&self, rails: Vec<fake::Rail>, cx: &mut Context<Self>) -> impl IntoElement {
+        let seta_rail = |id: String,
+                         icone: &'static str,
+                         habilitado: bool,
+                         handle: gpui_kit::ScrollHandle,
+                         passo: f32,
+                         cx: &mut Context<Self>| {
+            let mut btn = div()
+                .id(id)
+                .w(px(36.0))
+                .h(px(36.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(999.0))
+                .child(icon(
+                    icone,
+                    if habilitado {
+                        color::TEXT_SECONDARY
+                    } else {
+                        color::TEXT_MUTED
+                    },
+                ));
+            if habilitado {
+                btn = btn
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let atual = handle.offset().x.as_f32();
+                        let maximo = handle.max_offset().x.as_f32();
+                        let novo = (atual + passo).clamp(-maximo, 0.0);
+                        handle.set_offset(gpui_kit::point(px(novo), px(0.0)));
+                        cx.notify();
+                    }));
+            }
+            btn
+        };
         let mut content = v_flex().w_full().gap(px(24.0));
         for rail in &rails {
+            let handle = self
+                .rail_scrolls
+                .borrow_mut()
+                .entry(rail.title.clone())
+                .or_insert_with(gpui_kit::ScrollHandle::new)
+                .clone();
             let mut cards = h_flex()
                 .id(format!("rail-{}", rail.title))
                 .gap(px(12.0))
-                .overflow_x_scroll();
+                .overflow_x_scroll()
+                .track_scroll(&handle);
             for card in &rail.cards {
                 cards = cards.child(
                     div()
@@ -4329,6 +4491,10 @@ impl Shell {
                         .child(crate::ui::cartao(card, &format!("card-{}", card.id))),
                 );
             }
+            let deslocamento = handle.offset().x.as_f32();
+            let maximo = handle.max_offset().x.as_f32();
+            let pode_voltar = deslocamento < -0.5;
+            let pode_avancar = deslocamento > -maximo + 0.5;
             content = content.child(
                 v_flex()
                     .gap(px(12.0))
@@ -4346,29 +4512,57 @@ impl Shell {
                             )
                             .child(
                                 h_flex()
+                                    .items_center()
                                     .gap(px(8.0))
-                                    .child(icon("bx-chevron-left", color::TEXT_MUTED))
                                     .child(
-                                        div()
-                                            .id(format!("all-{}", rail.title))
-                                            .cursor_pointer()
-                                            .on_click(cx.listener({
-                                                let title = rail.title.clone();
-                                                move |this, _, _, cx| {
-                                                    this.view = View::All(title.clone());
-                                                    cx.notify();
-                                                }
-                                            }))
-                                            .child(
-                                                div()
-                                                    .text_size(px(12.0))
-                                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                                    .text_color(gpui_kit::rgba(
-                                                        color::TEXT_SECONDARY,
-                                                    ))
-                                                    .child("Ver tudo"),
-                                            ),
-                                    ),
+                                        h_flex()
+                                            .items_center()
+                                            .gap(px(2.0))
+                                            .p(px(2.0))
+                                            .rounded(px(999.0))
+                                            .border_1()
+                                            .border_color(gpui_kit::rgba(color::BORDER))
+                                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                            .child(seta_rail(
+                                                format!("rail-prev-{}", rail.title),
+                                                "bx-chevron-left",
+                                                pode_voltar,
+                                                handle.clone(),
+                                                188.0,
+                                                cx,
+                                            ))
+                                            .child(seta_rail(
+                                                format!("rail-next-{}", rail.title),
+                                                "bx-chevron-right",
+                                                pode_avancar,
+                                                handle.clone(),
+                                                -188.0,
+                                                cx,
+                                            )),
+                                    )
+                                    .when(rail.cards.len() > 6, |d| {
+                                        d.child(
+                                            div()
+                                                .id(format!("all-{}", rail.title))
+                                                .cursor_pointer()
+                                                .on_click(cx.listener({
+                                                    let title = rail.title.clone();
+                                                    move |this, _, _, cx| {
+                                                        this.view = View::All(title.clone());
+                                                        cx.notify();
+                                                    }
+                                                }))
+                                                .child(
+                                                    div()
+                                                        .text_size(px(12.0))
+                                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                        .text_color(gpui_kit::rgba(
+                                                            color::TEXT_SECONDARY,
+                                                        ))
+                                                        .child("Ver tudo"),
+                                                ),
+                                        )
+                                    }),
                             ),
                     )
                     .child(cards),
@@ -4488,10 +4682,8 @@ impl Shell {
                             let cover = album
                                 .as_ref()
                                 .and_then(|a| a.cover.as_ref())
-                                .map(|img| img.url(1280, 1280))
-                                .or_else(|| {
-                                    album_ref.cover.as_ref().map(|img| img.url(1280, 1280))
-                                });
+                                .map(|img| img.url(640, 640))
+                                .or_else(|| album_ref.cover.as_ref().map(|img| img.url(640, 640)));
                             shell.view = View::Detail {
                                 title: album_ref.title.clone(),
                                 subtitle: album
@@ -5798,7 +5990,7 @@ impl Shell {
                                     }))
                                     .when_some(track.album_cover.clone(), |d, url| {
                                         d.child(
-                                            img(url)
+                                            img(crate::ui::url_redimensionada(&url, 80))
                                                 .size_full()
                                                 .object_fit(ObjectFit::Cover)
                                                 .rounded(px(size::RADIUS_SM)),
@@ -6489,7 +6681,7 @@ impl Shell {
                 t.album
                     .as_ref()
                     .and_then(|a| a.cover.as_ref())
-                    .map(|img| img.url(1280, 1280)),
+                    .map(|img| img.url(640, 640)),
                 card_of_track(t),
             ),
             talune_model::SearchTopHit::Album(a) => (
@@ -6499,13 +6691,13 @@ impl Shell {
                     .map(|x| x.name.clone())
                     .collect::<Vec<_>>()
                     .join(", "),
-                a.cover.as_ref().map(|img| img.url(1280, 1280)),
+                a.cover.as_ref().map(|img| img.url(640, 640)),
                 card_of_album(a),
             ),
             talune_model::SearchTopHit::Artist(a) => (
                 a.name.clone(),
                 String::new(),
-                a.picture.as_ref().map(|img| img.url(1280, 1280)),
+                a.picture.as_ref().map(|img| img.url(480, 480)),
                 card_of_artist(a),
             ),
             talune_model::SearchTopHit::Playlist(p) => (
@@ -6514,7 +6706,7 @@ impl Shell {
                 p.square_image
                     .as_ref()
                     .or(p.image.as_ref())
-                    .map(|img| img.url(1280, 1280)),
+                    .map(|img| img.url(480, 480)),
                 card_of_playlist(p),
             ),
             talune_model::SearchTopHit::Video(v) => (
@@ -6524,12 +6716,12 @@ impl Shell {
                     .map(|x| x.name.clone())
                     .collect::<Vec<_>>()
                     .join(", "),
-                v.cover.as_ref().map(|img| img.url(1280, 1280)),
+                v.cover.as_ref().map(|img| img.url(750, 750)),
                 fake::Card {
                     id: format!("video-{}", v.id.0),
                     title: v.title.clone(),
                     subtitle: String::new(),
-                    image: v.cover.as_ref().map(|img| img.url(1280, 1280)),
+                    image: v.cover.as_ref().map(|img| img.url(750, 750)),
                     tipo: fake::CardTipo::Video,
                     explicito: false,
                     duration_secs: Some(v.duration_secs),
@@ -8443,7 +8635,11 @@ impl Shell {
             .as_ref()
             .map(|c| c.artist.clone())
             .unwrap_or_else(|| "Escolha uma faixa".into());
-        let capa = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let capa = self
+            .current_track
+            .as_ref()
+            .and_then(|c| c.cover.clone())
+            .map(|u| crate::ui::url_redimensionada(&u, 160));
         let loop_frame = self.cover_frame();
         let duracao = self
             .current_track
@@ -9039,7 +9235,11 @@ impl Shell {
 
     fn player_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ctrl = |name: &str, tint: u32| icon(name, tint);
-        let capa_atual = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let capa_atual = self
+            .current_track
+            .as_ref()
+            .and_then(|c| c.cover.clone())
+            .map(|u| crate::ui::url_redimensionada(&u, 160));
         let loop_frame = self.cover_frame();
         let titulo_atual = self
             .current_track

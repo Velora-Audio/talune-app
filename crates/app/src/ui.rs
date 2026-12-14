@@ -50,6 +50,25 @@ pub fn botao(id: &str, label: &str, variante: BotaoVariante) -> impl IntoElement
 }
 
 #[allow(dead_code)]
+pub(crate) fn url_redimensionada(url: &str, tamanho: u32) -> String {
+    match url.rfind('/') {
+        Some(i) if url.ends_with(".jpg") => {
+            format!("{}/{tamanho}x{tamanho}.jpg", &url[..i])
+        }
+        _ => url.to_string(),
+    }
+}
+
+fn truncar_rotulo(texto: &str, maximo: usize) -> String {
+    if texto.chars().count() <= maximo {
+        texto.to_string()
+    } else {
+        let mut truncado: String = texto.chars().take(maximo - 1).collect();
+        truncado.push('…');
+        truncado
+    }
+}
+
 pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
     let video = card.tipo == fake::CardTipo::Video;
     let artist = card.tipo == fake::CardTipo::Artist;
@@ -113,10 +132,11 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
                         .flex_1()
                         .min_w_0()
                         .overflow_hidden()
+                        .line_clamp(1)
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                        .child(card.title.clone()),
+                        .child(truncar_rotulo(&card.title, 24)),
                 )
                 .when(card.explicito, |this| {
                     this.child(
@@ -134,9 +154,10 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
         .child(
             div()
                 .overflow_hidden()
+                .line_clamp(1)
                 .text_size(px(12.0))
                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                .child(card.subtitle.clone()),
+                .child(truncar_rotulo(&card.subtitle, 30)),
         )
 }
 
@@ -185,7 +206,7 @@ pub fn linha_faixa(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .when_some(capa_url.map(str::to_string), |d, url| {
+                    .when_some(capa_url.map(|u| url_redimensionada(u, 80)), |d, url| {
                         d.child(
                             img(url)
                                 .size_full()

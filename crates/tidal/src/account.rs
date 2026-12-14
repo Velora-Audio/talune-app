@@ -15,6 +15,25 @@ pub struct SessionInfo {
     pub country_code: String,
 }
 
+#[derive(serde::Deserialize)]
+struct ProfilePictureDto {
+    picture: Option<ProfilePictureUrl>,
+}
+
+#[derive(serde::Deserialize)]
+struct ProfilePictureUrl {
+    url: Option<String>,
+}
+
+fn profile_picture_uuid(profile: &ProfilePictureDto) -> Option<String> {
+    profile
+        .picture
+        .as_ref()
+        .and_then(|p| p.url.as_deref())
+        .filter(|url| !url.starts_with("http"))
+        .map(str::to_string)
+}
+
 impl TidalApi {
     /// A sessão do token: o usuário e o país da loja. O país aprendido
     /// aqui anota a sessão e persiste.
@@ -32,7 +51,16 @@ impl TidalApi {
         let id = self.tokens().user_id();
         let dto: dto::account::UserDto =
             self.get_json(Base::V1, &format!("users/{id}"), &[]).await?;
-        Ok(dto.into_user(&self.tokens().country_code()))
+        let mut user = dto.into_user(&self.tokens().country_code());
+        if user.picture.is_none() {
+            if let Ok(profile) = self
+                .get_json::<ProfilePictureDto>(Base::V2, &format!("profiles/{id}"), &[])
+                .await
+            {
+                user.picture = profile_picture_uuid(&profile).map(model::Image);
+            }
+        }
+        Ok(user)
     }
 
     /// A assinatura do usuário logado.
@@ -105,5 +133,26 @@ mod tests {
             Some(model::AudioQuality::HiResLossless)
         );
         assert_eq!(testing::gets_to(&server, &path).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn me_falls_back_to_v2_profile_picture() {
+        let server = TestServer::start().await;
+        server.on(
+            "GET",
+            &format!("/v1/users/{}", testing::FIXTURE_USER_ID),
+            ScriptedResponse::json(
+                200,
+                r#"{"id":12345678,"firstName":"Ada","lastName":"Lovelace","countryCode":"NO"}"#,
+            ),
+        );
+        server.on(
+            "GET",
+            &format!("/v2/profiles/{}", testing::FIXTURE_USER_ID),
+            ScriptedResponse::json(200, r#"{"picture":{"url":"aa-bb-cc"}}"#),
+        );
+        let (_tokens, api) = testing::api(&server);
+        let me = api.me().await.expect("usuário");
+        assert_eq!(me.picture, Some(model::Image("aa-bb-cc".into())));
     }
 }

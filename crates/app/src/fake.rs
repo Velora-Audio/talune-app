@@ -31,7 +31,15 @@ pub struct Rail {
 }
 
 fn cover_url(image: &talune_model::Image) -> String {
-    image.url(1280, 1280)
+    image.url(640, 640)
+}
+
+fn cover_url_480(image: &talune_model::Image) -> String {
+    image.url(480, 480)
+}
+
+fn cover_url_750(image: &talune_model::Image) -> String {
+    image.url(750, 750)
 }
 
 pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
@@ -72,7 +80,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     format!("artist-{}", a.id.0),
                     a.name.clone(),
                     "Artista".into(),
-                    a.picture.as_ref().map(cover_url),
+                    a.picture.as_ref().map(cover_url_480),
                     CardTipo::Artist,
                     false,
                     None,
@@ -81,7 +89,10 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     format!("playlist-{}", p.id),
                     p.title.clone(),
                     p.creator_name.clone().unwrap_or_else(|| "Playlist".into()),
-                    p.square_image.as_ref().or(p.image.as_ref()).map(cover_url),
+                    p.square_image
+                        .as_ref()
+                        .or(p.image.as_ref())
+                        .map(cover_url_480),
                     CardTipo::Playlist,
                     false,
                     None,
@@ -99,7 +110,7 @@ pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
                     format!("video-{}", v.id.0),
                     v.title.clone(),
                     "Vídeo".into(),
-                    v.cover.as_ref().map(cover_url),
+                    v.cover.as_ref().map(cover_url_750),
                     CardTipo::Video,
                     false,
                     Some(v.duration_secs),

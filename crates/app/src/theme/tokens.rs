@@ -55,6 +55,9 @@ pub mod color {
     pub const SCRIM: u32 = 0x000000B3;
     /// `--tl-color-surface-overlay: #303036`
     pub const SURFACE_OVERLAY: u32 = 0x303036FF;
+    /// Tint das pílulas da topbar com transparência ativa: sobre preto
+    /// absoluto a 62% reproduz SURFACE_RAISED (mesmo tom do hero/abas).
+    pub const TOPBAR_TINT: u32 = 0x3A3A42FF;
     /// `--tl-color-accent-tint: rgba(51, 255, 238, 0.1)`
     pub const ACCENT_TINT: u32 = 0x33FFEE1A;
     /// `--tl-color-quality-hi-res-tint: rgba(255, 212, 50, 0.1)`
@@ -237,6 +240,7 @@ mod tests {
         assert_eq!(color::QUALITY_MASTER, 0xFFD432FF);
         assert_eq!(color::SCRIM, 0x000000B3);
         assert_eq!(color::SURFACE_OVERLAY, 0x303036FF);
+        assert_eq!(color::TOPBAR_TINT, 0x3A3A42FF);
         assert_eq!(color::ACCENT_TINT, 0x33FFEE1A);
         assert_eq!(color::QUALITY_HI_RES_TINT, 0xFFD4321A);
         assert_eq!(color::QUALITY_HI_RES_STROKE, 0xFFD43280);
