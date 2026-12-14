@@ -2675,26 +2675,32 @@ impl Shell {
         // Dropdown inteiro, sem corte nem scroll: vira para a esquerda/cima
         // quando não cabe a partir do clique.
         let viewport = window.viewport_size();
-        let menu_x = menu
-            .x
-            .clamp(0.0, (viewport.width.as_f32() - 280.0).max(0.0));
+        let margem = size::PAGE_PADDING;
+        let menu_x = menu.x.clamp(
+            margem,
+            (viewport.width.as_f32() - 280.0 - margem).max(margem),
+        );
         let mut altura = 8.0f32;
         for item in self.menu_itens(&menu.alvo) {
             altura += match item {
-                MenuEntrada::Item(_, _) => 34.0,
-                MenuEntrada::Separador => 9.0,
+                MenuEntrada::Item(_, _) => 36.0,
+                MenuEntrada::Separador => 11.0,
             };
         }
         if menu.confirm.is_some() {
-            altura += 72.0;
+            altura += 80.0;
         }
         if menu.prompt.is_some() {
-            altura += 44.0;
+            altura += 48.0;
         }
         if menu.picker.is_some() || menu.folder_picker.is_some() {
-            altura += 240.0;
+            altura += 260.0;
         }
-        let menu_y = menu.y.min((viewport.height.as_f32() - altura).max(0.0));
+        altura += 8.0;
+        let menu_y = menu
+            .y
+            .min((viewport.height.as_f32() - altura - margem).max(margem))
+            .max(margem);
         let mut lista = v_flex().w_full().gap(px(2.0));
         if let Some(confirm) = &menu.confirm {
             let (titulo, descricao) = match confirm {
@@ -3111,7 +3117,7 @@ impl Shell {
                     .left(px(menu_x))
                     .top(px(menu_y))
                     .w(px(280.0))
-                    .max_h(px(viewport.height.as_f32()))
+                    .max_h(px((viewport.height.as_f32() - menu_y).max(0.0)))
                     .overflow_y_scroll()
                     .track_scroll(&self.context_menu_scroll)
                     .rounded(px(size::RADIUS_MD))
@@ -3893,8 +3899,13 @@ impl Shell {
                 .rounded(px(999.0))
                 .border_1()
                 .border_color(gpui_kit::rgba(color::BORDER))
-                .backdrop_blur(px(24.0))
-                .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
+                .when(self.settings.transparency, |d| {
+                    d.backdrop_blur(px(24.0))
+                        .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
+                })
+                .when(!self.settings.transparency, |d| {
+                    d.bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
+                })
                 .child(content)
         };
         h_flex()
@@ -3966,8 +3977,13 @@ impl Shell {
                             .rounded(px(999.0))
                             .border_1()
                             .border_color(gpui_kit::rgba(color::BORDER))
-                            .backdrop_blur(px(24.0))
-                            .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
+                            .when(self.settings.transparency, |d| {
+                                d.backdrop_blur(px(24.0))
+                                    .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
+                            })
+                            .when(!self.settings.transparency, |d| {
+                                d.bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
+                            })
                             .block_mouse_except_scroll()
                             .child(icon("bx-search", color::TEXT_MUTED))
                             .child(
