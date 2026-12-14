@@ -70,6 +70,10 @@ pub struct Settings {
     /// Última faixa exibida na barra (restaura sem depender do engine).
     #[serde(default)]
     pub last_track: Option<LastTrack>,
+    /// Geometria salva da janela (tamanho/posição/maximizado), como o
+    /// window-state do Tauri; posição só volta onde o compositor a expõe.
+    #[serde(default)]
+    pub window_state: Option<JanelaEstado>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -83,6 +87,16 @@ pub struct LastTrack {
     pub album_title: String,
     pub artist_ids: Vec<u64>,
     pub context: String,
+}
+
+/// Geometria persistida da janela entre sessões.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct JanelaEstado {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub maximizada: bool,
 }
 
 fn default_player_mode() -> String {
@@ -118,6 +132,7 @@ impl Default for Settings {
             audio_device: "default".into(),
             pinned_playlists: Vec::new(),
             last_track: None,
+            window_state: None,
         }
     }
 }

@@ -7188,6 +7188,7 @@ dependencies = [
  "anyhow",
  "async-channel",
  "audio-out",
+ "dbus",
  "env_logger",
  "gpui-kit",
  "image",

@@ -287,6 +287,10 @@ pub struct Shell {
     volume_icon_bounds: Option<Bounds<Pixels>>,
     volume_icon_hovered: bool,
     volume_popup_hovered: bool,
+    menu_global_estado: std::sync::Arc<std::sync::Mutex<crate::globalmenu::EstadoMenuGlobal>>,
+    app_menu_open: bool,
+    menu_btn_bounds: Option<Bounds<Pixels>>,
+    janela_ultimo_save: std::time::Instant,
     queue_open: bool,
     lyrics: Vec<String>,
     detail_tracks: Vec<DetailTrack>,
@@ -841,6 +845,115 @@ fn icon_sized(name: &str, tint: u32, size_px: f32) -> Icon {
         .text_color(gpui_kit::rgba(tint))
 }
 
+/// Botão de janela desenhado pelo app (fechar/minimizar/maximizar).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BotaoJanela {
+    Fechar,
+    Minimizar,
+    Maximizar,
+}
+
+/// Lado e ordem dos botões como no Plasma (kwinrc
+/// [org.kde.kdecoration2] ButtonsOnLeft/Right); sem as chaves,
+/// padrão Windows/GNOME à direita.
+fn layout_botoes() -> (Vec<BotaoJanela>, Vec<BotaoJanela>) {
+    static CACHE: std::sync::OnceLock<(Vec<BotaoJanela>, Vec<BotaoJanela>)> =
+        std::sync::OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let mapa = |letra: char| match letra {
+                'X' => Some(BotaoJanela::Fechar),
+                'I' => Some(BotaoJanela::Minimizar),
+                'A' => Some(BotaoJanela::Maximizar),
+                _ => None,
+            };
+            let config = std::env::var_os("XDG_CONFIG_HOME")
+                .map(std::path::PathBuf::from)
+                .or_else(|| {
+                    std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
+                })
+                .map(|d| d.join("kwinrc"));
+            let mut achou = false;
+            let mut esq: Vec<BotaoJanela> = Vec::new();
+            let mut dir: Vec<BotaoJanela> = Vec::new();
+            if let Some(caminho) = config
+                && let Ok(texto) = std::fs::read_to_string(&caminho)
+            {
+                let mut na_secao = false;
+                for linha in texto.lines() {
+                    let l = linha.trim();
+                    if l.starts_with('[') {
+                        na_secao = l.eq_ignore_ascii_case("[org.kde.kdecoration2]");
+                        continue;
+                    }
+                    if na_secao && let Some(v) = l.strip_prefix("ButtonsOnLeft=") {
+                        achou = true;
+                        esq = v.chars().filter_map(mapa).collect();
+                    }
+                    if na_secao && let Some(v) = l.strip_prefix("ButtonsOnRight=") {
+                        achou = true;
+                        dir = v.chars().filter_map(mapa).collect();
+                    }
+                }
+            }
+            if !achou {
+                dir = vec![
+                    BotaoJanela::Minimizar,
+                    BotaoJanela::Maximizar,
+                    BotaoJanela::Fechar,
+                ];
+            }
+            (esq, dir)
+        })
+        .clone()
+}
+
+/// Grupo de botões de janela (46px cada) com glifos próprios.
+fn grupo_botoes(
+    kinds: &[BotaoJanela],
+    maximizada: bool,
+    cx: &mut Context<Shell>,
+) -> gpui_kit::AnyElement {
+    let mut g = div().flex().items_center().h_full().flex_shrink_0();
+    for &botao in kinds {
+        let (id, icone) = match botao {
+            BotaoJanela::Fechar => ("titlebar-close", "window-close"),
+            BotaoJanela::Minimizar => ("titlebar-minimize", "window-minimize"),
+            BotaoJanela::Maximizar => (
+                "titlebar-maximize",
+                if maximizada {
+                    "window-restore"
+                } else {
+                    "window-maximize"
+                },
+            ),
+        };
+        let btn = div()
+            .id(id)
+            .w(px(46.0))
+            .h_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer();
+        let btn = match botao {
+            BotaoJanela::Fechar => btn.hover(|st| st.bg(gpui_kit::rgba(color::DANGER))),
+            _ => btn
+                .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
+        };
+        let btn = btn
+            .on_click(cx.listener(move |_, _, window, _| match botao {
+                BotaoJanela::Fechar => window.remove_window(),
+                BotaoJanela::Minimizar => window.minimize_window(),
+                BotaoJanela::Maximizar => window.zoom_window(),
+            }))
+            .child(icon_sized(icone, color::TEXT_PRIMARY, 16.0));
+        g = g.child(btn);
+    }
+    g.into_any_element()
+}
+
 impl Shell {
     pub fn new(
         window: &mut Window,
@@ -852,6 +965,23 @@ impl Shell {
         gpu_label: String,
     ) -> Self {
         let locale = settings.locale;
+        let estado_menu_global = std::sync::Arc::new(std::sync::Mutex::new(
+            crate::globalmenu::EstadoMenuGlobal::default(),
+        ));
+        #[cfg(target_os = "linux")]
+        {
+            let (tx_menu, rx_menu) =
+                async_channel::unbounded::<crate::globalmenu::AcaoMenuGlobal>();
+            crate::globalmenu::iniciar(estado_menu_global.clone(), tx_menu);
+            cx.spawn(async move |this, cx| {
+                while let Ok(acao) = rx_menu.recv().await {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.aplicar_acao_menu_global(acao, cx);
+                    });
+                }
+            })
+            .detach();
+        }
         // A ultima faixa do banco ja nasce na barra: "Nada tocando" so
         // quando nunca houve reproducao (load_real so roda pos-login).
         let (current_track_ini, current_context_ini) = match &settings.last_track {
@@ -962,6 +1092,10 @@ impl Shell {
             volume_icon_bounds: None,
             volume_icon_hovered: false,
             volume_popup_hovered: false,
+            menu_global_estado: estado_menu_global,
+            app_menu_open: false,
+            menu_btn_bounds: None,
+            janela_ultimo_save: std::time::Instant::now(),
             queue_open: false,
             lyrics: Vec::new(),
             detail_tracks: Vec::new(),
@@ -3909,11 +4043,7 @@ impl Shell {
             .w(if recolhida { px(72.0) } else { px(size::RAIL) })
             .h_full()
             .flex_shrink_0()
-            .bg(gpui_kit::rgba(if self.settings.transparency {
-                color::RAIL_FUNDO
-            } else {
-                color::BACKGROUND
-            }))
+            .bg(gpui_kit::rgba(color::BACKGROUND))
             .border_r_1()
             .border_color(gpui_kit::rgba(color::BORDER))
             .px(px(12.0))
@@ -7075,6 +7205,283 @@ impl Shell {
         }
     }
 
+    /// Moldura própria (CSD) como no Tauri: faixa preta de 32px com
+    /// arrasto para mover e botões de janela à direita (no macOS as
+    /// traffic lights são nativas, em (22, 30), e a faixa é só arrasto).
+    /// Moldura própria (CSD) em todos os sistemas, como no Tauri:
+    /// faixa de 32px com arrasto para mover e botões de janela
+    /// desenhados pelo app — no Linux a direção/ordem vem do kwinrc
+    /// do Plasma; no macOS as traffic lights são nativas em (22, 30)
+    /// e a faixa é só arrasto.
+    /// Moldura própria (CSD) como no Windows do Tauri: faixa de 32px
+    /// com botão de menu do app + nome à esquerda, arrasto no meio e
+    /// botões de janela desenhados (lado/ordem do kwinrc no Linux); no
+    /// macOS as traffic lights são nativas em (22, 30).
+    fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mac = cfg!(target_os = "macos");
+        let maximizada = window.is_maximized();
+        let (esq, dir) = layout_botoes();
+        let grupo_esq = grupo_botoes(&esq, maximizada, cx);
+        let grupo_dir = grupo_botoes(&dir, maximizada, cx);
+        h_flex()
+            .id("titlebar")
+            .h(px(size::PLAYER_ACTION))
+            .w_full()
+            .flex_shrink_0()
+            .items_center()
+            .bg(if mac || cfg!(target_os = "windows") {
+                if self.settings.transparency {
+                    gpui_kit::rgba(0x00000000)
+                } else {
+                    gpui_kit::rgba(color::BACKGROUND)
+                }
+            } else {
+                gpui_kit::rgba(color::BACKGROUND)
+            })
+            .when(mac, |d| d.child(div().w(px(82.0)).flex_shrink_0()))
+            .when(!mac, |d| d.child(grupo_esq))
+            .child(
+                div()
+                    .id("titlebar-menu")
+                    .w(px(46.0))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .flex_shrink_0()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_prepaint({
+                        let w = cx.entity().downgrade();
+                        move |bounds, _, cx| {
+                            let _ = w.update(cx, |shell, _| {
+                                shell.menu_btn_bounds = Some(bounds);
+                            });
+                        }
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.app_menu_open = !this.app_menu_open;
+                        cx.notify();
+                    }))
+                    .child(icon_sized("bx-menu", color::TEXT_PRIMARY, 16.0)),
+            )
+            .child(
+                div()
+                    .id("titlebar-home")
+                    .px(px(6.0))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .flex_shrink_0()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.go_to(View::Home, cx);
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .child("Talune"),
+                    ),
+            )
+            .child(
+                div()
+                    .id("titlebar-drag")
+                    .flex_1()
+                    .h_full()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|_, event: &MouseDownEvent, window, _| {
+                            if event.click_count == 2 {
+                                window.zoom_window();
+                            } else {
+                                window.start_window_move();
+                            }
+                        }),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|_, event: &MouseDownEvent, window, _| {
+                            window.show_window_menu(event.position);
+                        }),
+                    ),
+            )
+            .when(!mac, |d| d.child(grupo_dir))
+    }
+
+    /// Popup do menu do app (o mesmo do Menu Global do Plasma e do
+    /// hambúrguer da BarraTitulo do Tauri), ancorado no botão.
+    fn app_menu_popup(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let estado = match self.menu_global_estado.lock() {
+            Ok(g) => *g,
+            Err(p) => *p.into_inner(),
+        };
+        let left = self
+            .menu_btn_bounds
+            .map(|b| b.origin.x.as_f32())
+            .unwrap_or(8.0);
+        let mut lista = v_flex().w_full().gap(px(2.0));
+        for (si, sec) in crate::globalmenu::montar(&estado).iter().enumerate() {
+            lista = lista.child(
+                div()
+                    .px(px(12.0))
+                    .pt(if si == 0 { px(6.0) } else { px(10.0) })
+                    .pb(px(2.0))
+                    .child(
+                        div()
+                            .text_size(px(11.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(tracked_caps(&sec.label)),
+                    ),
+            );
+            for it in &sec.children {
+                let acao = crate::globalmenu::acao_de(it.id);
+                let mut row = div()
+                    .id(format!("app-menu-item-{}", it.id))
+                    .px(px(12.0))
+                    .py(px(6.0))
+                    .rounded(px(size::RADIUS_SM))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0));
+                row = row.child(div().w(px(16.0)).flex_shrink_0().when(
+                    it.checked == Some(true),
+                    |d| {
+                        d.child(
+                            div()
+                                .w(px(6.0))
+                                .h(px(6.0))
+                                .rounded(px(999.0))
+                                .bg(gpui_kit::rgba(color::ACCENT)),
+                        )
+                    },
+                ));
+                row = row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .line_clamp(1)
+                        .overflow_hidden()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(if it.enabled {
+                            color::TEXT_PRIMARY
+                        } else {
+                            color::TEXT_MUTED
+                        }))
+                        .child(it.label.clone()),
+                );
+                if it.enabled
+                    && let Some(acao) = acao
+                {
+                    row = row
+                        .cursor_pointer()
+                        .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.aplicar_acao_menu_global(acao.clone(), cx);
+                            this.app_menu_open = false;
+                            cx.notify();
+                        }));
+                }
+                lista = lista.child(row);
+            }
+        }
+        div()
+            .id("app-menu-backdrop")
+            .absolute()
+            .inset_0()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.app_menu_open = false;
+                    cx.notify();
+                }),
+            )
+            .child(
+                div()
+                    .id("app-menu")
+                    .absolute()
+                    .left(px(left))
+                    .top(px(size::PLAYER_ACTION + 6.0))
+                    .w(px(280.0))
+                    .rounded(px(size::RADIUS_MD))
+                    .border_1()
+                    .border_color(gpui_kit::rgba(color::BORDER))
+                    .bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
+                    .p(px(4.0))
+                    .occlude()
+                    .child(lista),
+            )
+    }
+
+    fn aplicar_acao_menu_global(
+        &mut self,
+        acao: crate::globalmenu::AcaoMenuGlobal,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::globalmenu::AcaoMenuGlobal as A;
+        match acao {
+            A::Entrar => {
+                if !self.logada() {
+                    self.go_to(View::Auth, cx);
+                }
+            }
+            A::Sair => {
+                crate::session::clear_grant();
+                self.api = None;
+                self.engine = None;
+                self.quality_shared = None;
+                self.current_track = None;
+                self.selected_track = None;
+                self.stream_format = None;
+                self.track_covers.clear();
+                self.playing = false;
+                self.position_secs = 0.0;
+                self.lyrics = Vec::new();
+                self.contagens = None;
+                self.library_stats = None;
+                self.sidebar_playlists = Vec::new();
+                self.sidebar_recentes = Vec::new();
+                self.detail_video_cover = None;
+                self.refresh_cover_loop(cx);
+                self.reset_navigation(View::Auth);
+            }
+            A::IrPara(rota) => {
+                let destino = match rota {
+                    "/explore" => View::Explore,
+                    "/feed" => View::Feed,
+                    "/library" => View::Collection,
+                    "/settings" => View::Settings,
+                    _ => View::Home,
+                };
+                self.go_to(destino, cx);
+            }
+            A::AlternarReproducao => {
+                if self.current_track.is_some() {
+                    self.toggle_play(cx);
+                }
+            }
+            A::Proxima => {
+                if let Some(handle) = &self.engine {
+                    handle.send(talune_engine::Command::Next);
+                }
+            }
+            A::Anterior => {
+                if let Some(handle) = &self.engine {
+                    handle.send(talune_engine::Command::Prev);
+                }
+            }
+            A::AlternarBarraLateral => {
+                self.settings.sidebar_recolhida = !self.settings.sidebar_recolhida;
+                if let Some(dirs) = &self.dirs {
+                    let _ = self.settings.save(dirs);
+                }
+            }
+        }
+        cx.notify();
+    }
+
     fn load_real(&mut self, cx: &mut Context<Self>) {
         if self.current_track.is_none() {
             if let Some(ultima) = self.settings.last_track.clone() {
@@ -10181,6 +10588,59 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let pb_conteudo = 104.0;
+
+        {
+            let (wx, wy, ww, wh, wmax) = match window.window_bounds() {
+                gpui_kit::WindowBounds::Windowed(b) | gpui_kit::WindowBounds::Fullscreen(b) => (
+                    b.origin.x.as_f32(),
+                    b.origin.y.as_f32(),
+                    b.size.width.as_f32(),
+                    b.size.height.as_f32(),
+                    false,
+                ),
+                gpui_kit::WindowBounds::Maximized(b) => (
+                    b.origin.x.as_f32(),
+                    b.origin.y.as_f32(),
+                    b.size.width.as_f32(),
+                    b.size.height.as_f32(),
+                    true,
+                ),
+            };
+            let atual = crate::settings::JanelaEstado {
+                x: wx,
+                y: wy,
+                w: ww,
+                h: wh,
+                maximizada: wmax,
+            };
+            if self.settings.window_state.as_ref() != Some(&atual)
+                && self.janela_ultimo_save.elapsed() > std::time::Duration::from_millis(1000)
+            {
+                self.janela_ultimo_save = std::time::Instant::now();
+                self.settings.window_state = Some(atual);
+                if let Some(dirs) = &self.dirs {
+                    let _ = self.settings.save(dirs);
+                }
+            }
+        }
+        {
+            let novo_estado = crate::globalmenu::EstadoMenuGlobal {
+                logada: self.logada(),
+                tocando: self.playing,
+                tem_faixa: self.current_track.is_some(),
+                recolhida: self.settings.sidebar_recolhida || self.sidebar_auto,
+            };
+            if let Ok(mut g) = self.menu_global_estado.lock()
+                && *g != novo_estado
+            {
+                *g = novo_estado;
+            }
+        }
+        let titulo_cliente = !cfg!(target_os = "linux")
+            || matches!(
+                window.window_decorations(),
+                gpui_kit::Decorations::Client { .. }
+            );
         let volume_right_off = match self.volume_icon_bounds {
             Some(b) => {
                 let vw = window.viewport_size().width.as_f32();
@@ -10231,6 +10691,11 @@ impl Render for Shell {
             .track_focus(&self.focus)
             .on_key_down(
                 cx.listener(|this, event: &gpui_kit::KeyDownEvent, _window, cx| {
+                    if event.keystroke.key.as_str() == "escape" && this.app_menu_open {
+                        this.app_menu_open = false;
+                        cx.notify();
+                        return;
+                    }
                     if event.keystroke.key.as_str() == "escape" && this.context_menu.is_some() {
                         this.context_menu = None;
                         cx.notify();
@@ -10366,7 +10831,16 @@ impl Render for Shell {
                     }
                 }),
             )
-            .bg(gpui_kit::rgba(color::BACKGROUND))
+            .bg(
+                if (cfg!(target_os = "macos") || cfg!(target_os = "windows"))
+                    && self.settings.transparency
+                {
+                    gpui_kit::rgba(0x00000000)
+                } else {
+                    gpui_kit::rgba(color::BACKGROUND)
+                },
+            )
+            .when(titulo_cliente, |d| d.child(self.titlebar(window, cx)))
             .child(
                 h_flex()
                     .flex_1()
@@ -10379,6 +10853,7 @@ impl Render for Shell {
                             .min_w_0()
                             .h_full()
                             .relative()
+                            .bg(gpui_kit::rgba(color::BACKGROUND))
                             .child(
                                 div()
                                     .id("content-scroll")
@@ -10639,6 +11114,7 @@ impl Render for Shell {
                     )
                     .when(self.queue_open, |d| d.child(self.queue_panel(cx))),
             )
+            .when(self.app_menu_open, |d| d.child(self.app_menu_popup(cx)))
             .when(self.context_menu.is_some(), |d| {
                 d.child(self.context_menu_overlay(window, cx))
             })

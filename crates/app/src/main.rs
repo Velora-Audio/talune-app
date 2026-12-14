@@ -1,4 +1,5 @@
 mod fake;
+mod globalmenu;
 mod gpu;
 mod http;
 mod i18n;
@@ -122,7 +123,32 @@ fn main() {
                 let app_dirs = app_dirs.clone();
                 let options = gpui_kit::WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    titlebar: None,
+                    // Linux: decoração nativa do sistema (Plasma/GNOME
+                    // desenham a moldura); macOS/Windows: moldura própria.
+                    titlebar: Some(gpui_kit::TitlebarOptions {
+                        title: Some("Talune".into()),
+                        appears_transparent: true,
+                        traffic_light_position: Some(gpui_kit::point(px(22.0), px(30.0))),
+                    }),
+                    // Moldura própria em todos os sistemas (como no
+                    // Tauri no Windows): Linux pede Client e desenha a
+                    // barra; macOS usa traffic lights nativas em (22, 30).
+                    window_decorations: Some(gpui_kit::WindowDecorations::Client),
+                    app_owns_titlebar_drag: true,
+                    // Mesmo app_id do Tauri: Plasma/GNOME casam ícone,
+                    // regras de janela e agrupamento por este id.
+                    app_id: Some("com.talune.client".into()),
+                    window_background: if app_settings.transparency {
+                        if cfg!(target_os = "macos") {
+                            gpui_kit::WindowBackgroundAppearance::Blurred
+                        } else if cfg!(target_os = "windows") {
+                            gpui_kit::WindowBackgroundAppearance::MicaBackdrop
+                        } else {
+                            gpui_kit::WindowBackgroundAppearance::Opaque
+                        }
+                    } else {
+                        gpui_kit::WindowBackgroundAppearance::Opaque
+                    },
                     display_id,
                     ..Default::default()
                 };
