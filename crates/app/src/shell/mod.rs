@@ -329,6 +329,7 @@ pub struct Shell {
     auth_busy: bool,
     _auth_task: Option<Task<()>>,
     scroll: gpui_kit::ScrollHandle,
+    context_menu_scroll: gpui_kit::ScrollHandle,
     last_view_key: String,
     muted: bool,
     shuffle: bool,
@@ -383,7 +384,7 @@ pub(crate) fn card_of_album(album: &talune_model::Album) -> fake::Card {
             .map(|a| a.name.clone())
             .collect::<Vec<_>>()
             .join(", "),
-        image: album.cover.as_ref().map(|img| img.url(320, 320)),
+        image: album.cover.as_ref().map(|img| img.url(1280, 1280)),
         tipo: fake::CardTipo::Album,
         explicito: album.explicit,
         duration_secs: None,
@@ -395,7 +396,7 @@ pub(crate) fn card_of_artist(artist: &talune_model::Artist) -> fake::Card {
         id: format!("artist-{}", artist.id.0),
         title: artist.name.clone(),
         subtitle: String::new(),
-        image: artist.picture.as_ref().map(|img| img.url(320, 320)),
+        image: artist.picture.as_ref().map(|img| img.url(1280, 1280)),
         tipo: fake::CardTipo::Artist,
         explicito: false,
         duration_secs: None,
@@ -427,7 +428,7 @@ fn card_of_track(track: &talune_model::Track) -> fake::Card {
             .album
             .as_ref()
             .and_then(|a| a.cover.as_ref())
-            .map(|img| img.url(320, 320)),
+            .map(|img| img.url(1280, 1280)),
         tipo: fake::CardTipo::Track,
         explicito: track.explicit,
         duration_secs: Some(track.duration_secs),
@@ -443,7 +444,7 @@ fn card_of_playlist(playlist: &talune_model::Playlist) -> fake::Card {
             .square_image
             .as_ref()
             .or(playlist.image.as_ref())
-            .map(|img| img.url(320, 320)),
+            .map(|img| img.url(1280, 1280)),
         tipo: fake::CardTipo::Playlist,
         explicito: false,
         duration_secs: None,
@@ -554,7 +555,7 @@ fn rows_of(tracks: &[talune_model::Track]) -> Vec<DetailTrack> {
                 .album
                 .as_ref()
                 .and_then(|a| a.cover.as_ref())
-                .map(|img| img.url(160, 160)),
+                .map(|img| img.url(1280, 1280)),
             explicito: t.explicit,
             ai: t.ai,
         })
@@ -669,7 +670,7 @@ fn montar_atividade(itens: Vec<talune_model::RecentItem>) -> Vec<(String, Sideba
                         let texto = nomes.join(", ");
                         if texto.is_empty() { None } else { Some(texto) }
                     },
-                    cover: album.cover.as_ref().map(|img| img.url(160, 160)),
+                    cover: album.cover.as_ref().map(|img| img.url(1280, 1280)),
                     destino: RecentDestino::Album(album.id.0),
                     eh_artista: false,
                 },
@@ -679,7 +680,7 @@ fn montar_atividade(itens: Vec<talune_model::RecentItem>) -> Vec<(String, Sideba
                 SidebarRecent {
                     title: artist.name.clone(),
                     subtipo: None,
-                    cover: artist.picture.as_ref().map(|img| img.url(160, 160)),
+                    cover: artist.picture.as_ref().map(|img| img.url(1280, 1280)),
                     destino: RecentDestino::Artist(artist.id.0),
                     eh_artista: true,
                 },
@@ -696,7 +697,7 @@ fn montar_atividade(itens: Vec<talune_model::RecentItem>) -> Vec<(String, Sideba
                         .square_image
                         .as_ref()
                         .or(playlist.image.as_ref())
-                        .map(|img| img.url(160, 160)),
+                        .map(|img| img.url(1280, 1280)),
                     destino: RecentDestino::Playlist(playlist.id.0.clone()),
                     eh_artista: false,
                 },
@@ -746,7 +747,7 @@ fn montar_recentes(itens: Vec<talune_model::RecentItem>) -> Vec<SidebarRecent> {
                     } else {
                         Some(subtipo)
                     },
-                    cover: album.cover.as_ref().map(|img| img.url(160, 160)),
+                    cover: album.cover.as_ref().map(|img| img.url(1280, 1280)),
                     destino: RecentDestino::Album(album.id.0),
                     eh_artista: false,
                 }
@@ -760,7 +761,7 @@ fn montar_recentes(itens: Vec<talune_model::RecentItem>) -> Vec<SidebarRecent> {
                 SidebarRecent {
                     title: artist.name.clone(),
                     subtipo: None,
-                    cover: artist.picture.as_ref().map(|img| img.url(160, 160)),
+                    cover: artist.picture.as_ref().map(|img| img.url(1280, 1280)),
                     destino: RecentDestino::Artist(artist.id.0),
                     eh_artista: true,
                 }
@@ -781,7 +782,7 @@ fn montar_recentes(itens: Vec<talune_model::RecentItem>) -> Vec<SidebarRecent> {
                         .square_image
                         .as_ref()
                         .or(playlist.image.as_ref())
-                        .map(|img| img.url(160, 160)),
+                        .map(|img| img.url(1280, 1280)),
                     destino: RecentDestino::Playlist(playlist.id.0.clone()),
                     eh_artista: false,
                 }
@@ -961,6 +962,7 @@ impl Shell {
                 .map(|d| (d.id.clone(), d.name.clone()))
                 .collect(),
             scroll: gpui_kit::ScrollHandle::new(),
+            context_menu_scroll: gpui_kit::ScrollHandle::new(),
             last_view_key: String::new(),
             muted: false,
             shuffle: false,
@@ -1146,6 +1148,11 @@ impl Shell {
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
         let Some(anterior) = self.back_stack.pop() else {
+            // Pilha vazia: voltar ao máximo retoma a aba Música.
+            if self.view != View::Home {
+                self.view = View::Home;
+                self.after_navigate(cx);
+            }
             return;
         };
         let atual = std::mem::replace(&mut self.view, anterior);
@@ -1429,6 +1436,8 @@ impl Shell {
             confirm: None,
             folder_picker: None,
         });
+        self.context_menu_scroll
+            .set_offset(gpui_kit::point(px(0.0), px(0.0)));
         cx.notify();
     }
 
@@ -3081,6 +3090,7 @@ impl Shell {
                     .w(px(280.0))
                     .max_h(px(420.0))
                     .overflow_y_scroll()
+                    .track_scroll(&self.context_menu_scroll)
                     .rounded(px(size::RADIUS_MD))
                     .border_1()
                     .border_color(gpui_kit::rgba(color::BORDER))
@@ -3126,7 +3136,7 @@ impl Shell {
                             .square_image
                             .as_ref()
                             .or(p.image.as_ref())
-                            .map(|img| img.url(160, 160)),
+                            .map(|img| img.url(1280, 1280)),
                     })
                     .collect();
                 let _ = this.update(cx, |shell, cx| {
@@ -3876,8 +3886,9 @@ impl Shell {
                     .child(
                         div()
                             .id("nav-back")
-                            .w(px(28.0))
-                            .h(px(28.0))
+                            .block_mouse_except_scroll()
+                            .w(px(36.0))
+                            .h(px(36.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -3887,7 +3898,7 @@ impl Shell {
                             .on_click(cx.listener(|this, _, _, cx| this.go_back(cx)))
                             .child(icon(
                                 "bx-chevron-left",
-                                if self.back_stack.is_empty() {
+                                if self.back_stack.is_empty() && self.view == View::Home {
                                     color::TEXT_MUTED
                                 } else {
                                     color::TEXT_PRIMARY
@@ -3897,8 +3908,9 @@ impl Shell {
                     .child(
                         div()
                             .id("nav-forward")
-                            .w(px(28.0))
-                            .h(px(28.0))
+                            .block_mouse_except_scroll()
+                            .w(px(36.0))
+                            .h(px(36.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -3933,6 +3945,7 @@ impl Shell {
                             .border_color(gpui_kit::rgba(color::BORDER))
                             .backdrop_blur(px(24.0))
                             .backdrop_tint(gpui_kit::rgba(0x000000FF), 0.62)
+                            .block_mouse_except_scroll()
                             .child(icon("bx-search", color::TEXT_MUTED))
                             .child(
                                 div()
@@ -3944,6 +3957,7 @@ impl Shell {
                         div()
                             .id("top-profile")
                             .cursor_pointer()
+                            .block_mouse_except_scroll()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.go_to(View::Profile, cx);
                                 cx.notify();
@@ -4435,8 +4449,10 @@ impl Shell {
                             let cover = album
                                 .as_ref()
                                 .and_then(|a| a.cover.as_ref())
-                                .map(|img| img.url(320, 320))
-                                .or_else(|| album_ref.cover.as_ref().map(|img| img.url(320, 320)));
+                                .map(|img| img.url(1280, 1280))
+                                .or_else(|| {
+                                    album_ref.cover.as_ref().map(|img| img.url(1280, 1280))
+                                });
                             shell.view = View::Detail {
                                 title: album_ref.title.clone(),
                                 subtitle: album
@@ -4921,6 +4937,7 @@ impl Shell {
                             &fmt_mmss(f64::from(track.duration_secs)),
                             tocando,
                             selecionada,
+                            self.liked_tracks.contains(&track.id),
                         )),
                 );
             }
@@ -5156,6 +5173,7 @@ impl Shell {
                         &duracao,
                         tocando,
                         selecionada,
+                        self.liked_tracks.contains(&track.id),
                     )),
             );
         }
@@ -6014,6 +6032,10 @@ impl Shell {
             let selecionada = self
                 .selected_track
                 .is_some_and(|id| self.detail_tracks.get(i).is_some_and(|t| t.id == id));
+            let curtido = self
+                .detail_tracks
+                .get(i)
+                .is_some_and(|t| self.liked_tracks.contains(&t.id));
             let (artista_linha, mostrar_capa, capa_linha) = match tipo {
                 fake::CardTipo::Album => (None, false, None),
                 _ => (
@@ -6033,6 +6055,7 @@ impl Shell {
                 &duration,
                 tocando,
                 selecionada,
+                curtido,
             );
             {
                 rows = rows.child(
@@ -6159,6 +6182,40 @@ impl Shell {
                                         .border_color(gpui_kit::rgba(color::BORDER))
                                         .cursor_pointer()
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            let mut faixas = this.detail_tracks.clone();
+                                            let mut seed = std::time::SystemTime::now()
+                                                .duration_since(std::time::UNIX_EPOCH)
+                                                .map(|d| d.as_nanos() as u64)
+                                                .unwrap_or(0x9e3779b9)
+                                                ^ (faixas.len() as u64).wrapping_mul(0x2545F491);
+                                            for i in (1..faixas.len()).rev() {
+                                                seed ^= seed << 13;
+                                                seed ^= seed >> 7;
+                                                seed ^= seed << 17;
+                                                let j = (seed % ((i + 1) as u64)) as usize;
+                                                faixas.swap(i, j);
+                                            }
+                                            this.shuffle = true;
+                                            if this.ensure_engine(cx) {
+                                                if let Some(handle) = &this.engine {
+                                                    handle.send(talune_engine::Command::Shuffle(
+                                                        true,
+                                                    ));
+                                                }
+                                            }
+                                            let cover = match &this.view {
+                                                View::Detail { image, .. } => image.clone(),
+                                                _ => None,
+                                            };
+                                            this.play_context(
+                                                faixas,
+                                                talune_engine::Start::Beginning,
+                                                "talune://detail".into(),
+                                                cover,
+                                                cx,
+                                            );
+                                        }))
                                         .child("Aleatório"),
                                 )
                                 .child(
@@ -6171,8 +6228,7 @@ impl Shell {
                                         .border_color(gpui_kit::rgba(color::BORDER))
                                         .cursor_pointer()
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.go_to(View::Credits, cx);
-                                            cx.notify();
+                                            this.carregar_creditos_detalhe(cx);
                                         }))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                         .child("Créditos"),
@@ -6393,7 +6449,7 @@ impl Shell {
                 t.album
                     .as_ref()
                     .and_then(|a| a.cover.as_ref())
-                    .map(|img| img.url(320, 320)),
+                    .map(|img| img.url(1280, 1280)),
                 card_of_track(t),
             ),
             talune_model::SearchTopHit::Album(a) => (
@@ -6403,13 +6459,13 @@ impl Shell {
                     .map(|x| x.name.clone())
                     .collect::<Vec<_>>()
                     .join(", "),
-                a.cover.as_ref().map(|img| img.url(320, 320)),
+                a.cover.as_ref().map(|img| img.url(1280, 1280)),
                 card_of_album(a),
             ),
             talune_model::SearchTopHit::Artist(a) => (
                 a.name.clone(),
                 String::new(),
-                a.picture.as_ref().map(|img| img.url(320, 320)),
+                a.picture.as_ref().map(|img| img.url(1280, 1280)),
                 card_of_artist(a),
             ),
             talune_model::SearchTopHit::Playlist(p) => (
@@ -6418,7 +6474,7 @@ impl Shell {
                 p.square_image
                     .as_ref()
                     .or(p.image.as_ref())
-                    .map(|img| img.url(320, 320)),
+                    .map(|img| img.url(1280, 1280)),
                 card_of_playlist(p),
             ),
             talune_model::SearchTopHit::Video(v) => (
@@ -6428,12 +6484,12 @@ impl Shell {
                     .map(|x| x.name.clone())
                     .collect::<Vec<_>>()
                     .join(", "),
-                v.cover.as_ref().map(|img| img.url(320, 320)),
+                v.cover.as_ref().map(|img| img.url(1280, 1280)),
                 fake::Card {
                     id: format!("video-{}", v.id.0),
                     title: v.title.clone(),
                     subtitle: String::new(),
-                    image: v.cover.as_ref().map(|img| img.url(320, 320)),
+                    image: v.cover.as_ref().map(|img| img.url(1280, 1280)),
                     tipo: fake::CardTipo::Video,
                     explicito: false,
                     duration_secs: Some(v.duration_secs),
@@ -6999,6 +7055,41 @@ impl Shell {
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                     .child("Conta, plano e dispositivos da sua assinatura TIDAL."),
             )
+    }
+
+    fn carregar_creditos_detalhe(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.detail_album_id else {
+            return;
+        };
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        let titulo = match &self.view {
+            View::Detail { title, .. } => title.clone(),
+            _ => String::new(),
+        };
+        let load =
+            crate::runtime::spawn(
+                async move { api.album_credits(talune_model::AlbumId(id)).await },
+            );
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(creditos)) = load.await {
+                let lines: Vec<String> = creditos
+                    .iter()
+                    .map(|c| match &c.role {
+                        Some(role) => format!("{} — {}", c.name, role),
+                        None => c.name.clone(),
+                    })
+                    .collect();
+                let _ = this.update(cx, |shell, cx| {
+                    shell.credits_title = titulo;
+                    shell.credits_lines = lines;
+                    shell.go_to(View::Credits, cx);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     fn credits(&self) -> impl IntoElement {
@@ -7964,6 +8055,7 @@ impl Shell {
                             &fmt_mmss(f64::from(atual.duration_secs)),
                             true,
                             false,
+                            self.liked_tracks.contains(&atual.id),
                         )),
                 );
         }
@@ -8044,6 +8136,7 @@ impl Shell {
                             &fmt_mmss(f64::from(t.duration_secs)),
                             false,
                             false,
+                            self.liked_tracks.contains(&t.id),
                         )),
                 );
             }
@@ -8103,6 +8196,7 @@ impl Shell {
                             &fmt_mmss(f64::from(t.duration_secs)),
                             false,
                             false,
+                            self.liked_tracks.contains(&t.id),
                         )),
                 );
             }
@@ -8310,6 +8404,7 @@ impl Shell {
             .map(|c| c.artist.clone())
             .unwrap_or_else(|| "Escolha uma faixa".into());
         let capa = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let loop_frame = self.cover_frame();
         let duracao = self
             .current_track
             .as_ref()
@@ -8468,11 +8563,27 @@ impl Shell {
                                             .w(px(size::COVER_PLAYER))
                                             .h(px(size::COVER_PLAYER))
                                             .flex_shrink_0()
+                                            .relative()
                                             .rounded(px(size::RADIUS_ART))
                                             .overflow_hidden()
                                             .child(
                                                 img(url).size_full().object_fit(ObjectFit::Cover),
                                             )
+                                            .when_some(loop_frame, |cover, frame| {
+                                                cover.child(
+                                                    div()
+                                                        .id("pill-cover-loop")
+                                                        .absolute()
+                                                        .left(px(0.0))
+                                                        .top(px(0.0))
+                                                        .size_full()
+                                                        .child(
+                                                            img(frame)
+                                                                .size_full()
+                                                                .object_fit(ObjectFit::Cover),
+                                                        ),
+                                                )
+                                            })
                                             .into_any_element(),
                                         None => div()
                                             .w(px(size::COVER_PLAYER))
@@ -8889,6 +9000,7 @@ impl Shell {
     fn player_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ctrl = |name: &str, tint: u32| icon(name, tint);
         let capa_atual = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let loop_frame = self.cover_frame();
         let titulo_atual = self
             .current_track
             .as_ref()
@@ -8947,9 +9059,25 @@ impl Shell {
                                     .w(px(size::COVER_PLAYER))
                                     .h(px(size::COVER_PLAYER))
                                     .flex_shrink_0()
+                                    .relative()
                                     .rounded(px(8.0))
                                     .overflow_hidden()
                                     .child(img(url).size_full().object_fit(ObjectFit::Cover))
+                                    .when_some(loop_frame, |cover, frame| {
+                                        cover.child(
+                                            div()
+                                                .id("player-cover-loop")
+                                                .absolute()
+                                                .left(px(0.0))
+                                                .top(px(0.0))
+                                                .size_full()
+                                                .child(
+                                                    img(frame)
+                                                        .size_full()
+                                                        .object_fit(ObjectFit::Cover),
+                                                ),
+                                        )
+                                    })
                                     .into_any_element(),
                                 None => div()
                                     .w(px(size::COVER_PLAYER))
@@ -8977,7 +9105,26 @@ impl Shell {
                                     .child(artista_atual),
                             ),
                     )
-                    .child(ctrl("bx-heart", color::TEXT_SECONDARY))
+                    .child(ctrl(
+                        if self
+                            .current_track
+                            .as_ref()
+                            .is_some_and(|c| self.liked_tracks.contains(&c.id))
+                        {
+                            "bx-heart-filled"
+                        } else {
+                            "bx-heart"
+                        },
+                        if self
+                            .current_track
+                            .as_ref()
+                            .is_some_and(|c| self.liked_tracks.contains(&c.id))
+                        {
+                            color::ACCENT
+                        } else {
+                            color::TEXT_SECONDARY
+                        },
+                    ))
                     .child(ctrl("bx-dots-horizontal", color::TEXT_SECONDARY)),
             )
             .child(

@@ -31,7 +31,7 @@ pub struct Rail {
 }
 
 fn cover_url(image: &talune_model::Image) -> String {
-    image.url(320, 320)
+    image.url(1280, 1280)
 }
 
 pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {

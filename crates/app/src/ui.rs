@@ -150,6 +150,7 @@ pub fn linha_faixa(
     duration: &str,
     tocando: bool,
     selecionada: bool,
+    curtido: bool,
 ) -> impl IntoElement {
     h_flex()
         .w_full()
@@ -162,6 +163,7 @@ pub fn linha_faixa(
         .when(selecionada && !tocando, |d| {
             d.bg(gpui_kit::rgba(color::OVERLAY_SELECTED))
         })
+        .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
         .child(
             div()
                 .w(px(32.0))
@@ -223,5 +225,17 @@ pub fn linha_faixa(
                 .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                 .child(duration.to_string()),
         )
-        .child(icon("bx-heart", color::TEXT_SECONDARY, 16.0))
+        .child(icon(
+            if curtido {
+                "bx-heart-filled"
+            } else {
+                "bx-heart"
+            },
+            if curtido {
+                color::ACCENT
+            } else {
+                color::TEXT_SECONDARY
+            },
+            16.0,
+        ))
 }
