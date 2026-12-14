@@ -3,10 +3,12 @@
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    InteractiveElement, IntoElement, ObjectFit, ParentElement, Styled, StyledImage, div, img, px,
+    Context, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
+    Styled, StyledImage, div, img, px,
 };
 
 use crate::fake;
+use crate::shell::Shell;
 use crate::theme::tokens::{color, size};
 
 fn icon(name: &str, tint: u32, size_px: f32) -> Icon {
@@ -172,6 +174,8 @@ pub fn linha_faixa(
     tocando: bool,
     selecionada: bool,
     curtido: bool,
+    track_id: u64,
+    cx: &mut Context<Shell>,
 ) -> impl IntoElement {
     h_flex()
         .id(format!("linha-faixa-{idx}"))
@@ -251,17 +255,31 @@ pub fn linha_faixa(
                 .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                 .child(duration.to_string()),
         )
-        .child(icon(
-            if curtido {
-                "bx-heart-filled"
-            } else {
-                "bx-heart"
-            },
-            if curtido {
-                color::ACCENT
-            } else {
-                color::TEXT_SECONDARY
-            },
-            16.0,
-        ))
+        .child(
+            div()
+                .id(format!("linha-heart-{idx}"))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    if track_id != 0 {
+                        this.alternar_favorito(
+                            talune_model::FavoriteItem::Track(talune_model::TrackId(track_id)),
+                            cx,
+                        );
+                    }
+                }))
+                .child(icon(
+                    if curtido {
+                        "bx-heart-filled"
+                    } else {
+                        "bx-heart"
+                    },
+                    if curtido {
+                        color::ACCENT
+                    } else {
+                        color::TEXT_SECONDARY
+                    },
+                    16.0,
+                )),
+        )
 }

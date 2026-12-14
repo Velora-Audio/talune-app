@@ -67,6 +67,22 @@ pub struct Settings {
     /// Playlists fixadas no topo da lista da sidebar (uuids, em ordem).
     #[serde(default)]
     pub pinned_playlists: Vec<String>,
+    /// Última faixa exibida na barra (restaura sem depender do engine).
+    #[serde(default)]
+    pub last_track: Option<LastTrack>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LastTrack {
+    pub id: u64,
+    pub title: String,
+    pub artist: String,
+    pub duration_secs: u32,
+    pub cover: Option<String>,
+    pub album_id: Option<u64>,
+    pub album_title: String,
+    pub artist_ids: Vec<u64>,
+    pub context: String,
 }
 
 fn default_player_mode() -> String {
@@ -101,6 +117,7 @@ impl Default for Settings {
             transparency: false,
             audio_device: "default".into(),
             pinned_playlists: Vec::new(),
+            last_track: None,
         }
     }
 }
