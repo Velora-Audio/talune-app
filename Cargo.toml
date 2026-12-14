@@ -60,6 +60,7 @@ talune-audio-interface = { path = "../Velora Audio/talune-audio/interface" }
 talune-audio-linux = { path = "../Velora Audio/talune-audio/linux" }
 
 talune-library-core = { package = "talune-library", path = "../Velora Audio/talune-core/crates/talune-library" }
+talune-library-local = { package = "talune-library", path = "crates/library" }
 talune-engine-dispatch = { path = "../Velora Audio/talune-core/crates/talune-engine-dispatch" }
 talune-engine-pipe = { path = "../Velora Audio/talune-core/crates/talune-engine-pipe" }
 talune-audio-session = { path = "../Velora Audio/talune-audio/session" }
@@ -69,3 +70,9 @@ unsafe_op_in_unsafe_fn = "deny"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# Forks locais: backdrop blur (ver vendor/gpui-pre/README.local.md)
+[patch.crates-io]
+gpui-pre = { path = "vendor/gpui-pre" }
+gpui-fast-wgpu = { path = "vendor/gpui-fast-wgpu" }
+gpui-pre-wgpu = { path = "vendor/gpui-pre-wgpu" }

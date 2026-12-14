@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use crate::fake;
-use crate::theme::tokens::color;
+use crate::theme::tokens::{color, size};
 
 fn icon(name: &str, tint: u32, size_px: f32) -> Icon {
     Icon::empty()
@@ -57,6 +57,7 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
         Some(url) => img(url.clone())
             .size_full()
             .object_fit(ObjectFit::Cover)
+            .rounded(if artist { px(88.0) } else { px(8.0) })
             .into_any_element(),
         None => div()
             .size_full()
@@ -81,7 +82,7 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
                 .relative()
                 .w(px(176.0))
                 .h(if video { px(99.0) } else { px(176.0) })
-                .rounded(if artist { px(999.0) } else { px(8.0) })
+                .rounded(if artist { px(88.0) } else { px(8.0) })
                 .overflow_hidden()
                 .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                 .child(cover)
@@ -109,6 +110,9 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
                 .items_center()
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
@@ -129,6 +133,7 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
         )
         .child(
             div()
+                .overflow_hidden()
                 .text_size(px(12.0))
                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                 .child(card.subtitle.clone()),
@@ -139,9 +144,12 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
 pub fn linha_faixa(
     idx: usize,
     name: &str,
-    artist: &str,
+    artist: Option<&str>,
+    mostrar_capa: bool,
+    capa_url: Option<&str>,
     duration: &str,
     tocando: bool,
+    selecionada: bool,
 ) -> impl IntoElement {
     h_flex()
         .w_full()
@@ -151,38 +159,63 @@ pub fn linha_faixa(
         .px(px(8.0))
         .rounded(px(8.0))
         .when(tocando, |d| d.bg(gpui_kit::rgba(0x33FFEE1A)))
+        .when(selecionada && !tocando, |d| {
+            d.bg(gpui_kit::rgba(color::OVERLAY_SELECTED))
+        })
         .child(
             div()
                 .w(px(32.0))
                 .flex_shrink_0()
                 .text_size(px(12.0))
                 .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                .child(format!("{:02}", idx)),
+                .child(format!("{:02}", idx + 1)),
         )
-        .child(
-            div()
-                .w(px(32.0))
-                .h(px(32.0))
-                .flex_shrink_0()
-                .rounded(px(4.0))
-                .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
-        )
+        .when(mostrar_capa, |d| {
+            d.child(
+                div()
+                    .w(px(32.0))
+                    .h(px(32.0))
+                    .flex_shrink_0()
+                    .rounded(px(size::RADIUS_SM))
+                    .overflow_hidden()
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when_some(capa_url.map(str::to_string), |d, url| {
+                        d.child(
+                            img(url)
+                                .size_full()
+                                .object_fit(ObjectFit::Cover)
+                                .rounded(px(size::RADIUS_SM)),
+                        )
+                    })
+                    .when(capa_url.is_none(), |d| {
+                        d.child(icon("bx-music", color::TEXT_MUTED, 16.0))
+                    }),
+            )
+        })
         .child(
             v_flex()
                 .flex_1()
+                .min_w_0()
                 .child(
                     div()
+                        .overflow_hidden()
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
                         .child(name.to_string()),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(artist.to_string()),
-                ),
+                .when(artist.is_some(), |d| {
+                    d.child(
+                        div()
+                            .overflow_hidden()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(artist.unwrap_or_default().to_string()),
+                    )
+                }),
         )
         .child(
             div()

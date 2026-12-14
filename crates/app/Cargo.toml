@@ -20,6 +20,7 @@ talune-playback = { workspace = true }
 talune-protocol = { workspace = true }
 talune-audio-interface = { workspace = true }
 talune-library-core = { workspace = true }
+talune-library-local = { workspace = true }
 talune-engine-dispatch = { workspace = true }
 talune-engine-pipe = { workspace = true }
 talune-tidal = { workspace = true }
@@ -33,6 +34,8 @@ tokio = { workspace = true }
 reqwest = { workspace = true }
 open = { workspace = true }
 anyhow = { workspace = true }
+# Conversão RGB->RGBA dos quadros da capa animada (já na árvore via gpui).
+image = { workspace = true }
 
 [dev-dependencies]
 ttf-parser = { workspace = true }

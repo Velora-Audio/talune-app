@@ -73,6 +73,19 @@ pub mod color {
     pub const QUALITY_MASTER_TINT: u32 = 0xFFD4321A;
     /// `--tl-color-quality-master-stroke: rgba(255, 212, 50, 0.5)`
     pub const QUALITY_MASTER_STROKE: u32 = 0xFFD43280;
+    /// `--tl-velo-fundo` (comum.css): surface 55% sobre background.
+    pub const VELO_FUNDO: u32 = 0x0D0D0FFF;
+    /// `--tl-rail-fundo`: surface 62% sobre background.
+    pub const RAIL_FUNDO: u32 = 0x0F0F11FF;
+    /// `--tl-painel-fundo`: surface 44% sobre background.
+    pub const PAINEL_FUNDO: u32 = 0x0B0B0CFF;
+
+    /// Véu de névoa da marca (fundo a 62% sobre o conteúdo), para as
+    /// pílulas flutuantes da topbar — o GPUI não tem backdrop-blur por
+    /// elemento, então o vidro é só a translucidez sobre o scroll.
+    pub const VELO_NEVOA: u32 = 0x0000009E;
+    /// `--tl-fila-fundo`: surface 42% sobre background.
+    pub const FILA_FUNDO: u32 = 0x0A0A0BFF;
 }
 
 #[allow(dead_code)] // idem: contrato do CSS, uso cresce com as telas

@@ -2565,8 +2565,6 @@ dependencies = [
 [[package]]
 name = "gpui-fast-wgpu"
 version = "0.1.19"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae3cf1a515694f25b13f55472239a98f5a8986034887841e54e3a9e350e2669"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2654,8 +2652,6 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab22c23c1304a0b3f34f64568f59a4ce2abbfab3727273a90c66b37924d31089"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3079,8 +3075,6 @@ dependencies = [
 [[package]]
 name = "gpui-pre-wgpu"
 version = "0.3.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bbfee2ae183cf4bf5b1ee3a73f2b8fd726f0b78861b0c950308f6e9d0a33f2c"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7196,6 +7190,7 @@ dependencies = [
  "audio-out",
  "env_logger",
  "gpui-kit",
+ "image",
  "log",
  "open",
  "reqwest",
@@ -7207,6 +7202,7 @@ dependencies = [
  "talune-engine",
  "talune-engine-dispatch",
  "talune-engine-pipe",
+ "talune-library 0.1.0",
  "talune-library 1.4.11",
  "talune-model",
  "talune-platform",

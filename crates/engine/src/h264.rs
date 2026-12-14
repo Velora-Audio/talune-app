@@ -247,6 +247,30 @@ impl Decoder {
         }
         montar_quadro(&saida, &planos).map(Some)
     }
+
+    /// Drena o que ficou no buffer de reordenação no fim do fluxo:
+    /// `DecodeFrameNoDelay` com entrada nula, até sair `None`.
+    pub fn flush(&mut self) -> Result<Option<Frame>, H264Error> {
+        let mut saida: InfoSaida = unsafe { std::mem::zeroed() };
+        let mut planos: [*mut std::ffi::c_uchar; 3] = [std::ptr::null_mut(); 3];
+        let vazio = [0u8; 1];
+        let estado = unsafe {
+            (self.sem_atraso)(
+                self.objeto,
+                vazio.as_ptr(),
+                0,
+                planos.as_mut_ptr(),
+                &mut saida,
+            )
+        };
+        if estado != 0 {
+            return Err(H264Error::Unsupported);
+        }
+        if saida.pronto != 1 {
+            return Ok(None);
+        }
+        montar_quadro(&saida, &planos).map(Some)
+    }
 }
 
 impl Drop for Decoder {

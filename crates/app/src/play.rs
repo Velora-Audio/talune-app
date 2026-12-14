@@ -33,16 +33,32 @@ impl Fetch for TidalFetch {
     }
 }
 
+/// Qualidade pedida compartilhada com a UI: a pílula de qualidade e as
+/// configurações trocam o valor e o resolver lê o novo na próxima faixa.
+pub type QualityShared = Arc<std::sync::Mutex<model::AudioQuality>>;
+
+pub fn audio_quality_of(setting: &str) -> model::AudioQuality {
+    match setting {
+        "low" => model::AudioQuality::Low,
+        "high" => model::AudioQuality::High,
+        "hi_res" => model::AudioQuality::HiResLossless,
+        _ => model::AudioQuality::Lossless,
+    }
+}
+
 pub struct TidalResolver {
     api: Arc<TidalApi>,
+    quality: QualityShared,
 }
 
 impl Resolver for TidalResolver {
     fn resolve(&self, track: &EngineTrack) -> Result<ManifestSpec, FetchError> {
-        let info = runtime::runtime().block_on(
-            self.api
-                .playback_info(model::TrackId(track.id), model::AudioQuality::Lossless),
-        );
+        let quality = match self.quality.lock() {
+            Ok(q) => *q,
+            Err(poison) => *poison.into_inner(),
+        };
+        let info =
+            runtime::runtime().block_on(self.api.playback_info(model::TrackId(track.id), quality));
         match info {
             Ok(info) => Ok(match &info.source {
                 model::ManifestSource::Bts { url } => ManifestSpec::HttpFile {
@@ -71,22 +87,49 @@ fn container_of(codec: &str) -> talune_engine::decode::Container {
     }
 }
 
-/// Toca uma faixa real pelo ALSA/PipeWire e espera `seconds` segundos
-/// (ou até a faixa acabar). Devolve `true` se ouviu `Playing`.
-pub fn play_track(api: Arc<TidalApi>, track_id: u64, seconds: u64) -> bool {
-    let (tx, rx) = async_channel::bounded::<Event>(64);
+/// Sobe o motor persistente da sessão: eventos vão para `tx` (a shell
+/// os bombeia para o estado dela) e o crossfade/gapless das settings já
+/// entram aplicados. Devolve o handle e a qualidade compartilhada.
+pub fn start_persistent_engine(
+    api: Arc<TidalApi>,
+    quality_setting: &str,
+    crossfade_secs: u8,
+    device_id: &str,
+    tx: async_channel::Sender<Event>,
+) -> (talune_engine::EngineHandle, QualityShared) {
+    let quality = Arc::new(std::sync::Mutex::new(audio_quality_of(quality_setting)));
+    let device = if device_id == "default" {
+        audio_out::DeviceChoice::Default
+    } else {
+        audio_out::DeviceChoice::Hw(device_id.to_string())
+    };
     let handle = start_engine(
         Box::new(audio_out::AlsaFactory {
-            device: audio_out::DeviceChoice::Default,
+            device,
             options: audio_out::OutputOptions::default(),
         }),
         Arc::new(TidalFetch { api: api.clone() }),
-        Arc::new(TidalResolver { api }),
+        Arc::new(TidalResolver {
+            api,
+            quality: quality.clone(),
+        }),
         Box::new(move |event| {
             let _ = tx.try_send(event);
         }),
         None,
     );
+    handle.send(Command::SetGapless(true));
+    if crossfade_secs > 0 {
+        handle.send(Command::SetCrossfade(f32::from(crossfade_secs)));
+    }
+    (handle, quality)
+}
+
+/// Toca uma faixa real pelo ALSA/PipeWire e espera `seconds` segundos
+/// (ou até a faixa acabar). Devolve `true` se ouviu `Playing`.
+pub fn play_track(api: Arc<TidalApi>, track_id: u64, seconds: u64) -> bool {
+    let (tx, rx) = async_channel::bounded::<Event>(64);
+    let (handle, _quality) = start_persistent_engine(api, "lossless", 0, "default", tx);
     handle.send(Command::Load {
         context_uri: "talune://play".into(),
         tracks: vec![EngineTrack {

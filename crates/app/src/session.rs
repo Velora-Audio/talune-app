@@ -49,6 +49,12 @@ pub fn api_from_grant(grant: TidalGrant) -> Arc<TidalApi> {
     Arc::new(TidalApi::new(http, Endpoints::default(), tokens))
 }
 
+pub fn clear_grant() {
+    if let Err(error) = store().delete(GRANT_KEY) {
+        log::warn!("não foi possível apagar a sessão: {error}");
+    }
+}
+
 pub fn restore_api() -> Option<Arc<TidalApi>> {
     load_grant().map(api_from_grant)
 }

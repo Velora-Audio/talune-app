@@ -17,6 +17,18 @@ pub enum Locale {
     Es,
 }
 
+impl Locale {
+    /// Tag de idioma dos pedidos ao TIDAL (`ll_CC`), consumido pelo
+    /// `TidalApi::set_locale` — sem ele a home volta em en_US sempre.
+    pub fn api_tag(&self) -> &'static str {
+        match self {
+            Locale::PtBr => "pt_BR",
+            Locale::En => "en_US",
+            Locale::Es => "es_ES",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -35,6 +47,38 @@ pub struct Settings {
     /// Sidebar recolhida (só ícones, 72px) — preferência da F5.
     #[serde(default)]
     pub sidebar_recolhida: bool,
+    /// Capas animadas (clipe `videoCover` em loop sobre a capa grande).
+    #[serde(default = "default_true")]
+    pub animated_covers: bool,
+    /// Modo do tocador: "compacta" (barra fixa) ou "completa" (pill
+    /// flutuante), como o `modoTocador` do bkp.
+    #[serde(default = "default_player_mode")]
+    pub player_mode: String,
+    /// Selo de qualidade na barra/pill.
+    #[serde(default = "default_true")]
+    pub quality_badge: bool,
+    /// Transparência das superfícies (sidebar/barra/pill).
+    #[serde(default)]
+    pub transparency: bool,
+    /// Dispositivo de saída de áudio (`"default"` ou id `hw:` do
+    /// `audio_out::devices()`).
+    #[serde(default = "default_audio_device")]
+    pub audio_device: String,
+    /// Playlists fixadas no topo da lista da sidebar (uuids, em ordem).
+    #[serde(default)]
+    pub pinned_playlists: Vec<String>,
+}
+
+fn default_player_mode() -> String {
+    "compacta".into()
+}
+
+fn default_audio_device() -> String {
+    "default".into()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_quality() -> String {
@@ -51,6 +95,12 @@ impl Default for Settings {
             crossfade_secs: 0,
             filter_explicit: false,
             sidebar_recolhida: false,
+            animated_covers: true,
+            player_mode: "compacta".into(),
+            quality_badge: true,
+            transparency: false,
+            audio_device: "default".into(),
+            pinned_playlists: Vec::new(),
         }
     }
 }
@@ -73,6 +123,9 @@ impl Settings {
         let tmp = dirs.config.join("settings.json.tmp");
         let text = serde_json::to_string_pretty(self).expect("settings serializável");
         std::fs::write(&tmp, text)?;
+        // Força o arquivo ao disco antes do rename: queda de energia no meio
+        // não deixa settings.json vazio pela metade.
+        std::fs::File::open(&tmp)?.sync_all()?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

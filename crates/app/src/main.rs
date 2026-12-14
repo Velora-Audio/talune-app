@@ -9,6 +9,7 @@ mod settings;
 mod shell;
 mod theme;
 mod ui;
+mod video_cover;
 
 use gpui_kit::{AppContext, WindowBounds, px, size};
 use shell::Shell;
@@ -65,6 +66,18 @@ fn main() {
         });
     }
 
+    // `--artist <id>`: abre a janela já na página do artista (atalho).
+    let seed_artist = args
+        .iter()
+        .position(|a| a == "--artist")
+        .and_then(|pos| args.get(pos + 1).and_then(|v| v.parse::<u64>().ok()));
+
+    // `--album <id>`: abre a janela já no álbum (atalho, como o --artist).
+    let seed_album = args
+        .iter()
+        .position(|a| a == "--album")
+        .and_then(|pos| args.get(pos + 1).and_then(|v| v.parse::<u64>().ok()));
+
     // GPU dedicada antes de qualquer janela (o Mesa lê o ambiente cedo).
     let app_dirs = talune_platform::paths::AppDirs::for_app("com", "talune", "Talune");
     let app_settings = app_dirs
@@ -88,7 +101,21 @@ fn main() {
             theme::init(cx);
             http::install(cx);
 
-            let bounds = gpui_kit::Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
+            // `TALUNE_SCREEN="3520,0"` abre a janela no monitor cuja origem
+            // é o par (x, y) dado — no Wayland o cliente não escolhe a
+            // posição, mas escolhe em qual display a janela nasce.
+            let display_id = std::env::var("TALUNE_SCREEN").ok().and_then(|valor| {
+                let (x, y) = valor.split_once(',')?;
+                let origem = gpui_kit::point(
+                    px(x.trim().parse::<f32>().ok()?),
+                    px(y.trim().parse::<f32>().ok()?),
+                );
+                cx.displays()
+                    .into_iter()
+                    .find(|d| d.bounds().origin == origem)
+                    .map(|d| d.id())
+            });
+            let bounds = gpui_kit::Bounds::centered(display_id, size(px(1280.0), px(800.0)), cx);
             let open = |cx: &mut gpui_kit::App, fell_back: bool| {
                 let gpu_label = gpu_label.clone();
                 let app_settings = app_settings.clone();
@@ -96,20 +123,58 @@ fn main() {
                 let options = gpui_kit::WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     titlebar: None,
+                    display_id,
                     ..Default::default()
                 };
                 gpui_kit::open_window(options, cx, move |window, cx| {
-                    cx.new(|cx| {
+                    let api = session::restore_api();
+                    let shell = cx.new(|cx| {
                         Shell::new(
                             window,
                             cx,
-                            session::restore_api(),
+                            api.clone(),
                             app_settings.clone(),
                             app_dirs.clone(),
                             fell_back,
                             gpu_label,
                         )
-                    })
+                    });
+                    let shell_seed = shell.clone();
+                    let shell_seed_album = shell.clone();
+                    let api_album = api.clone();
+                    if let (Some(id), Some(api)) = (seed_artist, api) {
+                        let load = crate::runtime::spawn(async move {
+                            api.artist(talune_model::ArtistId(id)).await
+                        });
+                        cx.spawn(async move |cx| {
+                            if let Ok(Ok(artist)) = load.await {
+                                let card = shell::card_of_artist(&artist);
+                                let _ = shell_seed.update(cx, |shell, cx| {
+                                    shell.open_detail(&card, cx);
+                                });
+                            } else {
+                                log::warn!("seed --artist falhou (rede/token?)");
+                            }
+                        })
+                        .detach();
+                    }
+                    if let (Some(id), Some(api)) = (seed_album, api_album) {
+                        let load = crate::runtime::spawn(async move {
+                            api.album(talune_model::AlbumId(id)).await
+                        });
+                        cx.spawn(async move |cx| {
+                            if let Ok(Ok(album)) = load.await {
+                                let card = shell::card_of_album(&album);
+                                let _ = shell_seed_album.update(cx, |shell, cx| {
+                                    shell.open_detail(&card, cx);
+                                });
+                            } else {
+                                log::warn!("seed --album falhou (rede/token?)");
+                            }
+                        })
+                        .detach();
+                    }
+                    shell
                 })
             };
             if let Err(error) = open(cx, false) {
