@@ -231,6 +231,9 @@ enum MenuAcao {
 
 enum MenuEntrada {
     Item(String, MenuAcao),
+    // Menus atuais não usam separadores (estilo TidalFast); o overlay
+    // guarda o tratamento caso um volte a ser emitido.
+    #[allow(dead_code)]
     Separador,
 }
 
@@ -1544,7 +1547,7 @@ impl Shell {
     }
 
     fn menu_itens(&self, alvo: &MenuAlvo) -> Vec<MenuEntrada> {
-        use MenuEntrada::{Item, Separador};
+        use MenuEntrada::Item;
         match alvo {
             MenuAlvo::Track(t) => {
                 let tocando_esta = self.current_track.as_ref().is_some_and(|c| c.id == t.id);
@@ -1553,7 +1556,6 @@ impl Shell {
                     itens.push(Item("Tocar a seguir".into(), MenuAcao::TocarASeguir));
                     itens.push(Item("Adicionar à fila".into(), MenuAcao::AdicionarAFila));
                 }
-                itens.push(Separador);
                 itens.push(Item(
                     "Adicionar à playlist".into(),
                     MenuAcao::AdicionarAPlaylist,
@@ -1595,7 +1597,6 @@ impl Shell {
                         ));
                     }
                 }
-                itens.push(Separador);
                 itens.push(Item("Compartilhar".into(), MenuAcao::Compartilhar));
                 itens.push(Item("Copiar embed".into(), MenuAcao::CopiarEmbed));
                 itens.push(Item(
@@ -1606,7 +1607,6 @@ impl Shell {
                     },
                     MenuAcao::Baixar,
                 ));
-                itens.push(Separador);
                 if !tocando_esta || self.current_context.starts_with("talune://radio/") {
                     itens.push(Item(
                         if self.blocked_tracks.contains(&t.id) {
@@ -1624,7 +1624,6 @@ impl Shell {
                     Item("Reproduzir agora".into(), MenuAcao::Reproduzir),
                     Item("Tocar a seguir".into(), MenuAcao::TocarASeguir),
                     Item("Adicionar à fila".into(), MenuAcao::AdicionarAFila),
-                    Separador,
                     Item("Adicionar à playlist".into(), MenuAcao::AdicionarAPlaylist),
                     Item(
                         if self.liked_albums.contains(id) {
@@ -1642,7 +1641,6 @@ impl Shell {
                         },
                         MenuAcao::SalvarDepois,
                     ),
-                    Separador,
                 ];
                 if artistas.len() == 1 {
                     itens.push(Item(
@@ -1654,7 +1652,6 @@ impl Shell {
                         itens.push(Item(nome.clone(), MenuAcao::IrParaArtista(*artista_id)));
                     }
                 }
-                itens.push(Separador);
                 itens.push(Item("Compartilhar".into(), MenuAcao::Compartilhar));
                 itens.push(Item("Baixar".into(), MenuAcao::Baixar));
                 itens.push(Item("Créditos".into(), MenuAcao::Creditos));
@@ -1667,7 +1664,6 @@ impl Shell {
                     Item("Reproduzir agora".into(), MenuAcao::Reproduzir),
                     Item("Embaralhar".into(), MenuAcao::Embaralhar),
                     Item("Tocar a seguir".into(), MenuAcao::TocarASeguir),
-                    Separador,
                     Item("Adicionar à playlist".into(), MenuAcao::AdicionarAPlaylist),
                 ];
                 if propria {
@@ -1689,7 +1685,6 @@ impl Shell {
                         MenuAcao::Curtir,
                     ));
                 }
-                itens.push(Separador);
                 itens.push(Item(
                     if fixada {
                         "Desafixar do topo".into()
@@ -1711,23 +1706,19 @@ impl Shell {
                     itens.push(Item("Pastas".into(), MenuAcao::PastasPlaylist));
                     itens.push(Item("Excluir playlist".into(), MenuAcao::ExcluirPlaylist));
                 }
-                itens.push(Separador);
                 itens.push(Item("Compartilhar".into(), MenuAcao::Compartilhar));
                 itens.push(Item("Baixar".into(), MenuAcao::Baixar));
                 itens
             }
             MenuAlvo::Folder { .. } => vec![
                 Item("Nova pasta".into(), MenuAcao::NovaPasta),
-                Separador,
                 Item("Renomear pasta".into(), MenuAcao::RenomearPasta),
                 Item("Excluir pasta".into(), MenuAcao::ExcluirPasta),
             ],
             MenuAlvo::Artist { id, .. } => vec![
                 Item("Abrir artista".into(), MenuAcao::Abrir),
-                Separador,
                 Item("Bio".into(), MenuAcao::Bio),
                 Item("Rádio do artista".into(), MenuAcao::RadioDoArtista),
-                Separador,
                 Item(
                     if self.blocked_artists.contains(id) {
                         "Desbloquear artista".into()
@@ -1764,14 +1755,12 @@ impl Shell {
                 OrigemFila::Manual => vec![
                     Item("Tocar a seguir".into(), MenuAcao::TocarASeguir),
                     Item("Remover da fila".into(), MenuAcao::RemoverDaFila),
-                    Separador,
                     Item("Limpar fila".into(), MenuAcao::LimparFila),
                 ],
                 OrigemFila::Contexto => vec![
                     Item("Reproduzir agora".into(), MenuAcao::ReproduzirAgora),
                     Item("Tocar a seguir".into(), MenuAcao::TocarASeguir),
                     Item("Remover da fila".into(), MenuAcao::RemoverDaFila),
-                    Separador,
                     Item("Limpar fila".into(), MenuAcao::LimparFila),
                 ],
             },
@@ -3266,9 +3255,14 @@ impl Shell {
                 );
             }
             let entradas = self.menu_itens(&menu.alvo);
+            let mut ultimo_foi_item = false;
             for (i, entrada) in entradas.iter().enumerate() {
                 match entrada {
                     MenuEntrada::Separador => {
+                        if !ultimo_foi_item || i + 1 >= entradas.len() {
+                            continue;
+                        }
+                        ultimo_foi_item = false;
                         lista = lista.child(
                             div()
                                 .h(px(1.0))
@@ -3278,6 +3272,7 @@ impl Shell {
                         );
                     }
                     MenuEntrada::Item(rotulo, acao) => {
+                        ultimo_foi_item = true;
                         let acao_op = acao.clone();
                         lista = lista.child(
                             div()
