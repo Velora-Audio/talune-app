@@ -123,8 +123,7 @@ fn main() {
                 let app_dirs = app_dirs.clone();
                 let options = gpui_kit::WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    // Linux: decoração nativa do sistema (Plasma/GNOME
-                    // desenham a moldura); macOS/Windows: moldura própria.
+                    // Moldura própria (Client) em todos os sistemas.
                     titlebar: Some(gpui_kit::TitlebarOptions {
                         title: Some("Talune".into()),
                         appears_transparent: true,

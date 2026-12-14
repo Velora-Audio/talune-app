@@ -861,48 +861,65 @@ fn layout_botoes() -> (Vec<BotaoJanela>, Vec<BotaoJanela>) {
         std::sync::OnceLock::new();
     CACHE
         .get_or_init(|| {
+            #[cfg(target_os = "linux")]
             let mapa = |letra: char| match letra {
                 'X' => Some(BotaoJanela::Fechar),
                 'I' => Some(BotaoJanela::Minimizar),
                 'A' => Some(BotaoJanela::Maximizar),
                 _ => None,
             };
-            let config = std::env::var_os("XDG_CONFIG_HOME")
-                .map(std::path::PathBuf::from)
-                .or_else(|| {
-                    std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
-                })
-                .map(|d| d.join("kwinrc"));
-            let mut achou = false;
-            let mut esq: Vec<BotaoJanela> = Vec::new();
-            let mut dir: Vec<BotaoJanela> = Vec::new();
-            if let Some(caminho) = config
-                && let Ok(texto) = std::fs::read_to_string(&caminho)
-            {
-                let mut na_secao = false;
-                for linha in texto.lines() {
-                    let l = linha.trim();
-                    if l.starts_with('[') {
-                        na_secao = l.eq_ignore_ascii_case("[org.kde.kdecoration2]");
-                        continue;
-                    }
-                    if na_secao && let Some(v) = l.strip_prefix("ButtonsOnLeft=") {
-                        achou = true;
-                        esq = v.chars().filter_map(mapa).collect();
-                    }
-                    if na_secao && let Some(v) = l.strip_prefix("ButtonsOnRight=") {
-                        achou = true;
-                        dir = v.chars().filter_map(mapa).collect();
+            // O kwinrc só existe no Linux (Plasma); nos demais o
+            // padrão é botões à direita (Min, Max, Fechar).
+            #[cfg(target_os = "linux")]
+            let (esq, dir): (Vec<BotaoJanela>, Vec<BotaoJanela>) = {
+                let config = std::env::var_os("XDG_CONFIG_HOME")
+                    .map(std::path::PathBuf::from)
+                    .or_else(|| {
+                        std::env::var_os("HOME")
+                            .map(|h| std::path::PathBuf::from(h).join(".config"))
+                    })
+                    .map(|d| d.join("kwinrc"));
+                let mut achou = false;
+                let mut esq: Vec<BotaoJanela> = Vec::new();
+                let mut dir: Vec<BotaoJanela> = Vec::new();
+                if let Some(caminho) = config
+                    && let Ok(texto) = std::fs::read_to_string(&caminho)
+                {
+                    let mut na_secao = false;
+                    for linha in texto.lines() {
+                        let l = linha.trim();
+                        if l.starts_with('[') {
+                            na_secao = l.eq_ignore_ascii_case("[org.kde.kdecoration2]");
+                            continue;
+                        }
+                        if na_secao && let Some(v) = l.strip_prefix("ButtonsOnLeft=") {
+                            achou = true;
+                            esq = v.chars().filter_map(mapa).collect();
+                        }
+                        if na_secao && let Some(v) = l.strip_prefix("ButtonsOnRight=") {
+                            achou = true;
+                            dir = v.chars().filter_map(mapa).collect();
+                        }
                     }
                 }
-            }
-            if !achou {
-                dir = vec![
+                if !achou {
+                    dir = vec![
+                        BotaoJanela::Minimizar,
+                        BotaoJanela::Maximizar,
+                        BotaoJanela::Fechar,
+                    ];
+                }
+                (esq, dir)
+            };
+            #[cfg(not(target_os = "linux"))]
+            let (esq, dir): (Vec<BotaoJanela>, Vec<BotaoJanela>) = (
+                Vec::new(),
+                vec![
                     BotaoJanela::Minimizar,
                     BotaoJanela::Maximizar,
                     BotaoJanela::Fechar,
-                ];
-            }
+                ],
+            );
             (esq, dir)
         })
         .clone()
@@ -928,6 +945,13 @@ fn grupo_botoes(
                 },
             ),
         };
+        // Hit-test nativo no Windows: a área informa ao SO o papel
+        // do botão (Fechar/Min/Max) em vez do app mover a janela.
+        let area = match botao {
+            BotaoJanela::Fechar => gpui_kit::WindowControlArea::Close,
+            BotaoJanela::Minimizar => gpui_kit::WindowControlArea::Min,
+            BotaoJanela::Maximizar => gpui_kit::WindowControlArea::Max,
+        };
         let btn = div()
             .id(id)
             .w(px(46.0))
@@ -935,7 +959,8 @@ fn grupo_botoes(
             .flex()
             .items_center()
             .justify_center()
-            .cursor_pointer();
+            .cursor_pointer()
+            .window_control_area(area);
         let btn = match botao {
             BotaoJanela::Fechar => btn.hover(|st| st.bg(gpui_kit::rgba(color::DANGER))),
             _ => btn
@@ -946,7 +971,11 @@ fn grupo_botoes(
             .on_click(cx.listener(move |_, _, window, _| match botao {
                 BotaoJanela::Fechar => window.remove_window(),
                 BotaoJanela::Minimizar => window.minimize_window(),
-                BotaoJanela::Maximizar => window.zoom_window(),
+                // No Windows o hit-test nativo (Max) assume o clique.
+                BotaoJanela::Maximizar => {
+                    #[cfg(not(target_os = "windows"))]
+                    window.zoom_window();
+                }
             }))
             .child(icon_sized(icone, color::TEXT_PRIMARY, 16.0));
         g = g.child(btn);
@@ -7205,14 +7234,6 @@ impl Shell {
         }
     }
 
-    /// Moldura própria (CSD) como no Tauri: faixa preta de 32px com
-    /// arrasto para mover e botões de janela à direita (no macOS as
-    /// traffic lights são nativas, em (22, 30), e a faixa é só arrasto).
-    /// Moldura própria (CSD) em todos os sistemas, como no Tauri:
-    /// faixa de 32px com arrasto para mover e botões de janela
-    /// desenhados pelo app — no Linux a direção/ordem vem do kwinrc
-    /// do Plasma; no macOS as traffic lights são nativas em (22, 30)
-    /// e a faixa é só arrasto.
     /// Moldura própria (CSD) como no Windows do Tauri: faixa de 32px
     /// com botão de menu do app + nome à esquerda, arrasto no meio e
     /// botões de janela desenhados (lado/ordem do kwinrc no Linux); no
@@ -7285,11 +7306,16 @@ impl Shell {
                             .child("Talune"),
                     ),
             )
-            .child(
-                div()
+            .child({
+                // No Windows o arrasto é hit-test nativo (Drag); o
+                // app só move/alterna/menu fora dele.
+                let arrasto = div()
                     .id("titlebar-drag")
                     .flex_1()
                     .h_full()
+                    .window_control_area(gpui_kit::WindowControlArea::Drag);
+                #[cfg(not(target_os = "windows"))]
+                let arrasto = arrasto
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|_, event: &MouseDownEvent, window, _| {
@@ -7305,8 +7331,9 @@ impl Shell {
                         cx.listener(|_, event: &MouseDownEvent, window, _| {
                             window.show_window_menu(event.position);
                         }),
-                    ),
-            )
+                    );
+                arrasto
+            })
             .when(!mac, |d| d.child(grupo_dir))
     }
 
