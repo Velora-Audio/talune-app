@@ -290,7 +290,9 @@ pub struct Shell {
     menu_global_estado: std::sync::Arc<std::sync::Mutex<crate::globalmenu::EstadoMenuGlobal>>,
     app_menu_open: bool,
     menu_btn_bounds: Option<Bounds<Pixels>>,
-    janela_ultimo_save: std::time::Instant,
+    /// Save pendente da geometria da janela (debounce do observador;
+    /// trocar cancela o anterior).
+    janela_save: Option<Task<()>>,
     queue_open: bool,
     lyrics: Vec<String>,
     detail_tracks: Vec<DetailTrack>,
@@ -1124,7 +1126,7 @@ impl Shell {
             menu_global_estado: estado_menu_global,
             app_menu_open: false,
             menu_btn_bounds: None,
-            janela_ultimo_save: std::time::Instant::now(),
+            janela_save: None,
             queue_open: false,
             lyrics: Vec::new(),
             detail_tracks: Vec::new(),
@@ -1374,7 +1376,55 @@ impl Shell {
                 this.carregar_home(cx);
             }
         }
+        // O save da geometria sai do `render`: o observador só agenda
+        // com debounce (~500 ms), trocando a tarefa pendente (dropar
+        // a anterior cancela o save dela).
+        cx.observe_window_bounds(window, |this, window, cx| {
+            this.agenda_save_janela(window, cx);
+        })
+        .detach();
         this
+    }
+
+    /// Agenda o save da geometria da janela com debounce de ~500 ms.
+    fn agenda_save_janela(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (wx, wy, ww, wh, wmax) = match window.window_bounds() {
+            gpui_kit::WindowBounds::Windowed(b) | gpui_kit::WindowBounds::Fullscreen(b) => (
+                b.origin.x.as_f32(),
+                b.origin.y.as_f32(),
+                b.size.width.as_f32(),
+                b.size.height.as_f32(),
+                false,
+            ),
+            gpui_kit::WindowBounds::Maximized(b) => (
+                b.origin.x.as_f32(),
+                b.origin.y.as_f32(),
+                b.size.width.as_f32(),
+                b.size.height.as_f32(),
+                true,
+            ),
+        };
+        let atual = crate::settings::JanelaEstado {
+            x: wx,
+            y: wy,
+            w: ww,
+            h: wh,
+            maximizada: wmax,
+        };
+        if self.settings.window_state.as_ref() == Some(&atual) {
+            return;
+        }
+        self.janela_save = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(500))
+                .await;
+            let _ = this.update(cx, |shell, _| {
+                shell.settings.window_state = Some(atual);
+                if let Some(dirs) = &shell.dirs {
+                    let _ = shell.settings.save(dirs);
+                }
+            });
+        }));
     }
 
     fn go_to(&mut self, destino: View, cx: &mut Context<Self>) {
@@ -10616,40 +10666,6 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let pb_conteudo = 104.0;
 
-        {
-            let (wx, wy, ww, wh, wmax) = match window.window_bounds() {
-                gpui_kit::WindowBounds::Windowed(b) | gpui_kit::WindowBounds::Fullscreen(b) => (
-                    b.origin.x.as_f32(),
-                    b.origin.y.as_f32(),
-                    b.size.width.as_f32(),
-                    b.size.height.as_f32(),
-                    false,
-                ),
-                gpui_kit::WindowBounds::Maximized(b) => (
-                    b.origin.x.as_f32(),
-                    b.origin.y.as_f32(),
-                    b.size.width.as_f32(),
-                    b.size.height.as_f32(),
-                    true,
-                ),
-            };
-            let atual = crate::settings::JanelaEstado {
-                x: wx,
-                y: wy,
-                w: ww,
-                h: wh,
-                maximizada: wmax,
-            };
-            if self.settings.window_state.as_ref() != Some(&atual)
-                && self.janela_ultimo_save.elapsed() > std::time::Duration::from_millis(1000)
-            {
-                self.janela_ultimo_save = std::time::Instant::now();
-                self.settings.window_state = Some(atual);
-                if let Some(dirs) = &self.dirs {
-                    let _ = self.settings.save(dirs);
-                }
-            }
-        }
         {
             let novo_estado = crate::globalmenu::EstadoMenuGlobal {
                 logada: self.logada(),
