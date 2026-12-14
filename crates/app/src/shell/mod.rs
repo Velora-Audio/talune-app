@@ -2773,10 +2773,11 @@ impl Shell {
         // quando não cabe a partir do clique.
         let viewport = window.viewport_size();
         let margem = size::PAGE_PADDING;
-        let menu_x = menu.x.clamp(
-            margem,
-            (viewport.width.as_f32() - 280.0 - margem).max(margem),
-        );
+        let menu_x = if menu.x + 280.0 > viewport.width.as_f32() - margem {
+            (menu.x - 280.0).max(margem)
+        } else {
+            menu.x.max(margem)
+        };
         let cabeca: Option<(Option<String>, String, String)> = match &menu.alvo {
             MenuAlvo::Track(t) => Some((t.album_cover.clone(), t.title.clone(), t.artist.clone())),
             MenuAlvo::QueueItem { track, .. } => Some((
@@ -2826,10 +2827,11 @@ impl Shell {
             altura += 260.0;
         }
         altura += 8.0;
-        let menu_y = menu
-            .y
-            .min((viewport.height.as_f32() - altura - margem).max(margem))
-            .max(margem);
+        let menu_y = if menu.y + altura > viewport.height.as_f32() - margem {
+            (menu.y - altura).max(margem)
+        } else {
+            menu.y.max(margem)
+        };
         let mut lista = v_flex().w_full().gap(px(2.0));
         if let Some(confirm) = &menu.confirm {
             let (titulo, descricao) = match confirm {
