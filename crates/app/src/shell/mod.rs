@@ -280,7 +280,10 @@ pub struct Shell {
     volume_hover: bool,
     volume_popup_open: bool,
     volume_popup_bounds: Option<Bounds<Pixels>>,
+    volume_track_bounds: Option<Bounds<Pixels>>,
     volume_icon_bounds: Option<Bounds<Pixels>>,
+    volume_icon_hovered: bool,
+    volume_popup_hovered: bool,
     queue_open: bool,
     lyrics: Vec<String>,
     detail_tracks: Vec<DetailTrack>,
@@ -952,7 +955,10 @@ impl Shell {
             volume_hover: false,
             volume_popup_open: false,
             volume_popup_bounds: None,
+            volume_track_bounds: None,
             volume_icon_bounds: None,
+            volume_icon_hovered: false,
+            volume_popup_hovered: false,
             queue_open: false,
             lyrics: Vec::new(),
             detail_tracks: Vec::new(),
@@ -9040,7 +9046,7 @@ impl Shell {
                     .border_color(gpui_kit::rgba(color::BORDER))
                     .when(self.settings.transparency, |d| {
                         d.backdrop_blur(px(24.0))
-                            .backdrop_tint(gpui_kit::rgba(color::TOPBAR_TINT), 0.62)
+                            .backdrop_tint(gpui_kit::rgba(color::PLAYER_TINT), 0.78)
                     })
                     .when(!self.settings.transparency, |d| {
                         d.bg(gpui_kit::rgba(color::SURFACE))
@@ -9784,7 +9790,6 @@ impl Shell {
         let posicao_txt = fmt_mmss(self.position_secs);
         let duracao_txt = fmt_mmss(duracao);
         let weak_seek = cx.entity().downgrade();
-        let weak_vol = cx.entity().downgrade();
         h_flex()
             .id("player-bar")
             .block_mouse_except_scroll()
@@ -9799,7 +9804,7 @@ impl Shell {
             .border_color(gpui_kit::rgba(color::BORDER))
             .when(self.settings.transparency, |d| {
                 d.backdrop_blur(px(24.0))
-                    .backdrop_tint(gpui_kit::rgba(color::TOPBAR_TINT), 0.62)
+                    .backdrop_tint(gpui_kit::rgba(color::PLAYER_TINT), 0.78)
             })
             .when(!self.settings.transparency, |d| {
                 d.bg(gpui_kit::rgba(color::SURFACE))
@@ -10050,131 +10055,77 @@ impl Shell {
                     .child(ctrl("bx-captions", color::TEXT_SECONDARY))
                     .child(ctrl("bx-speaker", color::TEXT_SECONDARY))
                     .child(
-                        div()
-                            .id("bar-volume-wrap")
-                            .relative()
-                            .child(
-                                div()
-                                    .id("toggle-mute")
-                                    .cursor_pointer()
-                                    .on_prepaint({
-                                        let w = cx.entity().downgrade();
-                                        move |bounds, _, cx| {
-                                            let _ = w.update(cx, |shell, _| {
-                                                shell.volume_icon_bounds = Some(bounds);
-                                            });
+                        div().id("bar-volume-wrap").relative().child(
+                            div()
+                                .id("toggle-mute")
+                                .w(px(40.0))
+                                .h(px(56.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.volume_icon_hovered = *hovered;
+                                    let novo = *hovered
+                                        || this.volume_popup_hovered
+                                        || this.volume_dragging;
+                                    if novo != this.volume_popup_open {
+                                        this.volume_popup_open = novo;
+                                    }
+                                    cx.notify();
+                                }))
+                                .on_scroll(cx.listener(
+                                    |this, event: &gpui_kit::ScrollEvent, _, cx| {
+                                        let passo = match event.delta {
+                                            gpui_kit::ScrollDelta::Pixels(p) => {
+                                                (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
+                                            }
+                                            gpui_kit::ScrollDelta::Lines(p) => -p.y.signum() * 0.05,
+                                        };
+                                        if passo != 0.0 {
+                                            this.volume = (this.volume + passo).clamp(0.0, 1.0);
+                                            if this.volume > 0.0 {
+                                                this.prev_volume = this.volume;
+                                            }
+                                            if let Some(handle) = &this.engine {
+                                                handle.send(talune_engine::Command::SetVolume(
+                                                    this.volume,
+                                                ));
+                                            }
+                                            this.volume_popup_open = true;
+                                            cx.notify();
                                         }
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.volume > 0.0 {
-                                            this.prev_volume = this.volume;
-                                            this.volume = 0.0;
-                                        } else {
-                                            this.volume = this.prev_volume.max(0.01);
-                                        }
-                                        if let Some(handle) = &this.engine {
-                                            handle.send(talune_engine::Command::SetVolume(
-                                                this.volume,
-                                            ));
-                                        }
-                                        cx.notify();
-                                    }))
-                                    .child(ctrl(
-                                        if self.volume <= 0.0 {
-                                            "bx-volume-mute"
-                                        } else {
-                                            "bx-volume-full"
-                                        },
-                                        color::TEXT_SECONDARY,
-                                    )),
-                            )
-                            .when(self.volume_popup_open, |d| {
-                                d.child(
-                                    div()
-                                        .id("volume-popup")
-                                        .absolute()
-                                        .left(px(-2.0))
-                                        .bottom(px(36.0))
-                                        .w(px(40.0))
-                                        .h(px(136.0))
-                                        .rounded(px(999.0))
-                                        .border_1()
-                                        .border_color(gpui_kit::rgba(color::BORDER))
-                                        .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                        .block_mouse_except_scroll()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .cursor_pointer()
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                                                this.volume_dragging = true;
-                                                if let Some(bounds) = this.volume_popup_bounds
-                                                    && bounds.size.height.as_f32() > 0.0
-                                                {
-                                                    let fracao = (1.0
-                                                        - (event.position.y - bounds.origin.y)
-                                                            / bounds.size.height)
-                                                        .clamp(0.0, 1.0);
-                                                    this.volume = fracao;
-                                                    if fracao > 0.0 {
-                                                        this.prev_volume = fracao;
-                                                    }
-                                                    if let Some(handle) = &this.engine {
-                                                        handle.send(
-                                                            talune_engine::Command::SetVolume(
-                                                                fracao,
-                                                            ),
-                                                        );
-                                                    }
-                                                }
-                                                cx.notify();
-                                            }),
-                                        )
-                                        .on_prepaint(move |bounds, _, cx| {
-                                            let _ = weak_vol.update(cx, |shell, _| {
-                                                shell.volume_popup_bounds = Some(bounds);
-                                            });
-                                        })
-                                        .child(
-                                            div()
-                                                .relative()
-                                                .w(px(4.0))
-                                                .h(px(104.0))
-                                                .rounded(px(999.0))
-                                                .bg(gpui_kit::rgba(color::SURFACE))
-                                                .child(
-                                                    div()
-                                                        .absolute()
-                                                        .left(px(0.0))
-                                                        .bottom(px(0.0))
-                                                        .w(px(4.0))
-                                                        .h(relative(self.volume.clamp(0.0, 1.0)))
-                                                        .rounded(px(999.0))
-                                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .id("volume-popup-thumb")
-                                                        .absolute()
-                                                        .left(px(-4.0))
-                                                        .bottom(relative(
-                                                            self.volume.clamp(0.0, 1.0),
-                                                        ))
-                                                        .mb(px(-6.0))
-                                                        .w(px(12.0))
-                                                        .h(px(12.0))
-                                                        .rounded(px(999.0))
-                                                        .border_2()
-                                                        .border_color(gpui_kit::rgba(
-                                                            color::ACCENT_TINT,
-                                                        ))
-                                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
-                                                ),
-                                        ),
-                                )
-                            }),
+                                    },
+                                ))
+                                .on_prepaint({
+                                    let w = cx.entity().downgrade();
+                                    move |bounds, _, cx| {
+                                        let _ = w.update(cx, |shell, _| {
+                                            shell.volume_icon_bounds = Some(bounds);
+                                        });
+                                    }
+                                })
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.volume > 0.0 {
+                                        this.prev_volume = this.volume;
+                                        this.volume = 0.0;
+                                    } else {
+                                        this.volume = this.prev_volume.max(0.01);
+                                    }
+                                    if let Some(handle) = &this.engine {
+                                        handle.send(talune_engine::Command::SetVolume(this.volume));
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(ctrl(
+                                    if self.volume <= 0.0 {
+                                        "bx-volume-mute"
+                                    } else {
+                                        "bx-volume-full"
+                                    },
+                                    color::TEXT_SECONDARY,
+                                )),
+                        ),
                     )
                     .when(self.settings.quality_badge, |d| {
                         d.child(
@@ -10233,6 +10184,19 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let pb_conteudo = 104.0;
+        let volume_right_off = match self.volume_icon_bounds {
+            Some(b) => {
+                let vw = window.viewport_size().width.as_f32();
+                let queue_w = if self.queue_open {
+                    size::QUEUE_PANEL
+                } else {
+                    0.0
+                };
+                let centro = b.origin.x.as_f32() + b.size.width.as_f32() / 2.0;
+                ((vw - queue_w) - centro - 20.0).max(0.0)
+            }
+            None => 240.0,
+        };
         self.sidebar_auto = window.viewport_size().width.as_f32() < 900.0;
         // F6: troca de vista volta ao topo.
         let view_key = match &self.view {
@@ -10337,6 +10301,10 @@ impl Render for Shell {
                     let novo_popup = this.volume_dragging || sobre_icone || sobre_popup;
                     if novo_popup != this.volume_popup_open {
                         this.volume_popup_open = novo_popup;
+                        if !novo_popup {
+                            this.volume_icon_hovered = false;
+                            this.volume_popup_hovered = false;
+                        }
                         cx.notify();
                     }
                     if this.seek_dragging {
@@ -10361,12 +10329,14 @@ impl Render for Shell {
                         cx.notify();
                     } else if this.volume_dragging {
                         let fracao_opt = if this.volume_popup_open {
-                            this.volume_popup_bounds.and_then(|b| {
-                                (b.size.height.as_f32() > 0.0).then(|| {
-                                    (1.0 - (event.position.y - b.origin.y) / b.size.height)
-                                        .clamp(0.0, 1.0)
+                            this.volume_track_bounds
+                                .or(this.volume_popup_bounds)
+                                .and_then(|b| {
+                                    (b.size.height.as_f32() > 0.0).then(|| {
+                                        (1.0 - (event.position.y - b.origin.y) / b.size.height)
+                                            .clamp(0.0, 1.0)
+                                    })
                                 })
-                            })
                         } else {
                             this.volume_bounds.and_then(|b| {
                                 (b.size.width.as_f32() > 0.0).then(|| {
@@ -10523,7 +10493,152 @@ impl Render for Shell {
                                         .bottom(px(0.0))
                                         .child(self.player_bar(cx)),
                                 )
-                            }),
+                            })
+                            .when(
+                                self.volume_popup_open && self.settings.player_mode != "completa",
+                                |d| {
+                                    d.child(
+                                        div()
+                                            .absolute()
+                                            .right(px(volume_right_off))
+                                            .bottom(px(size::PLAYER_BAR - 36.0))
+                                            .child(
+                                    div()
+                                        .id("volume-popup")
+                                        .w(px(40.0))
+                                        .h(px(136.0))
+                                        .rounded(px(999.0))
+                                        .border_1()
+                                        .border_color(gpui_kit::rgba(color::BORDER))
+                                        .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                        .block_mouse_except_scroll()
+                                        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                            this.volume_popup_hovered = *hovered;
+                                            let novo = *hovered
+                                                || this.volume_icon_hovered
+                                                || this.volume_dragging;
+                                            if novo != this.volume_popup_open {
+                                                this.volume_popup_open = novo;
+                                            }
+                                            cx.notify();
+                                        }))
+                                        .on_scroll(cx.listener(
+                                            |this, event: &gpui_kit::ScrollEvent, _, cx| {
+                                                let passo = match event.delta {
+                                                    gpui_kit::ScrollDelta::Pixels(p) => {
+                                                        (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
+                                                    }
+                                                    gpui_kit::ScrollDelta::Lines(p) => {
+                                                        -p.y.signum() * 0.05
+                                                    }
+                                                };
+                                                if passo != 0.0 {
+                                                    this.volume =
+                                                        (this.volume + passo).clamp(0.0, 1.0);
+                                                    if this.volume > 0.0 {
+                                                        this.prev_volume = this.volume;
+                                                    }
+                                                    if let Some(handle) = &this.engine {
+                                                        handle.send(
+                                                            talune_engine::Command::SetVolume(
+                                                                this.volume,
+                                                            ),
+                                                        );
+                                                    }
+                                                    this.volume_popup_open = true;
+                                                    cx.notify();
+                                                }
+                                            },
+                                        ))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .cursor_pointer()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                                                this.volume_dragging = true;
+                                                if let Some(bounds) = this
+                                                    .volume_track_bounds
+                                                    .or(this.volume_popup_bounds)
+                                                    && bounds.size.height.as_f32() > 0.0
+                                                {
+                                                    let fracao = (1.0
+                                                        - (event.position.y - bounds.origin.y)
+                                                            / bounds.size.height)
+                                                        .clamp(0.0, 1.0);
+                                                    this.volume = fracao;
+                                                    if fracao > 0.0 {
+                                                        this.prev_volume = fracao;
+                                                    }
+                                                    if let Some(handle) = &this.engine {
+                                                        handle.send(
+                                                            talune_engine::Command::SetVolume(
+                                                                fracao,
+                                                            ),
+                                                        );
+                                                    }
+                                                }
+                                                cx.notify();
+                                            }),
+                                        )
+                                        .on_prepaint({
+                                            let w = cx.entity().downgrade();
+                                            move |bounds, _, cx| {
+                                            let _ = w.update(cx, |shell, _| {
+                                                shell.volume_popup_bounds = Some(bounds);
+                                            });
+                                            }
+                                        })
+                                        .child(
+                                            div()
+                                                .relative()
+                                                .w(px(4.0))
+                                                .h(px(104.0))
+                                                .on_prepaint({
+                                                    let w = cx.entity().downgrade();
+                                                    move |bounds, _, cx| {
+                                                        let _ = w.update(cx, |shell, _| {
+                                                            shell.volume_track_bounds =
+                                                                Some(bounds);
+                                                        });
+                                                    }
+                                                })
+                                                .rounded(px(999.0))
+                                                .bg(gpui_kit::rgba(color::SURFACE))
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .left(px(0.0))
+                                                        .bottom(px(0.0))
+                                                        .w(px(4.0))
+                                                        .h(relative(self.volume.clamp(0.0, 1.0)))
+                                                        .rounded(px(999.0))
+                                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .id("volume-popup-thumb")
+                                                        .absolute()
+                                                        .left(px(-4.0))
+                                                        .bottom(relative(
+                                                            self.volume.clamp(0.0, 1.0),
+                                                        ))
+                                                        .mb(px(-6.0))
+                                                        .w(px(12.0))
+                                                        .h(px(12.0))
+                                                        .rounded(px(999.0))
+                                                        .border_2()
+                                                        .border_color(gpui_kit::rgba(
+                                                            color::ACCENT_TINT,
+                                                        ))
+                                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
+                                                ),
+                                        ),
+                                            ),
+                                        )
+                                },
+                            ),
                     )
                     .when(self.queue_open, |d| d.child(self.queue_panel(cx))),
             )

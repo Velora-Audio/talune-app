@@ -57,24 +57,59 @@ impl Resolver for TidalResolver {
             Ok(q) => *q,
             Err(poison) => *poison.into_inner(),
         };
-        let info =
-            runtime::runtime().block_on(self.api.playback_info(model::TrackId(track.id), quality));
-        match info {
-            Ok(info) => Ok(match &info.source {
-                model::ManifestSource::Bts { url } => ManifestSpec::HttpFile {
-                    url: url.clone(),
-                    container: container_of(&info.codec),
-                },
-                model::ManifestSource::Dash(xml) => ManifestSpec::Dash { mpd: xml.clone() },
-            }),
-            Err(ApiError::RateLimited(_)) | Err(ApiError::Status { status: 429, .. }) => {
-                Err(FetchError::RateLimited(None))
+        // A mais próxima da pedida: se o tier recusar, desce um degrau
+        // em vez de falhar a faixa (429/5xx/DRM param na hora).
+        let escada: &[model::AudioQuality] = match quality {
+            model::AudioQuality::HiResLossless => &[
+                model::AudioQuality::HiResLossless,
+                model::AudioQuality::Lossless,
+                model::AudioQuality::High,
+                model::AudioQuality::Low,
+            ],
+            model::AudioQuality::Lossless => &[
+                model::AudioQuality::Lossless,
+                model::AudioQuality::High,
+                model::AudioQuality::Low,
+            ],
+            model::AudioQuality::High => &[model::AudioQuality::High, model::AudioQuality::Low],
+            model::AudioQuality::Low => &[model::AudioQuality::Low],
+        };
+        let mut ultimo: Option<ApiError> = None;
+        for tier in escada {
+            let info = runtime::runtime()
+                .block_on(self.api.playback_info(model::TrackId(track.id), *tier));
+            match info {
+                Ok(info) => {
+                    if *tier != quality {
+                        log::info!(
+                            target: "talune_app::perf",
+                            "qualidade pedida {quality:?} indisponivel; tocando a mais proxima: {tier:?}"
+                        );
+                    }
+                    return Ok(match &info.source {
+                        model::ManifestSource::Bts { url } => ManifestSpec::HttpFile {
+                            url: url.clone(),
+                            container: container_of(&info.codec),
+                        },
+                        model::ManifestSource::Dash(xml) => ManifestSpec::Dash { mpd: xml.clone() },
+                    });
+                }
+                Err(ApiError::RateLimited(_)) | Err(ApiError::Status { status: 429, .. }) => {
+                    return Err(FetchError::RateLimited(None));
+                }
+                Err(ApiError::Status { status, .. }) if (500..600).contains(&status) => {
+                    return Err(FetchError::Transient);
+                }
+                Err(ApiError::StreamProtected) => {
+                    return Err(FetchError::Permanent("stream protegido (DRM)".into()));
+                }
+                Err(error) => ultimo = Some(error),
             }
-            Err(ApiError::Status { status, .. }) if (500..600).contains(&status) => {
-                Err(FetchError::Transient)
-            }
-            Err(error) => Err(FetchError::Permanent(format!("{error}"))),
         }
+        Err(FetchError::Permanent(format!(
+            "{}",
+            ultimo.expect("escada nao vazia")
+        )))
     }
 }
 

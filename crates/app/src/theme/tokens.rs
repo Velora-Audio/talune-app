@@ -58,6 +58,9 @@ pub mod color {
     /// Tint das pílulas da topbar com transparência ativa: sobre preto
     /// absoluto a 62% reproduz SURFACE_RAISED (mesmo tom do hero/abas).
     pub const TOPBAR_TINT: u32 = 0x3A3A42FF;
+    /// Véu das players a 78%: sobre preto reproduz SURFACE_RAISED com
+    /// menos conteúdo vazando (texto branco legível sobre capa clara).
+    pub const PLAYER_TINT: u32 = 0x2E2E35FF;
     /// `--tl-color-accent-tint: rgba(51, 255, 238, 0.1)`
     pub const ACCENT_TINT: u32 = 0x33FFEE1A;
     /// `--tl-color-quality-hi-res-tint: rgba(255, 212, 50, 0.1)`
@@ -241,6 +244,7 @@ mod tests {
         assert_eq!(color::SCRIM, 0x000000B3);
         assert_eq!(color::SURFACE_OVERLAY, 0x303036FF);
         assert_eq!(color::TOPBAR_TINT, 0x3A3A42FF);
+        assert_eq!(color::PLAYER_TINT, 0x2E2E35FF);
         assert_eq!(color::ACCENT_TINT, 0x33FFEE1A);
         assert_eq!(color::QUALITY_HI_RES_TINT, 0xFFD4321A);
         assert_eq!(color::QUALITY_HI_RES_STROKE, 0xFFD43280);
