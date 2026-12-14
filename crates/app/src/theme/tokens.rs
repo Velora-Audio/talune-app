@@ -81,8 +81,6 @@ pub mod color {
     pub const QUALITY_MASTER_STROKE: u32 = 0xFFD43280;
     /// `--tl-velo-fundo` (comum.css): surface 55% sobre background.
     pub const VELO_FUNDO: u32 = 0x0D0D0FFF;
-    /// `--tl-rail-fundo`: surface 62% sobre background.
-    pub const RAIL_FUNDO: u32 = 0x0F0F11FF;
     /// `--tl-painel-fundo`: surface 44% sobre background.
     pub const PAINEL_FUNDO: u32 = 0x0B0B0CFF;
 

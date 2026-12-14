@@ -15,6 +15,19 @@ mod video_cover;
 use gpui_kit::{AppContext, WindowBounds, px, size};
 use shell::Shell;
 
+/// Geometria inicial da janela a partir do estado salvo (`settings.json`).
+///
+/// Devolve `(x, y, w, h, maximizada)` quando o estado existe e tem o
+/// tamanho mínimo (400x300); senão `None` e o chamador usa o padrão
+/// (1280x800 centralizado).
+fn bounds_iniciais(salvo: Option<&settings::JanelaEstado>) -> Option<(f32, f32, f32, f32, bool)> {
+    let salvo = salvo?;
+    if salvo.w < 400.0 || salvo.h < 300.0 {
+        return None;
+    }
+    Some((salvo.x, salvo.y, salvo.w, salvo.h, salvo.maximizada))
+}
+
 fn main() {
     env_logger::Builder::from_env(
         env_logger::Env::default()
@@ -116,23 +129,46 @@ fn main() {
                     .find(|d| d.bounds().origin == origem)
                     .map(|d| d.id())
             });
-            let bounds = gpui_kit::Bounds::centered(display_id, size(px(1280.0), px(800.0)), cx);
+            // Geometria salva volta onde o display contém o ponto; senão
+            // centraliza com o tamanho salvo (o Wayland pode ignorar a
+            // origem, mas o tamanho restaurado continua valendo).
+            let restaurado = bounds_iniciais(app_settings.window_state.as_ref());
+            let bounds = match restaurado {
+                Some((x, y, w, h, _)) => {
+                    let origem = gpui_kit::point(px(x), px(y));
+                    let tamanho = size(px(w), px(h));
+                    let ponto_no_display = cx
+                        .displays()
+                        .into_iter()
+                        .any(|d| d.bounds().contains(&origem));
+                    if ponto_no_display {
+                        gpui_kit::Bounds {
+                            origin: origem,
+                            size: tamanho,
+                        }
+                    } else {
+                        gpui_kit::Bounds::centered(display_id, tamanho, cx)
+                    }
+                }
+                None => gpui_kit::Bounds::centered(display_id, size(px(1280.0), px(800.0)), cx),
+            };
             let open = |cx: &mut gpui_kit::App, fell_back: bool| {
                 let gpu_label = gpu_label.clone();
                 let app_settings = app_settings.clone();
                 let app_dirs = app_dirs.clone();
                 let options = gpui_kit::WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    // Linux: decoração nativa do sistema (Plasma/GNOME
-                    // desenham a moldura); macOS/Windows: moldura própria.
+                    window_bounds: Some(match restaurado {
+                        Some((_, _, _, _, true)) => WindowBounds::Maximized(bounds),
+                        _ => WindowBounds::Windowed(bounds),
+                    }),
+                    // Moldura própria (Client) em todos os sistemas.
                     titlebar: Some(gpui_kit::TitlebarOptions {
                         title: Some("Talune".into()),
                         appears_transparent: true,
                         traffic_light_position: Some(gpui_kit::point(px(22.0), px(30.0))),
                     }),
-                    // Moldura própria em todos os sistemas (como no
-                    // Tauri no Windows): Linux pede Client e desenha a
-                    // barra; macOS usa traffic lights nativas em (22, 30).
+                    // Como no Tauri no Windows: Linux desenha a barra;
+                    // macOS usa traffic lights nativas em (22, 30).
                     window_decorations: Some(gpui_kit::WindowDecorations::Client),
                     app_owns_titlebar_drag: true,
                     // Mesmo app_id do Tauri: Plasma/GNOME casam ícone,
@@ -214,4 +250,57 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bounds_iniciais;
+    use crate::settings::JanelaEstado;
+
+    #[test]
+    fn sem_estado_salvo_usa_padrao() {
+        assert_eq!(bounds_iniciais(None), None);
+    }
+
+    #[test]
+    fn estado_pequeno_demais_eh_ignorado() {
+        let salvo = JanelaEstado {
+            x: 0.0,
+            y: 0.0,
+            w: 200.0,
+            h: 200.0,
+            maximizada: false,
+        };
+        assert_eq!(bounds_iniciais(Some(&salvo)), None);
+    }
+
+    #[test]
+    fn estado_janela_normal_preserva_geometria() {
+        let salvo = JanelaEstado {
+            x: 100.0,
+            y: 50.0,
+            w: 1024.0,
+            h: 640.0,
+            maximizada: false,
+        };
+        assert_eq!(
+            bounds_iniciais(Some(&salvo)),
+            Some((100.0, 50.0, 1024.0, 640.0, false))
+        );
+    }
+
+    #[test]
+    fn estado_maximizado_preserva_tudo() {
+        let salvo = JanelaEstado {
+            x: 10.0,
+            y: 20.0,
+            w: 1280.0,
+            h: 800.0,
+            maximizada: true,
+        };
+        assert_eq!(
+            bounds_iniciais(Some(&salvo)),
+            Some((10.0, 20.0, 1280.0, 800.0, true))
+        );
+    }
 }

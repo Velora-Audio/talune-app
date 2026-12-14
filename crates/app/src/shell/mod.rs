@@ -290,7 +290,9 @@ pub struct Shell {
     menu_global_estado: std::sync::Arc<std::sync::Mutex<crate::globalmenu::EstadoMenuGlobal>>,
     app_menu_open: bool,
     menu_btn_bounds: Option<Bounds<Pixels>>,
-    janela_ultimo_save: std::time::Instant,
+    /// Save pendente da geometria da janela (debounce do observador;
+    /// trocar cancela o anterior).
+    janela_save: Option<Task<()>>,
     queue_open: bool,
     lyrics: Vec<String>,
     detail_tracks: Vec<DetailTrack>,
@@ -861,48 +863,65 @@ fn layout_botoes() -> (Vec<BotaoJanela>, Vec<BotaoJanela>) {
         std::sync::OnceLock::new();
     CACHE
         .get_or_init(|| {
+            #[cfg(target_os = "linux")]
             let mapa = |letra: char| match letra {
                 'X' => Some(BotaoJanela::Fechar),
                 'I' => Some(BotaoJanela::Minimizar),
                 'A' => Some(BotaoJanela::Maximizar),
                 _ => None,
             };
-            let config = std::env::var_os("XDG_CONFIG_HOME")
-                .map(std::path::PathBuf::from)
-                .or_else(|| {
-                    std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
-                })
-                .map(|d| d.join("kwinrc"));
-            let mut achou = false;
-            let mut esq: Vec<BotaoJanela> = Vec::new();
-            let mut dir: Vec<BotaoJanela> = Vec::new();
-            if let Some(caminho) = config
-                && let Ok(texto) = std::fs::read_to_string(&caminho)
-            {
-                let mut na_secao = false;
-                for linha in texto.lines() {
-                    let l = linha.trim();
-                    if l.starts_with('[') {
-                        na_secao = l.eq_ignore_ascii_case("[org.kde.kdecoration2]");
-                        continue;
-                    }
-                    if na_secao && let Some(v) = l.strip_prefix("ButtonsOnLeft=") {
-                        achou = true;
-                        esq = v.chars().filter_map(mapa).collect();
-                    }
-                    if na_secao && let Some(v) = l.strip_prefix("ButtonsOnRight=") {
-                        achou = true;
-                        dir = v.chars().filter_map(mapa).collect();
+            // O kwinrc só existe no Linux (Plasma); nos demais o
+            // padrão é botões à direita (Min, Max, Fechar).
+            #[cfg(target_os = "linux")]
+            let (esq, dir): (Vec<BotaoJanela>, Vec<BotaoJanela>) = {
+                let config = std::env::var_os("XDG_CONFIG_HOME")
+                    .map(std::path::PathBuf::from)
+                    .or_else(|| {
+                        std::env::var_os("HOME")
+                            .map(|h| std::path::PathBuf::from(h).join(".config"))
+                    })
+                    .map(|d| d.join("kwinrc"));
+                let mut achou = false;
+                let mut esq: Vec<BotaoJanela> = Vec::new();
+                let mut dir: Vec<BotaoJanela> = Vec::new();
+                if let Some(caminho) = config
+                    && let Ok(texto) = std::fs::read_to_string(&caminho)
+                {
+                    let mut na_secao = false;
+                    for linha in texto.lines() {
+                        let l = linha.trim();
+                        if l.starts_with('[') {
+                            na_secao = l.eq_ignore_ascii_case("[org.kde.kdecoration2]");
+                            continue;
+                        }
+                        if na_secao && let Some(v) = l.strip_prefix("ButtonsOnLeft=") {
+                            achou = true;
+                            esq = v.chars().filter_map(mapa).collect();
+                        }
+                        if na_secao && let Some(v) = l.strip_prefix("ButtonsOnRight=") {
+                            achou = true;
+                            dir = v.chars().filter_map(mapa).collect();
+                        }
                     }
                 }
-            }
-            if !achou {
-                dir = vec![
+                if !achou {
+                    dir = vec![
+                        BotaoJanela::Minimizar,
+                        BotaoJanela::Maximizar,
+                        BotaoJanela::Fechar,
+                    ];
+                }
+                (esq, dir)
+            };
+            #[cfg(not(target_os = "linux"))]
+            let (esq, dir): (Vec<BotaoJanela>, Vec<BotaoJanela>) = (
+                Vec::new(),
+                vec![
                     BotaoJanela::Minimizar,
                     BotaoJanela::Maximizar,
                     BotaoJanela::Fechar,
-                ];
-            }
+                ],
+            );
             (esq, dir)
         })
         .clone()
@@ -928,6 +947,13 @@ fn grupo_botoes(
                 },
             ),
         };
+        // Hit-test nativo no Windows: a área informa ao SO o papel
+        // do botão (Fechar/Min/Max) em vez do app mover a janela.
+        let area = match botao {
+            BotaoJanela::Fechar => gpui_kit::WindowControlArea::Close,
+            BotaoJanela::Minimizar => gpui_kit::WindowControlArea::Min,
+            BotaoJanela::Maximizar => gpui_kit::WindowControlArea::Max,
+        };
         let btn = div()
             .id(id)
             .w(px(46.0))
@@ -935,7 +961,8 @@ fn grupo_botoes(
             .flex()
             .items_center()
             .justify_center()
-            .cursor_pointer();
+            .cursor_pointer()
+            .window_control_area(area);
         let btn = match botao {
             BotaoJanela::Fechar => btn.hover(|st| st.bg(gpui_kit::rgba(color::DANGER))),
             _ => btn
@@ -946,7 +973,11 @@ fn grupo_botoes(
             .on_click(cx.listener(move |_, _, window, _| match botao {
                 BotaoJanela::Fechar => window.remove_window(),
                 BotaoJanela::Minimizar => window.minimize_window(),
-                BotaoJanela::Maximizar => window.zoom_window(),
+                // No Windows o hit-test nativo (Max) assume o clique.
+                BotaoJanela::Maximizar => {
+                    #[cfg(not(target_os = "windows"))]
+                    window.zoom_window();
+                }
             }))
             .child(icon_sized(icone, color::TEXT_PRIMARY, 16.0));
         g = g.child(btn);
@@ -1095,7 +1126,7 @@ impl Shell {
             menu_global_estado: estado_menu_global,
             app_menu_open: false,
             menu_btn_bounds: None,
-            janela_ultimo_save: std::time::Instant::now(),
+            janela_save: None,
             queue_open: false,
             lyrics: Vec::new(),
             detail_tracks: Vec::new(),
@@ -1345,7 +1376,57 @@ impl Shell {
                 this.carregar_home(cx);
             }
         }
+        // O save da geometria sai do `render`: o observador só agenda
+        // com debounce (~500 ms), trocando a tarefa pendente (dropar
+        // a anterior cancela o save dela).
+        cx.observe_window_bounds(window, |this, window, cx| {
+            this.agenda_save_janela(window, cx);
+        })
+        .detach();
         this
+    }
+
+    /// Agenda o save da geometria da janela com debounce de ~500 ms.
+    fn agenda_save_janela(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (wx, wy, ww, wh, wmax) = match window.window_bounds() {
+            gpui_kit::WindowBounds::Windowed(b) | gpui_kit::WindowBounds::Fullscreen(b) => (
+                b.origin.x.as_f32(),
+                b.origin.y.as_f32(),
+                b.size.width.as_f32(),
+                b.size.height.as_f32(),
+                false,
+            ),
+            gpui_kit::WindowBounds::Maximized(b) => (
+                b.origin.x.as_f32(),
+                b.origin.y.as_f32(),
+                b.size.width.as_f32(),
+                b.size.height.as_f32(),
+                true,
+            ),
+        };
+        let atual = crate::settings::JanelaEstado {
+            x: wx,
+            y: wy,
+            w: ww,
+            h: wh,
+            maximizada: wmax,
+        };
+        if self.settings.window_state.as_ref() == Some(&atual) {
+            return;
+        }
+        self.janela_save = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(500))
+                .await;
+            let _ = this.update(cx, |shell, _| {
+                shell.settings.window_state = Some(atual);
+                if let Some(dirs) = &shell.dirs
+                    && let Err(error) = shell.settings.save(dirs)
+                {
+                    log::warn!("geometria da janela não salva: {error}");
+                }
+            });
+        }));
     }
 
     fn go_to(&mut self, destino: View, cx: &mut Context<Self>) {
@@ -7205,14 +7286,6 @@ impl Shell {
         }
     }
 
-    /// Moldura própria (CSD) como no Tauri: faixa preta de 32px com
-    /// arrasto para mover e botões de janela à direita (no macOS as
-    /// traffic lights são nativas, em (22, 30), e a faixa é só arrasto).
-    /// Moldura própria (CSD) em todos os sistemas, como no Tauri:
-    /// faixa de 32px com arrasto para mover e botões de janela
-    /// desenhados pelo app — no Linux a direção/ordem vem do kwinrc
-    /// do Plasma; no macOS as traffic lights são nativas em (22, 30)
-    /// e a faixa é só arrasto.
     /// Moldura própria (CSD) como no Windows do Tauri: faixa de 32px
     /// com botão de menu do app + nome à esquerda, arrasto no meio e
     /// botões de janela desenhados (lado/ordem do kwinrc no Linux); no
@@ -7285,11 +7358,16 @@ impl Shell {
                             .child("Talune"),
                     ),
             )
-            .child(
-                div()
+            .child({
+                // No Windows o arrasto é hit-test nativo (Drag); o
+                // app só move/alterna/menu fora dele.
+                let arrasto = div()
                     .id("titlebar-drag")
                     .flex_1()
                     .h_full()
+                    .window_control_area(gpui_kit::WindowControlArea::Drag);
+                #[cfg(not(target_os = "windows"))]
+                let arrasto = arrasto
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|_, event: &MouseDownEvent, window, _| {
@@ -7305,8 +7383,9 @@ impl Shell {
                         cx.listener(|_, event: &MouseDownEvent, window, _| {
                             window.show_window_menu(event.position);
                         }),
-                    ),
-            )
+                    );
+                arrasto
+            })
             .when(!mac, |d| d.child(grupo_dir))
     }
 
@@ -10589,40 +10668,6 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let pb_conteudo = 104.0;
 
-        {
-            let (wx, wy, ww, wh, wmax) = match window.window_bounds() {
-                gpui_kit::WindowBounds::Windowed(b) | gpui_kit::WindowBounds::Fullscreen(b) => (
-                    b.origin.x.as_f32(),
-                    b.origin.y.as_f32(),
-                    b.size.width.as_f32(),
-                    b.size.height.as_f32(),
-                    false,
-                ),
-                gpui_kit::WindowBounds::Maximized(b) => (
-                    b.origin.x.as_f32(),
-                    b.origin.y.as_f32(),
-                    b.size.width.as_f32(),
-                    b.size.height.as_f32(),
-                    true,
-                ),
-            };
-            let atual = crate::settings::JanelaEstado {
-                x: wx,
-                y: wy,
-                w: ww,
-                h: wh,
-                maximizada: wmax,
-            };
-            if self.settings.window_state.as_ref() != Some(&atual)
-                && self.janela_ultimo_save.elapsed() > std::time::Duration::from_millis(1000)
-            {
-                self.janela_ultimo_save = std::time::Instant::now();
-                self.settings.window_state = Some(atual);
-                if let Some(dirs) = &self.dirs {
-                    let _ = self.settings.save(dirs);
-                }
-            }
-        }
         {
             let novo_estado = crate::globalmenu::EstadoMenuGlobal {
                 logada: self.logada(),
