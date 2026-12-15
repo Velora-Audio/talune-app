@@ -315,6 +315,13 @@ pub struct Shell {
     collection_kind: &'static str,
     /// Uuid do `videoCover` do álbum no detail aberto (capa animada).
     detail_video_cover: Option<String>,
+    /// Uuid do `videoCover` do álbum da faixa atual, resolvido sob
+    /// demanda (barra/pill/now-playing mandam nele quando ela existe).
+    player_video_cover: Option<String>,
+    /// Faixa para a qual `player_video_cover` foi resolvido ou pedido.
+    player_cover_track: Option<u64>,
+    /// Cache álbum → `videoCover` (o detail e a faixa atual alimentam).
+    album_video_covers: std::collections::HashMap<u64, Option<String>>,
     cover_loop: Option<crate::video_cover::CoverLoop>,
     cover_cancel: Option<Arc<AtomicBool>>,
     cover_timer: u64,
@@ -567,6 +574,19 @@ fn rails_da_biblioteca(
 enum ColecaoDados {
     Cards(Vec<(fake::Card, Option<String>)>),
     Faixas(Vec<DetailTrack>),
+}
+
+/// O álbum da faixa atual para a capa animada: o que a linha já sabe
+/// ou, sem ele (a fila do motor zera o álbum), o `album` da própria
+/// faixa no TIDAL.
+async fn atual_album_id(api: &TidalApi, track_id: u64, conhecido: Option<u64>) -> Option<u64> {
+    if let Some(id) = conhecido {
+        return Some(id);
+    }
+    api.track(talune_model::TrackId(track_id))
+        .await
+        .ok()
+        .and_then(|t| t.album.map(|a| a.id.0))
 }
 
 fn rows_of(tracks: &[talune_model::Track]) -> Vec<DetailTrack> {
@@ -1223,6 +1243,9 @@ impl Shell {
             contagens,
             collection_kind: "",
             detail_video_cover: None,
+            player_video_cover: None,
+            player_cover_track: None,
+            album_video_covers: std::collections::HashMap::new(),
             cover_loop: None,
             cover_cancel: None,
             cover_timer: 0,
@@ -1545,6 +1568,8 @@ impl Shell {
             View::Activity => self.load_activity(cx),
             _ => {}
         }
+        // A fonte do loop muda com a tela (detail vs faixa atual).
+        self.refresh_cover_loop(cx);
         cx.notify();
     }
 
@@ -1553,10 +1578,35 @@ impl Shell {
     }
 
     fn wanted_cover_url(&self) -> Option<String> {
+        // Fonte e qualidade pela superfície: detail anima com o álbum
+        // aberto, now-playing com a faixa atual; na barra/pill (e nas
+        // telas sem capa grande) nenhum loop é carregado por ora.
+        let surface = match &self.view {
+            View::Detail { .. } => crate::video_cover::CoverSurface::Detail,
+            View::NowPlaying => crate::video_cover::CoverSurface::NowPlaying,
+            _ => crate::video_cover::CoverSurface::Player,
+        };
+        let uuid = crate::video_cover::surface_uuid(
+            surface,
+            self.detail_video_cover.as_deref(),
+            self.player_video_cover.as_deref(),
+        );
+        let pixels = crate::video_cover::surface_pixels(surface, size::COVER_PLAYER as u32);
+        crate::video_cover::loop_url(uuid, self.settings.animated_covers, pixels)
+    }
+
+    /// A URL do loop do detail de álbum, sem a prioridade da faixa
+    /// atual: a capa grande do detail só anima com o clipe dele, no
+    /// tamanho servido do quadrado do detail.
+    fn detail_cover_url(&self) -> Option<String> {
+        let pixels = crate::video_cover::surface_pixels(
+            crate::video_cover::CoverSurface::Detail,
+            size::COVER_PLAYER as u32,
+        );
         crate::video_cover::loop_url(
             self.detail_video_cover.as_deref(),
             self.settings.animated_covers,
-            crate::video_cover::COVER_LOOP_PX,
+            pixels,
         )
     }
 
@@ -1584,6 +1634,16 @@ impl Shell {
     fn cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
         let tira = self.cover_loop.as_ref()?;
         if self.wanted_cover_url().as_deref() != Some(tira.url()) {
+            return None;
+        }
+        tira.current().cloned()
+    }
+
+    /// Quadro para a capa grande do detail: só o clipe do álbum aberto
+    /// entra nela (o da faixa atual, se outro, fica na barra/pill).
+    fn detail_cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
+        let tira = self.cover_loop.as_ref()?;
+        if self.detail_cover_url().as_deref() != Some(tira.url()) {
             return None;
         }
         tira.current().cloned()
@@ -1636,37 +1696,46 @@ impl Shell {
         .detach();
     }
 
-    /// O timer do loop: a cada 1/fps avança um quadro e repinta, só com
-    /// o detail ou o now-playing aberto (fora dali, descansa sem
-    /// notificar; o token aposenta a task de uma tira já trocada).
+    /// O timer do loop: roda contínuo na cadência do clipe (nativa ou
+    /// 30 fps) em qualquer tela — detail, now-playing e barra/pill
+    /// reproduzem o vídeo igual, sem congelar fora do detail. O passo
+    /// é absoluto pelo relógio da tira: acordar atrasado pula para o
+    /// quadro certo em vez de acumular atraso. O token aposenta a
+    /// task de uma tira já trocada.
     fn spawn_cover_timer(&mut self, cx: &mut Context<Self>, timer: u64) {
-        let fps = self
-            .cover_loop
-            .as_ref()
-            .map(|tira| tira.fps())
-            .unwrap_or(crate::video_cover::LOOP_FPS);
+        let (fps, started) = match &self.cover_loop {
+            Some(tira) => (
+                crate::video_cover::effective_fps(tira.fps()),
+                tira.started_at(),
+            ),
+            None => (crate::video_cover::LOOP_FPS, std::time::Instant::now()),
+        };
         self._cover_task = Some(cx.spawn(async move |this, cx| {
+            let mut tick: u64 = 0;
             loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs_f64(1.0 / fps))
-                    .await;
+                tick += 1;
+                let alvo = started + std::time::Duration::from_secs_f64(tick as f64 / fps);
+                let espera = alvo.saturating_duration_since(std::time::Instant::now());
+                if !espera.is_zero() {
+                    cx.background_executor().timer(espera).await;
+                }
                 let keep = this
                     .update(cx, |shell, cx| {
                         if shell.cover_timer != timer || shell.cover_loop.is_none() {
                             return false;
-                        }
-                        if !matches!(shell.view, View::Detail { .. } | View::NowPlaying) {
-                            return true;
                         }
                         if shell.wanted_cover_url().as_deref()
                             != shell.cover_loop.as_ref().map(|l| l.url())
                         {
                             return true;
                         }
-                        if let Some(tira) = &mut shell.cover_loop {
-                            tira.advance();
+                        let mudou = shell
+                            .cover_loop
+                            .as_mut()
+                            .is_some_and(|tira| tira.show_elapsed(started.elapsed()));
+                        if mudou {
+                            cx.notify();
                         }
-                        cx.notify();
                         true
                     })
                     .unwrap_or(false);
@@ -1675,6 +1744,75 @@ impl Shell {
                 }
             }
         }));
+    }
+
+    /// Resolve o `videoCover` do álbum da faixa atual (fonte da
+    /// barra/pill/now-playing): cache por álbum primeiro; sem álbum
+    /// conhecido na faixa, busca a faixa e daí o álbum. Só roda com
+    /// "Capas animadas" ligada; desligada, apenas aposenta o loop.
+    /// Troca de faixa no meio aposenta o pedido (o id da faixa guarda).
+    fn sync_player_cover(&mut self, cx: &mut Context<Self>) {
+        let Some(atual) = self.current_track.clone() else {
+            self.player_video_cover = None;
+            self.player_cover_track = None;
+            self.refresh_cover_loop(cx);
+            return;
+        };
+        if self.player_cover_track == Some(atual.id) {
+            self.refresh_cover_loop(cx);
+            return;
+        }
+        if !self.settings.animated_covers {
+            self.player_video_cover = None;
+            self.refresh_cover_loop(cx);
+            return;
+        }
+        self.player_cover_track = Some(atual.id);
+        self.player_video_cover = None;
+        if let Some(cached) = atual
+            .album_id
+            .and_then(|id| self.album_video_covers.get(&id).cloned())
+        {
+            self.player_video_cover = cached;
+            self.refresh_cover_loop(cx);
+            return;
+        }
+        self.refresh_cover_loop(cx);
+        let Some(api) = self.api.clone() else {
+            self.player_cover_track = None;
+            return;
+        };
+        let track_id = atual.id;
+        let load = crate::runtime::spawn(async move {
+            let album_id = match atual_album_id(&api, track_id, atual.album_id).await {
+                Some(id) => id,
+                None => return (track_id, None, None),
+            };
+            let video_cover = api
+                .album(talune_model::AlbumId(album_id))
+                .await
+                .ok()
+                .and_then(|album| album.video_cover);
+            (track_id, Some(album_id), video_cover)
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok((id, album_id, video_cover)) = load.await {
+                let _ = this.update(cx, |shell, cx| {
+                    if let Some(id_album) = album_id {
+                        let uuid = video_cover.clone().filter(|u| !u.is_empty());
+                        shell.album_video_covers.insert(id_album, uuid);
+                    }
+                    let ainda_e_esta = shell.player_cover_track == Some(id)
+                        && shell.current_track.as_ref().is_some_and(|c| c.id == id);
+                    if ainda_e_esta {
+                        shell.player_video_cover = video_cover.filter(|u| !u.is_empty());
+                        shell.refresh_cover_loop(cx);
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     fn nav_item(
@@ -3501,7 +3639,8 @@ impl Shell {
                                 .child(
                                     img(crate::ui::url_redimensionada(&url, 160))
                                         .size_full()
-                                        .object_fit(ObjectFit::Cover),
+                                        .object_fit(ObjectFit::Cover)
+                                        .rounded(px(size::RADIUS_ART)),
                                 )
                                 .into_any_element(),
                             None => div()
@@ -3946,7 +4085,8 @@ impl Shell {
                 .child(
                     img(crate::ui::url_redimensionada(url, 160))
                         .size_full()
-                        .object_fit(ObjectFit::Cover),
+                        .object_fit(ObjectFit::Cover)
+                        .rounded(px(size::RADIUS_ART)),
                 )
                 .into_any_element(),
             None => base
@@ -4653,15 +4793,32 @@ impl Shell {
                         .w(px(192.0))
                         .h(px(192.0))
                         .flex_shrink_0()
-                        .rounded(px(8.0))
+                        .rounded(if card.tipo == fake::CardTipo::Artist {
+                            px(999.0)
+                        } else {
+                            px(8.0)
+                        })
                         .overflow_hidden()
-                        .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
+                        .child(
+                            img(url.clone())
+                                .size_full()
+                                .object_fit(ObjectFit::Cover)
+                                .rounded(if card.tipo == fake::CardTipo::Artist {
+                                    px(999.0)
+                                } else {
+                                    px(8.0)
+                                }),
+                        )
                         .into_any_element(),
                     None => div()
                         .w(px(192.0))
                         .h(px(192.0))
                         .flex_shrink_0()
-                        .rounded(px(8.0))
+                        .rounded(if card.tipo == fake::CardTipo::Artist {
+                            px(999.0)
+                        } else {
+                            px(8.0)
+                        })
                         .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                         .into_any_element(),
                 })
@@ -5129,6 +5286,12 @@ impl Shell {
                             shell.detail_tracks = rows_of(&tracks);
                             shell.detail_album_id = Some(album_ref.id.0);
                             shell.detail_id = Some(format!("album-{}", album_ref.id.0));
+                            if let Some(a) = &album {
+                                shell.album_video_covers.insert(
+                                    a.id.0,
+                                    a.video_cover.clone().filter(|u| !u.is_empty()),
+                                );
+                            }
                             shell.detail_video_cover =
                                 album.as_ref().and_then(|a| a.video_cover.clone());
                             let cover = album
@@ -5293,6 +5456,10 @@ impl Shell {
                     shell.detail_tracks = rows_of(&page.items);
                     if let Ok(album) = album {
                         shell.detail_album_id = Some(album.id.0);
+                        shell.album_video_covers.insert(
+                            album.id.0,
+                            album.video_cover.clone().filter(|u| !u.is_empty()),
+                        );
                         shell.detail_video_cover = album.video_cover;
                     }
                 }
@@ -6654,16 +6821,21 @@ impl Shell {
             .detail_tracks
             .first()
             .and_then(|t| t.artist_ids.first().copied());
-        let loop_frame = self.cover_frame();
+        let loop_frame = self.detail_cover_frame();
         let cover = match image {
             Some(url) => div()
-                .w(px(224.0))
-                .h(px(224.0))
+                .w(px(crate::video_cover::DETAIL_COVER_PX as f32))
+                .h(px(crate::video_cover::DETAIL_COVER_PX as f32))
                 .flex_shrink_0()
                 .relative()
                 .rounded(if is_artist { px(999.0) } else { px(8.0) })
                 .overflow_hidden()
-                .child(img(url.clone()).size_full().object_fit(ObjectFit::Cover))
+                .child(
+                    img(url.clone())
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .rounded(if is_artist { px(999.0) } else { px(8.0) }),
+                )
                 .when_some(loop_frame, |cover, frame| {
                     cover.child(
                         div()
@@ -6672,13 +6844,18 @@ impl Shell {
                             .left(px(0.0))
                             .top(px(0.0))
                             .size_full()
-                            .child(img(frame).size_full().object_fit(ObjectFit::Cover)),
+                            .child(
+                                img(frame)
+                                    .size_full()
+                                    .object_fit(ObjectFit::Cover)
+                                    .rounded(if is_artist { px(999.0) } else { px(8.0) }),
+                            ),
                     )
                 })
                 .into_any_element(),
             None => div()
-                .w(px(224.0))
-                .h(px(224.0))
+                .w(px(crate::video_cover::DETAIL_COVER_PX as f32))
+                .h(px(crate::video_cover::DETAIL_COVER_PX as f32))
                 .flex_shrink_0()
                 .rounded(if is_artist { px(999.0) } else { px(8.0) })
                 .bg(gpui_kit::rgba(color::SURFACE_RAISED))
@@ -7234,15 +7411,29 @@ impl Shell {
                     .w(px(96.0))
                     .h(px(96.0))
                     .flex_shrink_0()
-                    .rounded(px(size::RADIUS_ART))
+                    .rounded(if card.tipo == fake::CardTipo::Artist {
+                        px(999.0)
+                    } else {
+                        px(size::RADIUS_MD)
+                    })
                     .overflow_hidden()
-                    .child(img(url).size_full().object_fit(ObjectFit::Cover))
+                    .child(img(url).size_full().object_fit(ObjectFit::Cover).rounded(
+                        if card.tipo == fake::CardTipo::Artist {
+                            px(999.0)
+                        } else {
+                            px(size::RADIUS_MD)
+                        },
+                    ))
                     .into_any_element(),
                 None => div()
                     .w(px(96.0))
                     .h(px(96.0))
                     .flex_shrink_0()
-                    .rounded(px(size::RADIUS_ART))
+                    .rounded(if card.tipo == fake::CardTipo::Artist {
+                        px(999.0)
+                    } else {
+                        px(size::RADIUS_MD)
+                    })
                     .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                     .into_any_element(),
             })
@@ -7685,6 +7876,8 @@ impl Shell {
                 self.sidebar_playlists = Vec::new();
                 self.sidebar_recentes = Vec::new();
                 self.detail_video_cover = None;
+                self.player_video_cover = None;
+                self.player_cover_track = None;
                 self.refresh_cover_loop(cx);
                 self.reset_navigation(View::Auth);
             }
@@ -7739,6 +7932,8 @@ impl Shell {
                 });
             }
         }
+        // A faixa restaurada já nasce com o loop dela na barra.
+        self.sync_player_cover(cx);
         let Some(api) = self.api.clone() else {
             return;
         };
@@ -8568,6 +8763,8 @@ impl Shell {
                                             this.sidebar_playlists = Vec::new();
                                             this.sidebar_recentes = Vec::new();
                                             this.detail_video_cover = None;
+                                            this.player_video_cover = None;
+                                            this.player_cover_track = None;
                                             this.refresh_cover_loop(cx);
                                             this.reset_navigation(View::Auth);
                                             cx.notify();
@@ -8760,7 +8957,7 @@ impl Shell {
                                         if let Some(dirs) = &this.dirs {
                                             let _ = this.settings.save(dirs);
                                         }
-                                        this.refresh_cover_loop(cx);
+                                        this.sync_player_cover(cx);
                                         cx.notify();
                                     },
                                 ),
@@ -8932,6 +9129,7 @@ impl Shell {
                         self.position_secs = 0.0;
                         self.lyrics = Vec::new();
                         self.fetch_lyrics_current(cx);
+                        self.sync_player_cover(cx);
                     }
                 }
             }
@@ -9159,6 +9357,7 @@ impl Shell {
             });
         }
         self.fetch_lyrics_current(cx);
+        self.sync_player_cover(cx);
         self.playing = true;
         cx.notify();
     }
@@ -9487,15 +9686,20 @@ impl Shell {
         };
         let weak_seek = cx.entity().downgrade();
         let capa = div()
-            .w(px(320.0))
-            .h(px(320.0))
+            .w(px(crate::video_cover::NOW_PLAYING_COVER_PX as f32))
+            .h(px(crate::video_cover::NOW_PLAYING_COVER_PX as f32))
             .flex_shrink_0()
             .relative()
             .rounded(px(12.0))
             .overflow_hidden()
             .bg(gpui_kit::rgba(color::SURFACE_RAISED))
             .when_some(capa_url.clone(), |d, url| {
-                d.child(img(url).size_full().object_fit(ObjectFit::Cover))
+                d.child(
+                    img(url)
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .rounded(px(12.0)),
+                )
             })
             .when_some(loop_frame, |d, frame| {
                 d.child(
@@ -9505,7 +9709,12 @@ impl Shell {
                         .left(px(0.0))
                         .top(px(0.0))
                         .size_full()
-                        .child(img(frame).size_full().object_fit(ObjectFit::Cover)),
+                        .child(
+                            img(frame)
+                                .size_full()
+                                .object_fit(ObjectFit::Cover)
+                                .rounded(px(12.0)),
+                        ),
                 )
             })
             .when(capa_url.is_none(), |d| {
@@ -9659,7 +9868,6 @@ impl Shell {
             .as_ref()
             .and_then(|c| c.cover.clone())
             .map(|u| crate::ui::url_redimensionada(&u, 160));
-        let loop_frame = self.cover_frame();
         let duracao = self
             .current_track
             .as_ref()
@@ -9831,23 +10039,11 @@ impl Shell {
                                                 }
                                             }))
                                             .child(
-                                                img(url).size_full().object_fit(ObjectFit::Cover),
+                                                img(url)
+                                                    .size_full()
+                                                    .object_fit(ObjectFit::Cover)
+                                                    .rounded(px(size::RADIUS_ART)),
                                             )
-                                            .when_some(loop_frame, |cover, frame| {
-                                                cover.child(
-                                                    div()
-                                                        .id("pill-cover-loop")
-                                                        .absolute()
-                                                        .left(px(0.0))
-                                                        .top(px(0.0))
-                                                        .size_full()
-                                                        .child(
-                                                            img(frame)
-                                                                .size_full()
-                                                                .object_fit(ObjectFit::Cover),
-                                                        ),
-                                                )
-                                            })
                                             .into_any_element(),
                                         None => div()
                                             .w(px(size::COVER_PLAYER))
@@ -10410,7 +10606,6 @@ impl Shell {
             .as_ref()
             .and_then(|c| c.cover.clone())
             .map(|u| crate::ui::url_redimensionada(&u, 160));
-        let loop_frame = self.cover_frame();
         let titulo_atual = self
             .current_track
             .as_ref()
@@ -10476,22 +10671,12 @@ impl Shell {
                                     .relative()
                                     .rounded(px(8.0))
                                     .overflow_hidden()
-                                    .child(img(url).size_full().object_fit(ObjectFit::Cover))
-                                    .when_some(loop_frame, |cover, frame| {
-                                        cover.child(
-                                            div()
-                                                .id("player-cover-loop")
-                                                .absolute()
-                                                .left(px(0.0))
-                                                .top(px(0.0))
-                                                .size_full()
-                                                .child(
-                                                    img(frame)
-                                                        .size_full()
-                                                        .object_fit(ObjectFit::Cover),
-                                                ),
-                                        )
-                                    })
+                                    .child(
+                                        img(url)
+                                            .size_full()
+                                            .object_fit(ObjectFit::Cover)
+                                            .rounded(px(8.0)),
+                                    )
                                     .into_any_element(),
                                 None => div()
                                     .w(px(size::COVER_PLAYER))

@@ -1,7 +1,9 @@
 //! A capa animada (`videoCover` do álbum): um clipe H.264 mudo em loop
-//! sobre a capa grande, só com "Capas animadas" ligada e um decodificador
-//! por perto. Fora disso, só a capa fixa — todo erro do `h264` do motor
-//! pede a fixa (`use_still_cover`).
+//! sobre a capa, só com "Capas animadas" ligada e um decodificador por
+//! perto. O loop roda na cadência nativa do clipe (ou 30 fps quando o
+//! mp4 não revela a sua) no detail do álbum e no now-playing; a
+//! barra/pill ficam na capa fixa por ora. Fora do gate, só a capa
+//! fixa — todo erro do `h264` do motor pede a fixa.
 //!
 //! Proveniência: padrão portado do TidalGPUI (mesmo autor, sem LICENSE
 //! próprio na origem) e adaptado a `talune-engine`/`talune-model` — ver
@@ -12,6 +14,7 @@ use std::sync::{
     Arc, OnceLock,
     atomic::{AtomicBool, Ordering},
 };
+use std::time::{Duration, Instant};
 
 use gpui_kit::RenderImage;
 use talune_engine::h264::{Decoder, Frame, H264Error};
@@ -19,22 +22,49 @@ use talune_engine::h264::{Decoder, Frame, H264Error};
 /// Os parâmetros do `avcC`: SPS, PPS e o tamanho do prefixo dos NALs.
 type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
 
-/// A capa grande que o loop mudo pede, em pixels (a fixa pinta menor).
-pub const COVER_LOOP_PX: u32 = 640;
+/// O quadrado do detail de álbum em que o loop aparece, em pixels
+/// (espelha o tamanho pintado no detail da shell).
+pub const DETAIL_COVER_PX: u32 = 224;
+
+/// O quadrado do now-playing em que o loop aparece, em pixels
+/// (espelha o tamanho pintado no now-playing da shell).
+pub const NOW_PLAYING_COVER_PX: u32 = 320;
+
+/// Onde o loop mudo aparece — cada superfície pede o tamanho servido
+/// que cobre o seu quadrado (a miniatura da barra/pill, a capa do
+/// detail, a do now-playing), nunca um vídeo maior que o necessário.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoverSurface {
+    Detail,
+    NowPlaying,
+    Player,
+}
+
+/// Os pixels do quadrado de `surface`; na barra/pill é o tamanho da
+/// miniatura do tocador (`player_px`, o `COVER_PLAYER` da shell).
+pub fn surface_pixels(surface: CoverSurface, player_px: u32) -> u32 {
+    match surface {
+        CoverSurface::Detail => DETAIL_COVER_PX,
+        CoverSurface::NowPlaying => NOW_PLAYING_COVER_PX,
+        CoverSurface::Player => player_px,
+    }
+}
 
 /// Cadência padrão do loop mudo, em quadros por segundo: só vale quando
 /// o mp4 não revela o fps real (ele vem do `mdhd`/`stts`; ver fps_do_mp4).
 pub const LOOP_FPS: f64 = 30.0;
 
 /// Quantos quadros o loop guarda, no máximo (~11 s a 30 fps; o resto é
-/// descartado para a tira não estourar a RAM — a tira fica em 320 px,
-/// ~0,4 MB por quadro, então o teto pesa ~135 MB). O loop real medido
-/// do RAM (10th Anniversary) tem 300 quadros em 10 s: o teto cobre o
-/// clipe inteiro com folga.
+/// descartado para a tira não estourar a RAM — no maior quadrado, o
+/// now-playing em 320 px, ~0,4 MB por quadro, então o teto pesa
+/// ~135 MB; na miniatura da barra é uma fração disso). O loop real
+/// medido do RAM (10th Anniversary) tem 300 quadros em 10 s: o teto
+/// cobre o clipe inteiro com folga.
 pub const MAX_LOOP_FRAMES: usize = 330;
 
-/// O tamanho em que a tira fica na RAM (o `img` escala na pintura): o
-/// vídeo vem em 640 px, mas guardar cada quadro assim estoura a memória.
+/// O teto da tira na RAM (o `img` escala na pintura): cada quadro
+/// guarda o tamanho servido para o seu quadrado, sem upscale — só o
+/// que passa deste teto é reduzido para ele.
 pub const LOOP_STORE_PX: u32 = 320;
 
 /// Se o decodificador H.264 está por perto (a OpenH264 do motor, aberta
@@ -67,6 +97,43 @@ pub fn loop_url(uuid: Option<&str>, enabled: bool, pixels: u32) -> Option<String
     ))
 }
 
+/// Cadência efetiva do loop: a nativa do clipe quando sã (1–240 fps,
+/// o mesmo intervalo aceito do `mdhd`/`stts`), senão o padrão de 30.
+pub fn effective_fps(fps: f64) -> f64 {
+    if fps.is_finite() && (1.0..=240.0).contains(&fps) {
+        fps
+    } else {
+        LOOP_FPS
+    }
+}
+
+/// O quadro que o relógio pede `elapsed` após o começo do loop:
+/// `floor(elapsed * fps) % len` — acordar atrasado pula para o quadro
+/// certo em vez de acumular atraso (sem câmera lenta). Tira vazia: 0.
+pub fn frame_index_at(elapsed: Duration, fps: f64, len: usize) -> usize {
+    if len == 0 {
+        return 0;
+    }
+    let quadro = (elapsed.as_secs_f64() * effective_fps(fps)).floor();
+    (quadro as usize) % len
+}
+
+/// De onde sai o uuid do loop em cada superfície: o detail anima só
+/// com o clipe do álbum aberto, o now-playing só com o da faixa atual
+/// e a barra/pill ficam na capa fixa por ora (`Player` → `None`, sem
+/// vazar o clipe de outra superfície). Uuid vazio conta como ausente.
+pub fn surface_uuid<'a>(
+    surface: CoverSurface,
+    detail: Option<&'a str>,
+    player: Option<&'a str>,
+) -> Option<&'a str> {
+    match surface {
+        CoverSurface::Detail => detail.filter(|uuid| !uuid.is_empty()),
+        CoverSurface::NowPlaying => player.filter(|uuid| !uuid.is_empty()),
+        CoverSurface::Player => None,
+    }
+}
+
 /// A tira do loop mudo: os quadros prontos para o `img`, a URL que os
 /// gerou (o gate pode mudar no meio) e o cursor do timer.
 pub struct CoverLoop {
@@ -76,6 +143,8 @@ pub struct CoverLoop {
     index: usize,
     /// Cadência real do clipe (quadros/s), para o passo do timer.
     fps: f64,
+    /// Relógio do loop: o quadro visível deriva dele, não de contagem.
+    started: Instant,
 }
 
 impl CoverLoop {
@@ -85,8 +154,23 @@ impl CoverLoop {
             url,
             frames,
             index: 0,
-            fps,
+            fps: effective_fps(fps),
+            started: Instant::now(),
         }
+    }
+
+    /// O instante em que o loop começou (base do relógio do timer).
+    pub fn started_at(&self) -> Instant {
+        self.started
+    }
+
+    /// Pinta o quadro que o relógio pede `elapsed` após o começo.
+    /// Devolve se o quadro mudou (a shell só repinta nesse caso).
+    pub fn show_elapsed(&mut self, elapsed: Duration) -> bool {
+        let novo = frame_index_at(elapsed, self.fps, self.frames.len());
+        let mudou = novo != self.index;
+        self.index = novo;
+        mudou
     }
 
     /// Cadência do clipe em quadros por segundo.
@@ -101,13 +185,6 @@ impl CoverLoop {
     /// O quadro pintado agora.
     pub fn current(&self) -> Option<&Arc<RenderImage>> {
         self.frames.get(self.index % self.frames.len().max(1))
-    }
-
-    /// Avança um quadro com volta ao começo.
-    pub fn advance(&mut self) {
-        if !self.frames.is_empty() {
-            self.index = (self.index + 1) % self.frames.len();
-        }
     }
 }
 
@@ -592,9 +669,11 @@ pub fn decode_loop_frames_cancelavel(
     frames
 }
 
-/// Vira os quadros decodificados em imagens de 320 px prontas para o
-/// `img`: RGB vira RGBA opaco (com R/B trocados, como o GPUI espera) e
-/// o que não tem dimensão ou tamanho íntegro cai fora.
+/// Vira os quadros decodificados em imagens prontas para o `img`, no
+/// tamanho servido (o do quadrado da superfície), só reduzindo o que
+/// passa do teto [`LOOP_STORE_PX`]: RGB vira RGBA opaco (com R/B
+/// trocados, como o GPUI espera) e o que não tem dimensão ou tamanho
+/// íntegro cai fora.
 pub fn loop_images(frames: Vec<Frame>) -> Vec<Arc<RenderImage>> {
     frames
         .into_iter()
@@ -610,7 +689,7 @@ pub fn loop_images(frames: Vec<Frame>) -> Vec<Arc<RenderImage>> {
             for (pixel, rgb) in rgba.pixels_mut().zip(trios) {
                 pixel.0 = [rgb[2], rgb[1], rgb[0], 255];
             }
-            let pronto = if frame.width == LOOP_STORE_PX && frame.height == LOOP_STORE_PX {
+            let pronto = if frame.width <= LOOP_STORE_PX && frame.height <= LOOP_STORE_PX {
                 rgba
             } else {
                 image::imageops::resize(
@@ -721,6 +800,99 @@ mod tests {
     }
 
     #[test]
+    fn fonte_e_por_superficie_sem_loop_na_barra() {
+        use super::CoverSurface;
+        use super::surface_uuid;
+        // Detail: só o clipe do álbum aberto (nunca o da faixa atual).
+        assert_eq!(
+            surface_uuid(CoverSurface::Detail, Some("detail"), Some("player")),
+            Some("detail")
+        );
+        assert_eq!(
+            surface_uuid(CoverSurface::Detail, None, Some("player")),
+            None
+        );
+        // Now-playing: só o clipe da faixa atual.
+        assert_eq!(
+            surface_uuid(CoverSurface::NowPlaying, Some("detail"), Some("player")),
+            Some("player")
+        );
+        assert_eq!(
+            surface_uuid(CoverSurface::NowPlaying, Some("detail"), None),
+            None
+        );
+        // Barra/pill: capa fixa por ora — nenhum loop, dos dois lados.
+        assert_eq!(
+            surface_uuid(CoverSurface::Player, Some("detail"), Some("player")),
+            None
+        );
+        // Uuid vazio conta como ausente.
+        assert_eq!(
+            surface_uuid(CoverSurface::Detail, Some(""), Some("player")),
+            None
+        );
+        assert_eq!(surface_uuid(CoverSurface::NowPlaying, None, Some("")), None);
+    }
+
+    #[test]
+    fn cadencia_usa_o_fps_do_clipe_com_fallback_30() {
+        use std::time::Duration;
+        assert_eq!(effective_fps(24.0), 24.0);
+        assert_eq!(effective_fps(30.0), 30.0);
+        assert_eq!(effective_fps(0.0), LOOP_FPS);
+        assert_eq!(effective_fps(f64::NAN), LOOP_FPS);
+        assert_eq!(effective_fps(241.0), LOOP_FPS);
+
+        // Índice pelo relógio: 30fps => quadro 30 em 1s, volta com 300.
+        assert_eq!(frame_index_at(Duration::ZERO, 30.0, 300), 0);
+        assert_eq!(frame_index_at(Duration::from_millis(500), 30.0, 300), 15);
+        assert_eq!(frame_index_at(Duration::from_secs(1), 30.0, 300), 30);
+        assert_eq!(frame_index_at(Duration::from_secs(10), 30.0, 300), 0);
+        // Fps inválido cai para 30; tira vazia fica em 0.
+        assert_eq!(frame_index_at(Duration::from_secs(1), f64::NAN, 300), 30);
+        assert_eq!(frame_index_at(Duration::from_secs(1), 30.0, 0), 0);
+
+        // show_elapsed dirige o cursor pela cadência do clipe (10fps aqui).
+        let imagens = loop_images(vec![
+            solid_frame([1, 1, 1]),
+            solid_frame([2, 2, 2]),
+            solid_frame([3, 3, 3]),
+        ]);
+        let mut tira = CoverLoop::new_with_fps("url".into(), imagens, 10.0);
+        assert_eq!(tira.index, 0);
+        tira.show_elapsed(Duration::from_millis(100));
+        assert_eq!(tira.index, 1);
+        tira.show_elapsed(Duration::from_millis(250));
+        assert_eq!(tira.index, 2);
+        tira.show_elapsed(Duration::from_millis(300));
+        assert_eq!(tira.index, 0);
+    }
+
+    #[test]
+    fn tamanho_servido_corresponde_ao_quadrado_da_superficie() {
+        use super::CoverSurface;
+        use super::surface_pixels;
+        // Detail pinta a capa em 224px: o menor servido que cobre é 320.
+        assert_eq!(surface_pixels(CoverSurface::Detail, 52), 224);
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::Detail, 52)),
+            320
+        );
+        // Now-playing pinta em 320px: servido 320.
+        assert_eq!(surface_pixels(CoverSurface::NowPlaying, 52), 320);
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::NowPlaying, 52)),
+            320
+        );
+        // Barra/pill pintam a miniatura (52px): servido 80, sem baixar 640.
+        assert_eq!(surface_pixels(CoverSurface::Player, 52), 52);
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::Player, 52)),
+            80
+        );
+    }
+
+    #[test]
     fn quadro_ruim_nao_vira_imagem_e_bom_vira_320() {
         let imagens = loop_images(vec![
             Frame {
@@ -737,10 +909,20 @@ mod tests {
         ]);
         assert_eq!(imagens.len(), 1);
         assert_eq!(imagens[0].frame_count(), 1);
-        assert_eq!(imagens[0].size(0).width.0, LOOP_STORE_PX as i32);
+        // Sem upscale: o quadro guarda o tamanho servido (2px aqui);
+        // o teto de 320 só reduz o que passa dele.
+        assert_eq!(imagens[0].size(0).width.0, 2);
+        let grandes = loop_images(vec![Frame {
+            width: 640,
+            height: 640,
+            rgb: vec![7u8; 640 * 640 * 3],
+        }]);
+        assert_eq!(grandes.len(), 1);
+        assert_eq!(grandes[0].size(0).width.0, LOOP_STORE_PX as i32);
         let mut tira = CoverLoop::new_with_fps("url".into(), imagens, LOOP_FPS);
         assert!(tira.current().is_some());
-        tira.advance();
+        // Tira de um quadro só: o relógio roda e ela fica no mesmo.
+        tira.show_elapsed(std::time::Duration::from_secs(1));
         assert_eq!(tira.index, 0);
     }
 }
