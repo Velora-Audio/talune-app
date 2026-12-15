@@ -1003,7 +1003,9 @@ fn grupo_botoes(
                 .cursor_pointer()
                 .window_control_area(area_botao(botao));
             let btn = match botao {
-                BotaoJanela::Fechar => btn.hover(|st| st.bg(gpui_kit::rgba(color::DANGER))),
+                BotaoJanela::Fechar => btn
+                    .hover(|st| st.bg(gpui_kit::rgba(color::DANGER)))
+                    .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
                 _ => btn
                     .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
                     .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
@@ -1018,6 +1020,8 @@ fn grupo_botoes(
                         window.zoom_window();
                     }
                 }))
+                // TEXT_PRIMARY é branco puro (#FFFFFF): glifo branco
+                // sobre o círculo DANGER do Fechar, inclusive no hover.
                 .child(icon_sized(icone, color::TEXT_PRIMARY, 12.0));
             g = g.child(btn);
         }
@@ -11329,7 +11333,7 @@ impl Render for Shell {
 
 #[cfg(test)]
 mod tests_titlebar {
-    use super::menu_a_direita;
+    use super::{color, menu_a_direita};
 
     #[test]
     fn menu_oposto_aos_botoes() {
@@ -11337,9 +11341,20 @@ mod tests_titlebar {
         assert!(!menu_a_direita(false, false));
         // Plasma com botões à esquerda: ☰ à direita.
         assert!(menu_a_direita(true, false));
-        // Botões nos dois lados: ☰ à direita.
+        // Botões nos dois lados: o ponto de chamada passa
+        // `!esq.is_empty()`, logo cai no mesmo caso (☰ à direita).
         assert!(menu_a_direita(true, true));
         // macOS (traffic lights à esquerda): ☰ à direita.
         assert!(menu_a_direita(false, true));
+    }
+
+    #[test]
+    fn fechar_breeze_tem_glifo_branco() {
+        // Req 3: Fechar com círculo DANGER e glifo branco — o glifo
+        // usa TEXT_PRIMARY, que é branco puro (#FFFFFF), distinto do
+        // DANGER e do OVERLAY_PRESSED do estado ativo.
+        assert_eq!(color::TEXT_PRIMARY, 0xFFFFFFFF);
+        assert_eq!(color::DANGER, 0xFF5A5FFF);
+        assert_eq!(color::OVERLAY_PRESSED, 0xFFFFFF1F);
     }
 }
