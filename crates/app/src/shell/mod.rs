@@ -927,62 +927,132 @@ fn layout_botoes() -> (Vec<BotaoJanela>, Vec<BotaoJanela>) {
         .clone()
 }
 
-/// Grupo de botões de janela (46px cada) com glifos próprios.
+/// De que lado fica o botão ☰: oposto aos botões de janela (o
+/// kwinrc manda; no macOS as traffic lights ficam à esquerda e nos
+/// demais o padrão é botões à direita).
+fn menu_a_direita(tem_botoes_esq: bool, mac: bool) -> bool {
+    mac || tem_botoes_esq
+}
+
+/// Grupo de botões de janela com glifos próprios: caixas de 46px no
+/// Windows; fora dele círculos de 28px estilo Breeze (glifo de 12px,
+/// respiro de 4px entre eles; a margem de 6px até a borda vem da zona).
 fn grupo_botoes(
     kinds: &[BotaoJanela],
     maximizada: bool,
     cx: &mut Context<Shell>,
 ) -> gpui_kit::AnyElement {
-    let mut g = div().flex().items_center().h_full().flex_shrink_0();
-    for &botao in kinds {
-        let (id, icone) = match botao {
-            BotaoJanela::Fechar => ("titlebar-close", "window-close"),
-            BotaoJanela::Minimizar => ("titlebar-minimize", "window-minimize"),
-            BotaoJanela::Maximizar => (
-                "titlebar-maximize",
-                if maximizada {
-                    "window-restore"
-                } else {
-                    "window-maximize"
-                },
-            ),
-        };
-        // Hit-test nativo no Windows: a área informa ao SO o papel
-        // do botão (Fechar/Min/Max) em vez do app mover a janela.
-        let area = match botao {
-            BotaoJanela::Fechar => gpui_kit::WindowControlArea::Close,
-            BotaoJanela::Minimizar => gpui_kit::WindowControlArea::Min,
-            BotaoJanela::Maximizar => gpui_kit::WindowControlArea::Max,
-        };
-        let btn = div()
-            .id(id)
-            .w(px(46.0))
-            .h_full()
+    if kinds.is_empty() {
+        return div().into_any_element();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let mut g = div().flex().items_center().h_full().flex_shrink_0();
+        for &botao in kinds {
+            let (id, icone) = icone_botao(botao, maximizada);
+            // Hit-test nativo no Windows: a área informa ao SO o papel
+            // do botão (Fechar/Min/Max) em vez do app mover a janela.
+            let btn = div()
+                .id(id)
+                .w(px(46.0))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .window_control_area(area_botao(botao));
+            let btn = match botao {
+                BotaoJanela::Fechar => btn.hover(|st| st.bg(gpui_kit::rgba(color::DANGER))),
+                _ => btn
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
+            };
+            let btn = btn
+                .on_click(cx.listener(move |_, _, window, _| match botao {
+                    BotaoJanela::Fechar => window.remove_window(),
+                    BotaoJanela::Minimizar => window.minimize_window(),
+                    // No Windows o hit-test nativo (Max) assume o clique.
+                    BotaoJanela::Maximizar => {
+                        #[cfg(not(target_os = "windows"))]
+                        window.zoom_window();
+                    }
+                }))
+                .child(icon_sized(icone, color::TEXT_PRIMARY, 16.0));
+            g = g.child(btn);
+        }
+        g.into_any_element()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut g = div()
             .flex()
             .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .window_control_area(area);
-        let btn = match botao {
-            BotaoJanela::Fechar => btn.hover(|st| st.bg(gpui_kit::rgba(color::DANGER))),
-            _ => btn
-                .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
-                .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
-        };
-        let btn = btn
-            .on_click(cx.listener(move |_, _, window, _| match botao {
-                BotaoJanela::Fechar => window.remove_window(),
-                BotaoJanela::Minimizar => window.minimize_window(),
-                // No Windows o hit-test nativo (Max) assume o clique.
-                BotaoJanela::Maximizar => {
-                    #[cfg(not(target_os = "windows"))]
-                    window.zoom_window();
-                }
-            }))
-            .child(icon_sized(icone, color::TEXT_PRIMARY, 16.0));
-        g = g.child(btn);
+            .h_full()
+            .flex_shrink_0()
+            .gap(px(4.0));
+        for &botao in kinds {
+            let (id, icone) = icone_botao(botao, maximizada);
+            let btn = div()
+                .id(id)
+                .w(px(28.0))
+                .h(px(28.0))
+                .rounded(px(size::RADIUS_PILL))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .window_control_area(area_botao(botao));
+            let btn = match botao {
+                BotaoJanela::Fechar => btn
+                    .hover(|st| st.bg(gpui_kit::rgba(color::DANGER)))
+                    .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
+                _ => btn
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
+            };
+            let btn = btn
+                .on_click(cx.listener(move |_, _, window, _| match botao {
+                    BotaoJanela::Fechar => window.remove_window(),
+                    BotaoJanela::Minimizar => window.minimize_window(),
+                    // No Windows o hit-test nativo (Max) assume o clique.
+                    BotaoJanela::Maximizar => {
+                        #[cfg(not(target_os = "windows"))]
+                        window.zoom_window();
+                    }
+                }))
+                // TEXT_PRIMARY é branco puro (#FFFFFF): glifo branco
+                // sobre o círculo DANGER do Fechar, inclusive no hover.
+                .child(icon_sized(icone, color::TEXT_PRIMARY, 12.0));
+            g = g.child(btn);
+        }
+        g.into_any_element()
     }
-    g.into_any_element()
+}
+
+/// Id e glifo de cada botão de janela.
+fn icone_botao(botao: BotaoJanela, maximizada: bool) -> (&'static str, &'static str) {
+    match botao {
+        BotaoJanela::Fechar => ("titlebar-close", "window-close"),
+        BotaoJanela::Minimizar => ("titlebar-minimize", "window-minimize"),
+        BotaoJanela::Maximizar => (
+            "titlebar-maximize",
+            if maximizada {
+                "window-restore"
+            } else {
+                "window-maximize"
+            },
+        ),
+    }
+}
+
+/// Hit-test nativo de cada botão (o SO assume o papel em vez do app
+/// mover a janela).
+fn area_botao(botao: BotaoJanela) -> gpui_kit::WindowControlArea {
+    match botao {
+        BotaoJanela::Fechar => gpui_kit::WindowControlArea::Close,
+        BotaoJanela::Minimizar => gpui_kit::WindowControlArea::Min,
+        BotaoJanela::Maximizar => gpui_kit::WindowControlArea::Max,
+    }
 }
 
 impl Shell {
@@ -7286,18 +7356,20 @@ impl Shell {
         }
     }
 
-    /// Moldura própria (CSD) como no Windows do Tauri: faixa de 32px
-    /// com botão de menu do app + nome à esquerda, arrasto no meio e
-    /// botões de janela desenhados (lado/ordem do kwinrc no Linux); no
-    /// macOS as traffic lights são nativas em (22, 30).
+    /// Moldura própria (CSD): 3 zonas — botões de janela do lado do
+    /// kwinrc, título "Talune" centralizado na largura da janela e
+    /// botão ☰ no lado oposto; no macOS as traffic lights são nativas
+    /// em (22, 30) com reserva de 82px.
     fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mac = cfg!(target_os = "macos");
         let maximizada = window.is_maximized();
         let (esq, dir) = layout_botoes();
+        let menu_direita = menu_a_direita(!esq.is_empty(), mac);
         let grupo_esq = grupo_botoes(&esq, maximizada, cx);
         let grupo_dir = grupo_botoes(&dir, maximizada, cx);
         h_flex()
             .id("titlebar")
+            .relative()
             .h(px(size::PLAYER_ACTION))
             .w_full()
             .flex_shrink_0()
@@ -7312,52 +7384,19 @@ impl Shell {
                 gpui_kit::rgba(color::BACKGROUND)
             })
             .when(mac, |d| d.child(div().w(px(82.0)).flex_shrink_0()))
-            .when(!mac, |d| d.child(grupo_esq))
-            .child(
-                div()
-                    .id("titlebar-menu")
-                    .w(px(46.0))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .flex_shrink_0()
-                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
-                    .on_prepaint({
-                        let w = cx.entity().downgrade();
-                        move |bounds, _, cx| {
-                            let _ = w.update(cx, |shell, _| {
-                                shell.menu_btn_bounds = Some(bounds);
-                            });
-                        }
-                    })
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.app_menu_open = !this.app_menu_open;
-                        cx.notify();
-                    }))
-                    .child(icon_sized("bx-menu", color::TEXT_PRIMARY, 16.0)),
-            )
-            .child(
-                div()
-                    .id("titlebar-home")
-                    .px(px(6.0))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .flex_shrink_0()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.go_to(View::Home, cx);
-                        cx.notify();
-                    }))
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child("Talune"),
-                    ),
-            )
+            .when(!mac, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .h_full()
+                        .flex_shrink_0()
+                        // Margem de 6px até a borda fora do Windows.
+                        .when(!cfg!(target_os = "windows"), |z| z.pl(px(6.0)).gap(px(4.0)))
+                        .when(!menu_direita, |z| z.child(self.botao_menu(cx)))
+                        .when(!esq.is_empty(), |z| z.child(grupo_esq)),
+                )
+            })
             .child({
                 // No Windows o arrasto é hit-test nativo (Drag); o
                 // app só move/alterna/menu fora dele.
@@ -7386,7 +7425,124 @@ impl Shell {
                     );
                 arrasto
             })
-            .when(!mac, |d| d.child(grupo_dir))
+            .when(!mac, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .h_full()
+                        .flex_shrink_0()
+                        .when(!cfg!(target_os = "windows"), |z| z.pr(px(6.0)))
+                        // Respiro de 8px entre o ☰ e o grupo direito.
+                        .when(menu_direita && !dir.is_empty(), |z| z.gap(px(8.0)))
+                        .when(menu_direita, |z| z.child(self.botao_menu(cx)))
+                        .when(!dir.is_empty(), |z| z.child(grupo_dir)),
+                )
+            })
+            .when(mac, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .h_full()
+                        .flex_shrink_0()
+                        .pr(px(6.0))
+                        .child(self.botao_menu(cx)),
+                )
+            })
+            // Título centralizado na largura da janela, por cima do
+            // arrasto: só o texto captura o clique (vai para Home) e
+            // o resto da faixa continua arrastando (a caixa em si é
+            // Drag no hit-test nativo e não tem handler no app).
+            .child(
+                div()
+                    .absolute()
+                    .left(px(0.0))
+                    .w_full()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .window_control_area(gpui_kit::WindowControlArea::Drag)
+                    .child(
+                        div()
+                            .id("titlebar-home")
+                            .px(px(6.0))
+                            .py(px(2.0))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.go_to(View::Home, cx);
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                    .child("Talune"),
+                            ),
+                    ),
+            )
+    }
+
+    /// Botão ☰ do menu do app: caixa de 46px no Windows, círculo de
+    /// 28px estilo Breeze fora dele (mesmo tratamento dos botões).
+    fn botao_menu(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        #[cfg(target_os = "windows")]
+        {
+            div()
+                .id("titlebar-menu")
+                .w(px(46.0))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .flex_shrink_0()
+                .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                .on_prepaint({
+                    let w = cx.entity().downgrade();
+                    move |bounds, _, cx| {
+                        let _ = w.update(cx, |shell, _| {
+                            shell.menu_btn_bounds = Some(bounds);
+                        });
+                    }
+                })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.app_menu_open = !this.app_menu_open;
+                    cx.notify();
+                }))
+                .child(icon_sized("bx-menu", color::TEXT_PRIMARY, 16.0))
+                .into_any_element()
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            div()
+                .id("titlebar-menu")
+                .w(px(28.0))
+                .h(px(28.0))
+                .rounded(px(size::RADIUS_PILL))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .flex_shrink_0()
+                .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED)))
+                .on_prepaint({
+                    let w = cx.entity().downgrade();
+                    move |bounds, _, cx| {
+                        let _ = w.update(cx, |shell, _| {
+                            shell.menu_btn_bounds = Some(bounds);
+                        });
+                    }
+                })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.app_menu_open = !this.app_menu_open;
+                    cx.notify();
+                }))
+                .child(icon_sized("bx-menu", color::TEXT_PRIMARY, 14.0))
+                .into_any_element()
+        }
     }
 
     /// Popup do menu do app (o mesmo do Menu Global do Plasma e do
@@ -7400,6 +7556,11 @@ impl Shell {
             .menu_btn_bounds
             .map(|b| b.origin.x.as_f32())
             .unwrap_or(8.0);
+        // ☰ fica no lado oposto aos botões de janela; com ele à
+        // direita o popup ancora a borda direita no botão para não
+        // sair da tela.
+        let (esq, _) = layout_botoes();
+        let menu_direita = menu_a_direita(!esq.is_empty(), cfg!(target_os = "macos"));
         let mut lista = v_flex().w_full().gap(px(2.0));
         for (si, sec) in crate::globalmenu::montar(&estado).iter().enumerate() {
             lista = lista.child(
@@ -7481,7 +7642,8 @@ impl Shell {
                 div()
                     .id("app-menu")
                     .absolute()
-                    .left(px(left))
+                    .when(menu_direita, |d| d.right(px(8.0)))
+                    .when(!menu_direita, |d| d.left(px(left)))
                     .top(px(size::PLAYER_ACTION + 6.0))
                     .w(px(280.0))
                     .rounded(px(size::RADIUS_MD))
@@ -11166,5 +11328,33 @@ impl Render for Shell {
             .when(self.share_open.is_some(), |d| {
                 d.child(self.share_overlay(cx))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests_titlebar {
+    use super::{color, menu_a_direita};
+
+    #[test]
+    fn menu_oposto_aos_botoes() {
+        // Windows/GNOME (botões à direita): ☰ à esquerda.
+        assert!(!menu_a_direita(false, false));
+        // Plasma com botões à esquerda: ☰ à direita.
+        assert!(menu_a_direita(true, false));
+        // Botões nos dois lados: o ponto de chamada passa
+        // `!esq.is_empty()`, logo cai no mesmo caso (☰ à direita).
+        assert!(menu_a_direita(true, true));
+        // macOS (traffic lights à esquerda): ☰ à direita.
+        assert!(menu_a_direita(false, true));
+    }
+
+    #[test]
+    fn fechar_breeze_tem_glifo_branco() {
+        // Req 3: Fechar com círculo DANGER e glifo branco — o glifo
+        // usa TEXT_PRIMARY, que é branco puro (#FFFFFF), distinto do
+        // DANGER e do OVERLAY_PRESSED do estado ativo.
+        assert_eq!(color::TEXT_PRIMARY, 0xFFFFFFFF);
+        assert_eq!(color::DANGER, 0xFF5A5FFF);
+        assert_eq!(color::OVERLAY_PRESSED, 0xFFFFFF1F);
     }
 }
