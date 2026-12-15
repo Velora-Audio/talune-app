@@ -1124,9 +1124,13 @@ impl Engine {
                 self.replay_history(id, back);
             }
             Command::Shuffle(on) => {
-                // (regra 8)
-                self.queue.set_shuffle(on);
-                self.queue_changed();
+                // (regra 8) Repetir o estado atual não muda nada nem
+                // emite retrato novo: flood de cliques no botão não
+                // vira storm de eventos/repaints na shell.
+                if self.queue.shuffle() != on {
+                    self.queue.set_shuffle(on);
+                    self.queue_changed();
+                }
             }
             Command::Repeat(repeat) => {
                 self.queue.set_repeat(repeat);

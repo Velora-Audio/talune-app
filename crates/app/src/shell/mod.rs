@@ -358,6 +358,11 @@ pub struct Shell {
     blocked_artists: std::collections::HashSet<u64>,
     downloaded_tracks: std::collections::HashSet<u64>,
     download_store: Option<std::sync::Arc<talune_library_local::DownloadStore>>,
+    /// Banco local da conta (escuta gravada + retrato do now-playing).
+    library: Option<talune_library_local::LibraryHandle>,
+    /// Início (unix ms) da escuta da faixa corrente, para gravar o
+    /// play ao trocar de faixa.
+    listen_started_ms: Option<i64>,
     queue_view: Option<talune_engine::QueueView>,
     credits_title: String,
     credits_lines: Vec<String>,
@@ -587,6 +592,53 @@ async fn atual_album_id(api: &TidalApi, track_id: u64, conhecido: Option<u64>) -
         .await
         .ok()
         .and_then(|t| t.album.map(|a| a.id.0))
+}
+
+/// Agora em unix ms (carimbo das escutas gravadas no banco).
+fn agora_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+/// O álbum que uma linha do detail conhece para `track_id` (a fila do
+/// motor remonta a faixa atual sem álbum; a origem da barra se perde
+/// quando ninguém repõe daqui).
+fn album_da_faixa(rows: &[DetailTrack], track_id: u64) -> Option<(u64, String, Option<String>)> {
+    rows.iter().find(|t| t.id == track_id).and_then(|t| {
+        t.album_id.map(|id| {
+            (
+                id,
+                t.album_title.clone().unwrap_or_default(),
+                t.album_cover.clone(),
+            )
+        })
+    })
+}
+
+/// `(id, nome)` dos artistas da faixa atual, para gravar escuta e
+/// retrato do now-playing no banco.
+fn pares_artistas(atual: &CurrentNow) -> Vec<(String, String)> {
+    if atual.artist_ids.is_empty() {
+        return if atual.artist.is_empty() {
+            Vec::new()
+        } else {
+            vec![(String::new(), atual.artist.clone())]
+        };
+    }
+    let nomes: Vec<&str> = atual.artist.split(", ").collect();
+    atual
+        .artist_ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            (
+                id.to_string(),
+                nomes.get(i).copied().unwrap_or_default().to_string(),
+            )
+        })
+        .collect()
 }
 
 fn rows_of(tracks: &[talune_model::Track]) -> Vec<DetailTrack> {
@@ -1282,6 +1334,8 @@ impl Shell {
             blocked_artists: std::collections::HashSet::new(),
             downloaded_tracks: std::collections::HashSet::new(),
             download_store: None,
+            library: None,
+            listen_started_ms: None,
             queue_view: None,
             credits_title: String::new(),
             credits_lines: Vec::new(),
@@ -1463,6 +1517,10 @@ impl Shell {
                 })
                 .detach();
             }
+            // O banco local abre já no startup (não só no login novo,
+            // como o load_real): restaura o retrato do now-playing e
+            // passa a gravar escutas/retrato a cada troca de faixa.
+            this.abrir_library(cx);
             this.recarregar_playlists(cx);
             this.carregar_recentes(cx);
             {
@@ -1784,19 +1842,19 @@ impl Shell {
         };
         let track_id = atual.id;
         let load = crate::runtime::spawn(async move {
-            let album_id = match atual_album_id(&api, track_id, atual.album_id).await {
-                Some(id) => id,
-                None => return (track_id, None, None),
+            let Some(album_id) = atual_album_id(&api, track_id, atual.album_id).await else {
+                return (track_id, None, String::new(), None);
             };
-            let video_cover = api
-                .album(talune_model::AlbumId(album_id))
-                .await
-                .ok()
-                .and_then(|album| album.video_cover);
-            (track_id, Some(album_id), video_cover)
+            let album = api.album(talune_model::AlbumId(album_id)).await.ok();
+            let album_title = album
+                .as_ref()
+                .map(|album| album.title.clone())
+                .unwrap_or_default();
+            let video_cover = album.and_then(|album| album.video_cover);
+            (track_id, Some(album_id), album_title, video_cover)
         });
         cx.spawn(async move |this, cx| {
-            if let Ok((id, album_id, video_cover)) = load.await {
+            if let Ok((id, album_id, album_title, video_cover)) = load.await {
                 let _ = this.update(cx, |shell, cx| {
                     if let Some(id_album) = album_id {
                         let uuid = video_cover.clone().filter(|u| !u.is_empty());
@@ -1805,6 +1863,20 @@ impl Shell {
                     let ainda_e_esta = shell.player_cover_track == Some(id)
                         && shell.current_track.as_ref().is_some_and(|c| c.id == id);
                     if ainda_e_esta {
+                        // O álbum resolvido completa a faixa atual: a
+                        // origem da barra e o retrato gravado nascem
+                        // com id+título mesmo quando a fila remontou a
+                        // faixa sem eles.
+                        if let Some(atual) = &mut shell.current_track {
+                            if atual.album_id.is_none() {
+                                atual.album_id = album_id;
+                            }
+                            if atual.album_title.is_empty() && !album_title.is_empty() {
+                                atual.album_title = album_title;
+                            }
+                        }
+                        shell.persistir_ultima_faixa();
+                        shell.persistir_agora();
                         shell.player_video_cover = video_cover.filter(|u| !u.is_empty());
                         shell.refresh_cover_loop(cx);
                     }
@@ -7860,6 +7932,7 @@ impl Shell {
                 }
             }
             A::Sair => {
+                self.finalizar_escuta();
                 crate::session::clear_grant();
                 self.api = None;
                 self.engine = None;
@@ -7932,7 +8005,9 @@ impl Shell {
                 });
             }
         }
-        // A faixa restaurada já nasce com o loop dela na barra.
+        // A faixa restaurada já nasce com o loop dela na barra; o
+        // banco local abre junto e restaura o retrato completo dela.
+        self.abrir_library(cx);
         self.sync_player_cover(cx);
         let Some(api) = self.api.clone() else {
             return;
@@ -8747,6 +8822,7 @@ impl Shell {
                                         .border_color(gpui_kit::rgba(color::DANGER))
                                         .cursor_pointer()
                                         .on_click(cx.listener(|this, _, _, cx| {
+                                            this.finalizar_escuta();
                                             crate::session::clear_grant();
                                             this.api = None;
                                             this.engine = None;
@@ -9114,14 +9190,19 @@ impl Shell {
                         .as_ref()
                         .is_some_and(|c| c.id == atual.id);
                     if !mesma {
+                        self.finalizar_escuta();
+                        let album = album_da_faixa(&self.detail_tracks, atual.id);
                         self.current_track = Some(CurrentNow {
                             id: atual.id,
                             title: atual.title,
                             artist: atual.artist,
                             duration_secs: atual.duration_secs,
-                            cover: self.track_covers.get(&atual.id).cloned(),
-                            album_id: None,
-                            album_title: String::new(),
+                            cover: album
+                                .as_ref()
+                                .and_then(|(_, _, capa)| capa.clone())
+                                .or_else(|| self.track_covers.get(&atual.id).cloned()),
+                            album_id: album.as_ref().map(|(id, _, _)| *id),
+                            album_title: album.map(|(_, titulo, _)| titulo).unwrap_or_default(),
                             artist_ids: atual.artist_ids.clone(),
                         });
                         self.persistir_ultima_faixa();
@@ -9130,6 +9211,8 @@ impl Shell {
                         self.lyrics = Vec::new();
                         self.fetch_lyrics_current(cx);
                         self.sync_player_cover(cx);
+                        self.listen_started_ms = Some(agora_ms());
+                        self.persistir_agora();
                     }
                 }
             }
@@ -9291,9 +9374,201 @@ impl Shell {
         .detach();
     }
 
+    /// Abre o banco local da conta uma vez (fora da thread de UI) e,
+    /// ao chegar, restaura o retrato do now-playing gravado nele.
+    fn abrir_library(&mut self, cx: &mut Context<Self>) {
+        if self.library.is_some() {
+            return;
+        }
+        let (Some(dirs), Some(uid)) = (
+            self.dirs.clone(),
+            crate::session::load_grant().map(|g| g.user_id.to_string()),
+        ) else {
+            return;
+        };
+        let load = crate::runtime::spawn(async move {
+            talune_library_local::Library::open(&dirs.state, &uid).ok()
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Some(handle)) = load.await {
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.library.is_none() {
+                        shell.library = Some(handle);
+                        shell.restaurar_agora_do_banco(cx);
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Restaura a barra do banco: o retrato `now_playing` gravado a
+    /// cada troca (com álbum/contexto completos) ou, sem ele, a escuta
+    /// mais recente. Só preenche o que falta — faixa já montada com
+    /// álbum completo fica como está.
+    fn restaurar_agora_do_banco(&mut self, cx: &mut Context<Self>) {
+        let Some(handle) = self.library.clone() else {
+            return;
+        };
+        let load = crate::runtime::spawn(async move {
+            match handle.now_playing().await {
+                Ok(Some(info)) => Some(info),
+                _ => handle
+                    .latest_listen()
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|listen| talune_library_local::NowPlayingInfo::from(&listen)),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(info) = load.await {
+                let _ = this.update(cx, |shell, cx| {
+                    let aplica = match (&info, &shell.current_track) {
+                        (Some(info), None) => {
+                            let _ = info;
+                            true
+                        }
+                        (Some(info), Some(atual)) => atual.id.to_string() == info.track_id,
+                        (None, _) => false,
+                    };
+                    if aplica
+                        && let Some(info) = &info
+                        && let Ok(id) = info.track_id.parse::<u64>()
+                    {
+                        let artist_ids: Vec<u64> = info
+                            .artists
+                            .iter()
+                            .filter_map(|(aid, _)| aid.parse().ok())
+                            .collect();
+                        let artist = info
+                            .artists
+                            .iter()
+                            .filter_map(|(_, nome)| {
+                                if nome.is_empty() {
+                                    None
+                                } else {
+                                    Some(nome.as_str())
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        shell.current_track = Some(CurrentNow {
+                            id,
+                            title: info.title.clone(),
+                            artist,
+                            duration_secs: info.duration_ms.div_ceil(1000) as u32,
+                            cover: info.cover.clone(),
+                            album_id: info.album_id.parse().ok(),
+                            album_title: info.album_title.clone(),
+                            artist_ids,
+                        });
+                        if !info.context.is_empty() {
+                            shell.current_context = info.context.clone();
+                        }
+                        if shell.listen_started_ms.is_none() {
+                            shell.listen_started_ms = Some(agora_ms());
+                        }
+                    }
+                    // Ao fim da restauração, o retrato resultante (do
+                    // banco ou do settings) fica gravado no banco — e
+                    // o álbum (id+título) é completado via API quando
+                    // a restauração veio degradada, religando a origem.
+                    shell.persistir_agora();
+                    shell.sync_player_cover(cx);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Grava o retrato completo da faixa atual no banco (meta
+    /// `now_playing`): é daqui que a barra volta sem "Nada tocando"
+    /// nem origem perdida.
+    fn persistir_agora(&mut self) {
+        let (Some(handle), Some(atual)) = (self.library.clone(), self.current_track.clone()) else {
+            return;
+        };
+        handle.set_now_playing_detached(talune_library_local::NowPlayingInfo {
+            track_id: atual.id.to_string(),
+            title: atual.title.clone(),
+            artists: pares_artistas(&atual),
+            album_id: atual.album_id.map(|id| id.to_string()).unwrap_or_default(),
+            album_title: atual.album_title.clone(),
+            cover: atual.cover.clone(),
+            duration_ms: atual.duration_secs.saturating_mul(1000),
+            context: self.current_context.clone(),
+        });
+    }
+
+    /// Fecha a escuta da faixa que está saindo e grava no banco
+    /// (ouvido = posição atual; completo a partir de 90%). Chamar
+    /// ANTES de trocar `current_track`/`current_context`.
+    fn finalizar_escuta(&mut self) {
+        let Some(prev) = self.current_track.clone() else {
+            self.listen_started_ms = None;
+            return;
+        };
+        let Some(started_ms) = self.listen_started_ms.take() else {
+            return;
+        };
+        let Some(handle) = self.library.clone() else {
+            return;
+        };
+        let duration_ms = prev.duration_secs.saturating_mul(1000);
+        let listened_ms =
+            ((self.position_secs.max(0.0) * 1000.0) as u64).min(u64::from(duration_ms).max(1));
+        let completed = duration_ms > 0 && listened_ms * 10 >= u64::from(duration_ms) * 9;
+        handle.record_listen_detached(talune_library_local::NewListen {
+            track_id: prev.id.to_string(),
+            title: prev.title.clone(),
+            artists: pares_artistas(&prev),
+            album_id: prev.album_id.map(|id| id.to_string()).unwrap_or_default(),
+            album_title: prev.album_title.clone(),
+            quality: None,
+            duration_ms,
+            listened_ms,
+            completed,
+            started_ms,
+            ended_ms: agora_ms(),
+            source: talune_library_local::ListenSource::Local,
+            context: self.current_context.clone(),
+        });
+    }
+
+    /// Envia o shuffle ao motor com coalescência de flood: cada clique
+    /// rema a task; ao disparar (80 ms de silêncio), todas enviam o
+    /// estado final — o motor ignora repetido sem emitir retrato novo.
+    fn enviar_shuffle(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(80))
+                .await;
+            let _ = this.update(cx, |shell, _cx| {
+                if let Some(handle) = &shell.engine {
+                    handle.send(talune_engine::Command::Shuffle(shell.shuffle));
+                }
+            });
+        })
+        .detach();
+    }
+
     fn persistir_ultima_faixa(&mut self) {
         let Some(atual) = self.current_track.clone() else {
             return;
+        };
+        // Nunca degrada o álbum já gravado: faixa remontada pela fila
+        // sem álbum não apaga o que a escuta anterior sabia.
+        let (album_id, album_title) = match (atual.album_id, atual.album_title.is_empty()) {
+            (Some(id), false) => (Some(id), atual.album_title.clone()),
+            _ => match &self.settings.last_track {
+                Some(prev) if prev.id == atual.id && prev.album_id.is_some() => {
+                    (prev.album_id, prev.album_title.clone())
+                }
+                _ => (atual.album_id, atual.album_title.clone()),
+            },
         };
         self.settings.last_track = Some(crate::settings::LastTrack {
             id: atual.id,
@@ -9301,8 +9576,8 @@ impl Shell {
             artist: atual.artist.clone(),
             duration_secs: atual.duration_secs,
             cover: atual.cover.clone(),
-            album_id: atual.album_id,
-            album_title: atual.album_title.clone(),
+            album_id,
+            album_title,
             artist_ids: atual.artist_ids.clone(),
             context: self.current_context.clone(),
         });
@@ -9322,6 +9597,8 @@ impl Shell {
         if faixas.is_empty() || !self.ensure_engine(cx) {
             return;
         }
+        self.finalizar_escuta();
+        self.abrir_library(cx);
         for t in &faixas {
             if let Some(capa) = &t.album_cover {
                 self.track_covers.insert(t.id, capa.clone());
@@ -9347,6 +9624,8 @@ impl Shell {
         }
         self.current_context = contexto.clone();
         self.persistir_ultima_faixa();
+        self.listen_started_ms = Some(agora_ms());
+        self.persistir_agora();
         self.position_secs = 0.0;
         self.lyrics = Vec::new();
         if let Some(handle) = &self.engine {
@@ -9922,11 +10201,7 @@ impl Shell {
                                             .cursor_pointer()
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.shuffle = !this.shuffle;
-                                                if let Some(handle) = &this.engine {
-                                                    handle.send(talune_engine::Command::Shuffle(
-                                                        this.shuffle,
-                                                    ));
-                                                }
+                                                this.enviar_shuffle(cx);
                                                 cx.notify();
                                             }))
                                             .child(icon(
@@ -10517,9 +10792,7 @@ impl Shell {
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.shuffle = !this.shuffle;
-                        if let Some(handle) = &this.engine {
-                            handle.send(talune_engine::Command::Shuffle(this.shuffle));
-                        }
+                        this.enviar_shuffle(cx);
                         cx.notify();
                     }))
                     .child(icon(
@@ -10882,80 +11155,234 @@ impl Shell {
                     .justify_end()
                     .items_center()
                     .gap(px(8.0))
-                    .child(ctrl("bx-captions", color::TEXT_SECONDARY))
-                    .child(ctrl("bx-speaker", color::TEXT_SECONDARY))
                     .child(
-                        div().id("bar-volume-wrap").relative().child(
-                            div()
-                                .id("toggle-mute")
-                                .w(px(40.0))
-                                .h(px(56.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                    this.volume_icon_hovered = *hovered;
-                                    let novo = *hovered
-                                        || this.volume_popup_hovered
-                                        || this.volume_dragging;
-                                    if novo != this.volume_popup_open {
-                                        this.volume_popup_open = novo;
-                                    }
-                                    cx.notify();
-                                }))
-                                .on_scroll(cx.listener(
-                                    |this, event: &gpui_kit::ScrollEvent, _, cx| {
-                                        let passo = match event.delta {
-                                            gpui_kit::ScrollDelta::Pixels(p) => {
-                                                (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
-                                            }
-                                            gpui_kit::ScrollDelta::Lines(p) => -p.y.signum() * 0.05,
-                                        };
-                                        if passo != 0.0 {
-                                            this.volume = (this.volume + passo).clamp(0.0, 1.0);
-                                            if this.volume > 0.0 {
-                                                this.prev_volume = this.volume;
-                                            }
-                                            if let Some(handle) = &this.engine {
-                                                handle.send(talune_engine::Command::SetVolume(
-                                                    this.volume,
-                                                ));
-                                            }
-                                            this.volume_popup_open = true;
-                                            cx.notify();
+                        div()
+                            .w(px(40.0))
+                            .h(px(56.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(ctrl("bx-captions", color::TEXT_SECONDARY)),
+                    )
+                    .child(
+                        div()
+                            .w(px(40.0))
+                            .h(px(56.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(ctrl("bx-speaker", color::TEXT_SECONDARY)),
+                    )
+                    .child(
+                        div()
+                            .id("bar-volume-wrap")
+                            .relative()
+                            .child(
+                                div()
+                                    .id("toggle-mute")
+                                    .w(px(40.0))
+                                    .h(px(56.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                        this.volume_icon_hovered = *hovered;
+                                        let novo = *hovered
+                                            || this.volume_popup_hovered
+                                            || this.volume_dragging;
+                                        if novo != this.volume_popup_open {
+                                            this.volume_popup_open = novo;
                                         }
-                                    },
-                                ))
-                                .on_prepaint({
-                                    let w = cx.entity().downgrade();
-                                    move |bounds, _, cx| {
-                                        let _ = w.update(cx, |shell, _| {
-                                            shell.volume_icon_bounds = Some(bounds);
-                                        });
-                                    }
-                                })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.volume > 0.0 {
-                                        this.prev_volume = this.volume;
-                                        this.volume = 0.0;
-                                    } else {
-                                        this.volume = this.prev_volume.max(0.01);
-                                    }
-                                    if let Some(handle) = &this.engine {
-                                        handle.send(talune_engine::Command::SetVolume(this.volume));
-                                    }
-                                    cx.notify();
-                                }))
-                                .child(ctrl(
-                                    if self.volume <= 0.0 {
-                                        "bx-volume-mute"
-                                    } else {
-                                        "bx-volume-full"
-                                    },
-                                    color::TEXT_SECONDARY,
-                                )),
-                        ),
+                                        cx.notify();
+                                    }))
+                                    .on_scroll(cx.listener(
+                                        |this, event: &gpui_kit::ScrollEvent, _, cx| {
+                                            let passo = match event.delta {
+                                                gpui_kit::ScrollDelta::Pixels(p) => {
+                                                    (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
+                                                }
+                                                gpui_kit::ScrollDelta::Lines(p) => {
+                                                    -p.y.signum() * 0.05
+                                                }
+                                            };
+                                            if passo != 0.0 {
+                                                this.volume = (this.volume + passo).clamp(0.0, 1.0);
+                                                if this.volume > 0.0 {
+                                                    this.prev_volume = this.volume;
+                                                }
+                                                if let Some(handle) = &this.engine {
+                                                    handle.send(talune_engine::Command::SetVolume(
+                                                        this.volume,
+                                                    ));
+                                                }
+                                                this.volume_popup_open = true;
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                                    .on_prepaint({
+                                        let w = cx.entity().downgrade();
+                                        move |bounds, _, cx| {
+                                            let _ = w.update(cx, |shell, _| {
+                                                shell.volume_icon_bounds = Some(bounds);
+                                            });
+                                        }
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.volume > 0.0 {
+                                            this.prev_volume = this.volume;
+                                            this.volume = 0.0;
+                                        } else {
+                                            this.volume = this.prev_volume.max(0.01);
+                                        }
+                                        if let Some(handle) = &this.engine {
+                                            handle.send(talune_engine::Command::SetVolume(
+                                                this.volume,
+                                            ));
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child(ctrl(
+                                        if self.volume <= 0.0 {
+                                            "bx-volume-mute"
+                                        } else {
+                                            "bx-volume-full"
+                                        },
+                                        color::TEXT_SECONDARY,
+                                    )),
+                            )
+                            .child(div().absolute().left(px(0.0)).bottom(px(76.0)).when(
+                                self.volume_popup_open,
+                                |d| {
+                                    d.child(
+                                div()
+                                    .id("volume-popup")
+                                    .w(px(40.0))
+                                    .h(px(136.0))
+                                    .rounded(px(999.0))
+                                    .border_1()
+                                    .border_color(gpui_kit::rgba(color::BORDER))
+                                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                    .block_mouse_except_scroll()
+                                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                        this.volume_popup_hovered = *hovered;
+                                        let novo = *hovered
+                                            || this.volume_icon_hovered
+                                            || this.volume_dragging;
+                                        if novo != this.volume_popup_open {
+                                            this.volume_popup_open = novo;
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .on_scroll(cx.listener(
+                                        |this, event: &gpui_kit::ScrollEvent, _, cx| {
+                                            let passo = match event.delta {
+                                                gpui_kit::ScrollDelta::Pixels(p) => {
+                                                    (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
+                                                }
+                                                gpui_kit::ScrollDelta::Lines(p) => {
+                                                    -p.y.signum() * 0.05
+                                                }
+                                            };
+                                            if passo != 0.0 {
+                                                this.volume = (this.volume + passo).clamp(0.0, 1.0);
+                                                if this.volume > 0.0 {
+                                                    this.prev_volume = this.volume;
+                                                }
+                                                if let Some(handle) = &this.engine {
+                                                    handle.send(talune_engine::Command::SetVolume(
+                                                        this.volume,
+                                                    ));
+                                                }
+                                                this.volume_popup_open = true;
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                                            this.volume_dragging = true;
+                                            if let Some(bounds) = this
+                                                .volume_track_bounds
+                                                .or(this.volume_popup_bounds)
+                                                && bounds.size.height.as_f32() > 0.0
+                                            {
+                                                let fracao = (1.0
+                                                    - (event.position.y - bounds.origin.y)
+                                                        / bounds.size.height)
+                                                    .clamp(0.0, 1.0);
+                                                this.volume = fracao;
+                                                if fracao > 0.0 {
+                                                    this.prev_volume = fracao;
+                                                }
+                                                if let Some(handle) = &this.engine {
+                                                    handle.send(talune_engine::Command::SetVolume(
+                                                        fracao,
+                                                    ));
+                                                }
+                                            }
+                                            cx.notify();
+                                        }),
+                                    )
+                                    .on_prepaint({
+                                        let w = cx.entity().downgrade();
+                                        move |bounds, _, cx| {
+                                            let _ = w.update(cx, |shell, _| {
+                                                shell.volume_popup_bounds = Some(bounds);
+                                            });
+                                        }
+                                    })
+                                    .child(
+                                        div()
+                                            .relative()
+                                            .w(px(4.0))
+                                            .h(px(104.0))
+                                            .on_prepaint({
+                                                let w = cx.entity().downgrade();
+                                                move |bounds, _, cx| {
+                                                    let _ = w.update(cx, |shell, _| {
+                                                        shell.volume_track_bounds = Some(bounds);
+                                                    });
+                                                }
+                                            })
+                                            .rounded(px(999.0))
+                                            .bg(gpui_kit::rgba(color::SURFACE))
+                                            .child(
+                                                div()
+                                                    .absolute()
+                                                    .left(px(0.0))
+                                                    .bottom(px(0.0))
+                                                    .w(px(4.0))
+                                                    .h(relative(self.volume.clamp(0.0, 1.0)))
+                                                    .rounded(px(999.0))
+                                                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
+                                            )
+                                            .child(
+                                                div()
+                                                    .id("volume-popup-thumb")
+                                                    .absolute()
+                                                    .left(px(-4.0))
+                                                    .bottom(relative(self.volume.clamp(0.0, 1.0)))
+                                                    .mb(px(-6.0))
+                                                    .w(px(12.0))
+                                                    .h(px(12.0))
+                                                    .rounded(px(999.0))
+                                                    .border_2()
+                                                    .border_color(gpui_kit::rgba(
+                                                        color::ACCENT_TINT,
+                                                    ))
+                                                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
+                                            ),
+                                    ),
+                            )
+                                },
+                            )),
                     )
                     .when(self.settings.quality_badge, |d| {
                         d.child(
@@ -11000,6 +11427,11 @@ impl Shell {
                     .child(
                         div()
                             .id("toggle-queue")
+                            .w(px(40.0))
+                            .h(px(56.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.queue_open = !this.queue_open;
@@ -11033,19 +11465,6 @@ impl Render for Shell {
                 window.window_decorations(),
                 gpui_kit::Decorations::Client { .. }
             );
-        let volume_right_off = match self.volume_icon_bounds {
-            Some(b) => {
-                let vw = window.viewport_size().width.as_f32();
-                let queue_w = if self.queue_open {
-                    size::QUEUE_PANEL
-                } else {
-                    0.0
-                };
-                let centro = b.origin.x.as_f32() + b.size.width.as_f32() / 2.0;
-                ((vw - queue_w) - centro - 20.0).max(0.0)
-            }
-            None => 240.0,
-        };
         self.sidebar_auto = window.viewport_size().width.as_f32() < 900.0;
         // F6: troca de vista volta ao topo.
         let view_key = match &self.view {
@@ -11357,152 +11776,7 @@ impl Render for Shell {
                                         .bottom(px(0.0))
                                         .child(self.player_bar(cx)),
                                 )
-                            })
-                            .when(
-                                self.volume_popup_open && self.settings.player_mode != "completa",
-                                |d| {
-                                    d.child(
-                                        div()
-                                            .absolute()
-                                            .right(px(volume_right_off))
-                                            .bottom(px(size::PLAYER_BAR - 36.0))
-                                            .child(
-                                    div()
-                                        .id("volume-popup")
-                                        .w(px(40.0))
-                                        .h(px(136.0))
-                                        .rounded(px(999.0))
-                                        .border_1()
-                                        .border_color(gpui_kit::rgba(color::BORDER))
-                                        .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                        .block_mouse_except_scroll()
-                                        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                            this.volume_popup_hovered = *hovered;
-                                            let novo = *hovered
-                                                || this.volume_icon_hovered
-                                                || this.volume_dragging;
-                                            if novo != this.volume_popup_open {
-                                                this.volume_popup_open = novo;
-                                            }
-                                            cx.notify();
-                                        }))
-                                        .on_scroll(cx.listener(
-                                            |this, event: &gpui_kit::ScrollEvent, _, cx| {
-                                                let passo = match event.delta {
-                                                    gpui_kit::ScrollDelta::Pixels(p) => {
-                                                        (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
-                                                    }
-                                                    gpui_kit::ScrollDelta::Lines(p) => {
-                                                        -p.y.signum() * 0.05
-                                                    }
-                                                };
-                                                if passo != 0.0 {
-                                                    this.volume =
-                                                        (this.volume + passo).clamp(0.0, 1.0);
-                                                    if this.volume > 0.0 {
-                                                        this.prev_volume = this.volume;
-                                                    }
-                                                    if let Some(handle) = &this.engine {
-                                                        handle.send(
-                                                            talune_engine::Command::SetVolume(
-                                                                this.volume,
-                                                            ),
-                                                        );
-                                                    }
-                                                    this.volume_popup_open = true;
-                                                    cx.notify();
-                                                }
-                                            },
-                                        ))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .cursor_pointer()
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                                                this.volume_dragging = true;
-                                                if let Some(bounds) = this
-                                                    .volume_track_bounds
-                                                    .or(this.volume_popup_bounds)
-                                                    && bounds.size.height.as_f32() > 0.0
-                                                {
-                                                    let fracao = (1.0
-                                                        - (event.position.y - bounds.origin.y)
-                                                            / bounds.size.height)
-                                                        .clamp(0.0, 1.0);
-                                                    this.volume = fracao;
-                                                    if fracao > 0.0 {
-                                                        this.prev_volume = fracao;
-                                                    }
-                                                    if let Some(handle) = &this.engine {
-                                                        handle.send(
-                                                            talune_engine::Command::SetVolume(
-                                                                fracao,
-                                                            ),
-                                                        );
-                                                    }
-                                                }
-                                                cx.notify();
-                                            }),
-                                        )
-                                        .on_prepaint({
-                                            let w = cx.entity().downgrade();
-                                            move |bounds, _, cx| {
-                                            let _ = w.update(cx, |shell, _| {
-                                                shell.volume_popup_bounds = Some(bounds);
-                                            });
-                                            }
-                                        })
-                                        .child(
-                                            div()
-                                                .relative()
-                                                .w(px(4.0))
-                                                .h(px(104.0))
-                                                .on_prepaint({
-                                                    let w = cx.entity().downgrade();
-                                                    move |bounds, _, cx| {
-                                                        let _ = w.update(cx, |shell, _| {
-                                                            shell.volume_track_bounds =
-                                                                Some(bounds);
-                                                        });
-                                                    }
-                                                })
-                                                .rounded(px(999.0))
-                                                .bg(gpui_kit::rgba(color::SURFACE))
-                                                .child(
-                                                    div()
-                                                        .absolute()
-                                                        .left(px(0.0))
-                                                        .bottom(px(0.0))
-                                                        .w(px(4.0))
-                                                        .h(relative(self.volume.clamp(0.0, 1.0)))
-                                                        .rounded(px(999.0))
-                                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .id("volume-popup-thumb")
-                                                        .absolute()
-                                                        .left(px(-4.0))
-                                                        .bottom(relative(
-                                                            self.volume.clamp(0.0, 1.0),
-                                                        ))
-                                                        .mb(px(-6.0))
-                                                        .w(px(12.0))
-                                                        .h(px(12.0))
-                                                        .rounded(px(999.0))
-                                                        .border_2()
-                                                        .border_color(gpui_kit::rgba(
-                                                            color::ACCENT_TINT,
-                                                        ))
-                                                        .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
-                                                ),
-                                        ),
-                                            ),
-                                        )
-                                },
-                            ),
+                            }),
                     )
                     .when(self.queue_open, |d| d.child(self.queue_panel(cx))),
             )
@@ -11541,5 +11815,39 @@ mod tests_titlebar {
         assert_eq!(color::TEXT_PRIMARY, 0xFFFFFFFF);
         assert_eq!(color::DANGER, 0xFF5A5FFF);
         assert_eq!(color::OVERLAY_PRESSED, 0xFFFFFF1F);
+    }
+}
+
+#[cfg(test)]
+mod tests_origem {
+    use super::{DetailTrack, album_da_faixa};
+
+    fn linha(id: u64, album_id: Option<u64>) -> DetailTrack {
+        DetailTrack {
+            id,
+            title: format!("Faixa {id}"),
+            artist: "Artista".into(),
+            duration_secs: 200,
+            artist_ids: vec![10],
+            album_id,
+            album_title: album_id.map(|_| "O Álbum".into()),
+            album_year: None,
+            album_cover: Some("https://img/capa.jpg".into()),
+            explicito: false,
+            ai: false,
+        }
+    }
+
+    #[test]
+    fn album_da_faixa_repõe_o_album_da_linha_do_detail() {
+        let rows = vec![linha(7, Some(90)), linha(8, None)];
+        assert_eq!(
+            album_da_faixa(&rows, 7),
+            Some((90, "O Álbum".into(), Some("https://img/capa.jpg".into())))
+        );
+        // Linha sem álbum conhecido e faixa fora do detail: nada a repor.
+        assert_eq!(album_da_faixa(&rows, 8), None);
+        assert_eq!(album_da_faixa(&rows, 99), None);
+        assert_eq!(album_da_faixa(&[], 7), None);
     }
 }

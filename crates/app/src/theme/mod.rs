@@ -59,6 +59,54 @@ mod tests {
             .expect("família presente");
         assert_eq!(name, "Geist");
     }
+
+    /// Todo ícone nomeado no código (`icon("bx-…")` na shell/ui) precisa
+    /// do arquivo em `assets/icons/`: sem ele, o carregador loga
+    /// "could not find asset" a cada repaint e o glifo sai quebrado.
+    #[test]
+    fn todo_icone_usado_esta_embarcado() {
+        const USADOS: &[&str] = &[
+            "bx-album-covers",
+            "bx-bell",
+            "bx-captions",
+            "bx-chevron-down",
+            "bx-chevron-left",
+            "bx-chevron-right",
+            "bx-cog",
+            "bx-dots-horizontal",
+            "bx-enter",
+            "bx-folder",
+            "bx-folder-plus",
+            "bx-globe",
+            "bx-heart",
+            "bx-heart-filled",
+            "bx-history",
+            "bx-list-music",
+            "bx-menu",
+            "bx-microphone-alt-2",
+            "bx-minus",
+            "bx-music",
+            "bx-pause",
+            "bx-play",
+            "bx-plus",
+            "bx-queue",
+            "bx-repeat",
+            "bx-search",
+            "bx-shuffle",
+            "bx-skip-next",
+            "bx-skip-previous",
+            "bx-speaker",
+            "bx-volume-full",
+            "bx-volume-mute",
+        ];
+        for nome in USADOS {
+            let path = format!("talune/icons/{nome}.svg");
+            assert!(
+                super::AppFiles::get(&path).is_some(),
+                "ícone usado sem arquivo embarcado: {path}"
+            );
+        }
+    }
 }
 
 /// Ícones próprios em `assets/icons/*.svg`, servidos como

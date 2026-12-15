@@ -450,6 +450,21 @@ impl LibraryHandle {
         Ok(HistoryPage { items, next })
     }
 
+    /// A escuta mais recente (qualquer uma, stream ou não): a última
+    /// faixa reproduzida, para restaurar a barra quando não há retrato
+    /// de now-playing gravado.
+    pub async fn latest_listen(&self) -> Result<Option<Listen>, LibraryError> {
+        self.call(|c| {
+            c.query_row(
+                &format!("SELECT {COLUMNS} FROM listens ORDER BY started_ms DESC, id DESC LIMIT 1"),
+                [],
+                row_to_listen,
+            )
+            .optional()
+        })
+        .await
+    }
+
     /// Apaga todas as escutas guardadas ("Clear history"). A marca da
     /// importação do log antigo fica: ele não volta.
     pub async fn clear_listens(&self) -> Result<(), LibraryError> {
@@ -540,6 +555,39 @@ mod tests {
 
     fn all(lib: &LibraryHandle) -> Vec<Listen> {
         block_on(lib.history(None, 100)).unwrap().items
+    }
+
+    #[test]
+    fn now_playing_roundtrip_and_latest_listen() {
+        use crate::NowPlayingInfo;
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open(dir.path());
+        assert!(block_on(lib.now_playing()).unwrap().is_none());
+
+        let info = NowPlayingInfo {
+            track_id: "7".into(),
+            title: "Song 7".into(),
+            artists: vec![("10".into(), "Artist A".into())],
+            album_id: "90".into(),
+            album_title: "The Album".into(),
+            cover: Some("https://img/7.jpg".into()),
+            duration_ms: 200_000,
+            context: "talune://album/90".into(),
+        };
+        lib.set_now_playing_detached(info.clone());
+        assert_eq!(block_on(lib.now_playing()).unwrap(), Some(info));
+
+        // A escuta mais nova (qualquer streamed) é a última tocada.
+        block_on(lib.record_listen(new_listen("8", T0 + 5_000, 200, ListenSource::Local))).unwrap();
+        block_on(lib.record_listen(new_listen("7", T0, 200, ListenSource::Local))).unwrap();
+        let ultima = block_on(lib.latest_listen()).unwrap().expect("há escuta");
+        assert_eq!(ultima.track_id, "8");
+        // Sobrevive a reabrir o banco.
+        drop(lib);
+        let lib = open(dir.path());
+        let info2 = block_on(lib.now_playing()).unwrap().expect("meta guardada");
+        assert_eq!(info2.track_id, "7");
+        assert_eq!(info2.cover.as_deref(), Some("https://img/7.jpg"));
     }
 
     #[test]

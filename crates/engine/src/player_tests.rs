@@ -1616,6 +1616,35 @@ fn session_of(context: &str, ids: &[u64], current_id: u64, position: f64) -> Eng
 /// em volta — as tocadas antes, o que vem depois — e o Play retoma a
 /// MESMA faixa da posição salva, com a fila manual (duplicatas) de
 /// volta.
+/// Flood de cliques no shuffle: repetir o mesmo estado não emite
+/// `QueueChanged` de novo (sem storm de eventos/repaints na shell).
+#[test]
+fn shuffle_repetido_nao_emite_queue_changed() {
+    let bytes = fixture("long.mp4");
+    let fetch = Arc::new(FakeFetch::new().with_file(URL_LONG, bytes));
+    let make_resolver = || FakeResolver::new().mp4s(&[1, 2, 3], URL_LONG);
+    let (a, _stats) = Harness::on_slow_fake(Arc::clone(&fetch) as Arc<dyn Fetch>, make_resolver());
+    a.send(load(&[1, 2, 3]));
+    let _first = started_id(&wait_for(&a.events, started_any())).expect("primeira");
+
+    let mudanças = |seen: &[Event]| {
+        seen.iter()
+            .filter(|event| matches!(event, Event::QueueChanged(_)))
+            .count()
+    };
+    a.send(Command::Shuffle(true));
+    wait_for(&a.events, |event| matches!(event, Event::QueueChanged(_)));
+    let antes = mudanças(&a.seen());
+    a.send(Command::Shuffle(true));
+    a.send(Command::Shuffle(true));
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        mudanças(&a.seen()),
+        antes,
+        "shuffle repetido com o mesmo estado não emite QueueChanged"
+    );
+}
+
 #[test]
 fn restore_resumes_paused_with_exact_order() {
     let bytes = fixture("long.mp4");
