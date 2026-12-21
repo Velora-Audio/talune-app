@@ -7,6 +7,18 @@ sem mudar comportamento. Prova pré-existência: `git log` mostra último toque 
 Failing test: `nix develop --command cargo clippy -p talune-tidal --all-targets -- -D warnings` passa.
 Run: clippy no pacote + `cargo test -p talune-tidal`. Commit: `chore: clippy collapsible_if no talune-tidal (P00)`.
 
+### Task P00b: clippy verde no talune-app (29 erros pré-existentes, toolchain 1.98)
+Files: `crates/app/src/shell/mod.rs`, `globalmenu.rs`, `ui.rs`, `video_cover.rs`, `main.rs` (só linhas dos lints).
+Prova de pré-existência: L1 tocou só hunks 58-100/317-323/1242-/1278-/1312-/1376-/4261-/4321-/4444-/8037-/11904-;
+nenhum dos 29 erros está em linha adicionada pelo L1 (ex.: 8046 é o `if-let` antigo deslocado; 5168 era warning no `cargo check` da base).
+Interfaces: mecânicos sem mudança de comportamento (collapsible_if ×6, sort_by_key ×3, let_unit_value ×2,
+or_insert_with, clone-on-Copy, unnecessary-cast, elided lifetimes, filter_map→map, unused `this` → `_this`,
+campo morto com `#[allow]` justificado); estruturais (type_complexity ×9, too_many_arguments ×2): alias de
+tipo mínimo onde trivialmente seguro, senão `#[allow]` com justificativa escrita por site — reviewer julga.
+Failing test: `nix develop --command cargo clippy --workspace --all-targets -- -D warnings` passa + suite verde
+(prova de não-mudança de comportamento).
+Run: gate completo. Commit: `chore: clippy talune-app 29 lints pré-existentes (P00b)`.
+
 Spec: `docs/superpowers/specs/2026-12-21-paridade-ui-design.md`. Base: `feat/2026-12-21-paridade-ui`.
 Lots (sequential, same-file): L1-sidebar (P03,P08,P13, ember-1.1) → L2-pages (P12,P09,P10,P11, spark-1.3)
 → L3-discovery (P01,P15,P04, spark-1.3) → L4-explore (P02, spark-1.3) → L5-player (P05,P14,P06,P07, spark-1.3)
