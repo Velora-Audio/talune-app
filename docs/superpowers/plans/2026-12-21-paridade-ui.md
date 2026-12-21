@@ -203,3 +203,17 @@ Failing tests: model borders; lrclib rank/cache/never-cache-busy; `lyrics_full` 
 follow spring ports; shell toggle/stale-guard/♪/instrumental.
 Run: focused tests then full suite. Commit: `lyrics: LRCLIB+painel+follow (P18)`.
 Lots: L7-fullscreen (P17, spark) → L8-lyrics (P18, spark; sliceable: model+LRCLIB → panel → follow).
+
+### Task P19: last.fm crate + auth + scrobble (svelte nunca teve chave; TidalFast não tem)
+Files: `crates/lastfm/src/lib.rs` (new), `Cargo.toml` + `crates/lastfm/Cargo.toml`, `crates/app/src/settings.rs`,
+`crates/app/src/session.rs` (ou `lastfm_auth.rs` novo), `crates/app/src/shell/mod.rs`.
+Interfaces: `LastFmClient::new(key, secret)`, `api_sig`, `get_token/get_session/update_now_playing/scrobble_batch`;
+`LastFmSession` load/save/clear no `KeyringStore("talune")` chave `lastfm_session`; `should_scrobble`,
+`PendingScrobble`, fila JSON `dirs.data/lastfm_queue.json` (cap 200, batch 50, retry exponencial);
+`settings.lastfm_enabled` (default false) + `lastfm_key` (settings) / secret só keyring (campos em Ajustes);
+shell arma em `QueueChanged`, checa no poll 250ms (timestamp = início), `lastfm_login()` → URL + poll
+`get_session` 5s/300s, logout limpa tudo.
+Failing tests: `api_sig_matches_reference_vector`, `should_scrobble_halves_and_caps`,
+`secret_never_in_error_or_debug`, `scrobble_arms_once_and_never_without_metadata`.
+Run: focused tests then full suite. Commit: `lastfm: crate+auth+scrobble (P19)`.
+Lot: L9-lastfm (P19, spark).

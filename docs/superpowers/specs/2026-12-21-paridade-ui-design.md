@@ -46,6 +46,10 @@ Base: `feat/2026-12-21-paridade-ui` @ cd2cb01. Refs: `/home/gusmunix/Developer/T
   (b) LRCLIB junto com cache 30d (chave sha1, negativo cacheado, 429/5xx sem cache + retry);
   (c) v1 com `position_secs` cru + wake na borda (`until_next_line`); `output_delay` fica refinamento.
   Manter `instrumental`/`provider`/`rtl` do modelo (TidalFast não tem — não regredir).
+- D19: last.fm em crate próprio `crates/lastfm` (sig MD5, regras `dur>=30s && pos>=min(dur/2,240s)`, batch 50,
+  fila offline cap 200 com retry); api_key/secret COLADOS pelo usuário em Settings (secret só no keyring,
+  sem chave embutida no repo — decisão: nada de segredo no fonte); auth web com poll 5s/300s; toggle + estado
+  em Ajustes; metadados de faixa podem logar, key/secret nunca (passar nos testes `secret_*` por construção).
 
 ## Out of scope
 - Deletar `staging`/reorganizar repos (decisão pendente do usuário). Migrar crates transitórios para os canônicos. Virtualização da lista de faixas. Setting "ocultar Uploads". Exceção macOS do hover. "Ver tudo" de LiveAlbums/AppearsOn/Playlists/Videos.
