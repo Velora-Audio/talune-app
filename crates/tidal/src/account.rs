@@ -52,13 +52,12 @@ impl TidalApi {
         let dto: dto::account::UserDto =
             self.get_json(Base::V1, &format!("users/{id}"), &[]).await?;
         let mut user = dto.into_user(&self.tokens().country_code());
-        if user.picture.is_none() {
-            if let Ok(profile) = self
+        if user.picture.is_none()
+            && let Ok(profile) = self
                 .get_json::<ProfilePictureDto>(Base::V2, &format!("profiles/{id}"), &[])
                 .await
-            {
-                user.picture = profile_picture_uuid(&profile).map(model::Image);
-            }
+        {
+            user.picture = profile_picture_uuid(&profile).map(model::Image);
         }
         Ok(user)
     }
