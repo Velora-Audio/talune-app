@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Talune
+GenericName=Music Player
+Comment=Cliente TIDAL para desktop
+Exec=talune %u
+Icon=com.talune.client
+Terminal=false
+Categories=Audio;Music;Player;
+MimeType=x-scheme-handler/tidal;
+StartupWMClass=com.talune.client
