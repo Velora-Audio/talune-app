@@ -173,3 +173,33 @@ any page error fails whole read); `load_collection` `"faixas"` uses it; pure
 Failing tests: `favorite_tracks_all_pages` (3 scripted pages, 5 ids in order, 3 GETs with right offsets) +
 `faixas_da_colecao` filter/sort over full list.
 Run: focused tests then full suite. Commit: `playback: shuffle lista completa (P16)`.
+
+### Task P17: fullscreen NowPlaying (layout TidalFast, animada 1280 + fps nativo)
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/video_cover.rs` (+ `crates/model/src/video.rs` only if needed).
+Interfaces: `now_playing()`: cover side = `min(altura*0.667, largura-210)`, `rounded(0)` + shadow, background =
+same cover full-bleed + `backdrop_blur(px(28))` + scrim (replaces opacity/0x99 blocks); remove `seek_track` +
+`transport_row` from the view; player bar/pill hide ONLY the thumbnail when `view == NowPlaying`
+(`cover_shown` mirror); `loop_url(uuid, enabled, 1280)` + `loop_images` without downscale for NowPlaying
+(256 MB byte cap, cut from the end); `new_with_fps`/`decode_to_loop` use native mp4 fps (fallback 30).
+`DETAIL`/`PLAYER` paths unchanged.
+Failing tests: `loop_url_now_playing_pede_maximo` (URL has 1280x1280, not 320);
+`loop_images_preserva_nativo_fullscreen` vs `..._reduz_barra`; `fps_nativo_sem_cap` (native 60 kept);
+shell: fullscreen with loop paints big cover + bar without thumbnail (both `cover_shown` branches).
+Run: focused tests then full suite. Commit: `fullscreen: layout TidalFast + animada max (P17)`.
+
+### Task P18: lyrics (LRCLIB + cache, panel, now-playing tab, follow spring)
+Files: `crates/model/src/lyrics.rs`, `crates/tidal/src/lrclib.rs` (new), `crates/tidal/src/lyrics.rs`,
+`crates/tidal/src/lib.rs`, `crates/tidal/Cargo.toml`, `crates/platform/src/paths.rs`,
+`crates/app/src/shell/mod.rs`, `crates/app/src/shell/lyrics_follow.rs` (new).
+Interfaces: `Lyrics::active_line` + `until_next_line` (ported); `LyricsQuery` + `fetch` (exact /get →
+ranked /search, clean/score/pick, 2s/5s retry on 429/5xx/timeout, `Cached{found}` 30d TTL, sha1 key);
+`TidalApi::lyrics_full` (disk `tidal-{id}.json` → TIDAL → LRCLIB, caches Nones, keeps TIDAL empty-line
+filter and LRCLIB ♪); `AppDirs::lyrics_cache_dir`; shell swaps `lyrics: Vec<String>` for full state
+(`lyrics/lyrics_track/lyrics_loading/lyrics_failed/lyrics_panel_open/lyrics_following/now_lyrics_open`),
+stale-response guard kept; `lyrics_panel` (560px) + `lyrics_content(fullscreen)` (skeleton/empty/
+instrumental/error+retry, clickable seek, ♪, rtl); `toggle-lyrics`/`pill-lyrics` ids; now-playing "Letras"
+tab; follow spring port (omega 11, 2pt hysteresis, rest 0.25, 19px panel / 28–42 fullscreen).
+Failing tests: model borders; lrclib rank/cache/never-cache-busy; `lyrics_full` fallback + negative cache;
+follow spring ports; shell toggle/stale-guard/♪/instrumental.
+Run: focused tests then full suite. Commit: `lyrics: LRCLIB+painel+follow (P18)`.
+Lots: L7-fullscreen (P17, spark) → L8-lyrics (P18, spark; sliceable: model+LRCLIB → panel → follow).

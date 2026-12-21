@@ -20,6 +20,9 @@ Base: `feat/2026-12-21-paridade-ui` @ cd2cb01. Refs: `/home/gusmunix/Developer/T
 - P14: "Queue na player bar abrir como <aside> acima da barra (nao encolhendo a barra), no espaço de conteudo acima da barra"
 - P15: "Abas na home como 'Para você (default); Seleção dos Editores, Uploads; nao tao funcionando. (tidalgpui tem)"
 - P16: "Acho que o shuffle ao clicar em coleção > músicas só toca as 100 listadas e nao a lista completa com like na biblioteca"
+- P17: "tela fullscreen [...] capa grande com fundo da mesma em blur [...] controles permanecem [...] mesmo layout do TidalFast [...] capa animada na max resolução no max de fps que o video tem"
+- P18: "analisa como o tidalfast implementa as lycrics e onde (na player bar e tela cheia), sincronização, tamanho das fontes e sinc. MusicXMatch e etc..."
+- P19: "Analisa como implementar um last.fm direito (o talune svelte nunca conseguiu e o tidalfast nao tem)"
 
 ## Decisions (recon questions → ruling; cost if wrong in ledger)
 - D1: top-hit de faixa abre o álbum (GPUI), não toca direto.
@@ -38,6 +41,11 @@ Base: `feat/2026-12-21-paridade-ui` @ cd2cb01. Refs: `/home/gusmunix/Developer/T
 - D14: discografia com os 3 filtros v1 (Albums/Singles&EPs/Coletâneas); sem playlists do artista agora.
 - D15: eyebrow some inclusive no álbum (não só na playlist).
 - D16: lista completa na vista E na fila; só `faixas` (grids de álbuns/artistas seguem em 100; janelar a vista é follow-up).
+- D17: fullscreen = layout TidalFast (capa `min(altura*0.667, largura-210)`, sem cantos, fundo blur 28px + scrims, transporte removido da view, miniatura da barra some); animada sempre 1280 + fps nativo só em NowPlaying; trava de RAM por bytes (256 MB, corta do fim); barra transparente por cima.
+- D18: (a) botão na barra+pill abre painel lateral 560px; fullscreen = aba "Letras" no now-playing (sem OS-fullscreen);
+  (b) LRCLIB junto com cache 30d (chave sha1, negativo cacheado, 429/5xx sem cache + retry);
+  (c) v1 com `position_secs` cru + wake na borda (`until_next_line`); `output_delay` fica refinamento.
+  Manter `instrumental`/`provider`/`rtl` do modelo (TidalFast não tem — não regredir).
 
 ## Out of scope
 - Deletar `staging`/reorganizar repos (decisão pendente do usuário). Migrar crates transitórios para os canônicos. Virtualização da lista de faixas. Setting "ocultar Uploads". Exceção macOS do hover. "Ver tudo" de LiveAlbums/AppearsOn/Playlists/Videos.
