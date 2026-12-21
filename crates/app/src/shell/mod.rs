@@ -58,6 +58,43 @@ struct Contagens {
     history: String,
 }
 
+/// Formata uma contagem com `.` como separador de milhar (pt-BR).
+fn formatar_contagem(valor: u64) -> String {
+    let digitos = valor.to_string();
+    let bytes = digitos.as_bytes();
+    let mut resultado = String::with_capacity(digitos.len() + digitos.len() / 3);
+    for (i, digito) in bytes.iter().enumerate() {
+        if i > 0 && (bytes.len() - i).is_multiple_of(3) {
+            resultado.push('.');
+        }
+        resultado.push(*digito as char);
+    }
+    resultado
+}
+
+fn contagens_de_stats(stats: &talune_library_core::Stats) -> Contagens {
+    Contagens {
+        tracks: formatar_contagem(stats.tracks),
+        albums: formatar_contagem(stats.albums),
+        artists: formatar_contagem(stats.artists),
+        playlists: formatar_contagem(stats.playlists),
+        history: formatar_contagem(stats.history),
+    }
+}
+
+fn carregar_contagens() -> Option<Contagens> {
+    let grant = crate::session::load_grant()?;
+    let library = talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
+    let stats = library.stats().ok()?;
+    Some(contagens_de_stats(&stats))
+}
+
+/// Na sidebar recolhida com hover no header, o logo dá lugar ao
+/// chevron de expandir.
+fn mostrar_expandir(recolhida: bool, hover: bool) -> bool {
+    recolhida && hover
+}
+
 /// Faixa do álbum aberto no Detail (com id, para tocar da linha).
 #[derive(Clone)]
 struct DetailTrack {
@@ -280,6 +317,7 @@ pub struct Shell {
     seek_dragging: bool,
     volume_dragging: bool,
     seek_hover: bool,
+    sidebar_header_hover: bool,
     volume_hover: bool,
     volume_popup_open: bool,
     volume_popup_bounds: Option<Bounds<Pixels>>,
@@ -1204,24 +1242,6 @@ impl Shell {
             }
         })
         .detach();
-        let contagens = crate::session::load_grant().and_then(|grant| {
-            let library =
-                talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
-            let stats = library.stats().ok()?;
-            Some(Contagens {
-                tracks: stats.tracks.to_string(),
-                albums: stats.albums.to_string(),
-                artists: stats.artists.to_string(),
-                playlists: stats.playlists.to_string(),
-                history: stats.history.to_string(),
-            })
-        });
-        let library_stats = contagens.as_ref().map(|c| {
-            format!(
-                "{} músicas · {} álbuns · {} artistas · {} playlists · {} no histórico",
-                c.tracks, c.albums, c.artists, c.playlists, c.history
-            )
-        });
         let mut this = Self {
             view: View::Home,
             fell_back,
@@ -1258,6 +1278,7 @@ impl Shell {
             seek_dragging: false,
             volume_dragging: false,
             seek_hover: false,
+            sidebar_header_hover: false,
             volume_hover: false,
             volume_popup_open: false,
             volume_popup_bounds: None,
@@ -1291,8 +1312,8 @@ impl Shell {
             auth_error: None,
             auth_busy: false,
             _auth_task: None,
-            library_stats,
-            contagens,
+            library_stats: None,
+            contagens: None,
             collection_kind: "",
             detail_video_cover: None,
             player_video_cover: None,
@@ -1355,6 +1376,13 @@ impl Shell {
             _home_task: None,
             _play_task: None,
         };
+        this.recarregar_contagens();
+        this.library_stats = this.contagens.as_ref().map(|c| {
+            format!(
+                "{} músicas · {} álbuns · {} artistas · {} playlists · {} no histórico",
+                c.tracks, c.albums, c.artists, c.playlists, c.history
+            )
+        });
         if let Some(api) = api {
             {
                 let api = api.clone();
@@ -4233,7 +4261,7 @@ impl Shell {
                                 .gap(px(2.0))
                                 .child(
                                     div()
-                                        .overflow_hidden()
+                                        .truncate()
                                         .text_size(px(14.0))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                         .child(titulo),
@@ -4241,7 +4269,7 @@ impl Shell {
                                 .when(subtipo.is_some(), |d| {
                                     d.child(
                                         div()
-                                            .overflow_hidden()
+                                            .truncate()
                                             .text_size(px(11.0))
                                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                                             .child(subtipo.unwrap_or_default()),
@@ -4293,7 +4321,7 @@ impl Shell {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .overflow_hidden()
+                                .truncate()
                                 .text_size(px(14.0))
                                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                 .child(titulo),
@@ -4305,6 +4333,7 @@ impl Shell {
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.strings;
         let recolhida = self.settings.sidebar_recolhida || self.sidebar_auto;
+        let expandir = mostrar_expandir(recolhida, self.sidebar_header_hover);
         let logada = self.logada();
         let na_colecao = self.view == View::Collection;
         let contagem_artistas = self.contagens.as_ref().map(|c| c.artists.clone());
@@ -4415,40 +4444,59 @@ impl Shell {
             .gap(px(16.0))
             .child(
                 h_flex()
+                    .id("sidebar-header")
                     .w_full()
                     .justify_between()
                     .items_center()
                     .pb(px(12.0))
-                    .child(
-                        div()
-                            .id("rail-logo")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.go_to(View::Home, cx);
-                                cx.notify();
-                            }))
-                            .child(icon_sized("simbolo", color::TEXT_PRIMARY, 28.0)),
-                    )
-                    .child(
-                        div()
-                            .id("toggle-sidebar")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.settings.sidebar_recolhida = !this.settings.sidebar_recolhida;
-                                if let Some(dirs) = &this.dirs {
-                                    let _ = this.settings.save(dirs);
-                                }
-                                cx.notify();
-                            }))
-                            .child(icon(
-                                if recolhida {
-                                    "bx-chevron-right"
-                                } else {
-                                    "bx-chevron-left"
-                                },
-                                color::TEXT_MUTED,
-                            )),
-                    ),
+                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                        this.sidebar_header_hover = *hovered;
+                        cx.notify();
+                    }))
+                    .when(!expandir, |d| {
+                        d.child(
+                            div()
+                                .id("rail-logo")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.go_to(View::Home, cx);
+                                    cx.notify();
+                                }))
+                                .child(icon_sized("simbolo", color::TEXT_PRIMARY, 28.0)),
+                        )
+                    })
+                    .when(expandir, |d| {
+                        d.child(
+                            div()
+                                .id("toggle-sidebar")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.settings.sidebar_recolhida =
+                                        !this.settings.sidebar_recolhida;
+                                    if let Some(dirs) = &this.dirs {
+                                        let _ = this.settings.save(dirs);
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(icon("bx-chevron-right", color::TEXT_MUTED)),
+                        )
+                    })
+                    .when(!recolhida, |d| {
+                        d.child(
+                            div()
+                                .id("toggle-sidebar")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.settings.sidebar_recolhida =
+                                        !this.settings.sidebar_recolhida;
+                                    if let Some(dirs) = &this.dirs {
+                                        let _ = this.settings.save(dirs);
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(icon("bx-chevron-left", color::TEXT_MUTED)),
+                        )
+                    }),
             )
             .child(
                 div()
@@ -7989,7 +8037,12 @@ impl Shell {
         cx.notify();
     }
 
+    fn recarregar_contagens(&mut self) {
+        self.contagens = carregar_contagens();
+    }
+
     fn load_real(&mut self, cx: &mut Context<Self>) {
+        self.recarregar_contagens();
         if self.current_track.is_none() {
             if let Some(ultima) = self.settings.last_track.clone() {
                 self.current_context = ultima.context.clone();
@@ -11849,5 +11902,54 @@ mod tests_origem {
         assert_eq!(album_da_faixa(&rows, 8), None);
         assert_eq!(album_da_faixa(&rows, 99), None);
         assert_eq!(album_da_faixa(&[], 7), None);
+    }
+}
+
+#[cfg(test)]
+mod tests_contagens {
+    use super::{contagens_de_stats, formatar_contagem};
+
+    #[test]
+    fn formatar_contagem_usa_ponto_como_separador_de_milhar() {
+        assert_eq!(formatar_contagem(1234567), "1.234.567");
+        assert_eq!(formatar_contagem(0), "0");
+        assert_eq!(formatar_contagem(999), "999");
+        assert_eq!(formatar_contagem(1000), "1.000");
+        assert_eq!(formatar_contagem(12345678), "12.345.678");
+    }
+
+    #[test]
+    fn contagens_de_stats_formata_cada_campo() {
+        let stats = talune_library_core::Stats {
+            tracks: 1234567,
+            albums: 1000,
+            artists: 42,
+            playlists: 0,
+            downloads: 9999,
+            labels_pending: 5,
+            history: 7654321,
+        };
+        let contagens = contagens_de_stats(&stats);
+        assert_eq!(contagens.tracks, "1.234.567");
+        assert_eq!(contagens.albums, "1.000");
+        assert_eq!(contagens.artists, "42");
+        assert_eq!(contagens.playlists, "0");
+        assert_eq!(contagens.history, "7.654.321");
+    }
+}
+
+#[cfg(test)]
+mod tests_sidebar_header {
+    use super::mostrar_expandir;
+
+    #[test]
+    fn mostrar_expandir_tabela_verdade() {
+        // Expandida: nunca mostra o chevron de expandir (logo + chevron-left).
+        assert!(!mostrar_expandir(false, false));
+        assert!(!mostrar_expandir(false, true));
+        // Recolhida sem hover: logo visível, sem chevron.
+        assert!(!mostrar_expandir(true, false));
+        // Recolhida com hover: chevron-right substitui o logo.
+        assert!(mostrar_expandir(true, true));
     }
 }
