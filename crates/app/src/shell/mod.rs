@@ -4261,7 +4261,7 @@ impl Shell {
                                 .gap(px(2.0))
                                 .child(
                                     div()
-                                        .overflow_hidden()
+                                        .truncate()
                                         .text_size(px(14.0))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                         .child(titulo),
@@ -4269,7 +4269,7 @@ impl Shell {
                                 .when(subtipo.is_some(), |d| {
                                     d.child(
                                         div()
-                                            .overflow_hidden()
+                                            .truncate()
                                             .text_size(px(11.0))
                                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                                             .child(subtipo.unwrap_or_default()),
@@ -4321,7 +4321,7 @@ impl Shell {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .overflow_hidden()
+                                .truncate()
                                 .text_size(px(14.0))
                                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                 .child(titulo),
