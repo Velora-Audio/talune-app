@@ -58,6 +58,37 @@ struct Contagens {
     history: String,
 }
 
+/// Formata uma contagem com `.` como separador de milhar (pt-BR).
+fn formatar_contagem(valor: u64) -> String {
+    let digitos = valor.to_string();
+    let bytes = digitos.as_bytes();
+    let mut resultado = String::with_capacity(digitos.len() + digitos.len() / 3);
+    for (i, digito) in bytes.iter().enumerate() {
+        if i > 0 && (bytes.len() - i).is_multiple_of(3) {
+            resultado.push('.');
+        }
+        resultado.push(*digito as char);
+    }
+    resultado
+}
+
+fn contagens_de_stats(stats: &talune_library_core::Stats) -> Contagens {
+    Contagens {
+        tracks: formatar_contagem(stats.tracks),
+        albums: formatar_contagem(stats.albums),
+        artists: formatar_contagem(stats.artists),
+        playlists: formatar_contagem(stats.playlists),
+        history: formatar_contagem(stats.history),
+    }
+}
+
+fn carregar_contagens() -> Option<Contagens> {
+    let grant = crate::session::load_grant()?;
+    let library = talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
+    let stats = library.stats().ok()?;
+    Some(contagens_de_stats(&stats))
+}
+
 /// Faixa do álbum aberto no Detail (com id, para tocar da linha).
 #[derive(Clone)]
 struct DetailTrack {
@@ -1204,24 +1235,6 @@ impl Shell {
             }
         })
         .detach();
-        let contagens = crate::session::load_grant().and_then(|grant| {
-            let library =
-                talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
-            let stats = library.stats().ok()?;
-            Some(Contagens {
-                tracks: stats.tracks.to_string(),
-                albums: stats.albums.to_string(),
-                artists: stats.artists.to_string(),
-                playlists: stats.playlists.to_string(),
-                history: stats.history.to_string(),
-            })
-        });
-        let library_stats = contagens.as_ref().map(|c| {
-            format!(
-                "{} músicas · {} álbuns · {} artistas · {} playlists · {} no histórico",
-                c.tracks, c.albums, c.artists, c.playlists, c.history
-            )
-        });
         let mut this = Self {
             view: View::Home,
             fell_back,
@@ -1291,8 +1304,8 @@ impl Shell {
             auth_error: None,
             auth_busy: false,
             _auth_task: None,
-            library_stats,
-            contagens,
+            library_stats: None,
+            contagens: None,
             collection_kind: "",
             detail_video_cover: None,
             player_video_cover: None,
@@ -1355,6 +1368,13 @@ impl Shell {
             _home_task: None,
             _play_task: None,
         };
+        this.recarregar_contagens();
+        this.library_stats = this.contagens.as_ref().map(|c| {
+            format!(
+                "{} músicas · {} álbuns · {} artistas · {} playlists · {} no histórico",
+                c.tracks, c.albums, c.artists, c.playlists, c.history
+            )
+        });
         if let Some(api) = api {
             {
                 let api = api.clone();
@@ -7989,7 +8009,12 @@ impl Shell {
         cx.notify();
     }
 
+    fn recarregar_contagens(&mut self) {
+        self.contagens = carregar_contagens();
+    }
+
     fn load_real(&mut self, cx: &mut Context<Self>) {
+        self.recarregar_contagens();
         if self.current_track.is_none() {
             if let Some(ultima) = self.settings.last_track.clone() {
                 self.current_context = ultima.context.clone();
@@ -11849,5 +11874,38 @@ mod tests_origem {
         assert_eq!(album_da_faixa(&rows, 8), None);
         assert_eq!(album_da_faixa(&rows, 99), None);
         assert_eq!(album_da_faixa(&[], 7), None);
+    }
+}
+
+#[cfg(test)]
+mod tests_contagens {
+    use super::{contagens_de_stats, formatar_contagem};
+
+    #[test]
+    fn formatar_contagem_usa_ponto_como_separador_de_milhar() {
+        assert_eq!(formatar_contagem(1234567), "1.234.567");
+        assert_eq!(formatar_contagem(0), "0");
+        assert_eq!(formatar_contagem(999), "999");
+        assert_eq!(formatar_contagem(1000), "1.000");
+        assert_eq!(formatar_contagem(12345678), "12.345.678");
+    }
+
+    #[test]
+    fn contagens_de_stats_formata_cada_campo() {
+        let stats = talune_library_core::Stats {
+            tracks: 1234567,
+            albums: 1000,
+            artists: 42,
+            playlists: 0,
+            downloads: 9999,
+            labels_pending: 5,
+            history: 7654321,
+        };
+        let contagens = contagens_de_stats(&stats);
+        assert_eq!(contagens.tracks, "1.234.567");
+        assert_eq!(contagens.albums, "1.000");
+        assert_eq!(contagens.artists, "42");
+        assert_eq!(contagens.playlists, "0");
+        assert_eq!(contagens.history, "7.654.321");
     }
 }
