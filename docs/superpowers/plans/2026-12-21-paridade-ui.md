@@ -1,5 +1,12 @@
 # Plan — paridade UI (RUN 2026-12-21-paridade-ui)
 
+### Task P00: clippy verde no talune-tidal (chore pré-lots, base já vermelha)
+Files: `crates/tidal/src/account.rs` (só ele; L1 provou tocar só `shell/mod.rs`).
+Interfaces: nenhuma — colapsar o `if` aninhado apontado por `clippy::collapsible_if` (perfil/picture),
+sem mudar comportamento. Prova pré-existência: `git log` mostra último toque em 08a9527, fora dos lots.
+Failing test: `nix develop --command cargo clippy -p talune-tidal --all-targets -- -D warnings` passa.
+Run: clippy no pacote + `cargo test -p talune-tidal`. Commit: `chore: clippy collapsible_if no talune-tidal (P00)`.
+
 Spec: `docs/superpowers/specs/2026-12-21-paridade-ui-design.md`. Base: `feat/2026-12-21-paridade-ui`.
 Lots (sequential, same-file): L1-sidebar (P03,P08,P13, ember-1.1) → L2-pages (P12,P09,P10,P11, spark-1.3)
 → L3-discovery (P01,P15,P04, spark-1.3) → L4-explore (P02, spark-1.3) → L5-player (P05,P14,P06,P07, spark-1.3)
