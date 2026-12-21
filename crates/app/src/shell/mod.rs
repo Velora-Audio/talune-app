@@ -89,6 +89,12 @@ fn carregar_contagens() -> Option<Contagens> {
     Some(contagens_de_stats(&stats))
 }
 
+/// Na sidebar recolhida com hover no header, o logo dá lugar ao
+/// chevron de expandir.
+fn mostrar_expandir(recolhida: bool, hover: bool) -> bool {
+    recolhida && hover
+}
+
 /// Faixa do álbum aberto no Detail (com id, para tocar da linha).
 #[derive(Clone)]
 struct DetailTrack {
@@ -311,6 +317,7 @@ pub struct Shell {
     seek_dragging: bool,
     volume_dragging: bool,
     seek_hover: bool,
+    sidebar_header_hover: bool,
     volume_hover: bool,
     volume_popup_open: bool,
     volume_popup_bounds: Option<Bounds<Pixels>>,
@@ -1271,6 +1278,7 @@ impl Shell {
             seek_dragging: false,
             volume_dragging: false,
             seek_hover: false,
+            sidebar_header_hover: false,
             volume_hover: false,
             volume_popup_open: false,
             volume_popup_bounds: None,
@@ -4325,6 +4333,7 @@ impl Shell {
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.strings;
         let recolhida = self.settings.sidebar_recolhida || self.sidebar_auto;
+        let expandir = mostrar_expandir(recolhida, self.sidebar_header_hover);
         let logada = self.logada();
         let na_colecao = self.view == View::Collection;
         let contagem_artistas = self.contagens.as_ref().map(|c| c.artists.clone());
@@ -4435,40 +4444,59 @@ impl Shell {
             .gap(px(16.0))
             .child(
                 h_flex()
+                    .id("sidebar-header")
                     .w_full()
                     .justify_between()
                     .items_center()
                     .pb(px(12.0))
-                    .child(
-                        div()
-                            .id("rail-logo")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.go_to(View::Home, cx);
-                                cx.notify();
-                            }))
-                            .child(icon_sized("simbolo", color::TEXT_PRIMARY, 28.0)),
-                    )
-                    .child(
-                        div()
-                            .id("toggle-sidebar")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.settings.sidebar_recolhida = !this.settings.sidebar_recolhida;
-                                if let Some(dirs) = &this.dirs {
-                                    let _ = this.settings.save(dirs);
-                                }
-                                cx.notify();
-                            }))
-                            .child(icon(
-                                if recolhida {
-                                    "bx-chevron-right"
-                                } else {
-                                    "bx-chevron-left"
-                                },
-                                color::TEXT_MUTED,
-                            )),
-                    ),
+                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                        this.sidebar_header_hover = *hovered;
+                        cx.notify();
+                    }))
+                    .when(!expandir, |d| {
+                        d.child(
+                            div()
+                                .id("rail-logo")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.go_to(View::Home, cx);
+                                    cx.notify();
+                                }))
+                                .child(icon_sized("simbolo", color::TEXT_PRIMARY, 28.0)),
+                        )
+                    })
+                    .when(expandir, |d| {
+                        d.child(
+                            div()
+                                .id("toggle-sidebar")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.settings.sidebar_recolhida =
+                                        !this.settings.sidebar_recolhida;
+                                    if let Some(dirs) = &this.dirs {
+                                        let _ = this.settings.save(dirs);
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(icon("bx-chevron-right", color::TEXT_MUTED)),
+                        )
+                    })
+                    .when(!recolhida, |d| {
+                        d.child(
+                            div()
+                                .id("toggle-sidebar")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.settings.sidebar_recolhida =
+                                        !this.settings.sidebar_recolhida;
+                                    if let Some(dirs) = &this.dirs {
+                                        let _ = this.settings.save(dirs);
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(icon("bx-chevron-left", color::TEXT_MUTED)),
+                        )
+                    }),
             )
             .child(
                 div()
@@ -11907,5 +11935,21 @@ mod tests_contagens {
         assert_eq!(contagens.artists, "42");
         assert_eq!(contagens.playlists, "0");
         assert_eq!(contagens.history, "7.654.321");
+    }
+}
+
+#[cfg(test)]
+mod tests_sidebar_header {
+    use super::mostrar_expandir;
+
+    #[test]
+    fn mostrar_expandir_tabela_verdade() {
+        // Expandida: nunca mostra o chevron de expandir (logo + chevron-left).
+        assert!(!mostrar_expandir(false, false));
+        assert!(!mostrar_expandir(false, true));
+        // Recolhida sem hover: logo visível, sem chevron.
+        assert!(!mostrar_expandir(true, false));
+        // Recolhida com hover: chevron-right substitui o logo.
+        assert!(mostrar_expandir(true, true));
     }
 }
