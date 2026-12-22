@@ -436,6 +436,10 @@ pub struct Shell {
     engine: Option<talune_engine::EngineHandle>,
     quality_shared: Option<crate::play::QualityShared>,
     actual_quality: Option<talune_model::AudioQuality>,
+    /// Último tier resolvido, persistido no banco da conta
+    /// (`meta.last_quality_tier`): fallback do selo no boot/sem stream,
+    /// quando `actual_quality` ainda não chegou.
+    last_quality: Option<talune_model::AudioQuality>,
     actual_quality_shared: Option<crate::play::ActualQualityShared>,
     quality_popover_open: bool,
     current_track: Option<CurrentNow>,
@@ -1559,28 +1563,46 @@ fn icon_sized(name: &str, tint: u32, size_px: f32) -> Icon {
 const ALTURA_PILL: f32 = 84.0;
 
 /// O rótulo da pílula de qualidade, puro: o formato do stream vence;
-/// senão vale a qualidade REAL (menor que a pedida no downgrade);
-/// sem real nem formato, o slot fica vazio.
+/// senão vale a qualidade REAL (menor que a pedida no downgrade) e, sem
+/// ela, o tier salvo da última faixa (fallback do boot/sem stream);
+/// sem real, salva nem formato, o slot fica vazio.
 fn quality_label_of(
     actual: Option<talune_model::AudioQuality>,
+    saved: Option<talune_model::AudioQuality>,
     stream_format: Option<(u32, u32)>,
 ) -> String {
     match stream_format {
         Some((bits, taxa)) => {
             format!("{bits}-BIT {:.1} KHZ", f64::from(taxa) / 1000.0)
         }
-        None => actual.map(|q| q.label().to_string()).unwrap_or_default(),
+        None => actual
+            .or(saved)
+            .map(|q| q.label().to_string())
+            .unwrap_or_default(),
     }
+}
+
+/// O selo ganha borda quando há algo para mostrar: formato, tier real
+/// ou tier salvo. Sem nada disso, o slot só reserva o espaço (pílula
+/// nunca vazia-bordada).
+fn quality_has_border(
+    actual: Option<talune_model::AudioQuality>,
+    saved: Option<talune_model::AudioQuality>,
+    stream_format: Option<(u32, u32)>,
+) -> bool {
+    actual.is_some() || saved.is_some() || stream_format.is_some()
 }
 
 /// A cor do selo de qualidade, pura, com a MESMA precedência do rótulo:
 /// o formato do stream vence — PCM comum é teal (lossless), hi-res de
 /// verdade (≥24 bits ou >48 kHz) é dourado, qualquer tier. Sem formato,
-/// vale o tier real (MAX dourado, LOSSLESS teal, HIGH/LOW cinza, como na
-/// pílula de referência do TidalGPUI); sem tier nem formato, a cor neutra
-/// do slot.
+/// vale o tier real e, sem ele, o salvo (MAX dourado, LOSSLESS teal,
+/// HIGH/LOW cinza, como na pílula de referência do TidalGPUI); sem tier
+/// nem formato, a cor neutra do slot. A cor é sempre derivada do tier
+/// via `color::QUALITY_*`, nunca persistida.
 fn quality_color_of(
     actual: Option<talune_model::AudioQuality>,
+    saved: Option<talune_model::AudioQuality>,
     stream_format: Option<(u32, u32)>,
 ) -> u32 {
     if let Some((bits, taxa)) = stream_format {
@@ -1589,7 +1611,7 @@ fn quality_color_of(
         }
         return color::QUALITY_LOSSLESS;
     }
-    match actual {
+    match actual.or(saved) {
         Some(talune_model::AudioQuality::HiResLossless) => color::QUALITY_HI_RES,
         Some(talune_model::AudioQuality::Lossless) => color::QUALITY_LOSSLESS,
         Some(talune_model::AudioQuality::High | talune_model::AudioQuality::Low) | None => {
@@ -2006,6 +2028,7 @@ impl Shell {
             engine: None,
             quality_shared: None,
             actual_quality: None,
+            last_quality: None,
             actual_quality_shared: None,
             quality_popover_open: false,
             current_track: current_track_ini,
@@ -2465,7 +2488,15 @@ impl Shell {
     }
 
     fn quality_label(&self) -> String {
-        quality_label_of(self.actual_quality, self.stream_format)
+        quality_label_of(self.actual_quality, self.last_quality, self.stream_format)
+    }
+
+    fn quality_color(&self) -> u32 {
+        quality_color_of(self.actual_quality, self.last_quality, self.stream_format)
+    }
+
+    fn quality_bordered(&self) -> bool {
+        quality_has_border(self.actual_quality, self.last_quality, self.stream_format)
     }
 
     fn cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
@@ -10059,7 +10090,14 @@ impl Shell {
                 .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                 .child(format!(
                     "{}: {}",
-                    self.strings.quality_current,
+                    if self.actual_quality.is_none()
+                        && self.stream_format.is_none()
+                        && self.last_quality.is_some()
+                    {
+                        self.strings.quality_last
+                    } else {
+                        self.strings.quality_current
+                    },
                     self.quality_label()
                 )),
         );
@@ -10160,6 +10198,7 @@ impl Shell {
                 self.engine = None;
                 self.quality_shared = None;
                 self.actual_quality = None;
+                self.last_quality = None;
                 self.actual_quality_shared = None;
                 self.quality_popover_open = false;
                 self.current_track = None;
@@ -11085,6 +11124,7 @@ impl Shell {
                                             this.engine = None;
                                             this.quality_shared = None;
                                             this.actual_quality = None;
+                                            this.last_quality = None;
                                             this.actual_quality_shared = None;
                                             this.quality_popover_open = false;
                                             this.current_track = None;
@@ -11655,6 +11695,13 @@ impl Shell {
                     && gravado == id
                 {
                     self.actual_quality = Some(tier);
+                    // O tier resolvido vira o último salvo: no próximo
+                    // boot (sem stream) o selo volta a mostrar esta
+                    // qualidade em vez da pílula vazia-bordada.
+                    self.last_quality = Some(tier);
+                    if let Some(handle) = self.library.clone() {
+                        handle.set_last_quality_tier_detached(tier);
+                    }
                 }
             }
             Event::Resumed => self.playing = true,
@@ -12071,7 +12118,7 @@ impl Shell {
             return;
         };
         let load = crate::runtime::spawn(async move {
-            match handle.now_playing().await {
+            let info = match handle.now_playing().await {
                 Ok(Some(info)) => Some(info),
                 _ => handle
                     .latest_listen()
@@ -12079,11 +12126,17 @@ impl Shell {
                     .ok()
                     .flatten()
                     .map(|listen| talune_library_local::NowPlayingInfo::from(&listen)),
-            }
+            };
+            // O último tier salvo alimenta o selo até o primeiro stream.
+            let tier = handle.last_quality_tier().await.ok().flatten();
+            (info, tier)
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(info) = load.await {
+            if let Ok((info, tier)) = load.await {
                 let _ = this.update(cx, |shell, cx| {
+                    if shell.last_quality.is_none() {
+                        shell.last_quality = tier;
+                    }
                     let aplica = match (&info, &shell.current_track) {
                         (Some(info), None) => {
                             let _ = info;
@@ -14007,17 +14060,14 @@ impl Shell {
                                         .px(px(8.0))
                                         .py(px(2.0))
                                         .rounded(px(999.0))
-                                        .border_1()
-                                        .border_color(gpui_kit::rgba(quality_color_of(
-                                            self.actual_quality,
-                                            self.stream_format,
-                                        )))
+                                        .when(self.quality_bordered(), |d| {
+                                            d.border_1().border_color(gpui_kit::rgba(
+                                                self.quality_color(),
+                                            ))
+                                        })
                                         .text_size(px(10.0))
                                         .font_weight(gpui_kit::FontWeight::BOLD)
-                                        .text_color(gpui_kit::rgba(quality_color_of(
-                                            self.actual_quality,
-                                            self.stream_format,
-                                        )))
+                                        .text_color(gpui_kit::rgba(self.quality_color()))
                                         .cursor_pointer()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.quality_popover_open =
@@ -14805,11 +14855,10 @@ impl Shell {
                                 .px(px(8.0))
                                 .py(px(2.0))
                                 .rounded(px(999.0))
-                                .border_1()
-                                .border_color(gpui_kit::rgba(quality_color_of(
-                                    self.actual_quality,
-                                    self.stream_format,
-                                )))
+                                .when(self.quality_bordered(), |d| {
+                                    d.border_1()
+                                        .border_color(gpui_kit::rgba(self.quality_color()))
+                                })
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.quality_popover_open = !this.quality_popover_open;
@@ -14817,10 +14866,7 @@ impl Shell {
                                 }))
                                 .text_size(px(10.0))
                                 .font_weight(gpui_kit::FontWeight::BOLD)
-                                .text_color(gpui_kit::rgba(quality_color_of(
-                                    self.actual_quality,
-                                    self.stream_format,
-                                )))
+                                .text_color(gpui_kit::rgba(self.quality_color()))
                                 .child(self.quality_label()),
                         )
                     })
@@ -16214,7 +16260,7 @@ mod tests_sliders {
 
 #[cfg(test)]
 mod tests_quality {
-    use super::{quality_color_of, quality_label_of};
+    use super::{quality_color_of, quality_has_border, quality_label_of};
     use crate::theme::tokens::color;
     use talune_model::AudioQuality;
 
@@ -16222,7 +16268,7 @@ mod tests_quality {
     fn formato_vence_o_real() {
         // Com formato de stream, o rótulo é o PCM — mesmo com real menor.
         assert_eq!(
-            quality_label_of(Some(AudioQuality::High), Some((16, 44_100))),
+            quality_label_of(Some(AudioQuality::High), None, Some((16, 44_100))),
             "16-BIT 44.1 KHZ"
         );
     }
@@ -16230,20 +16276,51 @@ mod tests_quality {
     #[test]
     fn real_high_com_pedido_lossless_mostra_high() {
         // Sem formato, vale a qualidade REAL (menor que a pedida).
-        assert_eq!(quality_label_of(Some(AudioQuality::High), None), "HIGH");
+        assert_eq!(
+            quality_label_of(Some(AudioQuality::High), None, None),
+            "HIGH"
+        );
+    }
+
+    #[test]
+    fn salva_high_sem_stream_mostra_high() {
+        // Boot/sem stream: vale o tier salvo no banco (round-trip do P25:
+        // gravou HIGH, reiniciou o estado, o rótulo volta a mostrar HIGH).
+        assert_eq!(
+            quality_label_of(None, Some(AudioQuality::High), None),
+            "HIGH"
+        );
+    }
+
+    #[test]
+    fn atual_vence_salva() {
+        assert_eq!(
+            quality_label_of(Some(AudioQuality::Lossless), Some(AudioQuality::High), None),
+            "LOSSLESS"
+        );
     }
 
     #[test]
     fn sem_nada_vazio() {
-        // Sem real nem formato, o slot fica vazio.
-        assert_eq!(quality_label_of(None, None), "");
+        // Sem real, salva nem formato, o slot fica vazio.
+        assert_eq!(quality_label_of(None, None, None), "");
+    }
+
+    #[test]
+    fn sem_nada_sem_borda() {
+        // Sem nada salvo e sem stream, o selo não renderiza borda (o slot
+        // só reserva o espaço); qualquer fonte presente volta a bordar.
+        assert!(!quality_has_border(None, None, None));
+        assert!(quality_has_border(None, Some(AudioQuality::High), None));
+        assert!(quality_has_border(Some(AudioQuality::High), None, None));
+        assert!(quality_has_border(None, None, Some((16, 44_100))));
     }
 
     #[test]
     fn formato_pcm_simples_e_teal_mesmo_sem_real() {
         // PCM 16/44.1 sem tier conhecido: teal, nunca dourado.
         assert_eq!(
-            quality_color_of(None, Some((16, 44_100))),
+            quality_color_of(None, None, Some((16, 44_100))),
             color::QUALITY_LOSSLESS
         );
     }
@@ -16252,7 +16329,7 @@ mod tests_quality {
     fn formato_vence_tier_hires_na_cor() {
         // Formato vence: tier hi-res com PCM 16/44.1 fica teal.
         assert_eq!(
-            quality_color_of(Some(AudioQuality::HiResLossless), Some((16, 44_100))),
+            quality_color_of(Some(AudioQuality::HiResLossless), None, Some((16, 44_100))),
             color::QUALITY_LOSSLESS
         );
     }
@@ -16261,20 +16338,20 @@ mod tests_quality {
     fn formato_hires_de_verdade_e_dourado() {
         // Hi-res de verdade (≥24 bits ou >48 kHz) é dourado, qualquer tier.
         assert_eq!(
-            quality_color_of(None, Some((24, 96_000))),
+            quality_color_of(None, None, Some((24, 96_000))),
             color::QUALITY_HI_RES
         );
         assert_eq!(
-            quality_color_of(Some(AudioQuality::Lossless), Some((16, 192_000))),
+            quality_color_of(Some(AudioQuality::Lossless), None, Some((16, 192_000))),
             color::QUALITY_HI_RES
         );
         assert_eq!(
-            quality_color_of(None, Some((24, 44_100))),
+            quality_color_of(None, None, Some((24, 44_100))),
             color::QUALITY_HI_RES
         );
         // Fronteira: 16 bits a exatamente 48 kHz ainda é teal.
         assert_eq!(
-            quality_color_of(None, Some((16, 48_000))),
+            quality_color_of(None, None, Some((16, 48_000))),
             color::QUALITY_LOSSLESS
         );
     }
@@ -16282,24 +16359,43 @@ mod tests_quality {
     #[test]
     fn sem_formato_cor_segue_tier() {
         assert_eq!(
-            quality_color_of(Some(AudioQuality::HiResLossless), None),
+            quality_color_of(Some(AudioQuality::HiResLossless), None, None),
             color::QUALITY_HI_RES
         );
         assert_eq!(
-            quality_color_of(Some(AudioQuality::Lossless), None),
+            quality_color_of(Some(AudioQuality::Lossless), None, None),
             color::QUALITY_LOSSLESS
         );
         for q in [AudioQuality::High, AudioQuality::Low] {
-            assert_eq!(quality_color_of(Some(q), None), color::QUALITY_LOW);
+            assert_eq!(quality_color_of(Some(q), None, None), color::QUALITY_LOW);
         }
+    }
+
+    #[test]
+    fn salva_hires_sem_stream_e_dourado() {
+        // A cor deriva do tier salvo (nunca persistida): MAX salvo é
+        // dourado mesmo sem stream.
+        assert_eq!(
+            quality_color_of(None, Some(AudioQuality::HiResLossless), None),
+            color::QUALITY_HI_RES
+        );
+        // E o tier atual vence a salva na cor.
+        assert_eq!(
+            quality_color_of(
+                Some(AudioQuality::Lossless),
+                Some(AudioQuality::HiResLossless),
+                None
+            ),
+            color::QUALITY_LOSSLESS
+        );
     }
 
     #[test]
     fn sem_nada_cor_neutra() {
         // Sem tier nem formato, a cor é a neutra do slot.
-        assert_eq!(quality_color_of(None, None), color::QUALITY_LOW);
-        assert_ne!(quality_color_of(None, None), color::QUALITY_HI_RES);
-        assert_ne!(quality_color_of(None, None), color::QUALITY_LOSSLESS);
+        assert_eq!(quality_color_of(None, None, None), color::QUALITY_LOW);
+        assert_ne!(quality_color_of(None, None, None), color::QUALITY_HI_RES);
+        assert_ne!(quality_color_of(None, None, None), color::QUALITY_LOSSLESS);
     }
 }
 

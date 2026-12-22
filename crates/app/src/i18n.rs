@@ -69,6 +69,7 @@ pub struct RailStrings {
     pub explore_failed: &'static str,
     pub explore_empty: &'static str,
     pub quality_current: &'static str,
+    pub quality_last: &'static str,
     pub play_label: &'static str,
     pub shuffle_label: &'static str,
     pub lyrics_title: &'static str,
@@ -190,6 +191,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             explore_failed: "Explorar falhou",
             explore_empty: "Nada para explorar por aqui ainda.",
             quality_current: "Qualidade atual",
+            quality_last: "Última qualidade",
             play_label: "Reproduzir",
             shuffle_label: "Aleatório",
             lyrics_title: "Letras",
@@ -322,6 +324,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             explore_failed: "Explore failed",
             explore_empty: "Nothing to explore here yet.",
             quality_current: "Current quality",
+            quality_last: "Last quality",
             play_label: "Play",
             shuffle_label: "Shuffle",
             lyrics_title: "Lyrics",
@@ -454,6 +457,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             explore_failed: "Explorar falló",
             explore_empty: "Nada que explorar por aquí todavía.",
             quality_current: "Calidad actual",
+            quality_last: "Última calidad",
             play_label: "Reproducir",
             shuffle_label: "Aleatorio",
             lyrics_title: "Letras",
@@ -550,6 +554,9 @@ mod tests {
         assert_eq!(rail(Locale::PtBr).quality_current, "Qualidade atual");
         assert_eq!(rail(Locale::En).quality_current, "Current quality");
         assert_eq!(rail(Locale::Es).quality_current, "Calidad actual");
+        assert_eq!(rail(Locale::PtBr).quality_last, "Última qualidade");
+        assert_eq!(rail(Locale::En).quality_last, "Last quality");
+        assert_eq!(rail(Locale::Es).quality_last, "Última calidad");
     }
 
     #[test]

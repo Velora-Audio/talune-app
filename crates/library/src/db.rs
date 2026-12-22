@@ -1,9 +1,9 @@
 use crate::LibraryError;
 use rusqlite::Connection;
-use talune_model::AudioQuality;
 use rusqlite_migration::{M, Migrations};
 use std::path::Path;
 use std::time::Duration;
+use talune_model::AudioQuality;
 
 type Job = Box<dyn FnOnce(&mut Connection) + Send>;
 
@@ -298,10 +298,7 @@ impl LibraryHandle {
     }
 
     /// Grava o tier resolvido da faixa que tocou.
-    pub async fn set_last_quality_tier(
-        &self,
-        tier: AudioQuality,
-    ) -> Result<(), LibraryError> {
+    pub async fn set_last_quality_tier(&self, tier: AudioQuality) -> Result<(), LibraryError> {
         self.set_meta(LAST_QUALITY_TIER_KEY, tier.as_api()).await
     }
 
@@ -426,7 +423,9 @@ mod tests {
         assert_eq!(block_on(first.last_quality_tier()).unwrap(), None);
         block_on(first.set_last_quality_tier(AudioQuality::High)).unwrap();
         assert_eq!(
-            block_on(first.meta("last_quality_tier")).unwrap().as_deref(),
+            block_on(first.meta("last_quality_tier"))
+                .unwrap()
+                .as_deref(),
             Some("HIGH")
         );
         drop(first);
