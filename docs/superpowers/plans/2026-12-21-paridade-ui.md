@@ -336,3 +336,24 @@ Failing tests (TDD): `(None, Some((16,44100)))` → teal, não gold; `(HiResLoss
 (formato vence); `(HiResLossless, None)` → gold; `(None, None)` → cor neutra/slot.
 Run: focused tests then full suite. Commit: `fix: cor do selo segue formato+tier (P29)`.
 Lot: L13-fallbacks vira (P25+P26+P28+P29, ember; DEPOIS do L12 — shell/mod.rs).
+
+### Task P30: matriz de distribuição (homebrew, tar, flatpak, Windows, mac, musl, nix)
+Files: `packaging/` (novo: `homebrew/` fórmulas, `flatpak/` manifest, `windows/` NSIS/portable-zip,
+`macos/` bundle+dmg scripts, `musl/` notas+target), `flake.nix` (outputs por sistema), `scripts/` (build da matriz),
+docs de release. NÃO mexe em código do app (só packaging; se o build musl exigir cfg, task separada).
+Decisões do autor (fechadas): tap DENTRO do talune-app (`packaging/homebrew/`); mac ad-hoc + instrução de
+quarentena (sem identidade Apple neste run).
+Interfaces: (1) `packaging/homebrew/talune.rb` (formula, bottle linux/mac?) + Cask com .app ad-hoc;
+(2) tarball linux `talune-<ver>-x86_64-linux.tar.gz` (bin + .desktop + ícone + LICENSE);
+(3) manifest flatpak (`com.talune.client`, runtime Freedesktop 23.08+, módulos: toolchain rust + deps do flake);
+(4) Windows: cross `x86_64-pc-windows-gnu` + zip portable (instalador NSIS só se trivial; senão documentar);
+(5) macOS: bundle `.app` (Info.plist, ícone icns a partir do svg) + `.dmg` ad-hoc + nota de quarentena;
+(6) musl: target `x86_64-unknown-linux-musl`, documentar limites (áudio ALSA dinâmico? quais crates caem);
+validar `cargo check` musl ao menos; binário estático onde viável;
+(7) flake: `packages` por sistema (`x86_64-linux`, `aarch64-linux`?, `x86_64-darwin`, `aarch64-darwin`) +
+`apps`.
+Failing tests: `scripts/check-matrix.sh` (novo): valida manifestos (flatpak-builder --show-manifest?
+`flatpak-builder-lint` se houver; `ruby -c` na fórmula; `plutil` no Info.plist; tar lista conteúdo;
+`file` no binário musl = static). Sem rede de release: sem upload, só artefatos locais.
+Run: check-matrix + `nix flake check`. Commit: `packaging: matriz homebrew/tar/flatpak/win/mac/musl (P30)`.
+Lot: L15-packaging (P30, spark; DEPOIS de tudo — builds pesados, máquina livre).
