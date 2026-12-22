@@ -64,9 +64,18 @@ mod tests {
     fn sincronizada() -> Lyrics {
         Lyrics {
             lines: vec![
-                LyricsLine { at_ms: Some(5_000), text: "a".into() },
-                LyricsLine { at_ms: Some(10_000), text: "b".into() },
-                LyricsLine { at_ms: Some(15_000), text: "c".into() },
+                LyricsLine {
+                    at_ms: Some(5_000),
+                    text: "a".into(),
+                },
+                LyricsLine {
+                    at_ms: Some(10_000),
+                    text: "b".into(),
+                },
+                LyricsLine {
+                    at_ms: Some(15_000),
+                    text: "c".into(),
+                },
             ],
             synced: true,
             instrumental: false,
@@ -87,7 +96,10 @@ mod tests {
         assert_eq!(letra.active_line(10_000), Some(1));
         assert_eq!(letra.active_line(99_000), Some(2));
         // Letra sem sincronia nunca tem linha ativa.
-        let plana = Lyrics { synced: false, ..letra.clone() };
+        let plana = Lyrics {
+            synced: false,
+            ..letra.clone()
+        };
         assert_eq!(plana.active_line(10_000), None);
     }
 
@@ -100,7 +112,10 @@ mod tests {
         assert_eq!(letra.until_next_line(9_999), Some(1));
         assert_eq!(letra.until_next_line(15_000), None);
         // Sem sincronia não há próxima linha.
-        let plana = Lyrics { synced: false, ..letra.clone() };
+        let plana = Lyrics {
+            synced: false,
+            ..letra.clone()
+        };
         assert_eq!(plana.until_next_line(0), None);
     }
 }

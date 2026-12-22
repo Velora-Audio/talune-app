@@ -183,19 +183,32 @@ mod tests_full {
         let dir = tempfile::tempdir().expect("tempdir");
 
         let letra = api
-            .lyrics_full_from(model::TrackId(99), &consulta(), Some(dir.path()), &server.base_url())
+            .lyrics_full_from(
+                model::TrackId(99),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
             .await
             .expect("letras")
             .expect("o LRCLIB tem uma");
         assert!(letra.synced);
         assert_eq!(letra.lines.len(), 1);
         assert_eq!(letra.lines[0].at_ms, Some(28_120));
-        assert_eq!(testing::gets_to(&server, "/v2/tracks/99/relationships/lyrics").len(), 1);
+        assert_eq!(
+            testing::gets_to(&server, "/v2/tracks/99/relationships/lyrics").len(),
+            1
+        );
 
         // De novo, tudo do disco: nem TIDAL nem LRCLIB são chamados.
         let pedidos = server.requests().len();
         let de_novo = api
-            .lyrics_full_from(model::TrackId(99), &consulta(), Some(dir.path()), &server.base_url())
+            .lyrics_full_from(
+                model::TrackId(99),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
             .await
             .expect("letras")
             .expect("o cache tem uma");

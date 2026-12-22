@@ -177,7 +177,11 @@ async fn get<T: DeserializeOwned>(
         Err(error) if error.is_timeout() || error.is_connect() => {
             return Err(Attempt::Down(format!("LRCLIB inalcançável: {error}")));
         }
-        Err(error) => return Err(Attempt::Fatal(ApiError::Network(format!("LRCLIB: {error}")))),
+        Err(error) => {
+            return Err(Attempt::Fatal(ApiError::Network(format!(
+                "LRCLIB: {error}"
+            ))));
+        }
     };
     let status = response.status();
     if matches!(status.as_u16(), 429 | 500 | 502 | 503 | 504) {
@@ -203,7 +207,9 @@ async fn get<T: DeserializeOwned>(
         .json()
         .await
         .map_err(|error| {
-            Attempt::Fatal(ApiError::Decode(format!("resposta ilegível do LRCLIB: {error}")))
+            Attempt::Fatal(ApiError::Decode(format!(
+                "resposta ilegível do LRCLIB: {error}"
+            )))
         })
         .map(Some)
 }
@@ -683,7 +689,11 @@ mod tests {
             "/get",
             ScriptedResponse::json(200, &corpo.to_string()),
         );
-        server.on("GET", "/get", ScriptedResponse::json(404, r#"{"message":"não achei"}"#));
+        server.on(
+            "GET",
+            "/get",
+            ScriptedResponse::json(404, r#"{"message":"não achei"}"#),
+        );
         server.on("GET", "/search", ScriptedResponse::json(200, "[]"));
         let http = cliente();
         let dir = tempfile::tempdir().expect("tempdir");
@@ -708,7 +718,10 @@ mod tests {
         assert_eq!(server.requests().len(), pedidos);
 
         // O "não achei" também cacheia: 404 + busca vazia, uma vez só.
-        let ausente = LyricsQuery { title: "Missing".into(), ..consulta() };
+        let ausente = LyricsQuery {
+            title: "Missing".into(),
+            ..consulta()
+        };
         let nada = fetch_with_delays(&http, &api, dir.path(), &ausente, &[])
             .await
             .expect("ausência não é erro");
@@ -744,9 +757,7 @@ mod tests {
         .await
         .expect_err("ocupado não é letra");
         assert!(matches!(erro, ApiError::RateLimited(_)), "{erro:?}");
-        let guardados: Vec<_> = std::fs::read_dir(dir.path())
-            .expect("cache dir")
-            .collect();
+        let guardados: Vec<_> = std::fs::read_dir(dir.path()).expect("cache dir").collect();
         assert!(guardados.is_empty(), "transitório nunca cacheia");
     }
 }

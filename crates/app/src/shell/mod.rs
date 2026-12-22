@@ -151,7 +151,7 @@ fn mensagem_erro_letra(
 
 /// O texto da linha para a vista: a linha sincronizada e vazia é a
 /// pausa instrumental, que rende como ♪.
-fn linha_letra_texto<'a>(sincronizada: bool, texto: &'a str) -> &'a str {
+fn linha_letra_texto(sincronizada: bool, texto: &str) -> &str {
     if sincronizada && texto.trim().is_empty() {
         "♪"
     } else {
@@ -161,11 +161,7 @@ fn linha_letra_texto<'a>(sincronizada: bool, texto: &'a str) -> &'a str {
 
 /// Se a aba de letras aparece: carregando, erro ou letra — a
 /// instrumental mostra o estado vazio dela em vez de sumir.
-fn aba_letras_visivel(
-    lyrics: Option<&talune_model::Lyrics>,
-    loading: bool,
-    failed: bool,
-) -> bool {
+fn aba_letras_visivel(lyrics: Option<&talune_model::Lyrics>, loading: bool, failed: bool) -> bool {
     loading || failed || lyrics.is_some()
 }
 
@@ -11226,12 +11222,14 @@ impl Shell {
 
     /// A busca da letra da faixa corrente para o `lyrics_full`.
     fn lyrics_query_atual(&self) -> Option<talune_tidal::LyricsQuery> {
-        self.current_track.as_ref().map(|c| talune_tidal::LyricsQuery {
-            artist: c.artist.clone(),
-            title: c.title.clone(),
-            album: c.album_title.clone(),
-            duration_ms: c.duration_secs.saturating_mul(1000),
-        })
+        self.current_track
+            .as_ref()
+            .map(|c| talune_tidal::LyricsQuery {
+                artist: c.artist.clone(),
+                title: c.title.clone(),
+                album: c.album_title.clone(),
+                duration_ms: c.duration_secs.saturating_mul(1000),
+            })
     }
 
     /// Pede a letra da faixa corrente (TIDAL, com reserva no LRCLIB) e
@@ -11251,7 +11249,8 @@ impl Shell {
         let cache_dir = self.dirs.as_ref().map(|dirs| dirs.lyrics_cache_dir());
         let strings = self.strings;
         let load = crate::runtime::spawn(async move {
-            api.lyrics_full(talune_model::TrackId(id), &query, cache_dir.as_deref()).await
+            api.lyrics_full(talune_model::TrackId(id), &query, cache_dir.as_deref())
+                .await
         });
         cx.spawn(async move |this, cx| {
             match load.await {
@@ -11318,10 +11317,7 @@ impl Shell {
         let Some(lyrics) = &self.lyrics else {
             return;
         };
-        if !(self.lyrics_panel_open || self.now_lyrics_open)
-            || !lyrics.synced
-            || !self.playing
-        {
+        if !(self.lyrics_panel_open || self.now_lyrics_open) || !lyrics.synced || !self.playing {
             return;
         }
         let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
@@ -12132,7 +12128,9 @@ impl Shell {
             )
             .child(rolagem)
             .when(
-                !self.lyrics_following && self.lyrics.is_some() && largura >= lyrics_follow::SYNC_MIN_WIDTH,
+                !self.lyrics_following
+                    && self.lyrics.is_some()
+                    && largura >= lyrics_follow::SYNC_MIN_WIDTH,
                 |d| d.child(self.lyrics_sync_pill(cx, false)),
             )
             .into_any_element()
@@ -12302,14 +12300,16 @@ impl Shell {
                 && let Some(at) = linha.at_ms
             {
                 let segundos = f64::from(at) / 1000.0;
-                vista = vista.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(handle) = &this.engine {
-                        handle.send(talune_engine::Command::Seek(segundos));
-                    }
-                    this.position_secs = segundos;
-                    this.lyrics_following = true;
-                    cx.notify();
-                }));
+                vista = vista
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(handle) = &this.engine {
+                            handle.send(talune_engine::Command::Seek(segundos));
+                        }
+                        this.position_secs = segundos;
+                        this.lyrics_following = true;
+                        cx.notify();
+                    }));
             }
             lista = lista.child(
                 h_flex()
@@ -12462,34 +12462,34 @@ impl Shell {
                                 h.child(
                                     div()
                                         .id("now-lyrics-tab")
-                                    .px(px(12.0))
-                                    .py(px(6.0))
-                                    .rounded(px(size::RADIUS_MD))
-                                    .border_1()
-                                    .border_color(gpui_kit::rgba(color::BORDER))
-                                    .cursor_pointer()
-                                    .when(self.now_lyrics_open, |d| {
-                                        d.bg(gpui_kit::rgba(color::ACCENT_TINT))
-                                            .border_color(gpui_kit::rgba(color::ACCENT))
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        let abrir = !this.now_lyrics_open;
-                                        this.now_lyrics_open = abrir;
-                                        if abrir {
-                                            this.lyrics_following = true;
-                                            if this.lyrics.is_none() && !this.lyrics_loading {
-                                                this.fetch_lyrics_current(cx);
-                                                return;
+                                        .px(px(12.0))
+                                        .py(px(6.0))
+                                        .rounded(px(size::RADIUS_MD))
+                                        .border_1()
+                                        .border_color(gpui_kit::rgba(color::BORDER))
+                                        .cursor_pointer()
+                                        .when(self.now_lyrics_open, |d| {
+                                            d.bg(gpui_kit::rgba(color::ACCENT_TINT))
+                                                .border_color(gpui_kit::rgba(color::ACCENT))
+                                        })
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            let abrir = !this.now_lyrics_open;
+                                            this.now_lyrics_open = abrir;
+                                            if abrir {
+                                                this.lyrics_following = true;
+                                                if this.lyrics.is_none() && !this.lyrics_loading {
+                                                    this.fetch_lyrics_current(cx);
+                                                    return;
+                                                }
                                             }
-                                        }
-                                        cx.notify();
-                                    }))
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                            .child(self.strings.lyrics_title),
-                                    ),
+                                            cx.notify();
+                                        }))
+                                        .child(
+                                            div()
+                                                .text_size(px(12.0))
+                                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                                .child(self.strings.lyrics_title),
+                                        ),
                                 )
                             })
                             .child(
@@ -12555,8 +12555,7 @@ impl Shell {
                                         .when(
                                             !self.lyrics_following
                                                 && self.lyrics.is_some()
-                                                && largura_janela
-                                                    >= lyrics_follow::SYNC_MIN_WIDTH,
+                                                && largura_janela >= lyrics_follow::SYNC_MIN_WIDTH,
                                             |dd| dd.child(self.lyrics_sync_pill(cx, true)),
                                         ),
                                 )
@@ -14582,10 +14581,7 @@ mod tests_lyrics {
     fn erro_ocupado_vira_convite_e_rede_passa_direto() {
         let strings = crate::i18n::rail(crate::settings::Locale::PtBr);
         assert_eq!(
-            mensagem_erro_letra(
-                &strings,
-                &talune_tidal::error::ApiError::RateLimited(None)
-            ),
+            mensagem_erro_letra(&strings, &talune_tidal::error::ApiError::RateLimited(None)),
             strings.lyrics_busy
         );
         assert_eq!(
