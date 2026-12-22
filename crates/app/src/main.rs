@@ -1,3 +1,4 @@
+mod cover_cache;
 mod fake;
 mod globalmenu;
 mod gpu;
