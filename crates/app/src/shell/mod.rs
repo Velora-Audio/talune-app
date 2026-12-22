@@ -7,10 +7,10 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AppContext, Bounds, ClickEvent, ClipboardItem, Context, Entity, FocusHandle,
-    InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ObjectFit, ParentElement, Pixels,
-    Render, StatefulInteractiveElement, Styled, StyledImage, Task, Window, div, img,
-    linear_color_stop, linear_gradient, px, relative,
+    AppContext, Axis, Bounds, ClickEvent, ClipboardItem, Context, DragMoveEvent, Entity,
+    FocusHandle, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseUpEvent,
+    ObjectFit, ParentElement, Pixels, Point, Render, StatefulInteractiveElement, Styled,
+    StyledImage, Task, Window, div, img, linear_color_stop, linear_gradient, px, relative,
 };
 use talune_tidal::api::TidalApi;
 use talune_tidal::pages::HomeFeed;
@@ -338,6 +338,7 @@ pub struct Shell {
     stream_format: Option<(u32, u32)>,
     track_covers: std::collections::HashMap<u64, String>,
     position_secs: f64,
+    seek_preview: Option<f32>,
     volume: f32,
     prev_volume: f32,
     seek_bounds: Option<Bounds<Pixels>>,
@@ -1212,6 +1213,109 @@ fn fmt_mmss(secs: f64) -> String {
     format!("{}:{:02}", total / 60, total % 60)
 }
 
+/// Carga do arrasto da barra de progresso: ativa o `on_drag_move` da faixa.
+#[derive(Clone, Copy)]
+struct SeekDrag;
+
+/// Carga do arrasto do volume: ativa o `on_drag_move` do trilho.
+#[derive(Clone, Copy)]
+struct VolumeDrag;
+
+/// Fantasma invisível do arrasto dos sliders (o `on_drag` exige uma vista).
+struct SliderDragGhost;
+
+impl Render for SliderDragGhost {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// Fração do cursor sobre a faixa: na horizontal lê x, na vertical lê y
+/// invertido (topo cheio). Fora da faixa fixa nos extremos; tamanho
+/// zerado devolve 0.0 em vez de NaN.
+fn fraction_at(bounds: Bounds<Pixels>, position: Point<Pixels>, axis: Axis) -> f32 {
+    match axis {
+        Axis::Horizontal => {
+            if bounds.size.width.as_f32() <= 0.0 {
+                return 0.0;
+            }
+            ((position.x - bounds.origin.x) / bounds.size.width).clamp(0.0, 1.0)
+        }
+        Axis::Vertical => {
+            if bounds.size.height.as_f32() <= 0.0 {
+                return 0.0;
+            }
+            (1.0 - (position.y - bounds.origin.y) / bounds.size.height).clamp(0.0, 1.0)
+        }
+    }
+}
+
+impl Shell {
+    /// Fração exibida na barra: o preview do arrasto vence a posição do motor.
+    fn fracao_posicao(&self, duracao: f64) -> f32 {
+        if let Some(previa) = self.seek_preview {
+            return previa;
+        }
+        if duracao > 0.0 {
+            (self.position_secs / duracao).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        }
+    }
+
+    /// Começa o preview da posição sem enviar nada ao motor.
+    fn preview_seek(&mut self, fracao: f32) {
+        self.seek_dragging = true;
+        self.seek_preview = Some(fracao);
+        if let Some(duracao) = self
+            .current_track
+            .as_ref()
+            .map(|c| f64::from(c.duration_secs))
+            && duracao > 0.0
+        {
+            self.position_secs = f64::from(fracao) * duracao;
+        }
+    }
+
+    /// Encerra o arrasto enviando um único `Command::Seek` ao motor.
+    fn commit_seek_preview(&mut self, cx: &mut Context<Self>) {
+        self.seek_dragging = false;
+        if let Some(fracao) = self.seek_preview.take()
+            && let Some(duracao) = self
+                .current_track
+                .as_ref()
+                .map(|c| f64::from(c.duration_secs))
+            && duracao > 0.0
+        {
+            let posicao = f64::from(fracao) * duracao;
+            if let Some(handle) = &self.engine {
+                handle.send(talune_engine::Command::Seek(posicao));
+            }
+            self.position_secs = posicao;
+        }
+        cx.notify();
+    }
+
+    /// Aplica o volume ao vivo durante o arrasto.
+    fn apply_volume(&mut self, fracao: f32, cx: &mut Context<Self>) {
+        self.volume_dragging = true;
+        self.volume = fracao;
+        if fracao > 0.0 {
+            self.prev_volume = fracao;
+        }
+        if let Some(handle) = &self.engine {
+            handle.send(talune_engine::Command::SetVolume(fracao));
+        }
+        cx.notify();
+    }
+
+    /// Encerra o arrasto do volume (o valor já foi aplicado ao vivo).
+    fn end_volume_drag(&mut self, cx: &mut Context<Self>) {
+        self.volume_dragging = false;
+        cx.notify();
+    }
+}
+
 fn icon(name: &str, tint: u32) -> Icon {
     icon_sized(name, tint, 20.0)
 }
@@ -1641,6 +1745,7 @@ impl Shell {
             stream_format: None,
             track_covers: std::collections::HashMap::new(),
             position_secs: 0.0,
+            seek_preview: None,
             volume: 1.0,
             prev_volume: 1.0,
             seek_bounds: None,
@@ -10732,7 +10837,9 @@ impl Shell {
                     .await;
                 let segue = this
                     .update(cx, |shell, cx| {
-                        if let Some(handle) = &shell.engine {
+                        if shell.seek_preview.is_none()
+                            && let Some(handle) = &shell.engine
+                        {
                             shell.position_secs =
                                 handle.position_secs().unwrap_or(shell.position_secs);
                         }
@@ -11574,11 +11681,7 @@ impl Shell {
             .as_ref()
             .map(|c| f64::from(c.duration_secs))
             .unwrap_or(0.0);
-        let fracao: f32 = if duracao > 0.0 {
-            (self.position_secs / duracao).clamp(0.0, 1.0) as f32
-        } else {
-            0.0
-        };
+        let fracao: f32 = self.fracao_posicao(duracao);
         let weak_seek = cx.entity().downgrade();
         let capa = div()
             .w(px(crate::video_cover::NOW_PLAYING_COVER_PX as f32))
@@ -11768,11 +11871,7 @@ impl Shell {
             .as_ref()
             .map(|c| f64::from(c.duration_secs))
             .unwrap_or(0.0);
-        let fracao: f32 = if duracao > 0.0 {
-            (self.position_secs / duracao).clamp(0.0, 1.0) as f32
-        } else {
-            0.0
-        };
+        let fracao: f32 = self.fracao_posicao(duracao);
         let weak_seek = cx.entity().downgrade();
         let weak_vol = cx.entity().downgrade();
         div()
@@ -12121,8 +12220,6 @@ impl Shell {
                                                     .id("pill-seek-track")
                                                     .w_full()
                                                     .h(px(16.0))
-                                                    .mt(px(-6.0))
-                                                    .mb(px(-6.0))
                                                     .flex()
                                                     .items_center()
                                                     .cursor_pointer()
@@ -12136,17 +12233,48 @@ impl Shell {
                                                             ) && dur > 0.0
                                                                 && bounds.size.width.as_f32() > 0.0
                                                             {
-                                                                let fracao: f64 = f64::from(
-                                                                    ((event.position.x - bounds.origin.x) / bounds.size.width)
-                                                                        .clamp(0.0, 1.0),
-                                                                );
-                                                                let pos = fracao * dur;
-                                                                if let Some(handle) = &this.engine {
-                                                                    handle.send(talune_engine::Command::Seek(pos));
-                                                                }
-                                                                this.position_secs = pos;
+                                                                this.preview_seek(fraction_at(
+                                                                    bounds,
+                                                                    event.position,
+                                                                    Axis::Horizontal,
+                                                                ));
                                                             }
                                                             cx.notify();
+                                                        }),
+                                                    )
+                                                    .on_drag(SeekDrag, |_, _, _, cx| {
+                                                        cx.new(|_| SliderDragGhost)
+                                                    })
+                                                    .on_drag_move(cx.listener(
+                                                        |this, event: &DragMoveEvent<SeekDrag>, _, cx| {
+                                                            if this.seek_dragging
+                                                                && let Some(bounds) = this.seek_bounds
+                                                                && let Some(dur) = this
+                                                                    .current_track
+                                                                    .as_ref()
+                                                                    .map(|c| f64::from(c.duration_secs))
+                                                                && dur > 0.0
+                                                                && bounds.size.width.as_f32() > 0.0
+                                                            {
+                                                                this.preview_seek(fraction_at(
+                                                                    bounds,
+                                                                    event.event.position,
+                                                                    Axis::Horizontal,
+                                                                ));
+                                                            }
+                                                            cx.notify();
+                                                        },
+                                                    ))
+                                                    .on_mouse_up(
+                                                        MouseButton::Left,
+                                                        cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                                            this.commit_seek_preview(cx);
+                                                        }),
+                                                    )
+                                                    .on_mouse_up_out(
+                                                        MouseButton::Left,
+                                                        cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                                            this.commit_seek_preview(cx);
                                                         }),
                                                     )
                                                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
@@ -12231,22 +12359,53 @@ impl Shell {
                                     .on_mouse_down(
                                         MouseButton::Left,
                                         cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                                            this.volume_dragging = true;
                                             if let Some(bounds) = this.volume_bounds
                                                 && bounds.size.width.as_f32() > 0.0
                                             {
-                                                let fracao = ((event.position.x - bounds.origin.x)
-                                                    / bounds.size.width)
-                                                    .clamp(0.0, 1.0);
-                                                this.volume = fracao;
-                                                if fracao > 0.0 {
-                                                    this.prev_volume = fracao;
-                                                }
-                                                if let Some(handle) = &this.engine {
-                                                    handle.send(talune_engine::Command::SetVolume(fracao));
-                                                }
+                                                this.apply_volume(
+                                                    fraction_at(
+                                                        bounds,
+                                                        event.position,
+                                                        Axis::Horizontal,
+                                                    ),
+                                                    cx,
+                                                );
+                                            } else {
+                                                this.volume_dragging = true;
+                                                cx.notify();
                                             }
-                                            cx.notify();
+                                        }),
+                                    )
+                                    .on_drag(VolumeDrag, |_, _, _, cx| {
+                                        cx.new(|_| SliderDragGhost)
+                                    })
+                                    .on_drag_move(cx.listener(
+                                        |this, event: &DragMoveEvent<VolumeDrag>, _, cx| {
+                                            if this.volume_dragging
+                                                && let Some(bounds) = this.volume_bounds
+                                                && bounds.size.width.as_f32() > 0.0
+                                            {
+                                                this.apply_volume(
+                                                    fraction_at(
+                                                        bounds,
+                                                        event.event.position,
+                                                        Axis::Horizontal,
+                                                    ),
+                                                    cx,
+                                                );
+                                            }
+                                        },
+                                    ))
+                                    .on_mouse_up(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                            this.end_volume_drag(cx);
+                                        }),
+                                    )
+                                    .on_mouse_up_out(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                            this.end_volume_drag(cx);
                                         }),
                                     )
                                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
@@ -12355,17 +12514,36 @@ impl Shell {
                     ) && dur > 0.0
                         && bounds.size.width.as_f32() > 0.0
                     {
-                        let fracao: f64 = f64::from(
-                            ((event.position.x - bounds.origin.x) / bounds.size.width)
-                                .clamp(0.0, 1.0),
-                        );
-                        let pos = fracao * dur;
-                        if let Some(handle) = &this.engine {
-                            handle.send(talune_engine::Command::Seek(pos));
-                        }
-                        this.position_secs = pos;
+                        this.preview_seek(fraction_at(bounds, event.position, Axis::Horizontal));
                     }
                     cx.notify();
+                }),
+            )
+            .on_drag(SeekDrag, |_, _, _, cx| cx.new(|_| SliderDragGhost))
+            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<SeekDrag>, _, cx| {
+                if this.seek_dragging
+                    && let Some(bounds) = this.seek_bounds
+                    && let Some(dur) = this
+                        .current_track
+                        .as_ref()
+                        .map(|c| f64::from(c.duration_secs))
+                    && dur > 0.0
+                    && bounds.size.width.as_f32() > 0.0
+                {
+                    this.preview_seek(fraction_at(bounds, event.event.position, Axis::Horizontal));
+                }
+                cx.notify();
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.commit_seek_preview(cx);
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.commit_seek_preview(cx);
                 }),
             )
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
@@ -12533,11 +12711,7 @@ impl Shell {
             .as_ref()
             .map(|c| f64::from(c.duration_secs))
             .unwrap_or(0.0);
-        let fracao: f32 = if duracao > 0.0 {
-            (self.position_secs / duracao).clamp(0.0, 1.0) as f32
-        } else {
-            0.0
-        };
+        let fracao: f32 = self.fracao_posicao(duracao);
         let posicao_txt = fmt_mmss(self.position_secs);
         let duracao_txt = fmt_mmss(duracao);
         let weak_seek = cx.entity().downgrade();
@@ -12890,135 +13064,179 @@ impl Shell {
                                         color::TEXT_SECONDARY,
                                     )),
                             )
-                            .child(div().absolute().left(px(0.0)).bottom(px(76.0)).when(
+                            .child(div().absolute().left(px(0.0)).bottom(px(64.0)).when(
                                 self.volume_popup_open,
                                 |d| {
                                     d.child(
-                                div()
-                                    .id("volume-popup")
-                                    .w(px(40.0))
-                                    .h(px(136.0))
-                                    .rounded(px(999.0))
-                                    .border_1()
-                                    .border_color(gpui_kit::rgba(color::BORDER))
-                                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                    .block_mouse_except_scroll()
-                                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                        this.volume_popup_hovered = *hovered;
-                                        let novo = *hovered
-                                            || this.volume_icon_hovered
-                                            || this.volume_dragging;
-                                        if novo != this.volume_popup_open {
-                                            this.volume_popup_open = novo;
-                                        }
-                                        cx.notify();
-                                    }))
-                                    .on_scroll(cx.listener(
-                                        |this, event: &gpui_kit::ScrollEvent, _, cx| {
-                                            let passo = match event.delta {
-                                                gpui_kit::ScrollDelta::Pixels(p) => {
-                                                    (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
-                                                }
-                                                gpui_kit::ScrollDelta::Lines(p) => {
-                                                    -p.y.signum() * 0.05
-                                                }
-                                            };
-                                            if passo != 0.0 {
-                                                this.volume = (this.volume + passo).clamp(0.0, 1.0);
-                                                if this.volume > 0.0 {
-                                                    this.prev_volume = this.volume;
-                                                }
-                                                if let Some(handle) = &this.engine {
-                                                    handle.send(talune_engine::Command::SetVolume(
-                                                        this.volume,
-                                                    ));
-                                                }
-                                                this.volume_popup_open = true;
-                                                cx.notify();
-                                            }
-                                        },
-                                    ))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .cursor_pointer()
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                                            this.volume_dragging = true;
-                                            if let Some(bounds) = this
-                                                .volume_track_bounds
-                                                .or(this.volume_popup_bounds)
-                                                && bounds.size.height.as_f32() > 0.0
-                                            {
-                                                let fracao = (1.0
-                                                    - (event.position.y - bounds.origin.y)
-                                                        / bounds.size.height)
-                                                    .clamp(0.0, 1.0);
-                                                this.volume = fracao;
-                                                if fracao > 0.0 {
-                                                    this.prev_volume = fracao;
-                                                }
-                                                if let Some(handle) = &this.engine {
-                                                    handle.send(talune_engine::Command::SetVolume(
-                                                        fracao,
-                                                    ));
-                                                }
-                                            }
-                                            cx.notify();
-                                        }),
-                                    )
-                                    .on_prepaint({
-                                        let w = cx.entity().downgrade();
-                                        move |bounds, _, cx| {
-                                            let _ = w.update(cx, |shell, _| {
-                                                shell.volume_popup_bounds = Some(bounds);
-                                            });
-                                        }
-                                    })
-                                    .child(
                                         div()
-                                            .relative()
-                                            .w(px(4.0))
-                                            .h(px(104.0))
+                                            .id("volume-popup")
+                                            .w(px(40.0))
+                                            .h(px(136.0))
+                                            .rounded(px(999.0))
+                                            .border_1()
+                                            .border_color(gpui_kit::rgba(color::BORDER))
+                                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                            .block_mouse_except_scroll()
+                                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                                this.volume_popup_hovered = *hovered;
+                                                let novo = *hovered
+                                                    || this.volume_icon_hovered
+                                                    || this.volume_dragging;
+                                                if novo != this.volume_popup_open {
+                                                    this.volume_popup_open = novo;
+                                                }
+                                                cx.notify();
+                                            }))
+                                            .on_scroll(cx.listener(
+                                                |this, event: &gpui_kit::ScrollEvent, _, cx| {
+                                                    let passo = match event.delta {
+                                                        gpui_kit::ScrollDelta::Pixels(p) => {
+                                                            (-p.y.as_f32() / 200.0).clamp(-0.1, 0.1)
+                                                        }
+                                                        gpui_kit::ScrollDelta::Lines(p) => {
+                                                            -p.y.signum() * 0.05
+                                                        }
+                                                    };
+                                                    if passo != 0.0 {
+                                                        this.volume =
+                                                            (this.volume + passo).clamp(0.0, 1.0);
+                                                        if this.volume > 0.0 {
+                                                            this.prev_volume = this.volume;
+                                                        }
+                                                        if let Some(handle) = &this.engine {
+                                                            handle.send(
+                                                                talune_engine::Command::SetVolume(
+                                                                    this.volume,
+                                                                ),
+                                                            );
+                                                        }
+                                                        this.volume_popup_open = true;
+                                                        cx.notify();
+                                                    }
+                                                },
+                                            ))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .cursor_pointer()
+                                            .on_mouse_down(
+                                                MouseButton::Left,
+                                                cx.listener(
+                                                    |this, event: &MouseDownEvent, _, cx| {
+                                                        if let Some(bounds) = this
+                                                            .volume_track_bounds
+                                                            .or(this.volume_popup_bounds)
+                                                            && bounds.size.height.as_f32() > 0.0
+                                                        {
+                                                            this.apply_volume(
+                                                                fraction_at(
+                                                                    bounds,
+                                                                    event.position,
+                                                                    Axis::Vertical,
+                                                                ),
+                                                                cx,
+                                                            );
+                                                        } else {
+                                                            this.volume_dragging = true;
+                                                            cx.notify();
+                                                        }
+                                                    },
+                                                ),
+                                            )
+                                            .on_drag(VolumeDrag, |_, _, _, cx| {
+                                                cx.new(|_| SliderDragGhost)
+                                            })
+                                            .on_drag_move(cx.listener(
+                                                |this, event: &DragMoveEvent<VolumeDrag>, _, cx| {
+                                                    if this.volume_dragging
+                                                        && let Some(bounds) = this
+                                                            .volume_track_bounds
+                                                            .or(this.volume_popup_bounds)
+                                                        && bounds.size.height.as_f32() > 0.0
+                                                    {
+                                                        this.apply_volume(
+                                                            fraction_at(
+                                                                bounds,
+                                                                event.event.position,
+                                                                Axis::Vertical,
+                                                            ),
+                                                            cx,
+                                                        );
+                                                    }
+                                                },
+                                            ))
+                                            .on_mouse_up(
+                                                MouseButton::Left,
+                                                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                                    this.end_volume_drag(cx);
+                                                }),
+                                            )
+                                            .on_mouse_up_out(
+                                                MouseButton::Left,
+                                                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                                    this.end_volume_drag(cx);
+                                                }),
+                                            )
                                             .on_prepaint({
                                                 let w = cx.entity().downgrade();
                                                 move |bounds, _, cx| {
                                                     let _ = w.update(cx, |shell, _| {
-                                                        shell.volume_track_bounds = Some(bounds);
+                                                        shell.volume_popup_bounds = Some(bounds);
                                                     });
                                                 }
                                             })
-                                            .rounded(px(999.0))
-                                            .bg(gpui_kit::rgba(color::SURFACE))
                                             .child(
                                                 div()
-                                                    .absolute()
-                                                    .left(px(0.0))
-                                                    .bottom(px(0.0))
+                                                    .relative()
                                                     .w(px(4.0))
-                                                    .h(relative(self.volume.clamp(0.0, 1.0)))
+                                                    .h(px(104.0))
+                                                    .on_prepaint({
+                                                        let w = cx.entity().downgrade();
+                                                        move |bounds, _, cx| {
+                                                            let _ = w.update(cx, |shell, _| {
+                                                                shell.volume_track_bounds =
+                                                                    Some(bounds);
+                                                            });
+                                                        }
+                                                    })
                                                     .rounded(px(999.0))
-                                                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
-                                            )
-                                            .child(
-                                                div()
-                                                    .id("volume-popup-thumb")
-                                                    .absolute()
-                                                    .left(px(-4.0))
-                                                    .bottom(relative(self.volume.clamp(0.0, 1.0)))
-                                                    .mb(px(-6.0))
-                                                    .w(px(12.0))
-                                                    .h(px(12.0))
-                                                    .rounded(px(999.0))
-                                                    .border_2()
-                                                    .border_color(gpui_kit::rgba(
-                                                        color::ACCENT_TINT,
-                                                    ))
-                                                    .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
+                                                    .bg(gpui_kit::rgba(color::SURFACE))
+                                                    .child(
+                                                        div()
+                                                            .absolute()
+                                                            .left(px(0.0))
+                                                            .bottom(px(0.0))
+                                                            .w(px(4.0))
+                                                            .h(relative(
+                                                                self.volume.clamp(0.0, 1.0),
+                                                            ))
+                                                            .rounded(px(999.0))
+                                                            .bg(gpui_kit::rgba(
+                                                                color::TEXT_PRIMARY,
+                                                            )),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .id("volume-popup-thumb")
+                                                            .absolute()
+                                                            .left(px(-4.0))
+                                                            .bottom(relative(
+                                                                self.volume.clamp(0.0, 1.0),
+                                                            ))
+                                                            .mb(px(-6.0))
+                                                            .w(px(12.0))
+                                                            .h(px(12.0))
+                                                            .rounded(px(999.0))
+                                                            .border_2()
+                                                            .border_color(gpui_kit::rgba(
+                                                                color::ACCENT_TINT,
+                                                            ))
+                                                            .bg(gpui_kit::rgba(
+                                                                color::TEXT_PRIMARY,
+                                                            )),
+                                                    ),
                                             ),
-                                    ),
-                            )
+                                    )
                                 },
                             )),
                     )
@@ -13217,66 +13435,6 @@ impl Render for Shell {
                             this.volume_icon_hovered = false;
                             this.volume_popup_hovered = false;
                         }
-                        cx.notify();
-                    }
-                    if this.seek_dragging {
-                        if let (Some(bounds), Some(dur)) = (
-                            this.seek_bounds,
-                            this.current_track
-                                .as_ref()
-                                .map(|c| f64::from(c.duration_secs)),
-                        ) && dur > 0.0
-                            && bounds.size.width.as_f32() > 0.0
-                        {
-                            let fracao: f64 = f64::from(
-                                ((event.position.x - bounds.origin.x) / bounds.size.width)
-                                    .clamp(0.0, 1.0),
-                            );
-                            let pos = fracao * dur;
-                            if let Some(handle) = &this.engine {
-                                handle.send(talune_engine::Command::Seek(pos));
-                            }
-                            this.position_secs = pos;
-                        }
-                        cx.notify();
-                    } else if this.volume_dragging {
-                        let fracao_opt = if this.volume_popup_open {
-                            this.volume_track_bounds
-                                .or(this.volume_popup_bounds)
-                                .and_then(|b| {
-                                    (b.size.height.as_f32() > 0.0).then(|| {
-                                        (1.0 - (event.position.y - b.origin.y) / b.size.height)
-                                            .clamp(0.0, 1.0)
-                                    })
-                                })
-                        } else {
-                            this.volume_bounds.and_then(|b| {
-                                (b.size.width.as_f32() > 0.0).then(|| {
-                                    ((event.position.x - b.origin.x) / b.size.width).clamp(0.0, 1.0)
-                                })
-                            })
-                        };
-                        if let Some(fracao) = fracao_opt {
-                            this.volume = fracao;
-                            if fracao > 0.0 {
-                                this.prev_volume = fracao;
-                            }
-                            if let Some(handle) = &this.engine {
-                                handle.send(talune_engine::Command::SetVolume(fracao));
-                            }
-                        }
-                        cx.notify();
-                    }
-                }),
-            )
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, event: &gpui_kit::MouseUpEvent, _, cx| {
-                    if event.button == MouseButton::Left
-                        && (this.seek_dragging || this.volume_dragging)
-                    {
-                        this.seek_dragging = false;
-                        this.volume_dragging = false;
                         cx.notify();
                     }
                 }),
@@ -14121,5 +14279,97 @@ mod tests_queue_layout {
     fn fila_acima_da_barra_nos_dois_modos() {
         assert!(queue_bottom_offset("compacta") > px(size::PLAYER_BAR));
         assert!(queue_bottom_offset("completa") > px(size::PLAYER_BAR));
+    }
+}
+
+#[cfg(test)]
+mod tests_sliders {
+    use super::{Axis, Bounds, Pixels, Point, fraction_at, px};
+    use gpui_kit::Size;
+
+    fn faixa(x: f32, w: f32) -> Bounds<Pixels> {
+        Bounds {
+            origin: Point {
+                x: px(x),
+                y: px(0.0),
+            },
+            size: Size {
+                width: px(w),
+                height: px(8.0),
+            },
+        }
+    }
+
+    fn trilho(y: f32, h: f32) -> Bounds<Pixels> {
+        Bounds {
+            origin: Point {
+                x: px(0.0),
+                y: px(y),
+            },
+            size: Size {
+                width: px(8.0),
+                height: px(h),
+            },
+        }
+    }
+
+    fn ponto(x: f32, y: f32) -> Point<Pixels> {
+        Point { x: px(x), y: px(y) }
+    }
+
+    #[test]
+    fn fraction_at_bordas_horizontal() {
+        let b = faixa(10.0, 100.0);
+        assert_eq!(fraction_at(b, ponto(10.0, 4.0), Axis::Horizontal), 0.0);
+        assert_eq!(fraction_at(b, ponto(110.0, 4.0), Axis::Horizontal), 1.0);
+    }
+
+    #[test]
+    fn fraction_at_meio_horizontal() {
+        let b = faixa(10.0, 100.0);
+        assert_eq!(fraction_at(b, ponto(60.0, 4.0), Axis::Horizontal), 0.5);
+    }
+
+    #[test]
+    fn fraction_at_limites_horizontal() {
+        let b = faixa(10.0, 100.0);
+        assert_eq!(fraction_at(b, ponto(-50.0, 4.0), Axis::Horizontal), 0.0);
+        assert_eq!(fraction_at(b, ponto(500.0, 4.0), Axis::Horizontal), 1.0);
+    }
+
+    #[test]
+    fn fraction_at_tamanho_zero() {
+        let sem_largura = faixa(10.0, 0.0);
+        assert_eq!(
+            fraction_at(sem_largura, ponto(10.0, 4.0), Axis::Horizontal),
+            0.0
+        );
+        let sem_altura = trilho(20.0, 0.0);
+        assert_eq!(
+            fraction_at(sem_altura, ponto(4.0, 20.0), Axis::Vertical),
+            0.0
+        );
+    }
+
+    #[test]
+    fn fraction_at_bordas_e_meio_vertical() {
+        let t = trilho(20.0, 100.0);
+        assert_eq!(fraction_at(t, ponto(4.0, 20.0), Axis::Vertical), 1.0);
+        assert_eq!(fraction_at(t, ponto(4.0, 70.0), Axis::Vertical), 0.5);
+        assert_eq!(fraction_at(t, ponto(4.0, 120.0), Axis::Vertical), 0.0);
+        assert_eq!(fraction_at(t, ponto(4.0, -30.0), Axis::Vertical), 1.0);
+        assert_eq!(fraction_at(t, ponto(4.0, 500.0), Axis::Vertical), 0.0);
+    }
+
+    #[test]
+    fn fraction_at_eixo_por_elemento() {
+        // Barra horizontal lê x e ignora y.
+        let b = faixa(10.0, 100.0);
+        assert_eq!(fraction_at(b, ponto(60.0, -400.0), Axis::Horizontal), 0.5);
+        assert_eq!(fraction_at(b, ponto(60.0, 900.0), Axis::Horizontal), 0.5);
+        // Trilho vertical lê y e ignora x.
+        let t = trilho(20.0, 100.0);
+        assert_eq!(fraction_at(t, ponto(-300.0, 70.0), Axis::Vertical), 0.5);
+        assert_eq!(fraction_at(t, ponto(700.0, 70.0), Axis::Vertical), 0.5);
     }
 }
