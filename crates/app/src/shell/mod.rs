@@ -902,7 +902,7 @@ fn sort_idx_for(kind: &str, sort: &str) -> usize {
     }
 }
 
-fn ordenacoes_da_especie(kind: &str, strings: &i18n::RailStrings) -> Vec<&str> {
+fn ordenacoes_da_especie<'a>(kind: &str, strings: &'a i18n::RailStrings) -> Vec<&'a str> {
     match kind {
         "albuns" => vec![
             strings.sort_added,
