@@ -867,6 +867,7 @@ fn search_rails_v2_com_slugs(
     rails
 }
 
+#[cfg(test)]
 fn search_rails_v2(
     v2: &talune_model::SearchResultsV2,
     filtro: &str,
