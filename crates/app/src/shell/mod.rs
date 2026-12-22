@@ -451,6 +451,7 @@ pub struct Shell {
     _auth_task: Option<Task<()>>,
     scroll: gpui_kit::ScrollHandle,
     context_menu_scroll: gpui_kit::ScrollHandle,
+    queue_scroll: gpui_kit::ScrollHandle,
     last_view_key: String,
     muted: bool,
     shuffle: bool,
@@ -1222,6 +1223,20 @@ fn icon_sized(name: &str, tint: u32, size_px: f32) -> Icon {
         .text_color(gpui_kit::rgba(tint))
 }
 
+/// Altura total da pill flutuante: respiro externo (12+12) +
+/// py interno (4+4) + capa (`COVER_PLAYER`).
+const ALTURA_PILL: f32 = 84.0;
+
+/// Folga inferior da fila como aside: acima da barra no modo
+/// compacto, acima da pill no modo completo.
+fn queue_bottom_offset(player_mode: &str) -> Pixels {
+    if player_mode == "completa" {
+        px(ALTURA_PILL + 12.0)
+    } else {
+        px(size::PLAYER_BAR + 12.0)
+    }
+}
+
 /// Botão de janela desenhado pelo app (fechar/minimizar/maximizar).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BotaoJanela {
@@ -1729,6 +1744,7 @@ impl Shell {
                 .collect(),
             scroll: gpui_kit::ScrollHandle::new(),
             context_menu_scroll: gpui_kit::ScrollHandle::new(),
+            queue_scroll: gpui_kit::ScrollHandle::new(),
             last_view_key: String::new(),
             muted: false,
             shuffle: false,
@@ -11277,39 +11293,19 @@ impl Shell {
     }
 
     fn queue_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut content = v_flex()
-            .w(px(size::QUEUE_PANEL))
-            .h_full()
-            .flex_shrink_0()
-            .border_l_1()
-            .border_color(gpui_kit::rgba(color::BORDER))
-            .bg(gpui_kit::rgba(if self.settings.transparency {
-                color::FILA_FUNDO
-            } else {
-                color::BACKGROUND
-            }))
-            .p(px(16.0))
-            .gap(px(12.0))
-            .child(
-                div()
-                    .text_size(px(18.0))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                    .child("Fila"),
-            );
+        let mut lista = v_flex().w_full().gap(px(12.0));
         let Some(visao) = &self.queue_view else {
-            return content
-                .child(
-                    div()
-                        .text_size(px(14.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nada na fila."),
-                )
-                .into_any_element();
+            lista = lista.child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                    .child("Nada na fila."),
+            );
+            return self.queue_card(lista, cx);
         };
         if let Some(atual) = &visao.current {
             let dt = detailtrack_of_engine(atual);
-            content = content
+            lista = lista
                 .child(
                     div()
                         .text_size(px(11.0))
@@ -11350,7 +11346,7 @@ impl Shell {
                 );
         }
         if !visao.queued.is_empty() {
-            content = content.child(
+            lista = lista.child(
                 h_flex()
                     .w_full()
                     .justify_between()
@@ -11381,7 +11377,7 @@ impl Shell {
             );
             for (i, t) in visao.queued.iter().enumerate() {
                 let dt = detailtrack_of_engine(t);
-                content = content.child(
+                lista = lista.child(
                     div()
                         .id(format!("queue-manual-{i}"))
                         .cursor_pointer()
@@ -11434,7 +11430,7 @@ impl Shell {
             }
         }
         if !visao.next_up.is_empty() {
-            content = content.child(
+            lista = lista.child(
                 div()
                     .text_size(px(11.0))
                     .font_weight(gpui_kit::FontWeight::MEDIUM)
@@ -11443,7 +11439,7 @@ impl Shell {
             );
             for (i, t) in visao.next_up.iter().enumerate() {
                 let dt = detailtrack_of_engine(t);
-                content = content.child(
+                lista = lista.child(
                     div()
                         .id(format!("queue-next-{i}"))
                         .cursor_pointer()
@@ -11496,14 +11492,68 @@ impl Shell {
             }
         }
         if visao.current.is_none() && visao.queued.is_empty() && visao.next_up.is_empty() {
-            content = content.child(
+            lista = lista.child(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                     .child("Nada na fila."),
             );
         }
-        content.into_any_element()
+        self.queue_card(lista, cx)
+    }
+
+    fn queue_card(&self, lista: impl IntoElement, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .w(px(size::QUEUE_PANEL))
+            .h_full()
+            .rounded(px(size::RADIUS_LG))
+            .border_1()
+            .border_color(gpui_kit::rgba(color::BORDER))
+            .bg(gpui_kit::rgba(if self.settings.transparency {
+                color::FILA_FUNDO
+            } else {
+                color::BACKGROUND
+            }))
+            .p(px(16.0))
+            .gap(px(12.0))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_size(px(18.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .child("Fila"),
+                    )
+                    .child(
+                        div()
+                            .id("queue-close")
+                            .cursor_pointer()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.queue_open = false;
+                                cx.notify();
+                            }))
+                            .child(self.strings.close_label),
+                    ),
+            )
+            .child(
+                div()
+                    .id("queue-scroll")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.queue_scroll)
+                    .child(lista),
+            )
+            .into_any_element()
     }
 
     fn now_playing(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -13265,6 +13315,7 @@ impl Render for Shell {
                                     .px(px(size::PAGE_PADDING))
                                     .pt(px(88.0))
                                     .pb(px(pb_conteudo))
+                                    .when(self.queue_open, |d| d.pr(px(size::QUEUE_PANEL + 24.0)))
                                     .child({
                                         let pagina = match &self.view {
                                             View::Settings => {
@@ -13371,9 +13422,20 @@ impl Render for Shell {
                                         .bottom(px(0.0))
                                         .child(self.player_bar(cx)),
                                 )
+                            })
+                            .when(self.queue_open, |d| {
+                                d.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(size::TOP_BAR + 12.0))
+                                        .bottom(queue_bottom_offset(
+                                            self.settings.player_mode.as_str(),
+                                        ))
+                                        .right(px(12.0))
+                                        .child(self.queue_panel(cx)),
+                                )
                             }),
-                    )
-                    .when(self.queue_open, |d| d.child(self.queue_panel(cx))),
+                    ),
             )
             .when(self.app_menu_open, |d| d.child(self.app_menu_popup(cx)))
             .when(self.context_menu.is_some(), |d| {
@@ -14048,5 +14110,16 @@ mod tests_explore {
         ));
         assert!(!is_module_page("pages/single-module-page/x/1?albumId=1"));
         assert!(!is_module_page("v2/home/pages/x"));
+    }
+}
+
+#[cfg(test)]
+mod tests_queue_layout {
+    use super::{px, queue_bottom_offset, size};
+
+    #[test]
+    fn fila_acima_da_barra_nos_dois_modos() {
+        assert!(queue_bottom_offset("compacta") > px(size::PLAYER_BAR));
+        assert!(queue_bottom_offset("completa") > px(size::PLAYER_BAR));
     }
 }
