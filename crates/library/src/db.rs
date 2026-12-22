@@ -3,8 +3,12 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use std::path::Path;
 use std::time::Duration;
+use talune_model::AudioQuality;
 
 type Job = Box<dyn FnOnce(&mut Connection) + Send>;
+
+/// Chave do `meta` com o tier resolvido da última faixa que tocou.
+const LAST_QUALITY_TIER_KEY: &str = "last_quality_tier";
 
 /// Migrações em ordem; o `user_version` do banco é quantas já rodaram.
 /// Cada tarefa seguinte acrescenta a sua ao fim (nunca edita as antigas).
@@ -282,6 +286,37 @@ impl LibraryHandle {
         .await
     }
 
+    /// O tier resolvido da última faixa que tocou (chave
+    /// `last_quality_tier` do `meta`), para o selo de qualidade ter um
+    /// fallback no boot/sem stream. Só o tier é persistido — a cor é
+    /// sempre derivada dele. Valor desconhecido lê como `None`.
+    pub async fn last_quality_tier(&self) -> Result<Option<AudioQuality>, LibraryError> {
+        Ok(self
+            .meta(LAST_QUALITY_TIER_KEY)
+            .await?
+            .and_then(|v| AudioQuality::from_api(&v)))
+    }
+
+    /// Grava o tier resolvido da faixa que tocou.
+    pub async fn set_last_quality_tier(&self, tier: AudioQuality) -> Result<(), LibraryError> {
+        self.set_meta(LAST_QUALITY_TIER_KEY, tier.as_api()).await
+    }
+
+    /// Grava sem esperar (entra na fila da thread do banco, na ordem das
+    /// chamadas seguintes); falha vai para o log.
+    pub fn set_last_quality_tier_detached(&self, tier: AudioQuality) {
+        let value = tier.as_api();
+        self.enqueue(move |conn| {
+            if let Err(error) = conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2) \
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [LAST_QUALITY_TIER_KEY, value],
+            ) {
+                log::warn!("não foi possível gravar o último tier de qualidade: {error}");
+            }
+        });
+    }
+
     pub async fn meta(&self, key: &str) -> Result<Option<String>, LibraryError> {
         let key = key.to_owned();
         self.call(move |c| {
@@ -378,6 +413,32 @@ mod tests {
         block_on(b.set_meta("dono", "b")).unwrap();
         assert_eq!(block_on(a.meta("dono")).unwrap().as_deref(), Some("a"));
         assert_eq!(block_on(b.meta("dono")).unwrap().as_deref(), Some("b"));
+    }
+
+    #[test]
+    fn last_quality_tier_survives_reopen() {
+        use talune_model::AudioQuality;
+        let dir = tempfile::tempdir().unwrap();
+        let first = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(block_on(first.last_quality_tier()).unwrap(), None);
+        block_on(first.set_last_quality_tier(AudioQuality::High)).unwrap();
+        assert_eq!(
+            block_on(first.meta("last_quality_tier"))
+                .unwrap()
+                .as_deref(),
+            Some("HIGH")
+        );
+        drop(first);
+
+        // Reinicia o estado: banco reaberto, só o tier salvo volta.
+        let second = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(
+            block_on(second.last_quality_tier()).unwrap(),
+            Some(AudioQuality::High)
+        );
+        // Valor desconhecido na chave vira `None`, nunca pânico.
+        block_on(second.set_meta("last_quality_tier", "lixo")).unwrap();
+        assert_eq!(block_on(second.last_quality_tier()).unwrap(), None);
     }
 
     #[test]
