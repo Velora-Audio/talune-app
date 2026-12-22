@@ -116,6 +116,19 @@ fn mostrar_expandir(recolhida: bool, hover: bool) -> bool {
     recolhida && hover
 }
 
+/// A miniatura da barra/pill aparece em toda vista, menos no
+/// now-playing fullscreen — lá a capa grande já ocupa a tela, então
+/// só ela some (a barra continua com título, transporte e seek).
+fn cover_shown(view: &View) -> bool {
+    !matches!(view, View::NowPlaying)
+}
+
+/// O lado da capa do now-playing fullscreen (TidalFast): o menor entre
+/// dois terços da altura e a largura menos o respiro lateral.
+fn now_playing_cover_lado(altura: f32, largura: f32) -> f32 {
+    (altura * 0.667).min(largura - 210.0)
+}
+
 /// Faixa do álbum aberto no Detail (com id, para tocar da linha).
 #[derive(Clone)]
 struct DetailTrack {
@@ -2176,15 +2189,24 @@ impl Shell {
         self.api.is_some()
     }
 
-    fn wanted_cover_url(&self) -> Option<String> {
-        // Fonte e qualidade pela superfície: detail anima com o álbum
-        // aberto, now-playing com a faixa atual; na barra/pill (e nas
-        // telas sem capa grande) nenhum loop é carregado por ora.
-        let surface = match &self.view {
+    /// A superfície do loop mudo pela vista: o detail anima com o
+    /// álbum aberto, o now-playing fullscreen com a faixa atual; na
+    /// barra/pill (e nas telas sem capa grande) nenhum loop é
+    /// carregado por ora.
+    fn cover_surface(&self) -> crate::video_cover::CoverSurface {
+        match &self.view {
             View::Detail { .. } => crate::video_cover::CoverSurface::Detail,
             View::NowPlaying => crate::video_cover::CoverSurface::NowPlaying,
             _ => crate::video_cover::CoverSurface::Player,
-        };
+        }
+    }
+
+    fn wanted_cover_url(&self) -> Option<String> {
+        // Fonte e qualidade pela superfície: detail anima com o álbum
+        // aberto, now-playing fullscreen com a faixa atual (no teto de
+        // 1280, sem downscale); na barra/pill (e nas telas sem capa
+        // grande) nenhum loop é carregado por ora.
+        let surface = self.cover_surface();
         let uuid = crate::video_cover::surface_uuid(
             surface,
             self.detail_video_cover.as_deref(),
@@ -2260,12 +2282,13 @@ impl Shell {
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.cover_cancel = Some(cancel.clone());
+        let surface = self.cover_surface();
         let load = crate::runtime::spawn(async move {
             let bytes = reqwest::get(&url).await.ok()?.bytes().await.ok()?;
             if cancel.load(Ordering::Relaxed) {
                 return None;
             }
-            crate::video_cover::decode_to_loop(&url, &bytes, &cancel)
+            crate::video_cover::decode_to_loop(&url, &bytes, &cancel, surface)
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Some(tira)) = load.await {
@@ -11866,7 +11889,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn now_playing(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn now_playing(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let titulo = self
             .current_track
             .as_ref()
@@ -11884,14 +11907,15 @@ impl Shell {
             .as_ref()
             .map(|c| f64::from(c.duration_secs))
             .unwrap_or(0.0);
-        let fracao: f32 = self.fracao_posicao(duracao);
-        let weak_seek = cx.entity().downgrade();
+        let viewport = window.viewport_size();
+        let lado = now_playing_cover_lado(viewport.height.as_f32(), viewport.width.as_f32());
         let capa = div()
-            .w(px(crate::video_cover::NOW_PLAYING_COVER_PX as f32))
-            .h(px(crate::video_cover::NOW_PLAYING_COVER_PX as f32))
+            .w(px(lado))
+            .h(px(lado))
             .flex_shrink_0()
             .relative()
-            .rounded(px(12.0))
+            .rounded(px(0.0))
+            .shadow_lg()
             .overflow_hidden()
             .bg(gpui_kit::rgba(color::SURFACE_RAISED))
             .when_some(capa_url.clone(), |d, url| {
@@ -11899,7 +11923,7 @@ impl Shell {
                     img(url)
                         .size_full()
                         .object_fit(ObjectFit::Cover)
-                        .rounded(px(12.0)),
+                        .rounded(px(0.0)),
                 )
             })
             .when_some(loop_frame, |d, frame| {
@@ -11914,7 +11938,7 @@ impl Shell {
                             img(frame)
                                 .size_full()
                                 .object_fit(ObjectFit::Cover)
-                                .rounded(px(12.0)),
+                                .rounded(px(0.0)),
                         ),
                 )
             })
@@ -11934,11 +11958,20 @@ impl Shell {
                     div()
                         .absolute()
                         .inset_0()
-                        .opacity(0.35)
                         .child(img(url).size_full().object_fit(ObjectFit::Cover)),
                 )
             })
-            .child(div().absolute().inset_0().bg(gpui_kit::rgba(0x00000099)))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .backdrop_blur(px(28.0))
+                    .bg(linear_gradient(
+                        180.0,
+                        linear_color_stop(gpui_kit::rgba(0x00000000), 0.0),
+                        linear_color_stop(gpui_kit::rgba(0x00000099), 1.0),
+                    )),
+            )
             .child(
                 v_flex()
                     .w_full()
@@ -12024,12 +12057,6 @@ impl Shell {
                                     ),
                             )
                             .child(
-                                div()
-                                    .w_full()
-                                    .max_w(px(560.0))
-                                    .child(self.seek_track(cx, weak_seek, fracao)),
-                            )
-                            .child(
                                 h_flex()
                                     .w_full()
                                     .max_w(px(560.0))
@@ -12046,8 +12073,7 @@ impl Shell {
                                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                                             .child(fmt_mmss(duracao)),
                                     ),
-                            )
-                            .child(self.transport_row(cx)),
+                            ),
                     ),
             )
     }
@@ -12226,35 +12252,39 @@ impl Shell {
                                     .min_w_0()
                                     .items_center()
                                     .gap(px(12.0))
-                                    .child(match capa {
-                                        Some(url) => div()
-                                            .id("pill-cover")
-                                            .w(px(size::COVER_PLAYER))
-                                            .h(px(size::COVER_PLAYER))
-                                            .flex_shrink_0()
-                                            .relative()
-                                            .rounded(px(size::RADIUS_ART))
-                                            .overflow_hidden()
-                                            .cursor_pointer()
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                if this.current_track.is_some() {
-                                                    this.go_to(View::NowPlaying, cx);
-                                                }
-                                            }))
-                                            .child(
-                                                img(url)
-                                                    .size_full()
-                                                    .object_fit(ObjectFit::Cover)
-                                                    .rounded(px(size::RADIUS_ART)),
-                                            )
-                                            .into_any_element(),
-                                        None => div()
-                                            .w(px(size::COVER_PLAYER))
-                                            .h(px(size::COVER_PLAYER))
-                                            .flex_shrink_0()
-                                            .rounded(px(size::RADIUS_ART))
-                                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                            .into_any_element(),
+                                    // No fullscreen a capa grande já ocupa a tela: só a
+                                    // miniatura some (título, transporte e seek ficam).
+                                    .when(cover_shown(&self.view), |d| {
+                                        d.child(match capa {
+                                            Some(url) => div()
+                                                .id("pill-cover")
+                                                .w(px(size::COVER_PLAYER))
+                                                .h(px(size::COVER_PLAYER))
+                                                .flex_shrink_0()
+                                                .relative()
+                                                .rounded(px(size::RADIUS_ART))
+                                                .overflow_hidden()
+                                                .cursor_pointer()
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    if this.current_track.is_some() {
+                                                        this.go_to(View::NowPlaying, cx);
+                                                    }
+                                                }))
+                                                .child(
+                                                    img(url)
+                                                        .size_full()
+                                                        .object_fit(ObjectFit::Cover)
+                                                        .rounded(px(size::RADIUS_ART)),
+                                                )
+                                                .into_any_element(),
+                                            None => div()
+                                                .w(px(size::COVER_PLAYER))
+                                                .h(px(size::COVER_PLAYER))
+                                                .flex_shrink_0()
+                                                .rounded(px(size::RADIUS_ART))
+                                                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                                .into_any_element(),
+                                        })
                                     })
                                     .child(
                                         v_flex()
@@ -12950,38 +12980,42 @@ impl Shell {
                     .min_w_0()
                     .items_center()
                     .gap(px(12.0))
-                    .child(
-                        div()
-                            .id("open-now-playing")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.go_to(View::NowPlaying, cx);
-                                cx.notify();
-                            }))
-                            .child(match capa_atual {
-                                Some(url) => div()
-                                    .w(px(size::COVER_PLAYER))
-                                    .h(px(size::COVER_PLAYER))
-                                    .flex_shrink_0()
-                                    .relative()
-                                    .rounded(px(8.0))
-                                    .overflow_hidden()
-                                    .child(
-                                        img(url)
-                                            .size_full()
-                                            .object_fit(ObjectFit::Cover)
-                                            .rounded(px(8.0)),
-                                    )
-                                    .into_any_element(),
-                                None => div()
-                                    .w(px(size::COVER_PLAYER))
-                                    .h(px(size::COVER_PLAYER))
-                                    .flex_shrink_0()
-                                    .rounded(px(8.0))
-                                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                                    .into_any_element(),
-                            }),
-                    )
+                    // No fullscreen a capa grande já ocupa a tela: só a
+                    // miniatura some (título, transporte e seek ficam).
+                    .when(cover_shown(&self.view), |d| {
+                        d.child(
+                            div()
+                                .id("open-now-playing")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.go_to(View::NowPlaying, cx);
+                                    cx.notify();
+                                }))
+                                .child(match capa_atual {
+                                    Some(url) => div()
+                                        .w(px(size::COVER_PLAYER))
+                                        .h(px(size::COVER_PLAYER))
+                                        .flex_shrink_0()
+                                        .relative()
+                                        .rounded(px(8.0))
+                                        .overflow_hidden()
+                                        .child(
+                                            img(url)
+                                                .size_full()
+                                                .object_fit(ObjectFit::Cover)
+                                                .rounded(px(8.0)),
+                                        )
+                                        .into_any_element(),
+                                    None => div()
+                                        .w(px(size::COVER_PLAYER))
+                                        .h(px(size::COVER_PLAYER))
+                                        .flex_shrink_0()
+                                        .rounded(px(8.0))
+                                        .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                        .into_any_element(),
+                                }),
+                        )
+                    })
                     .child(
                         h_flex()
                             .flex_1()
@@ -13689,7 +13723,7 @@ impl Render for Shell {
                                             }
                                             View::Search => self.search(cx).into_any_element(),
                                             View::NowPlaying => {
-                                                self.now_playing(cx).into_any_element()
+                                                self.now_playing(window, cx).into_any_element()
                                             }
                                             View::Auth => self.auth(cx).into_any_element(),
                                             View::Mixes => self.mixes(cx).into_any_element(),
@@ -14659,5 +14693,28 @@ mod tests_faixas_da_colecao {
             itens.iter().map(|t| t.id).collect::<Vec<_>>(),
             vec![2, 3, 1]
         );
+    }
+}
+
+#[cfg(test)]
+mod tests_fullscreen {
+    use super::{View, cover_shown, now_playing_cover_lado};
+
+    #[test]
+    fn capa_fullscreen_respeita_altura_e_largura() {
+        // Altura manda: 900 * 0.667 fica abaixo de 1400 - 210.
+        let lado = now_playing_cover_lado(900.0, 1400.0);
+        assert!((lado - 600.3).abs() < 0.01, "{lado}");
+        // Largura manda: 700 - 210 = 490 fica abaixo de 900 * 0.667.
+        assert_eq!(now_playing_cover_lado(900.0, 700.0), 490.0);
+    }
+
+    #[test]
+    fn miniatura_da_barra_some_somente_no_fullscreen() {
+        // No now-playing a capa grande já ocupa a tela: só a miniatura some.
+        assert!(!cover_shown(&View::NowPlaying));
+        // Nas demais vistas a miniatura continua (os dois ramos do espelho).
+        assert!(cover_shown(&View::Home));
+        assert!(cover_shown(&View::Search));
     }
 }
