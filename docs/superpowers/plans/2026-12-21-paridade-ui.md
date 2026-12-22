@@ -248,3 +248,19 @@ Failing tests (TDD): stream fake de 600 quadros → os 600 aparecem ao longo do 
 de bytes; wrap recomeça do quadro 0; cancelamento no meio devolve vazio; fps nativo preservado.
 Run: focused tests then full suite. Commit: `fix: loop animado em streaming, vídeo completo (P23)`.
 Lot: L11-stream (P23, spark).
+
+### Task P24: cache em disco dos mp4 + limite em GB nas settings (porte de `image_cache.rs`)
+Files: `crates/app/src/video_cover.rs` (leitura via cache), novo `crates/app/src/cover_cache.rs`
+(ou módulo equivalente), `crates/app/src/settings.rs`, UI de Ajustes, `crates/platform/src/paths.rs`.
+Referência provada (ler, não copiar cegamente): TidalGPUI/source commit `bff96c0`
+"cache de capas em disco com LRU, teto e prefetch" — `crates/app/src/image_cache.rs` (814 linhas:
+LRU por mtime, teto, prefetch) + `settings.rs` (campos, 79 linhas) + `shell/pages/settings/storage.rs` (UI).
+Interfaces: cachear os BYTES do mp4 (não os quadros: 1280p/10s ≈ poucos MB) em `cache/video-covers/`,
+chave `uuid+size`; `fn obter(url, http, cache_dir, max_bytes) -> bytes` com LRU por mtime e evicção
+enquanto passar do teto; settings `cover_cache_max_gb: f64` + `cover_cache_unlimited: bool`
+(0/sem-limite = nunca evictar) + botão "Excluir tudo" + tamanho atual exibido; P23 passa a ler
+do cache (sem re-download; decode continua em streaming).
+Failing tests (TDD): evicção LRU respeita o teto (fixture com 3 arquivos, cap para 2, o mais velho cai);
+`unlimited=true` nunca evicta; purge esvazia o dir; chave inclui size (1280 ≠ 320).
+Run: focused tests then full suite. Commit: `feat: cache em disco das capas animadas + limite (P24)`.
+Lot: L12-cache (P24, spark; DEPOIS do L11 — mesmos arquivos).
