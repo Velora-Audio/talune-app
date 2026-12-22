@@ -386,7 +386,7 @@ pub struct Shell {
     detail_album_meta: Option<talune_model::Album>,
     detail_id: Option<String>,
     detail_followers: Option<u64>,
-    detail_albums: Vec<fake::Card>,
+    detail_disco: Vec<DiscografiaSecao>,
     detail_bio: String,
     detail_similar: Vec<fake::Card>,
     detail_latest_meta: Option<String>,
@@ -1260,6 +1260,63 @@ fn secoes_do_artista(
     secoes
 }
 
+/// Grupos da discografia, como os chips da página do artista no TIDAL
+/// separam (os 3 filtros v1 que `TidalApi::artist_albums` aceita).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SecaoDiscografia {
+    Albums,
+    SinglesEps,
+    Compilations,
+}
+
+/// Uma seção da discografia: o título (i18n) e os cartões do filtro.
+#[derive(Clone, Debug)]
+struct DiscografiaSecao {
+    kind: SecaoDiscografia,
+    titulo: String,
+    cards: Vec<fake::Card>,
+}
+
+/// Monta as seções da discografia na ordem fixa (álbuns, singles/EPs,
+/// coletâneas); seção vazia some.
+fn secoes_discografia(
+    albuns: Vec<fake::Card>,
+    eps: Vec<fake::Card>,
+    comps: Vec<fake::Card>,
+    strings: &i18n::RailStrings,
+) -> Vec<DiscografiaSecao> {
+    let mut secoes = Vec::with_capacity(3);
+    if !albuns.is_empty() {
+        secoes.push(DiscografiaSecao {
+            kind: SecaoDiscografia::Albums,
+            titulo: strings.albums.to_string(),
+            cards: albuns,
+        });
+    }
+    if !eps.is_empty() {
+        secoes.push(DiscografiaSecao {
+            kind: SecaoDiscografia::SinglesEps,
+            titulo: strings.singles_eps.to_string(),
+            cards: eps,
+        });
+    }
+    if !comps.is_empty() {
+        secoes.push(DiscografiaSecao {
+            kind: SecaoDiscografia::Compilations,
+            titulo: strings.compilations.to_string(),
+            cards: comps,
+        });
+    }
+    secoes
+}
+
+/// Critério do "Ver tudo" como no TidalGPUI (`shelf` em
+/// `shell/pages/cards.rs`): o botão só aparece quando o trilho tem
+/// overflow real (`max_offset().x > 1.0`), não por contagem de cartões.
+fn ver_tudo_visivel(max_offset_x: f32) -> bool {
+    max_offset_x > 1.0
+}
+
 impl Shell {
     pub fn new(
         window: &mut Window,
@@ -1431,7 +1488,7 @@ impl Shell {
             detail_album_meta: None,
             detail_id: None,
             detail_followers: None,
-            detail_albums: Vec::new(),
+            detail_disco: Vec::new(),
             detail_bio: String::new(),
             detail_similar: Vec::new(),
             detail_latest_meta: None,
@@ -5368,7 +5425,7 @@ impl Shell {
                                                 cx,
                                             )),
                                     )
-                                    .when(rail.cards.len() > 6, |d| {
+                                    .when(ver_tudo_visivel(maximo), |d| {
                                         d.child(
                                             div()
                                                 .id(format!("all-{}", rail.title))
@@ -5437,7 +5494,7 @@ impl Shell {
         self.detail_album_meta = None;
         self.detail_id = Some(card.id.clone());
         self.detail_followers = None;
-        self.detail_albums = Vec::new();
+        self.detail_disco = Vec::new();
         self.detail_bio = String::new();
         self.detail_similar = Vec::new();
         self.detail_latest_meta = None;
@@ -5447,7 +5504,7 @@ impl Shell {
         self.share_open = None;
         self.scroll.scroll_to_top_of_item(0);
         self.detail_followers = None;
-        self.detail_albums = Vec::new();
+        self.detail_disco = Vec::new();
         self.detail_bio = String::new();
         self.detail_similar = Vec::new();
         self.refresh_cover_loop(cx);
@@ -5602,29 +5659,50 @@ impl Shell {
                         20,
                     )
                     .await;
+                let eps = api
+                    .artist_albums(
+                        talune_model::ArtistId(id),
+                        talune_model::ReleaseFilter::EpSingles,
+                        0,
+                        20,
+                    )
+                    .await;
+                let comps = api
+                    .artist_albums(
+                        talune_model::ArtistId(id),
+                        talune_model::ReleaseFilter::Compilations,
+                        0,
+                        20,
+                    )
+                    .await;
                 let bio = api.artist_bio(talune_model::ArtistId(id)).await;
                 let seguidores = api.artist_followers(talune_model::ArtistId(id)).await;
                 let pagina = api.artist_page(talune_model::ArtistId(id)).await;
-                (faixas, albuns, bio, seguidores, pagina)
+                (faixas, albuns, eps, comps, bio, seguidores, pagina)
             });
             cx.spawn(async move |this, cx| {
                 let resultado = load.await;
                 let _ = this.update(cx, |shell, cx| {
                     shell.detail_loading = false;
-                    if let Ok((faixas, albuns, bio, seguidores, pagina)) = resultado {
+                    if let Ok((faixas, albuns, eps, comps, bio, seguidores, pagina)) = resultado {
                         if let Ok(page) = faixas {
                             shell.detail_tracks = rows_of(&page.items);
                         }
-                        if let Ok(page) = albuns {
-                            shell.detail_albums = page.items.iter().map(card_of_album).collect();
-                            shell.detail_album_years = page
-                                .items
+                        let anos = |itens: &[talune_model::Album]| {
+                            itens
                                 .iter()
                                 .filter_map(|a| {
                                     let ano = a.release_date.as_deref()?.get(..4)?.parse().ok()?;
                                     Some((a.id.0, ano))
                                 })
-                                .collect();
+                                .collect::<Vec<(u64, u16)>>()
+                        };
+                        let mut cards_albuns = Vec::new();
+                        let mut cards_eps = Vec::new();
+                        let mut cards_comps = Vec::new();
+                        if let Ok(page) = albuns {
+                            cards_albuns = page.items.iter().map(card_of_album).collect();
+                            shell.detail_album_years = anos(&page.items).into_iter().collect();
                             shell.detail_latest_meta = match page.items.first().and_then(|a| {
                                 a.release_date
                                     .as_deref()
@@ -5636,6 +5714,20 @@ impl Shell {
                                 None => None,
                             };
                         }
+                        if let Ok(page) = eps {
+                            cards_eps = page.items.iter().map(card_of_album).collect();
+                            shell.detail_album_years.extend(anos(&page.items));
+                        }
+                        if let Ok(page) = comps {
+                            cards_comps = page.items.iter().map(card_of_album).collect();
+                            shell.detail_album_years.extend(anos(&page.items));
+                        }
+                        shell.detail_disco = secoes_discografia(
+                            cards_albuns,
+                            cards_eps,
+                            cards_comps,
+                            &shell.strings,
+                        );
                         if let Ok(bio) = bio {
                             shell.detail_bio = bio.unwrap_or_default();
                         }
@@ -6625,7 +6717,12 @@ impl Shell {
             );
         }
         let mut destaques = h_flex().w_full().items_start().gap(px(24.0));
-        if let Some(lanc) = self.detail_albums.first().cloned() {
+        let lanc = self
+            .detail_disco
+            .iter()
+            .find(|secao| secao.kind == SecaoDiscografia::Albums)
+            .and_then(|secao| secao.cards.first().cloned());
+        if let Some(lanc) = lanc {
             let meta_lanc = self.detail_latest_meta.clone();
             destaques = destaques.child(
                 v_flex()
@@ -6972,7 +7069,7 @@ impl Shell {
         destaques = destaques.child(populares);
         content = content.child(destaques);
         for secao in secoes_do_artista(
-            !self.detail_albums.is_empty(),
+            !self.detail_disco.is_empty(),
             !self.detail_similar.is_empty(),
             !self.detail_bio.is_empty(),
         ) {
@@ -7004,7 +7101,18 @@ impl Shell {
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
                             .child(self.strings.discography),
                     )
-                    .child(self.grid_owned(self.detail_albums.clone(), cx))
+                    .child(
+                        self.rails_owned(
+                            self.detail_disco
+                                .iter()
+                                .map(|secao| fake::Rail {
+                                    title: secao.titulo.clone(),
+                                    cards: secao.cards.clone(),
+                                })
+                                .collect(),
+                            cx,
+                        ),
+                    )
                     .into_any_element(),
                 SecaoArtista::Similares => self
                     .rails_owned(
@@ -8723,9 +8831,15 @@ impl Shell {
     }
 
     fn all_grid(&self, title: &str, cx: &mut Context<Self>) -> impl IntoElement {
+        let cards: Vec<fake::Card> = self
+            .detail_disco
+            .iter()
+            .find(|secao| secao.titulo == title)
+            .map(|secao| secao.cards.clone())
+            .unwrap_or_else(|| self.rails.iter().flat_map(|r| r.cards.clone()).collect());
         let rails: Vec<fake::Rail> = vec![fake::Rail {
             title: title.to_string(),
-            cards: self.rails.iter().flat_map(|r| r.cards.clone()).collect(),
+            cards,
         }];
         v_flex()
             .w_full()
@@ -12183,6 +12297,71 @@ mod tests_secoes_artista {
             secoes_do_artista(false, true, true),
             vec![SecaoArtista::Similares, SecaoArtista::Bio]
         );
+    }
+}
+
+#[cfg(test)]
+mod tests_discografia {
+    use super::{DiscografiaSecao, SecaoDiscografia, secoes_discografia, ver_tudo_visivel};
+    use crate::i18n;
+    use crate::settings::Locale;
+
+    fn card(id: &str) -> crate::fake::Card {
+        crate::fake::Card {
+            id: id.to_string(),
+            title: id.to_string(),
+            subtitle: String::new(),
+            image: None,
+            tipo: crate::fake::CardTipo::Album,
+            explicito: false,
+            duration_secs: None,
+        }
+    }
+
+    #[test]
+    fn ver_tudo_visivel_so_com_overflow() {
+        assert!(!ver_tudo_visivel(0.0));
+        assert!(!ver_tudo_visivel(1.0));
+        assert!(ver_tudo_visivel(188.0));
+    }
+
+    #[test]
+    fn secoes_discografia_omitem_vazias_e_separam_filtros() {
+        let strings = i18n::rail(Locale::PtBr);
+        let secoes = secoes_discografia(
+            vec![card("album-1")],
+            vec![],
+            vec![card("album-9")],
+            &strings,
+        );
+        assert_eq!(secoes.len(), 2);
+        assert_eq!(secoes[0].kind, SecaoDiscografia::Albums);
+        assert_eq!(secoes[0].titulo, strings.albums);
+        assert_eq!(
+            secoes[0]
+                .cards
+                .iter()
+                .map(|c| c.id.clone())
+                .collect::<Vec<_>>(),
+            vec!["album-1".to_string()]
+        );
+        assert_eq!(secoes[1].kind, SecaoDiscografia::Compilations);
+        assert_eq!(secoes[1].titulo, strings.compilations);
+        assert_eq!(
+            secoes[1]
+                .cards
+                .iter()
+                .map(|c| c.id.clone())
+                .collect::<Vec<_>>(),
+            vec!["album-9".to_string()]
+        );
+        let todas_vazias: Vec<DiscografiaSecao> =
+            secoes_discografia(Vec::new(), Vec::new(), Vec::new(), &strings);
+        assert!(todas_vazias.is_empty());
+        let so_eps = secoes_discografia(Vec::new(), vec![card("album-2")], Vec::new(), &strings);
+        assert_eq!(so_eps.len(), 1);
+        assert_eq!(so_eps[0].kind, SecaoDiscografia::SinglesEps);
+        assert_eq!(so_eps[0].titulo, strings.singles_eps);
     }
 }
 
