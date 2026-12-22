@@ -7168,7 +7168,7 @@ impl Shell {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .overflow_hidden()
+                                    .truncate()
                                     .text_size(px(14.0))
                                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                                     .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
@@ -7192,7 +7192,7 @@ impl Shell {
                     .child(
                         div()
                             .w_full()
-                            .overflow_hidden()
+                            .truncate()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                             .child(subtitulo),
@@ -16055,6 +16055,41 @@ mod tests_explore {
         ));
         assert!(!is_module_page("pages/single-module-page/x/1?albumId=1"));
         assert!(!is_module_page("v2/home/pages/x"));
+    }
+}
+
+#[cfg(test)]
+mod tests_p28_rows_truncate {
+    fn secao<'a>(fonte: &'a str, inicio: &str, fim: &str) -> &'a str {
+        let comeco = fonte.find(inicio).expect("início da seção existe");
+        let resto = &fonte[comeco..];
+        match resto.find(fim) {
+            Some(fim_idx) => &resto[..fim_idx],
+            None => resto,
+        }
+    }
+
+    #[test]
+    fn feed_row_trunca_titulo_e_subtitulo() {
+        let fonte = include_str!("mod.rs");
+        let trecho = secao(fonte, "fn feed_row(", "fn titulo_grupo_feed");
+        assert_eq!(
+            trecho.matches(".truncate()").count(),
+            2,
+            "título e subtítulo do feed em 1 linha com ellipsis (P28)"
+        );
+    }
+
+    #[test]
+    fn linha_faixa_trunca_titulo_e_artista() {
+        // As rows da Fila (`queue_panel`) são `crate::ui::linha_faixa`, o
+        // último item de ui.rs — o trecho vai até o fim do arquivo.
+        let fonte = include_str!("../ui.rs");
+        let trecho = secao(fonte, "pub fn linha_faixa(", "\0");
+        assert!(
+            trecho.matches(".truncate()").count() >= 2,
+            "título e artista da linha de faixa em 1 linha com ellipsis (P28)"
+        );
     }
 }
 

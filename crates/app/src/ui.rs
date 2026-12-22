@@ -232,7 +232,7 @@ pub fn linha_faixa(
                 .min_w_0()
                 .child(
                     div()
-                        .overflow_hidden()
+                        .truncate()
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(if tocando {
@@ -245,7 +245,7 @@ pub fn linha_faixa(
                 .when(artist.is_some(), |d| {
                     d.child(
                         div()
-                            .overflow_hidden()
+                            .truncate()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                             .child(artist.unwrap_or_default().to_string()),
