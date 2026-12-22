@@ -13,6 +13,7 @@ use gpui_kit::{
     linear_color_stop, linear_gradient, px, relative,
 };
 use talune_tidal::api::TidalApi;
+use talune_tidal::pages::HomeFeed;
 
 use crate::fake;
 use crate::i18n;
@@ -50,6 +51,16 @@ enum View {
         image: Option<String>,
         tipo: fake::CardTipo,
     },
+}
+
+/// A aba ativa da Home: Para você, Seleções dos Editores ou Uploads.
+/// Cada aba lê o seu feed v2 (`static`, `editorial`, `uploads`).
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum HomeTab {
+    #[default]
+    ForYou,
+    StaffPicks,
+    Uploads,
 }
 
 /// Contagens da coleção para a sidebar (espelha `ContagensColecao` do bkp).
@@ -304,6 +315,10 @@ pub struct Shell {
     ui_scale: f32,
     rails: Vec<fake::Rail>,
     rails_real: bool,
+    home_tab: HomeTab,
+    home_editorial: Option<Vec<fake::Rail>>,
+    home_uploads: Option<Vec<fake::Rail>>,
+    home_tab_failed: Option<String>,
     search_input: Entity<InputState>,
     search_query: String,
     api: Option<Arc<TidalApi>>,
@@ -658,6 +673,21 @@ fn ordenacoes_da_especie(kind: &str) -> Vec<&'static str> {
         "artistas" => vec!["Data de adição", "A–Z"],
         "faixas" => vec!["Data de adição", "A–Z", "Artista"],
         _ => vec!["Data de adição"],
+    }
+}
+
+/// Os trilhos da aba ativa da Home: Para você usa `para_voce`, as demais
+/// o seu feed (`None` ainda não carregou ou falhou → vazio).
+fn rails_da_aba<'a>(
+    tab: HomeTab,
+    para_voce: &'a [fake::Rail],
+    editorial: Option<&'a [fake::Rail]>,
+    uploads: Option<&'a [fake::Rail]>,
+) -> &'a [fake::Rail] {
+    match tab {
+        HomeTab::ForYou => para_voce,
+        HomeTab::StaffPicks => editorial.unwrap_or(&[]),
+        HomeTab::Uploads => uploads.unwrap_or(&[]),
     }
 }
 
@@ -1479,6 +1509,10 @@ impl Shell {
             dirs,
             rails: Vec::new(),
             rails_real: false,
+            home_tab: HomeTab::default(),
+            home_editorial: None,
+            home_uploads: None,
+            home_tab_failed: None,
             search_input,
             search_query: String::new(),
             api: api.clone(),
@@ -5243,6 +5277,7 @@ impl Shell {
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
                 .child(label.to_string())
         };
+        let aba_atual = self.home_tab;
         let mut content = v_flex().w_full().gap(px(24.0));
         if self.api.is_none() {
             content = content.child(self.convite(cx));
@@ -5273,20 +5308,93 @@ impl Shell {
                 .p(px(2.0))
                 .rounded(px(999.0))
                 .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-                .child(tab(s.for_you, true))
-                .child(tab(s.editorial, false))
                 .child(
                     div()
-                        .id("tab-uploads")
+                        .id("home-tab-for-you")
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.go_to(View::Uploads, cx);
-                            cx.notify();
+                            this.select_home_tab(HomeTab::ForYou, cx);
                         }))
-                        .child(tab("Uploads", false)),
+                        .child(tab(s.for_you, aba_atual == HomeTab::ForYou)),
+                )
+                .child(
+                    div()
+                        .id("home-tab-staff-picks")
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.select_home_tab(HomeTab::StaffPicks, cx);
+                        }))
+                        .child(tab(s.editorial, aba_atual == HomeTab::StaffPicks)),
+                )
+                .child(
+                    div()
+                        .id("home-tab-uploads")
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.select_home_tab(HomeTab::Uploads, cx);
+                        }))
+                        .child(tab(s.search_uploads, aba_atual == HomeTab::Uploads)),
                 ),
         );
         content.child(self.home_rails(cx))
+    }
+
+    fn select_home_tab(&mut self, tab: HomeTab, cx: &mut Context<Self>) {
+        self.home_tab = tab;
+        self.home_tab_failed = None;
+        let feed = match tab {
+            HomeTab::ForYou => None,
+            HomeTab::StaffPicks => Some(HomeFeed::Editorial),
+            HomeTab::Uploads => Some(HomeFeed::Uploads),
+        };
+        if let Some(feed) = feed {
+            let carregado = match feed {
+                HomeFeed::Static => true,
+                HomeFeed::Editorial => self.home_editorial.is_some(),
+                HomeFeed::Uploads => self.home_uploads.is_some(),
+            };
+            if !carregado {
+                self.carregar_home_tab(feed, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn carregar_home_tab(&mut self, feed: HomeFeed, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        api.set_locale(self.settings.locale.api_tag());
+        let load = crate::runtime::spawn(async move { api.home_tab(feed).await });
+        self._home_task = Some(cx.spawn(async move |this, cx| {
+            let resultado = load.await;
+            let _ = this.update(cx, |shell, cx| {
+                match resultado {
+                    Ok(Ok(shelves)) => {
+                        let rails = fake::rails_from_shelves(shelves);
+                        match feed {
+                            HomeFeed::Static => {
+                                if !rails.is_empty() {
+                                    shell.rails = rails;
+                                }
+                            }
+                            HomeFeed::Editorial => shell.home_editorial = Some(rails),
+                            HomeFeed::Uploads => shell.home_uploads = Some(rails),
+                        }
+                        shell.home_tab_failed = None;
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("aba da home TIDAL falhou: {error}");
+                        shell.home_tab_failed = Some(error.to_string());
+                    }
+                    Err(error) => {
+                        log::warn!("aba da home TIDAL falhou: {error}");
+                        shell.home_tab_failed = Some(error.to_string());
+                    }
+                }
+                cx.notify();
+            });
+        }));
     }
 
     fn carregar_home(&mut self, cx: &mut Context<Self>) {
@@ -5322,7 +5430,28 @@ impl Shell {
         if !self.rails_real {
             return div().into_any_element();
         }
-        let rails = self.rails.clone();
+        let rails = rails_da_aba(
+            self.home_tab,
+            &self.rails,
+            self.home_editorial.as_deref(),
+            self.home_uploads.as_deref(),
+        )
+        .to_vec();
+        if rails.is_empty()
+            && let Some(falha) = self.home_tab_failed.clone()
+        {
+            return v_flex()
+                .w_full()
+                .items_center()
+                .pt(px(48.0))
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child(falha),
+                )
+                .into_any_element();
+        }
         self.rails_owned(rails, cx).into_any_element()
     }
 
@@ -12804,6 +12933,72 @@ mod tests_search_rails {
                 .map(|c| c.id.clone())
                 .collect::<Vec<_>>(),
             vec!["track-9".to_string()]
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests_home_tabs {
+    use super::{HomeTab, rails_da_aba};
+    use crate::fake;
+
+    fn trilho(titulo: &str) -> fake::Rail {
+        fake::Rail {
+            title: titulo.into(),
+            cards: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn rails_da_aba_escolhe_o_feed_da_aba() {
+        let para_voce = vec![trilho("Você")];
+        let editorial = vec![trilho("Editorial")];
+        let uploads = vec![trilho("Uploads")];
+        assert_eq!(
+            rails_da_aba(
+                HomeTab::ForYou,
+                &para_voce,
+                Some(editorial.as_slice()),
+                Some(uploads.as_slice())
+            ),
+            para_voce.as_slice()
+        );
+        assert_eq!(
+            rails_da_aba(
+                HomeTab::StaffPicks,
+                &para_voce,
+                Some(editorial.as_slice()),
+                Some(uploads.as_slice())
+            ),
+            editorial.as_slice()
+        );
+        assert_eq!(
+            rails_da_aba(
+                HomeTab::Uploads,
+                &para_voce,
+                Some(editorial.as_slice()),
+                Some(uploads.as_slice())
+            ),
+            uploads.as_slice()
+        );
+        let vazia: &[fake::Rail] = &[];
+        assert_eq!(
+            rails_da_aba(
+                HomeTab::StaffPicks,
+                &para_voce,
+                None,
+                Some(uploads.as_slice())
+            ),
+            vazia
+        );
+        assert_eq!(
+            rails_da_aba(
+                HomeTab::Uploads,
+                &para_voce,
+                Some(editorial.as_slice()),
+                None
+            ),
+            vazia
         );
     }
 }
