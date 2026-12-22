@@ -353,8 +353,10 @@ Interfaces: (1) `packaging/homebrew/talune.rb` (formula, bottle linux/mac?) + Ca
 (5) macOS: bundle `.app` (Info.plist, ícone icns a partir do svg) + `.dmg` ad-hoc + nota de quarentena;
 (6) musl: target `x86_64-unknown-linux-musl`, documentar limites (áudio ALSA dinâmico? quais crates caem);
 validar `cargo check` musl ao menos; binário estático onde viável;
-(7) flake: `packages` por sistema (`x86_64-linux`, `aarch64-linux`?, `x86_64-darwin`, `aarch64-darwin`) +
-`apps`.
+(7) flake OFICIAL no repo: `packages` por sistema (`x86_64-linux`, `aarch64-linux`?, `x86_64-darwin`,
+`aarch64-darwin`) + `apps`, mantendo o `flake.nix` atual como base; + `docs/nix.md` com instruções para
+OUTROS nixes: NixOS (`nix run`/`nix build`), outras distros Linux com nix (single/multi-user + `nix-ld`
+se precisar), nix-darwin (`nix run` no mac); o que cada comando entrega e pré-requisitos.
 Failing tests: `scripts/check-matrix.sh` (novo): valida manifestos (flatpak-builder --show-manifest?
 `flatpak-builder-lint` se houver; `ruby -c` na fórmula; `plutil` no Info.plist; tar lista conteúdo;
 `file` no binário musl = static). Sem rede de release: sem upload, só artefatos locais.
