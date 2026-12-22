@@ -534,10 +534,7 @@ mod tests {
             !redigido.contains(secret),
             "Debug vazou o segredo: {redigido}"
         );
-        assert!(
-            !redigido.contains(key),
-            "Debug vazou a chave: {redigido}"
-        );
+        assert!(!redigido.contains(key), "Debug vazou a chave: {redigido}");
 
         let sessao = LastFmSessionData::new("ouvinte", "sessao-sensivel-xyz");
         let redigida = format!("{sessao:?}");

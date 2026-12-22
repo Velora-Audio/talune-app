@@ -12187,7 +12187,7 @@ impl Shell {
         cx.notify();
         let envio = crate::runtime::spawn(async move {
             let (token, url) = crate::lastfm_auth::begin_login(&client).await?;
-            log::info!("last.fm: autorize em {url}");
+            log::info!("last.fm: abrindo autorização no navegador");
             let _ = open::that(&url);
             match tokio::time::timeout(
                 std::time::Duration::from_secs(300),
