@@ -1162,6 +1162,14 @@ fn meta_album(album: &talune_model::Album, strings: &i18n::RailStrings) -> Strin
     partes_album(album, strings, true).join(" · ")
 }
 
+/// O ícone Master do cabeçalho do álbum (`IconeMaster.svelte`, que só
+/// mostra com tier `hi_res`/`hi_res_192`): aqui vale o selo do herói
+/// (`quality_badge_of`) em MAX, com as tags e a qualidade do álbum.
+fn selo_master_do_album(album: &talune_model::Album) -> bool {
+    talune_model::quality_badge_of(&album.quality_tags, album.quality)
+        == Some(talune_model::AudioQuality::HiResLossless)
+}
+
 /// Os tocados recentes viram linhas da barra como no bkp: só
 /// álbum/artista/playlist, sem repetir o mesmo item, teto de 5.
 fn detailtrack_of_engine(t: &talune_engine::Track) -> DetailTrack {
@@ -8843,6 +8851,10 @@ impl Shell {
                                     .detail_album_meta
                                     .as_ref()
                                     .is_some_and(|album| album.explicit);
+                                let master = self
+                                    .detail_album_meta
+                                    .as_ref()
+                                    .is_some_and(selo_master_do_album);
                                 d.child(
                                     h_flex()
                                         .gap(px(space::SM))
@@ -8853,6 +8865,22 @@ impl Shell {
                                                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                                 .child(linha),
                                         )
+                                        .when(master, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .px(px(4.0))
+                                                    .rounded(px(3.0))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::rgba(color::BORDER))
+                                                    .text_size(px(9.0))
+                                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                    .text_color(gpui_kit::rgba(
+                                                        color::TEXT_SECONDARY,
+                                                    ))
+                                                    .child("M"),
+                                            )
+                                        })
                                         .when(explicito, |d| {
                                             d.child(
                                                 div()
@@ -15002,6 +15030,37 @@ mod tests_contagens {
         assert_eq!(contagens.artists, "42");
         assert_eq!(contagens.playlists, "0");
         assert_eq!(contagens.history, "7.654.321");
+    }
+}
+
+#[cfg(test)]
+mod tests_selo_master {
+    use super::selo_master_do_album;
+
+    fn album(tags: &[&str]) -> talune_model::Album {
+        talune_model::Album {
+            id: talune_model::AlbumId(1),
+            title: "Álbum".into(),
+            artists: Vec::new(),
+            cover: None,
+            release_date: None,
+            number_of_tracks: 8,
+            duration_secs: 2000,
+            explicit: false,
+            quality: None,
+            copyright: None,
+            copyrights: Vec::new(),
+            quality_tags: tags.iter().map(|tag| tag.to_string()).collect(),
+            video_cover: None,
+        }
+    }
+
+    #[test]
+    fn selo_master_so_para_hi_res() {
+        assert!(selo_master_do_album(&album(&["LOSSLESS", "HIRES_LOSSLESS"])));
+        assert!(!selo_master_do_album(&album(&["LOSSLESS"])));
+        assert!(!selo_master_do_album(&album(&[])));
+        assert!(!selo_master_do_album(&album(&["DOLBY_ATMOS"])));
     }
 }
 

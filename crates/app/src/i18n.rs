@@ -470,7 +470,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             queue_empty: "Cola vacía.",
             queue_now: "Sonando ahora",
             queue_next: "A continuación",
-            uploads_empty: "Tus subidos aparecen aquí cuando la cuenta sube canciones.",
+            uploads_empty: "Tus Uploads aparecen aquí cuando la cuenta sube canciones.",
             videos_empty: "Sin videos por aquí todavía.",
             mixes_empty: "Sin mixes por aquí todavía.",
             credits_label: "Créditos",
