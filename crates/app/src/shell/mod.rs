@@ -8849,9 +8849,7 @@ impl Shell {
                                         .child(
                                             div()
                                                 .text_size(px(14.0))
-                                                .text_color(gpui_kit::rgba(
-                                                    color::TEXT_SECONDARY,
-                                                ))
+                                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                                 .child(linha),
                                         )
                                         .when(explicito, |d| {
@@ -9085,8 +9083,7 @@ impl Shell {
             });
             cx.spawn(async move |this, cx| {
                 if let Ok((faixas, albuns, artistas, playlists)) = load.await {
-                    let rails =
-                        rails_da_biblioteca(faixas, albuns, artistas, playlists, &strings);
+                    let rails = rails_da_biblioteca(faixas, albuns, artistas, playlists, &strings);
                     let _ = this.update(cx, |shell, cx| {
                         shell.search_lib_rails = rails;
                         shell.search_v2 = None;
