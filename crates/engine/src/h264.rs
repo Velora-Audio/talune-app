@@ -284,12 +284,6 @@ impl Drop for Decoder {
     }
 }
 
-// O decodificador só é tocado via `&mut self` e viaja entre threads por
-// movimento exclusivo (montado na task de fundo, consumido sob demanda na
-// thread de UI): `Send` é seguro. `Sync` segue proibido, sem dono
-// compartilhado.
-unsafe impl Send for Decoder {}
-
 /// Confere se o fluxo é um Annex B com ao menos uma fatia de vídeo.
 fn validar_annex_b(bytes: &[u8]) -> Result<(), H264Error> {
     let nals = split_annex_b(bytes);

@@ -162,13 +162,22 @@ pub struct CoverStream {
     cancel: Arc<AtomicBool>,
 }
 
+/// O decodificador atravessando threads por movimento exclusivo: montado na
+/// task de fundo (`runtime::spawn` exige `Send` no resultado), consumido sob
+/// demanda na thread de UI, sempre via `&mut` e nunca compartilhado. `Send`
+/// é seguro neste embrulho dentro do app; `Sync` segue proibido.
+struct DecoderNaThread(Decoder);
+
+// Ver `DecoderNaThread`: viagem entre threads só por movimento exclusivo.
+unsafe impl Send for DecoderNaThread {}
+
 /// De onde sai cada quadro do stream: o caminho real alimenta as access
 /// units demuxadas no decodificador; o fake (só em testes) gera o quadro
 /// i sob demanda, sem pré-carregar nada.
 enum Fonte {
     Real {
         aus: Vec<Vec<u8>>,
-        decoder: Decoder,
+        decoder: DecoderNaThread,
         cursor: usize,
     },
     #[cfg(test)]
@@ -213,7 +222,7 @@ impl CoverStream {
             atual_bytes: 0,
             fonte: Fonte::Real {
                 aus,
-                decoder,
+                decoder: DecoderNaThread(decoder),
                 cursor: 0,
             },
             surface,
@@ -335,7 +344,7 @@ impl CoverStream {
                     if self.cancel.load(Ordering::Relaxed) {
                         return None;
                     }
-                    match decoder.decode(au) {
+                    match decoder.0.decode(au) {
                         Ok(Some(quadro)) => return Some(quadro),
                         Ok(None) => continue,
                         Err(_) => return None,
@@ -1078,6 +1087,31 @@ mod tests {
         )
     }
 
+    /// Uma fita fake de `total` quadros em 1280² (o tamanho do fullscreen),
+    /// gerados sob demanda sem pré-carregar nada.
+    fn fita_grande(
+        total: usize,
+        fps: f64,
+        cancel: Arc<AtomicBool>,
+        gerados: Arc<std::sync::Mutex<Vec<usize>>>,
+    ) -> CoverStream {
+        CoverStream::fake(
+            "stream-fake-1280".to_string(),
+            fps,
+            total,
+            CoverSurface::NowPlaying,
+            cancel,
+            Box::new(move |i| {
+                gerados.lock().unwrap().push(i);
+                Frame {
+                    width: 1280,
+                    height: 1280,
+                    rgb: vec![(i % 256) as u8; 1280 * 1280 * 3],
+                }
+            }),
+        )
+    }
+
     #[test]
     fn stream_fake_entrega_600_quadros_no_orcamento() {
         // 600 quadros a 60fps (10s): a fita inteira aparece, sem o teto
@@ -1102,6 +1136,30 @@ mod tests {
         }
         assert_eq!(stream.pos(), 599);
         assert_eq!(*gerados.lock().unwrap(), (0..600).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn stream_quadros_1280_no_orcamento() {
+        // 600 quadros em 1280² (o caso que a tira antiga cortava em ~41):
+        // o stream passa 1s de vídeo com 1 residente e dentro de STREAM_BYTES.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_grande(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        assert_eq!(stream.total(), 600);
+        for esperado in 0..60 {
+            assert!(
+                stream.next_frame().is_some(),
+                "quadro {esperado} some no meio"
+            );
+            assert_eq!(stream.quadros_residentes(), 1);
+            assert!(
+                stream.bytes_estimados() <= STREAM_BYTES,
+                "orçamento estourou no quadro {esperado}"
+            );
+        }
+        // Nativo preservado no fullscreen: 1280 de lado, ~6,25 MB.
+        assert_eq!(stream.current().unwrap().size(0).width.0, 1280);
+        assert_eq!(stream.bytes_estimados(), 1280 * 1280 * 4);
     }
 
     #[test]
