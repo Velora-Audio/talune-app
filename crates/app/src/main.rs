@@ -30,6 +30,70 @@ fn bounds_iniciais(salvo: Option<&settings::JanelaEstado>) -> Option<(f32, f32, 
     Some((salvo.x, salvo.y, salvo.w, salvo.h, salvo.maximizada))
 }
 
+/// Vigia o tema do SO e atualiza o global [`theme::NativeTheme`] quando
+/// muda. Linux: sinal `Settings.Changed` do portal via D-Bus (crate já
+/// presente). macOS/Windows: thread de polling do snapshot (a fonte
+/// macOS não tem canal de notificação acessível sem classe observadora
+/// ObjC; o `appearance_changed` da shell relê em paralelo).
+#[cfg(target_os = "linux")]
+fn spawn_native_watcher(cx: &mut gpui_kit::App) {
+    let (tx, rx) = async_channel::unbounded::<theme::native::NativeSnapshot>();
+    std::thread::spawn(move || {
+        let Ok(conn) = dbus::ffidisp::Connection::new_session() else {
+            log::warn!("accent do SO: sem sessao D-Bus para o vigia do portal");
+            return;
+        };
+        let regra = "sender='org.freedesktop.portal.Desktop',\
+            interface='org.freedesktop.portal.Settings',member='Changed'";
+        if let Err(e) = conn.add_match(regra) {
+            log::warn!("accent do SO: AddMatch do portal recusado: {e}");
+            return;
+        }
+        for msg in conn.incoming(1000) {
+            let membro = msg.member().map(|m| m.to_string());
+            if msg.msg_type() == dbus::MessageType::Signal && membro.as_deref() == Some("Changed") {
+                let snap = theme::native::snapshot();
+                if tx.send_blocking(snap).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    cx.spawn(async move |cx| {
+        while let Ok(snap) = rx.recv().await {
+            cx.update(|cx| theme::atualizar_snapshot(cx, snap));
+        }
+    })
+    .detach();
+}
+
+#[cfg(not(target_os = "linux"))]
+fn spawn_native_watcher(cx: &mut gpui_kit::App) {
+    let (tx, rx) = async_channel::unbounded::<theme::native::NativeSnapshot>();
+    std::thread::spawn(move || {
+        let mut ultimo = theme::native::snapshot();
+        if tx.send_blocking(ultimo).is_err() {
+            return;
+        }
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            let snap = theme::native::snapshot();
+            if snap != ultimo {
+                ultimo = snap;
+                if tx.send_blocking(snap).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    cx.spawn(async move |cx| {
+        while let Ok(snap) = rx.recv().await {
+            cx.update(|cx| theme::atualizar_snapshot(cx, snap));
+        }
+    })
+    .detach();
+}
+
 fn main() {
     env_logger::Builder::from_env(
         env_logger::Env::default()
@@ -114,7 +178,8 @@ fn main() {
         .with_assets(theme::AppAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            theme::init(cx);
+            theme::init(cx, theme::native::snapshot(), app_settings.accent_system);
+            spawn_native_watcher(cx);
             http::install(cx);
 
             // `TALUNE_SCREEN="3520,0"` abre a janela no monitor cuja origem

@@ -88,6 +88,10 @@ pub struct Settings {
     /// nunca evicta.
     #[serde(default)]
     pub cover_cache_unlimited: bool,
+    /// Accent do sistema operacional no lugar do da marca (desligado
+    /// por padrão: a marca é o contrato visual).
+    #[serde(default)]
+    pub accent_system: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -155,6 +159,7 @@ impl Default for Settings {
             window_state: None,
             cover_cache_max_gb: default_cover_cache_max_gb(),
             cover_cache_unlimited: false,
+            accent_system: false,
         }
     }
 }
@@ -251,6 +256,34 @@ mod tests {
         assert_eq!(settings.locale, Locale::Es);
         assert!(settings.prefer_discrete_gpu);
         assert_eq!(settings.ui_scale, 1.0);
+    }
+
+    #[test]
+    fn accent_system_roundtrip_preserva_valor() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            accent_system: true,
+            ..Settings::default()
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert_eq!(Settings::load(&dirs), settings);
+        assert!(Settings::load(&dirs).accent_system);
+    }
+
+    #[test]
+    fn accent_system_default_false_em_json_antigo() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        fs::create_dir_all(&dirs.config).unwrap();
+        fs::write(dirs.config.join("settings.json"), r#"{"locale":"es"}"#).unwrap();
+
+        let settings = Settings::load(&dirs);
+
+        assert!(!settings.accent_system);
+        assert!(!Settings::default().accent_system);
     }
 
     #[test]
