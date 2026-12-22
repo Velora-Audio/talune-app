@@ -214,11 +214,17 @@ mod tests {
     fn lines_settle_on_their_styles() {
         assert_eq!(
             LineStyle::settled(false),
-            LineStyle { scale: 0.9, opacity: 0.55 }
+            LineStyle {
+                scale: 0.9,
+                opacity: 0.55
+            }
         );
         assert_eq!(
             LineStyle::settled(true),
-            LineStyle { scale: 1.0, opacity: 1.0 }
+            LineStyle {
+                scale: 1.0,
+                opacity: 1.0
+            }
         );
         assert_eq!(LineStyle::settled(false).lit(), 0.0);
         assert_eq!(LineStyle::settled(true).lit(), 1.0);
