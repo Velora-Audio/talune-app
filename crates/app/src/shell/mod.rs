@@ -17,6 +17,9 @@ use crate::fake;
 use crate::i18n;
 use crate::theme::tokens::{color, size};
 
+/// Ação de segmented control: recebe a shell, o contexto e o índice.
+type AcaoIndice = Arc<dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static>;
+
 #[derive(Clone, PartialEq, Eq)]
 #[allow(dead_code)] // Mixes/Activity seguem como rotas internas sem item na sidebar (como no bkp)
 enum View {
@@ -115,6 +118,9 @@ struct DetailTrack {
 /// now-playing; a posição vem do poll do handle).
 #[derive(Clone)]
 enum OrigemDestino {
+    // Id mantido por simetria com Artist/Playlist; `abrir_origem`
+    // resolve o álbum pela faixa corrente (`open_album_da_faixa`).
+    #[allow(dead_code)]
     Album(u64),
     Artist(u64),
     Playlist(String),
@@ -1915,6 +1921,9 @@ impl Shell {
         .detach();
     }
 
+    // 9 args espelham os campos do item de sidebar; agrupar em struct
+    // tocaria os call sites sem ganho (P00b).
+    #[allow(clippy::too_many_arguments)]
     fn nav_item(
         &self,
         id: &str,
@@ -2805,7 +2814,7 @@ impl Shell {
                 if self.downloaded_tracks.contains(&t.id) {
                     self.remover_download(t.id, cx);
                 } else {
-                    self.baixar_faixas(&[t.clone()], cx);
+                    self.baixar_faixas(std::slice::from_ref(&t), cx);
                 }
             }
             (MenuAlvo::Track(t), MenuAcao::Bloquear) => {
@@ -3799,7 +3808,7 @@ impl Shell {
                     }
                     MenuEntrada::Item(rotulo, acao) => {
                         ultimo_foi_item = true;
-                        let acao_op = acao.clone();
+                        let acao_op = *acao;
                         lista = lista.child(
                             div()
                                 .id(format!("menu-item-{i}"))
@@ -5165,7 +5174,7 @@ impl Shell {
                 btn = btn
                     .cursor_pointer()
                     .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |_this, _, _, cx| {
                         let atual = handle.offset().x.as_f32();
                         let maximo = handle.max_offset().x.as_f32();
                         let novo = (atual + passo).clamp(-maximo, 0.0);
@@ -5181,7 +5190,7 @@ impl Shell {
                 .rail_scrolls
                 .borrow_mut()
                 .entry(rail.title.clone())
-                .or_insert_with(gpui_kit::ScrollHandle::new)
+                .or_default()
                 .clone();
             let mut cards = h_flex()
                 .id(format!("rail-{}", rail.title))
@@ -5667,19 +5676,13 @@ impl Shell {
                     ColecaoDados::Cards(
                         itens
                             .iter()
-                            .filter_map(|item| match item {
-                                talune_model::RecentItem::Album(a, _) => {
-                                    Some((card_of_album(a), None))
-                                }
-                                talune_model::RecentItem::Artist(a, _) => {
-                                    Some((card_of_artist(a), None))
-                                }
+                            .map(|item| match item {
+                                talune_model::RecentItem::Album(a, _) => (card_of_album(a), None),
+                                talune_model::RecentItem::Artist(a, _) => (card_of_artist(a), None),
                                 talune_model::RecentItem::Playlist(p, _) => {
-                                    Some((card_of_playlist(p), None))
+                                    (card_of_playlist(p), None)
                                 }
-                                talune_model::RecentItem::Track(t, _) => {
-                                    Some((card_of_track(t), None))
-                                }
+                                talune_model::RecentItem::Track(t, _) => (card_of_track(t), None),
                             })
                             .collect(),
                     )
@@ -5806,9 +5809,7 @@ impl Shell {
         let kind = self.collection_kind;
         let opcoes = ordenacoes_da_especie(kind);
         let selecionado = sort_idx_for(kind, self.collection_sort);
-        let acao_ordem: Arc<
-            dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static,
-        > = Arc::new(
+        let acao_ordem: AcaoIndice = Arc::new(
             move |this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
                 this.collection_sort = sort_id_for(kind, idx);
                 cx.notify();
@@ -5839,12 +5840,8 @@ impl Shell {
                 .cloned()
                 .collect();
             match self.collection_sort {
-                "alphabetical" => {
-                    itens.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
-                }
-                "artist" => {
-                    itens.sort_by(|a, b| a.artist.to_lowercase().cmp(&b.artist.to_lowercase()))
-                }
+                "alphabetical" => itens.sort_by_key(|a| a.title.to_lowercase()),
+                "artist" => itens.sort_by_key(|a| a.artist.to_lowercase()),
                 _ => {}
             }
             if itens.is_empty() {
@@ -5922,9 +5919,7 @@ impl Shell {
             .filter(|(_, c)| !self.settings.filter_explicit || !c.explicito)
             .collect();
         match self.collection_sort {
-            "alphabetical" => {
-                pares.sort_by(|a, b| a.1.title.to_lowercase().cmp(&b.1.title.to_lowercase()))
-            }
+            "alphabetical" => pares.sort_by_key(|a| a.1.title.to_lowercase()),
             "artist" => pares.sort_by(|a, b| {
                 a.1.subtitle
                     .to_lowercase()
@@ -6439,12 +6434,10 @@ impl Shell {
                                                 faixas.swap(i, j);
                                             }
                                             this.shuffle = true;
-                                            if this.ensure_engine(cx) {
-                                                if let Some(handle) = &this.engine {
-                                                    handle.send(talune_engine::Command::Shuffle(
-                                                        true,
-                                                    ));
-                                                }
+                                            if this.ensure_engine(cx)
+                                                && let Some(handle) = &this.engine
+                                            {
+                                                handle.send(talune_engine::Command::Shuffle(true));
                                             }
                                             this.play_context(
                                                 faixas,
@@ -7200,12 +7193,10 @@ impl Shell {
                                                 faixas.swap(i, j);
                                             }
                                             this.shuffle = true;
-                                            if this.ensure_engine(cx) {
-                                                if let Some(handle) = &this.engine {
-                                                    handle.send(talune_engine::Command::Shuffle(
-                                                        true,
-                                                    ));
-                                                }
+                                            if this.ensure_engine(cx)
+                                                && let Some(handle) = &this.engine
+                                            {
+                                                handle.send(talune_engine::Command::Shuffle(true));
                                             }
                                             let cover = match &this.view {
                                                 View::Detail { image, .. } => image.clone(),
@@ -7634,10 +7625,9 @@ impl Shell {
                 .as_ref()
                 .and_then(|v| v.top_hits.as_ref())
                 .is_some();
-        if tem_top_hit {
-            if let Some(hit) = self.search_v2.as_ref().and_then(|v| v.top_hits.as_ref()) {
-                content = content.child(self.top_hit_row(hit, cx));
-            }
+        if tem_top_hit && let Some(hit) = self.search_v2.as_ref().and_then(|v| v.top_hits.as_ref())
+        {
+            content = content.child(self.top_hit_row(hit, cx));
         }
         let mut rails = self.search_rails_atuais();
         if !query.is_empty() {
@@ -8043,20 +8033,20 @@ impl Shell {
 
     fn load_real(&mut self, cx: &mut Context<Self>) {
         self.recarregar_contagens();
-        if self.current_track.is_none() {
-            if let Some(ultima) = self.settings.last_track.clone() {
-                self.current_context = ultima.context.clone();
-                self.current_track = Some(CurrentNow {
-                    id: ultima.id,
-                    title: ultima.title,
-                    artist: ultima.artist,
-                    duration_secs: ultima.duration_secs,
-                    cover: ultima.cover,
-                    album_id: ultima.album_id,
-                    album_title: ultima.album_title,
-                    artist_ids: ultima.artist_ids,
-                });
-            }
+        if self.current_track.is_none()
+            && let Some(ultima) = self.settings.last_track.clone()
+        {
+            self.current_context = ultima.context.clone();
+            self.current_track = Some(CurrentNow {
+                id: ultima.id,
+                title: ultima.title,
+                artist: ultima.artist,
+                duration_secs: ultima.duration_secs,
+                cover: ultima.cover,
+                album_id: ultima.album_id,
+                album_title: ultima.album_title,
+                artist_ids: ultima.artist_ids,
+            });
         }
         // A faixa restaurada já nasce com o loop dela na barra; o
         // banco local abre junto e restaura o retrato completo dela.
@@ -8711,7 +8701,7 @@ impl Shell {
         opcoes: &[&str],
         selecionado: usize,
         cx: &mut Context<Self>,
-        acao: Arc<dyn Fn(&mut Shell, &mut Context<Self>, usize) + Send + Sync + 'static>,
+        acao: AcaoIndice,
     ) -> impl IntoElement {
         let mut linha = h_flex().flex_wrap().gap(px(4.0));
         for (i, rotulo) in opcoes.iter().enumerate() {
@@ -8771,67 +8761,63 @@ impl Shell {
             .find(|(id, _)| *id == self.settings.audio_device)
             .map(|(_, nome)| nome.clone())
             .unwrap_or_else(|| "Padrão do sistema (compartilhado)".into());
-        let acao_qualidade: Arc<
-            dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static,
-        > = Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
-            let valores = ["low", "high", "lossless", "hi_res"];
-            this.settings.quality = valores[idx.min(3)].into();
-            if let Some(q) = &this.quality_shared
-                && let Ok(mut g) = q.lock()
-            {
-                *g = crate::play::audio_quality_of(&this.settings.quality);
-            }
-            if let Some(dirs) = &this.dirs {
-                let _ = this.settings.save(dirs);
-            }
-            cx.notify();
-        });
-        let acao_crossfade: Arc<
-            dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static,
-        > = Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
-            let valores = [0u8, 3, 6, 12];
-            this.settings.crossfade_secs = valores[idx.min(3)];
-            if let Some(handle) = &this.engine {
-                handle.send(talune_engine::Command::SetCrossfade(f32::from(
-                    this.settings.crossfade_secs,
-                )));
-            }
-            if let Some(dirs) = &this.dirs {
-                let _ = this.settings.save(dirs);
-            }
-            cx.notify();
-        });
-        let acao_tocador: Arc<
-            dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static,
-        > = Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
-            this.settings.player_mode = if idx == 1 {
-                "completa".into()
-            } else {
-                "compacta".into()
-            };
-            if let Some(dirs) = &this.dirs {
-                let _ = this.settings.save(dirs);
-            }
-            cx.notify();
-        });
-        let acao_idioma: Arc<
-            dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static,
-        > = Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
-            let locales = [
-                crate::settings::Locale::PtBr,
-                crate::settings::Locale::En,
-                crate::settings::Locale::Es,
-            ];
-            let proximo = locales[idx.min(2)];
-            this.settings.locale = proximo;
-            this.strings = i18n::rail(proximo);
-            this.locale_name = i18n::locale_name(proximo).into();
-            this.carregar_home(cx);
-            if let Some(dirs) = &this.dirs {
-                let _ = this.settings.save(dirs);
-            }
-            cx.notify();
-        });
+        let acao_qualidade: AcaoIndice =
+            Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
+                let valores = ["low", "high", "lossless", "hi_res"];
+                this.settings.quality = valores[idx.min(3)].into();
+                if let Some(q) = &this.quality_shared
+                    && let Ok(mut g) = q.lock()
+                {
+                    *g = crate::play::audio_quality_of(&this.settings.quality);
+                }
+                if let Some(dirs) = &this.dirs {
+                    let _ = this.settings.save(dirs);
+                }
+                cx.notify();
+            });
+        let acao_crossfade: AcaoIndice =
+            Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
+                let valores = [0u8, 3, 6, 12];
+                this.settings.crossfade_secs = valores[idx.min(3)];
+                if let Some(handle) = &this.engine {
+                    handle.send(talune_engine::Command::SetCrossfade(f32::from(
+                        this.settings.crossfade_secs,
+                    )));
+                }
+                if let Some(dirs) = &this.dirs {
+                    let _ = this.settings.save(dirs);
+                }
+                cx.notify();
+            });
+        let acao_tocador: AcaoIndice =
+            Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
+                this.settings.player_mode = if idx == 1 {
+                    "completa".into()
+                } else {
+                    "compacta".into()
+                };
+                if let Some(dirs) = &this.dirs {
+                    let _ = this.settings.save(dirs);
+                }
+                cx.notify();
+            });
+        let acao_idioma: AcaoIndice =
+            Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
+                let locales = [
+                    crate::settings::Locale::PtBr,
+                    crate::settings::Locale::En,
+                    crate::settings::Locale::Es,
+                ];
+                let proximo = locales[idx.min(2)];
+                this.settings.locale = proximo;
+                this.strings = i18n::rail(proximo);
+                this.locale_name = i18n::locale_name(proximo).into();
+                this.carregar_home(cx);
+                if let Some(dirs) = &this.dirs {
+                    let _ = this.settings.save(dirs);
+                }
+                cx.notify();
+            });
         div()
             .w_full()
             .flex()
@@ -9511,7 +9497,7 @@ impl Shell {
                             id,
                             title: info.title.clone(),
                             artist,
-                            duration_secs: info.duration_ms.div_ceil(1000) as u32,
+                            duration_secs: info.duration_ms.div_ceil(1000),
                             cover: info.cover.clone(),
                             album_id: info.album_id.parse().ok(),
                             album_title: info.album_title.clone(),

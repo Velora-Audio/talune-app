@@ -638,26 +638,27 @@ pub fn decode_loop_frames_cancelavel(
     // Último recurso de fim de fluxo: realimenta a primeira AU (IDR) —
     // o decodificador libera o que segurava na reordenação antes dela;
     // a duplicata do primeiro quadro encerra a drenagem (não entra).
-    if !cancelado.load(Ordering::Relaxed) && frames.len() < MAX_LOOP_FRAMES {
-        if let Some(au) = &primeira_au {
-            for _ in 0..8 {
-                if cancelado.load(Ordering::Relaxed) || frames.len() >= MAX_LOOP_FRAMES {
-                    break;
-                }
-                match decode(Some(au)) {
-                    Ok(Some(quadro)) => {
-                        let duplicata = !frames.is_empty()
-                            && quadro.width == frames[0].width
-                            && quadro.height == frames[0].height
-                            && quadro.rgb == frames[0].rgb;
-                        if duplicata {
-                            break;
-                        }
-                        emitidos_flush += 1;
-                        frames.push(quadro);
+    if !cancelado.load(Ordering::Relaxed)
+        && frames.len() < MAX_LOOP_FRAMES
+        && let Some(au) = &primeira_au
+    {
+        for _ in 0..8 {
+            if cancelado.load(Ordering::Relaxed) || frames.len() >= MAX_LOOP_FRAMES {
+                break;
+            }
+            match decode(Some(au)) {
+                Ok(Some(quadro)) => {
+                    let duplicata = !frames.is_empty()
+                        && quadro.width == frames[0].width
+                        && quadro.height == frames[0].height
+                        && quadro.rgb == frames[0].rgb;
+                    if duplicata {
+                        break;
                     }
-                    _ => break,
+                    emitidos_flush += 1;
+                    frames.push(quadro);
                 }
+                _ => break,
             }
         }
     }

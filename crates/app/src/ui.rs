@@ -164,6 +164,9 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
 }
 
 #[allow(dead_code)]
+// 11 args espelham os campos da linha; agrupar em struct tocaria os
+// call sites em shell/mod.rs sem ganho (P00b).
+#[allow(clippy::too_many_arguments)]
 pub fn linha_faixa(
     idx: usize,
     name: &str,
