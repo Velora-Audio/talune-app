@@ -1,0 +1,48 @@
+[package]
+name = "talune-app"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "talune"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = { workspace = true }
+rust-embed = { workspace = true }
+log = { workspace = true }
+env_logger = { workspace = true }
+talune-model = { workspace = true }
+talune-api = { workspace = true }
+talune-player-core = { workspace = true }
+talune-playback = { workspace = true }
+talune-protocol = { workspace = true }
+talune-audio-interface = { workspace = true }
+talune-library-core = { workspace = true }
+talune-library-local = { workspace = true }
+talune-engine-dispatch = { workspace = true }
+talune-engine-pipe = { workspace = true }
+talune-tidal = { workspace = true }
+talune-engine = { workspace = true }
+talune-platform = { workspace = true }
+audio-out = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+async-channel = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+open = { workspace = true }
+anyhow = { workspace = true }
+# Conversão RGB->RGBA dos quadros da capa animada (já na árvore via gpui).
+image = { workspace = true }
+
+[dev-dependencies]
+ttf-parser = { workspace = true }
+tempfile = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = "0.9"
+
+[lints]
+workspace = true

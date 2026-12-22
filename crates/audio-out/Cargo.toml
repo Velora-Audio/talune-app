@@ -1,0 +1,29 @@
+[package]
+name = "audio-out"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa = { workspace = true }
+libc = { workspace = true }
+log = { workspace = true } # reserva de dispositivo: debug/info sem segredos
+tokio = { workspace = true } # runtime current-thread da thread da reserva
+zbus = { workspace = true, features = ["tokio"] } # ReserveDevice1 no executor tokio
+
+[target.'cfg(target_os = "macos")'.dependencies]
+coreaudio-rs = { workspace = true }
+rtrb = { workspace = true }
+objc2-audio-toolbox = { workspace = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wasapi = { workspace = true }
+
+[features]
+test-support = [] # expõe o módulo `fake` (FakeOutput/FakeFactory) para os testes dos outros crates
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+[package]
+name = "talune-engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+audio-out = { workspace = true }
+symphonia = { workspace = true }
+rusty_aac = { workspace = true }
+thiserror = { workspace = true }
+quick-xml = { workspace = true }
+libloading = "0.8" # abertura da OpenH264 em tempo de execução (h264.rs)
+rand = { workspace = true } # semente/ordem do shuffle da fila (queue.rs)
+serde = { workspace = true } # DTOs do recent_plays.json (ids+ISRCs, recent.rs)
+serde_json = { workspace = true } # leitura/escrita do recent_plays.json (recent.rs)
+
+[dev-dependencies]
+# expõe o `FakeOutput` do `audio-out` para os testes do motor
+audio-out = { workspace = true, features = ["test-support"] }
+# diretórios temporários dos testes da memória de recentes
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

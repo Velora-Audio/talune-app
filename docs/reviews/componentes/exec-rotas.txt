@@ -1,0 +1,35 @@
+Leitura apenas. Svelte = `talune-app/client/src/routes/*.svelte` (22 arquivos) · GPUI = `Talune-GPUI/crates/app/src/shell/mod.rs` (`View`:18-40, 16 variantes). Resumo: **BATE 0 · PARCIAL 11 · NAO-BATE 11**.
+
+- ArtistSection.svelte | NAO-BATE | sem variante em mod.rs:18-40; Svelte:75 `top_tracks`=lista vs Svelte:273 grade, cursor `catalogMore` Svelte:135; GPUI só tem Detail genérico mod.rs:750
+- Atividade.svelte | NAO-BATE | Svelte:75 “Minha atividade”, meses+top artistas Svelte:24; GPUI mod.rs:1046-1050 título “Atividade” + 1 frase, 0 meses/artistas
+- Auth.svelte | PARCIAL | Svelte:436 código do usuário, prazo/aguardando Svelte:446, callback `https://127.0.0.1:8788/callback?…` Svelte:510; GPUI mod.rs:1010 só botão “Entrar com código”, não exibe código/prazo
+- CarregandoRota.svelte | NAO-BATE | Svelte:8 `Esqueleto variante=grade quantidade=8`; GPUI sem estado loading: rails fake em mod.rs:140 e `api.home()` assíncrono mod.rs:157-168 sem skeleton
+- Creditos.svelte | NAO-BATE | capa url 240 Svelte:45, exibição 160px `visualizer` Svelte:220-221, abas Svelte:153/163; GPUI mod.rs:1068-1072 3 linhas fake “Artista/Produtor/Compositor Falso”, sem hero/abas/albumId
+- Detail.svelte | PARCIAL | Svelte:721 artista / Svelte:739 álbum (capa clamp teto 240px) + Svelte:931 colunas música/artista/duração/fav/menu; GPUI mod.rs:753-754 capa fixa 224×224 e mod.rs:769-798 só #/Título/Duração, faixas fake mod.rs:745-748
+- Explore.svelte | PARCIAL | Svelte:18 `LIMITE_EXPLORAR=20`, `catalogExplore` Svelte:67, filtro sessão Svelte:48; GPUI mod.rs:714 reutiliza `home_rails` (mesmos 3 trilhos fake da Home), sem convite/limite próprio
+- Feed.svelte | NAO-BATE | Svelte:14 `LIMITE_FEED=50`, `collectionFeed` Svelte:174, grupos este_mês/mês_passado/anteriores Svelte:17-19; GPUI mod.rs:725 texto fixo “Nenhuma novidade por aqui ainda.” para logado e deslogado
+- Home.svelte | PARCIAL | abas for_you/editorial/uploads Svelte:39-43, limite 20 Svelte:114, hero último ouvido Svelte:452; GPUI mod.rs:494-495 aba fixa selecionada/Editorial sem clique, uploads navega mod.rs:501, cartões fixos 176×176/99 mod.rs:526,540-543 vs Trilho fluido Svelte:503
+- Library.svelte | PARCIAL | Svelte:173 `COLECOES` 9 slugs, modos grade/lista/wip/salvar Svelte:179-228; GPUI mod.rs:313-364 todos os itens da sidebar → `Collection` único e mod.rs:734 `home_rails`
+- LibraryHistorico.svelte | NAO-BATE | dias agrupados Svelte:73, linha arte/hora/duração Svelte:123; GPUI sem variante (mod.rs:18-40), cai no placeholder Activity mod.rs:1042-1052
+- LibraryRecenteAlbum.svelte | NAO-BATE | `params.albumId` Svelte:76, resumo faixas curtidas Svelte:31-44, `CabecalhoAlbum`+lista; GPUI sem rota por albumId, só Detail genérico 224px mod.rs:753
+- LibraryRecentes.svelte | NAO-BATE | Svelte:166 h1 recentes + grade de álbuns com selos salvo/curtidas/data Svelte:225; GPUI sem variante, “recentes” da sidebar → `Collection` mod.rs:313-316
+- Mixes.svelte | PARCIAL | Svelte:60 `LIMITE=20`, `collectionMixes` Svelte:93, cursor Svelte:118, grade por seção Svelte:194; GPUI mod.rs:1019 `home_rails` da Home, sem seção/cursor/limite
+- NaoEncontrada.svelte | PARCIAL | Svelte:13-17 `Vazio` com ação `location.hash='#/'`; GPUI mod.rs:1118-1122 título+texto sem botão, ainda reusado para busca vazia mod.rs:963
+- Profile.svelte | NAO-BATE | foto 240×240 Svelte:123-124, nome Svelte:36, conta/stats/playlists Svelte:46-54; GPUI mod.rs:1058-1062 título “Perfil” + 1 frase, 0 foto/contagens/playlists
+- Queue.svelte | PARCIAL | itens reais Svelte:29, tocar Svelte:154/remover Svelte:169, pular/restaurar Svelte:115-119; GPUI painel 350px bate mod.rs:1354, mas 6 faixas fake `album_tracks().take(6)` mod.rs:1313 e sem ações
+- Search.svelte | PARCIAL | 5 filtros tudo/artists/albums/playlists/tracks Svelte:15-20, `catalogSearch` Svelte:83, top-hit+grades+lista; GPUI mod.rs:951-956 filtro local `contains` nos trilhos da Home, sem API/filtros/escopos
+- Settings.svelte | PARCIAL | Svelte:20-57 7 seções/23 itens (conta1, áudio6, aparência5, idioma1, janela4, integrações1, sobre5) + busca; GPUI mod.rs:1165-1252 só 5 linhas (GPU/discreta exclusivas GPUI, idioma estático, qualidade cíclica mod.rs:1205-1208, explícito)
+- Uploads.svelte | NAO-BATE | Svelte:217 h1 “Envios”, `uploadsList` Svelte:77, diálogos release/faixa/apagar; GPUI mod.rs:1026-1030 título “Uploads” + 1 frase, 0 itens/formulários
+- Video.svelte | NAO-BATE | Svelte:108 `<video controls playsinline>` (data base64 Svelte:35-36) + abas créditos/similar Svelte:19; GPUI `Videos` mod.rs:1039 `home_rails`, sem player nem `id`
+- ViewAll.svelte | PARCIAL | `catalogMore` cursor Svelte:75, grade Svelte:152 `minmax(4×48px=192px,1fr)` gap 12px; GPUI mod.rs:1129 achata todos os rails num trilho horizontal 176px mod.rs:526, sem cursor/paginação
+
+**Top-8 correções (estado final exato)**
+
+1. **Auth**: fluxos device+external, estados ocioso/pendente/carregando/expirado/erro; exibir `userCode` mono título/700, prazo=`expiresIn` em contagem, copiar/abrir/cancelar/novo-código, campo callback placeholder `https://127.0.0.1:8788/callback?…`.
+2. **Library + sub-rotas**: 9 slugs — álbuns/artistas/playlists grade, faixas/baixados lista, vídeos/compras `wip`, salvar (abas todas/álbuns/faixas/artistas/playlists/vídeos), não-encontrado; ordenações added/alphabetical/release/artist; Histórico por dia, Recentes com selos, RecenteAlbum por `albumId`.
+3. **Detail/ArtistSection/Creditos/Video**: artista hero `clamp(288px,28vb,432px)` vs álbum capa `clamp(192px,20vi,240px)` raio 8 (artista 999); colunas 32px+2fr+1fr(+álbum 1fr)+auto, linha 48px/capa 40px; ArtistSection top_tracks=lista vs discografia=grade com cursor; Créditos capa 160px abas créditos/info; Video player controls + abas.
+4. **Search**: filtros Tudo/Artistas/Álbuns/Playlists/Faixas com vazios próprios, `catalogSearch(termo,escopo)`, top-hit, grades paginadas por categoria, faixas em lista, recentes registradas; GPUI hoje filtra título local mod.rs:951-956.
+5. **Rails de dados (Home/Explore/Feed/Mixes/Videos)**: acabar com `home_rails` compartilhado — Home feed limite 20 + hero, Explore limite 20 + convite sessão, Feed limite 50 em 3 grupos com selo-novo, Mixes limite 20 cursor/grade por seção; cartão fluido `calc((100%-(n-1)*12px)/n)`, vídeo 16:9 (99px em 176px), artista pill.
+6. **Queue**: itens reais da fila (não `take(6)` fake), atual/futura, tocar por índice, remover só futuras, menu de contexto, pular/restaurar; manter painel 350px, cabeçalho 56px, capa 40px.
+7. **Settings**: 7 seções/23 itens acima com busca por palavras-chave; remover linhas só-GPUI (GPU/discreta) ou movê-las para seção própria; qualidade/explícito/idioma como controles reais das seções áudio/aparência/idioma.
+8. **Stubs restantes**: Atividade meses-pill (ativo=accent) + top artistas e “Sem atividade ainda”; Profile foto 240×240 + nome/seguidos/playlists; Uploads “Envios” + lista/criar release-faixa/apagar; CarregandoRota skeleton grade 8; NaoEncontrada com ação `#/` e sem reuso na busca.
