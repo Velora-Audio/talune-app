@@ -2491,10 +2491,34 @@ impl Shell {
         let cancel = Arc::new(AtomicBool::new(false));
         self.cover_cancel = Some(cancel.clone());
         let surface = self.cover_surface();
+        // O mp4 sai do disco quando já baixado (P24); senão baixa e guarda.
+        let dir = self.dirs.as_ref().map(|dirs| dirs.video_cover_cache_dir());
+        let teto = crate::cover_cache::max_bytes_das_settings(
+            self.settings.cover_cache_max_gb,
+            self.settings.cover_cache_unlimited,
+        );
         let load = crate::runtime::spawn(async move {
+            if let Some(dir) = dir.as_ref() {
+                let tamanho = crate::video_cover::size_da_url(&url);
+                // O miss não busca nada aqui (`None`): o download com
+                // retry próprio vem abaixo e guarda no disco.
+                if let Some(bytes) = crate::cover_cache::obter(&url, tamanho, dir, teto, || None) {
+                    if cancel.load(Ordering::Relaxed) {
+                        return None;
+                    }
+                    return crate::video_cover::CoverStream::from_bytes(
+                        &url, &bytes, cancel, surface,
+                    );
+                }
+            }
             let bytes = reqwest::get(&url).await.ok()?.bytes().await.ok()?;
             if cancel.load(Ordering::Relaxed) {
                 return None;
+            }
+            let bytes = bytes.to_vec();
+            if let Some(dir) = dir.as_ref() {
+                let tamanho = crate::video_cover::size_da_url(&url);
+                let _ = crate::cover_cache::guardar(&url, tamanho, dir, teto, &bytes);
             }
             crate::video_cover::CoverStream::from_bytes(&url, &bytes, cancel, surface)
         });
@@ -10903,6 +10927,12 @@ impl Shell {
             .find(|(id, _)| *id == self.settings.audio_device)
             .map(|(_, nome)| nome.clone())
             .unwrap_or_else(|| "Padrão do sistema (compartilhado)".into());
+        let uso_capas = match &self.dirs {
+            Some(dirs) => crate::cover_cache::tamanho_legivel(crate::cover_cache::tamanho_atual(
+                &dirs.video_cover_cache_dir(),
+            )),
+            None => "—".to_string(),
+        };
         let acao_qualidade: AcaoIndice =
             Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
                 let valores = ["low", "high", "lossless", "hi_res"];
@@ -10938,6 +10968,15 @@ impl Shell {
                 } else {
                     "compacta".into()
                 };
+                if let Some(dirs) = &this.dirs {
+                    let _ = this.settings.save(dirs);
+                }
+                cx.notify();
+            });
+        let acao_limite_capas: AcaoIndice =
+            Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
+                let valores = crate::cover_cache::LIMITE_OPCOES_GB;
+                this.settings.cover_cache_max_gb = valores[idx.min(valores.len() - 1)];
                 if let Some(dirs) = &this.dirs {
                     let _ = this.settings.save(dirs);
                 }
@@ -11221,6 +11260,67 @@ impl Shell {
                                             let _ = this.settings.save(dirs);
                                         }
                                         this.sync_player_cover(cx);
+                                        cx.notify();
+                                    },
+                                ),
+                            )),
+                    ))
+                    .child(self.settings_section(
+                        self.strings.cover_cache_title,
+                        self.strings.cover_cache_sub,
+                        v_flex()
+                            .w_full()
+                            .child(self.settings_row_wide(
+                                self.strings.cover_cache_limit,
+                                self.strings.cover_cache_limit_sub,
+                                self.settings_segmented(
+                                    "cover-cache-limit",
+                                    &["256 MB", "512 MB", "1 GB", "2 GB"],
+                                    crate::cover_cache::indice_do_limite(
+                                        self.settings.cover_cache_max_gb,
+                                    ),
+                                    cx,
+                                    acao_limite_capas,
+                                ),
+                            ))
+                            .child(self.settings_row(
+                                self.strings.cover_cache_unlimited,
+                                "",
+                                self.settings_switch(
+                                    "toggle-cover-cache-unlimited",
+                                    self.settings.cover_cache_unlimited,
+                                    cx,
+                                    |this: &mut Shell, cx: &mut Context<Shell>| {
+                                        this.settings.cover_cache_unlimited =
+                                            !this.settings.cover_cache_unlimited;
+                                        if let Some(dirs) = &this.dirs {
+                                            let _ = this.settings.save(dirs);
+                                        }
+                                        cx.notify();
+                                    },
+                                ),
+                            ))
+                            .child(self.settings_row(
+                                self.strings.cover_cache_used,
+                                "",
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                    .child(uso_capas),
+                            ))
+                            .child(self.settings_row(
+                                self.strings.cover_cache_clear,
+                                self.strings.cover_cache_clear_sub,
+                                self.settings_button(
+                                    "cover-cache-clear",
+                                    self.strings.cover_cache_clear,
+                                    cx,
+                                    |this: &mut Shell, cx: &mut Context<Shell>| {
+                                        if let Some(dirs) = &this.dirs {
+                                            let _ = crate::cover_cache::purge(
+                                                &dirs.video_cover_cache_dir(),
+                                            );
+                                        }
                                         cx.notify();
                                     },
                                 ),

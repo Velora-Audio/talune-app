@@ -101,6 +101,20 @@ pub fn loop_url(uuid: Option<&str>, enabled: bool, pixels: u32) -> Option<String
     ))
 }
 
+/// O tamanho servido embutido na URL (`…/640x640.mp4`): o que a chave
+/// do cache em disco usa; fora do padrão, o teto (1280).
+pub fn size_da_url(url: &str) -> u32 {
+    let cauda = url.rsplit('/').next().unwrap_or(url);
+    let base = cauda.rsplit_once('.').map(|(b, _)| b).unwrap_or(cauda);
+    match base.split_once('x') {
+        Some((largura, altura)) => match (largura.parse::<u32>(), altura.parse::<u32>()) {
+            (Ok(lado), Ok(outro)) if lado == outro && lado > 0 => lado,
+            _ => NOW_PLAYING_COVER_PX,
+        },
+        None => NOW_PLAYING_COVER_PX,
+    }
+}
+
 /// Cadência efetiva do loop: a nativa do clipe quando sã (1–240 fps,
 /// o mesmo intervalo aceito do `mdhd`/`stts`), senão o padrão de 30.
 pub fn effective_fps(fps: f64) -> f64 {
@@ -994,6 +1008,24 @@ mod tests {
             talune_model::video_cover_size(surface_pixels(CoverSurface::Player, 52)),
             80
         );
+    }
+
+    #[test]
+    fn size_da_url_le_o_servido_da_url() {
+        assert_eq!(
+            super::size_da_url("https://resources.tidal.com/videos/aa/bb/cc/640x640.mp4"),
+            640
+        );
+        assert_eq!(
+            super::size_da_url("https://resources.tidal.com/videos/aa/bb/cc/1280x1280.mp4"),
+            1280
+        );
+        // Fora do padrão, o teto: a chave nunca quebra.
+        assert_eq!(
+            super::size_da_url("https://x/y.mp4"),
+            super::NOW_PLAYING_COVER_PX
+        );
+        assert_eq!(super::size_da_url("sem-barra"), super::NOW_PLAYING_COVER_PX);
     }
 
     #[test]

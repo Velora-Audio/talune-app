@@ -80,6 +80,14 @@ pub struct Settings {
     /// window-state do Tauri; posição só volta onde o compositor a expõe.
     #[serde(default)]
     pub window_state: Option<JanelaEstado>,
+    /// Teto do cache em disco das capas animadas, em GB (1 GB por
+    /// padrão); 0 cai no sem-limite (nunca evicta).
+    #[serde(default = "default_cover_cache_max_gb")]
+    pub cover_cache_max_gb: f64,
+    /// Sem limite de disco para o cache das capas animadas: ligado,
+    /// nunca evicta.
+    #[serde(default)]
+    pub cover_cache_unlimited: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -121,6 +129,10 @@ fn default_quality() -> String {
     "lossless".into()
 }
 
+fn default_cover_cache_max_gb() -> f64 {
+    1.0
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -141,6 +153,8 @@ impl Default for Settings {
             pinned_playlists: Vec::new(),
             last_track: None,
             window_state: None,
+            cover_cache_max_gb: default_cover_cache_max_gb(),
+            cover_cache_unlimited: false,
         }
     }
 }
@@ -237,6 +251,29 @@ mod tests {
         assert_eq!(settings.locale, Locale::Es);
         assert!(settings.prefer_discrete_gpu);
         assert_eq!(settings.ui_scale, 1.0);
+    }
+
+    #[test]
+    fn cover_cache_defaults_to_1gb_limited() {
+        let settings = Settings::default();
+
+        assert_eq!(settings.cover_cache_max_gb, 1.0);
+        assert!(!settings.cover_cache_unlimited);
+    }
+
+    #[test]
+    fn cover_cache_roundtrip_preserves_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            cover_cache_max_gb: 0.5,
+            cover_cache_unlimited: true,
+            ..Settings::default()
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert_eq!(Settings::load(&dirs), settings);
     }
 
     #[cfg(unix)]
