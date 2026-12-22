@@ -310,3 +310,29 @@ Failing test: sem harness de layout — helpers puros onde houver + verificaçã
 flutua centralizada sem cortar queue/popovers).
 Run: `cargo check + cargo test` then full suite. Commit: `feat: ajustes na foto + barra full-bleed (P27)`.
 Lot: L14-chrome (P27, spark; DEPOIS do L13 — shell/mod.rs).
+
+### Task P28: linhas da Fila (e feed) em 1 linha com ellipsis
+Files: `crates/app/src/shell/mod.rs` (só ele).
+Contexto: P13 aplicou `.truncate()` nas playlists/recentes do sidebar, mas as linhas do painel da Fila
+(aside, `queue_panel`) e do feed (`feed_row`) continuam quebrando título/subtítulo em várias linhas.
+Interfaces: aplicar `.truncate()` (com `flex_1`/`min_w_0` já existentes) nos títulos/subtítulos das rows
+da Fila e do feed — mesmo padrão de `sidebar_playlist_row` (P13) e `library_row` do TidalGPUI.
+Failing test: sem harness de layout — padrão P13/P14 (helpers puros se houver + verificação manual no
+report: título longo → 1 linha com "…").
+Run: `cargo check + cargo test` then full suite. Commit: `fix: rows da fila/feed em 1 linha (P28)`.
+
+### Task P29: cor do selo segue a mesma precedência do rótulo (formato vence)
+Files: `crates/app/src/shell/mod.rs` (+ teste), `crates/app/src/theme/tokens.rs` só se faltar token.
+Diagnóstico (evidência): `quality_label_of` mostra o formato PCM (`16-BIT 44.1 KHZ`) quando há
+`stream_format`, mas a cor (`pill-quality` `:13874-13880`, barra `:14670-14683`) usa só
+`selo_hi_res()` = `actual == HiResLossless` — texto e cor com precedências diferentes, daí PCM 16/44.1
+dourado. Referência: TidalGPUI `quality_pill.rs:57-68` (cor por tier real).
+Interfaces: nova função pura `fn quality_color_of(actual: Option<AudioQuality>, stream_format: Option<(u32,u32)>) -> u32`:
+com formato → Lossless teal (`QUALITY_LOSSLESS_STROKE`? usar o par tint/stroke existente) salvo se
+hi-res de verdade (bits>=24 ou taxa>48000 → `QUALITY_HI_RES`); sem formato → `actual` mapeado por tier
+(HiResLossless/HiRes→gold, Lossless→teal, resto→ACCENT? seguir TidalGPUI); usar nos 3 call sites
+(pill border+text, barra border+text) no lugar do ternário `selo_hi_res`.
+Failing tests (TDD): `(None, Some((16,44100)))` → teal, não gold; `(HiResLossless, Some((16,44100)))` → teal
+(formato vence); `(HiResLossless, None)` → gold; `(None, None)` → cor neutra/slot.
+Run: focused tests then full suite. Commit: `fix: cor do selo segue formato+tier (P29)`.
+Lot: L13-fallbacks vira (P25+P26+P28+P29, ember; DEPOIS do L12 — shell/mod.rs).
