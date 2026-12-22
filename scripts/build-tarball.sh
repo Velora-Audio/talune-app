@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # P30: empacota o tarball linux talune-<ver>-x86_64-linux.tar.gz
 # (bin + .desktop + ícone + docs). Uso: BIN=target/release/talune ./scripts/build-tarball.sh
+# (DIST_DIR=dir temporário para o check não tocar em dist/).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BIN="${BIN:-target/debug/talune}"
 VERSION="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')"
-DIST="dist"
+DIST="${DIST_DIR:-dist}"
 STAGE="$DIST/stage/talune"
 OUT="$DIST/talune-$VERSION-x86_64-linux.tar.gz"
 

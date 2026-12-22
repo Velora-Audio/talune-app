@@ -107,13 +107,14 @@ if [[ -x "scripts/build-tarball.sh" ]]; then
   pass "script do tarball presente e executável"
   BIN="${BIN:-target/debug/talune}"
   if [[ -x "$BIN" ]]; then
-    rm -rf dist
-    if BIN="$BIN" scripts/build-tarball.sh >/dev/null 2>&1; then
-      TARBALL="$(ls dist/talune-*-x86_64-linux.tar.gz 2>/dev/null || true)"
+    # Staging temporário: nunca tocar em dist/ (binário musl, zips, dmgs alheios ao teste).
+    STAGE_ROOT="$(mktemp -d)"
+    if BIN="$BIN" DIST_DIR="$STAGE_ROOT" scripts/build-tarball.sh >/dev/null 2>&1; then
+      TARBALL="$(ls "$STAGE_ROOT"/talune-*-x86_64-linux.tar.gz 2>/dev/null || true)"
       if [[ -n "$TARBALL" ]]; then
         listing="$(tar -tzf "$TARBALL")"
         ok=1
-        for entry in "talune" "com.talune.client.desktop" "com.talune.client.svg" "THIRD-PARTY.md"; do
+        for entry in "talune" "com.talune.client.desktop" "com.talune.client.svg" "THIRD-PARTY.md" "CHANGELOG.md"; do
           echo "$listing" | grep -q "$entry" || { ok=0; echo "  ausente no tar: $entry"; }
         done
         if [[ "$ok" == "1" ]]; then
@@ -122,11 +123,12 @@ if [[ -x "scripts/build-tarball.sh" ]]; then
           fail "tarball com conteúdo incompleto ($TARBALL)"
         fi
       else
-        fail "build-tarball.sh não gerou dist/talune-*-x86_64-linux.tar.gz"
+        fail "build-tarball.sh não gerou talune-*-x86_64-linux.tar.gz em DIST_DIR"
       fi
     else
       fail "build-tarball.sh falhou com BIN=$BIN"
     fi
+    rm -rf "$STAGE_ROOT"
   else
     fail "binário ausente para o tarball ($BIN; rode cargo build primeiro)"
   fi

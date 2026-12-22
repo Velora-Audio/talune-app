@@ -31,7 +31,7 @@
         }
       ],
       "build-commands": [
-        "cargo --locked --offline build --release",
+        "cargo --locked build --release",
         "install -Dm755 target/release/talune /app/bin/talune",
         "install -Dm644 packaging/com.talune.client.desktop /app/share/applications/com.talune.client.desktop",
         "install -Dm644 packaging/com.talune.client.svg /app/share/icons/hicolor/scalable/apps/com.talune.client.svg"

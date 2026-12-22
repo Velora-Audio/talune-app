@@ -11,6 +11,9 @@ class Talune < Formula
     sha256 "REPLACE_WITH_RELEASE_SHA256_LINUX"
   end
 
+  # O tarball mac é publicado pelo CI de release (cargo build --release
+  # --target aarch64-apple-darwin empacotado como tar); o .app/.dmg local
+  # (scripts/build-macos-app.sh) é distribuído pelo Cask, não por este tarball.
   on_macos do
     url "https://github.com/talune-app/talune/releases/download/v0.1.0/talune-0.1.0-aarch64-macos.tar.gz"
     sha256 "REPLACE_WITH_RELEASE_SHA256_MACOS"
