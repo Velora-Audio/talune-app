@@ -530,7 +530,7 @@ pub struct Shell {
     cover_cancel: Option<Arc<AtomicBool>>,
     cover_timer: u64,
     _cover_task: Option<Task<()>>,
-    sidebar_scroll: gpui_kit::ScrollHandle,
+    sidebar_playlists_scroll: gpui_kit::ScrollHandle,
     sidebar_playlists: Vec<SidebarPlaylist>,
     sidebar_recentes: Vec<SidebarRecent>,
     sidebar_folders: Vec<SidebarFolder>,
@@ -2067,7 +2067,7 @@ impl Shell {
             cover_cancel: None,
             cover_timer: 0,
             _cover_task: None,
-            sidebar_scroll: gpui_kit::ScrollHandle::new(),
+            sidebar_playlists_scroll: gpui_kit::ScrollHandle::new(),
             sidebar_playlists: Vec::new(),
             sidebar_recentes: Vec::new(),
             sidebar_folders: Vec::new(),
@@ -5116,19 +5116,19 @@ impl Shell {
             None,
             cx,
         ));
-        let mut secao_playlists = v_flex().gap(px(2.0)).child(self.section_title(s.playlists));
+        let mut lista_playlists = v_flex().gap(px(2.0));
         let em_pastas: std::collections::HashSet<String> = self
             .sidebar_folders
             .iter()
             .flat_map(|f| f.playlists.iter().cloned())
             .collect();
         for folder in &self.sidebar_folders {
-            secao_playlists = secao_playlists.child(self.sidebar_folder_header(folder, cx));
+            lista_playlists = lista_playlists.child(self.sidebar_folder_header(folder, cx));
             if !self.collapsed_folders.contains(&folder.id) {
                 for uuid in &folder.playlists {
                     if let Some(item) = self.sidebar_playlists.iter().find(|p| &p.uuid == uuid) {
-                        secao_playlists =
-                            secao_playlists.child(self.sidebar_playlist_row(item, cx));
+                        lista_playlists =
+                            lista_playlists.child(self.sidebar_playlist_row(item, cx));
                     }
                 }
             }
@@ -5146,9 +5146,9 @@ impl Shell {
             }
         });
         for item in soltas {
-            secao_playlists = secao_playlists.child(self.sidebar_playlist_row(item, cx));
+            lista_playlists = lista_playlists.child(self.sidebar_playlist_row(item, cx));
         }
-        secao_playlists = secao_playlists.child(
+        lista_playlists = lista_playlists.child(
             div()
                 .id("side-new-playlist")
                 .cursor_pointer()
@@ -5193,6 +5193,25 @@ impl Shell {
                         }),
                 ),
         );
+        // Só a lista rola: o título da seção fica fixo acima da área
+        // rolável e nav/coleção/recentes/ajustes nunca se movem.
+        let secao_playlists = v_flex()
+            .flex_1()
+            .min_h_0()
+            .gap(px(2.0))
+            .child(self.section_title(s.playlists))
+            .child(
+                div()
+                    .id("sidebar-playlists-scroll")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.sidebar_playlists_scroll)
+                    .child(lista_playlists),
+            );
 
         v_flex()
             .w(if recolhida { px(72.0) } else { px(size::RAIL) })
@@ -5264,13 +5283,15 @@ impl Shell {
             .child(
                 div()
                     .id("sidebar-nav")
+                    .flex()
+                    .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.sidebar_scroll)
                     .child(
                         v_flex()
                             .w_full()
+                            .flex_1()
+                            .min_h_0()
                             .gap(px(16.0))
                             .child(
                                 v_flex()
