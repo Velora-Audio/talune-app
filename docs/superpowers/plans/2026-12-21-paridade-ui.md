@@ -252,9 +252,12 @@ Lot: L11-stream (P23, spark).
 ### Task P24: cache em disco dos mp4 + limite em GB nas settings (porte de `image_cache.rs`)
 Files: `crates/app/src/video_cover.rs` (leitura via cache), novo `crates/app/src/cover_cache.rs`
 (ou módulo equivalente), `crates/app/src/settings.rs`, UI de Ajustes, `crates/platform/src/paths.rs`.
-Referência provada (ler, não copiar cegamente): TidalGPUI/source commit `bff96c0`
-"cache de capas em disco com LRU, teto e prefetch" — `crates/app/src/image_cache.rs` (814 linhas:
-LRU por mtime, teto, prefetch) + `settings.rs` (campos, 79 linhas) + `shell/pages/settings/storage.rs` (UI).
+Referência provada, duas pontas (ler, não copiar cegamente):
+(a) motor: TidalGPUI/source commit `bff96c0` "cache de capas em disco com LRU, teto e prefetch" —
+`crates/app/src/image_cache.rs` (814 linhas: LRU por mtime, teto, prefetch);
+(b) produto: talune-client Svelte — bloco "Armazenamento em disco das capas" + "Limpar cache de capas"
+(`capas.armazenamento`, `routes/Settings.svelte` + `settings.test.ts:343`, orçamento na wire 1.19
+`talune-protocol`: `cover.quality` depreciado, cache ligado na 1.19 — ver commits `146d776`/`50de41f`).
 Interfaces: cachear os BYTES do mp4 (não os quadros: 1280p/10s ≈ poucos MB) em `cache/video-covers/`,
 chave `uuid+size`; `fn obter(url, http, cache_dir, max_bytes) -> bytes` com LRU por mtime e evicção
 enquanto passar do teto; settings `cover_cache_max_gb: f64` + `cover_cache_unlimited: bool`
