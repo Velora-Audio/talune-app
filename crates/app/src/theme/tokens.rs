@@ -90,6 +90,32 @@ pub mod color {
     pub const VELO_NEVOA: u32 = 0x0000009E;
     /// `--tl-fila-fundo`: surface 42% sobre background.
     pub const FILA_FUNDO: u32 = 0x0A0A0BFF;
+
+    /// Tint do accent (alpha 0x1A, como `ACCENT_TINT`) preservando o RGB
+    /// do accent recebido — o alpha do derivado é fixo, o do original não
+    /// vaza. Sobre a marca reproduz `ACCENT_TINT`.
+    pub fn accent_tint(accent: u32) -> u32 {
+        (accent & 0xFFFFFF00) | 0x1A
+    }
+
+    /// Accent clareado rumo ao branco (40%), preservando o alpha.
+    pub fn accent_brilhante(accent: u32) -> u32 {
+        mix_rgb(accent, 0xFFFFFFFF, 0.4)
+    }
+
+    /// Accent escurecido rumo ao preto (30%), preservando o alpha.
+    pub fn accent_pressionado(accent: u32) -> u32 {
+        mix_rgb(accent, 0x000000FF, 0.3)
+    }
+
+    fn mix_rgb(origem: u32, destino: u32, fator: f32) -> u32 {
+        let canal = |shift: u32| -> u32 {
+            let a = ((origem >> shift) & 0xFF) as f32;
+            let b = ((destino >> shift) & 0xFF) as f32;
+            (a + (b - a) * fator).round().clamp(0.0, 255.0) as u32
+        };
+        (canal(24) << 24) | (canal(16) << 16) | (canal(8) << 8) | (origem & 0xFF)
+    }
 }
 
 #[allow(dead_code)] // idem: contrato do CSS, uso cresce com as telas

@@ -598,6 +598,13 @@ pub struct Shell {
     focus: FocusHandle,
     _home_task: Option<Task<()>>,
     _play_task: Option<Task<()>>,
+    /// Assinaturas vivas do tema nativo: redesenha quando o global muda
+    /// e relê o snapshot quando o SO troca a aparência da janela.
+    _vigia_tema: gpui_kit::Subscription,
+    _vigia_aparencia: gpui_kit::Subscription,
+    /// Transparência já aplicada via `set_background_appearance`
+    /// (a janela nasce com ela; o toggle reaplica no render seguinte).
+    fundo_transparencia_aplicado: bool,
 }
 
 /// Maiúsculas com respiro (o GPUI não expõe tracking): hair space entre letras.
@@ -1947,6 +1954,7 @@ impl Shell {
         gpu_label: String,
     ) -> Self {
         let locale = settings.locale;
+        let transparencia_ini = settings.transparency;
         let estado_menu_global = std::sync::Arc::new(std::sync::Mutex::new(
             crate::globalmenu::EstadoMenuGlobal::default(),
         ));
@@ -1992,6 +2000,15 @@ impl Shell {
         };
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
+        // Tema nativo: redesenha quando o global muda (watcher/toggle) e
+        // relê a foto do SO quando a plataforma troca a aparência.
+        let vigia_tema = cx.observe_global::<crate::theme::NativeTheme>(|_, cx| {
+            cx.notify();
+        });
+        let vigia_aparencia = window.observe_window_appearance(|_window, cx| {
+            let snap = crate::theme::native::snapshot();
+            crate::theme::atualizar_snapshot(cx, snap);
+        });
         let search_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(i18n::rail(locale).search));
         cx.subscribe(&search_input, |this, _, event, cx| {
@@ -2181,6 +2198,9 @@ impl Shell {
             focus: focus_handle,
             _home_task: None,
             _play_task: None,
+            _vigia_tema: vigia_tema,
+            _vigia_aparencia: vigia_aparencia,
+            fundo_transparencia_aplicado: transparencia_ini,
         };
         this.recarregar_contagens();
         this.library_stats = this.contagens.as_ref().map(|c| {
@@ -2789,7 +2809,7 @@ impl Shell {
                         .bottom(px(8.0))
                         .w(px(2.0))
                         .rounded(px(999.0))
-                        .bg(gpui_kit::rgba(color::ACCENT)),
+                        .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx))),
                 )
             })
             .when(!recolhida, |d| {
@@ -2809,7 +2829,7 @@ impl Shell {
                     div()
                         .text_size(px(11.0))
                         .text_color(gpui_kit::rgba(if active {
-                            color::ACCENT
+                            crate::theme::accent_or_brand(cx)
                         } else {
                             color::TEXT_MUTED
                         }))
@@ -4285,7 +4305,7 @@ impl Shell {
                         .py(px(6.0))
                         .rounded(px(size::RADIUS_MD))
                         .border_1()
-                        .border_color(gpui_kit::rgba(color::ACCENT))
+                        .border_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                         .bg(gpui_kit::rgba(color::SURFACE_RAISED))
                         .child(
                             div()
@@ -4333,7 +4353,7 @@ impl Shell {
                                 .px(px(10.0))
                                 .py(px(4.0))
                                 .rounded(px(size::RADIUS_MD))
-                                .bg(gpui_kit::rgba(color::ACCENT))
+                                .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| this.submit_prompt(cx)))
                                 .child(
@@ -5694,7 +5714,7 @@ impl Shell {
                 div()
                     .text_size(px(11.0))
                     .font_weight(gpui_kit::FontWeight::MEDIUM)
-                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                     .child(tracked_caps("Música")),
             )
             .child(
@@ -5782,7 +5802,7 @@ impl Shell {
                         .child(
                             div()
                                 .text_size(px(11.0))
-                                .text_color(gpui_kit::rgba(color::ACCENT))
+                                .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                 .child(tracked_caps(self.strings.continue_listening)),
                         )
                         .child(
@@ -5831,6 +5851,7 @@ impl Shell {
 
     fn home(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.strings;
+        let accent = crate::theme::accent_or_brand(cx);
         let tab = |label: &str, selected: bool| {
             div()
                 .h(px(32.0))
@@ -5839,8 +5860,8 @@ impl Shell {
                 .px(px(12.0))
                 .rounded(px(999.0))
                 .when(selected, |d| {
-                    d.bg(gpui_kit::rgba(0x33FFEE1A))
-                        .text_color(gpui_kit::rgba(color::ACCENT))
+                    d.bg(gpui_kit::rgba(color::accent_tint(accent)))
+                        .text_color(gpui_kit::rgba(accent))
                 })
                 .when(!selected, |d| {
                     d.text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
@@ -6897,7 +6918,7 @@ impl Shell {
             .py(px(space::XS))
             .rounded(px(size::RADIUS_MD))
             .border_1()
-            .border_color(gpui_kit::rgba(color::ACCENT))
+            .border_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| match caminho.clone() {
                 Some(caminho) => this.carregar_shelf_page(caminho, cx),
@@ -6906,7 +6927,7 @@ impl Shell {
             .child(
                 div()
                     .text_size(px(14.0))
-                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                     .child(self.strings.search_retry),
             )
     }
@@ -7199,7 +7220,7 @@ impl Shell {
                                 .left(px(0.0))
                                 .size(px(space::SM))
                                 .rounded(px(size::RADIUS_PILL))
-                                .bg(gpui_kit::rgba(color::ACCENT)),
+                                .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx))),
                         )
                     }),
             )
@@ -7277,7 +7298,7 @@ impl Shell {
                             .py(px(space::XS))
                             .rounded(px(size::RADIUS_MD))
                             .border_1()
-                            .border_color(gpui_kit::rgba(color::ACCENT))
+                            .border_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.carregar_feed(cx);
@@ -7285,7 +7306,7 @@ impl Shell {
                             .child(
                                 div()
                                     .text_size(px(14.0))
-                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .child(self.strings.search_retry),
                             ),
                     )
@@ -8131,7 +8152,7 @@ impl Shell {
                                 div()
                                     .text_size(px(11.0))
                                     .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .child(tracked_caps(self.strings.artist_label)),
                             )
                         })
@@ -8289,7 +8310,7 @@ impl Shell {
                 div()
                     .w_full()
                     .text_size(px(14.0))
-                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                     .child(aviso.clone()),
             );
         }
@@ -8397,7 +8418,7 @@ impl Shell {
                             .cursor_pointer()
                             .text_size(px(13.0))
                             .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                             .on_click(cx.listener({
                                 let titulo_artista = title.to_string();
                                 let imagem_artista = image.clone();
@@ -8528,7 +8549,11 @@ impl Shell {
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
-                                                .child(icon_sized("bx-play", color::ACCENT, 18.0)),
+                                                .child(icon_sized(
+                                                    "bx-play",
+                                                    crate::theme::accent_or_brand(cx),
+                                                    18.0,
+                                                )),
                                         )
                                     }),
                             )
@@ -8572,7 +8597,11 @@ impl Shell {
                                                                 gpui_kit::FontWeight::MEDIUM,
                                                             )
                                                             .text_color(if tocando {
-                                                                gpui_kit::rgba(color::ACCENT)
+                                                                gpui_kit::rgba(
+                                                                    crate::theme::accent_or_brand(
+                                                                        cx,
+                                                                    ),
+                                                                )
                                                             } else {
                                                                 gpui_kit::rgba(color::TEXT_PRIMARY)
                                                             })
@@ -8959,7 +8988,7 @@ impl Shell {
                             d.child(
                                 div()
                                     .text_size(px(11.0))
-                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .child(tracked_caps(rotulo)),
                             )
                         })
@@ -9530,7 +9559,7 @@ impl Shell {
                         div()
                             .text_size(px(11.0))
                             .font_weight(gpui_kit::FontWeight::MEDIUM)
-                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                             .child(tracked_caps(rotulo)),
                     )
                     .child(
@@ -9646,7 +9675,7 @@ impl Shell {
                                 .py(px(space::XS))
                                 .rounded(px(size::RADIUS_MD))
                                 .border_1()
-                                .border_color(gpui_kit::rgba(color::ACCENT))
+                                .border_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.run_search(cx);
@@ -9694,7 +9723,7 @@ impl Shell {
                                 div()
                                     .text_size(px(14.0))
                                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .child(rotulo_sugestao),
                             ),
                     ),
@@ -10010,7 +10039,7 @@ impl Shell {
                                 .w(px(6.0))
                                 .h(px(6.0))
                                 .rounded(px(999.0))
-                                .bg(gpui_kit::rgba(color::ACCENT)),
+                                .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx))),
                         )
                     },
                 ));
@@ -10142,7 +10171,7 @@ impl Shell {
                     .text_size(px(13.0))
                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                     .text_color(gpui_kit::rgba(if marcada {
-                        color::ACCENT
+                        crate::theme::accent_or_brand(cx)
                     } else {
                         color::TEXT_SECONDARY
                     }))
@@ -10416,7 +10445,11 @@ impl Shell {
             .items_center()
             .gap(px(16.0))
             .pt(px(48.0))
-            .child(icon_sized("simbolo", color::ACCENT, 28.0))
+            .child(icon_sized(
+                "simbolo",
+                crate::theme::accent_or_brand(cx),
+                28.0,
+            ))
             .child(self.page_title("Entrar no TIDAL"));
         if let Some(code) = &self.auth_code {
             let remaining = self
@@ -10442,7 +10475,7 @@ impl Shell {
                 .child(
                     div()
                         .text_size(px(14.0))
-                        .text_color(gpui_kit::rgba(color::ACCENT))
+                        .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                         .child(code.verification_uri_complete.clone()),
                 )
                 .child(
@@ -10521,7 +10554,7 @@ impl Shell {
                         .py(px(10.0))
                         .rounded(px(size::RADIUS_MD))
                         .cursor_pointer()
-                        .bg(gpui_kit::rgba(color::ACCENT))
+                        .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                         .text_color(gpui_kit::rgba(color::BACKGROUND))
                         .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                         .on_click(cx.listener(|this, _, _, cx| this.start_login(cx)))
@@ -10884,12 +10917,12 @@ impl Shell {
             .rounded(px(999.0))
             .border_1()
             .border_color(gpui_kit::rgba(if ligado {
-                color::ACCENT
+                crate::theme::accent_or_brand(cx)
             } else {
                 color::BORDER
             }))
             .bg(gpui_kit::rgba(if ligado {
-                color::ACCENT_TINT
+                color::accent_tint(crate::theme::accent_or_brand(cx))
             } else {
                 color::SURFACE_RAISED
             }))
@@ -10904,7 +10937,7 @@ impl Shell {
                     .h(px(12.0))
                     .rounded(px(999.0))
                     .bg(gpui_kit::rgba(if ligado {
-                        color::ACCENT
+                        crate::theme::accent_or_brand(cx)
                     } else {
                         color::TEXT_SECONDARY
                     })),
@@ -10958,12 +10991,12 @@ impl Shell {
                     .rounded(px(size::RADIUS_MD))
                     .border_1()
                     .border_color(gpui_kit::rgba(if marcado {
-                        color::ACCENT
+                        crate::theme::accent_or_brand(cx)
                     } else {
                         color::BORDER
                     }))
                     .bg(gpui_kit::rgba(if marcado {
-                        color::ACCENT_TINT
+                        color::accent_tint(crate::theme::accent_or_brand(cx))
                     } else {
                         color::SURFACE_RAISED
                     }))
@@ -11293,6 +11326,27 @@ impl Shell {
                                 ),
                             ))
                             .child(self.settings_row(
+                                self.strings.accent_system_title,
+                                self.strings.accent_system_sub,
+                                self.settings_switch(
+                                    "toggle-accent-system",
+                                    self.settings.accent_system,
+                                    cx,
+                                    |this: &mut Shell, cx: &mut Context<Shell>| {
+                                        this.settings.accent_system =
+                                            !this.settings.accent_system;
+                                        crate::theme::set_accent_enabled(
+                                            cx,
+                                            this.settings.accent_system,
+                                        );
+                                        if let Some(dirs) = &this.dirs {
+                                            let _ = this.settings.save(dirs);
+                                        }
+                                        cx.notify();
+                                    },
+                                ),
+                            ))
+                            .child(self.settings_row(
                                 "Selo de qualidade",
                                 "Mostra o selo de qualidade do áudio no tocador. Desligado esconde o selo.",
                                 self.settings_switch(
@@ -11613,7 +11667,7 @@ impl Shell {
                                     div()
                                         .pt(px(8.0))
                                         .text_size(px(12.0))
-                                        .text_color(gpui_kit::rgba(color::ACCENT))
+                                        .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                         .child(
                                             "GPU dedicada indisponível; usando a GPU padrão.",
                                         ),
@@ -12625,7 +12679,7 @@ impl Shell {
                     div()
                         .text_size(px(11.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
-                        .text_color(gpui_kit::rgba(color::ACCENT))
+                        .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                         .child(tracked_caps(self.strings.queue_now)),
                 )
                 .child(
@@ -12678,7 +12732,7 @@ impl Shell {
                             .id("queue-clear")
                             .cursor_pointer()
                             .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if this.ensure_engine(cx)
                                     && let Some(handle) = &this.engine
@@ -12848,7 +12902,7 @@ impl Shell {
                             .id("queue-close")
                             .cursor_pointer()
                             .text_size(px(12.0))
-                            .text_color(gpui_kit::rgba(color::ACCENT))
+                            .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.queue_open = false;
                                 cx.notify();
@@ -12910,7 +12964,7 @@ impl Shell {
                                     .id("lyrics-expand")
                                     .cursor_pointer()
                                     .text_size(px(12.0))
-                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.now_lyrics_open = true;
                                         this.go_to(View::NowPlaying, cx);
@@ -12922,7 +12976,7 @@ impl Shell {
                                     .id("lyrics-close")
                                     .cursor_pointer()
                                     .text_size(px(12.0))
-                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.lyrics_panel_open = false;
                                         cx.notify();
@@ -13050,7 +13104,7 @@ impl Shell {
                     .id(format!("lyrics-{prefixo}-retry"))
                     .cursor_pointer()
                     .text_size(px(12.0))
-                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.fetch_lyrics_current(cx);
                     }))
@@ -13258,8 +13312,12 @@ impl Shell {
                                     .border_color(gpui_kit::rgba(color::BORDER))
                                     .cursor_pointer()
                                     .when(self.queue_open, |d| {
-                                        d.bg(gpui_kit::rgba(color::ACCENT_TINT))
-                                            .border_color(gpui_kit::rgba(color::ACCENT))
+                                        d.bg(gpui_kit::rgba(color::accent_tint(
+                                            crate::theme::accent_or_brand(cx),
+                                        )))
+                                        .border_color(
+                                            gpui_kit::rgba(crate::theme::accent_or_brand(cx)),
+                                        )
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.queue_open = !this.queue_open;
@@ -13283,8 +13341,12 @@ impl Shell {
                                         .border_color(gpui_kit::rgba(color::BORDER))
                                         .cursor_pointer()
                                         .when(self.now_lyrics_open, |d| {
-                                            d.bg(gpui_kit::rgba(color::ACCENT_TINT))
-                                                .border_color(gpui_kit::rgba(color::ACCENT))
+                                            d.bg(gpui_kit::rgba(color::accent_tint(
+                                                crate::theme::accent_or_brand(cx),
+                                            )))
+                                            .border_color(gpui_kit::rgba(
+                                                crate::theme::accent_or_brand(cx),
+                                            ))
                                         })
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             let abrir = !this.now_lyrics_open;
@@ -13488,7 +13550,7 @@ impl Shell {
                                             .child(icon_sized(
                                                 "bx-shuffle",
                                                 if self.shuffle {
-                                                    color::ACCENT
+                                                    crate::theme::accent_or_brand(cx)
                                                 } else {
                                                     color::TEXT_SECONDARY
                                                 },
@@ -13575,7 +13637,7 @@ impl Shell {
                                                 if self.repeat_mode
                                                     != talune_engine::RepeatMode::Off
                                                 {
-                                                    color::ACCENT
+                                                    crate::theme::accent_or_brand(cx)
                                                 } else {
                                                     color::TEXT_SECONDARY
                                                 },
@@ -13749,7 +13811,7 @@ impl Shell {
                                                         if self.current_track.as_ref().is_some_and(|c| {
                                                             self.liked_tracks.contains(&c.id)
                                                         }) {
-                                                            color::ACCENT
+                                                            crate::theme::accent_or_brand(cx)
                                                         } else {
                                                             color::TEXT_SECONDARY
                                                         },
@@ -13868,7 +13930,7 @@ impl Shell {
                                                                 .w(relative(fracao))
                                                                 .h(px(4.0))
                                                                 .rounded(px(999.0))
-                                                                .bg(gpui_kit::rgba(color::ACCENT)),
+                                                                .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx))),
                                                         )
                                                         .when(self.seek_hover || self.seek_dragging, |d| {
                                                             d.child(
@@ -13882,7 +13944,7 @@ impl Shell {
                                                                     .h(px(12.0))
                                                                     .rounded(px(999.0))
                                                                     .border_2()
-                                                                    .border_color(gpui_kit::rgba(color::ACCENT_TINT))
+                                                                    .border_color(gpui_kit::rgba(color::accent_tint(crate::theme::accent_or_brand(cx))))
                                                                     .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
                                                             )
                                                         }),
@@ -14013,7 +14075,7 @@ impl Shell {
                                                     .h(px(12.0))
                                                     .rounded(px(999.0))
                                                     .border_2()
-                                                    .border_color(gpui_kit::rgba(color::ACCENT_TINT))
+                                                    .border_color(gpui_kit::rgba(color::accent_tint(crate::theme::accent_or_brand(cx))))
                                                     .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
                                             )
                                         }),
@@ -14029,7 +14091,7 @@ impl Shell {
                                     .child(icon_sized(
                                         "bx-captions",
                                         if self.lyrics_panel_open {
-                                            color::ACCENT
+                                            crate::theme::accent_or_brand(cx)
                                         } else {
                                             color::TEXT_SECONDARY
                                         },
@@ -14047,7 +14109,7 @@ impl Shell {
                                     .child(icon_sized(
                                         "bx-queue",
                                         if self.queue_open {
-                                            color::ACCENT
+                                            crate::theme::accent_or_brand(cx)
                                         } else {
                                             color::TEXT_SECONDARY
                                         },
@@ -14160,7 +14222,7 @@ impl Shell {
                             .w(relative(fracao))
                             .h(px(4.0))
                             .rounded(px(999.0))
-                            .bg(gpui_kit::rgba(color::ACCENT)),
+                            .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx))),
                     )
                     .when(self.seek_hover || self.seek_dragging, |d| {
                         d.child(
@@ -14174,7 +14236,9 @@ impl Shell {
                                 .h(px(12.0))
                                 .rounded(px(999.0))
                                 .border_2()
-                                .border_color(gpui_kit::rgba(color::ACCENT_TINT))
+                                .border_color(gpui_kit::rgba(color::accent_tint(
+                                    crate::theme::accent_or_brand(cx),
+                                )))
                                 .bg(gpui_kit::rgba(color::TEXT_PRIMARY)),
                         )
                     }),
@@ -14197,7 +14261,7 @@ impl Shell {
                     .child(icon_sized(
                         "bx-shuffle",
                         if self.shuffle {
-                            color::ACCENT
+                            crate::theme::accent_or_brand(cx)
                         } else {
                             color::TEXT_SECONDARY
                         },
@@ -14272,7 +14336,7 @@ impl Shell {
                     .child(icon_sized(
                         "bx-repeat",
                         if self.repeat_mode != talune_engine::RepeatMode::Off {
-                            color::ACCENT
+                            crate::theme::accent_or_brand(cx)
                         } else {
                             color::TEXT_SECONDARY
                         },
@@ -14493,7 +14557,7 @@ impl Shell {
                                             .as_ref()
                                             .is_some_and(|c| self.liked_tracks.contains(&c.id))
                                         {
-                                            color::ACCENT
+                                            crate::theme::accent_or_brand(cx)
                                         } else {
                                             color::TEXT_SECONDARY
                                         },
@@ -14579,7 +14643,7 @@ impl Shell {
                             .child(ctrl(
                                 "bx-captions",
                                 if self.lyrics_panel_open {
-                                    color::ACCENT
+                                    crate::theme::accent_or_brand(cx)
                                 } else {
                                     color::TEXT_SECONDARY
                                 },
@@ -14838,7 +14902,11 @@ impl Shell {
                                                             .rounded(px(999.0))
                                                             .border_2()
                                                             .border_color(gpui_kit::rgba(
-                                                                color::ACCENT_TINT,
+                                                                color::accent_tint(
+                                                                    crate::theme::accent_or_brand(
+                                                                        cx,
+                                                                    ),
+                                                                ),
                                                             ))
                                                             .bg(gpui_kit::rgba(
                                                                 color::TEXT_PRIMARY,
@@ -14940,6 +15008,14 @@ impl Render for Shell {
         if view_key != self.last_view_key {
             self.last_view_key = view_key;
             self.scroll.set_offset(gpui_kit::point(px(0.0), px(0.0)));
+        }
+        // Transparência: reaplica o fundo da janela quando o toggle muda
+        // o valor (o closure do toggle não tem `Window` à mão).
+        if self.fundo_transparencia_aplicado != self.settings.transparency {
+            window.set_background_appearance(crate::theme::background_appearance(
+                self.settings.transparency,
+            ));
+            self.fundo_transparencia_aplicado = self.settings.transparency;
         }
         if (self.ui_scale - 1.0).abs() > f32::EPSILON {
             let rem = px(16.0 * self.ui_scale);
