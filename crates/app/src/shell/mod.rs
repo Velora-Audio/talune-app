@@ -9,7 +9,8 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     AppContext, Bounds, ClickEvent, ClipboardItem, Context, Entity, FocusHandle,
     InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ObjectFit, ParentElement, Pixels,
-    Render, StatefulInteractiveElement, Styled, StyledImage, Task, Window, div, img, px, relative,
+    Render, StatefulInteractiveElement, Styled, StyledImage, Task, Window, div, img,
+    linear_color_stop, linear_gradient, px, relative,
 };
 use talune_tidal::api::TidalApi;
 
@@ -380,6 +381,9 @@ pub struct Shell {
     back_stack: Vec<View>,
     forward_stack: Vec<View>,
     detail_album_id: Option<u64>,
+    /// O álbum do detail aberto (linha de meta e rodapé do Svelte),
+    /// guardado do `api.album()` que os ramos álbum/track já buscam.
+    detail_album_meta: Option<talune_model::Album>,
     detail_id: Option<String>,
     detail_followers: Option<u64>,
     detail_albums: Vec<fake::Card>,
@@ -741,6 +745,48 @@ fn formatar_data_lancamento(iso: &str, strings: &i18n::RailStrings) -> Option<St
             .replace("{m}", nome)
             .replace("{y}", &ano.to_string()),
     )
+}
+
+/// As partes da linha de detalhes do álbum (`CabecalhoAlbum.svelte`,
+/// `detalhes`): ano · "N faixas" · duração (`fmt_mmss`). Sem ano quando
+/// o TIDAL não mandou `release_date`; o rodapé (`rodape-album`) usa as
+/// mesmas partes sem o ano.
+fn partes_album(
+    album: &talune_model::Album,
+    strings: &i18n::RailStrings,
+    com_ano: bool,
+) -> Vec<String> {
+    let mut partes = Vec::new();
+    if com_ano
+        && let Some(ano) = album
+            .release_date
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| d.len() >= 4)
+            .and_then(|d| d.get(..4))
+            .filter(|a| a.chars().all(|c| c.is_ascii_digit()))
+    {
+        partes.push(ano.to_string());
+    }
+    if album.number_of_tracks > 0 {
+        let rotulo = if album.number_of_tracks == 1 {
+            strings.tracks_one
+        } else {
+            strings.tracks_many
+        };
+        partes.push(format!("{} {rotulo}", album.number_of_tracks));
+    }
+    if album.duration_secs > 0 {
+        partes.push(fmt_mmss(f64::from(album.duration_secs)));
+    }
+    partes
+}
+
+/// A linha de detalhes do cabeçalho do álbum (`CabecalhoAlbum.svelte`,
+/// `detalhes`): ano · "N faixas" · duração (`fmt_mmss`). Sem ano quando
+/// o TIDAL não mandou `release_date`.
+fn meta_album(album: &talune_model::Album, strings: &i18n::RailStrings) -> String {
+    partes_album(album, strings, true).join(" · ")
 }
 
 /// Os tocados recentes viram linhas da barra como no bkp: só
@@ -1353,6 +1399,7 @@ impl Shell {
             back_stack: Vec::new(),
             forward_stack: Vec::new(),
             detail_album_id: None,
+            detail_album_meta: None,
             detail_id: None,
             detail_followers: None,
             detail_albums: Vec::new(),
@@ -5358,6 +5405,7 @@ impl Shell {
         self.detail_tracks = Vec::new();
         self.detail_video_cover = None;
         self.detail_album_id = None;
+        self.detail_album_meta = None;
         self.detail_id = Some(card.id.clone());
         self.detail_followers = None;
         self.detail_albums = Vec::new();
@@ -5458,6 +5506,7 @@ impl Shell {
                                 image: cover,
                                 tipo: fake::CardTipo::Album,
                             };
+                            shell.detail_album_meta = album;
                             shell.refresh_cover_loop(cx);
                         }
                         cx.notify();
@@ -5599,6 +5648,7 @@ impl Shell {
                     shell.detail_tracks = rows_of(&page.items);
                     if let Ok(album) = album {
                         shell.detail_album_id = Some(album.id.0);
+                        shell.detail_album_meta = Some(album.clone());
                         shell.album_video_covers.insert(
                             album.id.0,
                             album.video_cover.clone().filter(|u| !u.is_empty()),
@@ -6329,7 +6379,13 @@ impl Shell {
                 ),
             );
         }
-        cabecalho = cabecalho.child(div().absolute().inset_0().bg(gpui_kit::rgba(0x00000099)));
+        // Véu em degradê sobre a foto (o Svelte escurece a base do herói):
+        // transparente no topo, quase opaco embaixo para o texto ler.
+        cabecalho = cabecalho.child(div().absolute().inset_0().bg(linear_gradient(
+            180.0,
+            linear_color_stop(gpui_kit::rgba(0x00000000), 0.0),
+            linear_color_stop(gpui_kit::rgba(0x00000099), 1.0),
+        )));
         let ctx_play = contexto_artist.clone();
         let top5_play = top5.clone();
         let ctx_shuffle = contexto_artist.clone();
@@ -6502,8 +6558,11 @@ impl Shell {
                                 .child(
                                     div()
                                         .id("artist-share")
-                                        .px(px(16.0))
-                                        .py(px(8.0))
+                                        .w(px(32.0))
+                                        .h(px(32.0))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
                                         .rounded(px(size::RADIUS_MD))
                                         .border_1()
                                         .border_color(gpui_kit::rgba(color::BORDER))
@@ -6518,7 +6577,7 @@ impl Shell {
                                             }
                                             cx.notify();
                                         }))
-                                        .child(self.strings.share_label),
+                                        .child(icon_sized("bx-globe", color::TEXT_SECONDARY, 16.0)),
                                 ),
                         ),
                 ),
@@ -6675,6 +6734,9 @@ impl Shell {
                 );
             }
         }
+        // Populares em 2 colunas como o Svelte (`Detail.svelte`, faixas em
+        // 2 colunas): as linhas ocupam metade da largura e quebram linha.
+        let mut grade_populares = h_flex().w_full().flex_wrap();
         for (i, track) in top5.iter().enumerate() {
             let tocando = self
                 .current_track
@@ -6698,10 +6760,10 @@ impl Shell {
             let ctx_info = contexto_artist.clone();
             let top5_info = top5.clone();
             let faixas_menu = top5.clone();
-            populares = populares.child(
+            grade_populares = grade_populares.child(
                 div()
                     .id(format!("artist-track-{i}"))
-                    .w_full()
+                    .w(relative(0.5))
                     .rounded(px(size::RADIUS_SM))
                     .border_b_1()
                     .border_color(gpui_kit::rgba(color::BORDER))
@@ -6872,6 +6934,9 @@ impl Shell {
                     ),
             );
         }
+        if !top5.is_empty() {
+            populares = populares.child(grade_populares);
+        }
         destaques = destaques.child(populares);
         content = content.child(destaques);
         if !self.detail_bio.is_empty() {
@@ -6991,37 +7056,39 @@ impl Shell {
                 .into_any_element(),
         };
         let mut rows = v_flex().w_full().gap(px(2.0));
-        // CabecalhoColunas: # | Título | Duração
-        rows = rows.child(
-            h_flex()
-                .w_full()
-                .h(px(32.0))
-                .items_center()
-                .gap(px(12.0))
-                .px(px(8.0))
-                .border_b_1()
-                .border_color(gpui_kit::rgba(color::BORDER))
-                .child(
-                    div()
-                        .w(px(32.0))
-                        .text_size(px(12.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("#"),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(12.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(tracked_caps("Título")),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(tracked_caps("Duração")),
-                ),
-        );
+        // CabecalhoColunas (só playlist/mix; o álbum numera por linha): # | Título | Duração
+        if tipo != fake::CardTipo::Album {
+            rows = rows.child(
+                h_flex()
+                    .w_full()
+                    .h(px(32.0))
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(8.0))
+                    .border_b_1()
+                    .border_color(gpui_kit::rgba(color::BORDER))
+                    .child(
+                        div()
+                            .w(px(32.0))
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child("#"),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(tracked_caps("Título")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(tracked_caps("Duração")),
+                    ),
+            );
+        }
         for (i, (name, artist, duration)) in tracks.into_iter().enumerate() {
             let tocando = self
                 .current_track
@@ -7126,11 +7193,39 @@ impl Shell {
             }
         }
 
+        let meta_linha: Option<String> = self
+            .detail_album_meta
+            .as_ref()
+            .map(|album| meta_album(album, &self.strings))
+            .filter(|linha| !linha.is_empty());
+        let resumo_rodape: Option<String> = self
+            .detail_album_meta
+            .as_ref()
+            .map(|album| partes_album(album, &self.strings, false).join(" · "))
+            .filter(|linha| !linha.is_empty());
+        let direitos: Option<String> = self.detail_album_meta.as_ref().and_then(|album| {
+            let mut linhas: Vec<String> = album
+                .copyrights
+                .iter()
+                .map(|c| c.text.trim().to_string())
+                .filter(|texto| !texto.is_empty())
+                .collect();
+            if let Some(solto) = album
+                .copyright
+                .as_deref()
+                .map(str::trim)
+                .filter(|texto| !texto.is_empty())
+                && !linhas.iter().any(|texto| texto == solto)
+            {
+                linhas.push(solto.to_string());
+            }
+            (!linhas.is_empty()).then(|| linhas.join("\n"))
+        });
         v_flex()
             .w_full()
             .gap(px(24.0))
             .child(
-                h_flex().gap(px(24.0)).items_end().child(cover).child(
+                h_flex().gap(px(24.0)).items_center().child(cover).child(
                     v_flex()
                         .flex_1()
                         .min_w_0()
@@ -7167,6 +7262,16 @@ impl Shell {
                                 .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                 .child(subtitle.to_string()),
                         )
+                        .when(tipo == fake::CardTipo::Album, |d| {
+                            d.when_some(meta_linha, |d, linha| {
+                                d.child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                        .child(linha),
+                                )
+                            })
+                        })
                         .child(
                             h_flex()
                                 .gap(px(8.0))
@@ -7337,6 +7442,26 @@ impl Shell {
                 ),
             )
             .child(rows)
+            .when(tipo == fake::CardTipo::Album, |d| {
+                d.when_some(resumo_rodape, |d, resumo| {
+                    d.child(
+                        div()
+                            .w_full()
+                            .text_size(px(13.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(resumo),
+                    )
+                })
+                .when_some(direitos, |d, texto| {
+                    d.child(
+                        div()
+                            .w_full()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(texto),
+                    )
+                })
+            })
             .into_any_element()
     }
 
@@ -11978,5 +12103,50 @@ mod tests_eyebrow {
             );
         }
         assert!(eyebrow_do_detail(CardTipo::Artist).is_some());
+    }
+}
+
+#[cfg(test)]
+mod tests_d_pages {
+    use super::{fmt_mmss, meta_album};
+    use crate::i18n;
+    use crate::settings::Locale;
+
+    fn album_de(data: Option<&str>, faixas: u32, duracao_secs: u32) -> talune_model::Album {
+        talune_model::Album {
+            id: talune_model::AlbumId(7),
+            title: "T".into(),
+            artists: Vec::new(),
+            cover: None,
+            release_date: data.map(str::to_string),
+            number_of_tracks: faixas,
+            duration_secs: duracao_secs,
+            explicit: false,
+            quality: None,
+            copyright: None,
+            copyrights: Vec::new(),
+            quality_tags: Vec::new(),
+            video_cover: None,
+        }
+    }
+
+    #[test]
+    fn meta_album_monta_ano_faixas_e_duracao() {
+        let strings = i18n::rail(Locale::PtBr);
+        let com_data = meta_album(&album_de(Some("2026-03-14"), 8, 1920), &strings);
+        assert_eq!(
+            com_data,
+            format!("2026 · 8 {} · {}", strings.tracks_many, fmt_mmss(1920.0))
+        );
+        let sem_data = meta_album(&album_de(None, 8, 1920), &strings);
+        assert_eq!(
+            sem_data,
+            format!("8 {} · {}", strings.tracks_many, fmt_mmss(1920.0))
+        );
+        let singular = meta_album(&album_de(Some("2026-03-14"), 1, 200), &strings);
+        assert_eq!(
+            singular,
+            format!("2026 · 1 {} · {}", strings.tracks_one, fmt_mmss(200.0))
+        );
     }
 }
