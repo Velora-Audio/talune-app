@@ -51,6 +51,9 @@
           src = ./.;
           cargoLock = {
             lockFile = ./Cargo.lock;
+            outputHashes = {
+              "talune-protocol-1.1.0" = "sha256-k0E7XbRT9ipEi7wlUhln4WyxESSDb6OR7MhyYxdbKVc=";
+            };
           };
           nativeBuildInputs = build-dependencies;
           buildInputs = dynamic-libraries;
@@ -59,6 +62,10 @@
               --suffix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath dynamic-libraries}
           '';
         });
+        apps.default = {
+          type = "app";
+          program = "${self.packages.${system}.default}/bin/talune";
+        };
         devShells.default = with pkgs; mkShell {
           buildInputs = build-dependencies ++ dynamic-libraries;
           packages = lib.optionals stdenv.isLinux [ mold ];

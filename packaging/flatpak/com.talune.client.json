@@ -1,0 +1,41 @@
+{
+  "app-id": "com.talune.client",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "23.08",
+  "sdk": "org.freedesktop.Sdk",
+  "command": "talune",
+  "finish-args": [
+    "--share=ipc",
+    "--share=network",
+    "--socket=x11",
+    "--socket=wayland",
+    "--socket=pulseaudio",
+    "--device=dri",
+    "--talk-name=org.freedesktop.secrets"
+  ],
+  "modules": [
+    {
+      "name": "rust",
+      "buildsystem": "simple",
+      "build-commands": [
+        "rustc --version && cargo --version"
+      ]
+    },
+    {
+      "name": "talune",
+      "buildsystem": "simple",
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../.."
+        }
+      ],
+      "build-commands": [
+        "cargo --locked build --release",
+        "install -Dm755 target/release/talune /app/bin/talune",
+        "install -Dm644 packaging/com.talune.client.desktop /app/share/applications/com.talune.client.desktop",
+        "install -Dm644 packaging/com.talune.client.svg /app/share/icons/hicolor/scalable/apps/com.talune.client.svg"
+      ]
+    }
+  ]
+}
