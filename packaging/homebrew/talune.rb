@@ -1,0 +1,28 @@
+# Tap interno do talune-app: `brew tap talune-app/homebrew` usa este diretório
+# (`packaging/homebrew/`). Fórmula do cliente TIDAL para Linux e macOS.
+# Bottles são gerados no CI de release; sem rede de release aqui, só o fonte.
+class Talune < Formula
+  desc "Cliente TIDAL nativo para desktop"
+  homepage "https://github.com/talune-app/talune"
+  version "0.1.0"
+
+  on_linux do
+    url "https://github.com/talune-app/talune/releases/download/v0.1.0/talune-0.1.0-x86_64-linux.tar.gz"
+    sha256 "REPLACE_WITH_RELEASE_SHA256_LINUX"
+  end
+
+  on_macos do
+    url "https://github.com/talune-app/talune/releases/download/v0.1.0/talune-0.1.0-aarch64-macos.tar.gz"
+    sha256 "REPLACE_WITH_RELEASE_SHA256_MACOS"
+  end
+
+  depends_on "fontconfig" => :recommended
+
+  def install
+    bin.install "talune"
+  end
+
+  test do
+    assert_match "talune", shell_output("#{bin}/talune --version")
+  end
+end
