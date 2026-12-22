@@ -267,3 +267,16 @@ Failing tests (TDD): evicção LRU respeita o teto (fixture com 3 arquivos, cap 
 `unlimited=true` nunca evicta; purge esvazia o dir; chave inclui size (1280 ≠ 320).
 Run: focused tests then full suite. Commit: `feat: cache em disco das capas animadas + limite (P24)`.
 Lot: L12-cache (P24, spark; DEPOIS do L11 — mesmos arquivos).
+
+### Task P25: persistir tier da última faixa e usar como fallback do selo (pílula nunca vazia-bordada)
+Files: `crates/app/src/shell/mod.rs` (label/popover), `crates/app/src/play.rs` ou ponto onde o tier
+real resolve (gravar), `crates/library` (SQLite: nova chave `meta.last_quality_tier`), `i18n.rs`
+(título "Última qualidade" vs "Qualidade atual").
+Contexto: no boot/sem stream, `actual=None` rende pílula bordada vazia (screenshot). Guardar o tier
+resolvido (`AudioQuality`) a cada `Started` com sucesso; no boot, carregar do banco; `quality_label`
+usa atual > salva > vazio (slot reserva, sem borda, como D10); cor sempre derivada do tier via
+`color::QUALITY_*` (nunca persistida). Popover mostra "Última qualidade: X" quando for a salva.
+Failing tests (TDD): round-trip tier→banco→label (salva HIGH, reinicia estado, label mostra HIGH);
+sem nada salvo e sem stream, selo não renderiza borda.
+Run: focused tests then full suite. Commit: `fix: fallback do selo com último tier do banco (P25)`.
+Lot: L13-quality-persist (P25, ember; DEPOIS do L12 — shell/mod.rs).
