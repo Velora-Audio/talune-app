@@ -6232,21 +6232,20 @@ impl Shell {
             }
             botoes = botoes.child(botao);
         }
+        let mut linha = h_flex().w_full().items_center().justify_between();
+        if shelf.title.is_some() || shelf.more.is_some() {
+            linha = linha.child(self.modulo_cabecalho(
+                format!("explore-pills-header-{indice}"),
+                shelf,
+                cx,
+            ));
+        } else {
+            linha = linha.child(div());
+        }
         v_flex()
             .w_full()
             .gap(px(space::LG))
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .justify_between()
-                    .child(self.modulo_cabecalho(
-                        format!("explore-pills-header-{indice}"),
-                        shelf,
-                        cx,
-                    ))
-                    .child(botoes),
-            )
+            .child(linha.child(botoes))
             .child(fileira)
     }
 
@@ -6357,7 +6356,7 @@ impl Shell {
                     }))
                     .child(crate::ui::cartao(
                         cartao,
-                        &format!("explore-card-{indice}-{}", cartao.id),
+                        &format!("explore-cartao-{indice}-{}", cartao.id),
                     )),
             );
         }
@@ -13965,7 +13964,7 @@ mod tests_feed_p04_grupos {
 
 #[cfg(test)]
 mod tests_explore {
-    use super::{link_icon, links_da_shelf};
+    use super::{is_module_page, link_icon, links_da_shelf};
 
     fn prateleira_de_links(
         titulo: &str,
@@ -14017,5 +14016,15 @@ mod tests_explore {
         });
         let pares: Vec<(&str, &str, Option<&str>)> = links_da_shelf(&prateleira).collect();
         assert_eq!(pares, vec![("Pop", "pages/genre_pop", None)]);
+    }
+
+    #[test]
+    fn paginas_de_modulos_acendem_o_explorar() {
+        assert!(is_module_page("pages/genre_pop"));
+        assert!(!is_module_page(
+            "pages/data/aaaaaaaa-0000-4000-8000-000000000001"
+        ));
+        assert!(!is_module_page("pages/single-module-page/x/1?albumId=1"));
+        assert!(!is_module_page("v2/home/pages/x"));
     }
 }
