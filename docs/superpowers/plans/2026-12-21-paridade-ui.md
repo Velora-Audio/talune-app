@@ -378,3 +378,43 @@ comandos reais (rodar `nix build .#talune --dry-run`? se a rede/máquina permiti
 não-verificado no report).
 Run: `nix flake check` + suite rápida. Commit: `packaging: flake por sistema + docs/nix.md (P30b)`.
 Lot: L16-flake (P30b, ember; arquivos disjuntos — pode rodar junto dos recons).
+
+### Task P20: accent do SO sem crate (snapshot nativo + global + watch)
+Files: `crates/app/src/theme/native.rs` (novo), `theme/mod.rs`, `theme/tokens.rs`, `settings.rs`,
+`shell/mod.rs` (pontos ACCENT + linha em Ajustes + `set_background_appearance` no toggle), `main.rs`,
+`crates/app/Cargo.toml` (só se `windows`/`objc2`/`zbus` diretas entrarem).
+Interfaces: `NativeSnapshot{dark, accent: Option<u32>}` + `snapshot()` (nunca falha; sem fonte → brand);
+parsers puros por fonte (portal color-scheme/accent-color, kdeglobals ColorScheme, UISettings Accent+Foreground+luminância, NSColor+AppleInterfaceStyle); global GPUI `NativeTheme` + `accent_or_brand(cx)`;
+`init(cx, snapshot, accent_enabled)`; watcher guard em `main.rs` (portal SettingsChanged/zbus, NSDistributedNotification, re-leitura no `appearance_changed`); setting `accent_system: bool` default false + linha em Ajustes.
+Failing tests: `native_snapshot_sem_fonte_cai_para_brand`, `accent_derivados_preservam_alpha`, parsers (dark/accent/None), `accent_system` roundtrip + default false em JSON antigo.
+Run: focused tests then full suite. Commit: `feat: accent do SO sem crate nova (P20)`.
+Lot: L17-theme (P20, ember; DEPOIS do L16).
+
+### Task P21: tray gpui-tray 0.3.0 (spike + instalar + fechar-para-bandeja)
+Files: `crates/app/Cargo.toml` (spike primeiro!), `crates/app/src/tray.rs` (novo), `main.rs`, `shell/mod.rs`,
+`settings.rs`, `THIRD-PARTY.md`, `Cargo.lock`.
+Interfaces: spike = só a dep `gpui-tray = "=0.3.0"` + `cargo check` nas 3 plataformas do flake; se quebrar no gpui-pre 0.3.14 vendorizado → parar e reavaliar (sem fork nesta task). Passando: actions `AbrirJanela/AlternarReproducao/Proxima/Anterior/SairDoApp`; `instalar()` com menu de `globalmenu::montar` via Global espelho; `main.rs`: `mostrar_janela()` reutilizável, `QuitMode::Explicit` quando ligado, `--minimized`, handlers; `fechar_ou_esconder` (minimize MVP) + `on_window_should_close`; `fechar_para_bandeja: bool` default false; ligar `instance::claim` + `autostart::sync`; `globalmenu.rs` INTOCADO.
+Failing tests: `menu_bandeja_reflete_estado` (labels/enabled por estado) + gate manual de compilação + matriz visual real.
+Run: focused tests then full suite. Commit: `feat: tray gpui-tray pinado (P21)`.
+Lot: L18-tray (P21, spark; DEPOIS do L17 — mesmo shell/mod.rs).
+
+### Task P22C: última reprodução completa no DB (posição+fila, sem autoplay)
+Files: `crates/library/src/now_playing.rs`, `crates/app/src/shell/mod.rs`, `crates/app/src/settings.rs` (remove `last_track`).
+Interfaces: `NowPlayingInfo` += position_ms/queue_track_ids/queue_index/shuffle/repeat/saved_ms/listen_started_ms (defaults p/ retratos antigos); `persistir_agora` com posição + fila + throttle ~5s; restore aplica posição, não recarimba listen; `persistir_ultima_faixa` some com `settings.last_track`; semente pré-login sai.
+Failing tests: `now_playing_roundtrip_preserva_posicao_e_fila` + restore (position_ms=42000 → 42.0s, listen preservado).
+Run: focused tests then full suite. Commit: `feat: última reprodução com posição no DB (P22C)`.
+Lot: L19-db1 (P22C, ember; DEPOIS do L18).
+
+### Task P22A: settings por conta no DB (bootstrap fica no JSON)
+Files: `crates/library/src/db.rs` (mig. 12 `settings`), `lib.rs`, `crates/app/src/settings.rs` (`to_kv_rows/apply_kv_rows`, bootstrap fica), `shell/mod.rs` (`persist_settings` único, import 1x com marca), 0600 no `.sqlite` se `lastfm_key` for ao DB.
+Interfaces: tabela própria `settings(key,value)`; campos bootstrap (`prefer_discrete_gpu, locale, ui_scale, window_state`) ficam no JSON; resto vira linha pós-login; `last_track` sai (P22C).
+Failing tests: `settings_no_db_sobrevive_reabertura_e_importa_json_uma_vez` + roundtrip settings.
+Run: focused tests then full suite. Commit: `feat: settings por conta no DB (P22A)`.
+Lot: L20-db2 (P22A, spark; DEPOIS do L19 — db.rs + shell).
+
+### Task P22B+D: capas fixas em arquivo + índice no DB (mp4 indexado junto)
+Files: `crates/library/src/db.rs` (mig. 13 `cover_cache`), `lib.rs`, `cover_cache.rs` (novo, SQL evict), `crates/app/src/still_cover_cache.rs` (novo, espelho cover_cache.rs), `main.rs`, `shell/mod.rs` (`cover_src`), `ui.rs` (canônica), `paths.rs` (`still_cover_cache_dir`), `cover_cache.rs` do app (evicção via SQL p/ mp4).
+Interfaces: índice `cover_cache(url_hash,kind,size_px,path,bytes,content_type,accessed_ms,created_ms)`; evicção `ORDER BY accessed_ms` (SQL apaga linhas, app apaga arquivos); orçamento único dividido 1/3 fixa–2/3 mp4 (teto das settings); URL canônica 1280 única; P22D = mp4 com `kind='video'` no mesmo índice.
+Failing tests: `capa_fixa_obtem_do_disco_sem_rede_e_evicta_por_acesso`, `cover_cache_index_survives_reopen_and_evicts_oldest`, `eviccao_mp4_respeita_orcamento_video_sem_tocar_fixas`.
+Run: focused tests then full suite. Commit: `feat: capas em arquivo + índice no DB (P22B+D)`.
+Lot: L21-db3 (P22B+D, spark; DEPOIS do L20 — db.rs + shell).

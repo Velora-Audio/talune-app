@@ -56,3 +56,8 @@ Base: `feat/2026-12-21-paridade-ui` @ cd2cb01. Refs: `/home/gusmunix/Developer/T
 
 ## Acceptance
 `cargo fmt --all -- --check` + `cargo clippy --workspace --all-targets -- -D warnings` + `cargo test --workspace` verdes (via `nix develop --command`), todos no branch de integração. Rede TIDAL real não verificável headless: cada report diz o que ficou coberto só por fixture.
+
+## Backlog implementado (RUN 2026-12-21-paridade-ui, pós-P30)
+- D20: tema nativo homebrew (SEM crate nova: conector exige gpui-kit 0.13 + rust 1.100). Snapshot dark/accent do SO (portal/zbus, kdeglobals, UISettings, NSColor), opt-in `accent_system=false`, segue dark de marca (só accent acompanha); Mica/vibrancy continuam no GPUI; `set_background_appearance` em runtime no toggle.
+- D21: integra `gpui-tray =0.3.0` (Apache-2.0, pin estrito, THIRD-PARTY.md), condicionado a spike de compilação contra o gpui-pre 0.3.14 vendorizado; fork só se o spike quebrar. Minimizar no MVP, `fechar_para_bandeja=false` default, cria sempre + warn se sem host no GNOME; autostart/instance ligados junto.
+- D22: settings por conta no DB (bootstrap global fica no JSON); capas fixas em ARQUIVO + índice `cover_cache` no DB (BLOB descartado); última reprodução com posição/fila, retoma sem autoplay; mp4 indexado se B entrar; orçamento único dividido 1/3–2/3.
