@@ -3,6 +3,7 @@ mod globalmenu;
 mod gpu;
 mod http;
 mod i18n;
+mod lastfm_auth;
 mod play;
 mod runtime;
 mod session;
@@ -211,7 +212,7 @@ fn main() {
                         cx.spawn(async move |cx| {
                             if let Ok(Ok(artist)) = load.await {
                                 let card = shell::card_of_artist(&artist);
-                                let _ = shell_seed.update(cx, |shell, cx| {
+                                shell_seed.update(cx, |shell, cx| {
                                     shell.open_detail(&card, cx);
                                 });
                             } else {
@@ -227,7 +228,7 @@ fn main() {
                         cx.spawn(async move |cx| {
                             if let Ok(Ok(album)) = load.await {
                                 let card = shell::card_of_album(&album);
-                                let _ = shell_seed_album.update(cx, |shell, cx| {
+                                shell_seed_album.update(cx, |shell, cx| {
                                     shell.open_detail(&card, cx);
                                 });
                             } else {

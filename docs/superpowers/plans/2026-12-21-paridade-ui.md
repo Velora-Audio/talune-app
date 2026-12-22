@@ -1,0 +1,231 @@
+# Plan — paridade UI (RUN 2026-12-21-paridade-ui)
+
+### Task P00: clippy verde no talune-tidal (chore pré-lots, base já vermelha)
+Files: `crates/tidal/src/account.rs` (só ele; L1 provou tocar só `shell/mod.rs`).
+Interfaces: nenhuma — colapsar o `if` aninhado apontado por `clippy::collapsible_if` (perfil/picture),
+sem mudar comportamento. Prova pré-existência: `git log` mostra último toque em 08a9527, fora dos lots.
+Failing test: `nix develop --command cargo clippy -p talune-tidal --all-targets -- -D warnings` passa.
+Run: clippy no pacote + `cargo test -p talune-tidal`. Commit: `chore: clippy collapsible_if no talune-tidal (P00)`.
+
+### Task P00b: clippy verde no talune-app (29 erros pré-existentes, toolchain 1.98)
+Files: `crates/app/src/shell/mod.rs`, `globalmenu.rs`, `ui.rs`, `video_cover.rs`, `main.rs` (só linhas dos lints).
+Prova de pré-existência: L1 tocou só hunks 58-100/317-323/1242-/1278-/1312-/1376-/4261-/4321-/4444-/8037-/11904-;
+nenhum dos 29 erros está em linha adicionada pelo L1 (ex.: 8046 é o `if-let` antigo deslocado; 5168 era warning no `cargo check` da base).
+Interfaces: mecânicos sem mudança de comportamento (collapsible_if ×6, sort_by_key ×3, let_unit_value ×2,
+or_insert_with, clone-on-Copy, unnecessary-cast, elided lifetimes, filter_map→map, unused `this` → `_this`,
+campo morto com `#[allow]` justificado); estruturais (type_complexity ×9, too_many_arguments ×2): alias de
+tipo mínimo onde trivialmente seguro, senão `#[allow]` com justificativa escrita por site — reviewer julga.
+Failing test: `nix develop --command cargo clippy --workspace --all-targets -- -D warnings` passa + suite verde
+(prova de não-mudança de comportamento).
+Run: gate completo. Commit: `chore: clippy talune-app 29 lints pré-existentes (P00b)`.
+
+Spec: `docs/superpowers/specs/2026-12-21-paridade-ui-design.md`. Base: `feat/2026-12-21-paridade-ui`.
+Lots (sequential, same-file): L1-sidebar (P03,P08,P13, ember-1.1) → L2-pages (P12,P09,P10,P11, spark-1.3)
+→ L3-discovery (P01,P15,P04, spark-1.3) → L4-explore (P02, spark-1.3) → L5-player (P05,P14,P06,P07, spark-1.3)
+→ L6-playback (P16, spark-1.3). Merge each lot into the integration branch before the next.
+
+### Task P03: sidebar collection counts reload on login with pt-BR thousands
+Files: `crates/app/src/shell/mod.rs`.
+Interfaces: extract `fn carregar_contagens() -> Option<Contagens>` (from constructor block ~:1207-1218);
+`fn recarregar_contagens(&mut self)` sets `contagens`; call in constructor + at start of `load_real`;
+`fn formatar_contagem(u64) -> String` (pt-BR `.` separator) used when building `Contagens`.
+Failing test: `formatar_contagem(1234567) == "1.234.567"` + Stats→Contagens mapping, in `mod tests_contagens`.
+Run: `nix develop --command cargo test -p talune-app contagens` then full suite. Commit: `sidebar: contagem recarrega no login (P03)`.
+
+### Task P08: sidebar header logo hides on hover when collapsed
+Files: `crates/app/src/shell/mod.rs`.
+Interfaces: field `sidebar_header_hover: bool` (near `seek_hover` ~:282-289); pure
+`fn mostrar_expandir(recolhida: bool, hover: bool) -> bool`; header `h_flex` (~:4416) gets
+`.on_hover` setting the field; when collapsed render logo only if `!hover`, chevron-right only if `hover`
+(same ids/handlers); expanded unchanged.
+Failing test: truth table (4 cases) in `mod tests_sidebar_header`.
+Run: focused test then full suite. Commit: `sidebar: hover-swap do logo na recolhida (P08)`.
+
+### Task P13: sidebar playlists single-line ellipsis
+Files: `crates/app/src/shell/mod.rs`.
+Interfaces: in `sidebar_playlist_row` (~:4293-4300) replace `.overflow_hidden()` with `.truncate()`;
+same for title/subtitle in `sidebar_recent_row` (~:4234-4249). No unit test possible (no GPUI harness);
+verify visually + `cargo check`.
+Failing test: none (layout); report documents manual check. Run: full suite. Commit: `sidebar: playlists em 1 linha (P13)`.
+
+### Task P12: remove detail eyebrow badge (album and playlist)
+Files: `crates/app/src/shell/mod.rs`.
+Interfaces: remove eyebrow block (~:7081-7086) in `fn detail`; optional pure
+`fn eyebrow_do_detail(tipo: fake::CardTipo) -> Option<&'static str>` returning None for all non-artist,
+used by both branches.
+Failing test: `eyebrow_do_detail_sem_rotulo_para_playlist` — Playlist/Album/Mix/Track/Video → None, Artist → Some.
+Run: focused test then full suite. Commit: `pages: eyebrow some no detail (P12)`.
+
+### Task P09: album/artist detail layout parity with Svelte
+Files: `crates/app/src/shell/mod.rs` (+ `i18n.rs` only if a pt/en/es string is missing).
+Interfaces: `Shell.detail_album_meta: Option<talune_model::Album>`, cleared in `open_detail` reset (~:5286-5299),
+filled from the fetched `api.album()` in album (~:5529-5535) and track (~:5361-5368) branches;
+pure `fn meta_album(album: &Album, strings: &RailStrings) -> String` (year · N faixas · duration via `fmt_mmss`);
+`fn detail`: centered info, meta line under subtitle, footer summary+copyrights for Album, column header
+only when `tipo != Album`; `fn detail_artist`: gradient veil (`linear_gradient`), share icon-only (same id),
+populars in 2 columns (`flex_wrap` + `w(50%)`).
+Failing test: `meta_album_monta_ano_faixas_e_duracao` (with/without release_date).
+Run: focused test then full suite. Commit: `pages: layout album/artista paridade svelte (P09)`.
+
+### Task P10: artist bio last, photo stays Cover
+Files: `crates/app/src/shell/mod.rs`.
+Interfaces: move bio block (~:6820-6839) after similares (~:6855-6863, end of page); pure
+`fn secoes_do_artista(...) -> Vec<SecaoArtista>` with fixed order; keep `ObjectFit::Cover`
+(= center:center, document in a comment — no position API in vendored gpui).
+Failing test: `ordem_bio_por_ultimo` (Bio after Discografia/Similares).
+Run: focused test then full suite. Commit: `pages: bio no fim, foto center (P10)`.
+
+### Task P11: discography rails with TidalGPUI view-all criteria
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/i18n.rs` (Singles&EPs/Coletâneas pt/en/es).
+Interfaces: `enum SecaoDiscografia{Albums,SinglesEps,Compilations}` + `struct DiscografiaSecao{kind,titulo,cards}`;
+field `detail_disco: Vec<DiscografiaSecao>` replacing `detail_albums`; `open_detail` artist branch fetches
+`artist_albums` with the 3 filters; pure `fn secoes_discografia(albuns,eps,comps,strings)` (empty sections out);
+one `fake::Rail` per section via `rails_owned`; pure `fn ver_tudo_visivel(max_offset_x: f32) -> bool`
+(`> 1.0`) replacing `cards.len() > 6`; fix `all_grid` to search `detail_disco` before `self.rails`.
+Failing tests: `ver_tudo_visivel_so_com_overflow` (0.0/1.0→false, 188.0→true) +
+`secoes_discografia_omitem_vazias_e_separam_filtros`.
+Run: focused tests then full suite. Commit: `pages: discografia em trilhos (P11)`.
+
+### Task P01: search parity (videos/uploads, did-you-mean, track list, top hit)
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/fake.rs` (`card_of_video`), `crates/app/src/i18n.rs`.
+Interfaces: extract `fn search_rails_v2(v2: &SearchResultsV2, filtro: &str) -> Vec<fake::Rail>` from
+`search_rails_atuais`, adding `videos`/`uploads` branches; filter segmented extended to
+Tudo/Álbuns/Artistas/Faixas/Playlists/Vídeos/Uploads; did-you-mean row (button sets query + reruns);
+new `fn search_tracks_section(&self, tracks: Vec<DetailTrack>, cx)` reusing `rows_of` for tudo/faixas filters;
+`search_failed: Option<String>` + loading/error/retry states (drop silent `if let`); top hit: type label,
+160px cover, track opens album; drop catalog post-filter in catalog scope.
+Failing test: `search_rails_v2_traz_videos_e_uploads` (titles/order for `tudo`, `videos`, `uploads`).
+Run: focused test then full suite. Commit: `search: videos/uploads/did-you-mean/lista (P01)`.
+
+### Task P15: home tabs ForYou/StaffPicks/Uploads
+Files: `crates/app/src/shell/mod.rs` (only; `crates/tidal/src/pages.rs` ready).
+Interfaces: `enum HomeTab{ForYou,StaffPicks,Uploads}` (default ForYou) + fields `home_tab`,
+`home_editorial/home_uploads: Option<Vec<fake::Rail>>`, `home_tab_failed: Option<String>`;
+`fn select_home_tab` + `fn carregar_home_tab(feed: HomeFeed, cx)` via `api.home_tab(feed)`;
+pure `fn rails_da_aba(tab, para_voce, editorial, uploads) -> &[Rail]`; tab bar ids
+`home-tab-for-you|-staff-picks|-uploads` with click (Uploads no longer navigates to `View::Uploads`).
+Failing test: `rails_da_aba_escolhe_o_feed_da_aba` (each tab → its rails, None → empty).
+Run: focused test then full suite. Commit: `home: abas funcionais (P15)`.
+
+### Task P04: recent additions + feed as grouped list
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/fake.rs`, `crates/app/src/i18n.rs` (week groups).
+Interfaces: `load_collection` `"recentes"` branch switches `recently_played(30)` →
+`favorite_albums(0,100)` via pure `fn cards_de_adicoes_recentes(page: &Page<Album>)`;
+feed: replace `feed_rails` with `feed_data: Option<Feed>` + `feed_failed: Option<String>`;
+new `fn feed_row(...)` (64px, cover 48, unseen dot, E badge, click → album/mix detail) +
+pure ported `fn feed_group_of(date: &str, today: Date, zone: Tz) -> usize` (jiff);
+groups This/Last week/This month/Older; remove orphaned `rails_from_feed` in fake.rs.
+Failing tests: `feed_group_usa_semana_local` (2026-11-30T01:00Z America/Sao_Paulo, Monday → group 1) +
+`cards_de_adicoes_recentes_mapeia_favoritos`.
+Run: focused tests then full suite. Commit: `feed+recentes: lista agrupada (P04)`.
+
+### Task P02: Explore screen (pills + links + shelf subpages)
+Files: `crates/app/src/shell/mod.rs` (main; `fake.rs` only if `rails_from_shelves` needs a per-shelf variant).
+Interfaces: fields `explore_shelves: Vec<Shelf>`, `explore_failed: Option<String>`;
+`fn carregar_explore(&mut self, cx)` on `go_to(View::Explore)` via `api.page_shelves("pages/explore")`;
+new `fn shelf_modules(&self, shelves, cx)` dispatching on `shelf.layout`: `fn pill_module`
+(horizontal scroll + arrows, 80% paging, `rail_scrolls` handle) and `fn link_module` (3-col grid,
+`fn link_icon(title, path, named) -> &'static str` ported) + `fn links_da_shelf`;
+`PageLink`/`shelf.more` → new `View::ShelfPage{title,path}` + fields/loader/render via `shelf_modules`.
+Failing test: `links_do_explorar_e_icones` (pairs + keyword icons, mirroring GPUI `links_wear_tidal_s_icons`).
+Run: focused test then full suite. Commit: `explore: pills+links+subpaginas (P02)`.
+
+### Task P05: player icons single token 24px
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/theme/tokens.rs`.
+Interfaces: `size::PLAYER_ICON: f32 = 24.0` (+ `tokens_match_css` assert); pill transport
+(shuffle/prev/next/repeat/play) and volume/queue via `icon_sized(name,tint,size::PLAYER_ICON)`;
+same token in `transport_row`; heart/dots stay 20px.
+Failing test: `tokens_match_css` covers `PLAYER_ICON == 24.0`; no literals left (grep).
+Run: `nix develop --command cargo test -p talune-app tokens` then full suite. Commit: `player: icones 24px (P05)`.
+
+### Task P14: queue as aside above the bar
+Files: `crates/app/src/shell/mod.rs`.
+Interfaces: remove `queue_panel` from outer `h_flex` (~:11781); mount inside content column as
+`absolute().top(size::TOP_BAR+12).bottom(queue_bottom_offset(player_mode)).right(12)` via pure
+`fn queue_bottom_offset(player_mode) -> Pixels` (compact → PLAYER_BAR+12, full → pill height+12);
+panel becomes card (`w(QUEUE_PANEL) rounded border bg`) with `overflow_y_scroll` + new
+`queue_scroll: ScrollHandle` + close button clearing `queue_open`; content-scroll gains
+right breathing room `QUEUE_PANEL+24` while open. Toggles unchanged.
+Failing test: `mod tests_queue_layout` on the pure helper (both modes above bar height).
+Run: focused test then full suite. Commit: `player: queue como aside (P14)`.
+
+### Task P06: drag sliders with preview+commit on both bars
+Files: `crates/app/src/shell/mod.rs` (only).
+Interfaces: payloads `SeekDrag`/`VolumeDrag`; `seek_track` (~:10705), pill seek (~:10495),
+pill volume (~:10598), popup rail (~:11341): `on_mouse_down` starts preview
+(`seek_preview: Option<f32>`), `on_drag_move` updates via pure `fn fraction_at(bounds, position) -> f32`,
+seek commits once on `on_mouse_up`/`on_mouse_up_out` (`Command::Seek`), volume commits live per move;
+remove root drag branches (~:11583-11644, keep popup hover mgmt); popup `bottom(76)` → `bottom(64)`;
+pill seek: drop `mt/mb -6`.
+Failing test: `mod tests_sliders` on `fraction_at` (edges, middle, clamp, zero size) + axis-by-element.
+Run: focused tests then full suite. Commit: `player: sliders com drag (P06)`.
+
+### Task P07: actual quality badge + popover on both bars
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/play.rs` (engine untouched).
+Interfaces: `ActualQualityShared = Arc<Mutex<Option<(u64, AudioQuality)>>>` in `play.rs` (next to
+`QualityShared`); `TidalResolver` records `(track.id, *tier)` on success; `Shell.actual_quality`
+set on Started (id match), cleared on QueueChanged-new/Stopped; `quality_label()` becomes pure over
+`(actual, stream_format)` (format wins; else `actual.label()`; else empty slot); `selo_hi_res`
+derives from actual tier with `color::QUALITY_*`; one `quality_popover(cx)` anchored on both bars
+(pill gains `pill-quality` id + click; drop cycle ~:11402): title "Qualidade atual: X", 4
+`AudioQuality::ALL` options with requested marked, click writes `settings.quality` + `quality_shared`;
+closes on toggle/Escape/outside-click (bounds pattern).
+Failing tests: `mod tests_quality` (format wins; actual=High+requested=Lossless shows HIGH; none→empty) +
+`resolver_records_actual_tier_when_downgrading` in `play.rs`.
+Run: focused tests then full suite. Commit: `player: qualidade real + popover (P07)`.
+
+### Task P16: collection shuffle plays the full liked list
+Files: `crates/tidal/src/collection.rs` (helper + test), `crates/app/src/shell/mod.rs` (load + buttons).
+Interfaces: `pub async fn favorite_tracks_all(&self) -> Result<Vec<model::Track>, ApiError>`
+(pages `favorite_tracks(offset,100)` via `next_offset()` while `has_more()`, 20_000 defensive ceiling,
+any page error fails whole read); `load_collection` `"faixas"` uses it; pure
+`fn faixas_da_colecao(&self) -> Vec<DetailTrack>` (explicit filter + sort); header buttons
+`lib-play`/`lib-shuffle`: set shuffle + `Command::Shuffle(true)` + `play_context(full, Beginning,
+"talune://library/faixas")` (no UI pre-shuffle).
+Failing tests: `favorite_tracks_all_pages` (3 scripted pages, 5 ids in order, 3 GETs with right offsets) +
+`faixas_da_colecao` filter/sort over full list.
+Run: focused tests then full suite. Commit: `playback: shuffle lista completa (P16)`.
+
+### Task P17: fullscreen NowPlaying (layout TidalFast, animada 1280 + fps nativo)
+Files: `crates/app/src/shell/mod.rs`, `crates/app/src/video_cover.rs` (+ `crates/model/src/video.rs` only if needed).
+Interfaces: `now_playing()`: cover side = `min(altura*0.667, largura-210)`, `rounded(0)` + shadow, background =
+same cover full-bleed + `backdrop_blur(px(28))` + scrim (replaces opacity/0x99 blocks); remove `seek_track` +
+`transport_row` from the view; player bar/pill hide ONLY the thumbnail when `view == NowPlaying`
+(`cover_shown` mirror); `loop_url(uuid, enabled, 1280)` + `loop_images` without downscale for NowPlaying
+(256 MB byte cap, cut from the end); `new_with_fps`/`decode_to_loop` use native mp4 fps (fallback 30).
+`DETAIL`/`PLAYER` paths unchanged.
+Failing tests: `loop_url_now_playing_pede_maximo` (URL has 1280x1280, not 320);
+`loop_images_preserva_nativo_fullscreen` vs `..._reduz_barra`; `fps_nativo_sem_cap` (native 60 kept);
+shell: fullscreen with loop paints big cover + bar without thumbnail (both `cover_shown` branches).
+Run: focused tests then full suite. Commit: `fullscreen: layout TidalFast + animada max (P17)`.
+
+### Task P18: lyrics (LRCLIB + cache, panel, now-playing tab, follow spring)
+Files: `crates/model/src/lyrics.rs`, `crates/tidal/src/lrclib.rs` (new), `crates/tidal/src/lyrics.rs`,
+`crates/tidal/src/lib.rs`, `crates/tidal/Cargo.toml`, `crates/platform/src/paths.rs`,
+`crates/app/src/shell/mod.rs`, `crates/app/src/shell/lyrics_follow.rs` (new).
+Interfaces: `Lyrics::active_line` + `until_next_line` (ported); `LyricsQuery` + `fetch` (exact /get →
+ranked /search, clean/score/pick, 2s/5s retry on 429/5xx/timeout, `Cached{found}` 30d TTL, sha1 key);
+`TidalApi::lyrics_full` (disk `tidal-{id}.json` → TIDAL → LRCLIB, caches Nones, keeps TIDAL empty-line
+filter and LRCLIB ♪); `AppDirs::lyrics_cache_dir`; shell swaps `lyrics: Vec<String>` for full state
+(`lyrics/lyrics_track/lyrics_loading/lyrics_failed/lyrics_panel_open/lyrics_following/now_lyrics_open`),
+stale-response guard kept; `lyrics_panel` (560px) + `lyrics_content(fullscreen)` (skeleton/empty/
+instrumental/error+retry, clickable seek, ♪, rtl); `toggle-lyrics`/`pill-lyrics` ids; now-playing "Letras"
+tab; follow spring port (omega 11, 2pt hysteresis, rest 0.25, 19px panel / 28–42 fullscreen).
+Failing tests: model borders; lrclib rank/cache/never-cache-busy; `lyrics_full` fallback + negative cache;
+follow spring ports; shell toggle/stale-guard/♪/instrumental.
+Run: focused tests then full suite. Commit: `lyrics: LRCLIB+painel+follow (P18)`.
+Lots: L7-fullscreen (P17, spark) → L8-lyrics (P18, spark; sliceable: model+LRCLIB → panel → follow).
+
+### Task P19: last.fm crate + auth + scrobble (svelte nunca teve chave; TidalFast não tem)
+Files: `crates/lastfm/src/lib.rs` (new), `Cargo.toml` + `crates/lastfm/Cargo.toml`, `crates/app/src/settings.rs`,
+`crates/app/src/session.rs` (ou `lastfm_auth.rs` novo), `crates/app/src/shell/mod.rs`.
+Interfaces: `LastFmClient::new(key, secret)`, `api_sig`, `get_token/get_session/update_now_playing/scrobble_batch`;
+`LastFmSession` load/save/clear no `KeyringStore("talune")` chave `lastfm_session`; `should_scrobble`,
+`PendingScrobble`, fila JSON `dirs.data/lastfm_queue.json` (cap 200, batch 50, retry exponencial);
+`settings.lastfm_enabled` (default false) + `lastfm_key` (settings) / secret só keyring (campos em Ajustes);
+shell arma em `QueueChanged`, checa no poll 250ms (timestamp = início), `lastfm_login()` → URL + poll
+`get_session` 5s/300s, logout limpa tudo.
+Failing tests: `api_sig_matches_reference_vector`, `should_scrobble_halves_and_caps`,
+`secret_never_in_error_or_debug`, `scrobble_arms_once_and_never_without_metadata`.
+Run: focused tests then full suite. Commit: `lastfm: crate+auth+scrobble (P19)`.
+Lot: L9-lastfm (P19, spark).

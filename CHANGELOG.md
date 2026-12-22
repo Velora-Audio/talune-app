@@ -1,5 +1,18 @@
 # Changelog
 
+## Paridade UI P01–P19 + clippy verde (2026-12-22, RUN 2026-12-21-paridade-ui)
+
+- Busca paridade TidalGPUI/Svelte: vídeos/uploads, did-you-mean, faixas em lista, top-hit abre o álbum, tudo via i18n pt/en/es (P01, F1).
+- Home com abas Para você/Editores/Uploads funcionais (P15); Explorar completo com pílulas, links e subpáginas (P02).
+- Adições recentes = álbuns adicionados; feed em lista agrupada por semana (P04).
+- Sidebar: contagem com reload no login + milhar, hover-swap do logo na recolhida, playlists em 1 linha (P03/P08/P13).
+- Artista/álbum: sem eyebrow, meta + rodapé, colunas só p/ não-álbum, bio no fim, discografia em 3 trilhos com ver-tudo por overflow (P09–P12).
+- Player: ícones 24px, queue como aside acima da barra, sliders com preview+commit, selo de qualidade real + popover mostra+escolhe (P05–P07, P14).
+- Shuffle da coleção toca a lista completa (P16); fullscreen TidalFast com animada 1280 + fps nativo (P17).
+- Letras: LRCLIB + cache 30d, painel lateral, aba no now-playing, follow com mola (P18). Last.fm: crate própria, auth web, scrobble + fila offline, chave do usuário (P19).
+- Clippy: 30 lints pré-existentes do toolchain 1.98 zerados (P00/P00b). Gate: fmt + clippy `-D warnings` + suite verdes.
+- Não verificado ao vivo: janelas/telas novas não passaram por smoke visual (sem display headless); rede TIDAL/LRCLIB/last.fm cobertas só por fixture/TestServer.
+
 ## Fase P — login + tocar (2026-12-11)
 
 - Sessão TIDAL: grant no cofre do SO (`talune`), refresh single-flight via `Tokens`, `--login` por código de dispositivo e `--play <track_id> [s]` tocando pelo engine+ALSA/PipeWire.

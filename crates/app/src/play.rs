@@ -37,6 +37,11 @@ impl Fetch for TidalFetch {
 /// configurações trocam o valor e o resolver lê o novo na próxima faixa.
 pub type QualityShared = Arc<std::sync::Mutex<model::AudioQuality>>;
 
+/// A qualidade REAL que tocou, com o id da faixa: o resolver anota
+/// `(track.id, tier)` a cada sucesso (visível no downgrade silencioso) e
+/// a shell adota no `Started` quando o id bate.
+pub type ActualQualityShared = Arc<std::sync::Mutex<Option<(u64, model::AudioQuality)>>>;
+
 pub fn audio_quality_of(setting: &str) -> model::AudioQuality {
     match setting {
         "low" => model::AudioQuality::Low,
@@ -49,6 +54,7 @@ pub fn audio_quality_of(setting: &str) -> model::AudioQuality {
 pub struct TidalResolver {
     api: Arc<TidalApi>,
     quality: QualityShared,
+    actual: ActualQualityShared,
 }
 
 impl Resolver for TidalResolver {
@@ -80,6 +86,11 @@ impl Resolver for TidalResolver {
                 .block_on(self.api.playback_info(model::TrackId(track.id), *tier));
             match info {
                 Ok(info) => {
+                    let mut gravado = match self.actual.lock() {
+                        Ok(g) => g,
+                        Err(envenenado) => envenenado.into_inner(),
+                    };
+                    *gravado = Some((track.id, *tier));
                     if *tier != quality {
                         log::info!(
                             target: "talune_app::perf",
@@ -124,15 +135,21 @@ fn container_of(codec: &str) -> talune_engine::decode::Container {
 
 /// Sobe o motor persistente da sessão: eventos vão para `tx` (a shell
 /// os bombeia para o estado dela) e o crossfade/gapless das settings já
-/// entram aplicados. Devolve o handle e a qualidade compartilhada.
+/// entram aplicados. Devolve o handle, a qualidade pedida compartilhada e
+/// a qualidade real compartilhada.
 pub fn start_persistent_engine(
     api: Arc<TidalApi>,
     quality_setting: &str,
     crossfade_secs: u8,
     device_id: &str,
     tx: async_channel::Sender<Event>,
-) -> (talune_engine::EngineHandle, QualityShared) {
+) -> (
+    talune_engine::EngineHandle,
+    QualityShared,
+    ActualQualityShared,
+) {
     let quality = Arc::new(std::sync::Mutex::new(audio_quality_of(quality_setting)));
+    let actual: ActualQualityShared = Arc::new(std::sync::Mutex::new(None));
     let device = if device_id == "default" {
         audio_out::DeviceChoice::Default
     } else {
@@ -147,6 +164,7 @@ pub fn start_persistent_engine(
         Arc::new(TidalResolver {
             api,
             quality: quality.clone(),
+            actual: actual.clone(),
         }),
         Box::new(move |event| {
             let _ = tx.try_send(event);
@@ -157,14 +175,14 @@ pub fn start_persistent_engine(
     if crossfade_secs > 0 {
         handle.send(Command::SetCrossfade(f32::from(crossfade_secs)));
     }
-    (handle, quality)
+    (handle, quality, actual)
 }
 
 /// Toca uma faixa real pelo ALSA/PipeWire e espera `seconds` segundos
 /// (ou até a faixa acabar). Devolve `true` se ouviu `Playing`.
 pub fn play_track(api: Arc<TidalApi>, track_id: u64, seconds: u64) -> bool {
     let (tx, rx) = async_channel::bounded::<Event>(64);
-    let (handle, _quality) = start_persistent_engine(api, "lossless", 0, "default", tx);
+    let (handle, _quality, _actual) = start_persistent_engine(api, "lossless", 0, "default", tx);
     handle.send(Command::Load {
         context_uri: "talune://play".into(),
         tracks: vec![EngineTrack {
@@ -199,5 +217,107 @@ mod tests {
         use talune_engine::decode::Container;
         assert_eq!(container_of("FLAC"), Container::Flac);
         assert_eq!(container_of("AAC LC mp4"), Container::Mp4);
+    }
+
+    /// O resolver anota a qualidade REAL na hora do downgrade: pedido
+    /// Lossless, primeiro tier recusado, segundo (High) responde — o
+    /// compartilhado guarda `(track.id, High)`, não o pedido.
+    #[test]
+    fn resolver_records_actual_tier_when_downgrading() {
+        use talune_tidal::test_server::{ScriptedResponse, TestServer};
+
+        const TRACK: u64 = 77_646_168;
+        const PATH: &str = "/v1/tracks/77646168/playbackinfopostpaywall";
+        // BTS Lossless com o `manifest` em base64 (o `manifestMimeType`
+        // pede string; o DTO decodifica para o JSON interno).
+        let bts = "eyJtaW1lVHlwZSI6ImF1ZGlvL2ZsYWMiLCJjb2RlY3MiOiJmbGFjIiwiZW5jcnlwdGlvblR5cGUiOiJOT05FIiwidXJscyI6WyJodHRwczovL2F1ZGlvLnRpZGFsLmNvbS8wLmZsYWM/dG9rZW49dCJdfQ==";
+        let corpo = format!(
+            r#"{{"trackId":{TRACK},"assetPresentation":"FULL","audioQuality":"LOSSLESS","manifestMimeType":"application/vnd.tidal.bts","manifest":"{bts}"}}"#
+        );
+        // Só a subida do servidor roda no runtime (o `resolve` bloqueia
+        // nele por dentro; aninhar `block_on` aborta o teste).
+        let server = runtime::runtime().block_on(TestServer::start());
+        {
+            // Primeiro tier (Lossless) recusado com 403: a rota OpenAPI
+            // (sem registro → 404) também recusa, a escada desce para o
+            // High e o BTS responde. (Um corpo 200 ilegível não serve: o
+            // `get_json` retenta decode falho como resposta cortada.)
+            server.on(
+                "GET",
+                PATH,
+                ScriptedResponse::json(
+                    403,
+                    r#"{"status":403,"subStatus":4033,"userMessage":"Subscription does not include this"}"#,
+                ),
+            );
+            server.on("GET", PATH, ScriptedResponse::json(200, &corpo));
+
+            let http = talune_tidal::http::build_client(&talune_tidal::http::HttpConfig {
+                proxy: talune_tidal::http::ProxyConfig::Off,
+                user_agent: "TaluneGPUI-test/0.1".into(),
+            })
+            .expect("cliente http");
+            let base = server.base_url();
+            let ep = talune_tidal::config::Endpoints {
+                auth: format!("{base}/oauth2"),
+                v1: format!("{base}/v1"),
+                v2: format!("{base}/v2"),
+                openapi: format!("{base}/v2"),
+                ec: format!("{base}/ec"),
+            };
+            let grant = talune_tidal::auth::TidalGrant {
+                flow: talune_tidal::config::Flow::Device,
+                client_id: "dev-client".into(),
+                client_secret: String::new(),
+                access_token: "tok".into(),
+                refresh_token: "ref".into(),
+                expires_at: u64::MAX,
+                user_id: 1,
+                country_code: "BR".into(),
+                client_unique_key: String::new(),
+                scope: String::new(),
+            };
+            let persist: talune_tidal::tokens::PersistGrant = Arc::new(|_| {});
+            let tokens =
+                talune_tidal::tokens::Tokens::new(grant, http.clone(), ep.clone(), persist);
+            let api = Arc::new(talune_tidal::api::TidalApi::new(http, ep, tokens));
+
+            let quality = Arc::new(std::sync::Mutex::new(model::AudioQuality::Lossless));
+            let actual: ActualQualityShared = Arc::new(std::sync::Mutex::new(None));
+            let resolver = TidalResolver {
+                api,
+                quality,
+                actual: actual.clone(),
+            };
+            let track = EngineTrack {
+                id: TRACK,
+                title: String::new(),
+                artist: String::new(),
+                duration_secs: 0,
+                isrc: None,
+                artist_ids: Vec::new(),
+            };
+            let spec = talune_engine::Resolver::resolve(&resolver, &track);
+            let spec = spec.expect("o tier High responde");
+            assert!(
+                matches!(spec, talune_engine::ManifestSpec::HttpFile { .. }),
+                "BTS vira arquivo HTTP: {spec:?}"
+            );
+            assert_eq!(
+                *actual.lock().expect("actual"),
+                Some((TRACK, model::AudioQuality::High)),
+                "o tier que respondeu, não o pedido"
+            );
+            // A escada tentou o pedido primeiro, tentou o OpenAPI e
+            // desceu um degrau até o High responder.
+            let caminhos: Vec<String> = server.requests().into_iter().map(|r| r.path).collect();
+            assert_eq!(caminhos.len(), 3, "{caminhos:?}");
+            assert!(
+                caminhos[0].contains("audioquality=LOSSLESS"),
+                "{caminhos:?}"
+            );
+            assert!(caminhos[1].contains("trackManifests"), "{caminhos:?}");
+            assert!(caminhos[2].contains("audioquality=HIGH"), "{caminhos:?}");
+        }
     }
 }

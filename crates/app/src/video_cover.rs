@@ -26,13 +26,14 @@ type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
 /// (espelha o tamanho pintado no detail da shell).
 pub const DETAIL_COVER_PX: u32 = 224;
 
-/// O quadrado do now-playing em que o loop aparece, em pixels
-/// (espelha o tamanho pintado no now-playing da shell).
-pub const NOW_PLAYING_COVER_PX: u32 = 320;
+/// O tamanho pedido para o now-playing fullscreen, em pixels: o teto
+/// servido (1280), sem downscale na tira — o lado pintado na tela é
+/// dinâmico (ver `now_playing_cover_lado` na shell).
+pub const NOW_PLAYING_COVER_PX: u32 = 1280;
 
 /// Onde o loop mudo aparece — cada superfície pede o tamanho servido
-/// que cobre o seu quadrado (a miniatura da barra/pill, a capa do
-/// detail, a do now-playing), nunca um vídeo maior que o necessário.
+/// do seu quadrado (a miniatura da barra/pill, a capa do detail); só o
+/// now-playing fullscreen pede o teto (1280), sem downscale na tira.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverSurface {
     Detail,
@@ -55,11 +56,13 @@ pub fn surface_pixels(surface: CoverSurface, player_px: u32) -> u32 {
 pub const LOOP_FPS: f64 = 30.0;
 
 /// Quantos quadros o loop guarda, no máximo (~11 s a 30 fps; o resto é
-/// descartado para a tira não estourar a RAM — no maior quadrado, o
-/// now-playing em 320 px, ~0,4 MB por quadro, então o teto pesa
-/// ~135 MB; na miniatura da barra é uma fração disso). O loop real
+/// descartado para a tira não estourar a RAM — no quadrado do detail
+/// em 320 px, ~0,4 MB por quadro, então o teto pesa ~135 MB; na
+/// miniatura da barra é uma fração disso). O loop real
 /// medido do RAM (10th Anniversary) tem 300 quadros em 10 s: o teto
-/// cobre o clipe inteiro com folga.
+/// cobre o clipe inteiro com folga. No fullscreen o servido é 1280 e
+/// vale ainda o teto de bytes ([`LOOP_FULLSCREEN_BYTES`]), que corta
+/// do fim o que passar dele.
 pub const MAX_LOOP_FRAMES: usize = 330;
 
 /// O teto da tira na RAM (o `img` escala na pintura): cada quadro
@@ -638,26 +641,27 @@ pub fn decode_loop_frames_cancelavel(
     // Último recurso de fim de fluxo: realimenta a primeira AU (IDR) —
     // o decodificador libera o que segurava na reordenação antes dela;
     // a duplicata do primeiro quadro encerra a drenagem (não entra).
-    if !cancelado.load(Ordering::Relaxed) && frames.len() < MAX_LOOP_FRAMES {
-        if let Some(au) = &primeira_au {
-            for _ in 0..8 {
-                if cancelado.load(Ordering::Relaxed) || frames.len() >= MAX_LOOP_FRAMES {
-                    break;
-                }
-                match decode(Some(au)) {
-                    Ok(Some(quadro)) => {
-                        let duplicata = !frames.is_empty()
-                            && quadro.width == frames[0].width
-                            && quadro.height == frames[0].height
-                            && quadro.rgb == frames[0].rgb;
-                        if duplicata {
-                            break;
-                        }
-                        emitidos_flush += 1;
-                        frames.push(quadro);
+    if !cancelado.load(Ordering::Relaxed)
+        && frames.len() < MAX_LOOP_FRAMES
+        && let Some(au) = &primeira_au
+    {
+        for _ in 0..8 {
+            if cancelado.load(Ordering::Relaxed) || frames.len() >= MAX_LOOP_FRAMES {
+                break;
+            }
+            match decode(Some(au)) {
+                Ok(Some(quadro)) => {
+                    let duplicata = !frames.is_empty()
+                        && quadro.width == frames[0].width
+                        && quadro.height == frames[0].height
+                        && quadro.rgb == frames[0].rgb;
+                    if duplicata {
+                        break;
                     }
-                    _ => break,
+                    emitidos_flush += 1;
+                    frames.push(quadro);
                 }
+                _ => break,
             }
         }
     }
@@ -669,26 +673,34 @@ pub fn decode_loop_frames_cancelavel(
     frames
 }
 
+/// O quadro decodificado presta para virar imagem: tem dimensão e o
+/// RGB íntegro (3 bytes por pixel).
+fn frame_integro(frame: &Frame) -> bool {
+    frame.width != 0
+        && frame.height != 0
+        && frame.rgb.len() == frame.width as usize * frame.height as usize * 3
+}
+
+/// RGB vira RGBA opaco (com R/B trocados, como o GPUI espera).
+fn rgba_do_frame(frame: &Frame) -> image::RgbaImage {
+    let mut rgba = image::RgbaImage::new(frame.width, frame.height);
+    let (trios, _) = frame.rgb.as_chunks::<3>();
+    for (pixel, rgb) in rgba.pixels_mut().zip(trios) {
+        pixel.0 = [rgb[2], rgb[1], rgb[0], 255];
+    }
+    rgba
+}
+
 /// Vira os quadros decodificados em imagens prontas para o `img`, no
 /// tamanho servido (o do quadrado da superfície), só reduzindo o que
-/// passa do teto [`LOOP_STORE_PX`]: RGB vira RGBA opaco (com R/B
-/// trocados, como o GPUI espera) e o que não tem dimensão ou tamanho
+/// passa do teto [`LOOP_STORE_PX`]: o que não tem dimensão ou tamanho
 /// íntegro cai fora.
 pub fn loop_images(frames: Vec<Frame>) -> Vec<Arc<RenderImage>> {
     frames
         .into_iter()
-        .filter_map(|frame| {
-            if frame.width == 0 || frame.height == 0 {
-                return None;
-            }
-            if frame.rgb.len() != frame.width as usize * frame.height as usize * 3 {
-                return None;
-            }
-            let mut rgba = image::RgbaImage::new(frame.width, frame.height);
-            let (trios, _) = frame.rgb.as_chunks::<3>();
-            for (pixel, rgb) in rgba.pixels_mut().zip(trios) {
-                pixel.0 = [rgb[2], rgb[1], rgb[0], 255];
-            }
+        .filter(frame_integro)
+        .map(|frame| {
+            let rgba = rgba_do_frame(&frame);
             let pronto = if frame.width <= LOOP_STORE_PX && frame.height <= LOOP_STORE_PX {
                 rgba
             } else {
@@ -699,14 +711,58 @@ pub fn loop_images(frames: Vec<Frame>) -> Vec<Arc<RenderImage>> {
                     image::imageops::FilterType::Triangle,
                 )
             };
-            Some(Arc::new(RenderImage::new(vec![image::Frame::new(pronto)])))
+            Arc::new(RenderImage::new(vec![image::Frame::new(pronto)]))
+        })
+        .collect()
+}
+
+/// O teto da tira do fullscreen na RAM (256 MB): com o nativo servido
+/// (1280² ≈ 6,5 MB por quadro RGBA), o clipe inteiro não caberia — o
+/// que passa do teto é cortado do fim, e a tira começa do primeiro
+/// quadro.
+pub const LOOP_FULLSCREEN_BYTES: usize = 256 * 1024 * 1024;
+
+/// Quantos quadros do começo cabem no teto de bytes do fullscreen, com
+/// `por_quadro` bytes cada: o resto é cortado do fim.
+fn quadros_que_cabem(quantidade: usize, por_quadro: usize) -> usize {
+    if por_quadro == 0 {
+        return 0;
+    }
+    quantidade.min(LOOP_FULLSCREEN_BYTES / por_quadro)
+}
+
+/// A tira do fullscreen: sem downscale (guarda o nativo servido) e com
+/// o teto de bytes — o que passar dele é cortado do fim. O que não tem
+/// dimensão ou tamanho íntegro cai fora, como na barra/detail.
+pub fn loop_images_fullscreen(frames: Vec<Frame>) -> Vec<Arc<RenderImage>> {
+    let integros: Vec<Frame> = frames.into_iter().filter(frame_integro).collect();
+    let por_quadro = integros
+        .first()
+        .map(|frame| frame.width as usize * frame.height as usize * 4)
+        .unwrap_or(0);
+    let cabem = quadros_que_cabem(integros.len(), por_quadro);
+    integros
+        .into_iter()
+        .take(cabem)
+        .map(|frame| {
+            Arc::new(RenderImage::new(vec![image::Frame::new(rgba_do_frame(
+                &frame,
+            ))]))
         })
         .collect()
 }
 
 /// Baixa-e-decodifica já resolvidos (bytes do mp4 -> tira pronta). Roda
 /// fora da thread de UI; `None` em qualquer falha pede a capa fixa.
-pub fn decode_to_loop(url: &str, bytes: &[u8], cancelado: &AtomicBool) -> Option<CoverLoop> {
+/// O fullscreen guarda o nativo servido (sem downscale, com o teto de
+/// bytes); as demais superfícies reduzem para [`LOOP_STORE_PX`].
+/// A cadência é a nativa do mp4, ou 30 fps quando ele não a revela.
+pub fn decode_to_loop(
+    url: &str,
+    bytes: &[u8],
+    cancelado: &AtomicBool,
+    surface: CoverSurface,
+) -> Option<CoverLoop> {
     let mut decodificador = Decoder::load()?;
     let frames = decode_loop_frames_cancelavel(
         |entrada| match entrada {
@@ -716,7 +772,10 @@ pub fn decode_to_loop(url: &str, bytes: &[u8], cancelado: &AtomicBool) -> Option
         bytes,
         cancelado,
     );
-    let imagens = loop_images(frames);
+    let imagens = match surface {
+        CoverSurface::NowPlaying => loop_images_fullscreen(frames),
+        _ => loop_images(frames),
+    };
     if imagens.is_empty() {
         return None;
     }
@@ -878,17 +937,82 @@ mod tests {
             talune_model::video_cover_size(surface_pixels(CoverSurface::Detail, 52)),
             320
         );
-        // Now-playing pinta em 320px: servido 320.
-        assert_eq!(surface_pixels(CoverSurface::NowPlaying, 52), 320);
+        // Now-playing fullscreen: pede o teto (1280), sem downscale.
+        assert_eq!(surface_pixels(CoverSurface::NowPlaying, 52), 1280);
         assert_eq!(
             talune_model::video_cover_size(surface_pixels(CoverSurface::NowPlaying, 52)),
-            320
+            1280
         );
         // Barra/pill pintam a miniatura (52px): servido 80, sem baixar 640.
         assert_eq!(surface_pixels(CoverSurface::Player, 52), 52);
         assert_eq!(
             talune_model::video_cover_size(surface_pixels(CoverSurface::Player, 52)),
             80
+        );
+    }
+
+    #[test]
+    fn loop_url_now_playing_pede_maximo() {
+        // O fullscreen pede o teto (1280): nada de 320 no mp4 do now-playing.
+        let pixels = surface_pixels(CoverSurface::NowPlaying, 52);
+        assert_eq!(talune_model::video_cover_size(pixels), 1280);
+        let url = talune_model::video_cover_url(UUID, talune_model::video_cover_size(pixels));
+        assert!(url.ends_with("1280x1280.mp4"), "{url}");
+        // Detail e barra seguem nos tamanhos de sempre.
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::Detail, 52)),
+            320
+        );
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::Player, 52)),
+            80
+        );
+    }
+
+    #[test]
+    fn loop_images_preserva_nativo_fullscreen() {
+        // Fullscreen não reduz: 640 continua 640 (o ruim cai fora).
+        let imagens = loop_images_fullscreen(vec![
+            Frame {
+                width: 0,
+                height: 0,
+                rgb: Vec::new(),
+            },
+            Frame {
+                width: 640,
+                height: 640,
+                rgb: vec![7u8; 640 * 640 * 3],
+            },
+        ]);
+        assert_eq!(imagens.len(), 1);
+        assert_eq!(imagens[0].size(0).width.0, 640);
+        // O teto de 256 MB corta do fim: 330 pedidos a 1280² cabem 40.
+        assert_eq!(quadros_que_cabem(330, 1280 * 1280 * 4), 40);
+        assert_eq!(quadros_que_cabem(10, 16), 10);
+        assert_eq!(quadros_que_cabem(5, 0), 0);
+    }
+
+    #[test]
+    fn loop_images_reduz_barra() {
+        // Barra/detail: o que passa de 320 desce para o teto (inalterado).
+        let imagens = loop_images(vec![Frame {
+            width: 640,
+            height: 640,
+            rgb: vec![7u8; 640 * 640 * 3],
+        }]);
+        assert_eq!(imagens.len(), 1);
+        assert_eq!(imagens[0].size(0).width.0, LOOP_STORE_PX as i32);
+    }
+
+    #[test]
+    fn fps_nativo_sem_cap() {
+        // O clipe manda: 60 nativos ficam 60, sem teto de 30.
+        let imagens = loop_images(vec![solid_frame([1, 2, 3]), solid_frame([4, 5, 6])]);
+        let tira = CoverLoop::new_with_fps("url".into(), imagens, 60.0);
+        assert_eq!(tira.fps(), 60.0);
+        assert_eq!(
+            frame_index_at(std::time::Duration::from_secs(1), tira.fps(), 7),
+            60 % 7
         );
     }
 

@@ -156,12 +156,16 @@ pub mod size {
     pub const PLAYER_ACTION: f32 = 32.0;
     /// `--tl-size-player-blur: 1.5rem`
     pub const PLAYER_BLUR: f32 = 24.0;
+    /// Ícone único do transporte/volume/fila do player (24px).
+    pub const PLAYER_ICON: f32 = 24.0;
     /// `--tl-size-queue-header: 3.5rem`
     pub const QUEUE_HEADER: f32 = 56.0;
     /// `--tl-size-queue-panel: 21.875rem`
     pub const QUEUE_PANEL: f32 = 350.0;
     /// `--tl-size-rail-collapsed: 4.5rem`
     pub const RAIL_COLLAPSED: f32 = 72.0;
+    /// `--tl-size-search-top-hit: 10rem`
+    pub const SEARCH_TOP_HIT: f32 = 160.0;
     /// `--tl-size-section-gap: 2.5rem`
     pub const SECTION_GAP: f32 = 40.0;
     /// `--tl-size-tab-bar: 3.5rem`
@@ -275,9 +279,11 @@ mod tests {
         assert_eq!(size::PAGE_PADDING, 20.0);
         assert_eq!(size::PLAYER_ACTION, 32.0);
         assert_eq!(size::PLAYER_BLUR, 24.0);
+        assert_eq!(size::PLAYER_ICON, 24.0);
         assert_eq!(size::QUEUE_HEADER, 56.0);
         assert_eq!(size::QUEUE_PANEL, 350.0);
         assert_eq!(size::RAIL_COLLAPSED, 72.0);
+        assert_eq!(size::SEARCH_TOP_HIT, 160.0);
         assert_eq!(size::SECTION_GAP, 40.0);
         assert_eq!(size::TAB_BAR, 56.0);
         assert_eq!(size::VISUALIZER, 160.0);

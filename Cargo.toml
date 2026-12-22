@@ -46,6 +46,7 @@ rusqlite = { version = "0.43.0", features = ["bundled"] } # SQLite por conta; `b
 rusqlite_migration = "2.9.0" # migrações versionadas por `user_version` (Apache-2.0, ver THIRD-PARTY.md)
 jiff = "1" # fuso local das estatísticas de escuta (já no lock via gpui; MIT/Unlicense, ver THIRD-PARTY.md)
 talune-model = { path = "crates/model" }
+talune-lastfm = { path = "crates/lastfm" }
 talune-tidal = { path = "crates/tidal" }
 talune-library = { path = "crates/library" }
 talune-engine = { path = "crates/engine" }

@@ -7192,6 +7192,7 @@ dependencies = [
  "env_logger",
  "gpui-kit",
  "image",
+ "jiff",
  "log",
  "open",
  "reqwest",
@@ -7203,6 +7204,7 @@ dependencies = [
  "talune-engine",
  "talune-engine-dispatch",
  "talune-engine-pipe",
+ "talune-lastfm",
  "talune-library 0.1.0",
  "talune-library 1.4.11",
  "talune-model",
@@ -7263,6 +7265,21 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "talune-lastfm"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "md-5",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "talune-platform",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]
@@ -7380,6 +7397,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha1",
  "sha2 0.10.9",
  "talune-model",
  "tempfile",
