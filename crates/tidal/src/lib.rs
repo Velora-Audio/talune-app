@@ -14,6 +14,8 @@ pub mod events;
 pub mod feed;
 pub mod http;
 pub mod lyrics;
+pub mod lrclib;
+pub use lrclib::LyricsQuery;
 pub mod pages;
 pub mod playback;
 pub mod playlist_edit;
