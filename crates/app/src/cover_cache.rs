@@ -1,7 +1,8 @@
 //! O cache em disco dos mp4 das capas animadas (`videoCover`).
 //!
 //! Guarda os BYTES do mp4 (não os quadros: 1280p/10 s cabem em poucos MB)
-//! em `cache/video-covers/`, com a chave `uuid+tamanho` — 1280 e 320 do
+//! em `cache/video-covers/` (ver `VIDEO_COVER_CACHE_DIR` em
+//! `talune_platform::paths`), com a chave `uuid+tamanho` — 1280 e 320 do
 //! mesmo clipe são arquivos distintos. A leitura é read-through
 //! ([`obter`]): acerto volta do disco sem rede; erro volta a baixar e
 //! guarda. A evicção é LRU por mtime ([`evictar`]) enquanto passar do
@@ -16,9 +17,6 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-
-/// O dir dos mp4 dentro do cache do app (sob `cache/`).
-pub const VIDEO_COVER_CACHE_DIR: &str = "video-covers";
 
 /// A extensão dos arquivos guardados (só entra mp4).
 const EXTENSAO: &str = "mp4";
@@ -79,7 +77,11 @@ pub fn chave(url: &str, size: u32) -> String {
             }
         })
         .collect();
-    let base = if base.is_empty() { "capa".to_string() } else { base };
+    let base = if base.is_empty() {
+        "capa".to_string()
+    } else {
+        base
+    };
     format!("{base}-{size}.{EXTENSAO}")
 }
 
@@ -290,9 +292,30 @@ mod tests {
         let velho = caminho_para("https://x/videos/u1/80x80.mp4", 80, dir.path());
         let medio = caminho_para("https://x/videos/u2/80x80.mp4", 80, dir.path());
         let novo = caminho_para("https://x/videos/u3/80x80.mp4", 80, dir.path());
-        guardar("https://x/videos/u1/80x80.mp4", 80, dir.path(), None, &[1u8; 10]).unwrap();
-        guardar("https://x/videos/u2/80x80.mp4", 80, dir.path(), None, &[2u8; 10]).unwrap();
-        guardar("https://x/videos/u3/80x80.mp4", 80, dir.path(), None, &[3u8; 10]).unwrap();
+        guardar(
+            "https://x/videos/u1/80x80.mp4",
+            80,
+            dir.path(),
+            None,
+            &[1u8; 10],
+        )
+        .unwrap();
+        guardar(
+            "https://x/videos/u2/80x80.mp4",
+            80,
+            dir.path(),
+            None,
+            &[2u8; 10],
+        )
+        .unwrap();
+        guardar(
+            "https://x/videos/u3/80x80.mp4",
+            80,
+            dir.path(),
+            None,
+            &[3u8; 10],
+        )
+        .unwrap();
         retroceder(&velho, 300);
         retroceder(&medio, 200);
         retroceder(&novo, 100);
@@ -306,8 +329,22 @@ mod tests {
     #[test]
     fn unlimited_nunca_evicta() {
         let dir = tempfile::tempdir().unwrap();
-        guardar("https://x/videos/u1/80x80.mp4", 80, dir.path(), None, &[1u8; 10]).unwrap();
-        guardar("https://x/videos/u2/80x80.mp4", 80, dir.path(), None, &[2u8; 10]).unwrap();
+        guardar(
+            "https://x/videos/u1/80x80.mp4",
+            80,
+            dir.path(),
+            None,
+            &[1u8; 10],
+        )
+        .unwrap();
+        guardar(
+            "https://x/videos/u2/80x80.mp4",
+            80,
+            dir.path(),
+            None,
+            &[2u8; 10],
+        )
+        .unwrap();
         let hit = obter(
             "https://x/videos/u3/80x80.mp4",
             80,
@@ -322,7 +359,14 @@ mod tests {
     #[test]
     fn purge_esvazia_o_dir() {
         let dir = tempfile::tempdir().unwrap();
-        guardar("https://x/videos/u1/80x80.mp4", 80, dir.path(), None, &[1u8; 10]).unwrap();
+        guardar(
+            "https://x/videos/u1/80x80.mp4",
+            80,
+            dir.path(),
+            None,
+            &[1u8; 10],
+        )
+        .unwrap();
         purge(dir.path()).unwrap();
         assert!(dir.path().is_dir());
         assert_eq!(tamanho_atual(dir.path()), 0);
@@ -332,10 +376,7 @@ mod tests {
     fn teto_zero_ou_unlimited_e_sem_limite() {
         assert_eq!(max_bytes_das_settings(0.0, false), None);
         assert_eq!(max_bytes_das_settings(1.0, true), None);
-        assert_eq!(
-            max_bytes_das_settings(1.0, false),
-            Some(1024 * 1024 * 1024)
-        );
+        assert_eq!(max_bytes_das_settings(1.0, false), Some(1024 * 1024 * 1024));
     }
 
     /// Recua o mtime em `secs` (o LRU da fixture, sem depender do
@@ -365,8 +406,7 @@ mod tests {
         ];
         // SAFETY: `fio` é um NUL-terminado válido e `tempos` vive na
         // pilha até o retorno; só ajusta atime/mtime do arquivo.
-        let rc =
-            unsafe { libc::utimensat(libc::AT_FDCWD, fio.as_ptr(), tempos.as_ptr(), 0) };
+        let rc = unsafe { libc::utimensat(libc::AT_FDCWD, fio.as_ptr(), tempos.as_ptr(), 0) };
         assert_eq!(rc, 0);
     }
 

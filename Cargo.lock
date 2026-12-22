@@ -7193,6 +7193,7 @@ dependencies = [
  "gpui-kit",
  "image",
  "jiff",
+ "libc",
  "log",
  "open",
  "reqwest",
