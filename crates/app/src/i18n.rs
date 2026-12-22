@@ -71,6 +71,12 @@ pub struct RailStrings {
     pub quality_current: &'static str,
     pub play_label: &'static str,
     pub shuffle_label: &'static str,
+    pub lyrics_title: &'static str,
+    pub lyrics_sync: &'static str,
+    pub lyrics_empty: &'static str,
+    pub lyrics_instrumental: &'static str,
+    pub lyrics_busy: &'static str,
+    pub lyrics_expand: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -141,6 +147,12 @@ pub fn rail(locale: Locale) -> RailStrings {
             quality_current: "Qualidade atual",
             play_label: "Reproduzir",
             shuffle_label: "Aleatório",
+            lyrics_title: "Letras",
+            lyrics_sync: "Sincronizar letras",
+            lyrics_empty: "Sem letra para esta faixa.",
+            lyrics_instrumental: "Instrumental — sem letra para acompanhar.",
+            lyrics_busy: "O serviço de letras está ocupado. Tente de novo.",
+            lyrics_expand: "Expandir",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -222,6 +234,12 @@ pub fn rail(locale: Locale) -> RailStrings {
             quality_current: "Current quality",
             play_label: "Play",
             shuffle_label: "Shuffle",
+            lyrics_title: "Lyrics",
+            lyrics_sync: "Sync lyrics",
+            lyrics_empty: "No lyrics for this track.",
+            lyrics_instrumental: "Instrumental — no lyrics to follow.",
+            lyrics_busy: "Lyrics service is busy. Try again.",
+            lyrics_expand: "Expand",
             months: [
                 "January",
                 "February",
@@ -303,6 +321,12 @@ pub fn rail(locale: Locale) -> RailStrings {
             quality_current: "Calidad actual",
             play_label: "Reproducir",
             shuffle_label: "Aleatorio",
+            lyrics_title: "Letras",
+            lyrics_sync: "Sincronizar letra",
+            lyrics_empty: "Sin letra para esta canción.",
+            lyrics_instrumental: "Instrumental — sin letra que seguir.",
+            lyrics_busy: "El servicio de letras está ocupado. Inténtalo de nuevo.",
+            lyrics_expand: "Expandir",
             months: [
                 "enero",
                 "febrero",

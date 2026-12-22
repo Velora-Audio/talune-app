@@ -1,3 +1,5 @@
+pub mod lyrics_follow;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -121,6 +123,50 @@ fn mostrar_expandir(recolhida: bool, hover: bool) -> bool {
 /// só ela some (a barra continua com título, transporte e seek).
 fn cover_shown(view: &View) -> bool {
     !matches!(view, View::NowPlaying)
+}
+
+/// Se a resposta da letra vale: foi pedida para `id` e a faixa atual
+/// ainda é `id`. A resposta de uma faixa trocada some, não sobrescreve.
+fn resposta_letra_valida(pedida: Option<u64>, atual: Option<u64>, id: u64) -> bool {
+    pedida == Some(id) && atual == Some(id)
+}
+
+/// O par novo de (painel aberto, seguindo) ao alternar o painel a
+/// partir de `aberto`: abrir liga o seguir; fechar só fecha.
+fn alternar_painel_letras(aberto: bool) -> (bool, bool) {
+    (!aberto, true)
+}
+
+/// O detalhe legível de um erro do pedido de letras.
+fn mensagem_erro_letra(
+    strings: &i18n::RailStrings,
+    error: &talune_tidal::error::ApiError,
+) -> String {
+    match error {
+        talune_tidal::error::ApiError::RateLimited(_) => strings.lyrics_busy.to_string(),
+        talune_tidal::error::ApiError::Network(detalhe) => detalhe.clone(),
+        _ => error.to_string(),
+    }
+}
+
+/// O texto da linha para a vista: a linha sincronizada e vazia é a
+/// pausa instrumental, que rende como ♪.
+fn linha_letra_texto<'a>(sincronizada: bool, texto: &'a str) -> &'a str {
+    if sincronizada && texto.trim().is_empty() {
+        "♪"
+    } else {
+        texto
+    }
+}
+
+/// Se a aba de letras aparece: carregando, erro ou letra — a
+/// instrumental mostra o estado vazio dela em vez de sumir.
+fn aba_letras_visivel(
+    lyrics: Option<&talune_model::Lyrics>,
+    loading: bool,
+    failed: bool,
+) -> bool {
+    loading || failed || lyrics.is_some()
 }
 
 /// O lado da capa do now-playing fullscreen (TidalFast): o menor entre
@@ -377,7 +423,25 @@ pub struct Shell {
     /// trocar cancela o anterior).
     janela_save: Option<Task<()>>,
     queue_open: bool,
-    lyrics: Vec<String>,
+    /// A letra da faixa corrente (TIDAL, com reserva no LRCLIB); `None`
+    /// enquanto o TIDAL/LRCLIB não responde ou não tem.
+    lyrics: Option<talune_model::Lyrics>,
+    /// A faixa para a qual `lyrics` foi pedida (a resposta de outra some).
+    lyrics_track: Option<u64>,
+    /// O pedido da letra da faixa corrente ainda corre.
+    lyrics_loading: bool,
+    /// O pedido falhou com este detalhe (a UI oferece tentar de novo).
+    lyrics_failed: Option<String>,
+    /// O painel lateral de letras está aberto.
+    lyrics_panel_open: bool,
+    /// O painel/tela cheia acompanha a linha ativa.
+    lyrics_following: bool,
+    /// O now-playing mostra a aba de letras no lugar da capa.
+    now_lyrics_open: bool,
+    /// A rolagem do painel/aba de letras.
+    lyrics_scroll: gpui_kit::ScrollHandle,
+    /// A física do seguir (a vista a lê; o frame-driving entra depois).
+    lyrics_spring: lyrics_follow::Spring,
     detail_tracks: Vec<DetailTrack>,
     feed_data: Option<talune_model::Feed>,
     feed_failed: Option<String>,
@@ -1820,7 +1884,15 @@ impl Shell {
             menu_btn_bounds: None,
             janela_save: None,
             queue_open: false,
-            lyrics: Vec::new(),
+            lyrics: None,
+            lyrics_track: None,
+            lyrics_loading: false,
+            lyrics_failed: None,
+            lyrics_panel_open: false,
+            lyrics_following: true,
+            now_lyrics_open: false,
+            lyrics_scroll: gpui_kit::ScrollHandle::new(),
+            lyrics_spring: lyrics_follow::Spring::default(),
             detail_tracks: Vec::new(),
             feed_data: None,
             feed_failed: None,
@@ -9848,7 +9920,7 @@ impl Shell {
                 self.track_covers.clear();
                 self.playing = false;
                 self.position_secs = 0.0;
-                self.lyrics = Vec::new();
+                self.reset_lyrics();
                 self.contagens = None;
                 self.library_stats = None;
                 self.sidebar_playlists = Vec::new();
@@ -10731,7 +10803,7 @@ impl Shell {
                                             this.track_covers.clear();
                                             this.playing = false;
                                             this.position_secs = 0.0;
-                                            this.lyrics = Vec::new();
+                                            this.reset_lyrics();
                                             this.contagens = None;
                                             this.library_stats = None;
                                             this.sidebar_playlists = Vec::new();
@@ -11058,6 +11130,8 @@ impl Shell {
                             shell.position_secs =
                                 handle.position_secs().unwrap_or(shell.position_secs);
                         }
+                        // A borda da próxima linha acorda a vista entre ticks.
+                        shell.agendar_wake_letra(cx);
                         if shell.playing {
                             cx.notify();
                         }
@@ -11123,7 +11197,7 @@ impl Shell {
                         self.persistir_ultima_faixa();
                         self.selected_track = Some(atual.id);
                         self.position_secs = 0.0;
-                        self.lyrics = Vec::new();
+                        self.reset_lyrics();
                         self.fetch_lyrics_current(cx);
                         self.sync_player_cover(cx);
                         self.listen_started_ms = Some(agora_ms());
@@ -11141,23 +11215,130 @@ impl Shell {
         }
     }
 
+    /// Zera o pedido da letra (troca de faixa, logout); o painel/aba
+    /// continua onde está e segue a próxima.
+    fn reset_lyrics(&mut self) {
+        self.lyrics = None;
+        self.lyrics_track = None;
+        self.lyrics_loading = false;
+        self.lyrics_failed = None;
+    }
+
+    /// A busca da letra da faixa corrente para o `lyrics_full`.
+    fn lyrics_query_atual(&self) -> Option<talune_tidal::LyricsQuery> {
+        self.current_track.as_ref().map(|c| talune_tidal::LyricsQuery {
+            artist: c.artist.clone(),
+            title: c.title.clone(),
+            album: c.album_title.clone(),
+            duration_ms: c.duration_secs.saturating_mul(1000),
+        })
+    }
+
+    /// Pede a letra da faixa corrente (TIDAL, com reserva no LRCLIB) e
+    /// a aplica só se a faixa ainda é a pedida.
     fn fetch_lyrics_current(&mut self, cx: &mut Context<Self>) {
-        let (Some(api), Some(id)) = (self.api.clone(), self.current_track.as_ref().map(|c| c.id))
-        else {
+        let (Some(api), Some(id), Some(query)) = (
+            self.api.clone(),
+            self.current_track.as_ref().map(|c| c.id),
+            self.lyrics_query_atual(),
+        ) else {
             return;
         };
-        let load =
-            crate::runtime::spawn(async move { api.lyrics(talune_model::TrackId(id)).await });
+        self.lyrics_track = Some(id);
+        self.lyrics_loading = true;
+        self.lyrics_failed = None;
+        cx.notify();
+        let cache_dir = self.dirs.as_ref().map(|dirs| dirs.lyrics_cache_dir());
+        let strings = self.strings;
+        let load = crate::runtime::spawn(async move {
+            api.lyrics_full(talune_model::TrackId(id), &query, cache_dir.as_deref()).await
+        });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(lyrics))) = load.await {
-                let lines: Vec<String> = lyrics.lines.iter().map(|l| l.text.clone()).collect();
-                let _ = this.update(cx, |shell, cx| {
-                    if shell.current_track.as_ref().is_some_and(|c| c.id == id) {
-                        shell.lyrics = lines;
-                        cx.notify();
-                    }
-                });
+            match load.await {
+                Ok(Ok(lyrics)) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        if resposta_letra_valida(
+                            shell.lyrics_track,
+                            shell.current_track.as_ref().map(|c| c.id),
+                            id,
+                        ) {
+                            shell.lyrics = lyrics;
+                            shell.lyrics_loading = false;
+                            shell.agendar_wake_letra(cx);
+                            cx.notify();
+                        }
+                    });
+                }
+                Ok(Err(error)) => {
+                    let mensagem = mensagem_erro_letra(&strings, &error);
+                    let _ = this.update(cx, |shell, cx| {
+                        if resposta_letra_valida(
+                            shell.lyrics_track,
+                            shell.current_track.as_ref().map(|c| c.id),
+                            id,
+                        ) {
+                            shell.lyrics = None;
+                            shell.lyrics_loading = false;
+                            shell.lyrics_failed = Some(mensagem);
+                            cx.notify();
+                        }
+                    });
+                }
+                // O pedido foi cancelado (outra faixa pediu depois): o
+                // mais novo é dono do `lyrics_loading`.
+                Err(_) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        if shell.lyrics_track.is_some_and(|pedida| pedida == id) {
+                            shell.lyrics_loading = false;
+                            cx.notify();
+                        }
+                    });
+                }
             }
+        })
+        .detach();
+    }
+
+    /// Abre/fecha o painel de letras; abrir liga o seguir e pede a letra
+    /// quando ela ainda não veio.
+    fn toggle_lyrics(&mut self, cx: &mut Context<Self>) {
+        let (aberto, seguindo) = alternar_painel_letras(self.lyrics_panel_open);
+        self.lyrics_panel_open = aberto;
+        self.lyrics_following = seguindo;
+        self.lyrics_spring.release();
+        if aberto && self.lyrics.is_none() && !self.lyrics_loading {
+            self.fetch_lyrics_current(cx);
+        }
+        cx.notify();
+    }
+
+    /// Acorda a vista na borda da próxima linha (o tick de 250 ms é
+    /// grosso demais para trocar a linha ativa no carimbo).
+    fn agendar_wake_letra(&self, cx: &mut Context<Self>) {
+        let Some(lyrics) = &self.lyrics else {
+            return;
+        };
+        if !(self.lyrics_panel_open || self.now_lyrics_open)
+            || !lyrics.synced
+            || !self.playing
+        {
+            return;
+        }
+        let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
+        let Some(ate) = lyrics.until_next_line(pos_ms) else {
+            return;
+        };
+        // Só o miolo perto: o tick cobre o resto sem entulhar tarefas.
+        if ate > 500 {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(u64::from(ate) + 30))
+                .await;
+            let _ = this.update(cx, |_, cx| {
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -11542,7 +11723,7 @@ impl Shell {
         self.listen_started_ms = Some(agora_ms());
         self.persistir_agora();
         self.position_secs = 0.0;
-        self.lyrics = Vec::new();
+        self.reset_lyrics();
         if let Some(handle) = &self.engine {
             handle.send(talune_engine::Command::Load {
                 context_uri: contexto,
@@ -11889,6 +12070,268 @@ impl Shell {
             .into_any_element()
     }
 
+    /// O painel lateral de letras (irmão do `queue_panel`).
+    fn lyrics_panel(&self, cx: &Context<Self>, largura: f32) -> impl IntoElement {
+        let conteudo = self.lyrics_content(cx, false, largura);
+        let rolagem = self.lyrics_scroll_view(conteudo, cx, false);
+        v_flex()
+            .w(px(size::LYRICS_PANEL))
+            .h_full()
+            .relative()
+            .rounded(px(size::RADIUS_LG))
+            .border_1()
+            .border_color(gpui_kit::rgba(color::BORDER))
+            .bg(gpui_kit::rgba(if self.settings.transparency {
+                color::FILA_FUNDO
+            } else {
+                color::BACKGROUND
+            }))
+            .p(px(16.0))
+            .gap(px(12.0))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_size(px(18.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .child(self.strings.lyrics_title),
+                    )
+                    .child(
+                        h_flex()
+                            .gap(px(12.0))
+                            .items_center()
+                            .child(
+                                div()
+                                    .id("lyrics-expand")
+                                    .cursor_pointer()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.now_lyrics_open = true;
+                                        this.go_to(View::NowPlaying, cx);
+                                    }))
+                                    .child(self.strings.lyrics_expand),
+                            )
+                            .child(
+                                div()
+                                    .id("lyrics-close")
+                                    .cursor_pointer()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.lyrics_panel_open = false;
+                                        cx.notify();
+                                    }))
+                                    .child(self.strings.close_label),
+                            ),
+                    ),
+            )
+            .child(rolagem)
+            .when(
+                !self.lyrics_following && self.lyrics.is_some() && largura >= lyrics_follow::SYNC_MIN_WIDTH,
+                |d| d.child(self.lyrics_sync_pill(cx, false)),
+            )
+            .into_any_element()
+    }
+
+    /// A rolagem das letras: o gesto do leitor pausa o seguir.
+    fn lyrics_scroll_view(
+        &self,
+        dentro: impl IntoElement,
+        cx: &Context<Self>,
+        fullscreen: bool,
+    ) -> impl IntoElement {
+        let id = if fullscreen {
+            "lyrics-full-scroll"
+        } else {
+            "lyrics-panel-scroll"
+        };
+        div()
+            .id(id)
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.lyrics_scroll)
+            .on_scroll(cx.listener(|this, _: &gpui_kit::ScrollEvent, _, cx| {
+                if this.lyrics_following {
+                    this.lyrics_following = false;
+                    this.lyrics_spring.release();
+                    cx.notify();
+                }
+            }))
+            .child(dentro)
+    }
+
+    /// O botão que retoma o seguir ("Sincronizar letras").
+    fn lyrics_sync_pill(&self, cx: &Context<Self>, fullscreen: bool) -> impl IntoElement {
+        let id = if fullscreen {
+            "lyrics-full-sync"
+        } else {
+            "lyrics-sync"
+        };
+        div()
+            .id(id)
+            .absolute()
+            .bottom(px(32.0))
+            .right(px(16.0))
+            .px(px(20.0))
+            .h(px(44.0))
+            .flex()
+            .items_center()
+            .rounded(px(999.0))
+            .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.lyrics_following = true;
+                this.lyrics_spring.release();
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::BACKGROUND))
+                    .child(self.strings.lyrics_sync),
+            )
+    }
+
+    /// O miolo das letras: esqueleto, vazia, instrumental, erro+retry
+    /// ou as linhas (clicável busca a posição; ♪ é a pausa).
+    fn lyrics_content(
+        &self,
+        cx: &Context<Self>,
+        fullscreen: bool,
+        largura: f32,
+    ) -> impl IntoElement {
+        let prefixo = if fullscreen { "f" } else { "p" };
+        let tamanho = if fullscreen {
+            lyrics_follow::fullscreen_lyrics_size(largura)
+        } else {
+            lyrics_follow::PANEL_FONT_SIZE
+        };
+        let mut lista = v_flex()
+            .w_full()
+            .gap(px(if fullscreen { 16.0 } else { 10.0 }));
+        if self.lyrics_loading {
+            for (i, w) in [300.0, 240.0, 280.0, 200.0, 260.0, 220.0, 290.0, 180.0]
+                .iter()
+                .enumerate()
+            {
+                lista = lista.child(
+                    div()
+                        .id(format!("lyrics-{prefixo}-skeleton-{i}"))
+                        .child(skeleton_block(*w, tamanho)),
+                );
+            }
+            return lista.into_any_element();
+        }
+        if let Some(falha) = &self.lyrics_failed {
+            lista = lista
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child(falha.clone()),
+                )
+                .child(
+                    div()
+                        .id(format!("lyrics-{prefixo}-retry"))
+                        .cursor_pointer()
+                        .text_size(px(12.0))
+                        .text_color(gpui_kit::rgba(color::ACCENT))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.fetch_lyrics_current(cx);
+                        }))
+                        .child(self.strings.search_retry),
+                );
+            return lista.into_any_element();
+        }
+        let Some(letra) = &self.lyrics else {
+            lista = lista.child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                    .child(self.strings.lyrics_empty),
+            );
+            return lista.into_any_element();
+        };
+        if letra.instrumental {
+            lista = lista.child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                    .child(self.strings.lyrics_instrumental),
+            );
+            return lista.into_any_element();
+        }
+        if letra.lines.is_empty() {
+            lista = lista.child(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                    .child(self.strings.lyrics_empty),
+            );
+            return lista.into_any_element();
+        }
+        let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
+        let ativa = letra.active_line(pos_ms);
+        for (i, linha) in letra.lines.iter().enumerate() {
+            let atual = self.lyrics_following && ativa == Some(i);
+            let texto = linha_letra_texto(letra.synced, &linha.text);
+            let mut vista = div()
+                .id(format!("lyrics-{prefixo}-line-{i}"))
+                .text_size(px(tamanho))
+                .font_weight(if atual {
+                    gpui_kit::FontWeight::BOLD
+                } else {
+                    gpui_kit::FontWeight::MEDIUM
+                })
+                .text_color(gpui_kit::rgba(if atual {
+                    color::TEXT_PRIMARY
+                } else {
+                    color::LYRICS_INACTIVE
+                }))
+                .child(texto.to_string());
+            if letra.synced
+                && let Some(at) = linha.at_ms
+            {
+                let segundos = f64::from(at) / 1000.0;
+                vista = vista.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(handle) = &this.engine {
+                        handle.send(talune_engine::Command::Seek(segundos));
+                    }
+                    this.position_secs = segundos;
+                    this.lyrics_following = true;
+                    cx.notify();
+                }));
+            }
+            lista = lista.child(
+                h_flex()
+                    .w_full()
+                    .when(letra.rtl, |d| d.justify_end())
+                    .child(vista),
+            );
+        }
+        // A provedora, quando a fonte nomeia (ex. MUSIXMATCH).
+        if let Some(provedora) = letra.provider.as_deref()
+            && !provedora.trim().is_empty()
+        {
+            lista = lista.child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                    .child(provedora.to_string()),
+            );
+        }
+        lista.into_any_element()
+    }
+
     fn now_playing(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let titulo = self
             .current_track
@@ -11909,6 +12352,14 @@ impl Shell {
             .unwrap_or(0.0);
         let viewport = window.viewport_size();
         let lado = now_playing_cover_lado(viewport.height.as_f32(), viewport.width.as_f32());
+        let largura_janela = viewport.width.as_f32();
+        // A aba de letras aparece com palavras, carregando ou erro; com
+        // ela já pedida, fica para poder fechar.
+        let mostra_aba_letras = aba_letras_visivel(
+            self.lyrics.as_ref(),
+            self.lyrics_loading,
+            self.lyrics_failed.is_some(),
+        ) || self.now_lyrics_open;
         let capa = div()
             .w(px(lado))
             .h(px(lado))
@@ -12007,12 +12458,40 @@ impl Shell {
                                             .child("Fila"),
                                     ),
                             )
-                            .child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                    .child("Letras em breve"),
-                            )
+                            .when(mostra_aba_letras, |h| {
+                                h.child(
+                                    div()
+                                        .id("now-lyrics-tab")
+                                    .px(px(12.0))
+                                    .py(px(6.0))
+                                    .rounded(px(size::RADIUS_MD))
+                                    .border_1()
+                                    .border_color(gpui_kit::rgba(color::BORDER))
+                                    .cursor_pointer()
+                                    .when(self.now_lyrics_open, |d| {
+                                        d.bg(gpui_kit::rgba(color::ACCENT_TINT))
+                                            .border_color(gpui_kit::rgba(color::ACCENT))
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let abrir = !this.now_lyrics_open;
+                                        this.now_lyrics_open = abrir;
+                                        if abrir {
+                                            this.lyrics_following = true;
+                                            if this.lyrics.is_none() && !this.lyrics_loading {
+                                                this.fetch_lyrics_current(cx);
+                                                return;
+                                            }
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child(
+                                        div()
+                                            .text_size(px(12.0))
+                                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                            .child(self.strings.lyrics_title),
+                                    ),
+                                )
+                            })
                             .child(
                                 div()
                                     .id("now-playing-minimize")
@@ -12037,25 +12516,69 @@ impl Shell {
                             .items_center()
                             .justify_center()
                             .gap(px(24.0))
-                            .child(capa)
-                            .child(
-                                v_flex()
-                                    .items_center()
-                                    .gap(px(4.0))
-                                    .child(
-                                        div()
-                                            .text_size(px(24.0))
-                                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                            .child(titulo),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(16.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                            .child(artista),
-                                    ),
-                            )
+                            .when(!self.now_lyrics_open, |d| {
+                                d.child(capa).child(
+                                    v_flex()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .child(
+                                            div()
+                                                .text_size(px(24.0))
+                                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                                .child(titulo.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(px(16.0))
+                                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                                .child(artista.clone()),
+                                        ),
+                                )
+                            })
+                            .when(self.now_lyrics_open, |d| {
+                                d.child(
+                                    div()
+                                        .id("now-lyrics-wrap")
+                                        .w_full()
+                                        .max_w(px(560.0))
+                                        .flex_1()
+                                        .min_h_0()
+                                        .flex()
+                                        .flex_col()
+                                        .relative()
+                                        .child({
+                                            let conteudo =
+                                                self.lyrics_content(cx, true, largura_janela);
+                                            self.lyrics_scroll_view(conteudo, cx, true)
+                                        })
+                                        .when(
+                                            !self.lyrics_following
+                                                && self.lyrics.is_some()
+                                                && largura_janela
+                                                    >= lyrics_follow::SYNC_MIN_WIDTH,
+                                            |dd| dd.child(self.lyrics_sync_pill(cx, true)),
+                                        ),
+                                )
+                                .child(
+                                    v_flex()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .child(
+                                            div()
+                                                .text_size(px(24.0))
+                                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                                .child(titulo),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(px(16.0))
+                                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                                .child(artista),
+                                        ),
+                                )
+                            })
                             .child(
                                 h_flex()
                                     .w_full()
@@ -12684,6 +13207,23 @@ impl Shell {
                             )
                             .child(
                                 div()
+                                    .id("pill-lyrics")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_lyrics(cx);
+                                    }))
+                                    .child(icon_sized(
+                                        "bx-captions",
+                                        if self.lyrics_panel_open {
+                                            color::ACCENT
+                                        } else {
+                                            color::TEXT_SECONDARY
+                                        },
+                                        size::PLAYER_ICON,
+                                    )),
+                            )
+                            .child(
+                                div()
                                     .id("pill-queue")
                                     .cursor_pointer()
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -13213,12 +13753,24 @@ impl Shell {
                     .gap(px(8.0))
                     .child(
                         div()
+                            .id("toggle-lyrics")
                             .w(px(40.0))
                             .h(px(56.0))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(ctrl("bx-captions", color::TEXT_SECONDARY)),
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.toggle_lyrics(cx);
+                            }))
+                            .child(ctrl(
+                                "bx-captions",
+                                if self.lyrics_panel_open {
+                                    color::ACCENT
+                                } else {
+                                    color::TEXT_SECONDARY
+                                },
+                            )),
                     )
                     .child(
                         div()
@@ -13649,6 +14201,7 @@ impl Render for Shell {
                             this.muted = !this.muted;
                             cx.notify();
                         }
+                        "l" => this.toggle_lyrics(cx),
                         _ => {}
                     }
                 }),
@@ -13829,6 +14382,25 @@ impl Render for Shell {
                                         .right(px(12.0))
                                         .child(self.queue_panel(cx)),
                                 )
+                            })
+                            .when(self.lyrics_panel_open, |d| {
+                                d.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(size::TOP_BAR + 12.0))
+                                        .bottom(queue_bottom_offset(
+                                            self.settings.player_mode.as_str(),
+                                        ))
+                                        .right(px(if self.queue_open {
+                                            size::QUEUE_PANEL + 24.0
+                                        } else {
+                                            12.0
+                                        }))
+                                        .child(self.lyrics_panel(
+                                            cx,
+                                            window.viewport_size().width.as_f32(),
+                                        )),
+                                )
                             }),
                     ),
             )
@@ -13953,6 +14525,76 @@ mod tests_sidebar_header {
         assert!(!mostrar_expandir(true, false));
         // Recolhida com hover: chevron-right substitui o logo.
         assert!(mostrar_expandir(true, true));
+    }
+}
+
+#[cfg(test)]
+mod tests_lyrics {
+    use super::{
+        aba_letras_visivel, alternar_painel_letras, linha_letra_texto, mensagem_erro_letra,
+        resposta_letra_valida,
+    };
+
+    #[test]
+    fn resposta_antiga_da_faixa_trocada_nao_sobrescreve() {
+        // Pedida para a 7 e a 7 ainda toca: vale.
+        assert!(resposta_letra_valida(Some(7), Some(7), 7));
+        // A resposta da 7 com a 9 tocando: some, não sobrescreve.
+        assert!(!resposta_letra_valida(Some(7), Some(9), 7));
+        // Sem faixa atual ou sem pedido: nunca vale.
+        assert!(!resposta_letra_valida(Some(7), None, 7));
+        assert!(!resposta_letra_valida(None, Some(7), 7));
+    }
+
+    #[test]
+    fn alternar_abre_seguindo_e_fecha() {
+        // Fechado: abre e liga o seguir.
+        assert_eq!(alternar_painel_letras(false), (true, true));
+        // Aberto: fecha (o seguir religa na próxima abertura).
+        assert_eq!(alternar_painel_letras(true), (false, true));
+    }
+
+    #[test]
+    fn linha_sincronizada_vazia_rende_pausa() {
+        assert_eq!(linha_letra_texto(true, ""), "♪");
+        assert_eq!(linha_letra_texto(true, "   "), "♪");
+        assert_eq!(linha_letra_texto(true, "oi"), "oi");
+        // Sem carimbo, vazia é só vazia.
+        assert_eq!(linha_letra_texto(false, ""), "");
+    }
+
+    #[test]
+    fn aba_mostra_carregando_erro_e_instrumental() {
+        // Nada, sem carregar: a aba some.
+        assert!(!aba_letras_visivel(None, false, false));
+        // Carregando ou erro: a aba fica, com esqueleto ou retry.
+        assert!(aba_letras_visivel(None, true, false));
+        assert!(aba_letras_visivel(None, false, true));
+        // Instrumental mostra o estado vazio dela, não some.
+        let instrumental = talune_model::Lyrics {
+            instrumental: true,
+            ..talune_model::Lyrics::default()
+        };
+        assert!(aba_letras_visivel(Some(&instrumental), false, false));
+    }
+
+    #[test]
+    fn erro_ocupado_vira_convite_e_rede_passa_direto() {
+        let strings = crate::i18n::rail(crate::settings::Locale::PtBr);
+        assert_eq!(
+            mensagem_erro_letra(
+                &strings,
+                &talune_tidal::error::ApiError::RateLimited(None)
+            ),
+            strings.lyrics_busy
+        );
+        assert_eq!(
+            mensagem_erro_letra(
+                &strings,
+                &talune_tidal::error::ApiError::Network("caiu".into())
+            ),
+            "caiu"
+        );
     }
 }
 
