@@ -82,34 +82,41 @@ struct Contagens {
 }
 
 /// Formata uma contagem com `.` como separador de milhar (pt-BR).
-fn formatar_contagem(valor: u64) -> String {
+fn formatar_contagem(valor: u64, locale: crate::settings::Locale) -> String {
+    let separador = match locale {
+        crate::settings::Locale::PtBr => '.',
+        crate::settings::Locale::En | crate::settings::Locale::Es => ',',
+    };
     let digitos = valor.to_string();
     let bytes = digitos.as_bytes();
     let mut resultado = String::with_capacity(digitos.len() + digitos.len() / 3);
     for (i, digito) in bytes.iter().enumerate() {
         if i > 0 && (bytes.len() - i).is_multiple_of(3) {
-            resultado.push('.');
+            resultado.push(separador);
         }
         resultado.push(*digito as char);
     }
     resultado
 }
 
-fn contagens_de_stats(stats: &talune_library_core::Stats) -> Contagens {
+fn contagens_de_stats(
+    stats: &talune_library_core::Stats,
+    locale: crate::settings::Locale,
+) -> Contagens {
     Contagens {
-        tracks: formatar_contagem(stats.tracks),
-        albums: formatar_contagem(stats.albums),
-        artists: formatar_contagem(stats.artists),
-        playlists: formatar_contagem(stats.playlists),
-        history: formatar_contagem(stats.history),
+        tracks: formatar_contagem(stats.tracks, locale),
+        albums: formatar_contagem(stats.albums, locale),
+        artists: formatar_contagem(stats.artists, locale),
+        playlists: formatar_contagem(stats.playlists, locale),
+        history: formatar_contagem(stats.history, locale),
     }
 }
 
-fn carregar_contagens() -> Option<Contagens> {
+fn carregar_contagens(locale: crate::settings::Locale) -> Option<Contagens> {
     let grant = crate::session::load_grant()?;
     let library = talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
     let stats = library.stats().ok()?;
-    Some(contagens_de_stats(&stats))
+    Some(contagens_de_stats(&stats, locale))
 }
 
 /// Na sidebar recolhida com hover no header, o logo dá lugar ao
@@ -135,6 +142,48 @@ fn resposta_letra_valida(pedida: Option<u64>, atual: Option<u64>, id: u64) -> bo
 /// partir de `aberto`: abrir liga o seguir; fechar só fecha.
 fn alternar_painel_letras(aberto: bool) -> (bool, bool) {
     (!aberto, true)
+}
+
+/// Um passo do bombear do seguir por frame: desligado, nada aplica;
+/// ligado, desliza `atual` até o `alvo` da linha ativa (o centro dela no
+/// descanso de um quarto da vista, via `target_offset`) e `imediato`
+/// pula de uma vez (abertura do painel/aba, troca de faixa). O `dt`
+/// grande do tick rende em subpassos curtos (`MAX_STEP`).
+fn passo_seguir_letra(
+    seguindo: bool,
+    mola: &mut lyrics_follow::Spring,
+    atual: f32,
+    alvo: f32,
+    dt: f32,
+    imediato: bool,
+) -> Option<f32> {
+    if !seguindo {
+        return None;
+    }
+    if imediato {
+        return mola.follow(atual, alvo, dt, true);
+    }
+    let mut atual = atual;
+    let mut aplicado = None;
+    let mut resto = dt.max(0.0);
+    if resto <= 0.0 {
+        resto = lyrics_follow::MAX_STEP;
+    }
+    for _ in 0..40 {
+        if resto <= 0.0 {
+            break;
+        }
+        let passo = resto.min(lyrics_follow::MAX_STEP);
+        match mola.follow(atual, alvo, passo, false) {
+            Some(proximo) => {
+                atual = proximo;
+                aplicado = Some(proximo);
+            }
+            None => break,
+        }
+        resto -= passo;
+    }
+    aplicado
 }
 
 /// O detalhe legível de um erro do pedido de letras.
@@ -436,13 +485,18 @@ pub struct Shell {
     now_lyrics_open: bool,
     /// A rolagem do painel/aba de letras.
     lyrics_scroll: gpui_kit::ScrollHandle,
-    /// A física do seguir (a vista a lê; o frame-driving entra depois).
+    /// A física do seguir (o `render` a bombeia a cada frame).
     lyrics_spring: lyrics_follow::Spring,
+    /// O próximo bombear pula de uma vez (abertura do painel/aba,
+    /// troca de faixa); consome-se ao aplicar.
+    lyrics_snap: bool,
+    /// Quando o seguir bombeou por último (o `dt` do passo).
+    lyrics_last_pump: Option<std::time::Instant>,
     detail_tracks: Vec<DetailTrack>,
     feed_data: Option<talune_model::Feed>,
     feed_failed: Option<String>,
     search_v2: Option<talune_model::SearchResultsV2>,
-    search_lib_rails: Vec<fake::Rail>,
+    search_lib_rails: Vec<(&'static str, fake::Rail)>,
     search_failed: Option<String>,
     search_loading: bool,
     explore_shelves: Vec<talune_model::Shelf>,
@@ -774,70 +828,102 @@ fn link_icon(title: &str, path: &str, named: Option<&str>) -> &'static str {
 }
 
 /// Trilhos da busca v2 por filtro (`tudo` traz todas as seções, nessa
-/// ordem; os demais trazem só a sua).
-fn search_rails_v2(v2: &talune_model::SearchResultsV2, filtro: &str) -> Vec<fake::Rail> {
+/// ordem; os demais trazem só a sua). O título vem de `strings` (nunca
+/// literal) e cada trilho carrega seu slug para filtrar por chave.
+fn search_rails_v2_com_slugs(
+    v2: &talune_model::SearchResultsV2,
+    filtro: &str,
+    strings: &i18n::RailStrings,
+) -> Vec<(&'static str, fake::Rail)> {
     let mut rails = Vec::new();
-    let mut push = |titulo: &str, cards: Vec<fake::Card>| {
+    let mut push = |slug: &'static str, titulo: &str, cards: Vec<fake::Card>| {
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: titulo.into(),
-                cards,
-            });
+            rails.push((
+                slug,
+                fake::Rail {
+                    title: titulo.into(),
+                    cards,
+                },
+            ));
         }
     };
     match filtro {
         "albuns" => push(
-            "Álbuns",
+            "albuns",
+            strings.albums,
             v2.albums.items.iter().map(card_of_album).collect(),
         ),
         "artistas" => push(
-            "Artistas",
+            "artistas",
+            strings.artists,
             v2.artists.items.iter().map(card_of_artist).collect(),
         ),
         "faixas" => push(
-            "Músicas",
+            "faixas",
+            strings.tracks,
             v2.tracks.items.iter().map(card_of_track).collect(),
         ),
         "playlists" => push(
-            "Playlists",
+            "playlists",
+            strings.playlists,
             v2.playlists.items.iter().map(card_of_playlist).collect(),
         ),
         "videos" => push(
-            "Vídeos",
+            "videos",
+            strings.search_videos,
             v2.videos.items.iter().map(fake::card_of_video).collect(),
         ),
         "uploads" => push(
-            "Uploads",
+            "uploads",
+            strings.search_uploads,
             v2.uploads.items.iter().map(card_of_track).collect(),
         ),
         _ => {
             push(
-                "Músicas",
+                "faixas",
+                strings.tracks,
                 v2.tracks.items.iter().map(card_of_track).collect(),
             );
             push(
-                "Álbuns",
+                "albuns",
+                strings.albums,
                 v2.albums.items.iter().map(card_of_album).collect(),
             );
             push(
-                "Artistas",
+                "artistas",
+                strings.artists,
                 v2.artists.items.iter().map(card_of_artist).collect(),
             );
             push(
-                "Playlists",
+                "playlists",
+                strings.playlists,
                 v2.playlists.items.iter().map(card_of_playlist).collect(),
             );
             push(
-                "Vídeos",
+                "videos",
+                strings.search_videos,
                 v2.videos.items.iter().map(fake::card_of_video).collect(),
             );
             push(
-                "Uploads",
+                "uploads",
+                strings.search_uploads,
                 v2.uploads.items.iter().map(card_of_track).collect(),
             );
         }
     }
     rails
+}
+
+#[cfg(test)]
+fn search_rails_v2(
+    v2: &talune_model::SearchResultsV2,
+    filtro: &str,
+    strings: &i18n::RailStrings,
+) -> Vec<fake::Rail> {
+    search_rails_v2_com_slugs(v2, filtro, strings)
+        .into_iter()
+        .map(|(_, rail)| rail)
+        .collect()
 }
 
 fn sort_id_for(kind: &str, idx: usize) -> &'static str {
@@ -864,12 +950,17 @@ fn sort_idx_for(kind: &str, sort: &str) -> usize {
     }
 }
 
-fn ordenacoes_da_especie(kind: &str) -> Vec<&'static str> {
+fn ordenacoes_da_especie<'a>(kind: &str, strings: &'a i18n::RailStrings) -> Vec<&'a str> {
     match kind {
-        "albuns" => vec!["Data de adição", "A–Z", "Artista", "Lançamento"],
-        "artistas" => vec!["Data de adição", "A–Z"],
-        "faixas" => vec!["Data de adição", "A–Z", "Artista"],
-        _ => vec!["Data de adição"],
+        "albuns" => vec![
+            strings.sort_added,
+            strings.sort_az,
+            strings.sort_artist,
+            strings.sort_release,
+        ],
+        "artistas" => vec![strings.sort_added, strings.sort_az],
+        "faixas" => vec![strings.sort_added, strings.sort_az, strings.sort_artist],
+        _ => vec![strings.sort_added],
     }
 }
 
@@ -893,42 +984,55 @@ fn rails_da_biblioteca(
     albuns: Result<talune_model::Page<talune_model::Album>, talune_tidal::error::ApiError>,
     artistas: Result<talune_model::Page<talune_model::Artist>, talune_tidal::error::ApiError>,
     playlists: Result<talune_model::Page<talune_model::Playlist>, talune_tidal::error::ApiError>,
-) -> Vec<fake::Rail> {
+    strings: &i18n::RailStrings,
+) -> Vec<(&'static str, fake::Rail)> {
     let mut rails = Vec::new();
     if let Ok(page) = faixas {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_track).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Músicas".into(),
-                cards,
-            });
+            rails.push((
+                "faixas",
+                fake::Rail {
+                    title: strings.tracks.into(),
+                    cards,
+                },
+            ));
         }
     }
     if let Ok(page) = albuns {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_album).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Álbuns".into(),
-                cards,
-            });
+            rails.push((
+                "albuns",
+                fake::Rail {
+                    title: strings.albums.into(),
+                    cards,
+                },
+            ));
         }
     }
     if let Ok(page) = artistas {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_artist).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Artistas".into(),
-                cards,
-            });
+            rails.push((
+                "artistas",
+                fake::Rail {
+                    title: strings.artists.into(),
+                    cards,
+                },
+            ));
         }
     }
     if let Ok(page) = playlists {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_playlist).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Playlists".into(),
-                cards,
-            });
+            rails.push((
+                "playlists",
+                fake::Rail {
+                    title: strings.playlists.into(),
+                    cards,
+                },
+            ));
         }
     }
     rails
@@ -1103,6 +1207,14 @@ fn partes_album(
 /// o TIDAL não mandou `release_date`.
 fn meta_album(album: &talune_model::Album, strings: &i18n::RailStrings) -> String {
     partes_album(album, strings, true).join(" · ")
+}
+
+/// O ícone Master do cabeçalho do álbum (`IconeMaster.svelte`, que só
+/// mostra com tier `hi_res`/`hi_res_192`): aqui vale o selo do herói
+/// (`quality_badge_of`) em MAX, com as tags e a qualidade do álbum.
+fn selo_master_do_album(album: &talune_model::Album) -> bool {
+    talune_model::quality_badge_of(&album.quality_tags, album.quality)
+        == Some(talune_model::AudioQuality::HiResLossless)
 }
 
 /// Os tocados recentes viram linhas da barra como no bkp: só
@@ -1908,6 +2020,8 @@ impl Shell {
             now_lyrics_open: false,
             lyrics_scroll: gpui_kit::ScrollHandle::new(),
             lyrics_spring: lyrics_follow::Spring::default(),
+            lyrics_snap: false,
+            lyrics_last_pump: None,
             detail_tracks: Vec::new(),
             feed_data: None,
             feed_failed: None,
@@ -4231,7 +4345,7 @@ impl Shell {
                         div()
                             .text_size(px(14.0))
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child("Playlists (raiz)"),
+                            .child(self.strings.playlists_root),
                     ),
             );
             for pasta in &self.sidebar_folders {
@@ -7314,7 +7428,7 @@ impl Shell {
             return content.child(lista).into_any_element();
         }
         let kind = self.collection_kind;
-        let opcoes = ordenacoes_da_especie(kind);
+        let opcoes = ordenacoes_da_especie(kind, &self.strings);
         let selecionado = sort_idx_for(kind, self.collection_sort);
         let acao_ordem: AcaoIndice = Arc::new(
             move |this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
@@ -7609,13 +7723,13 @@ impl Shell {
                         .flex_1()
                         .text_size(px(12.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(tracked_caps("Título")),
+                        .child(tracked_caps(self.strings.col_title)),
                 )
                 .child(
                     div()
                         .text_size(px(12.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(tracked_caps("Duração")),
+                        .child(tracked_caps(self.strings.col_duration)),
                 ),
         );
         let mut rows = v_flex().w_full().gap(px(2.0));
@@ -7635,7 +7749,7 @@ impl Shell {
                     div()
                         .text_size(px(14.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nenhuma faixa para mostrar."),
+                        .child(self.strings.tracks_empty),
                 );
             }
         }
@@ -7971,7 +8085,7 @@ impl Shell {
                                             );
                                         }))
                                         .child(icon_sized("bx-play", color::BACKGROUND, 16.0))
-                                        .child("Reproduzir"),
+                                        .child(self.strings.play_label),
                                 )
                                 .child(
                                     h_flex()
@@ -8018,7 +8132,7 @@ impl Shell {
                                             color::TEXT_SECONDARY,
                                             16.0,
                                         ))
-                                        .child("Aleatório"),
+                                        .child(self.strings.shuffle_label),
                                 )
                                 .child(
                                     div()
@@ -8229,7 +8343,7 @@ impl Shell {
                     div()
                         .text_size(px(14.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nenhuma faixa para mostrar."),
+                        .child(self.strings.tracks_empty),
                 );
             }
         }
@@ -8591,13 +8705,13 @@ impl Shell {
                             .flex_1()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(tracked_caps("Título")),
+                            .child(tracked_caps(self.strings.col_title)),
                     )
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(tracked_caps("Duração")),
+                            .child(tracked_caps(self.strings.col_duration)),
                     ),
             );
         }
@@ -8700,7 +8814,7 @@ impl Shell {
                         .py(px(16.0))
                         .text_size(px(14.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nenhuma faixa para mostrar."),
+                        .child(self.strings.tracks_empty),
                 );
             }
         }
@@ -8782,11 +8896,54 @@ impl Shell {
                         )
                         .when(tipo == fake::CardTipo::Album, |d| {
                             d.when_some(meta_linha, |d, linha| {
+                                let explicito = self
+                                    .detail_album_meta
+                                    .as_ref()
+                                    .is_some_and(|album| album.explicit);
+                                let master = self
+                                    .detail_album_meta
+                                    .as_ref()
+                                    .is_some_and(selo_master_do_album);
                                 d.child(
-                                    div()
-                                        .text_size(px(14.0))
-                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                        .child(linha),
+                                    h_flex()
+                                        .gap(px(space::SM))
+                                        .items_center()
+                                        .child(
+                                            div()
+                                                .text_size(px(14.0))
+                                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                                .child(linha),
+                                        )
+                                        .when(master, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .px(px(4.0))
+                                                    .rounded(px(3.0))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::rgba(color::BORDER))
+                                                    .text_size(px(9.0))
+                                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                    .text_color(gpui_kit::rgba(
+                                                        color::TEXT_SECONDARY,
+                                                    ))
+                                                    .child("M"),
+                                            )
+                                        })
+                                        .when(explicito, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .px(px(4.0))
+                                                    .rounded(px(3.0))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::rgba(color::BORDER))
+                                                    .text_size(px(9.0))
+                                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                                    .child("E"),
+                                            )
+                                        }),
                                 )
                             })
                         })
@@ -8807,7 +8964,7 @@ impl Shell {
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.toggle_play(cx)),
                                         )
-                                        .child("Reproduzir"),
+                                        .child(self.strings.play_label),
                                 )
                                 .child(
                                     div()
@@ -8851,7 +9008,7 @@ impl Shell {
                                                 cx,
                                             );
                                         }))
-                                        .child("Aleatório"),
+                                        .child(self.strings.shuffle_label),
                                 )
                                 .child(
                                     div()
@@ -8866,7 +9023,7 @@ impl Shell {
                                             this.carregar_creditos_detalhe(cx);
                                         }))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                        .child("Créditos"),
+                                        .child(self.strings.credits_label),
                                 )
                                 .child(
                                     div()
@@ -8882,7 +9039,7 @@ impl Shell {
                                             cx.notify();
                                         }))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                        .child("Vídeos"),
+                                        .child(self.strings.search_videos),
                                 )
                                 .child(
                                     div()
@@ -8994,6 +9151,7 @@ impl Shell {
         self.search_failed = None;
         cx.notify();
         if self.search_scope == "biblioteca" {
+            let strings = self.strings;
             let load = crate::runtime::spawn(async move {
                 let faixas = api.favorite_tracks(0, 100).await;
                 let albuns = api.favorite_albums(0, 100).await;
@@ -9003,7 +9161,7 @@ impl Shell {
             });
             cx.spawn(async move |this, cx| {
                 if let Ok((faixas, albuns, artistas, playlists)) = load.await {
-                    let rails = rails_da_biblioteca(faixas, albuns, artistas, playlists);
+                    let rails = rails_da_biblioteca(faixas, albuns, artistas, playlists, &strings);
                     let _ = this.update(cx, |shell, cx| {
                         shell.search_lib_rails = rails;
                         shell.search_v2 = None;
@@ -9052,26 +9210,28 @@ impl Shell {
         }
     }
 
-    fn search_rails_atuais(&self) -> Vec<fake::Rail> {
+    /// Os trilhos atuais com slug: a seção de faixas sai por chave
+    /// (nunca pelo título renderizado) quando as faixas vão em lista.
+    fn search_rails_atuais_com_slugs(&self) -> Vec<(&'static str, fake::Rail)> {
         if self.search_scope == "biblioteca" {
-            let titulo = match self.search_filter {
-                "albuns" => Some("Álbuns"),
-                "artistas" => Some("Artistas"),
-                "faixas" => Some("Músicas"),
-                "playlists" => Some("Playlists"),
+            let slug = match self.search_filter {
+                "albuns" => Some("albuns"),
+                "artistas" => Some("artistas"),
+                "faixas" => Some("faixas"),
+                "playlists" => Some("playlists"),
                 _ => None,
             };
             return self
                 .search_lib_rails
                 .iter()
-                .filter(|r| titulo.is_none() || titulo == Some(r.title.as_str()))
+                .filter(|(s, _)| slug.is_none() || slug == Some(*s))
                 .cloned()
                 .collect();
         }
         let Some(v2) = &self.search_v2 else {
             return Vec::new();
         };
-        search_rails_v2(v2, self.search_filter)
+        search_rails_v2_com_slugs(v2, self.search_filter, &self.strings)
     }
 
     /// Seção de faixas da busca (filtros tudo/faixas): lista clicável
@@ -9309,7 +9469,10 @@ impl Shell {
             .child(self.page_title(self.strings.search))
             .child(self.settings_segmented(
                 "search-scope",
-                &["Catálogo", "Biblioteca"],
+                &[
+                    self.strings.search_scope_catalog,
+                    self.strings.search_scope_library,
+                ],
                 if self.search_scope == "biblioteca" {
                     1
                 } else {
@@ -9325,11 +9488,11 @@ impl Shell {
             .child(self.settings_segmented(
                 "search-filter",
                 &[
-                    "Tudo",
-                    "Álbuns",
-                    "Artistas",
-                    "Faixas",
-                    "Playlists",
+                    self.strings.search_filter_all,
+                    self.strings.search_filter_albums,
+                    self.strings.search_filter_artists,
+                    self.strings.search_filter_tracks,
+                    self.strings.search_filter_playlists,
                     self.strings.search_videos,
                     self.strings.search_uploads,
                 ],
@@ -9466,10 +9629,12 @@ impl Shell {
         } else {
             Vec::new()
         };
-        let mut rails = self.search_rails_atuais();
-        if mostra_faixas {
-            rails.retain(|r| r.title != "Músicas");
-        }
+        let mut rails: Vec<fake::Rail> = self
+            .search_rails_atuais_com_slugs()
+            .into_iter()
+            .filter(|(slug, _)| !(mostra_faixas && *slug == "faixas"))
+            .map(|(_, rail)| rail)
+            .collect();
         if !catalogo && !query.is_empty() {
             for rail in &mut rails {
                 rail.cards.retain(|c| {
@@ -9989,7 +10154,7 @@ impl Shell {
     }
 
     fn recarregar_contagens(&mut self) {
-        self.contagens = carregar_contagens();
+        self.contagens = carregar_contagens(self.settings.locale);
     }
 
     fn load_real(&mut self, cx: &mut Context<Self>) {
@@ -10276,13 +10441,13 @@ impl Shell {
         let mut content = v_flex()
             .w_full()
             .gap(px(24.0))
-            .child(self.page_title("Mixes"));
+            .child(self.page_title(self.strings.mixes));
         if self.mixes_rails.is_empty() {
             content = content.child(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nenhum mix por aqui ainda."),
+                    .child(self.strings.mixes_empty),
             );
         } else {
             content = content.child(self.rails_owned(self.mixes_rails.clone(), cx));
@@ -10294,11 +10459,11 @@ impl Shell {
         v_flex()
             .w_full()
             .gap(px(16.0))
-            .child(self.page_title("Uploads"))
+            .child(self.page_title(self.strings.search_uploads))
             .child(
                 div()
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child("Seus uploads aparecem aqui quando a conta envia faixas."),
+                    .child(self.strings.uploads_empty),
             )
     }
 
@@ -10306,7 +10471,7 @@ impl Shell {
         let mut content = v_flex()
             .w_full()
             .gap(px(24.0))
-            .child(self.page_title("Vídeos"));
+            .child(self.page_title(self.strings.search_videos));
         let rails: Vec<fake::Rail> = self
             .rails
             .iter()
@@ -10332,7 +10497,7 @@ impl Shell {
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nenhum vídeo por aqui ainda."),
+                    .child(self.strings.videos_empty),
             );
         } else {
             content = content.child(self.rails_owned(rails, cx));
@@ -11413,12 +11578,14 @@ impl Shell {
     }
 
     /// Zera o pedido da letra (troca de faixa, logout); o painel/aba
-    /// continua onde está e segue a próxima.
+    /// continua onde está e segue a próxima — de uma vez (snap).
     fn reset_lyrics(&mut self) {
         self.lyrics = None;
         self.lyrics_track = None;
         self.lyrics_loading = false;
         self.lyrics_failed = None;
+        self.lyrics_spring.release();
+        self.lyrics_snap = true;
     }
 
     /// A busca da letra da faixa corrente para o `lyrics_full`.
@@ -11506,6 +11673,9 @@ impl Shell {
         self.lyrics_panel_open = aberto;
         self.lyrics_following = seguindo;
         self.lyrics_spring.release();
+        if aberto {
+            self.lyrics_snap = true;
+        }
         if aberto && self.lyrics.is_none() && !self.lyrics_loading {
             self.fetch_lyrics_current(cx);
         }
@@ -11538,6 +11708,65 @@ impl Shell {
             });
         })
         .detach();
+    }
+
+    /// Bombeia o seguir uma vez por frame: com o seguir ligado, o
+    /// painel/aba à mostra e a linha ativa medida, desliza a rolagem até
+    /// o descanso dela (`passo_seguir_letra`); sem geometria (primeiro
+    /// frame) ou antes da 1ª linha (topo), espera ou mira o topo. O snap
+    /// pendente consome-se ao aplicar; o deslize em curso pede o próximo
+    /// frame. Desligado ou sem letra sincronizada, nada aplica.
+    fn bombear_seguir_letra(&mut self, cx: &mut Context<Self>) {
+        let agora = std::time::Instant::now();
+        let dt = self
+            .lyrics_last_pump
+            .map(|antes| agora.duration_since(antes).as_secs_f32())
+            .unwrap_or(1.0 / 60.0);
+        self.lyrics_last_pump = Some(agora);
+        if !self.lyrics_following || !(self.lyrics_panel_open || self.now_lyrics_open) {
+            return;
+        }
+        let pronta = self
+            .lyrics
+            .as_ref()
+            .is_some_and(|letra| letra.synced && !letra.lines.is_empty());
+        if !pronta {
+            return;
+        }
+        let vista = self.lyrics_scroll.bounds();
+        let altura = vista.size.height.as_f32();
+        if altura <= 0.0 {
+            return;
+        }
+        let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
+        let ativa = self
+            .lyrics
+            .as_ref()
+            .and_then(|letra| letra.active_line(pos_ms));
+        // Antes da 1ª linha, o topo; senão o centro da ativa relativo à vista.
+        let centro = match ativa {
+            Some(i) => {
+                let Some(faixa) = self.lyrics_scroll.bounds_for_item(i) else {
+                    return;
+                };
+                (faixa.top().as_f32() + faixa.bottom().as_f32()) / 2.0 - vista.top().as_f32()
+            }
+            None => 0.0,
+        };
+        let atual = -self.lyrics_scroll.offset().y.as_f32();
+        let maximo = self.lyrics_scroll.max_offset().y.as_f32();
+        let alvo = lyrics_follow::target_offset(centro, altura, maximo);
+        let imediato = self.lyrics_snap;
+        self.lyrics_snap = false;
+        if let Some(novo) =
+            passo_seguir_letra(true, &mut self.lyrics_spring, atual, alvo, dt, imediato)
+        {
+            self.lyrics_scroll
+                .set_offset(gpui_kit::point(px(0.0), px(-novo)));
+            if self.lyrics_spring.animating() {
+                cx.notify();
+            }
+        }
     }
 
     fn linha_origem(&self) -> Option<(String, Option<OrigemDestino>)> {
@@ -11958,7 +12187,7 @@ impl Shell {
         cx.notify();
         let envio = crate::runtime::spawn(async move {
             let (token, url) = crate::lastfm_auth::begin_login(&client).await?;
-            log::info!("last.fm: autorize em {url}");
+            log::info!("last.fm: abrindo autorização no navegador");
             let _ = open::that(&url);
             match tokio::time::timeout(
                 std::time::Duration::from_secs(300),
@@ -12194,7 +12423,7 @@ impl Shell {
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nada na fila."),
+                    .child(self.strings.queue_empty),
             );
             return self.queue_card(lista, cx);
         };
@@ -12206,7 +12435,7 @@ impl Shell {
                         .text_size(px(11.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(gpui_kit::rgba(color::ACCENT))
-                        .child(tracked_caps("Tocando agora")),
+                        .child(tracked_caps(self.strings.queue_now)),
                 )
                 .child(
                     div()
@@ -12251,7 +12480,7 @@ impl Shell {
                             .text_size(px(11.0))
                             .font_weight(gpui_kit::FontWeight::MEDIUM)
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(tracked_caps("A seguir")),
+                            .child(tracked_caps(self.strings.queue_next)),
                     )
                     .child(
                         div()
@@ -12391,7 +12620,7 @@ impl Shell {
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nada na fila."),
+                    .child(self.strings.queue_empty),
             );
         }
         self.queue_card(lista, cx)
@@ -12421,7 +12650,7 @@ impl Shell {
                             .text_size(px(18.0))
                             .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child("Fila"),
+                            .child(self.strings.queue_title),
                     )
                     .child(
                         div()
@@ -12521,10 +12750,12 @@ impl Shell {
             .into_any_element()
     }
 
-    /// A rolagem das letras: o gesto do leitor pausa o seguir.
+    /// A rolagem das letras: o gesto do leitor pausa o seguir. Cada
+    /// fileira é filha direta da vista para o seguir medir a linha ativa
+    /// (`bounds_for_item`).
     fn lyrics_scroll_view(
         &self,
-        dentro: impl IntoElement,
+        dentro: Vec<gpui_kit::AnyElement>,
         cx: &Context<Self>,
         fullscreen: bool,
     ) -> impl IntoElement {
@@ -12540,6 +12771,7 @@ impl Shell {
             .flex_1()
             .min_h_0()
             .w_full()
+            .gap(px(if fullscreen { 16.0 } else { 10.0 }))
             .overflow_y_scroll()
             .track_scroll(&self.lyrics_scroll)
             .on_scroll(cx.listener(|this, _: &gpui_kit::ScrollEvent, _, cx| {
@@ -12549,7 +12781,7 @@ impl Shell {
                     cx.notify();
                 }
             }))
-            .child(dentro)
+            .children(dentro)
     }
 
     /// O botão que retoma o seguir ("Sincronizar letras").
@@ -12585,82 +12817,86 @@ impl Shell {
     }
 
     /// O miolo das letras: esqueleto, vazia, instrumental, erro+retry
-    /// ou as linhas (clicável busca a posição; ♪ é a pausa).
+    /// ou as linhas (clicável busca a posição; ♪ é a pausa). Cada fileira
+    /// sai avulsa para a vista rolável a adotar como filha direta.
     fn lyrics_content(
         &self,
         cx: &Context<Self>,
         fullscreen: bool,
         largura: f32,
-    ) -> impl IntoElement {
+    ) -> Vec<gpui_kit::AnyElement> {
         let prefixo = if fullscreen { "f" } else { "p" };
         let tamanho = if fullscreen {
             lyrics_follow::fullscreen_lyrics_size(largura)
         } else {
             lyrics_follow::PANEL_FONT_SIZE
         };
-        let mut lista = v_flex()
-            .w_full()
-            .gap(px(if fullscreen { 16.0 } else { 10.0 }));
+        let mut fileiras: Vec<gpui_kit::AnyElement> = Vec::new();
         if self.lyrics_loading {
             for (i, w) in [300.0, 240.0, 280.0, 200.0, 260.0, 220.0, 290.0, 180.0]
                 .iter()
                 .enumerate()
             {
-                lista = lista.child(
+                fileiras.push(
                     div()
                         .id(format!("lyrics-{prefixo}-skeleton-{i}"))
-                        .child(skeleton_block(*w, tamanho)),
+                        .child(skeleton_block(*w, tamanho))
+                        .into_any_element(),
                 );
             }
-            return lista.into_any_element();
+            return fileiras;
         }
         if let Some(falha) = &self.lyrics_failed {
-            lista = lista
-                .child(
-                    div()
-                        .text_size(px(14.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                        .child(falha.clone()),
-                )
-                .child(
-                    div()
-                        .id(format!("lyrics-{prefixo}-retry"))
-                        .cursor_pointer()
-                        .text_size(px(12.0))
-                        .text_color(gpui_kit::rgba(color::ACCENT))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.fetch_lyrics_current(cx);
-                        }))
-                        .child(self.strings.search_retry),
-                );
-            return lista.into_any_element();
+            fileiras.push(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child(falha.clone())
+                    .into_any_element(),
+            );
+            fileiras.push(
+                div()
+                    .id(format!("lyrics-{prefixo}-retry"))
+                    .cursor_pointer()
+                    .text_size(px(12.0))
+                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.fetch_lyrics_current(cx);
+                    }))
+                    .child(self.strings.search_retry)
+                    .into_any_element(),
+            );
+            return fileiras;
         }
         let Some(letra) = &self.lyrics else {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.lyrics_empty),
+                    .child(self.strings.lyrics_empty)
+                    .into_any_element(),
             );
-            return lista.into_any_element();
+            return fileiras;
         };
         if letra.instrumental {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.lyrics_instrumental),
+                    .child(self.strings.lyrics_instrumental)
+                    .into_any_element(),
             );
-            return lista.into_any_element();
+            return fileiras;
         }
         if letra.lines.is_empty() {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.lyrics_empty),
+                    .child(self.strings.lyrics_empty)
+                    .into_any_element(),
             );
-            return lista.into_any_element();
+            return fileiras;
         }
         let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
         let ativa = letra.active_line(pos_ms);
@@ -12696,25 +12932,27 @@ impl Shell {
                         cx.notify();
                     }));
             }
-            lista = lista.child(
+            fileiras.push(
                 h_flex()
                     .w_full()
                     .when(letra.rtl, |d| d.justify_end())
-                    .child(vista),
+                    .child(vista)
+                    .into_any_element(),
             );
         }
         // A provedora, quando a fonte nomeia (ex. MUSIXMATCH).
         if let Some(provedora) = letra.provider.as_deref()
             && !provedora.trim().is_empty()
         {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(12.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(provedora.to_string()),
+                    .child(provedora.to_string())
+                    .into_any_element(),
             );
         }
-        lista.into_any_element()
+        fileiras
     }
 
     fn now_playing(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -12840,7 +13078,7 @@ impl Shell {
                                         div()
                                             .text_size(px(12.0))
                                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                            .child("Fila"),
+                                            .child(self.strings.queue_title),
                                     ),
                             )
                             .when(mostra_aba_letras, |h| {
@@ -12862,6 +13100,7 @@ impl Shell {
                                             this.now_lyrics_open = abrir;
                                             if abrir {
                                                 this.lyrics_following = true;
+                                                this.lyrics_snap = true;
                                                 if this.lyrics.is_none() && !this.lyrics_loading {
                                                     this.fetch_lyrics_current(cx);
                                                     return;
@@ -14490,6 +14729,9 @@ impl Render for Shell {
                 gpui_kit::Decorations::Client { .. }
             );
         self.sidebar_auto = window.viewport_size().width.as_f32() < 900.0;
+        // O seguir bombeia a rolagem até a linha ativa (ou o topo antes
+        // da 1ª); o deslize em curso pede o próximo frame sozinho.
+        self.bombear_seguir_letra(cx);
         // F6: troca de vista volta ao topo.
         let view_key = match &self.view {
             View::Detail { title, .. } => format!("detail-{title}"),
@@ -14878,14 +15120,23 @@ mod tests_origem {
 #[cfg(test)]
 mod tests_contagens {
     use super::{contagens_de_stats, formatar_contagem};
+    use crate::settings::Locale;
 
     #[test]
     fn formatar_contagem_usa_ponto_como_separador_de_milhar() {
-        assert_eq!(formatar_contagem(1234567), "1.234.567");
-        assert_eq!(formatar_contagem(0), "0");
-        assert_eq!(formatar_contagem(999), "999");
-        assert_eq!(formatar_contagem(1000), "1.000");
-        assert_eq!(formatar_contagem(12345678), "12.345.678");
+        assert_eq!(formatar_contagem(1234567, Locale::PtBr), "1.234.567");
+        assert_eq!(formatar_contagem(0, Locale::PtBr), "0");
+        assert_eq!(formatar_contagem(999, Locale::PtBr), "999");
+        assert_eq!(formatar_contagem(1000, Locale::PtBr), "1.000");
+        assert_eq!(formatar_contagem(12345678, Locale::PtBr), "12.345.678");
+    }
+
+    #[test]
+    fn formatar_contagem_usa_separador_do_locale() {
+        assert_eq!(formatar_contagem(1234567, Locale::PtBr), "1.234.567");
+        assert_eq!(formatar_contagem(1234567, Locale::En), "1,234,567");
+        assert_eq!(formatar_contagem(1234567, Locale::Es), "1,234,567");
+        assert_eq!(formatar_contagem(1000, Locale::En), "1,000");
     }
 
     #[test]
@@ -14899,12 +15150,46 @@ mod tests_contagens {
             labels_pending: 5,
             history: 7654321,
         };
-        let contagens = contagens_de_stats(&stats);
+        let contagens = contagens_de_stats(&stats, Locale::PtBr);
         assert_eq!(contagens.tracks, "1.234.567");
         assert_eq!(contagens.albums, "1.000");
         assert_eq!(contagens.artists, "42");
         assert_eq!(contagens.playlists, "0");
         assert_eq!(contagens.history, "7.654.321");
+    }
+}
+
+#[cfg(test)]
+mod tests_selo_master {
+    use super::selo_master_do_album;
+
+    fn album(tags: &[&str]) -> talune_model::Album {
+        talune_model::Album {
+            id: talune_model::AlbumId(1),
+            title: "Álbum".into(),
+            artists: Vec::new(),
+            cover: None,
+            release_date: None,
+            number_of_tracks: 8,
+            duration_secs: 2000,
+            explicit: false,
+            quality: None,
+            copyright: None,
+            copyrights: Vec::new(),
+            quality_tags: tags.iter().map(|tag| tag.to_string()).collect(),
+            video_cover: None,
+        }
+    }
+
+    #[test]
+    fn selo_master_so_para_hi_res() {
+        assert!(selo_master_do_album(&album(&[
+            "LOSSLESS",
+            "HIRES_LOSSLESS"
+        ])));
+        assert!(!selo_master_do_album(&album(&["LOSSLESS"])));
+        assert!(!selo_master_do_album(&album(&[])));
+        assert!(!selo_master_do_album(&album(&["DOLBY_ATMOS"])));
     }
 }
 
@@ -14926,9 +15211,10 @@ mod tests_sidebar_header {
 
 #[cfg(test)]
 mod tests_lyrics {
+    use super::lyrics_follow::{self, Spring};
     use super::{
         aba_letras_visivel, alternar_painel_letras, linha_letra_texto, mensagem_erro_letra,
-        resposta_letra_valida,
+        passo_seguir_letra, resposta_letra_valida,
     };
 
     #[test]
@@ -14972,6 +15258,53 @@ mod tests_lyrics {
             ..talune_model::Lyrics::default()
         };
         assert!(aba_letras_visivel(Some(&instrumental), false, false));
+    }
+
+    #[test]
+    fn seguir_ligado_desliza_ate_o_alvo_da_linha() {
+        // A linha N descansa a um quarto da vista: o bombear aproxima o
+        // aplicado desse alvo, num deslize (vários quadros), não num pulo.
+        let centro = 500.0;
+        let altura = 800.0;
+        let maximo = 2000.0;
+        let alvo = lyrics_follow::target_offset(centro, altura, maximo);
+        assert_eq!(alvo, 300.0);
+        let mut mola = Spring::default();
+        let mut atual = 0.0;
+        let mut quadros = 0;
+        while let Some(proximo) =
+            passo_seguir_letra(true, &mut mola, atual, alvo, 1.0 / 60.0, false)
+        {
+            atual = proximo;
+            quadros += 1;
+            assert!(quadros < 600, "o deslize nunca assenta");
+        }
+        assert!(
+            (atual - alvo).abs() < 0.01,
+            "atual={atual} devia mirar o alvo={alvo}"
+        );
+        assert!(quadros > 1, "um deslize, não um pulo: {quadros} quadros");
+    }
+
+    #[test]
+    fn seguir_desligado_nao_aplica() {
+        let mut mola = Spring::default();
+        assert_eq!(
+            passo_seguir_letra(false, &mut mola, 0.0, 300.0, 1.0 / 60.0, false),
+            None
+        );
+        assert!(!mola.animating());
+    }
+
+    #[test]
+    fn abrir_painel_ou_trocar_de_faixa_pula_de_uma_vez() {
+        let mut mola = Spring::default();
+        let alvo = lyrics_follow::target_offset(500.0, 800.0, 2000.0);
+        assert_eq!(
+            passo_seguir_letra(true, &mut mola, 0.0, alvo, 1.0 / 60.0, true),
+            Some(alvo)
+        );
+        assert!(!mola.animating());
     }
 
     #[test]
@@ -15164,7 +15497,9 @@ mod tests_d_pages {
 
 #[cfg(test)]
 mod tests_search_rails {
-    use super::search_rails_v2;
+    use super::{ordenacoes_da_especie, search_rails_v2, search_rails_v2_com_slugs};
+    use crate::i18n;
+    use crate::settings::Locale;
 
     fn faixa(id: u64, titulo: &str) -> talune_model::Track {
         talune_model::Track {
@@ -15253,8 +15588,9 @@ mod tests_search_rails {
     #[test]
     fn search_rails_v2_traz_videos_e_uploads() {
         let v2 = v2_fixture();
+        let strings = i18n::rail(Locale::PtBr);
         let titulos = |filtro: &str| {
-            search_rails_v2(&v2, filtro)
+            search_rails_v2(&v2, filtro, &strings)
                 .iter()
                 .map(|r| r.title.clone())
                 .collect::<Vec<_>>()
@@ -15270,7 +15606,7 @@ mod tests_search_rails {
                 "Uploads"
             ]
         );
-        let videos = search_rails_v2(&v2, "videos");
+        let videos = search_rails_v2(&v2, "videos", &strings);
         assert_eq!(videos.len(), 1);
         assert_eq!(videos[0].title, "Vídeos");
         assert_eq!(
@@ -15281,7 +15617,7 @@ mod tests_search_rails {
                 .collect::<Vec<_>>(),
             vec!["video-7".to_string()]
         );
-        let uploads = search_rails_v2(&v2, "uploads");
+        let uploads = search_rails_v2(&v2, "uploads", &strings);
         assert_eq!(uploads.len(), 1);
         assert_eq!(uploads[0].title, "Uploads");
         assert_eq!(
@@ -15291,6 +15627,61 @@ mod tests_search_rails {
                 .map(|c| c.id.clone())
                 .collect::<Vec<_>>(),
             vec!["track-9".to_string()]
+        );
+    }
+
+    #[test]
+    fn search_rails_v2_usa_titulos_do_locale() {
+        let strings = i18n::rail(Locale::En);
+        let titulos = search_rails_v2(&v2_fixture(), "tudo", &strings)
+            .iter()
+            .map(|r| r.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            titulos,
+            vec![
+                strings.tracks,
+                strings.albums,
+                strings.artists,
+                strings.playlists,
+                strings.search_videos,
+                strings.search_uploads,
+            ]
+        );
+    }
+
+    #[test]
+    fn ordenacoes_da_especie_usam_strings_do_locale() {
+        let strings = i18n::rail(Locale::En);
+        assert_eq!(
+            ordenacoes_da_especie("albuns", &strings),
+            vec![
+                strings.sort_added,
+                strings.sort_az,
+                strings.sort_artist,
+                strings.sort_release
+            ]
+        );
+        assert_eq!(
+            ordenacoes_da_especie("faixas", &strings),
+            vec![strings.sort_added, strings.sort_az, strings.sort_artist]
+        );
+    }
+
+    #[test]
+    fn trilho_de_faixas_filtrado_por_slug_com_titulos_em_en() {
+        let strings = i18n::rail(Locale::En);
+        let rails = search_rails_v2_com_slugs(&v2_fixture(), "tudo", &strings);
+        assert_eq!(rails.len(), 6);
+        let sem_faixas: Vec<_> = rails
+            .into_iter()
+            .filter(|(slug, _)| *slug != "faixas")
+            .collect();
+        assert_eq!(sem_faixas.len(), 5);
+        assert!(
+            sem_faixas
+                .iter()
+                .all(|(_, rail)| rail.title != strings.tracks)
         );
     }
 }

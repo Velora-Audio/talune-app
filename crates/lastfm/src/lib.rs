@@ -43,7 +43,7 @@ pub struct LastFmClient {
 impl fmt::Debug for LastFmClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LastFmClient")
-            .field("key", &self.key)
+            .field("key_len", &self.key.len())
             .field("secret", &self.secret)
             .field("base_url", &self.base_url)
             .finish_non_exhaustive()
@@ -527,12 +527,14 @@ mod tests {
     #[test]
     fn secret_never_in_error_or_debug() {
         let secret = "segredo-sensivel-xyz";
-        let client = LastFmClient::new("chave", secret);
+        let key = "chave-sensivel-xyz";
+        let client = LastFmClient::new(key, secret);
         let redigido = format!("{client:?}");
         assert!(
             !redigido.contains(secret),
             "Debug vazou o segredo: {redigido}"
         );
+        assert!(!redigido.contains(key), "Debug vazou a chave: {redigido}");
 
         let sessao = LastFmSessionData::new("ouvinte", "sessao-sensivel-xyz");
         let redigida = format!("{sessao:?}");

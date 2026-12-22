@@ -6,13 +6,11 @@
 //! Porte das constantes e da mola de `lyrics_follow` do TidalFast (sem o
 //! egui/motion de lá).
 //!
-//! Estado v1: a física vive aqui testada, mas a vista ainda não a
-//! bombeia a cada frame — sem a geometria das linhas não há alvo em
-//! pontos, então o seguir é destacar a ativa + acordar na borda +
-//! pausar à mão + retomar na pill. O `allow` abaixo cobre só esse
-//! núcleo físico até o frame-driving entrar (ver `Spring::follow`).
-
-#![allow(dead_code)]
+//! Estado v1: o `render` da shell bombeia a mola a cada frame com o alvo
+//! em pontos (`bounds_for_item` da linha ativa no descanso de um quarto
+//! da vista); o seguir é destacar a ativa + deslisar até ela + acordar
+//! na borda + pausar à mão + retomar na pill. Só o estilo da linha
+//! (`LineStyle`, escala/opacidade) segue sem vista — lote à parte.
 
 /// A rigidez da mola do scroll.
 pub const OMEGA: f32 = 11.0;
@@ -23,6 +21,8 @@ pub const STOP_DISTANCE: f32 = 0.5;
 /// …e abaixo desta velocidade.
 pub const STOP_SPEED: f32 = 8.0;
 /// Uma vista além disto do deslocamento escrito foi movida à mão.
+/// Reserva testada (a pausa manual vive no `on_scroll` da vista).
+#[allow(dead_code)]
 pub const MOVED_BY_HAND: f32 = 2.0;
 /// Onde a linha ativa descansa, como fração da vista a partir do topo.
 pub const LINE_REST_AT: f32 = 25.0 / 100.0;
@@ -52,12 +52,15 @@ pub fn target_offset(centro_linha: f32, altura_vista: f32, maximo: f32) -> f32 {
 }
 
 /// Como a linha sai: o tamanho e a opacidade dela.
+/// Sem vista neste lote (só o scroll é daqui); o `allow` cai com ela.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineStyle {
     pub scale: f32,
     pub opacity: f32,
 }
 
+#[allow(dead_code)]
 impl LineStyle {
     /// O estilo assentado: cantando (1, 1) ou não (0.9, 0.55).
     pub fn settled(current: bool) -> Self {
@@ -99,6 +102,8 @@ impl Spring {
     }
 
     /// Se a vista em `actual` foi movida à mão desde que posta.
+    /// Reserva testada (a pausa manual vive no `on_scroll` da vista).
+    #[allow(dead_code)]
     pub fn moved_by_hand(&self, actual: f32) -> bool {
         self.written
             .is_some_and(|written| (actual - written).abs() >= MOVED_BY_HAND)
