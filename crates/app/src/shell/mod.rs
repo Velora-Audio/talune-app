@@ -934,6 +934,26 @@ fn rows_of(tracks: &[talune_model::Track]) -> Vec<DetailTrack> {
         .collect()
 }
 
+/// As faixas da coleção prontas para mostrar e tocar: aplica o filtro
+/// de explícitas e a ordenação da espécie "faixas" sobre a lista cheia.
+fn faixas_da_colecao(
+    faixas: &[DetailTrack],
+    filtrar_explicitas: bool,
+    ordem: &str,
+) -> Vec<DetailTrack> {
+    let mut itens: Vec<DetailTrack> = faixas
+        .iter()
+        .filter(|t| !filtrar_explicitas || !t.explicito)
+        .cloned()
+        .collect();
+    match ordem {
+        "alphabetical" => itens.sort_by_key(|a| a.title.to_lowercase()),
+        "artist" => itens.sort_by_key(|a| a.artist.to_lowercase()),
+        _ => {}
+    }
+    itens
+}
+
 /// "12 de maio de 2026" (ou o padrão do locale) a partir do ISO do TIDAL,
 /// como `formatarDataLancamento` da 1422.
 fn formatar_data_lancamento(iso: &str, strings: &i18n::RailStrings) -> Option<String> {
@@ -7046,9 +7066,9 @@ impl Shell {
                     ColecaoDados::Cards(p.items.iter().map(|a| (card_of_artist(a), None)).collect())
                 }),
                 "faixas" => api
-                    .favorite_tracks(0, 100)
+                    .favorite_tracks_all()
                     .await
-                    .map(|p| ColecaoDados::Faixas(rows_of(&p.items))),
+                    .map(|items| ColecaoDados::Faixas(rows_of(&items))),
                 "recentes" => api.favorite_albums(0, 100).await.map(|p| {
                     ColecaoDados::Cards(
                         cards_de_adicoes_recentes(&p)
@@ -7203,20 +7223,68 @@ impl Shell {
             return content.child(grade).into_any_element();
         }
         if kind == "faixas" {
-            let mut itens: Vec<DetailTrack> = self
-                .collection_tracks
-                .iter()
-                .filter(|t| !self.settings.filter_explicit || !t.explicito)
-                .cloned()
-                .collect();
-            match self.collection_sort {
-                "alphabetical" => itens.sort_by_key(|a| a.title.to_lowercase()),
-                "artist" => itens.sort_by_key(|a| a.artist.to_lowercase()),
-                _ => {}
-            }
+            let itens = faixas_da_colecao(
+                &self.collection_tracks,
+                self.settings.filter_explicit,
+                self.collection_sort,
+            );
             if itens.is_empty() {
                 return content.child(self.not_found()).into_any_element();
             }
+            let para_tocar = itens.clone();
+            let para_embaralhar = itens.clone();
+            content = content.child(
+                h_flex()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .id("lib-play")
+                            .px(px(16.0))
+                            .py(px(8.0))
+                            .rounded(px(size::RADIUS_MD))
+                            .cursor_pointer()
+                            .bg(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .text_color(gpui_kit::rgba(color::BACKGROUND))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.play_context(
+                                    para_tocar.clone(),
+                                    talune_engine::Start::Beginning,
+                                    "talune://library/faixas".into(),
+                                    None,
+                                    cx,
+                                );
+                            }))
+                            .child(self.strings.play_label),
+                    )
+                    .child(
+                        div()
+                            .id("lib-shuffle")
+                            .px(px(16.0))
+                            .py(px(8.0))
+                            .rounded(px(size::RADIUS_MD))
+                            .border_1()
+                            .border_color(gpui_kit::rgba(color::BORDER))
+                            .cursor_pointer()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.shuffle = true;
+                                if this.ensure_engine(cx)
+                                    && let Some(handle) = &this.engine
+                                {
+                                    handle.send(talune_engine::Command::Shuffle(true));
+                                }
+                                this.play_context(
+                                    para_embaralhar.clone(),
+                                    talune_engine::Start::Beginning,
+                                    "talune://library/faixas".into(),
+                                    None,
+                                    cx,
+                                );
+                            }))
+                            .child(self.strings.shuffle_label),
+                    ),
+            );
             let mut rows = v_flex().w_full().gap(px(2.0));
             for (i, track) in itens.iter().enumerate() {
                 let tocando = self
@@ -14536,5 +14604,60 @@ mod tests_quality {
     fn sem_nada_vazio() {
         // Sem real nem formato, o slot fica vazio.
         assert_eq!(quality_label_of(None, None), "");
+    }
+}
+
+#[cfg(test)]
+mod tests_faixas_da_colecao {
+    use super::{DetailTrack, faixas_da_colecao};
+
+    fn faixa(id: u64, titulo: &str, artista: &str, explicito: bool) -> DetailTrack {
+        DetailTrack {
+            id,
+            title: titulo.into(),
+            artist: artista.into(),
+            duration_secs: 200,
+            artist_ids: vec![10],
+            album_id: Some(90),
+            album_title: Some("O Álbum".into()),
+            album_year: None,
+            album_cover: None,
+            explicito,
+            ai: false,
+        }
+    }
+
+    fn lista_cheia() -> Vec<DetailTrack> {
+        vec![
+            faixa(3, "Zebra", "Beatriz", false),
+            faixa(1, "abacaxi", "Carlos", true),
+            faixa(2, "Maçã", "ana", false),
+        ]
+    }
+
+    #[test]
+    fn filtra_explicitas_na_ordem_de_adicao() {
+        let itens = faixas_da_colecao(&lista_cheia(), true, "added");
+        assert_eq!(itens.iter().map(|t| t.id).collect::<Vec<_>>(), vec![3, 2]);
+        // Sem filtro, a lista cheia volta na ordem de adição.
+        let itens = faixas_da_colecao(&lista_cheia(), false, "added");
+        assert_eq!(
+            itens.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![3, 1, 2]
+        );
+    }
+
+    #[test]
+    fn ordena_por_titulo_e_artista() {
+        let itens = faixas_da_colecao(&lista_cheia(), false, "alphabetical");
+        assert_eq!(
+            itens.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
+        let itens = faixas_da_colecao(&lista_cheia(), false, "artist");
+        assert_eq!(
+            itens.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![2, 3, 1]
+        );
     }
 }
