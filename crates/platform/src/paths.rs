@@ -31,6 +31,12 @@ impl AppDirs {
         })
     }
 
+    /// O cache das letras: `tidal-{id}.json` do TIDAL e `{sha1}.json`
+    /// do LRCLIB (o "não achei" incluso, 30 dias).
+    pub fn lyrics_cache_dir(&self) -> PathBuf {
+        self.cache.join("lyrics")
+    }
+
     /// Diretórios enraizados em `root` (`root/config`, `root/state`, `root/cache`).
     ///
     /// Para testes e perfis alternativos.
@@ -53,5 +59,11 @@ mod tests {
         assert_eq!(dirs.config, PathBuf::from("/r/config"));
         assert_eq!(dirs.state, PathBuf::from("/r/state"));
         assert_eq!(dirs.cache, PathBuf::from("/r/cache"));
+    }
+
+    #[test]
+    fn lyrics_cache_dir_nests_under_cache() {
+        let dirs = AppDirs::under(Path::new("/r"));
+        assert_eq!(dirs.lyrics_cache_dir(), PathBuf::from("/r/cache/lyrics"));
     }
 }
