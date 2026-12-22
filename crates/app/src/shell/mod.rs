@@ -442,7 +442,7 @@ pub struct Shell {
     feed_data: Option<talune_model::Feed>,
     feed_failed: Option<String>,
     search_v2: Option<talune_model::SearchResultsV2>,
-    search_lib_rails: Vec<fake::Rail>,
+    search_lib_rails: Vec<(&'static str, fake::Rail)>,
     search_failed: Option<String>,
     search_loading: bool,
     explore_shelves: Vec<talune_model::Shelf>,
@@ -774,70 +774,101 @@ fn link_icon(title: &str, path: &str, named: Option<&str>) -> &'static str {
 }
 
 /// Trilhos da busca v2 por filtro (`tudo` traz todas as seções, nessa
-/// ordem; os demais trazem só a sua).
-fn search_rails_v2(v2: &talune_model::SearchResultsV2, filtro: &str) -> Vec<fake::Rail> {
+/// ordem; os demais trazem só a sua). O título vem de `strings` (nunca
+/// literal) e cada trilho carrega seu slug para filtrar por chave.
+fn search_rails_v2_com_slugs(
+    v2: &talune_model::SearchResultsV2,
+    filtro: &str,
+    strings: &i18n::RailStrings,
+) -> Vec<(&'static str, fake::Rail)> {
     let mut rails = Vec::new();
-    let mut push = |titulo: &str, cards: Vec<fake::Card>| {
+    let mut push = |slug: &'static str, titulo: &str, cards: Vec<fake::Card>| {
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: titulo.into(),
-                cards,
-            });
+            rails.push((
+                slug,
+                fake::Rail {
+                    title: titulo.into(),
+                    cards,
+                },
+            ));
         }
     };
     match filtro {
         "albuns" => push(
-            "Álbuns",
+            "albuns",
+            strings.albums,
             v2.albums.items.iter().map(card_of_album).collect(),
         ),
         "artistas" => push(
-            "Artistas",
+            "artistas",
+            strings.artists,
             v2.artists.items.iter().map(card_of_artist).collect(),
         ),
         "faixas" => push(
-            "Músicas",
+            "faixas",
+            strings.tracks,
             v2.tracks.items.iter().map(card_of_track).collect(),
         ),
         "playlists" => push(
-            "Playlists",
+            "playlists",
+            strings.playlists,
             v2.playlists.items.iter().map(card_of_playlist).collect(),
         ),
         "videos" => push(
-            "Vídeos",
+            "videos",
+            strings.search_videos,
             v2.videos.items.iter().map(fake::card_of_video).collect(),
         ),
         "uploads" => push(
-            "Uploads",
+            "uploads",
+            strings.search_uploads,
             v2.uploads.items.iter().map(card_of_track).collect(),
         ),
         _ => {
             push(
-                "Músicas",
+                "faixas",
+                strings.tracks,
                 v2.tracks.items.iter().map(card_of_track).collect(),
             );
             push(
-                "Álbuns",
+                "albuns",
+                strings.albums,
                 v2.albums.items.iter().map(card_of_album).collect(),
             );
             push(
-                "Artistas",
+                "artistas",
+                strings.artists,
                 v2.artists.items.iter().map(card_of_artist).collect(),
             );
             push(
-                "Playlists",
+                "playlists",
+                strings.playlists,
                 v2.playlists.items.iter().map(card_of_playlist).collect(),
             );
             push(
-                "Vídeos",
+                "videos",
+                strings.search_videos,
                 v2.videos.items.iter().map(fake::card_of_video).collect(),
             );
             push(
-                "Uploads",
+                "uploads",
+                strings.search_uploads,
                 v2.uploads.items.iter().map(card_of_track).collect(),
             );
         }
     }
     rails
+}
+
+fn search_rails_v2(
+    v2: &talune_model::SearchResultsV2,
+    filtro: &str,
+    strings: &i18n::RailStrings,
+) -> Vec<fake::Rail> {
+    search_rails_v2_com_slugs(v2, filtro, strings)
+        .into_iter()
+        .map(|(_, rail)| rail)
+        .collect()
 }
 
 fn sort_id_for(kind: &str, idx: usize) -> &'static str {
@@ -864,12 +895,17 @@ fn sort_idx_for(kind: &str, sort: &str) -> usize {
     }
 }
 
-fn ordenacoes_da_especie(kind: &str) -> Vec<&'static str> {
+fn ordenacoes_da_especie(kind: &str, strings: &i18n::RailStrings) -> Vec<&str> {
     match kind {
-        "albuns" => vec!["Data de adição", "A–Z", "Artista", "Lançamento"],
-        "artistas" => vec!["Data de adição", "A–Z"],
-        "faixas" => vec!["Data de adição", "A–Z", "Artista"],
-        _ => vec!["Data de adição"],
+        "albuns" => vec![
+            strings.sort_added,
+            strings.sort_az,
+            strings.sort_artist,
+            strings.sort_release,
+        ],
+        "artistas" => vec![strings.sort_added, strings.sort_az],
+        "faixas" => vec![strings.sort_added, strings.sort_az, strings.sort_artist],
+        _ => vec![strings.sort_added],
     }
 }
 
@@ -893,42 +929,55 @@ fn rails_da_biblioteca(
     albuns: Result<talune_model::Page<talune_model::Album>, talune_tidal::error::ApiError>,
     artistas: Result<talune_model::Page<talune_model::Artist>, talune_tidal::error::ApiError>,
     playlists: Result<talune_model::Page<talune_model::Playlist>, talune_tidal::error::ApiError>,
-) -> Vec<fake::Rail> {
+    strings: &i18n::RailStrings,
+) -> Vec<(&'static str, fake::Rail)> {
     let mut rails = Vec::new();
     if let Ok(page) = faixas {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_track).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Músicas".into(),
-                cards,
-            });
+            rails.push((
+                "faixas",
+                fake::Rail {
+                    title: strings.tracks.into(),
+                    cards,
+                },
+            ));
         }
     }
     if let Ok(page) = albuns {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_album).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Álbuns".into(),
-                cards,
-            });
+            rails.push((
+                "albuns",
+                fake::Rail {
+                    title: strings.albums.into(),
+                    cards,
+                },
+            ));
         }
     }
     if let Ok(page) = artistas {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_artist).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Artistas".into(),
-                cards,
-            });
+            rails.push((
+                "artistas",
+                fake::Rail {
+                    title: strings.artists.into(),
+                    cards,
+                },
+            ));
         }
     }
     if let Ok(page) = playlists {
         let cards: Vec<fake::Card> = page.items.iter().map(card_of_playlist).collect();
         if !cards.is_empty() {
-            rails.push(fake::Rail {
-                title: "Playlists".into(),
-                cards,
-            });
+            rails.push((
+                "playlists",
+                fake::Rail {
+                    title: strings.playlists.into(),
+                    cards,
+                },
+            ));
         }
     }
     rails
@@ -7314,7 +7363,7 @@ impl Shell {
             return content.child(lista).into_any_element();
         }
         let kind = self.collection_kind;
-        let opcoes = ordenacoes_da_especie(kind);
+        let opcoes = ordenacoes_da_especie(kind, &self.strings);
         let selecionado = sort_idx_for(kind, self.collection_sort);
         let acao_ordem: AcaoIndice = Arc::new(
             move |this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
@@ -8994,6 +9043,7 @@ impl Shell {
         self.search_failed = None;
         cx.notify();
         if self.search_scope == "biblioteca" {
+            let strings = self.strings;
             let load = crate::runtime::spawn(async move {
                 let faixas = api.favorite_tracks(0, 100).await;
                 let albuns = api.favorite_albums(0, 100).await;
@@ -9003,7 +9053,8 @@ impl Shell {
             });
             cx.spawn(async move |this, cx| {
                 if let Ok((faixas, albuns, artistas, playlists)) = load.await {
-                    let rails = rails_da_biblioteca(faixas, albuns, artistas, playlists);
+                    let rails =
+                        rails_da_biblioteca(faixas, albuns, artistas, playlists, &strings);
                     let _ = this.update(cx, |shell, cx| {
                         shell.search_lib_rails = rails;
                         shell.search_v2 = None;
@@ -9052,26 +9103,28 @@ impl Shell {
         }
     }
 
-    fn search_rails_atuais(&self) -> Vec<fake::Rail> {
+    /// Os trilhos atuais com slug: a seção de faixas sai por chave
+    /// (nunca pelo título renderizado) quando as faixas vão em lista.
+    fn search_rails_atuais_com_slugs(&self) -> Vec<(&'static str, fake::Rail)> {
         if self.search_scope == "biblioteca" {
-            let titulo = match self.search_filter {
-                "albuns" => Some("Álbuns"),
-                "artistas" => Some("Artistas"),
-                "faixas" => Some("Músicas"),
-                "playlists" => Some("Playlists"),
+            let slug = match self.search_filter {
+                "albuns" => Some("albuns"),
+                "artistas" => Some("artistas"),
+                "faixas" => Some("faixas"),
+                "playlists" => Some("playlists"),
                 _ => None,
             };
             return self
                 .search_lib_rails
                 .iter()
-                .filter(|r| titulo.is_none() || titulo == Some(r.title.as_str()))
+                .filter(|(s, _)| slug.is_none() || slug == Some(*s))
                 .cloned()
                 .collect();
         }
         let Some(v2) = &self.search_v2 else {
             return Vec::new();
         };
-        search_rails_v2(v2, self.search_filter)
+        search_rails_v2_com_slugs(v2, self.search_filter, &self.strings)
     }
 
     /// Seção de faixas da busca (filtros tudo/faixas): lista clicável
@@ -9309,7 +9362,10 @@ impl Shell {
             .child(self.page_title(self.strings.search))
             .child(self.settings_segmented(
                 "search-scope",
-                &["Catálogo", "Biblioteca"],
+                &[
+                    self.strings.search_scope_catalog,
+                    self.strings.search_scope_library,
+                ],
                 if self.search_scope == "biblioteca" {
                     1
                 } else {
@@ -9325,11 +9381,11 @@ impl Shell {
             .child(self.settings_segmented(
                 "search-filter",
                 &[
-                    "Tudo",
-                    "Álbuns",
-                    "Artistas",
-                    "Faixas",
-                    "Playlists",
+                    self.strings.search_filter_all,
+                    self.strings.search_filter_albums,
+                    self.strings.search_filter_artists,
+                    self.strings.search_filter_tracks,
+                    self.strings.search_filter_playlists,
                     self.strings.search_videos,
                     self.strings.search_uploads,
                 ],
@@ -9466,10 +9522,12 @@ impl Shell {
         } else {
             Vec::new()
         };
-        let mut rails = self.search_rails_atuais();
-        if mostra_faixas {
-            rails.retain(|r| r.title != "Músicas");
-        }
+        let mut rails: Vec<fake::Rail> = self
+            .search_rails_atuais_com_slugs()
+            .into_iter()
+            .filter(|(slug, _)| !(mostra_faixas && *slug == "faixas"))
+            .map(|(_, rail)| rail)
+            .collect();
         if !catalogo && !query.is_empty() {
             for rail in &mut rails {
                 rail.cards.retain(|c| {
@@ -14878,14 +14936,23 @@ mod tests_origem {
 #[cfg(test)]
 mod tests_contagens {
     use super::{contagens_de_stats, formatar_contagem};
+    use crate::settings::Locale;
 
     #[test]
     fn formatar_contagem_usa_ponto_como_separador_de_milhar() {
-        assert_eq!(formatar_contagem(1234567), "1.234.567");
-        assert_eq!(formatar_contagem(0), "0");
-        assert_eq!(formatar_contagem(999), "999");
-        assert_eq!(formatar_contagem(1000), "1.000");
-        assert_eq!(formatar_contagem(12345678), "12.345.678");
+        assert_eq!(formatar_contagem(1234567, Locale::PtBr), "1.234.567");
+        assert_eq!(formatar_contagem(0, Locale::PtBr), "0");
+        assert_eq!(formatar_contagem(999, Locale::PtBr), "999");
+        assert_eq!(formatar_contagem(1000, Locale::PtBr), "1.000");
+        assert_eq!(formatar_contagem(12345678, Locale::PtBr), "12.345.678");
+    }
+
+    #[test]
+    fn formatar_contagem_usa_separador_do_locale() {
+        assert_eq!(formatar_contagem(1234567, Locale::PtBr), "1.234.567");
+        assert_eq!(formatar_contagem(1234567, Locale::En), "1,234,567");
+        assert_eq!(formatar_contagem(1234567, Locale::Es), "1,234,567");
+        assert_eq!(formatar_contagem(1000, Locale::En), "1,000");
     }
 
     #[test]
@@ -14899,7 +14966,7 @@ mod tests_contagens {
             labels_pending: 5,
             history: 7654321,
         };
-        let contagens = contagens_de_stats(&stats);
+        let contagens = contagens_de_stats(&stats, Locale::PtBr);
         assert_eq!(contagens.tracks, "1.234.567");
         assert_eq!(contagens.albums, "1.000");
         assert_eq!(contagens.artists, "42");
@@ -15164,7 +15231,9 @@ mod tests_d_pages {
 
 #[cfg(test)]
 mod tests_search_rails {
-    use super::search_rails_v2;
+    use super::{ordenacoes_da_especie, search_rails_v2, search_rails_v2_com_slugs};
+    use crate::i18n;
+    use crate::settings::Locale;
 
     fn faixa(id: u64, titulo: &str) -> talune_model::Track {
         talune_model::Track {
@@ -15253,8 +15322,9 @@ mod tests_search_rails {
     #[test]
     fn search_rails_v2_traz_videos_e_uploads() {
         let v2 = v2_fixture();
+        let strings = i18n::rail(Locale::PtBr);
         let titulos = |filtro: &str| {
-            search_rails_v2(&v2, filtro)
+            search_rails_v2(&v2, filtro, &strings)
                 .iter()
                 .map(|r| r.title.clone())
                 .collect::<Vec<_>>()
@@ -15270,7 +15340,7 @@ mod tests_search_rails {
                 "Uploads"
             ]
         );
-        let videos = search_rails_v2(&v2, "videos");
+        let videos = search_rails_v2(&v2, "videos", &strings);
         assert_eq!(videos.len(), 1);
         assert_eq!(videos[0].title, "Vídeos");
         assert_eq!(
@@ -15281,7 +15351,7 @@ mod tests_search_rails {
                 .collect::<Vec<_>>(),
             vec!["video-7".to_string()]
         );
-        let uploads = search_rails_v2(&v2, "uploads");
+        let uploads = search_rails_v2(&v2, "uploads", &strings);
         assert_eq!(uploads.len(), 1);
         assert_eq!(uploads[0].title, "Uploads");
         assert_eq!(
@@ -15291,6 +15361,61 @@ mod tests_search_rails {
                 .map(|c| c.id.clone())
                 .collect::<Vec<_>>(),
             vec!["track-9".to_string()]
+        );
+    }
+
+    #[test]
+    fn search_rails_v2_usa_titulos_do_locale() {
+        let strings = i18n::rail(Locale::En);
+        let titulos = search_rails_v2(&v2_fixture(), "tudo", &strings)
+            .iter()
+            .map(|r| r.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            titulos,
+            vec![
+                strings.tracks,
+                strings.albums,
+                strings.artists,
+                strings.playlists,
+                strings.search_videos,
+                strings.search_uploads,
+            ]
+        );
+    }
+
+    #[test]
+    fn ordenacoes_da_especie_usam_strings_do_locale() {
+        let strings = i18n::rail(Locale::En);
+        assert_eq!(
+            ordenacoes_da_especie("albuns", &strings),
+            vec![
+                strings.sort_added,
+                strings.sort_az,
+                strings.sort_artist,
+                strings.sort_release
+            ]
+        );
+        assert_eq!(
+            ordenacoes_da_especie("faixas", &strings),
+            vec![strings.sort_added, strings.sort_az, strings.sort_artist]
+        );
+    }
+
+    #[test]
+    fn trilho_de_faixas_filtrado_por_slug_com_titulos_em_en() {
+        let strings = i18n::rail(Locale::En);
+        let rails = search_rails_v2_com_slugs(&v2_fixture(), "tudo", &strings);
+        assert_eq!(rails.len(), 6);
+        let sem_faixas: Vec<_> = rails
+            .into_iter()
+            .filter(|(slug, _)| *slug != "faixas")
+            .collect();
+        assert_eq!(sem_faixas.len(), 5);
+        assert!(
+            sem_faixas
+                .iter()
+                .all(|(_, rail)| rail.title != strings.tracks)
         );
     }
 }
