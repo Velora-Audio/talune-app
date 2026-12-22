@@ -7203,24 +7203,30 @@ impl Shell {
             .as_ref()
             .map(|album| partes_album(album, &self.strings, false).join(" · "))
             .filter(|linha| !linha.is_empty());
-        let direitos: Option<String> = self.detail_album_meta.as_ref().and_then(|album| {
-            let mut linhas: Vec<String> = album
-                .copyrights
-                .iter()
-                .map(|c| c.text.trim().to_string())
-                .filter(|texto| !texto.is_empty())
-                .collect();
-            if let Some(solto) = album
-                .copyright
-                .as_deref()
-                .map(str::trim)
-                .filter(|texto| !texto.is_empty())
-                && !linhas.iter().any(|texto| texto == solto)
-            {
-                linhas.push(solto.to_string());
-            }
-            (!linhas.is_empty()).then(|| linhas.join("\n"))
-        });
+        // Um elemento por linha de copyright (o GPUI pode não quebrar "\n"
+        // dentro de um mesmo texto); vazio quando o álbum não traz nenhum.
+        let direitos: Vec<String> = self
+            .detail_album_meta
+            .as_ref()
+            .map(|album| {
+                let mut linhas: Vec<String> = album
+                    .copyrights
+                    .iter()
+                    .map(|c| c.text.trim().to_string())
+                    .filter(|texto| !texto.is_empty())
+                    .collect();
+                if let Some(solto) = album
+                    .copyright
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|texto| !texto.is_empty())
+                    && !linhas.iter().any(|texto| texto == solto)
+                {
+                    linhas.push(solto.to_string());
+                }
+                linhas
+            })
+            .unwrap_or_default();
         v_flex()
             .w_full()
             .gap(px(24.0))
@@ -7443,7 +7449,7 @@ impl Shell {
             )
             .child(rows)
             .when(tipo == fake::CardTipo::Album, |d| {
-                d.when_some(resumo_rodape, |d, resumo| {
+                let com_resumo = d.when_some(resumo_rodape, |d, resumo| {
                     d.child(
                         div()
                             .w_full()
@@ -7451,16 +7457,18 @@ impl Shell {
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                             .child(resumo),
                     )
-                })
-                .when_some(direitos, |d, texto| {
-                    d.child(
+                });
+                let mut com_direitos = com_resumo;
+                for texto in direitos {
+                    com_direitos = com_direitos.child(
                         div()
                             .w_full()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                             .child(texto),
-                    )
-                })
+                    );
+                }
+                com_direitos
             })
             .into_any_element()
     }
