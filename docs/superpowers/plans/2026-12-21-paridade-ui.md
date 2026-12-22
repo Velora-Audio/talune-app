@@ -319,6 +319,9 @@ Interfaces: aplicar `.truncate()` (com `flex_1`/`min_w_0` já existentes) nos t�
 da Fila e do feed — mesmo padrão de `sidebar_playlist_row` (P13) e `library_row` do TidalGPUI.
 Failing test: sem harness de layout — padrão P13/P14 (helpers puros se houver + verificação manual no
 report: título longo → 1 linha com "…").
+Ponto de partida: testes RED já escritos pelo run anterior em
+`.superpowers/sdd/2026-12-21-paridade-ui/salvage/p28-testes-interrompidos.patch` — ler o patch,
+julgar se os asserts estão certos e reaproveitar o que prestar; nada de aplicar às cegas.
 Run: `cargo check + cargo test` then full suite. Commit: `fix: rows da fila/feed em 1 linha (P28)`.
 
 ### Task P29: cor do selo segue a mesma precedência do rótulo (formato vence)
