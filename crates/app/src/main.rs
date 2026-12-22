@@ -3,6 +3,7 @@ mod globalmenu;
 mod gpu;
 mod http;
 mod i18n;
+mod lastfm_auth;
 mod play;
 mod runtime;
 mod session;
