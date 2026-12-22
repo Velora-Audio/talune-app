@@ -42,6 +42,24 @@ fn cover_url_750(image: &talune_model::Image) -> String {
     image.url(750, 750)
 }
 
+/// Cartão de um vídeo da busca v2 (mesma forma do trilho de vídeos).
+pub fn card_of_video(video: &talune_model::Video) -> Card {
+    Card {
+        id: format!("video-{}", video.id.0),
+        title: video.title.clone(),
+        subtitle: video
+            .artists
+            .iter()
+            .map(|a| a.name.clone())
+            .collect::<Vec<_>>()
+            .join(", "),
+        image: video.cover.as_ref().map(cover_url_750),
+        tipo: CardTipo::Video,
+        explicito: false,
+        duration_secs: Some(video.duration_secs),
+    }
+}
+
 pub fn rails_from_shelves(shelves: Vec<talune_model::Shelf>) -> Vec<Rail> {
     use talune_model::ShelfItem;
     let mut rails = Vec::new();

@@ -16,7 +16,7 @@ use talune_tidal::api::TidalApi;
 
 use crate::fake;
 use crate::i18n;
-use crate::theme::tokens::{color, size};
+use crate::theme::tokens::{color, size, space};
 
 /// Ação de segmented control: recebe a shell, o contexto e o índice.
 type AcaoIndice = Arc<dyn Fn(&mut Shell, &mut Context<Shell>, usize) + Send + Sync + 'static>;
@@ -344,6 +344,8 @@ pub struct Shell {
     feed_rails: Vec<fake::Rail>,
     search_v2: Option<talune_model::SearchResultsV2>,
     search_lib_rails: Vec<fake::Rail>,
+    search_failed: Option<String>,
+    search_loading: bool,
     search_scope: &'static str,
     search_filter: &'static str,
     collection_cards: Vec<fake::Card>,
@@ -557,6 +559,73 @@ fn card_of_playlist(playlist: &talune_model::Playlist) -> fake::Card {
         explicito: false,
         duration_secs: None,
     }
+}
+
+/// Trilhos da busca v2 por filtro (`tudo` traz todas as seções, nessa
+/// ordem; os demais trazem só a sua).
+fn search_rails_v2(v2: &talune_model::SearchResultsV2, filtro: &str) -> Vec<fake::Rail> {
+    let mut rails = Vec::new();
+    let mut push = |titulo: &str, cards: Vec<fake::Card>| {
+        if !cards.is_empty() {
+            rails.push(fake::Rail {
+                title: titulo.into(),
+                cards,
+            });
+        }
+    };
+    match filtro {
+        "albuns" => push(
+            "Álbuns",
+            v2.albums.items.iter().map(card_of_album).collect(),
+        ),
+        "artistas" => push(
+            "Artistas",
+            v2.artists.items.iter().map(card_of_artist).collect(),
+        ),
+        "faixas" => push(
+            "Músicas",
+            v2.tracks.items.iter().map(card_of_track).collect(),
+        ),
+        "playlists" => push(
+            "Playlists",
+            v2.playlists.items.iter().map(card_of_playlist).collect(),
+        ),
+        "videos" => push(
+            "Vídeos",
+            v2.videos.items.iter().map(fake::card_of_video).collect(),
+        ),
+        "uploads" => push(
+            "Uploads",
+            v2.uploads.items.iter().map(card_of_track).collect(),
+        ),
+        _ => {
+            push(
+                "Músicas",
+                v2.tracks.items.iter().map(card_of_track).collect(),
+            );
+            push(
+                "Álbuns",
+                v2.albums.items.iter().map(card_of_album).collect(),
+            );
+            push(
+                "Artistas",
+                v2.artists.items.iter().map(card_of_artist).collect(),
+            );
+            push(
+                "Playlists",
+                v2.playlists.items.iter().map(card_of_playlist).collect(),
+            );
+            push(
+                "Vídeos",
+                v2.videos.items.iter().map(fake::card_of_video).collect(),
+            );
+            push(
+                "Uploads",
+                v2.uploads.items.iter().map(card_of_track).collect(),
+            );
+        }
+    }
+    rails
 }
 
 fn sort_id_for(kind: &str, idx: usize) -> &'static str {
@@ -1448,6 +1517,8 @@ impl Shell {
             feed_rails: Vec::new(),
             search_v2: None,
             search_lib_rails: Vec::new(),
+            search_failed: None,
+            search_loading: false,
             search_scope: "catalogo",
             search_filter: "tudo",
             collection_cards: Vec::new(),
@@ -7620,6 +7691,9 @@ impl Shell {
             return;
         };
         let query = self.search_query.clone();
+        self.search_loading = true;
+        self.search_failed = None;
+        cx.notify();
         if self.search_scope == "biblioteca" {
             let load = crate::runtime::spawn(async move {
                 let faixas = api.favorite_tracks(0, 100).await;
@@ -7634,6 +7708,14 @@ impl Shell {
                     let _ = this.update(cx, |shell, cx| {
                         shell.search_lib_rails = rails;
                         shell.search_v2 = None;
+                        shell.search_loading = false;
+                        shell.search_failed = None;
+                        cx.notify();
+                    });
+                } else {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.search_loading = false;
+                        shell.search_failed = Some(shell.strings.search_failed.into());
                         cx.notify();
                     });
                 }
@@ -7641,11 +7723,28 @@ impl Shell {
             .detach();
         } else {
             let load = crate::runtime::spawn(async move { api.search_v2(&query, 20).await });
-            cx.spawn(async move |this, cx| {
-                if let Ok(Ok(results)) = load.await {
+            cx.spawn(async move |this, cx| match load.await {
+                Ok(Ok(results)) => {
                     let _ = this.update(cx, |shell, cx| {
                         shell.search_v2 = Some(results);
                         shell.search_lib_rails = Vec::new();
+                        shell.search_loading = false;
+                        shell.search_failed = None;
+                        cx.notify();
+                    });
+                }
+                Ok(Err(error)) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.search_loading = false;
+                        shell.search_failed =
+                            Some(format!("{} ({error})", shell.strings.search_failed));
+                        cx.notify();
+                    });
+                }
+                Err(_) => {
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.search_loading = false;
+                        shell.search_failed = Some(shell.strings.search_failed.into());
                         cx.notify();
                     });
                 }
@@ -7673,52 +7772,80 @@ impl Shell {
         let Some(v2) = &self.search_v2 else {
             return Vec::new();
         };
-        let mut rails = Vec::new();
-        let mut push = |titulo: &str, cards: Vec<fake::Card>| {
-            if !cards.is_empty() {
-                rails.push(fake::Rail {
-                    title: titulo.into(),
-                    cards,
-                });
-            }
-        };
-        match self.search_filter {
-            "albuns" => push(
-                "Álbuns",
-                v2.albums.items.iter().map(card_of_album).collect(),
-            ),
-            "artistas" => push(
-                "Artistas",
-                v2.artists.items.iter().map(card_of_artist).collect(),
-            ),
-            "faixas" => push(
-                "Músicas",
-                v2.tracks.items.iter().map(card_of_track).collect(),
-            ),
-            "playlists" => push(
-                "Playlists",
-                v2.playlists.items.iter().map(card_of_playlist).collect(),
-            ),
-            _ => {
-                push(
-                    "Músicas",
-                    v2.tracks.items.iter().map(card_of_track).collect(),
-                );
-                push(
-                    "Álbuns",
-                    v2.albums.items.iter().map(card_of_album).collect(),
-                );
-                push(
-                    "Artistas",
-                    v2.artists.items.iter().map(card_of_artist).collect(),
-                );
-                push(
-                    "Playlists",
-                    v2.playlists.items.iter().map(card_of_playlist).collect(),
-                );
-            }
+        search_rails_v2(v2, self.search_filter)
+    }
+
+    /// Seção de faixas da busca (filtros tudo/faixas): lista clicável
+    /// como a da coleção "faixas", no lugar do trilho "Músicas".
+    fn search_tracks_section(
+        &self,
+        tracks: Vec<DetailTrack>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let mut rows = v_flex().w_full().gap(px(2.0));
+        for (i, track) in tracks.iter().enumerate() {
+            let tocando = self
+                .current_track
+                .as_ref()
+                .is_some_and(|c| c.id == track.id);
+            let selecionada = self.selected_track == Some(track.id);
+            let lista = tracks.clone();
+            let direita = tracks.clone();
+            let capa_faixa = track.album_cover.clone();
+            rows = rows.child(
+                div()
+                    .id(format!("search-track-{i}"))
+                    .cursor_pointer()
+                    .on_click(cx.listener({
+                        let lista_clique = lista.clone();
+                        let id_clique = track.id;
+                        move |this, _, _, cx| {
+                            if this.selected_track != Some(id_clique) {
+                                this.selected_track = Some(id_clique);
+                                cx.notify();
+                                return;
+                            }
+                            this.play_context(
+                                lista_clique.clone(),
+                                talune_engine::Start::Index(i),
+                                "talune://search/faixas".into(),
+                                capa_faixa.clone(),
+                                cx,
+                            );
+                        }
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener({
+                            let lista_direita = direita.clone();
+                            move |this, event: &MouseDownEvent, _, cx| {
+                                if let Some(dt) = lista_direita.get(i).cloned() {
+                                    this.open_context_menu(
+                                        MenuAlvo::Track(dt),
+                                        event.position.x.as_f32(),
+                                        event.position.y.as_f32(),
+                                        cx,
+                                    );
+                                }
+                            }
+                        }),
+                    )
+                    .child(crate::ui::linha_faixa(
+                        i,
+                        &track.title,
+                        Some(&track.artist),
+                        true,
+                        track.album_cover.as_deref(),
+                        &fmt_mmss(f64::from(track.duration_secs)),
+                        tocando,
+                        selecionada,
+                        self.liked_tracks.contains(&track.id),
+                        track.id,
+                        cx,
+                    )),
+            );
         }
-        rails
+        rows
     }
 
     fn top_hit_row(
@@ -7726,19 +7853,41 @@ impl Shell {
         hit: &talune_model::SearchTopHit,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let (titulo, subtipo, capa, card) = match hit {
-            talune_model::SearchTopHit::Track(t) => (
-                t.title.clone(),
-                t.artists
-                    .first()
+        let (titulo, subtipo, capa, destino, rotulo) = match hit {
+            talune_model::SearchTopHit::Track(t) => {
+                let artistas = t
+                    .artists
+                    .iter()
                     .map(|a| a.name.clone())
-                    .unwrap_or_default(),
-                t.album
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let capa = t
+                    .album
                     .as_ref()
                     .and_then(|a| a.cover.as_ref())
-                    .map(|img| img.url(640, 640)),
-                card_of_track(t),
-            ),
+                    .map(|img| img.url(640, 640));
+                // A faixa abre o álbum (o detail da faixa resolve o
+                // álbum; aqui o cartão já aponta para ele).
+                let destino = match &t.album {
+                    Some(album) => fake::Card {
+                        id: format!("album-{}", album.id.0),
+                        title: album.title.clone(),
+                        subtitle: artistas.clone(),
+                        image: capa.clone(),
+                        tipo: fake::CardTipo::Album,
+                        explicito: false,
+                        duration_secs: None,
+                    },
+                    None => card_of_track(t),
+                };
+                (
+                    t.title.clone(),
+                    artistas,
+                    capa,
+                    destino,
+                    self.strings.type_track,
+                )
+            }
             talune_model::SearchTopHit::Album(a) => (
                 a.title.clone(),
                 a.artists
@@ -7748,12 +7897,14 @@ impl Shell {
                     .join(", "),
                 a.cover.as_ref().map(|img| img.url(640, 640)),
                 card_of_album(a),
+                self.strings.type_album,
             ),
             talune_model::SearchTopHit::Artist(a) => (
                 a.name.clone(),
                 String::new(),
                 a.picture.as_ref().map(|img| img.url(480, 480)),
                 card_of_artist(a),
+                self.strings.artist_label,
             ),
             talune_model::SearchTopHit::Playlist(p) => (
                 p.title.clone(),
@@ -7763,6 +7914,7 @@ impl Shell {
                     .or(p.image.as_ref())
                     .map(|img| img.url(480, 480)),
                 card_of_playlist(p),
+                self.strings.type_playlist,
             ),
             talune_model::SearchTopHit::Video(v) => (
                 v.title.clone(),
@@ -7772,25 +7924,11 @@ impl Shell {
                     .collect::<Vec<_>>()
                     .join(", "),
                 v.cover.as_ref().map(|img| img.url(750, 750)),
-                fake::Card {
-                    id: format!("video-{}", v.id.0),
-                    title: v.title.clone(),
-                    subtitle: String::new(),
-                    image: v.cover.as_ref().map(|img| img.url(750, 750)),
-                    tipo: fake::CardTipo::Video,
-                    explicito: false,
-                    duration_secs: Some(v.duration_secs),
-                },
+                fake::card_of_video(v),
+                self.strings.type_video,
             ),
         };
-        let card_click = card.clone();
-        let faixa_top = match hit {
-            talune_model::SearchTopHit::Track(t) => {
-                rows_of(std::slice::from_ref(t)).into_iter().next()
-            }
-            _ => None,
-        };
-        let capa_top = capa.clone();
+        let abrir = destino.clone();
         h_flex()
             .id("search-top-hit")
             .w_full()
@@ -7798,31 +7936,21 @@ impl Shell {
             .gap(px(16.0))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(faixa) = &faixa_top {
-                    this.play_context(
-                        vec![faixa.clone()],
-                        talune_engine::Start::Beginning,
-                        "talune://search/top".into(),
-                        capa_top.clone(),
-                        cx,
-                    );
-                } else {
-                    this.open_detail(&card_click, cx);
-                }
+                this.open_detail(&abrir, cx);
             }))
             .child(match capa {
                 Some(url) => div()
-                    .w(px(96.0))
-                    .h(px(96.0))
+                    .w(px(size::SEARCH_TOP_HIT))
+                    .h(px(size::SEARCH_TOP_HIT))
                     .flex_shrink_0()
-                    .rounded(if card.tipo == fake::CardTipo::Artist {
+                    .rounded(if destino.tipo == fake::CardTipo::Artist {
                         px(999.0)
                     } else {
                         px(size::RADIUS_MD)
                     })
                     .overflow_hidden()
                     .child(img(url).size_full().object_fit(ObjectFit::Cover).rounded(
-                        if card.tipo == fake::CardTipo::Artist {
+                        if destino.tipo == fake::CardTipo::Artist {
                             px(999.0)
                         } else {
                             px(size::RADIUS_MD)
@@ -7830,10 +7958,10 @@ impl Shell {
                     ))
                     .into_any_element(),
                 None => div()
-                    .w(px(96.0))
-                    .h(px(96.0))
+                    .w(px(size::SEARCH_TOP_HIT))
+                    .h(px(size::SEARCH_TOP_HIT))
                     .flex_shrink_0()
-                    .rounded(if card.tipo == fake::CardTipo::Artist {
+                    .rounded(if destino.tipo == fake::CardTipo::Artist {
                         px(999.0)
                     } else {
                         px(size::RADIUS_MD)
@@ -7851,7 +7979,7 @@ impl Shell {
                             .text_size(px(11.0))
                             .font_weight(gpui_kit::FontWeight::MEDIUM)
                             .text_color(gpui_kit::rgba(color::ACCENT))
-                            .child(tracked_caps("Top resultado")),
+                            .child(tracked_caps(rotulo)),
                     )
                     .child(
                         div()
@@ -7875,6 +8003,7 @@ impl Shell {
 
     fn search(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.search_query.to_lowercase();
+        let catalogo = self.search_scope == "catalogo";
         let mut content = v_flex()
             .w_full()
             .gap(px(24.0))
@@ -7896,22 +8025,127 @@ impl Shell {
             ))
             .child(self.settings_segmented(
                 "search-filter",
-                &["Tudo", "Álbuns", "Artistas", "Faixas", "Playlists"],
+                &[
+                    "Tudo",
+                    "Álbuns",
+                    "Artistas",
+                    "Faixas",
+                    "Playlists",
+                    self.strings.search_videos,
+                    self.strings.search_uploads,
+                ],
                 match self.search_filter {
                     "albuns" => 1,
                     "artistas" => 2,
                     "faixas" => 3,
                     "playlists" => 4,
+                    "videos" => 5,
+                    "uploads" => 6,
                     _ => 0,
                 },
                 cx,
                 Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
-                    this.search_filter =
-                        ["tudo", "albuns", "artistas", "faixas", "playlists"][idx.min(4)];
+                    this.search_filter = [
+                        "tudo",
+                        "albuns",
+                        "artistas",
+                        "faixas",
+                        "playlists",
+                        "videos",
+                        "uploads",
+                    ][idx.min(6)];
                     cx.notify();
                 }),
             ));
-        let tem_top_hit = self.search_scope == "catalogo"
+        if self.search_loading {
+            let mut esqueleto = v_flex().w_full().gap(px(2.0));
+            for _ in 0..8 {
+                esqueleto = esqueleto.child(
+                    div()
+                        .w_full()
+                        .h(px(size::TRACK_ROW))
+                        .rounded(px(size::RADIUS_MD))
+                        .bg(gpui_kit::rgba(color::SURFACE_RAISED)),
+                );
+            }
+            return content.child(esqueleto).into_any_element();
+        }
+        if let Some(falha) = self.search_failed.clone() {
+            return content
+                .child(
+                    v_flex()
+                        .w_full()
+                        .items_center()
+                        .gap(px(12.0))
+                        .pt(px(48.0))
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                .child(falha),
+                        )
+                        .child(
+                            div()
+                                .id("search-retry")
+                                .px(px(space::LG))
+                                .py(px(space::XS))
+                                .rounded(px(size::RADIUS_MD))
+                                .border_1()
+                                .border_color(gpui_kit::rgba(color::ACCENT))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.run_search(cx);
+                                }))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                        .child(self.strings.search_retry),
+                                ),
+                        ),
+                )
+                .into_any_element();
+        }
+        // "Você quis dizer": a sugestão do v2 vira botão que refaz a
+        // busca (o campo de texto não tem setter público, então só a
+        // consulta e os resultados mudam).
+        if catalogo
+            && let Some(sugestao) = self.search_v2.as_ref().and_then(|v| v.did_you_mean.clone())
+            && sugestao.to_lowercase() != query
+        {
+            let rotulo_sugestao = sugestao.clone();
+            content = content.child(
+                h_flex()
+                    .id("search-did-you-mean")
+                    .w_full()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(format!("{}:", self.strings.search_did_you_mean)),
+                    )
+                    .child(
+                        div()
+                            .id("search-did-you-mean-apply")
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.search_query = sugestao.clone();
+                                this.run_search(cx);
+                            }))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .child(rotulo_sugestao),
+                            ),
+                    ),
+            );
+        }
+        let tem_top_hit = catalogo
             && self.search_filter == "tudo"
             && self
                 .search_v2
@@ -7922,8 +8156,22 @@ impl Shell {
         {
             content = content.child(self.top_hit_row(hit, cx));
         }
+        // Faixas em lista (não em trilho) nos filtros tudo/faixas do
+        // catálogo; os demais filtros continuam em trilhos.
+        let mostra_faixas = catalogo && matches!(self.search_filter, "tudo" | "faixas");
+        let faixas: Vec<DetailTrack> = if mostra_faixas {
+            self.search_v2
+                .as_ref()
+                .map(|v| rows_of(&v.tracks.items))
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let mut rails = self.search_rails_atuais();
-        if !query.is_empty() {
+        if mostra_faixas {
+            rails.retain(|r| r.title != "Músicas");
+        }
+        if !catalogo && !query.is_empty() {
             for rail in &mut rails {
                 rail.cards.retain(|c| {
                     c.title.to_lowercase().contains(&query)
@@ -7932,7 +8180,24 @@ impl Shell {
             }
             rails.retain(|r| !r.cards.is_empty());
         }
-        if rails.is_empty() && !tem_top_hit && query.is_empty() {
+        let tem_faixas = mostra_faixas && !faixas.is_empty();
+        if tem_faixas {
+            content = content.child(
+                v_flex()
+                    .w_full()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .text_size(px(16.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .child(self.strings.tracks),
+                    )
+                    .child(self.search_tracks_section(faixas, cx)),
+            );
+        }
+        let vazio = rails.is_empty() && !tem_top_hit && !tem_faixas;
+        if vazio && query.is_empty() {
             content
                 .child(
                     div()
@@ -7941,7 +8206,7 @@ impl Shell {
                         .child("Busque por artistas, álbuns, faixas e playlists."),
                 )
                 .into_any_element()
-        } else if rails.is_empty() && !tem_top_hit {
+        } else if vazio {
             content.child(self.not_found()).into_any_element()
         } else {
             content
@@ -12406,6 +12671,139 @@ mod tests_d_pages {
         assert_eq!(
             singular,
             format!("2026 · 1 {} · {}", strings.tracks_one, fmt_mmss(200.0))
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests_search_rails {
+    use super::search_rails_v2;
+
+    fn faixa(id: u64, titulo: &str) -> talune_model::Track {
+        talune_model::Track {
+            id: talune_model::TrackId(id),
+            title: titulo.into(),
+            version: None,
+            duration_secs: 200,
+            track_number: 1,
+            volume_number: 1,
+            explicit: false,
+            ai: false,
+            artists: vec![talune_model::ArtistRef {
+                id: talune_model::ArtistId(10),
+                name: "Artista".into(),
+                picture: None,
+            }],
+            album: None,
+            quality: None,
+            streamable: true,
+            isrc: None,
+            date_added: None,
+            added_by: None,
+        }
+    }
+
+    fn pagina<T>(itens: Vec<T>) -> talune_model::Page<T> {
+        talune_model::Page {
+            items: itens,
+            offset: 0,
+            limit: 20,
+            total: 1,
+            scanned: 1,
+        }
+    }
+
+    fn v2_fixture() -> talune_model::SearchResultsV2 {
+        talune_model::SearchResultsV2 {
+            top_hits: None,
+            tracks: pagina(vec![faixa(1, "Faixa")]),
+            albums: pagina(vec![talune_model::Album {
+                id: talune_model::AlbumId(2),
+                title: "Álbum".into(),
+                artists: Vec::new(),
+                cover: None,
+                release_date: None,
+                number_of_tracks: 10,
+                duration_secs: 2000,
+                explicit: false,
+                quality: None,
+                copyright: None,
+                copyrights: Vec::new(),
+                quality_tags: Vec::new(),
+                video_cover: None,
+            }]),
+            artists: pagina(vec![talune_model::Artist {
+                id: talune_model::ArtistId(3),
+                name: "Artista".into(),
+                picture: None,
+            }]),
+            playlists: pagina(vec![talune_model::Playlist {
+                id: talune_model::PlaylistId("pl-1".into()),
+                title: "Playlist".into(),
+                description: None,
+                creator_name: Some("Eu".into()),
+                image: None,
+                square_image: None,
+                number_of_tracks: 5,
+                duration_secs: 1000,
+                last_updated: None,
+                public: None,
+                followers: None,
+            }]),
+            videos: pagina(vec![talune_model::Video {
+                id: talune_model::VideoId(7),
+                title: "Clipe".into(),
+                artists: Vec::new(),
+                cover: None,
+                duration_secs: 240,
+                release_date: None,
+            }]),
+            uploads: pagina(vec![faixa(9, "Upload")]),
+            did_you_mean: None,
+        }
+    }
+
+    #[test]
+    fn search_rails_v2_traz_videos_e_uploads() {
+        let v2 = v2_fixture();
+        let titulos = |filtro: &str| {
+            search_rails_v2(&v2, filtro)
+                .iter()
+                .map(|r| r.title.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            titulos("tudo"),
+            vec![
+                "Músicas",
+                "Álbuns",
+                "Artistas",
+                "Playlists",
+                "Vídeos",
+                "Uploads"
+            ]
+        );
+        let videos = search_rails_v2(&v2, "videos");
+        assert_eq!(videos.len(), 1);
+        assert_eq!(videos[0].title, "Vídeos");
+        assert_eq!(
+            videos[0]
+                .cards
+                .iter()
+                .map(|c| c.id.clone())
+                .collect::<Vec<_>>(),
+            vec!["video-7".to_string()]
+        );
+        let uploads = search_rails_v2(&v2, "uploads");
+        assert_eq!(uploads.len(), 1);
+        assert_eq!(uploads[0].title, "Uploads");
+        assert_eq!(
+            uploads[0]
+                .cards
+                .iter()
+                .map(|c| c.id.clone())
+                .collect::<Vec<_>>(),
+            vec!["track-9".to_string()]
         );
     }
 }
