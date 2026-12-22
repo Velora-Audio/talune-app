@@ -362,3 +362,19 @@ Failing tests: `scripts/check-matrix.sh` (novo): valida manifestos (flatpak-buil
 `file` no binário musl = static). Sem rede de release: sem upload, só artefatos locais.
 Run: check-matrix + `nix flake check`. Commit: `packaging: matriz homebrew/tar/flatpak/win/mac/musl (P30)`.
 Lot: L15-packaging (P30, spark; DEPOIS de tudo — builds pesados, máquina livre).
+
+### Task P30b: flake oficial por sistema + docs/nix.md (ficou de fora do L15)
+Files: `flake.nix`, novo `docs/nix.md`. NÃO mexe em código do app.
+Contexto: o L15 entregou a matriz (homebrew/tar/flatpak/win/mac/musl + check-matrix), mas o requisito de
+flake oficial + guia entrou no brief DEPOIS do lote fechar (`docs/nix.md` não existe; `flake.nix` só tem
+`packages.default` + `apps.default` para o sistema local).
+Interfaces: `packages` por sistema (`x86_64-linux`, `aarch64-linux`, `x86_64-darwin`, `aarch64-darwin` —
+só os que avaliam sem binário cruzado; documentar os não cobertos) + `apps` por sistema; `docs/nix.md`
+com instruções para OUTROS nixes: NixOS (`nix run .` / `nix build .#talune`), outras distros Linux com
+nix (single/multi-user, flakes habilitados, `nix-ld` se precisar), nix-darwin; pré-requisitos e o que
+cada comando entrega.
+Failing test: `nix flake check` verde + `nix flake show` lista os outputs; docs revisadas contra os
+comandos reais (rodar `nix build .#talune --dry-run`? se a rede/máquina permitir, senão marcar como
+não-verificado no report).
+Run: `nix flake check` + suite rápida. Commit: `packaging: flake por sistema + docs/nix.md (P30b)`.
+Lot: L16-flake (P30b, ember; arquivos disjuntos — pode rodar junto dos recons).
