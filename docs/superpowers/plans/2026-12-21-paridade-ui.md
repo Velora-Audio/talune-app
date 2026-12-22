@@ -418,3 +418,17 @@ Interfaces: índice `cover_cache(url_hash,kind,size_px,path,bytes,content_type,a
 Failing tests: `capa_fixa_obtem_do_disco_sem_rede_e_evicta_por_acesso`, `cover_cache_index_survives_reopen_and_evicts_oldest`, `eviccao_mp4_respeita_orcamento_video_sem_tocar_fixas`.
 Run: focused tests then full suite. Commit: `feat: capas em arquivo + índice no DB (P22B+D)`.
 Lot: L21-db3 (P22B+D, spark; DEPOIS do L20 — db.rs + shell).
+
+### Task P21b: ícone simplificado da bandeja em SVG light + dark
+Contexto: a bandeja exige logo simplificado em duas versões — clara (bandeja escura) e escura
+(bandeja clara). Base: `crates/app/assets/icons/simbolo.svg` (simplificar se preciso: sem detalhes
+finos, legível em 16–22px).
+Files: `crates/app/assets/icons/{tray-light.svg,tray-dark.svg}` (novos, nomes a confirmar no lote),
+`crates/app/src/tray.rs` (escolhe por tema: `NativeSnapshot.dark` do P20 quando houver, senão o
+`appearance` do GPUI), + teste.
+Interfaces: `fn icone_bandeja(dark: bool) -> Icon` com os dois SVGs embutidos (`rust-embed`, já no
+workspace); fallback: se um dos dois faltar, usa o outro (nunca sem ícone).
+Failing test: `icone_bandeja_tem_light_e_dark` (ambos os arquivos existem, parseiam como SVG válido
+e são diferentes entre si; `icone_bandeja(true) != icone_bandeja(false)`).
+Run: focused tests then full suite. Commit: `feat: ícone simplificado light/dark da bandeja (P21b)`.
+Lot: L18b-tray-icons (P21b, ember; DEPOIS do L18 — mesmo tray.rs).
