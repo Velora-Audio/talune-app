@@ -156,6 +156,8 @@ pub mod size {
     pub const PLAYER_ACTION: f32 = 32.0;
     /// `--tl-size-player-blur: 1.5rem`
     pub const PLAYER_BLUR: f32 = 24.0;
+    /// Ícone único do transporte/volume/fila do player (24px).
+    pub const PLAYER_ICON: f32 = 24.0;
     /// `--tl-size-queue-header: 3.5rem`
     pub const QUEUE_HEADER: f32 = 56.0;
     /// `--tl-size-queue-panel: 21.875rem`
@@ -277,6 +279,7 @@ mod tests {
         assert_eq!(size::PAGE_PADDING, 20.0);
         assert_eq!(size::PLAYER_ACTION, 32.0);
         assert_eq!(size::PLAYER_BLUR, 24.0);
+        assert_eq!(size::PLAYER_ICON, 24.0);
         assert_eq!(size::QUEUE_HEADER, 56.0);
         assert_eq!(size::QUEUE_PANEL, 350.0);
         assert_eq!(size::RAIL_COLLAPSED, 72.0);
