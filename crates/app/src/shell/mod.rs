@@ -11770,13 +11770,14 @@ impl Shell {
                                                 this.enviar_shuffle(cx);
                                                 cx.notify();
                                             }))
-                                            .child(icon(
+                                            .child(icon_sized(
                                                 "bx-shuffle",
                                                 if self.shuffle {
                                                     color::ACCENT
                                                 } else {
                                                     color::TEXT_SECONDARY
                                                 },
+                                                size::PLAYER_ICON,
                                             )),
                                     )
                                     .child(
@@ -11789,7 +11790,11 @@ impl Shell {
                                                 }
                                                 cx.notify();
                                             }))
-                                            .child(icon("bx-skip-previous", color::TEXT_PRIMARY)),
+                                            .child(icon_sized(
+                                                "bx-skip-previous",
+                                                color::TEXT_PRIMARY,
+                                                size::PLAYER_ICON,
+                                            )),
                                     )
                                     .child(
                                         div()
@@ -11808,7 +11813,7 @@ impl Shell {
                                             .child(icon_sized(
                                                 if self.playing { "bx-pause" } else { "bx-play" },
                                                 color::BACKGROUND,
-                                                24.0,
+                                                size::PLAYER_ICON,
                                             )),
                                     )
                                     .child(
@@ -11821,7 +11826,11 @@ impl Shell {
                                                 }
                                                 cx.notify();
                                             }))
-                                            .child(icon("bx-skip-next", color::TEXT_PRIMARY)),
+                                            .child(icon_sized(
+                                                "bx-skip-next",
+                                                color::TEXT_PRIMARY,
+                                                size::PLAYER_ICON,
+                                            )),
                                     )
                                     .child(
                                         div()
@@ -11846,7 +11855,7 @@ impl Shell {
                                                 }
                                                 cx.notify();
                                             }))
-                                            .child(icon(
+                                            .child(icon_sized(
                                                 "bx-repeat",
                                                 if self.repeat_mode
                                                     != talune_engine::RepeatMode::Off
@@ -11855,6 +11864,7 @@ impl Shell {
                                                 } else {
                                                     color::TEXT_SECONDARY
                                                 },
+                                                size::PLAYER_ICON,
                                             )),
                                     ),
                             )
@@ -12150,13 +12160,14 @@ impl Shell {
                                         }
                                         cx.notify();
                                     }))
-                                    .child(icon(
+                                    .child(icon_sized(
                                         if self.volume <= 0.0 {
                                             "bx-volume-mute"
                                         } else {
                                             "bx-volume-full"
                                         },
                                         color::TEXT_SECONDARY,
+                                        size::PLAYER_ICON,
                                     )),
                             )
                                                         .child(
@@ -12237,13 +12248,14 @@ impl Shell {
                                         this.queue_open = !this.queue_open;
                                         cx.notify();
                                     }))
-                                    .child(icon(
+                                    .child(icon_sized(
                                         "bx-queue",
                                         if self.queue_open {
                                             color::ACCENT
                                         } else {
                                             color::TEXT_SECONDARY
                                         },
+                                        size::PLAYER_ICON,
                                     )),
                             )
                             .when(self.settings.quality_badge, |d| {
@@ -12361,13 +12373,14 @@ impl Shell {
                         this.enviar_shuffle(cx);
                         cx.notify();
                     }))
-                    .child(icon(
+                    .child(icon_sized(
                         "bx-shuffle",
                         if self.shuffle {
                             color::ACCENT
                         } else {
                             color::TEXT_SECONDARY
                         },
+                        size::PLAYER_ICON,
                     )),
             )
             .child(
@@ -12380,7 +12393,11 @@ impl Shell {
                         }
                         cx.notify();
                     }))
-                    .child(icon("bx-skip-previous", color::TEXT_PRIMARY)),
+                    .child(icon_sized(
+                        "bx-skip-previous",
+                        color::TEXT_PRIMARY,
+                        size::PLAYER_ICON,
+                    )),
             )
             .child(
                 div()
@@ -12397,7 +12414,7 @@ impl Shell {
                     .child(icon_sized(
                         if self.playing { "bx-pause" } else { "bx-play" },
                         color::BACKGROUND,
-                        28.0,
+                        size::PLAYER_ICON,
                     )),
             )
             .child(
@@ -12410,7 +12427,11 @@ impl Shell {
                         }
                         cx.notify();
                     }))
-                    .child(icon("bx-skip-next", color::TEXT_PRIMARY)),
+                    .child(icon_sized(
+                        "bx-skip-next",
+                        color::TEXT_PRIMARY,
+                        size::PLAYER_ICON,
+                    )),
             )
             .child(
                 div()
@@ -12427,13 +12448,14 @@ impl Shell {
                         }
                         cx.notify();
                     }))
-                    .child(icon(
+                    .child(icon_sized(
                         "bx-repeat",
                         if self.repeat_mode != talune_engine::RepeatMode::Off {
                             color::ACCENT
                         } else {
                             color::TEXT_SECONDARY
                         },
+                        size::PLAYER_ICON,
                     )),
             )
     }
