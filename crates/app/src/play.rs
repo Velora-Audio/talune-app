@@ -86,9 +86,11 @@ impl Resolver for TidalResolver {
                 .block_on(self.api.playback_info(model::TrackId(track.id), *tier));
             match info {
                 Ok(info) => {
-                    if let Ok(mut g) = self.actual.lock() {
-                        *g = Some((track.id, *tier));
-                    }
+                    let mut gravado = match self.actual.lock() {
+                        Ok(g) => g,
+                        Err(envenenado) => envenenado.into_inner(),
+                    };
+                    *gravado = Some((track.id, *tier));
                     if *tier != quality {
                         log::info!(
                             target: "talune_app::perf",

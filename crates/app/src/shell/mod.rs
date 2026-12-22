@@ -9646,7 +9646,11 @@ impl Shell {
                 .text_size(px(11.0))
                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                 .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                .child(format!("Qualidade atual: {}", self.quality_label())),
+                .child(format!(
+                    "{}: {}",
+                    self.strings.quality_current,
+                    self.quality_label()
+                )),
         );
         for q in AudioQuality::ALL {
             let valor: String = match q {

@@ -68,6 +68,7 @@ pub struct RailStrings {
     pub feed_empty: &'static str,
     pub explore_failed: &'static str,
     pub explore_empty: &'static str,
+    pub quality_current: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -135,6 +136,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_empty: "Nenhuma novidade por aqui ainda.",
             explore_failed: "Explorar falhou",
             explore_empty: "Nada para explorar por aqui ainda.",
+            quality_current: "Qualidade atual",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -213,6 +215,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_empty: "Nothing new here yet.",
             explore_failed: "Explore failed",
             explore_empty: "Nothing to explore here yet.",
+            quality_current: "Current quality",
             months: [
                 "January",
                 "February",
@@ -291,6 +294,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_empty: "Sin novedades por aquí todavía.",
             explore_failed: "Explorar falló",
             explore_empty: "Nada que explorar por aquí todavía.",
+            quality_current: "Calidad actual",
             months: [
                 "enero",
                 "febrero",
@@ -327,5 +331,12 @@ mod tests {
         assert_eq!(rail(Locale::En).collection, "Collection");
         assert_eq!(rail(Locale::Es).collection, "Colección");
         assert_ne!(rail(Locale::PtBr).search, rail(Locale::En).search);
+    }
+
+    #[test]
+    fn quality_current_in_all_locales() {
+        assert_eq!(rail(Locale::PtBr).quality_current, "Qualidade atual");
+        assert_eq!(rail(Locale::En).quality_current, "Current quality");
+        assert_eq!(rail(Locale::Es).quality_current, "Calidad actual");
     }
 }
