@@ -15057,7 +15057,10 @@ mod tests_selo_master {
 
     #[test]
     fn selo_master_so_para_hi_res() {
-        assert!(selo_master_do_album(&album(&["LOSSLESS", "HIRES_LOSSLESS"])));
+        assert!(selo_master_do_album(&album(&[
+            "LOSSLESS",
+            "HIRES_LOSSLESS"
+        ])));
         assert!(!selo_master_do_album(&album(&["LOSSLESS"])));
         assert!(!selo_master_do_album(&album(&[])));
         assert!(!selo_master_do_album(&album(&["DOLBY_ATMOS"])));
