@@ -10,6 +10,7 @@ não-permissiva nova sem registro aqui e decisão explícita.**
 |---|---|---|
 | `gpui-kit`, `gpui-component` | Apache-2.0 | Manifestos publicados no crates.io. |
 | `gpui-pre` (0.3.14), `gpui-fast-wgpu` (0.1.19), `gpui-pre-wgpu` (0.3.14) — **vendorados em `vendor/` via `[patch.crates-io]`** | Apache-2.0 | Cópias locais das mesmas versões do crates.io, patcheadas para adicionar backdrop blur (primitivo `Backdrop` + passe de blur no renderer wgpu). Desenho inspirado no fork [sonorahq/gpui](https://github.com/sonorahq/gpui) (Apache-2.0); implementação própria para esta stack. Detalhes em `vendor/README.local.md`. |
+| `gpui-tray` (=0.3.0, features `gpui-kit` + `menu-state`) — bandeja do sistema (P21) | Apache-2.0 | Backend `gpui-kit` = `gpui-pre` 0.3.4, resolvido para o vendorizado 0.3.14 pelo `[patch.crates-io]` (mesma linha semver; spike `cargo check` passou no x86_64-linux). Sem fork. |
 | `symphonia` | MPL-2.0 | Copyleft fraco em nível de arquivo; já estava na árvore. |
 | `rusty_aac`, `quick-xml`, `alsa` | Apache-2.0 / MIT | Já na árvore, ver comentários no `Cargo.toml`. |
 | `image`, `reqwest`, `tokio`, `serde`, demais | MIT/Apache-2.0 ou Unlicense | Árvore atual do lock. |
