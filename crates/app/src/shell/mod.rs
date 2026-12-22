@@ -526,7 +526,7 @@ pub struct Shell {
     player_cover_track: Option<u64>,
     /// Cache álbum → `videoCover` (o detail e a faixa atual alimentam).
     album_video_covers: std::collections::HashMap<u64, Option<String>>,
-    cover_loop: Option<crate::video_cover::CoverLoop>,
+    cover_loop: Option<crate::video_cover::CoverStream>,
     cover_cancel: Option<Arc<AtomicBool>>,
     cover_timer: u64,
     _cover_task: Option<Task<()>>,
@@ -2453,25 +2453,25 @@ impl Shell {
     }
 
     fn cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
-        let tira = self.cover_loop.as_ref()?;
-        if self.wanted_cover_url().as_deref() != Some(tira.url()) {
+        let stream = self.cover_loop.as_ref()?;
+        if self.wanted_cover_url().as_deref() != Some(stream.url()) {
             return None;
         }
-        tira.current().cloned()
+        stream.current().cloned()
     }
 
     /// Quadro para a capa grande do detail: só o clipe do álbum aberto
     /// entra nela (o da faixa atual, se outro, fica na barra/pill).
     fn detail_cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
-        let tira = self.cover_loop.as_ref()?;
-        if self.detail_cover_url().as_deref() != Some(tira.url()) {
+        let stream = self.cover_loop.as_ref()?;
+        if self.detail_cover_url().as_deref() != Some(stream.url()) {
             return None;
         }
-        tira.current().cloned()
+        stream.current().cloned()
     }
 
-    /// (Re)carrega a tira da capa animada do álbum aberto, se o gate
-    /// (preferência + uuid + decodificador) a pedir; senão aposenta a
+    /// (Re)carrega o stream da capa animada do álbum aberto, se o gate
+    /// (preferência + uuid + decodificador) o pedir; senão aposenta o
     /// atual e fica só na capa fixa.
     fn refresh_cover_loop(&mut self, cx: &mut Context<Self>) {
         let wanted = self.wanted_cover_url();
@@ -2496,17 +2496,17 @@ impl Shell {
             if cancel.load(Ordering::Relaxed) {
                 return None;
             }
-            crate::video_cover::decode_to_loop(&url, &bytes, &cancel, surface)
+            crate::video_cover::CoverStream::from_bytes(&url, &bytes, cancel, surface)
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(Some(tira)) = load.await {
+            if let Ok(Some(stream)) = load.await {
                 let _ = this.update(cx, |shell, cx| {
                     let cancelled = shell
                         .cover_cancel
                         .as_ref()
                         .is_some_and(|c| c.load(Ordering::Relaxed));
-                    if !cancelled && shell.wanted_cover_url().as_deref() == Some(tira.url()) {
-                        shell.cover_loop = Some(tira);
+                    if !cancelled && shell.wanted_cover_url().as_deref() == Some(stream.url()) {
+                        shell.cover_loop = Some(stream);
                         shell.cover_timer = shell.cover_timer.wrapping_add(1);
                         let timer = shell.cover_timer;
                         shell.spawn_cover_timer(cx, timer);
@@ -2520,15 +2520,15 @@ impl Shell {
 
     /// O timer do loop: roda contínuo na cadência do clipe (nativa ou
     /// 30 fps) em qualquer tela — detail, now-playing e barra/pill
-    /// reproduzem o vídeo igual, sem congelar fora do detail. O passo
-    /// é absoluto pelo relógio da tira: acordar atrasado pula para o
-    /// quadro certo em vez de acumular atraso. O token aposenta a
-    /// task de uma tira já trocada.
+    /// reproduzem o vídeo igual, sem congelar fora do detail. O passo é
+    /// absoluto pelo relógio do stream (o `show_elapsed` puxa os quadros
+    /// devidos, sem acumular atraso). O token aposenta a task de um
+    /// stream já trocado.
     fn spawn_cover_timer(&mut self, cx: &mut Context<Self>, timer: u64) {
         let (fps, started) = match &self.cover_loop {
-            Some(tira) => (
-                crate::video_cover::effective_fps(tira.fps()),
-                tira.started_at(),
+            Some(stream) => (
+                crate::video_cover::effective_fps(stream.fps()),
+                stream.started_at(),
             ),
             None => (crate::video_cover::LOOP_FPS, std::time::Instant::now()),
         };
@@ -2554,7 +2554,7 @@ impl Shell {
                         let mudou = shell
                             .cover_loop
                             .as_mut()
-                            .is_some_and(|tira| tira.show_elapsed(started.elapsed()));
+                            .is_some_and(|stream| stream.show_elapsed(started.elapsed()));
                         if mudou {
                             cx.notify();
                         }
