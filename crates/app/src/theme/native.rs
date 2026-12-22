@@ -1,4 +1,6 @@
-//! Accent e modo escuro/claro do sistema operacional, sem crate nova.
+//! Accent e modo escuro/claro do sistema operacional, lidos direto de
+//! cada fonte (portal/kdeglobals no Linux, UISettings no Windows,
+//! NSColor no macOS).
 //!
 //! `snapshot()` nunca falha: sem fonte legível no SO, devolve
 //! [`NativeSnapshot::SEM_FONTE`] (escuro, sem accent — o chamador cai
@@ -52,7 +54,7 @@ pub fn parse_kdeglobals(texto: &str) -> Option<NativeSnapshot> {
     None
 }
 
-#[allow(dead_code)] // só `parse_windows` a usa; leitura WinRT ainda não ligada
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn luminancia_relativa(aarrggbb: u32) -> f64 {
     let canal = |shift: u32| -> f64 {
         let c = ((aarrggbb >> shift) & 0xFF) as f64 / 255.0;
@@ -68,7 +70,7 @@ fn luminancia_relativa(aarrggbb: u32) -> f64 {
 /// Windows UISettings: accent e foreground em `AARRGGBB` (WinRT). O tema
 /// é escuro quando o foreground do sistema é claro (luminância alta);
 /// accent totalmente transparente é tratado como sem fonte.
-#[allow(dead_code)] // leitura WinRT direta ainda não ligada (sem crate nova)
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub fn parse_windows(accent_aarrggbb: u32, foreground_aarrggbb: u32) -> NativeSnapshot {
     let accent = if accent_aarrggbb & 0xFF00_0000 == 0 {
         None
@@ -86,7 +88,7 @@ pub fn parse_windows(accent_aarrggbb: u32, foreground_aarrggbb: u32) -> NativeSn
 
 /// macOS: `AppleInterfaceStyle` = "Dark" e accent do `NSColor` do sistema
 /// em frações 0..1 (a leitura real preenche o que `defaults` expõe).
-#[allow(dead_code)] // a leitura macOS roda em `snapshot_macos` (cfg macos)
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn parse_macos(
     interface_style: Option<&str>,
     accent: Option<(f64, f64, f64)>,
@@ -97,25 +99,36 @@ pub fn parse_macos(
     }
 }
 
+/// Decisão pura de `snapshot()`: leitura presente vale como está;
+/// ausente (sem fonte) cai para [`NativeSnapshot::SEM_FONTE`].
+fn resolver(leitura: Option<NativeSnapshot>) -> NativeSnapshot {
+    leitura.unwrap_or(NativeSnapshot::SEM_FONTE)
+}
+
 /// Foto atual do tema nativo. Nunca falha: qualquer erro de leitura cai
 /// em [`NativeSnapshot::SEM_FONTE`] (marca escura, accent da marca).
 pub fn snapshot() -> NativeSnapshot {
     #[cfg(target_os = "linux")]
-    {
-        if let Some(snap) = snapshot_linux() {
-            return snap;
-        }
-    }
+    let leitura = snapshot_linux();
     #[cfg(target_os = "macos")]
-    {
-        if let Some(snap) = snapshot_macos() {
-            return snap;
-        }
-    }
-    // Windows exigiria a crate `windows` (UISettings) — fora do "sem
-    // crate nova"; o parser puro `parse_windows` cobre a fonte quando a
-    // leitura direta entrar. Sem leitura, vale o fallback da marca.
-    NativeSnapshot::SEM_FONTE
+    let leitura = snapshot_macos();
+    #[cfg(target_os = "windows")]
+    let leitura = snapshot_windows();
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    let leitura = None;
+    resolver(leitura)
+}
+
+#[cfg(target_os = "windows")]
+fn snapshot_windows() -> Option<NativeSnapshot> {
+    use windows::UI::ViewManagement::{UIColorType, UISettings};
+    let settings = UISettings::new().ok()?;
+    let accent = settings.GetColorValue(UIColorType::Accent).ok()?;
+    let foreground = settings.GetColorValue(UIColorType::Foreground).ok()?;
+    let empacotar = |c: windows::UI::Color| -> u32 {
+        ((c.A as u32) << 24) | ((c.R as u32) << 16) | ((c.G as u32) << 8) | (c.B as u32)
+    };
+    Some(parse_windows(empacotar(accent), empacotar(foreground)))
 }
 
 #[cfg(target_os = "linux")]
@@ -175,10 +188,26 @@ fn snapshot_macos() -> Option<NativeSnapshot> {
         .ok()
         .filter(|saida| saida.status.success())
         .map(|saida| String::from_utf8_lossy(&saida.stdout).trim().to_string());
-    // `AppleAccentColor` é índice de paleta, não RGB: sem NSColor (crate
-    // objc2 fora do escopo), o accent fica sem fonte; o modo vem do estilo.
-    let estilo = estilo?;
-    Some(parse_macos(Some(&estilo), None))
+    // Sem a chave, o sistema está claro — o mesmo que `parse_macos(None, _)`
+    // decide; por isso o retorno é sempre `Some` no macOS.
+    Some(parse_macos(estilo.as_deref(), accent_macos()))
+}
+
+/// Accent do sistema via `NSColor.controlAccentColor` em RGB de aparelho.
+#[cfg(target_os = "macos")]
+fn accent_macos() -> Option<(f64, f64, f64)> {
+    use objc2_app_kit::{NSColor, NSColorSpace};
+    // SAFETY: ObjC — controlAccentColor sempre devolve uma cor válida e
+    // os componentes são lidos após converter para RGB de aparelho.
+    unsafe {
+        let accent = NSColor::controlAccentColor();
+        let rgb = accent.colorUsingColorSpace(&NSColorSpace::deviceRGBColorSpace())?;
+        Some((
+            rgb.redComponent() as f64,
+            rgb.greenComponent() as f64,
+            rgb.blueComponent() as f64,
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -188,12 +217,20 @@ mod tests {
 
     #[test]
     fn native_snapshot_sem_fonte_cai_para_brand() {
-        let snap = NativeSnapshot::SEM_FONTE;
+        // `snapshot()` decide via `resolver` (puro): sem leitura, o
+        // fallback é escuro, sem accent, e o accent efetivo é o da marca.
+        let snap = resolver(None);
+        assert_eq!(snap, NativeSnapshot::SEM_FONTE);
         assert!(snap.dark);
         assert_eq!(snap.accent, None);
         assert_eq!(snap.accent_or_brand(), color::ACCENT);
-        // snapshot() nunca falha e, sem fonte, é o mesmo fallback.
         assert_eq!(snap.accent_or_brand(), 0x33FFEEFF);
+        // Com leitura, ela vale como está, sem tocar no fallback.
+        let lido = NativeSnapshot {
+            dark: false,
+            accent: Some(0x112233FF),
+        };
+        assert_eq!(resolver(Some(lido)), lido);
     }
 
     #[test]
@@ -278,13 +315,16 @@ mod tests {
         let accent = 0x3366CC80u32;
         let tint = color::accent_tint(accent);
         assert_eq!(tint, 0x3366CC1A);
-        let bright = color::accent_brilhante(accent);
-        assert_eq!(bright & 0xFF, 0x80, "brilhante preserva o alpha");
-        assert_ne!(bright & 0xFFFFFF00, accent & 0xFFFFFF00);
-        let pressed = color::accent_pressionado(accent);
-        assert_eq!(pressed & 0xFF, 0x80, "pressionado preserva o alpha");
-        assert_ne!(pressed & 0xFFFFFF00, accent & 0xFFFFFF00);
+        // Valores exatos: direção certa (brilhante sobe, pressionado
+        // desce cada canal) e alpha preservado nos dois sentidos.
+        assert_eq!(color::accent_brilhante(accent), 0x85A3E080);
+        assert_eq!(color::accent_pressionado(accent), 0x24478F80);
         // Sobre o accent da marca, o tint reproduz o token do CSS.
         assert_eq!(color::accent_tint(color::ACCENT), color::ACCENT_TINT);
+        // Texto sobre o accent: marca (clara) mantém o fundo escuro;
+        // accent escuro do SO ganha texto claro.
+        assert_eq!(color::accent_on_accent(color::ACCENT), color::BACKGROUND);
+        assert_eq!(color::accent_on_accent(0x000080FF), color::TEXT_PRIMARY);
+        assert_eq!(color::accent_on_accent(0xFFFFFFFF), color::BACKGROUND);
     }
 }

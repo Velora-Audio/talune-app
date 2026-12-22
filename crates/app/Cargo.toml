@@ -50,5 +50,13 @@ talune-tidal = { workspace = true, features = ["test-support"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus = "0.9"
 
+# Leitura do accent do SO (UISettings) — permitida pelo brief (P20).
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
+
+# Leitura do accent do SO (NSColor controlAccentColor) — idem.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", features = ["NSColor", "NSColorSpace", "objc2-core-foundation"] }
+
 [lints]
 workspace = true

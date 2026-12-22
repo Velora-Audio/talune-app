@@ -32,8 +32,9 @@ fn bounds_iniciais(salvo: Option<&settings::JanelaEstado>) -> Option<(f32, f32, 
 
 /// Vigia o tema do SO e atualiza o global [`theme::NativeTheme`] quando
 /// muda. Linux: sinal `Settings.Changed` do portal via D-Bus (crate já
-/// presente). macOS/Windows: sem crate nova, a re-leitura fica no
-/// `appearance_changed` da shell (e no `defaults` do snapshot macOS).
+/// presente). macOS/Windows: thread de polling do snapshot (a fonte
+/// macOS não tem canal de notificação acessível sem classe observadora
+/// ObjC; o `appearance_changed` da shell relê em paralelo).
 #[cfg(target_os = "linux")]
 fn spawn_native_watcher(cx: &mut gpui_kit::App) {
     let (tx, rx) = async_channel::unbounded::<theme::native::NativeSnapshot>();
@@ -67,7 +68,31 @@ fn spawn_native_watcher(cx: &mut gpui_kit::App) {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn spawn_native_watcher(_cx: &mut gpui_kit::App) {}
+fn spawn_native_watcher(cx: &mut gpui_kit::App) {
+    let (tx, rx) = async_channel::unbounded::<theme::native::NativeSnapshot>();
+    std::thread::spawn(move || {
+        let mut ultimo = theme::native::snapshot();
+        if tx.send_blocking(ultimo).is_err() {
+            return;
+        }
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            let snap = theme::native::snapshot();
+            if snap != ultimo {
+                ultimo = snap;
+                if tx.send_blocking(snap).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    cx.spawn(async move |cx| {
+        while let Ok(snap) = rx.recv().await {
+            cx.update(|cx| theme::atualizar_snapshot(cx, snap));
+        }
+    })
+    .detach();
+}
 
 fn main() {
     env_logger::Builder::from_env(

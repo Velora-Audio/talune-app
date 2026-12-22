@@ -236,7 +236,7 @@ pub fn linha_faixa(
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(if tocando {
-                            gpui_kit::rgba(color::ACCENT)
+                            gpui_kit::rgba(crate::theme::accent_or_brand(cx))
                         } else {
                             gpui_kit::rgba(color::TEXT_PRIMARY)
                         })
@@ -278,7 +278,7 @@ pub fn linha_faixa(
                         "bx-heart"
                     },
                     if curtido {
-                        color::ACCENT
+                        crate::theme::accent_or_brand(cx)
                     } else {
                         color::TEXT_SECONDARY
                     },

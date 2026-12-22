@@ -2006,8 +2006,16 @@ impl Shell {
             cx.notify();
         });
         let vigia_aparencia = window.observe_window_appearance(|_window, cx| {
-            let snap = crate::theme::native::snapshot();
-            crate::theme::atualizar_snapshot(cx, snap);
+            // Releitura fora da thread da janela: no Linux são chamadas
+            // D-Bus bloqueantes, no macOS um subprocesso `defaults`.
+            let leitura = cx
+                .background_executor()
+                .spawn(async { crate::theme::native::snapshot() });
+            cx.spawn(async move |cx| {
+                let snap = leitura.await;
+                cx.update(|cx| crate::theme::atualizar_snapshot(cx, snap));
+            })
+            .detach();
         });
         let search_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(i18n::rail(locale).search));

@@ -51,7 +51,7 @@ fn config_com_accent(accent: u32) -> std::rc::Rc<ThemeConfig> {
     colors.muted = Some(hex(tokens::color::SURFACE));
     colors.border = Some(hex(tokens::color::BORDER));
     colors.primary = Some(hex(accent));
-    colors.primary_foreground = Some(hex(tokens::color::BACKGROUND));
+    colors.primary_foreground = Some(hex(tokens::color::accent_on_accent(accent)));
     colors.secondary = Some(hex(tokens::color::SURFACE_RAISED));
     colors.accent = Some(hex(tokens::color::SURFACE_RAISED));
     colors.accent_foreground = Some(hex(tokens::color::TEXT_PRIMARY));

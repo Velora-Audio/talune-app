@@ -108,6 +108,28 @@ pub mod color {
         mix_rgb(accent, 0x000000FF, 0.3)
     }
 
+    /// Texto sobre o accent: fundo escuro sobre accent claro (marca),
+    /// texto claro sobre accent escuro do SO — contraste por luminância.
+    pub fn accent_on_accent(accent: u32) -> u32 {
+        if luminancia_rgb(accent) >= 0.5 {
+            BACKGROUND
+        } else {
+            TEXT_PRIMARY
+        }
+    }
+
+    fn luminancia_rgb(rrggbbaa: u32) -> f64 {
+        let canal = |shift: u32| -> f64 {
+            let c = ((rrggbbaa >> shift) & 0xFF) as f64 / 255.0;
+            if c <= 0.03928 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * canal(24) + 0.7152 * canal(16) + 0.0722 * canal(8)
+    }
+
     fn mix_rgb(origem: u32, destino: u32, fator: f32) -> u32 {
         let canal = |shift: u32| -> u32 {
             let a = ((origem >> shift) & 0xFF) as f32;
