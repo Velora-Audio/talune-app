@@ -1633,11 +1633,7 @@ fn queue_bottom_offset(player_mode: &str) -> Pixels {
 /// Destino do bloco foto/perfil na topbar: Ajustes quando logada (a
 /// sidebar não tem mais o item); deslogada o pill "Entrar" abre o Auth.
 fn destino_foto(logada: bool) -> View {
-    if logada {
-        View::Settings
-    } else {
-        View::Auth
-    }
+    if logada { View::Settings } else { View::Auth }
 }
 
 /// Folga inferior da sidebar com a barra full-bleed: a coluna
