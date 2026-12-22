@@ -1573,6 +1573,31 @@ fn quality_label_of(
     }
 }
 
+/// A cor do selo de qualidade, pura, com a MESMA precedência do rótulo:
+/// o formato do stream vence — PCM comum é teal (lossless), hi-res de
+/// verdade (≥24 bits ou >48 kHz) é dourado, qualquer tier. Sem formato,
+/// vale o tier real (MAX dourado, LOSSLESS teal, HIGH/LOW cinza, como na
+/// pílula de referência do TidalGPUI); sem tier nem formato, a cor neutra
+/// do slot.
+fn quality_color_of(
+    actual: Option<talune_model::AudioQuality>,
+    stream_format: Option<(u32, u32)>,
+) -> u32 {
+    if let Some((bits, taxa)) = stream_format {
+        if bits >= 24 || taxa > 48_000 {
+            return color::QUALITY_HI_RES;
+        }
+        return color::QUALITY_LOSSLESS;
+    }
+    match actual {
+        Some(talune_model::AudioQuality::HiResLossless) => color::QUALITY_HI_RES,
+        Some(talune_model::AudioQuality::Lossless) => color::QUALITY_LOSSLESS,
+        Some(talune_model::AudioQuality::High | talune_model::AudioQuality::Low) | None => {
+            color::QUALITY_LOW
+        }
+    }
+}
+
 /// Folga inferior da fila como aside: acima da barra no modo
 /// compacto, acima da pill no modo completo.
 fn queue_bottom_offset(player_mode: &str) -> Pixels {
@@ -2441,15 +2466,6 @@ impl Shell {
 
     fn quality_label(&self) -> String {
         quality_label_of(self.actual_quality, self.stream_format)
-    }
-
-    /// O selo dourado segue a qualidade REAL (o tier do resolver), não a
-    /// pedida nem o formato.
-    fn selo_hi_res(&self) -> bool {
-        matches!(
-            self.actual_quality,
-            Some(talune_model::AudioQuality::HiResLossless)
-        )
     }
 
     fn cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
@@ -7168,7 +7184,7 @@ impl Shell {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .overflow_hidden()
+                                    .truncate()
                                     .text_size(px(14.0))
                                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                                     .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
@@ -7192,7 +7208,7 @@ impl Shell {
                     .child(
                         div()
                             .w_full()
-                            .overflow_hidden()
+                            .truncate()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                             .child(subtitulo),
@@ -13992,14 +14008,16 @@ impl Shell {
                                         .py(px(2.0))
                                         .rounded(px(999.0))
                                         .border_1()
-                                        .border_color(gpui_kit::rgba(
-                                            if self.selo_hi_res() { color::QUALITY_HI_RES } else { color::ACCENT },
-                                        ))
+                                        .border_color(gpui_kit::rgba(quality_color_of(
+                                            self.actual_quality,
+                                            self.stream_format,
+                                        )))
                                         .text_size(px(10.0))
                                         .font_weight(gpui_kit::FontWeight::BOLD)
-                                        .text_color(gpui_kit::rgba(
-                                            if self.selo_hi_res() { color::QUALITY_HI_RES } else { color::ACCENT },
-                                        ))
+                                        .text_color(gpui_kit::rgba(quality_color_of(
+                                            self.actual_quality,
+                                            self.stream_format,
+                                        )))
                                         .cursor_pointer()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.quality_popover_open =
@@ -14788,11 +14806,10 @@ impl Shell {
                                 .py(px(2.0))
                                 .rounded(px(999.0))
                                 .border_1()
-                                .border_color(gpui_kit::rgba(if self.selo_hi_res() {
-                                    color::QUALITY_HI_RES
-                                } else {
-                                    color::ACCENT
-                                }))
+                                .border_color(gpui_kit::rgba(quality_color_of(
+                                    self.actual_quality,
+                                    self.stream_format,
+                                )))
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.quality_popover_open = !this.quality_popover_open;
@@ -14800,11 +14817,10 @@ impl Shell {
                                 }))
                                 .text_size(px(10.0))
                                 .font_weight(gpui_kit::FontWeight::BOLD)
-                                .text_color(gpui_kit::rgba(if self.selo_hi_res() {
-                                    color::QUALITY_HI_RES
-                                } else {
-                                    color::ACCENT
-                                }))
+                                .text_color(gpui_kit::rgba(quality_color_of(
+                                    self.actual_quality,
+                                    self.stream_format,
+                                )))
                                 .child(self.quality_label()),
                         )
                     })
@@ -16059,6 +16075,41 @@ mod tests_explore {
 }
 
 #[cfg(test)]
+mod tests_p28_rows_truncate {
+    fn secao<'a>(fonte: &'a str, inicio: &str, fim: &str) -> &'a str {
+        let comeco = fonte.find(inicio).expect("início da seção existe");
+        let resto = &fonte[comeco..];
+        match resto.find(fim) {
+            Some(fim_idx) => &resto[..fim_idx],
+            None => resto,
+        }
+    }
+
+    #[test]
+    fn feed_row_trunca_titulo_e_subtitulo() {
+        let fonte = include_str!("mod.rs");
+        let trecho = secao(fonte, "fn feed_row(", "fn titulo_grupo_feed");
+        assert_eq!(
+            trecho.matches(".truncate()").count(),
+            2,
+            "título e subtítulo do feed em 1 linha com ellipsis (P28)"
+        );
+    }
+
+    #[test]
+    fn linha_faixa_trunca_titulo_e_artista() {
+        // As rows da Fila (`queue_panel`) são `crate::ui::linha_faixa`, o
+        // último item de ui.rs — o trecho vai até o fim do arquivo.
+        let fonte = include_str!("../ui.rs");
+        let trecho = secao(fonte, "pub fn linha_faixa(", "\0");
+        assert!(
+            trecho.matches(".truncate()").count() >= 2,
+            "título e artista da linha de faixa em 1 linha com ellipsis (P28)"
+        );
+    }
+}
+
+#[cfg(test)]
 mod tests_queue_layout {
     use super::{px, queue_bottom_offset, size};
 
@@ -16163,7 +16214,8 @@ mod tests_sliders {
 
 #[cfg(test)]
 mod tests_quality {
-    use super::quality_label_of;
+    use super::{quality_color_of, quality_label_of};
+    use crate::theme::tokens::color;
     use talune_model::AudioQuality;
 
     #[test]
@@ -16185,6 +16237,69 @@ mod tests_quality {
     fn sem_nada_vazio() {
         // Sem real nem formato, o slot fica vazio.
         assert_eq!(quality_label_of(None, None), "");
+    }
+
+    #[test]
+    fn formato_pcm_simples_e_teal_mesmo_sem_real() {
+        // PCM 16/44.1 sem tier conhecido: teal, nunca dourado.
+        assert_eq!(
+            quality_color_of(None, Some((16, 44_100))),
+            color::QUALITY_LOSSLESS
+        );
+    }
+
+    #[test]
+    fn formato_vence_tier_hires_na_cor() {
+        // Formato vence: tier hi-res com PCM 16/44.1 fica teal.
+        assert_eq!(
+            quality_color_of(Some(AudioQuality::HiResLossless), Some((16, 44_100))),
+            color::QUALITY_LOSSLESS
+        );
+    }
+
+    #[test]
+    fn formato_hires_de_verdade_e_dourado() {
+        // Hi-res de verdade (≥24 bits ou >48 kHz) é dourado, qualquer tier.
+        assert_eq!(
+            quality_color_of(None, Some((24, 96_000))),
+            color::QUALITY_HI_RES
+        );
+        assert_eq!(
+            quality_color_of(Some(AudioQuality::Lossless), Some((16, 192_000))),
+            color::QUALITY_HI_RES
+        );
+        assert_eq!(
+            quality_color_of(None, Some((24, 44_100))),
+            color::QUALITY_HI_RES
+        );
+        // Fronteira: 16 bits a exatamente 48 kHz ainda é teal.
+        assert_eq!(
+            quality_color_of(None, Some((16, 48_000))),
+            color::QUALITY_LOSSLESS
+        );
+    }
+
+    #[test]
+    fn sem_formato_cor_segue_tier() {
+        assert_eq!(
+            quality_color_of(Some(AudioQuality::HiResLossless), None),
+            color::QUALITY_HI_RES
+        );
+        assert_eq!(
+            quality_color_of(Some(AudioQuality::Lossless), None),
+            color::QUALITY_LOSSLESS
+        );
+        for q in [AudioQuality::High, AudioQuality::Low] {
+            assert_eq!(quality_color_of(Some(q), None), color::QUALITY_LOW);
+        }
+    }
+
+    #[test]
+    fn sem_nada_cor_neutra() {
+        // Sem tier nem formato, a cor é a neutra do slot.
+        assert_eq!(quality_color_of(None, None), color::QUALITY_LOW);
+        assert_ne!(quality_color_of(None, None), color::QUALITY_HI_RES);
+        assert_ne!(quality_color_of(None, None), color::QUALITY_LOSSLESS);
     }
 }
 
