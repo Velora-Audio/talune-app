@@ -1231,6 +1231,35 @@ fn area_botao(botao: BotaoJanela) -> gpui_kit::WindowControlArea {
     }
 }
 
+/// Seções da página do artista, em ordem fixa de exibição: a bio fecha
+/// a página, depois da discografia e dos similares.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SecaoArtista {
+    Discografia,
+    Similares,
+    Bio,
+}
+
+/// Ordem fixa das seções do artista: só inclui as presentes, e a bio
+/// sempre por último.
+fn secoes_do_artista(
+    tem_discografia: bool,
+    tem_similares: bool,
+    tem_bio: bool,
+) -> Vec<SecaoArtista> {
+    let mut secoes = Vec::with_capacity(3);
+    if tem_discografia {
+        secoes.push(SecaoArtista::Discografia);
+    }
+    if tem_similares {
+        secoes.push(SecaoArtista::Similares);
+    }
+    if tem_bio {
+        secoes.push(SecaoArtista::Bio);
+    }
+    secoes
+}
+
 impl Shell {
     pub fn new(
         window: &mut Window,
@@ -6410,6 +6439,9 @@ impl Shell {
                         .justify_center()
                         .when_some(image.clone(), |d, url| {
                             d.child(
+                                // Foto centralizada via `Cover` (= center:center: preenche
+                                // cortando o excesso pelos dois eixos; o gpui vendored
+                                // não expõe API de posição para mudar o recorte).
                                 img(url)
                                     .size_full()
                                     .object_fit(ObjectFit::Cover)
@@ -6939,9 +6971,13 @@ impl Shell {
         }
         destaques = destaques.child(populares);
         content = content.child(destaques);
-        if !self.detail_bio.is_empty() {
-            content = content.child(
-                v_flex()
+        for secao in secoes_do_artista(
+            !self.detail_albums.is_empty(),
+            !self.detail_similar.is_empty(),
+            !self.detail_bio.is_empty(),
+        ) {
+            content = content.child(match secao {
+                SecaoArtista::Bio => v_flex()
                     .w_full()
                     .gap(px(8.0))
                     .child(
@@ -6956,12 +6992,9 @@ impl Shell {
                             .text_size(px(14.0))
                             .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                             .child(self.detail_bio.clone()),
-                    ),
-            );
-        }
-        if !self.detail_albums.is_empty() {
-            content = content.child(
-                v_flex()
+                    )
+                    .into_any_element(),
+                SecaoArtista::Discografia => v_flex()
                     .w_full()
                     .gap(px(12.0))
                     .child(
@@ -6971,17 +7004,18 @@ impl Shell {
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
                             .child(self.strings.discography),
                     )
-                    .child(self.grid_owned(self.detail_albums.clone(), cx)),
-            );
-        }
-        if !self.detail_similar.is_empty() {
-            content = content.child(self.rails_owned(
-                vec![fake::Rail {
-                    title: self.strings.similar_artists.into(),
-                    cards: self.detail_similar.clone(),
-                }],
-                cx,
-            ));
+                    .child(self.grid_owned(self.detail_albums.clone(), cx))
+                    .into_any_element(),
+                SecaoArtista::Similares => self
+                    .rails_owned(
+                        vec![fake::Rail {
+                            title: self.strings.similar_artists.into(),
+                            cards: self.detail_similar.clone(),
+                        }],
+                        cx,
+                    )
+                    .into_any_element(),
+            });
         }
         content
     }
@@ -12111,6 +12145,44 @@ mod tests_eyebrow {
             );
         }
         assert!(eyebrow_do_detail(CardTipo::Artist).is_some());
+    }
+}
+
+#[cfg(test)]
+mod tests_secoes_artista {
+    use super::{SecaoArtista, secoes_do_artista};
+
+    #[test]
+    fn ordem_bio_por_ultimo() {
+        let secoes = secoes_do_artista(true, true, true);
+        let pos = |s: SecaoArtista| secoes.iter().position(|x| *x == s).unwrap();
+        assert!(pos(SecaoArtista::Discografia) < pos(SecaoArtista::Bio));
+        assert!(pos(SecaoArtista::Similares) < pos(SecaoArtista::Bio));
+        assert_eq!(
+            secoes,
+            vec![
+                SecaoArtista::Discografia,
+                SecaoArtista::Similares,
+                SecaoArtista::Bio,
+            ]
+        );
+    }
+
+    #[test]
+    fn secoes_ausentes_somem_mas_bio_continua_por_ultimo() {
+        assert_eq!(secoes_do_artista(false, false, false), vec![]);
+        assert_eq!(
+            secoes_do_artista(false, false, true),
+            vec![SecaoArtista::Bio]
+        );
+        assert_eq!(
+            secoes_do_artista(true, false, true),
+            vec![SecaoArtista::Discografia, SecaoArtista::Bio]
+        );
+        assert_eq!(
+            secoes_do_artista(false, true, true),
+            vec![SecaoArtista::Similares, SecaoArtista::Bio]
+        );
     }
 }
 
