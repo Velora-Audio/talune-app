@@ -92,6 +92,10 @@ pub struct Settings {
     /// por padrão: a marca é o contrato visual).
     #[serde(default)]
     pub accent_system: bool,
+    /// Fechar a janela esconde (minimiza) para a bandeja em vez de sair
+    /// (desligado por padrão: fechar sai do app).
+    #[serde(default)]
+    pub fechar_para_bandeja: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -160,6 +164,7 @@ impl Default for Settings {
             cover_cache_max_gb: default_cover_cache_max_gb(),
             cover_cache_unlimited: false,
             accent_system: false,
+            fechar_para_bandeja: false,
         }
     }
 }
@@ -284,6 +289,34 @@ mod tests {
 
         assert!(!settings.accent_system);
         assert!(!Settings::default().accent_system);
+    }
+
+    #[test]
+    fn fechar_para_bandeja_roundtrip_preserva_valor() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            fechar_para_bandeja: true,
+            ..Settings::default()
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert_eq!(Settings::load(&dirs), settings);
+        assert!(Settings::load(&dirs).fechar_para_bandeja);
+    }
+
+    #[test]
+    fn fechar_para_bandeja_default_false_em_json_antigo() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        fs::create_dir_all(&dirs.config).unwrap();
+        fs::write(dirs.config.join("settings.json"), r#"{"locale":"es"}"#).unwrap();
+
+        let settings = Settings::load(&dirs);
+
+        assert!(!settings.fechar_para_bandeja);
+        assert!(!Settings::default().fechar_para_bandeja);
     }
 
     #[test]
