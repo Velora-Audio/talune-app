@@ -91,6 +91,29 @@ pub struct RailStrings {
     pub lastfm_disconnect: &'static str,
     pub lastfm_need_key: &'static str,
     pub lastfm_failed: &'static str,
+    pub search_filter_all: &'static str,
+    pub search_filter_albums: &'static str,
+    pub search_filter_artists: &'static str,
+    pub search_filter_tracks: &'static str,
+    pub search_filter_playlists: &'static str,
+    pub search_scope_catalog: &'static str,
+    pub search_scope_library: &'static str,
+    pub sort_added: &'static str,
+    pub sort_az: &'static str,
+    pub sort_artist: &'static str,
+    pub sort_release: &'static str,
+    pub col_title: &'static str,
+    pub col_duration: &'static str,
+    pub tracks_empty: &'static str,
+    pub queue_title: &'static str,
+    pub queue_empty: &'static str,
+    pub queue_now: &'static str,
+    pub queue_next: &'static str,
+    pub uploads_empty: &'static str,
+    pub videos_empty: &'static str,
+    pub mixes_empty: &'static str,
+    pub credits_label: &'static str,
+    pub playlists_root: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -181,6 +204,29 @@ pub fn rail(locale: Locale) -> RailStrings {
             lastfm_disconnect: "Desconectar",
             lastfm_need_key: "Cole a chave e o segredo da API antes de conectar.",
             lastfm_failed: "O login no last.fm falhou.",
+            search_filter_all: "Tudo",
+            search_filter_albums: "Álbuns",
+            search_filter_artists: "Artistas",
+            search_filter_tracks: "Faixas",
+            search_filter_playlists: "Playlists",
+            search_scope_catalog: "Catálogo",
+            search_scope_library: "Biblioteca",
+            sort_added: "Data de adição",
+            sort_az: "A–Z",
+            sort_artist: "Artista",
+            sort_release: "Lançamento",
+            col_title: "Título",
+            col_duration: "Duração",
+            tracks_empty: "Nenhuma faixa para mostrar.",
+            queue_title: "Fila",
+            queue_empty: "Nada na fila.",
+            queue_now: "Tocando agora",
+            queue_next: "A seguir",
+            uploads_empty: "Seus uploads aparecem aqui quando a conta envia faixas.",
+            videos_empty: "Nenhum vídeo por aqui ainda.",
+            mixes_empty: "Nenhum mix por aqui ainda.",
+            credits_label: "Créditos",
+            playlists_root: "Playlists (raiz)",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -204,7 +250,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             playlists: "Playlists",
             recently: "Recently played",
             search: "Search music, albums, artists…",
-            search_short: "Buscar",
+            search_short: "Search",
             sign_in: "Sign in",
             tracks: "Tracks",
             settings: "Settings",
@@ -282,6 +328,29 @@ pub fn rail(locale: Locale) -> RailStrings {
             lastfm_disconnect: "Disconnect",
             lastfm_need_key: "Paste the API key and secret before connecting.",
             lastfm_failed: "last.fm login failed.",
+            search_filter_all: "All",
+            search_filter_albums: "Albums",
+            search_filter_artists: "Artists",
+            search_filter_tracks: "Tracks",
+            search_filter_playlists: "Playlists",
+            search_scope_catalog: "Catalog",
+            search_scope_library: "Library",
+            sort_added: "Date added",
+            sort_az: "A–Z",
+            sort_artist: "Artist",
+            sort_release: "Release",
+            col_title: "Title",
+            col_duration: "Duration",
+            tracks_empty: "No tracks to show.",
+            queue_title: "Queue",
+            queue_empty: "Queue is empty.",
+            queue_now: "Now playing",
+            queue_next: "Up next",
+            uploads_empty: "Your uploads appear here when the account uploads tracks.",
+            videos_empty: "No videos here yet.",
+            mixes_empty: "No mixes here yet.",
+            credits_label: "Credits",
+            playlists_root: "Playlists (root)",
             months: [
                 "January",
                 "February",
@@ -305,7 +374,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             playlists: "Playlists",
             recently: "Escuchados recientemente",
             search: "Buscar música, álbumes, artistas…",
-            search_short: "Search",
+            search_short: "Buscar",
             sign_in: "Iniciar sesión",
             tracks: "Canciones",
             settings: "Ajustes",
@@ -347,7 +416,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             type_playlist: "Playlist",
             type_video: "Video",
             search_videos: "Videos",
-            search_uploads: "Subidos",
+            search_uploads: "Uploads",
             search_did_you_mean: "Quizás quisiste decir",
             search_retry: "Reintentar",
             search_failed: "La búsqueda falló.",
@@ -383,6 +452,29 @@ pub fn rail(locale: Locale) -> RailStrings {
             lastfm_disconnect: "Desconectar",
             lastfm_need_key: "Pega la clave y el secreto de la API antes de conectar.",
             lastfm_failed: "El inicio de sesión en last.fm falló.",
+            search_filter_all: "Todo",
+            search_filter_albums: "Álbumes",
+            search_filter_artists: "Artistas",
+            search_filter_tracks: "Canciones",
+            search_filter_playlists: "Playlists",
+            search_scope_catalog: "Catálogo",
+            search_scope_library: "Biblioteca",
+            sort_added: "Fecha de adición",
+            sort_az: "A–Z",
+            sort_artist: "Artista",
+            sort_release: "Lanzamiento",
+            col_title: "Título",
+            col_duration: "Duración",
+            tracks_empty: "Sin canciones para mostrar.",
+            queue_title: "Cola",
+            queue_empty: "Cola vacía.",
+            queue_now: "Sonando ahora",
+            queue_next: "A continuación",
+            uploads_empty: "Tus subidos aparecen aquí cuando la cuenta sube canciones.",
+            videos_empty: "Sin videos por aquí todavía.",
+            mixes_empty: "Sin mixes por aquí todavía.",
+            credits_label: "Créditos",
+            playlists_root: "Playlists (raíz)",
             months: [
                 "enero",
                 "febrero",
@@ -426,5 +518,49 @@ mod tests {
         assert_eq!(rail(Locale::PtBr).quality_current, "Qualidade atual");
         assert_eq!(rail(Locale::En).quality_current, "Current quality");
         assert_eq!(rail(Locale::Es).quality_current, "Calidad actual");
+    }
+
+    #[test]
+    fn search_short_troca_de_idioma() {
+        assert_eq!(rail(Locale::En).search_short, "Search");
+        assert_eq!(rail(Locale::Es).search_short, "Buscar");
+        assert_eq!(rail(Locale::Es).search_uploads, "Uploads");
+    }
+
+    #[test]
+    fn chaves_novas_em_todos_os_idiomas() {
+        for locale in [Locale::PtBr, Locale::En, Locale::Es] {
+            let s = rail(locale);
+            for valor in [
+                s.search_filter_all,
+                s.search_filter_albums,
+                s.search_filter_artists,
+                s.search_filter_tracks,
+                s.search_filter_playlists,
+                s.search_scope_catalog,
+                s.search_scope_library,
+                s.sort_added,
+                s.sort_az,
+                s.sort_artist,
+                s.sort_release,
+                s.col_title,
+                s.col_duration,
+                s.tracks_empty,
+                s.queue_title,
+                s.queue_empty,
+                s.queue_now,
+                s.queue_next,
+                s.uploads_empty,
+                s.videos_empty,
+                s.mixes_empty,
+                s.credits_label,
+                s.playlists_root,
+            ] {
+                assert!(!valor.is_empty(), "chave vazia em {locale:?}");
+            }
+        }
+        assert_eq!(rail(Locale::PtBr).search_filter_all, "Tudo");
+        assert_eq!(rail(Locale::En).search_filter_all, "All");
+        assert_eq!(rail(Locale::Es).search_filter_all, "Todo");
     }
 }
