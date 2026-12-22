@@ -60,6 +60,10 @@ pub struct RailStrings {
     pub search_failed: &'static str,
     pub date_long: &'static str,
     pub months: [&'static str; 12],
+    pub feed_this_week: &'static str,
+    pub feed_last_week: &'static str,
+    pub feed_this_month: &'static str,
+    pub feed_older: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -119,6 +123,10 @@ pub fn rail(locale: Locale) -> RailStrings {
             search_retry: "Tentar de novo",
             search_failed: "A busca falhou.",
             date_long: "{d} de {m} de {y}",
+            feed_this_week: "Esta semana",
+            feed_last_week: "Semana passada",
+            feed_this_month: "Este mês",
+            feed_older: "Mais antigos",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -189,6 +197,10 @@ pub fn rail(locale: Locale) -> RailStrings {
             search_retry: "Try again",
             search_failed: "Search failed.",
             date_long: "{m} {d}, {y}",
+            feed_this_week: "This week",
+            feed_last_week: "Last week",
+            feed_this_month: "This month",
+            feed_older: "Older",
             months: [
                 "January",
                 "February",
@@ -259,6 +271,10 @@ pub fn rail(locale: Locale) -> RailStrings {
             search_retry: "Reintentar",
             search_failed: "La búsqueda falló.",
             date_long: "{d} de {m} de {y}",
+            feed_this_week: "Esta semana",
+            feed_last_week: "Semana pasada",
+            feed_this_month: "Este mes",
+            feed_older: "Anteriores",
             months: [
                 "enero",
                 "febrero",

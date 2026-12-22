@@ -356,7 +356,8 @@ pub struct Shell {
     queue_open: bool,
     lyrics: Vec<String>,
     detail_tracks: Vec<DetailTrack>,
-    feed_rails: Vec<fake::Rail>,
+    feed_data: Option<talune_model::Feed>,
+    feed_failed: Option<String>,
     search_v2: Option<talune_model::SearchResultsV2>,
     search_lib_rails: Vec<fake::Rail>,
     search_failed: Option<String>,
@@ -573,6 +574,55 @@ fn card_of_playlist(playlist: &talune_model::Playlist) -> fake::Card {
         tipo: fake::CardTipo::Playlist,
         explicito: false,
         duration_secs: None,
+    }
+}
+
+/// As adições recentes da coleção: os favoritos (álbum/EP/single) como
+/// cartões, na ordem que o TIDAL mandou.
+pub(crate) fn cards_de_adicoes_recentes(
+    page: &talune_model::Page<talune_model::Album>,
+) -> Vec<fake::Card> {
+    page.items.iter().map(card_of_album).collect()
+}
+
+/// A data civil de um `occurredAt`: o RFC 3339 completo cai na data
+/// local da zona dada, e um `YYYY-MM-DD` puro (dados antigos) vale
+/// como está.
+fn feed_date_of(date: &str, zone: &jiff::tz::TimeZone) -> Option<jiff::civil::Date> {
+    if let Ok(stamp) = date.parse::<jiff::Timestamp>() {
+        return Some(stamp.to_zoned_datetime(zone.clone()).date());
+    }
+    date.parse::<jiff::civil::Date>().ok()
+}
+
+/// O grupo de uma data visto de `today` (ambos na zona `zone`): 0 esta
+/// semana (segunda–domingo, ISO), 1 a semana anterior, 2 este mês fora
+/// delas, 3 mais antigo (ou sem data).
+pub(crate) fn feed_group_of(
+    date: &str,
+    today: jiff::civil::Date,
+    zone: jiff::tz::TimeZone,
+) -> usize {
+    let Some(date) = feed_date_of(date, &zone) else {
+        return 3;
+    };
+    let back = i64::from(today.weekday().to_monday_zero_offset());
+    let monday = today
+        .checked_sub(jiff::Span::new().days(back))
+        .unwrap_or(today);
+    if date >= monday {
+        return 0;
+    }
+    let previous = monday
+        .checked_sub(jiff::Span::new().days(7))
+        .unwrap_or(monday);
+    if date >= previous {
+        return 1;
+    }
+    if date.year() == today.year() && date.month() == today.month() {
+        2
+    } else {
+        3
     }
 }
 
@@ -1548,7 +1598,8 @@ impl Shell {
             queue_open: false,
             lyrics: Vec::new(),
             detail_tracks: Vec::new(),
-            feed_rails: Vec::new(),
+            feed_data: None,
+            feed_failed: None,
             search_v2: None,
             search_lib_rails: Vec::new(),
             search_failed: None,
@@ -1642,26 +1693,9 @@ impl Shell {
             )
         });
         if let Some(api) = api {
-            {
-                let api = api.clone();
-                let load = crate::runtime::spawn(async move { api.feed().await });
-                cx.spawn(async move |this, cx| match load.await {
-                    Ok(Ok(feed)) => {
-                        let rails = fake::rails_from_feed(feed);
-                        let _ = this.update(cx, |shell, cx| {
-                            shell.feed_rails = rails;
-                            cx.notify();
-                        });
-                    }
-                    Ok(Err(error)) => {
-                        log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
-                    }
-                    Err(error) => {
-                        log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
-                    }
-                })
-                .detach();
-            }
+            this.feed_data = None;
+            this.feed_failed = None;
+            this.carregar_feed(cx);
             {
                 let api = api.clone();
                 let load = crate::runtime::spawn(async move {
@@ -6005,27 +6039,278 @@ impl Shell {
             )
     }
 
+    fn carregar_feed(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        self.feed_failed = None;
+        let load = crate::runtime::spawn(async move { api.feed().await });
+        cx.spawn(async move |this, cx| {
+            let resultado = load.await;
+            let _ = this.update(cx, |shell, cx| {
+                match resultado {
+                    Ok(Ok(feed)) => {
+                        shell.feed_data = Some(feed);
+                        shell.feed_failed = None;
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("feed TIDAL falhou: {error}");
+                        shell.feed_failed = Some(format!("Feed falhou ({error})."));
+                    }
+                    Err(error) => {
+                        log::warn!("feed TIDAL falhou: {error}");
+                        shell.feed_failed = Some(format!("Feed falhou ({error})."));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Uma linha do feed (64px, capa 48): ponto de não visto, selo E e
+    /// clique que abre o detalhe do álbum ou do mix.
+    fn feed_row(
+        &self,
+        indice: usize,
+        entrada: &talune_model::FeedEntry,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let (titulo, subtitulo, capa, explicito, cartao) = match &entrada.item {
+            talune_model::FeedItem::Release { album, .. } => {
+                let cartao = card_of_album(album);
+                let artistas = album
+                    .artists
+                    .iter()
+                    .map(|a| a.name.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                (
+                    album.title.clone(),
+                    artistas,
+                    album.cover.as_ref().map(|img| img.url(640, 640)),
+                    album.explicit,
+                    cartao,
+                )
+            }
+            talune_model::FeedItem::Mix(mix) => {
+                let cartao = card_of_mix(mix);
+                (
+                    mix.title.clone(),
+                    mix.subtitle.clone().unwrap_or_default(),
+                    mix.image_url.clone(),
+                    false,
+                    cartao,
+                )
+            }
+        };
+        let id = format!("feed-row-{indice}");
+        let capa = match capa {
+            Some(url) => img(url)
+                .size(px(size::TRACK_ROW))
+                .object_fit(ObjectFit::Cover)
+                .rounded(px(size::RADIUS_SM))
+                .into_any_element(),
+            None => div()
+                .size(px(size::TRACK_ROW))
+                .rounded(px(size::RADIUS_SM))
+                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                .into_any_element(),
+        };
+        div()
+            .id(id.clone())
+            .relative()
+            .w_full()
+            .h(px(size::LIST_ROW_MOBILE))
+            .flex()
+            .items_center()
+            .gap(px(space::SM))
+            .px(px(space::SM))
+            .rounded(px(size::RADIUS_MD))
+            .cursor_pointer()
+            .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+            .on_click(cx.listener({
+                move |this, _, _, cx| {
+                    this.open_detail(&cartao, cx);
+                    cx.notify();
+                }
+            }))
+            .child(
+                div()
+                    .relative()
+                    .size(px(size::TRACK_ROW))
+                    .flex_shrink_0()
+                    .child(capa)
+                    .when(!entrada.seen, |d| {
+                        d.child(
+                            div()
+                                .id(format!("{id}-unseen"))
+                                .absolute()
+                                .top(px(0.0))
+                                .left(px(0.0))
+                                .size(px(space::SM))
+                                .rounded(px(size::RADIUS_PILL))
+                                .bg(gpui_kit::rgba(color::ACCENT)),
+                        )
+                    }),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .gap(px(space::SM))
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .text_size(px(14.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                    .child(titulo),
+                            )
+                            .when(explicito, |d| {
+                                d.child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .px(px(4.0))
+                                        .rounded(px(3.0))
+                                        .border_1()
+                                        .border_color(gpui_kit::rgba(color::BORDER))
+                                        .text_size(px(9.0))
+                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                        .child("E"),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .overflow_hidden()
+                            .text_size(px(12.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(subtitulo),
+                    ),
+            )
+    }
+
+    fn titulo_grupo_feed(&self, grupo: usize) -> &'static str {
+        match grupo {
+            0 => self.strings.feed_this_week,
+            1 => self.strings.feed_last_week,
+            2 => self.strings.feed_this_month,
+            _ => self.strings.feed_older,
+        }
+    }
+
     fn feed(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.feed_rails.is_empty() {
-            v_flex()
+        let Some(feed) = self.feed_data.clone() else {
+            if let Some(falha) = self.feed_failed.clone() {
+                return v_flex()
+                    .w_full()
+                    .gap(px(space::LG))
+                    .child(self.page_title(self.strings.feed))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(falha),
+                    )
+                    .child(
+                        div()
+                            .id("feed-retry")
+                            .px(px(space::LG))
+                            .py(px(space::XS))
+                            .rounded(px(size::RADIUS_MD))
+                            .border_1()
+                            .border_color(gpui_kit::rgba(color::ACCENT))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.carregar_feed(cx);
+                            }))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .child(self.strings.search_retry),
+                            ),
+                    )
+                    .into_any_element();
+            }
+            if self.api.is_none() {
+                // Sem conta: nada vai carregar; mantém o vazio antigo.
+                return v_flex()
+                    .w_full()
+                    .gap(px(space::LG))
+                    .child(self.page_title(self.strings.feed))
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child("Nenhuma novidade por aqui ainda."),
+                    )
+                    .into_any_element();
+            }
+            let mut esqueleto = v_flex().w_full().gap(px(space::SM));
+            for _ in 0..8 {
+                esqueleto = esqueleto.child(skeleton_block(220.0, size::LIST_ROW_MOBILE));
+            }
+            return v_flex()
                 .w_full()
-                .gap(px(16.0))
+                .gap(px(space::LG))
+                .child(self.page_title(self.strings.feed))
+                .child(esqueleto)
+                .into_any_element();
+        };
+        if feed.entries.is_empty() {
+            return v_flex()
+                .w_full()
+                .gap(px(space::LG))
                 .child(self.page_title(self.strings.feed))
                 .child(
                     div()
                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                         .child("Nenhuma novidade por aqui ainda."),
                 )
-                .into_any_element()
-        } else {
-            let rails = self.feed_rails.clone();
-            v_flex()
-                .w_full()
-                .gap(px(24.0))
-                .child(self.page_title(self.strings.feed))
-                .child(self.rails_owned(rails, cx))
-                .into_any_element()
+                .into_any_element();
         }
+        let zona = jiff::tz::TimeZone::system();
+        let hoje = jiff::Timestamp::now()
+            .to_zoned_datetime(zona.clone())
+            .date();
+        let mut coluna = v_flex().w_full();
+        let mut mostrado: Option<usize> = None;
+        for (indice, entrada) in feed.entries.iter().enumerate() {
+            let grupo = feed_group_of(&entrada.date, hoje, zona.clone());
+            if mostrado != Some(grupo) {
+                coluna = coluna.child(
+                    div()
+                        .id(format!("feed-group-{grupo}"))
+                        .mt(if mostrado.is_some() {
+                            px(size::SECTION_GAP)
+                        } else {
+                            px(0.0)
+                        })
+                        .mb(px(10.0))
+                        .text_size(px(16.0))
+                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                        .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                        .child(self.titulo_grupo_feed(grupo)),
+                );
+                mostrado = Some(grupo);
+            }
+            coluna = coluna.child(self.feed_row(indice, entrada, cx));
+        }
+        v_flex()
+            .w_full()
+            .gap(px(space::XL))
+            .child(self.page_title(self.strings.feed))
+            .child(coluna)
+            .into_any_element()
     }
 
     fn load_collection(&mut self, cx: &mut Context<Self>) {
@@ -6057,18 +6342,11 @@ impl Shell {
                     .favorite_tracks(0, 100)
                     .await
                     .map(|p| ColecaoDados::Faixas(rows_of(&p.items))),
-                "recentes" => api.recently_played(30).await.map(|itens| {
+                "recentes" => api.favorite_albums(0, 100).await.map(|p| {
                     ColecaoDados::Cards(
-                        itens
-                            .iter()
-                            .map(|item| match item {
-                                talune_model::RecentItem::Album(a, _) => (card_of_album(a), None),
-                                talune_model::RecentItem::Artist(a, _) => (card_of_artist(a), None),
-                                talune_model::RecentItem::Playlist(p, _) => {
-                                    (card_of_playlist(p), None)
-                                }
-                                talune_model::RecentItem::Track(t, _) => (card_of_track(t), None),
-                            })
+                        cards_de_adicoes_recentes(&p)
+                            .into_iter()
+                            .map(|c| (c, None))
                             .collect(),
                     )
                 }),
@@ -8742,26 +9020,9 @@ impl Shell {
         let Some(api) = self.api.clone() else {
             return;
         };
-        {
-            let api = api.clone();
-            let load = crate::runtime::spawn(async move { api.feed().await });
-            cx.spawn(async move |this, cx| match load.await {
-                Ok(Ok(feed)) => {
-                    let rails = fake::rails_from_feed(feed);
-                    let _ = this.update(cx, |shell, cx| {
-                        shell.feed_rails = rails;
-                        cx.notify();
-                    });
-                }
-                Ok(Err(error)) => {
-                    log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
-                }
-                Err(error) => {
-                    log::warn!("feed TIDAL falhou; mantendo trilhos atuais: {error}")
-                }
-            })
-            .detach();
-        }
+        self.feed_data = None;
+        self.feed_failed = None;
+        self.carregar_feed(cx);
         let load = crate::runtime::spawn(async move { api.home().await });
         self._home_task = Some(cx.spawn(async move |this, cx| match load.await {
             Ok(Ok(shelves)) => {
@@ -13000,5 +13261,68 @@ mod tests_home_tabs {
             ),
             vazia
         );
+    }
+}
+
+#[cfg(test)]
+mod tests_feed_p04 {
+    use super::{cards_de_adicoes_recentes, feed_group_of};
+
+    fn album_fixture(id: u64, titulo: &str) -> talune_model::Album {
+        talune_model::Album {
+            id: talune_model::AlbumId(id),
+            title: titulo.into(),
+            artists: vec![talune_model::ArtistRef {
+                id: talune_model::ArtistId(7),
+                name: "Artista".into(),
+                picture: None,
+            }],
+            cover: None,
+            release_date: None,
+            number_of_tracks: 10,
+            duration_secs: 2400,
+            explicit: false,
+            quality: None,
+            copyright: None,
+            copyrights: Vec::new(),
+            quality_tags: Vec::new(),
+            video_cover: None,
+        }
+    }
+
+    #[test]
+    fn feed_group_usa_semana_local() {
+        // `2026-11-30T01:00:00Z` é domingo 29/11 às 22:00 em São Paulo:
+        // com `today` na segunda 30/11, cai na semana passada (1).
+        let zona = jiff::tz::TimeZone::get("America/Sao_Paulo").expect("a zona de teste existe");
+        let segunda: jiff::civil::Date = "2026-11-30".parse().expect("segunda de referência");
+        assert_eq!(segunda.weekday(), jiff::civil::Weekday::Monday);
+        assert_eq!(
+            feed_group_of("2026-11-30T01:00:00Z", segunda, zona.clone()),
+            1,
+            "a data civil é a local, não o prefixo UTC"
+        );
+        assert_eq!(
+            feed_group_of("2026-11-30T05:00:00Z", segunda, zona),
+            0,
+            "segunda 02:00 local ainda é esta semana"
+        );
+    }
+
+    #[test]
+    fn cards_de_adicoes_recentes_mapeia_favoritos() {
+        let pagina = talune_model::Page {
+            items: vec![album_fixture(11, "Um"), album_fixture(22, "Dois")],
+            offset: 0,
+            limit: 100,
+            total: 2,
+            scanned: 2,
+        };
+        let cards = cards_de_adicoes_recentes(&pagina);
+        assert_eq!(cards.len(), 2);
+        assert_eq!(cards[0].id, "album-11");
+        assert_eq!(cards[0].title, "Um");
+        assert_eq!(cards[0].tipo, crate::fake::CardTipo::Album);
+        assert_eq!(cards[1].id, "album-22");
     }
 }
