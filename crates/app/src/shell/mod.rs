@@ -526,6 +526,8 @@ pub struct Shell {
     auth_error: Option<String>,
     auth_busy: bool,
     _auth_task: Option<Task<()>>,
+    /// Estado do scrobble last.fm (armação, sessão, backoff da fila).
+    lastfm: crate::lastfm_auth::LastFmUi,
     scroll: gpui_kit::ScrollHandle,
     context_menu_scroll: gpui_kit::ScrollHandle,
     queue_scroll: gpui_kit::ScrollHandle,
@@ -564,6 +566,23 @@ fn tracked_caps(text: &str) -> String {
         prev = Some(c);
     }
     out
+}
+
+/// Resultado do giro last.fm fora da UI: espera (sem credencial ou
+/// sessão) ou feito (com as falhas em sequência e o próximo retry).
+enum LastFmFeito {
+    Espera,
+    Feito { falhas: u32, retry_ms: i64 },
+}
+
+/// Mostra só o começo da chave (`abcd••••`) ou `—` quando vazia: a
+/// chave nunca aparece inteira na tela.
+fn mascarar_chave(chave: &str) -> String {
+    if chave.is_empty() {
+        return "—".into();
+    }
+    let inicio: String = chave.chars().take(4).collect();
+    format!("{inicio}••••")
 }
 
 /// Eyebrow do detail: só artista exibe o selo; álbum/playlist/mix/faixa/vídeo
@@ -1916,6 +1935,13 @@ impl Shell {
             auth_error: None,
             auth_busy: false,
             _auth_task: None,
+            lastfm: {
+                let mut estado = crate::lastfm_auth::LastFmUi::with_session(
+                    crate::lastfm_auth::load_session().map(|s| s.name.clone()),
+                );
+                estado.secret_set = crate::lastfm_auth::load_secret().is_some();
+                estado
+            },
             library_stats: None,
             contagens: None,
             collection_kind: "",
@@ -10619,6 +10645,33 @@ impl Shell {
             )
     }
 
+    /// Botão pequeno de linha de Ajustes (colar/limpar, conectar).
+    fn settings_button(
+        &self,
+        id: &'static str,
+        rotulo: &str,
+        cx: &mut Context<Self>,
+        acao: impl Fn(&mut Shell, &mut Context<Self>) + 'static,
+    ) -> impl IntoElement {
+        div()
+            .id(id)
+            .px(px(10.0))
+            .py(px(4.0))
+            .rounded(px(size::RADIUS_MD))
+            .border_1()
+            .border_color(gpui_kit::rgba(color::BORDER))
+            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+            .cursor_pointer()
+            .hover(|st| st.bg(gpui_kit::rgba(color::SURFACE_OVERLAY)))
+            .on_click(cx.listener(move |this, _, _, cx| acao(this, cx)))
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child(rotulo.to_string()),
+            )
+    }
+
     fn settings_segmented(
         &self,
         prefixo: &str,
@@ -11028,6 +11081,147 @@ impl Shell {
                         )),
                     ))
                     .child(self.settings_section(
+                        self.strings.lastfm_title,
+                        self.strings.lastfm_sub,
+                        v_flex()
+                            .w_full()
+                            .child(self.settings_row(
+                                self.strings.lastfm_enable,
+                                self.strings.lastfm_enable_sub,
+                                self.settings_switch(
+                                    "toggle-lastfm",
+                                    self.settings.lastfm_enabled,
+                                    cx,
+                                    |this: &mut Shell, cx: &mut Context<Shell>| {
+                                        this.settings.lastfm_enabled =
+                                            !this.settings.lastfm_enabled;
+                                        if let Some(dirs) = &this.dirs {
+                                            let _ = this.settings.save(dirs);
+                                        }
+                                        cx.notify();
+                                    },
+                                ),
+                            ))
+                            .child(self.settings_row(
+                                self.strings.lastfm_key,
+                                self.strings.lastfm_key_sub,
+                                h_flex()
+                                    .items_center()
+                                    .gap(px(6.0))
+                                    .child(
+                                        div()
+                                            .text_size(px(12.0))
+                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                            .child(mascarar_chave(
+                                                &self.settings.lastfm_key,
+                                            )),
+                                    )
+                                    .child(self.settings_button(
+                                        "lastfm-paste-key",
+                                        self.strings.lastfm_paste,
+                                        cx,
+                                        |this: &mut Shell, cx: &mut Context<Shell>| {
+                                            if let Some(item) = cx.read_from_clipboard()
+                                                && let Some(texto) = item.text()
+                                            {
+                                                let chave = texto.trim().to_string();
+                                                if !chave.is_empty() {
+                                                    this.settings.lastfm_key = chave;
+                                                    if let Some(dirs) = &this.dirs {
+                                                        let _ = this.settings.save(dirs);
+                                                    }
+                                                }
+                                            }
+                                            cx.notify();
+                                        },
+                                    ))
+                                    .child(self.settings_button(
+                                        "lastfm-clear-key",
+                                        self.strings.lastfm_clear,
+                                        cx,
+                                        |this: &mut Shell, cx: &mut Context<Shell>| {
+                                            this.settings.lastfm_key.clear();
+                                            if let Some(dirs) = &this.dirs {
+                                                let _ = this.settings.save(dirs);
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                            ))
+                            .child(self.settings_row(
+                                self.strings.lastfm_secret,
+                                self.strings.lastfm_secret_sub,
+                                h_flex()
+                                    .items_center()
+                                    .gap(px(6.0))
+                                    .child(
+                                        div()
+                                            .text_size(px(12.0))
+                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                            .child(if self.lastfm.secret_set {
+                                                "••••••••"
+                                            } else {
+                                                "—"
+                                            }),
+                                    )
+                                    .child(self.settings_button(
+                                        "lastfm-paste-secret",
+                                        self.strings.lastfm_paste,
+                                        cx,
+                                        |this: &mut Shell, cx: &mut Context<Shell>| {
+                                            if let Some(item) = cx.read_from_clipboard()
+                                                && let Some(texto) = item.text()
+                                            {
+                                                let segredo = texto.trim().to_string();
+                                                if crate::lastfm_auth::save_secret(&segredo) {
+                                                    this.lastfm.secret_set = true;
+                                                }
+                                            }
+                                            cx.notify();
+                                        },
+                                    ))
+                                    .child(self.settings_button(
+                                        "lastfm-clear-secret",
+                                        self.strings.lastfm_clear,
+                                        cx,
+                                        |this: &mut Shell, cx: &mut Context<Shell>| {
+                                            crate::lastfm_auth::clear_secret();
+                                            this.lastfm.secret_set = false;
+                                            cx.notify();
+                                        },
+                                    )),
+                            ))
+                            .child(self.settings_row(
+                                self.lastfm
+                                    .session_user
+                                    .as_deref()
+                                    .unwrap_or("—"),
+                                self.lastfm.login_error.as_deref().unwrap_or(""),
+                                if self.lastfm.session_user.is_some() {
+                                    self.settings_button(
+                                        "lastfm-disconnect",
+                                        self.strings.lastfm_disconnect,
+                                        cx,
+                                        |this: &mut Shell, cx: &mut Context<Shell>| {
+                                            this.lastfm_logout();
+                                            cx.notify();
+                                        },
+                                    )
+                                    .into_any_element()
+                                } else {
+                                    self.settings_button(
+                                        "lastfm-connect",
+                                        self.strings.lastfm_connect,
+                                        cx,
+                                        |this: &mut Shell, cx: &mut Context<Shell>| {
+                                            this.lastfm_login(cx);
+                                        },
+                                    )
+                                    .into_any_element()
+                                },
+                            )),
+                    ))
+                    .child(self.settings_section(
                         "Sobre",
                         "Informações do cliente.",
                         v_flex()
@@ -11128,6 +11322,8 @@ impl Shell {
                         }
                         // A borda da próxima linha acorda a vista entre ticks.
                         shell.agendar_wake_letra(cx);
+                        // last.fm: now-playing no armar, scrobble no limiar.
+                        shell.lastfm_tick(cx);
                         if shell.playing {
                             cx.notify();
                         }
@@ -11174,6 +11370,9 @@ impl Shell {
                         .as_ref()
                         .is_some_and(|c| c.id == atual.id);
                     if !mesma {
+                        // last.fm nunca arma sem artista/título.
+                        let tem_meta =
+                            !atual.artist.trim().is_empty() && !atual.title.trim().is_empty();
                         self.finalizar_escuta();
                         self.actual_quality = None;
                         let album = album_da_faixa(&self.detail_tracks, atual.id);
@@ -11198,6 +11397,8 @@ impl Shell {
                         self.sync_player_cover(cx);
                         self.listen_started_ms = Some(agora_ms());
                         self.persistir_agora();
+                        // last.fm arma uma vez por faixa (carimbo = início).
+                        self.lastfm.arm.on_track(atual.id, tem_meta, agora_ms());
                     }
                 }
             }
@@ -11628,6 +11829,190 @@ impl Shell {
             source: talune_library_local::ListenSource::Local,
             context: self.current_context.clone(),
         });
+    }
+
+    /// O tick last.fm do poll de 250 ms: marca o now-playing uma vez
+    /// por armação e o scrobble no limiar (metade ou 4 min, carimbo =
+    /// início). O cofre e a rede correm fora da UI (`io_busy` não
+    /// empilha); sem sessão ou credencial, espera o próximo tick.
+    fn lastfm_tick(&mut self, cx: &mut Context<Self>) {
+        if !self.settings.lastfm_enabled || self.lastfm.io_busy {
+            return;
+        }
+        let Some((id, inicio_ms)) = self.lastfm.arm.armed() else {
+            return;
+        };
+        let Some(faixa) = self.current_track.clone() else {
+            return;
+        };
+        if faixa.id != id {
+            return;
+        }
+        // Marcas puras (uma vez por armação); o trabalho pesado vai
+        // para a task fora da UI.
+        let quer_np = self.lastfm.arm.mark_now_playing();
+        let tocado_secs = (agora_ms().saturating_sub(inicio_ms).max(0) as u64) / 1000;
+        let quer_sc = talune_lastfm::should_scrobble(tocado_secs, u64::from(faixa.duration_secs))
+            && self.lastfm.arm.mark_scrobbled();
+        // A fila no disco com o backoff vencido também pede um giro
+        // (o `exists` é um stat barato; o cofre só abre com trabalho).
+        let tem_fila = self
+            .dirs
+            .as_ref()
+            .is_some_and(|dirs| talune_lastfm::queue_path(dirs).exists());
+        if !quer_np && !quer_sc && !(tem_fila && agora_ms() >= self.lastfm.retry_at_ms) {
+            return;
+        }
+        self.lastfm.io_busy = true;
+        let chave_api = self.settings.lastfm_key.clone();
+        let dirs = self.dirs.clone();
+        let album = (!faixa.album_title.is_empty()).then(|| faixa.album_title.clone());
+        let meta = talune_lastfm::TrackMeta {
+            artist: faixa.artist.clone(),
+            title: faixa.title.clone(),
+            album: album.clone(),
+        };
+        let item = quer_sc.then(|| talune_lastfm::PendingScrobble {
+            artist: faixa.artist.clone(),
+            title: faixa.title.clone(),
+            album,
+            timestamp: inicio_ms / 1000,
+        });
+        let falhas_antes = self.lastfm.fails;
+        let envio = crate::runtime::spawn(async move {
+            let Some(dirs) = dirs else {
+                return LastFmFeito::Espera;
+            };
+            let (Some(sessao), Some(client)) = (
+                crate::lastfm_auth::load_session(),
+                crate::lastfm_auth::login_client(&chave_api),
+            ) else {
+                return LastFmFeito::Espera;
+            };
+            let chave = sessao.session_key().to_string();
+            if quer_np && let Err(erro) = client.update_now_playing(&chave, &meta).await {
+                log::warn!("last.fm: now-playing falhou: {erro}");
+            }
+            if let Some(novo) = item {
+                talune_lastfm::push_scrobble(&talune_lastfm::queue_path(&dirs), novo);
+            }
+            let caminho = talune_lastfm::queue_path(&dirs);
+            let mut falhas = 0;
+            loop {
+                let lote = talune_lastfm::take_batch(&caminho);
+                if lote.is_empty() {
+                    break;
+                }
+                let enviados = lote.len();
+                match client.scrobble_batch(&chave, &lote).await {
+                    Ok(()) => {
+                        talune_lastfm::ack_batch(&caminho, enviados);
+                        falhas = 0;
+                    }
+                    Err(erro) => {
+                        log::warn!("last.fm: scrobble falhou: {erro}");
+                        falhas = falhas_antes + 1;
+                        break;
+                    }
+                }
+            }
+            let retry_ms = if falhas == 0 {
+                0
+            } else {
+                agora_ms() + (talune_lastfm::retry_delay_secs(falhas).saturating_mul(1000) as i64)
+            };
+            LastFmFeito::Feito { falhas, retry_ms }
+        });
+        cx.spawn(async move |this, cx| match envio.await {
+            Ok(LastFmFeito::Feito { falhas, retry_ms }) => {
+                let _ = this.update(cx, |shell, cx| {
+                    shell.lastfm.io_busy = false;
+                    shell.lastfm.fails = falhas;
+                    shell.lastfm.retry_at_ms = retry_ms;
+                    cx.notify();
+                });
+            }
+            Ok(LastFmFeito::Espera) | Err(_) => {
+                let _ = this.update(cx, |shell, _| {
+                    shell.lastfm.io_busy = false;
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Começa o login last.fm: pede o token, abre a página de
+    /// autorização no navegador e sonda `get_session` a cada 5 s por
+    /// até 300 s (`lastfm_login` → URL + poll).
+    fn lastfm_login(&mut self, cx: &mut Context<Self>) {
+        if self.lastfm.login_busy {
+            return;
+        }
+        let Some(client) = crate::lastfm_auth::login_client(&self.settings.lastfm_key) else {
+            self.lastfm.login_error = Some(self.strings.lastfm_need_key.to_string());
+            cx.notify();
+            return;
+        };
+        self.lastfm.login_busy = true;
+        self.lastfm.login_error = None;
+        cx.notify();
+        let envio = crate::runtime::spawn(async move {
+            let (token, url) = crate::lastfm_auth::begin_login(&client).await?;
+            log::info!("last.fm: autorize em {url}");
+            let _ = open::that(&url);
+            match tokio::time::timeout(
+                std::time::Duration::from_secs(300),
+                crate::lastfm_auth::wait_session(&client, &token),
+            )
+            .await
+            {
+                Ok(dentro) => dentro,
+                Err(_) => Err(talune_lastfm::LastFmError::Network),
+            }
+        });
+        cx.spawn(async move |this, cx| match envio.await {
+            Ok(Ok(sessao)) => {
+                let _ = this.update(cx, |shell, cx| {
+                    crate::lastfm_auth::save_session(&sessao);
+                    shell.lastfm.session_user = Some(sessao.name.clone());
+                    shell.lastfm.login_busy = false;
+                    shell.lastfm.login_error = None;
+                    cx.notify();
+                });
+            }
+            Ok(Err(erro)) => {
+                let detalhe = erro.to_string();
+                let _ = this.update(cx, |shell, cx| {
+                    shell.lastfm.login_busy = false;
+                    shell.lastfm.login_error =
+                        Some(format!("{} ({detalhe})", shell.strings.lastfm_failed));
+                    cx.notify();
+                });
+            }
+            Err(_) => {
+                let _ = this.update(cx, |shell, cx| {
+                    shell.lastfm.login_busy = false;
+                    shell.lastfm.login_error = Some(shell.strings.lastfm_failed.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Desconecta o last.fm e limpa tudo: sessão do cofre, armação,
+    /// fila pendente e backoff (a chave e o segredo ficam).
+    fn lastfm_logout(&mut self) {
+        crate::lastfm_auth::clear_session();
+        self.lastfm.arm.disarm();
+        self.lastfm.session_user = None;
+        self.lastfm.login_busy = false;
+        self.lastfm.login_error = None;
+        self.lastfm.fails = 0;
+        self.lastfm.retry_at_ms = 0;
+        if let Some(dirs) = &self.dirs {
+            let _ = std::fs::remove_file(talune_lastfm::queue_path(dirs));
+        }
     }
 
     /// Envia o shuffle ao motor com coalescência de flood: cada clique
@@ -14413,6 +14798,18 @@ impl Render for Shell {
             .when(self.share_open.is_some(), |d| {
                 d.child(self.share_overlay(cx))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests_lastfm {
+    use super::mascarar_chave;
+
+    #[test]
+    fn chave_mascarada_mostra_só_o_começo() {
+        assert_eq!(mascarar_chave(""), "—");
+        assert_eq!(mascarar_chave("ab"), "ab••••");
+        assert_eq!(mascarar_chave("abcdefgh"), "abcd••••");
     }
 }
 

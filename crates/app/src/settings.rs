@@ -67,6 +67,12 @@ pub struct Settings {
     /// Playlists fixadas no topo da lista da sidebar (uuids, em ordem).
     #[serde(default)]
     pub pinned_playlists: Vec<String>,
+    /// Scrobble no last.fm (desligado por padrão: exige chave da API).
+    #[serde(default)]
+    pub lastfm_enabled: bool,
+    /// Chave pública da API last.fm (o segredo fica só no cofre).
+    #[serde(default)]
+    pub lastfm_key: String,
     /// Última faixa exibida na barra (restaura sem depender do engine).
     #[serde(default)]
     pub last_track: Option<LastTrack>,
@@ -129,6 +135,8 @@ impl Default for Settings {
             player_mode: "compacta".into(),
             quality_badge: true,
             transparency: false,
+            lastfm_enabled: false,
+            lastfm_key: String::new(),
             audio_device: "default".into(),
             pinned_playlists: Vec::new(),
             last_track: None,
