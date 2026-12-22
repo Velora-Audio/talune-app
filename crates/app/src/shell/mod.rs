@@ -144,6 +144,48 @@ fn alternar_painel_letras(aberto: bool) -> (bool, bool) {
     (!aberto, true)
 }
 
+/// Um passo do bombear do seguir por frame: desligado, nada aplica;
+/// ligado, desliza `atual` até o `alvo` da linha ativa (o centro dela no
+/// descanso de um quarto da vista, via `target_offset`) e `imediato`
+/// pula de uma vez (abertura do painel/aba, troca de faixa). O `dt`
+/// grande do tick rende em subpassos curtos (`MAX_STEP`).
+fn passo_seguir_letra(
+    seguindo: bool,
+    mola: &mut lyrics_follow::Spring,
+    atual: f32,
+    alvo: f32,
+    dt: f32,
+    imediato: bool,
+) -> Option<f32> {
+    if !seguindo {
+        return None;
+    }
+    if imediato {
+        return mola.follow(atual, alvo, dt, true);
+    }
+    let mut atual = atual;
+    let mut aplicado = None;
+    let mut resto = dt.max(0.0);
+    if resto <= 0.0 {
+        resto = lyrics_follow::MAX_STEP;
+    }
+    for _ in 0..40 {
+        if resto <= 0.0 {
+            break;
+        }
+        let passo = resto.min(lyrics_follow::MAX_STEP);
+        match mola.follow(atual, alvo, passo, false) {
+            Some(proximo) => {
+                atual = proximo;
+                aplicado = Some(proximo);
+            }
+            None => break,
+        }
+        resto -= passo;
+    }
+    aplicado
+}
+
 /// O detalhe legível de um erro do pedido de letras.
 fn mensagem_erro_letra(
     strings: &i18n::RailStrings,
@@ -443,8 +485,13 @@ pub struct Shell {
     now_lyrics_open: bool,
     /// A rolagem do painel/aba de letras.
     lyrics_scroll: gpui_kit::ScrollHandle,
-    /// A física do seguir (a vista a lê; o frame-driving entra depois).
+    /// A física do seguir (o `render` a bombeia a cada frame).
     lyrics_spring: lyrics_follow::Spring,
+    /// O próximo bombear pula de uma vez (abertura do painel/aba,
+    /// troca de faixa); consome-se ao aplicar.
+    lyrics_snap: bool,
+    /// Quando o seguir bombeou por último (o `dt` do passo).
+    lyrics_last_pump: Option<std::time::Instant>,
     detail_tracks: Vec<DetailTrack>,
     feed_data: Option<talune_model::Feed>,
     feed_failed: Option<String>,
@@ -1973,6 +2020,8 @@ impl Shell {
             now_lyrics_open: false,
             lyrics_scroll: gpui_kit::ScrollHandle::new(),
             lyrics_spring: lyrics_follow::Spring::default(),
+            lyrics_snap: false,
+            lyrics_last_pump: None,
             detail_tracks: Vec::new(),
             feed_data: None,
             feed_failed: None,
@@ -11529,12 +11578,14 @@ impl Shell {
     }
 
     /// Zera o pedido da letra (troca de faixa, logout); o painel/aba
-    /// continua onde está e segue a próxima.
+    /// continua onde está e segue a próxima — de uma vez (snap).
     fn reset_lyrics(&mut self) {
         self.lyrics = None;
         self.lyrics_track = None;
         self.lyrics_loading = false;
         self.lyrics_failed = None;
+        self.lyrics_spring.release();
+        self.lyrics_snap = true;
     }
 
     /// A busca da letra da faixa corrente para o `lyrics_full`.
@@ -11622,6 +11673,9 @@ impl Shell {
         self.lyrics_panel_open = aberto;
         self.lyrics_following = seguindo;
         self.lyrics_spring.release();
+        if aberto {
+            self.lyrics_snap = true;
+        }
         if aberto && self.lyrics.is_none() && !self.lyrics_loading {
             self.fetch_lyrics_current(cx);
         }
@@ -11654,6 +11708,65 @@ impl Shell {
             });
         })
         .detach();
+    }
+
+    /// Bombeia o seguir uma vez por frame: com o seguir ligado, o
+    /// painel/aba à mostra e a linha ativa medida, desliza a rolagem até
+    /// o descanso dela (`passo_seguir_letra`); sem geometria (primeiro
+    /// frame) ou antes da 1ª linha (topo), espera ou mira o topo. O snap
+    /// pendente consome-se ao aplicar; o deslize em curso pede o próximo
+    /// frame. Desligado ou sem letra sincronizada, nada aplica.
+    fn bombear_seguir_letra(&mut self, cx: &mut Context<Self>) {
+        let agora = std::time::Instant::now();
+        let dt = self
+            .lyrics_last_pump
+            .map(|antes| agora.duration_since(antes).as_secs_f32())
+            .unwrap_or(1.0 / 60.0);
+        self.lyrics_last_pump = Some(agora);
+        if !self.lyrics_following || !(self.lyrics_panel_open || self.now_lyrics_open) {
+            return;
+        }
+        let pronta = self
+            .lyrics
+            .as_ref()
+            .is_some_and(|letra| letra.synced && !letra.lines.is_empty());
+        if !pronta {
+            return;
+        }
+        let vista = self.lyrics_scroll.bounds();
+        let altura = vista.size.height.as_f32();
+        if altura <= 0.0 {
+            return;
+        }
+        let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
+        let ativa = self
+            .lyrics
+            .as_ref()
+            .and_then(|letra| letra.active_line(pos_ms));
+        // Antes da 1ª linha, o topo; senão o centro da ativa relativo à vista.
+        let centro = match ativa {
+            Some(i) => {
+                let Some(faixa) = self.lyrics_scroll.bounds_for_item(i) else {
+                    return;
+                };
+                (faixa.top().as_f32() + faixa.bottom().as_f32()) / 2.0 - vista.top().as_f32()
+            }
+            None => 0.0,
+        };
+        let atual = -self.lyrics_scroll.offset().y.as_f32();
+        let maximo = self.lyrics_scroll.max_offset().y.as_f32();
+        let alvo = lyrics_follow::target_offset(centro, altura, maximo);
+        let imediato = self.lyrics_snap;
+        self.lyrics_snap = false;
+        if let Some(novo) =
+            passo_seguir_letra(true, &mut self.lyrics_spring, atual, alvo, dt, imediato)
+        {
+            self.lyrics_scroll
+                .set_offset(gpui_kit::point(px(0.0), px(-novo)));
+            if self.lyrics_spring.animating() {
+                cx.notify();
+            }
+        }
     }
 
     fn linha_origem(&self) -> Option<(String, Option<OrigemDestino>)> {
@@ -12637,10 +12750,12 @@ impl Shell {
             .into_any_element()
     }
 
-    /// A rolagem das letras: o gesto do leitor pausa o seguir.
+    /// A rolagem das letras: o gesto do leitor pausa o seguir. Cada
+    /// fileira é filha direta da vista para o seguir medir a linha ativa
+    /// (`bounds_for_item`).
     fn lyrics_scroll_view(
         &self,
-        dentro: impl IntoElement,
+        dentro: Vec<gpui_kit::AnyElement>,
         cx: &Context<Self>,
         fullscreen: bool,
     ) -> impl IntoElement {
@@ -12656,6 +12771,7 @@ impl Shell {
             .flex_1()
             .min_h_0()
             .w_full()
+            .gap(px(if fullscreen { 16.0 } else { 10.0 }))
             .overflow_y_scroll()
             .track_scroll(&self.lyrics_scroll)
             .on_scroll(cx.listener(|this, _: &gpui_kit::ScrollEvent, _, cx| {
@@ -12665,7 +12781,7 @@ impl Shell {
                     cx.notify();
                 }
             }))
-            .child(dentro)
+            .children(dentro)
     }
 
     /// O botão que retoma o seguir ("Sincronizar letras").
@@ -12701,82 +12817,86 @@ impl Shell {
     }
 
     /// O miolo das letras: esqueleto, vazia, instrumental, erro+retry
-    /// ou as linhas (clicável busca a posição; ♪ é a pausa).
+    /// ou as linhas (clicável busca a posição; ♪ é a pausa). Cada fileira
+    /// sai avulsa para a vista rolável a adotar como filha direta.
     fn lyrics_content(
         &self,
         cx: &Context<Self>,
         fullscreen: bool,
         largura: f32,
-    ) -> impl IntoElement {
+    ) -> Vec<gpui_kit::AnyElement> {
         let prefixo = if fullscreen { "f" } else { "p" };
         let tamanho = if fullscreen {
             lyrics_follow::fullscreen_lyrics_size(largura)
         } else {
             lyrics_follow::PANEL_FONT_SIZE
         };
-        let mut lista = v_flex()
-            .w_full()
-            .gap(px(if fullscreen { 16.0 } else { 10.0 }));
+        let mut fileiras: Vec<gpui_kit::AnyElement> = Vec::new();
         if self.lyrics_loading {
             for (i, w) in [300.0, 240.0, 280.0, 200.0, 260.0, 220.0, 290.0, 180.0]
                 .iter()
                 .enumerate()
             {
-                lista = lista.child(
+                fileiras.push(
                     div()
                         .id(format!("lyrics-{prefixo}-skeleton-{i}"))
-                        .child(skeleton_block(*w, tamanho)),
+                        .child(skeleton_block(*w, tamanho))
+                        .into_any_element(),
                 );
             }
-            return lista.into_any_element();
+            return fileiras;
         }
         if let Some(falha) = &self.lyrics_failed {
-            lista = lista
-                .child(
-                    div()
-                        .text_size(px(14.0))
-                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                        .child(falha.clone()),
-                )
-                .child(
-                    div()
-                        .id(format!("lyrics-{prefixo}-retry"))
-                        .cursor_pointer()
-                        .text_size(px(12.0))
-                        .text_color(gpui_kit::rgba(color::ACCENT))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.fetch_lyrics_current(cx);
-                        }))
-                        .child(self.strings.search_retry),
-                );
-            return lista.into_any_element();
+            fileiras.push(
+                div()
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                    .child(falha.clone())
+                    .into_any_element(),
+            );
+            fileiras.push(
+                div()
+                    .id(format!("lyrics-{prefixo}-retry"))
+                    .cursor_pointer()
+                    .text_size(px(12.0))
+                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.fetch_lyrics_current(cx);
+                    }))
+                    .child(self.strings.search_retry)
+                    .into_any_element(),
+            );
+            return fileiras;
         }
         let Some(letra) = &self.lyrics else {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.lyrics_empty),
+                    .child(self.strings.lyrics_empty)
+                    .into_any_element(),
             );
-            return lista.into_any_element();
+            return fileiras;
         };
         if letra.instrumental {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.lyrics_instrumental),
+                    .child(self.strings.lyrics_instrumental)
+                    .into_any_element(),
             );
-            return lista.into_any_element();
+            return fileiras;
         }
         if letra.lines.is_empty() {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(self.strings.lyrics_empty),
+                    .child(self.strings.lyrics_empty)
+                    .into_any_element(),
             );
-            return lista.into_any_element();
+            return fileiras;
         }
         let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
         let ativa = letra.active_line(pos_ms);
@@ -12812,25 +12932,27 @@ impl Shell {
                         cx.notify();
                     }));
             }
-            lista = lista.child(
+            fileiras.push(
                 h_flex()
                     .w_full()
                     .when(letra.rtl, |d| d.justify_end())
-                    .child(vista),
+                    .child(vista)
+                    .into_any_element(),
             );
         }
         // A provedora, quando a fonte nomeia (ex. MUSIXMATCH).
         if let Some(provedora) = letra.provider.as_deref()
             && !provedora.trim().is_empty()
         {
-            lista = lista.child(
+            fileiras.push(
                 div()
                     .text_size(px(12.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child(provedora.to_string()),
+                    .child(provedora.to_string())
+                    .into_any_element(),
             );
         }
-        lista.into_any_element()
+        fileiras
     }
 
     fn now_playing(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -12978,6 +13100,7 @@ impl Shell {
                                             this.now_lyrics_open = abrir;
                                             if abrir {
                                                 this.lyrics_following = true;
+                                                this.lyrics_snap = true;
                                                 if this.lyrics.is_none() && !this.lyrics_loading {
                                                     this.fetch_lyrics_current(cx);
                                                     return;
@@ -14606,6 +14729,9 @@ impl Render for Shell {
                 gpui_kit::Decorations::Client { .. }
             );
         self.sidebar_auto = window.viewport_size().width.as_f32() < 900.0;
+        // O seguir bombeia a rolagem até a linha ativa (ou o topo antes
+        // da 1ª); o deslize em curso pede o próximo frame sozinho.
+        self.bombear_seguir_letra(cx);
         // F6: troca de vista volta ao topo.
         let view_key = match &self.view {
             View::Detail { title, .. } => format!("detail-{title}"),
@@ -15085,9 +15211,10 @@ mod tests_sidebar_header {
 
 #[cfg(test)]
 mod tests_lyrics {
+    use super::lyrics_follow::{self, Spring};
     use super::{
         aba_letras_visivel, alternar_painel_letras, linha_letra_texto, mensagem_erro_letra,
-        resposta_letra_valida,
+        passo_seguir_letra, resposta_letra_valida,
     };
 
     #[test]
@@ -15131,6 +15258,53 @@ mod tests_lyrics {
             ..talune_model::Lyrics::default()
         };
         assert!(aba_letras_visivel(Some(&instrumental), false, false));
+    }
+
+    #[test]
+    fn seguir_ligado_desliza_ate_o_alvo_da_linha() {
+        // A linha N descansa a um quarto da vista: o bombear aproxima o
+        // aplicado desse alvo, num deslize (vários quadros), não num pulo.
+        let centro = 500.0;
+        let altura = 800.0;
+        let maximo = 2000.0;
+        let alvo = lyrics_follow::target_offset(centro, altura, maximo);
+        assert_eq!(alvo, 300.0);
+        let mut mola = Spring::default();
+        let mut atual = 0.0;
+        let mut quadros = 0;
+        while let Some(proximo) =
+            passo_seguir_letra(true, &mut mola, atual, alvo, 1.0 / 60.0, false)
+        {
+            atual = proximo;
+            quadros += 1;
+            assert!(quadros < 600, "o deslize nunca assenta");
+        }
+        assert!(
+            (atual - alvo).abs() < 0.01,
+            "atual={atual} devia mirar o alvo={alvo}"
+        );
+        assert!(quadros > 1, "um deslize, não um pulo: {quadros} quadros");
+    }
+
+    #[test]
+    fn seguir_desligado_nao_aplica() {
+        let mut mola = Spring::default();
+        assert_eq!(
+            passo_seguir_letra(false, &mut mola, 0.0, 300.0, 1.0 / 60.0, false),
+            None
+        );
+        assert!(!mola.animating());
+    }
+
+    #[test]
+    fn abrir_painel_ou_trocar_de_faixa_pula_de_uma_vez() {
+        let mut mola = Spring::default();
+        let alvo = lyrics_follow::target_offset(500.0, 800.0, 2000.0);
+        assert_eq!(
+            passo_seguir_letra(true, &mut mola, 0.0, alvo, 1.0 / 60.0, true),
+            Some(alvo)
+        );
+        assert!(!mola.animating());
     }
 
     #[test]
