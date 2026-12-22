@@ -59,6 +59,10 @@
               --suffix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath dynamic-libraries}
           '';
         });
+        apps.default = {
+          type = "app";
+          program = "${self.packages.${system}.default}/bin/talune";
+        };
         devShells.default = with pkgs; mkShell {
           buildInputs = build-dependencies ++ dynamic-libraries;
           packages = lib.optionals stdenv.isLinux [ mold ];
