@@ -331,6 +331,9 @@ pub struct Shell {
     playing: bool,
     engine: Option<talune_engine::EngineHandle>,
     quality_shared: Option<crate::play::QualityShared>,
+    actual_quality: Option<talune_model::AudioQuality>,
+    actual_quality_shared: Option<crate::play::ActualQualityShared>,
+    quality_popover_open: bool,
     current_track: Option<CurrentNow>,
     current_context: String,
     sidebar_auto: bool,
@@ -1331,6 +1334,21 @@ fn icon_sized(name: &str, tint: u32, size_px: f32) -> Icon {
 /// py interno (4+4) + capa (`COVER_PLAYER`).
 const ALTURA_PILL: f32 = 84.0;
 
+/// O rótulo da pílula de qualidade, puro: o formato do stream vence;
+/// senão vale a qualidade REAL (menor que a pedida no downgrade);
+/// sem real nem formato, o slot fica vazio.
+fn quality_label_of(
+    actual: Option<talune_model::AudioQuality>,
+    stream_format: Option<(u32, u32)>,
+) -> String {
+    match stream_format {
+        Some((bits, taxa)) => {
+            format!("{bits}-BIT {:.1} KHZ", f64::from(taxa) / 1000.0)
+        }
+        None => actual.map(|q| q.label().to_string()).unwrap_or_default(),
+    }
+}
+
 /// Folga inferior da fila como aside: acima da barra no modo
 /// compacto, acima da pill no modo completo.
 fn queue_bottom_offset(player_mode: &str) -> Pixels {
@@ -1738,6 +1756,9 @@ impl Shell {
             playing: false,
             engine: None,
             quality_shared: None,
+            actual_quality: None,
+            actual_quality_shared: None,
+            quality_popover_open: false,
             current_track: current_track_ini,
             current_context: current_context_ini,
             sidebar_auto: false,
@@ -2169,24 +2190,16 @@ impl Shell {
     }
 
     fn quality_label(&self) -> String {
-        match self.stream_format {
-            Some((bits, taxa)) => {
-                format!("{bits}-BIT {:.1} KHZ", f64::from(taxa) / 1000.0)
-            }
-            None => match self.settings.quality.as_str() {
-                "low" => "LOW".into(),
-                "high" => "HIGH".into(),
-                "hi_res" => "HI-RES".into(),
-                _ => "LOSSLESS".into(),
-            },
-        }
+        quality_label_of(self.actual_quality, self.stream_format)
     }
 
+    /// O selo dourado segue a qualidade REAL (o tier do resolver), não a
+    /// pedida nem o formato.
     fn selo_hi_res(&self) -> bool {
-        match self.stream_format {
-            Some((bits, taxa)) => taxa >= 96_000 || bits > 16,
-            None => self.settings.quality == "hi_res",
-        }
+        matches!(
+            self.actual_quality,
+            Some(talune_model::AudioQuality::HiResLossless)
+        )
     }
 
     fn cover_frame(&self) -> Option<Arc<gpui_kit::RenderImage>> {
@@ -9616,6 +9629,103 @@ impl Shell {
             )
     }
 
+    /// O popover da pílula de qualidade (ancorado nas duas barras, que
+    /// só alternam `quality_popover_open`): título com a qualidade atual
+    /// e as 4 opções de `AudioQuality::ALL`, com a pedida marcada; o
+    /// clique grava `settings.quality` + `quality_shared` e fecha.
+    fn quality_popover(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        use talune_model::AudioQuality;
+        let pedida = crate::play::audio_quality_of(&self.settings.quality);
+        let mut lista = v_flex().w_full().gap(px(2.0));
+        lista = lista.child(
+            div()
+                .id("quality-popover-title")
+                .px(px(12.0))
+                .pt(px(6.0))
+                .pb(px(2.0))
+                .text_size(px(11.0))
+                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                .child(format!("Qualidade atual: {}", self.quality_label())),
+        );
+        for q in AudioQuality::ALL {
+            let valor: String = match q {
+                AudioQuality::Low => "low",
+                AudioQuality::High => "high",
+                AudioQuality::Lossless => "lossless",
+                AudioQuality::HiResLossless => "hi_res",
+            }
+            .into();
+            let marcada = pedida == q;
+            let rotulo = if marcada {
+                format!("{} ✓", q.label())
+            } else {
+                q.label().to_string()
+            };
+            let id = format!("quality-opt-{valor}");
+            let gravar = valor.clone();
+            lista = lista.child(
+                div()
+                    .id(id)
+                    .px(px(12.0))
+                    .py(px(6.0))
+                    .rounded(px(size::RADIUS_SM))
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings.quality = gravar.clone();
+                        if let Some(shared) = &this.quality_shared
+                            && let Ok(mut g) = shared.lock()
+                        {
+                            *g = crate::play::audio_quality_of(&this.settings.quality);
+                        }
+                        if let Some(dirs) = &this.dirs {
+                            let _ = this.settings.save(dirs);
+                        }
+                        this.quality_popover_open = false;
+                        cx.notify();
+                    }))
+                    .text_size(px(13.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(gpui_kit::rgba(if marcada {
+                        color::ACCENT
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .child(rotulo),
+            );
+        }
+        div()
+            .id("quality-popover-root")
+            .absolute()
+            .inset_0()
+            .child(
+                div()
+                    .id("quality-popover-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.quality_popover_open = false;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .id("quality-popover")
+                    .absolute()
+                    .bottom(px(size::PLAYER_BAR + 12.0))
+                    .right(px(16.0))
+                    .w(px(240.0))
+                    .rounded(px(size::RADIUS_MD))
+                    .border_1()
+                    .border_color(gpui_kit::rgba(color::BORDER))
+                    .bg(gpui_kit::rgba(color::SURFACE_OVERLAY))
+                    .p(px(4.0))
+                    .occlude()
+                    .child(lista),
+            )
+    }
+
     fn aplicar_acao_menu_global(
         &mut self,
         acao: crate::globalmenu::AcaoMenuGlobal,
@@ -9634,6 +9744,9 @@ impl Shell {
                 self.api = None;
                 self.engine = None;
                 self.quality_shared = None;
+                self.actual_quality = None;
+                self.actual_quality_shared = None;
+                self.quality_popover_open = false;
                 self.current_track = None;
                 self.selected_track = None;
                 self.stream_format = None;
@@ -10514,6 +10627,9 @@ impl Shell {
                                             this.api = None;
                                             this.engine = None;
                                             this.quality_shared = None;
+                                            this.actual_quality = None;
+                                            this.actual_quality_shared = None;
+                                            this.quality_popover_open = false;
                                             this.current_track = None;
                                             this.selected_track = None;
                                             this.stream_format = None;
@@ -10609,6 +10725,9 @@ impl Shell {
                                             this.settings.audio_device = proximo.0;
                                             this.engine = None;
                                             this.quality_shared = None;
+                                            this.actual_quality = None;
+                                            this.actual_quality_shared = None;
+                                            this.quality_popover_open = false;
                                             this.playing = false;
                                         }
                                         if let Some(dirs) = &this.dirs {
@@ -10812,7 +10931,7 @@ impl Shell {
             return false;
         };
         let (tx, rx) = async_channel::unbounded::<talune_engine::Event>();
-        let (handle, quality) = crate::play::start_persistent_engine(
+        let (handle, quality, actual) = crate::play::start_persistent_engine(
             api,
             &self.settings.quality,
             self.settings.crossfade_secs,
@@ -10821,6 +10940,7 @@ impl Shell {
         );
         self.engine = Some(handle);
         self.quality_shared = Some(quality);
+        self.actual_quality_shared = Some(actual);
         cx.spawn(async move |this, cx| {
             while let Ok(evento) = rx.recv().await {
                 let _ = this.update(cx, |shell, cx| {
@@ -10861,15 +10981,25 @@ impl Shell {
     fn on_engine_event(&mut self, evento: talune_engine::Event, cx: &mut Context<Self>) {
         use talune_engine::Event;
         match evento {
-            Event::Started { params, .. } => {
+            Event::Started { id, params } => {
                 self.playing = true;
                 self.stream_format = Some((u32::from(params.valid_bits), params.sample_rate));
+                // A qualidade real que tocou: vale quando o id bate com o
+                // que o resolver anotou (o downgrade silencioso aparece).
+                if let Some(shared) = &self.actual_quality_shared
+                    && let Ok(guard) = shared.lock()
+                    && let Some((gravado, tier)) = *guard
+                    && gravado == id
+                {
+                    self.actual_quality = Some(tier);
+                }
             }
             Event::Resumed => self.playing = true,
             Event::Paused => self.playing = false,
             Event::Stopped | Event::QueueEnded => {
                 self.playing = false;
                 self.stream_format = None;
+                self.actual_quality = None;
             }
             Event::QueueChanged(visao) => {
                 self.queue_view = Some(visao.clone());
@@ -10880,6 +11010,7 @@ impl Shell {
                         .is_some_and(|c| c.id == atual.id);
                     if !mesma {
                         self.finalizar_escuta();
+                        self.actual_quality = None;
                         let album = album_da_faixa(&self.detail_tracks, atual.id);
                         self.current_track = Some(CurrentNow {
                             id: atual.id,
@@ -12470,18 +12601,25 @@ impl Shell {
                             .when(self.settings.quality_badge, |d| {
                                 d.child(
                                     div()
+                                        .id("pill-quality")
                                         .px(px(8.0))
                                         .py(px(2.0))
                                         .rounded(px(999.0))
                                         .border_1()
                                         .border_color(gpui_kit::rgba(
-                                            if self.selo_hi_res() { 0xFFD432FF } else { color::ACCENT },
+                                            if self.selo_hi_res() { color::QUALITY_HI_RES } else { color::ACCENT },
                                         ))
                                         .text_size(px(10.0))
                                         .font_weight(gpui_kit::FontWeight::BOLD)
                                         .text_color(gpui_kit::rgba(
-                                            if self.selo_hi_res() { 0xFFD432FF } else { color::ACCENT },
+                                            if self.selo_hi_res() { color::QUALITY_HI_RES } else { color::ACCENT },
                                         ))
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.quality_popover_open =
+                                                !this.quality_popover_open;
+                                            cx.notify();
+                                        }))
                                         .child(self.quality_label()),
                                 )
                             }),
@@ -13249,31 +13387,19 @@ impl Shell {
                                 .rounded(px(999.0))
                                 .border_1()
                                 .border_color(gpui_kit::rgba(if self.selo_hi_res() {
-                                    0xFFD432FF
+                                    color::QUALITY_HI_RES
                                 } else {
                                     color::ACCENT
                                 }))
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.settings.quality = match this.settings.quality.as_str() {
-                                        "low" => "lossless".into(),
-                                        "lossless" => "hi_res".into(),
-                                        _ => "low".into(),
-                                    };
-                                    if let Some(q) = &this.quality_shared
-                                        && let Ok(mut g) = q.lock()
-                                    {
-                                        *g = crate::play::audio_quality_of(&this.settings.quality);
-                                    }
-                                    if let Some(dirs) = &this.dirs {
-                                        let _ = this.settings.save(dirs);
-                                    }
+                                    this.quality_popover_open = !this.quality_popover_open;
                                     cx.notify();
                                 }))
                                 .text_size(px(10.0))
                                 .font_weight(gpui_kit::FontWeight::BOLD)
                                 .text_color(gpui_kit::rgba(if self.selo_hi_res() {
-                                    0xFFD432FF
+                                    color::QUALITY_HI_RES
                                 } else {
                                     color::ACCENT
                                 }))
@@ -13366,6 +13492,11 @@ impl Render for Shell {
                     }
                     if event.keystroke.key.as_str() == "escape" && this.context_menu.is_some() {
                         this.context_menu = None;
+                        cx.notify();
+                        return;
+                    }
+                    if event.keystroke.key.as_str() == "escape" && this.quality_popover_open {
+                        this.quality_popover_open = false;
                         cx.notify();
                         return;
                     }
@@ -13596,6 +13727,9 @@ impl Render for Shell {
                     ),
             )
             .when(self.app_menu_open, |d| d.child(self.app_menu_popup(cx)))
+            .when(self.quality_popover_open, |d| {
+                d.child(self.quality_popover(cx))
+            })
             .when(self.context_menu.is_some(), |d| {
                 d.child(self.context_menu_overlay(window, cx))
             })
@@ -14371,5 +14505,32 @@ mod tests_sliders {
         let t = trilho(20.0, 100.0);
         assert_eq!(fraction_at(t, ponto(-300.0, 70.0), Axis::Vertical), 0.5);
         assert_eq!(fraction_at(t, ponto(700.0, 70.0), Axis::Vertical), 0.5);
+    }
+}
+
+#[cfg(test)]
+mod tests_quality {
+    use super::quality_label_of;
+    use talune_model::AudioQuality;
+
+    #[test]
+    fn formato_vence_o_real() {
+        // Com formato de stream, o rótulo é o PCM — mesmo com real menor.
+        assert_eq!(
+            quality_label_of(Some(AudioQuality::High), Some((16, 44_100))),
+            "16-BIT 44.1 KHZ"
+        );
+    }
+
+    #[test]
+    fn real_high_com_pedido_lossless_mostra_high() {
+        // Sem formato, vale a qualidade REAL (menor que a pedida).
+        assert_eq!(quality_label_of(Some(AudioQuality::High), None), "HIGH");
+    }
+
+    #[test]
+    fn sem_nada_vazio() {
+        // Sem real nem formato, o slot fica vazio.
+        assert_eq!(quality_label_of(None, None), "");
     }
 }

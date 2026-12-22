@@ -42,6 +42,7 @@ jiff = { workspace = true }
 [dev-dependencies]
 ttf-parser = { workspace = true }
 tempfile = { workspace = true }
+talune-tidal = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus = "0.9"
