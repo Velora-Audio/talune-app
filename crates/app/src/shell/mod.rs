@@ -1630,10 +1630,14 @@ fn queue_bottom_offset(player_mode: &str) -> Pixels {
     }
 }
 
-/// Destino da foto/iniciais na topbar: Ajustes quando logada (a
-/// sidebar não tem mais o item); deslogada não há foto clicável.
-fn destino_foto(logada: bool) -> Option<View> {
-    logada.then_some(View::Settings)
+/// Destino do bloco foto/perfil na topbar: Ajustes quando logada (a
+/// sidebar não tem mais o item); deslogada o pill "Entrar" abre o Auth.
+fn destino_foto(logada: bool) -> View {
+    if logada {
+        View::Settings
+    } else {
+        View::Auth
+    }
 }
 
 /// Folga inferior da sidebar com a barra full-bleed: a coluna
@@ -5622,9 +5626,8 @@ impl Shell {
                             .cursor_pointer()
                             .block_mouse_except_scroll()
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(destino) = destino_foto(this.logada()) {
-                                    this.go_to(destino, cx);
-                                }
+                                let destino = destino_foto(this.logada());
+                                this.go_to(destino, cx);
                                 cx.notify();
                             }))
                             .when(self.logada() && self.user_picture.is_some(), |d| {
@@ -16178,12 +16181,12 @@ mod tests_p27_ajustes_barra {
 
     #[test]
     fn foto_abre_ajustes_quando_logada() {
-        assert!(destino_foto(true) == Some(View::Settings));
+        assert!(destino_foto(true) == View::Settings);
     }
 
     #[test]
-    fn foto_sem_destino_deslogada() {
-        assert!(destino_foto(false).is_none());
+    fn pill_entrar_abre_auth_deslogada() {
+        assert!(destino_foto(false) == View::Auth);
     }
 
     #[test]
