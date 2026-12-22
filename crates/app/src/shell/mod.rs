@@ -6055,17 +6055,28 @@ impl Shell {
                     }
                     Ok(Err(error)) => {
                         log::warn!("feed TIDAL falhou: {error}");
-                        shell.feed_failed = Some(format!("Feed falhou ({error})."));
+                        shell.feed_failed =
+                            Some(format!("{} ({error}).", shell.strings.feed_failed));
                     }
                     Err(error) => {
                         log::warn!("feed TIDAL falhou: {error}");
-                        shell.feed_failed = Some(format!("Feed falhou ({error})."));
+                        shell.feed_failed =
+                            Some(format!("{} ({error}).", shell.strings.feed_failed));
                     }
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// O cartão que abre o detalhe da linha do feed: álbum (`album-{id}`)
+    /// ou mix (`mix-{id}`) — os dois prefixos que `open_detail` resolve.
+    pub(crate) fn cartao_de_feed(item: &talune_model::FeedItem) -> fake::Card {
+        match item {
+            talune_model::FeedItem::Release { album, .. } => card_of_album(album),
+            talune_model::FeedItem::Mix(mix) => card_of_mix(mix),
+        }
     }
 
     /// Uma linha do feed (64px, capa 48): ponto de não visto, selo E e
@@ -6076,9 +6087,9 @@ impl Shell {
         entrada: &talune_model::FeedEntry,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let (titulo, subtitulo, capa, explicito, cartao) = match &entrada.item {
+        let cartao = Self::cartao_de_feed(&entrada.item);
+        let (titulo, subtitulo, capa, explicito) = match &entrada.item {
             talune_model::FeedItem::Release { album, .. } => {
-                let cartao = card_of_album(album);
                 let artistas = album
                     .artists
                     .iter()
@@ -6090,19 +6101,14 @@ impl Shell {
                     artistas,
                     album.cover.as_ref().map(|img| img.url(640, 640)),
                     album.explicit,
-                    cartao,
                 )
             }
-            talune_model::FeedItem::Mix(mix) => {
-                let cartao = card_of_mix(mix);
-                (
-                    mix.title.clone(),
-                    mix.subtitle.clone().unwrap_or_default(),
-                    mix.image_url.clone(),
-                    false,
-                    cartao,
-                )
-            }
+            talune_model::FeedItem::Mix(mix) => (
+                mix.title.clone(),
+                mix.subtitle.clone().unwrap_or_default(),
+                mix.image_url.clone(),
+                false,
+            ),
         };
         let id = format!("feed-row-{indice}");
         let capa = match capa {
@@ -6209,7 +6215,7 @@ impl Shell {
     }
 
     fn feed(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(feed) = self.feed_data.clone() else {
+        let Some(feed) = self.feed_data.as_ref() else {
             if let Some(falha) = self.feed_failed.clone() {
                 return v_flex()
                     .w_full()
@@ -6243,7 +6249,7 @@ impl Shell {
                     .into_any_element();
             }
             if self.api.is_none() {
-                // Sem conta: nada vai carregar; mantém o vazio antigo.
+                // Sem conta: nada vai carregar; mostra o vazio.
                 return v_flex()
                     .w_full()
                     .gap(px(space::LG))
@@ -6251,7 +6257,7 @@ impl Shell {
                     .child(
                         div()
                             .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                            .child("Nenhuma novidade por aqui ainda."),
+                            .child(self.strings.feed_empty),
                     )
                     .into_any_element();
             }
@@ -6274,7 +6280,7 @@ impl Shell {
                 .child(
                     div()
                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                        .child("Nenhuma novidade por aqui ainda."),
+                        .child(self.strings.feed_empty),
                 )
                 .into_any_element();
         }
@@ -6282,6 +6288,8 @@ impl Shell {
         let hoje = jiff::Timestamp::now()
             .to_zoned_datetime(zona.clone())
             .date();
+        // O Feed vem do mais novo ao mais velho (`talune_model::Feed`):
+        // cada grupo abre um cabeçalho na primeira linha que cai nele.
         let mut coluna = v_flex().w_full();
         let mut mostrado: Option<usize> = None;
         for (indice, entrada) in feed.entries.iter().enumerate() {
@@ -13324,5 +13332,60 @@ mod tests_feed_p04 {
         assert_eq!(cards[0].title, "Um");
         assert_eq!(cards[0].tipo, crate::fake::CardTipo::Album);
         assert_eq!(cards[1].id, "album-22");
+    }
+}
+
+#[cfg(test)]
+mod tests_feed_p04_grupos {
+    use super::{Shell, feed_group_of};
+
+    #[test]
+    fn feed_group_cobre_mes_e_antigos_e_invalidos() {
+        let zona = jiff::tz::TimeZone::UTC;
+        let hoje: jiff::civil::Date = "2026-10-14".parse().expect("quarta de referência");
+        // A semana passada termina no domingo 11/10: 01/10 cai no mesmo
+        // mês (grupo 2), com data nua ou RFC 3339.
+        assert_eq!(feed_group_of("2026-10-01", hoje, zona.clone()), 2);
+        assert_eq!(feed_group_of("2026-10-01T00:00:00Z", hoje, zona.clone()), 2);
+        assert_eq!(feed_group_of("2026-09-30", hoje, zona.clone()), 3);
+        assert_eq!(feed_group_of("", hoje, zona.clone()), 3);
+        assert_eq!(feed_group_of("sem-data", hoje, zona), 3);
+    }
+
+    #[test]
+    fn cartao_de_feed_roteia_album_e_mix() {
+        // Os ids carregam os prefixos que `open_detail` resolve.
+        let album = talune_model::Album {
+            id: talune_model::AlbumId(11),
+            title: "Um".into(),
+            artists: Vec::new(),
+            cover: None,
+            release_date: None,
+            number_of_tracks: 10,
+            duration_secs: 2400,
+            explicit: false,
+            quality: None,
+            copyright: None,
+            copyrights: Vec::new(),
+            quality_tags: Vec::new(),
+            video_cover: None,
+        };
+        let cartao = Shell::cartao_de_feed(&talune_model::FeedItem::Release {
+            album,
+            kind: talune_model::ReleaseKind::Album,
+        });
+        assert_eq!(cartao.id, "album-11");
+        assert_eq!(cartao.tipo, crate::fake::CardTipo::Album);
+        let mix = talune_model::Mix {
+            id: talune_model::MixId("abc".into()),
+            title: "Mix".into(),
+            subtitle: None,
+            image_url: None,
+            mix_type: None,
+            title_color: None,
+        };
+        let cartao = Shell::cartao_de_feed(&talune_model::FeedItem::Mix(mix));
+        assert_eq!(cartao.id, "mix-abc");
+        assert_eq!(cartao.tipo, crate::fake::CardTipo::Mix);
     }
 }

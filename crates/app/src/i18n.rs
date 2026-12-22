@@ -64,6 +64,8 @@ pub struct RailStrings {
     pub feed_last_week: &'static str,
     pub feed_this_month: &'static str,
     pub feed_older: &'static str,
+    pub feed_failed: &'static str,
+    pub feed_empty: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -127,6 +129,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_last_week: "Semana passada",
             feed_this_month: "Este mês",
             feed_older: "Mais antigos",
+            feed_failed: "Feed falhou",
+            feed_empty: "Nenhuma novidade por aqui ainda.",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -201,6 +205,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_last_week: "Last week",
             feed_this_month: "This month",
             feed_older: "Older",
+            feed_failed: "Feed failed",
+            feed_empty: "Nothing new here yet.",
             months: [
                 "January",
                 "February",
@@ -275,6 +281,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_last_week: "Semana pasada",
             feed_this_month: "Este mes",
             feed_older: "Anteriores",
+            feed_failed: "El feed falló",
+            feed_empty: "Sin novedades por aquí todavía.",
             months: [
                 "enero",
                 "febrero",
