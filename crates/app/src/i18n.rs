@@ -69,6 +69,8 @@ pub struct RailStrings {
     pub explore_failed: &'static str,
     pub explore_empty: &'static str,
     pub quality_current: &'static str,
+    pub play_label: &'static str,
+    pub shuffle_label: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -137,6 +139,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             explore_failed: "Explorar falhou",
             explore_empty: "Nada para explorar por aqui ainda.",
             quality_current: "Qualidade atual",
+            play_label: "Reproduzir",
+            shuffle_label: "Aleatório",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -216,6 +220,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             explore_failed: "Explore failed",
             explore_empty: "Nothing to explore here yet.",
             quality_current: "Current quality",
+            play_label: "Play",
+            shuffle_label: "Shuffle",
             months: [
                 "January",
                 "February",
@@ -295,6 +301,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             explore_failed: "Explorar falló",
             explore_empty: "Nada que explorar por aquí todavía.",
             quality_current: "Calidad actual",
+            play_label: "Reproducir",
+            shuffle_label: "Aleatorio",
             months: [
                 "enero",
                 "febrero",
