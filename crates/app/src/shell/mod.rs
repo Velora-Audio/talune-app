@@ -82,34 +82,41 @@ struct Contagens {
 }
 
 /// Formata uma contagem com `.` como separador de milhar (pt-BR).
-fn formatar_contagem(valor: u64) -> String {
+fn formatar_contagem(valor: u64, locale: crate::settings::Locale) -> String {
+    let separador = match locale {
+        crate::settings::Locale::PtBr => '.',
+        crate::settings::Locale::En | crate::settings::Locale::Es => ',',
+    };
     let digitos = valor.to_string();
     let bytes = digitos.as_bytes();
     let mut resultado = String::with_capacity(digitos.len() + digitos.len() / 3);
     for (i, digito) in bytes.iter().enumerate() {
         if i > 0 && (bytes.len() - i).is_multiple_of(3) {
-            resultado.push('.');
+            resultado.push(separador);
         }
         resultado.push(*digito as char);
     }
     resultado
 }
 
-fn contagens_de_stats(stats: &talune_library_core::Stats) -> Contagens {
+fn contagens_de_stats(
+    stats: &talune_library_core::Stats,
+    locale: crate::settings::Locale,
+) -> Contagens {
     Contagens {
-        tracks: formatar_contagem(stats.tracks),
-        albums: formatar_contagem(stats.albums),
-        artists: formatar_contagem(stats.artists),
-        playlists: formatar_contagem(stats.playlists),
-        history: formatar_contagem(stats.history),
+        tracks: formatar_contagem(stats.tracks, locale),
+        albums: formatar_contagem(stats.albums, locale),
+        artists: formatar_contagem(stats.artists, locale),
+        playlists: formatar_contagem(stats.playlists, locale),
+        history: formatar_contagem(stats.history, locale),
     }
 }
 
-fn carregar_contagens() -> Option<Contagens> {
+fn carregar_contagens(locale: crate::settings::Locale) -> Option<Contagens> {
     let grant = crate::session::load_grant()?;
     let library = talune_library_core::Library::open_for_user(&grant.user_id.to_string()).ok()?;
     let stats = library.stats().ok()?;
-    Some(contagens_de_stats(&stats))
+    Some(contagens_de_stats(&stats, locale))
 }
 
 /// Na sidebar recolhida com hover no header, o logo dá lugar ao
@@ -4280,7 +4287,7 @@ impl Shell {
                         div()
                             .text_size(px(14.0))
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child("Playlists (raiz)"),
+                            .child(self.strings.playlists_root),
                     ),
             );
             for pasta in &self.sidebar_folders {
@@ -7658,13 +7665,13 @@ impl Shell {
                         .flex_1()
                         .text_size(px(12.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(tracked_caps("Título")),
+                        .child(tracked_caps(self.strings.col_title)),
                 )
                 .child(
                     div()
                         .text_size(px(12.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child(tracked_caps("Duração")),
+                        .child(tracked_caps(self.strings.col_duration)),
                 ),
         );
         let mut rows = v_flex().w_full().gap(px(2.0));
@@ -7684,7 +7691,7 @@ impl Shell {
                     div()
                         .text_size(px(14.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nenhuma faixa para mostrar."),
+                        .child(self.strings.tracks_empty),
                 );
             }
         }
@@ -8020,7 +8027,7 @@ impl Shell {
                                             );
                                         }))
                                         .child(icon_sized("bx-play", color::BACKGROUND, 16.0))
-                                        .child("Reproduzir"),
+                                        .child(self.strings.play_label),
                                 )
                                 .child(
                                     h_flex()
@@ -8067,7 +8074,7 @@ impl Shell {
                                             color::TEXT_SECONDARY,
                                             16.0,
                                         ))
-                                        .child("Aleatório"),
+                                        .child(self.strings.shuffle_label),
                                 )
                                 .child(
                                     div()
@@ -8278,7 +8285,7 @@ impl Shell {
                     div()
                         .text_size(px(14.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nenhuma faixa para mostrar."),
+                        .child(self.strings.tracks_empty),
                 );
             }
         }
@@ -8640,13 +8647,13 @@ impl Shell {
                             .flex_1()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(tracked_caps("Título")),
+                            .child(tracked_caps(self.strings.col_title)),
                     )
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(tracked_caps("Duração")),
+                            .child(tracked_caps(self.strings.col_duration)),
                     ),
             );
         }
@@ -8749,7 +8756,7 @@ impl Shell {
                         .py(px(16.0))
                         .text_size(px(14.0))
                         .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                        .child("Nenhuma faixa para mostrar."),
+                        .child(self.strings.tracks_empty),
                 );
             }
         }
@@ -8831,11 +8838,36 @@ impl Shell {
                         )
                         .when(tipo == fake::CardTipo::Album, |d| {
                             d.when_some(meta_linha, |d, linha| {
+                                let explicito = self
+                                    .detail_album_meta
+                                    .as_ref()
+                                    .is_some_and(|album| album.explicit);
                                 d.child(
-                                    div()
-                                        .text_size(px(14.0))
-                                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                        .child(linha),
+                                    h_flex()
+                                        .gap(px(space::SM))
+                                        .items_center()
+                                        .child(
+                                            div()
+                                                .text_size(px(14.0))
+                                                .text_color(gpui_kit::rgba(
+                                                    color::TEXT_SECONDARY,
+                                                ))
+                                                .child(linha),
+                                        )
+                                        .when(explicito, |d| {
+                                            d.child(
+                                                div()
+                                                    .flex_shrink_0()
+                                                    .px(px(4.0))
+                                                    .rounded(px(3.0))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::rgba(color::BORDER))
+                                                    .text_size(px(9.0))
+                                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                                    .child("E"),
+                                            )
+                                        }),
                                 )
                             })
                         })
@@ -8856,7 +8888,7 @@ impl Shell {
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.toggle_play(cx)),
                                         )
-                                        .child("Reproduzir"),
+                                        .child(self.strings.play_label),
                                 )
                                 .child(
                                     div()
@@ -8900,7 +8932,7 @@ impl Shell {
                                                 cx,
                                             );
                                         }))
-                                        .child("Aleatório"),
+                                        .child(self.strings.shuffle_label),
                                 )
                                 .child(
                                     div()
@@ -8915,7 +8947,7 @@ impl Shell {
                                             this.carregar_creditos_detalhe(cx);
                                         }))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                        .child("Créditos"),
+                                        .child(self.strings.credits_label),
                                 )
                                 .child(
                                     div()
@@ -8931,7 +8963,7 @@ impl Shell {
                                             cx.notify();
                                         }))
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                        .child("Vídeos"),
+                                        .child(self.strings.search_videos),
                                 )
                                 .child(
                                     div()
@@ -10047,7 +10079,7 @@ impl Shell {
     }
 
     fn recarregar_contagens(&mut self) {
-        self.contagens = carregar_contagens();
+        self.contagens = carregar_contagens(self.settings.locale);
     }
 
     fn load_real(&mut self, cx: &mut Context<Self>) {
@@ -10334,13 +10366,13 @@ impl Shell {
         let mut content = v_flex()
             .w_full()
             .gap(px(24.0))
-            .child(self.page_title("Mixes"));
+            .child(self.page_title(self.strings.mixes));
         if self.mixes_rails.is_empty() {
             content = content.child(
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nenhum mix por aqui ainda."),
+                    .child(self.strings.mixes_empty),
             );
         } else {
             content = content.child(self.rails_owned(self.mixes_rails.clone(), cx));
@@ -10352,11 +10384,11 @@ impl Shell {
         v_flex()
             .w_full()
             .gap(px(16.0))
-            .child(self.page_title("Uploads"))
+            .child(self.page_title(self.strings.search_uploads))
             .child(
                 div()
                     .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                    .child("Seus uploads aparecem aqui quando a conta envia faixas."),
+                    .child(self.strings.uploads_empty),
             )
     }
 
@@ -10364,7 +10396,7 @@ impl Shell {
         let mut content = v_flex()
             .w_full()
             .gap(px(24.0))
-            .child(self.page_title("Vídeos"));
+            .child(self.page_title(self.strings.search_videos));
         let rails: Vec<fake::Rail> = self
             .rails
             .iter()
@@ -10390,7 +10422,7 @@ impl Shell {
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nenhum vídeo por aqui ainda."),
+                    .child(self.strings.videos_empty),
             );
         } else {
             content = content.child(self.rails_owned(rails, cx));
@@ -12252,7 +12284,7 @@ impl Shell {
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nada na fila."),
+                    .child(self.strings.queue_empty),
             );
             return self.queue_card(lista, cx);
         };
@@ -12264,7 +12296,7 @@ impl Shell {
                         .text_size(px(11.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(gpui_kit::rgba(color::ACCENT))
-                        .child(tracked_caps("Tocando agora")),
+                        .child(tracked_caps(self.strings.queue_now)),
                 )
                 .child(
                     div()
@@ -12309,7 +12341,7 @@ impl Shell {
                             .text_size(px(11.0))
                             .font_weight(gpui_kit::FontWeight::MEDIUM)
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                            .child(tracked_caps("A seguir")),
+                            .child(tracked_caps(self.strings.queue_next)),
                     )
                     .child(
                         div()
@@ -12449,7 +12481,7 @@ impl Shell {
                 div()
                     .text_size(px(14.0))
                     .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nada na fila."),
+                    .child(self.strings.queue_empty),
             );
         }
         self.queue_card(lista, cx)
@@ -12479,7 +12511,7 @@ impl Shell {
                             .text_size(px(18.0))
                             .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                            .child("Fila"),
+                            .child(self.strings.queue_title),
                     )
                     .child(
                         div()
@@ -12898,7 +12930,7 @@ impl Shell {
                                         div()
                                             .text_size(px(12.0))
                                             .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                            .child("Fila"),
+                                            .child(self.strings.queue_title),
                                     ),
                             )
                             .when(mostra_aba_letras, |h| {
