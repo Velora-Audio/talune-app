@@ -229,3 +229,22 @@ Failing tests: `api_sig_matches_reference_vector`, `should_scrobble_halves_and_c
 `secret_never_in_error_or_debug`, `scrobble_arms_once_and_never_without_metadata`.
 Run: focused tests then full suite. Commit: `lastfm: crate+auth+scrobble (P19)`.
 Lot: L9-lastfm (P19, spark).
+
+### Task P23: loop da capa animada em streaming (vídeo completo, max res/fps, RAM limitada)
+Files: `crates/app/src/video_cover.rs` (novo `CoverStream`, testes), `crates/app/src/shell/mod.rs`
+(timer/spawn consomem quadros sob demanda).
+Diagnóstico (evidência, não re-derivar): `decode_loop_frames_cancelavel` para em `MAX_LOOP_FRAMES=330`
+(`video_cover.rs:616,629,645,649`) — a 60fps, 5,5s de um clipe de 10s; `loop_images_fullscreen`
+corta de novo com `.take(cabem)` para 256MB (`:744-746`) — 1280² RGBA ≈ 6,25MB/quadro → ~41 quadros
+≈ 1,4s em loop no NowPlaying. O timer (`frame_index_at % len`) só repete a tira truncada.
+Interfaces: trocar tira pré-carregada por streaming — `CoverStream` guarda NALs demuxados + decoder +
+posição; `fn next_frame(&mut self) -> Option<Arc<RenderImage>>` decodifica para frente; a shell puxa
+os quadros devidos pelo relógio (catch-up sem acumular, mesma semântica de `frame_index_at` sobre a
+duração cheia); no wrap, reset no primeiro IDR; buffer pequeno (decode-ahead limitado), descarta para trás.
+`MAX_LOOP_FRAMES` e o corte `.take(cabem)` somem do caminho do streaming (detail usa o mesmo desenho;
+`LOOP_STORE_PX` segue só se algum caminho pré-carregado restar — preferir streaming em todas as superfícies).
+Mantém cancelamento na troca de faixa e `None`→capa fixa em qualquer falha.
+Failing tests (TDD): stream fake de 600 quadros → os 600 aparecem ao longo do tempo dentro do orçamento
+de bytes; wrap recomeça do quadro 0; cancelamento no meio devolve vazio; fps nativo preservado.
+Run: focused tests then full suite. Commit: `fix: loop animado em streaming, vídeo completo (P23)`.
+Lot: L11-stream (P23, spark).
