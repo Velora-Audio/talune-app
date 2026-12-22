@@ -280,3 +280,33 @@ Failing tests (TDD): round-trip tier→banco→label (salva HIGH, reinicia estad
 sem nada salvo e sem stream, selo não renderiza borda.
 Run: focused tests then full suite. Commit: `fix: fallback do selo com último tier do banco (P25)`.
 Lot: L13-quality-persist (P25, ember; DEPOIS do L12 — shell/mod.rs).
+
+### Task P26: playlists da sidebar em scroll próprio (nav/coleção fixos)
+Files: `crates/app/src/shell/mod.rs` (só ele).
+Contexto: `sidebar-nav` (`~5241-5246`, `flex_1` + `overflow_y_scroll`) rola nav + coleção + recentes +
+playlists juntos; com muitas playlists a rolagem empurra/cobre a Coleção. `secao_playlists` é montada em
+`~5095-5129` e anexada em `~5346`.
+Interfaces: novo campo `sidebar_playlists_scroll: ScrollHandle` no Shell (+ init); embrulhar SÓ
+`secao_playlists` em `div().flex_1().min_h_0().overflow_y_scroll().track_scroll(&scroll)` com o título
+da seção fixo acima da área rolável (título fora do scroll, lista dentro); nav/coleção/recentes/settings
+permanecem fora de qualquer scroll interno (o `sidebar-nav` externo perde o scroll ou vira fallback).
+Failing test: sem harness de layout — segue o padrão P13/P14 (helpers puros se houver + verificação manual
+descrita no report: 30 playlists → só a lista rola, Coleção e Ajustes sempre visíveis).
+Run: `cargo check + cargo test` then full suite. Commit: `fix: playlists em scroll próprio (P26)`.
+Lot: L13-fallbacks (P25+P26, ember; DEPOIS do L12 — shell/mod.rs).
+
+### Task P27: Ajustes na foto do usuário + barra full-bleed (pill flutuante)
+Files: `crates/app/src/shell/mod.rs` (só ele; topbar, sidebar e montagem da barra).
+Contexto: Ajustes hoje é `nav-settings` no fundo da sidebar (`~5364-5373`); a barra/pill são absolutas
+dentro da coluna de conteúdo (`~14978-14999`), então a sidebar desce até o fundo ao lado delas.
+Interfaces: (1) remover `nav-settings` da sidebar; abrir Ajustes pela foto/iniciais do usuário na topbar
+(mesmo handler/destino, novo id, ex. `user-menu-settings`); (2) barra padrão vira full-bleed: sai da
+coluna e monta absoluta `left(0).right(0).bottom(0)` na raiz (sidebar termina acima dela), mantendo
+`queue_bottom_offset` coerente; (3) pill (decisão do orquestrador): flutuante centralizada com margens
+laterais, overlay sem empurrar layout (a barra full-bleed já ocupa o fundo) — `left/right` com inset +
+`bottom` acima da borda, mesma altura de hit atual.
+Failing test: sem harness de layout — helpers puros onde houver + verificação manual no report
+(Ajustes some da sidebar e abre pela foto; barra ocupa a largura total incl. sob a sidebar; pill
+flutua centralizada sem cortar queue/popovers).
+Run: `cargo check + cargo test` then full suite. Commit: `feat: ajustes na foto + barra full-bleed (P27)`.
+Lot: L14-chrome (P27, spark; DEPOIS do L13 — shell/mod.rs).
