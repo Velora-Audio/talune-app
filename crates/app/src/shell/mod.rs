@@ -456,6 +456,20 @@ fn tracked_caps(text: &str) -> String {
     out
 }
 
+/// Eyebrow do detail: só artista exibe o selo; álbum/playlist/mix/faixa/vídeo
+/// não têm rótulo. O valor é só marcador de presença — o texto exibido vem de
+/// `Strings` (i18n) em cada ramo.
+fn eyebrow_do_detail(tipo: fake::CardTipo) -> Option<&'static str> {
+    match tipo {
+        fake::CardTipo::Artist => Some("Artista"),
+        fake::CardTipo::Album
+        | fake::CardTipo::Playlist
+        | fake::CardTipo::Track
+        | fake::CardTipo::Video
+        | fake::CardTipo::Mix => None,
+    }
+}
+
 fn iniciais_de(nome: &str) -> String {
     nome.split_whitespace()
         .take(2)
@@ -6355,13 +6369,15 @@ impl Shell {
                         .flex_1()
                         .min_w_0()
                         .gap(px(4.0))
-                        .child(
-                            div()
-                                .text_size(px(11.0))
-                                .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                .text_color(gpui_kit::rgba(color::ACCENT))
-                                .child(tracked_caps(self.strings.artist_label)),
-                        )
+                        .when_some(eyebrow_do_detail(fake::CardTipo::Artist), |d, _| {
+                            d.child(
+                                div()
+                                    .text_size(px(11.0))
+                                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .child(tracked_caps(self.strings.artist_label)),
+                            )
+                        })
                         .child(
                             div()
                                 .text_size(px(32.0))
@@ -7119,12 +7135,14 @@ impl Shell {
                         .flex_1()
                         .min_w_0()
                         .gap(px(8.0))
-                        .child(
-                            div()
-                                .text_size(px(11.0))
-                                .text_color(gpui_kit::rgba(color::ACCENT))
-                                .child(tracked_caps(if is_artist { "Artista" } else { "Álbum" })),
-                        )
+                        .when_some(eyebrow_do_detail(tipo), |d, rotulo| {
+                            d.child(
+                                div()
+                                    .text_size(px(11.0))
+                                    .text_color(gpui_kit::rgba(color::ACCENT))
+                                    .child(tracked_caps(rotulo)),
+                            )
+                        })
                         .child(
                             div()
                                 .min_w_0()
@@ -11937,5 +11955,28 @@ mod tests_sidebar_header {
         assert!(!mostrar_expandir(true, false));
         // Recolhida com hover: chevron-right substitui o logo.
         assert!(mostrar_expandir(true, true));
+    }
+}
+
+#[cfg(test)]
+mod tests_eyebrow {
+    use super::eyebrow_do_detail;
+    use crate::fake::CardTipo;
+
+    #[test]
+    fn eyebrow_do_detail_sem_rotulo_para_playlist() {
+        for tipo in [
+            CardTipo::Playlist,
+            CardTipo::Album,
+            CardTipo::Mix,
+            CardTipo::Track,
+            CardTipo::Video,
+        ] {
+            assert!(
+                eyebrow_do_detail(tipo).is_none(),
+                "{tipo:?} não tem eyebrow"
+            );
+        }
+        assert!(eyebrow_do_detail(CardTipo::Artist).is_some());
     }
 }
