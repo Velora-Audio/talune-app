@@ -1630,6 +1630,22 @@ fn queue_bottom_offset(player_mode: &str) -> Pixels {
     }
 }
 
+/// Destino do bloco foto/perfil na topbar: Ajustes quando logada (a
+/// sidebar não tem mais o item); deslogada o pill "Entrar" abre o Auth.
+fn destino_foto(logada: bool) -> View {
+    if logada {
+        View::Settings
+    } else {
+        View::Auth
+    }
+}
+
+/// Folga inferior da sidebar com a barra full-bleed: a coluna
+/// termina acima da barra/pill — a mesma conta da fila como aside.
+fn sidebar_bottom_offset(player_mode: &str) -> Pixels {
+    queue_bottom_offset(player_mode)
+}
+
 /// Botão de janela desenhado pelo app (fechar/minimizar/maximizar).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BotaoJanela {
@@ -5241,7 +5257,7 @@ impl Shell {
                 ),
         );
         // Só a lista rola: o título da seção fica fixo acima da área
-        // rolável e nav/coleção/recentes/ajustes nunca se movem.
+        // rolável e nav/coleção/recentes nunca se movem.
         let secao_playlists = v_flex()
             .flex_1()
             .min_h_0()
@@ -5269,7 +5285,7 @@ impl Shell {
             .border_color(gpui_kit::rgba(color::BORDER))
             .px(px(12.0))
             .pt(px(16.0))
-            .pb(px(12.0))
+            .pb(sidebar_bottom_offset(self.settings.player_mode.as_str()))
             .gap(px(16.0))
             .child(
                 h_flex()
@@ -5439,30 +5455,18 @@ impl Shell {
                     ),
             )
             .child(
-                v_flex()
-                    .gap(px(2.0))
-                    .when(!logada, |d| {
-                        d.child(self.nav_item(
-                            "nav-signin",
-                            s.sign_in,
-                            "bx-enter",
-                            self.view == View::Auth,
-                            View::Auth,
-                            "",
-                            None,
-                            cx,
-                        ))
-                    })
-                    .child(self.nav_item(
-                        "nav-settings",
-                        s.settings,
-                        "bx-cog",
-                        self.view == View::Settings,
-                        View::Settings,
+                v_flex().gap(px(2.0)).when(!logada, |d| {
+                    d.child(self.nav_item(
+                        "nav-signin",
+                        s.sign_in,
+                        "bx-enter",
+                        self.view == View::Auth,
+                        View::Auth,
                         "",
                         None,
                         cx,
-                    )),
+                    ))
+                }),
             )
     }
 
@@ -5618,11 +5622,12 @@ impl Shell {
                     })
                     .child(
                         div()
-                            .id("top-profile")
+                            .id("user-menu-settings")
                             .cursor_pointer()
                             .block_mouse_except_scroll()
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.go_to(View::Profile, cx);
+                                let destino = destino_foto(this.logada());
+                                this.go_to(destino, cx);
                                 cx.notify();
                             }))
                             .when(self.logada() && self.user_picture.is_some(), |d| {
@@ -15158,28 +15163,6 @@ impl Render for Shell {
                                     .right_0()
                                     .child(self.top_bar(cx)),
                             )
-                            .when(self.settings.player_mode == "completa", |d| {
-                                d.child(
-                                    div()
-                                        .absolute()
-                                        .left(px(0.0))
-                                        .right(px(0.0))
-                                        .bottom(px(0.0))
-                                        .flex()
-                                        .justify_center()
-                                        .child(self.player_pill(cx)),
-                                )
-                            })
-                            .when(self.settings.player_mode != "completa", |d| {
-                                d.child(
-                                    div()
-                                        .absolute()
-                                        .left(px(0.0))
-                                        .right(px(0.0))
-                                        .bottom(px(0.0))
-                                        .child(self.player_bar(cx)),
-                                )
-                            })
                             .when(self.queue_open, |d| {
                                 d.child(
                                     div()
@@ -15213,6 +15196,32 @@ impl Render for Shell {
                             }),
                     ),
             )
+            // Barra full-bleed na raiz: ocupa a largura total, inclusive
+            // sob a sidebar (que termina acima dela); a pill flutua
+            // centralizada com margens laterais, overlay sem empurrar o
+            // layout — mesma altura de hit atual.
+            .when(self.settings.player_mode == "completa", |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left(px(space::PAGE))
+                        .right(px(space::PAGE))
+                        .bottom(px(space::MD))
+                        .flex()
+                        .justify_center()
+                        .child(self.player_pill(cx)),
+                )
+            })
+            .when(self.settings.player_mode != "completa", |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left(px(0.0))
+                        .right(px(0.0))
+                        .bottom(px(0.0))
+                        .child(self.player_bar(cx)),
+                )
+            })
             .when(self.app_menu_open, |d| d.child(self.app_menu_popup(cx)))
             .when(self.quality_popover_open, |d| {
                 d.child(self.quality_popover(cx))
@@ -16163,6 +16172,76 @@ mod tests_queue_layout {
     fn fila_acima_da_barra_nos_dois_modos() {
         assert!(queue_bottom_offset("compacta") > px(size::PLAYER_BAR));
         assert!(queue_bottom_offset("completa") > px(size::PLAYER_BAR));
+    }
+}
+
+#[cfg(test)]
+mod tests_p27_ajustes_barra {
+    use super::{View, destino_foto, px, queue_bottom_offset, sidebar_bottom_offset, size, space};
+
+    #[test]
+    fn foto_abre_ajustes_quando_logada() {
+        assert!(destino_foto(true) == View::Settings);
+    }
+
+    #[test]
+    fn pill_entrar_abre_auth_deslogada() {
+        assert!(destino_foto(false) == View::Auth);
+    }
+
+    #[test]
+    fn sidebar_termina_acima_da_barra() {
+        assert_eq!(
+            sidebar_bottom_offset("compacta"),
+            queue_bottom_offset("compacta")
+        );
+        assert_eq!(
+            sidebar_bottom_offset("completa"),
+            queue_bottom_offset("completa")
+        );
+        assert!(sidebar_bottom_offset("compacta") > px(size::PLAYER_BAR));
+    }
+
+    #[test]
+    fn pill_flutua_sem_cortar_a_fila() {
+        assert_eq!(
+            queue_bottom_offset("completa"),
+            px(super::ALTURA_PILL + space::MD),
+            "pill + acima da borda = folga da fila (P27)"
+        );
+    }
+
+    fn secao<'a>(fonte: &'a str, inicio: &str, fim: &str) -> &'a str {
+        let comeco = fonte.find(inicio).expect("início da seção existe");
+        let resto = &fonte[comeco..];
+        match resto.find(fim) {
+            Some(fim_idx) => &resto[..fim_idx],
+            None => resto,
+        }
+    }
+
+    #[test]
+    fn ajustes_saiu_da_sidebar() {
+        let fonte = include_str!("mod.rs");
+        let trecho = secao(fonte, "fn sidebar(", "fn top_bar(");
+        assert!(
+            !trecho.contains("nav-settings"),
+            "Ajustes fora da sidebar (P27)"
+        );
+    }
+
+    #[test]
+    fn foto_abre_ajustes_na_topbar() {
+        let fonte = include_str!("mod.rs");
+        let trecho = secao(fonte, "fn top_bar(", "fn convite(");
+        assert!(
+            trecho.contains("user-menu-settings"),
+            "foto/iniciais com id user-menu-settings (P27)"
+        );
+        assert!(
+            trecho.contains("destino_foto"),
+            "foto/iniciais via destino_foto -> Ajustes (P27)"
+        );
     }
 }
 
