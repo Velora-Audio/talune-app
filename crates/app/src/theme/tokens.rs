@@ -162,6 +162,8 @@ pub mod size {
     pub const QUEUE_PANEL: f32 = 350.0;
     /// `--tl-size-rail-collapsed: 4.5rem`
     pub const RAIL_COLLAPSED: f32 = 72.0;
+    /// `--tl-size-search-top-hit: 10rem`
+    pub const SEARCH_TOP_HIT: f32 = 160.0;
     /// `--tl-size-section-gap: 2.5rem`
     pub const SECTION_GAP: f32 = 40.0;
     /// `--tl-size-tab-bar: 3.5rem`
@@ -278,6 +280,7 @@ mod tests {
         assert_eq!(size::QUEUE_HEADER, 56.0);
         assert_eq!(size::QUEUE_PANEL, 350.0);
         assert_eq!(size::RAIL_COLLAPSED, 72.0);
+        assert_eq!(size::SEARCH_TOP_HIT, 160.0);
         assert_eq!(size::SECTION_GAP, 40.0);
         assert_eq!(size::TAB_BAR, 56.0);
         assert_eq!(size::VISUALIZER, 160.0);

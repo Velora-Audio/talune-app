@@ -36,6 +36,8 @@ open = { workspace = true }
 anyhow = { workspace = true }
 # Conversão RGB->RGBA dos quadros da capa animada (já na árvore via gpui).
 image = { workspace = true }
+# Data civil local dos grupos do feed (P04).
+jiff = { workspace = true }
 
 [dev-dependencies]
 ttf-parser = { workspace = true }
