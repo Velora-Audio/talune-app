@@ -45,6 +45,12 @@ enum View {
         image: Option<String>,
     },
     All(String),
+    /// Uma página de módulos do TIDAL (gênero, humor, década): o título e
+    /// o caminho para `page_shelves`, vindos de um `PageLink` ou do `more`.
+    ShelfPage {
+        title: String,
+        path: String,
+    },
     Detail {
         title: String,
         subtitle: String,
@@ -362,6 +368,10 @@ pub struct Shell {
     search_lib_rails: Vec<fake::Rail>,
     search_failed: Option<String>,
     search_loading: bool,
+    explore_shelves: Vec<talune_model::Shelf>,
+    explore_failed: Option<String>,
+    shelf_page_shelves: Vec<talune_model::Shelf>,
+    shelf_page_failed: Option<String>,
     search_scope: &'static str,
     search_filter: &'static str,
     collection_cards: Vec<fake::Card>,
@@ -623,6 +633,46 @@ pub(crate) fn feed_group_of(
         2
     } else {
         3
+    }
+}
+
+/// Uma página de módulos (e não a lista única de um "view all" de
+/// `pages/data` ou de um `v2/...`).
+fn is_module_page(path: &str) -> bool {
+    path.starts_with("pages/")
+        && !path.starts_with("pages/data")
+        && !path.starts_with("pages/single-module-page")
+}
+
+/// Os links de um módulo: título, caminho e o ícone que o TIDAL nomeia.
+fn links_da_shelf(shelf: &talune_model::Shelf) -> impl Iterator<Item = (&str, &str, Option<&str>)> {
+    shelf.items.iter().filter_map(|card| match &card.item {
+        talune_model::ShelfItem::PageLink { title, path, icon } => {
+            Some((title.as_str(), path.as_str(), icon.as_deref()))
+        }
+        _ => None,
+    })
+}
+
+/// O ícone de um link: pelo nome que o TIDAL manda, senão pelo caminho e
+/// título. Os nomes são os `bx-*` empacotados em `assets/icons`.
+fn link_icon(title: &str, path: &str, named: Option<&str>) -> &'static str {
+    let key = format!("{} {path} {title}", named.unwrap_or_default()).to_ascii_lowercase();
+    let has = |words: &[&str]| words.iter().any(|word| key.contains(word));
+    if has(&["clean", "explicit"]) {
+        "bx-captions"
+    } else if has(&["hires", "hi-res", "master"]) {
+        "bx-speaker"
+    } else if has(&["video"]) {
+        "bx-play"
+    } else if has(&["top", "chart"]) {
+        "bx-list-music"
+    } else if has(&["new"]) {
+        "bx-plus"
+    } else if has(&["mood"]) {
+        "bx-heart"
+    } else {
+        "bx-globe"
     }
 }
 
@@ -1603,6 +1653,10 @@ impl Shell {
             search_v2: None,
             search_lib_rails: Vec::new(),
             search_failed: None,
+            explore_shelves: Vec::new(),
+            explore_failed: None,
+            shelf_page_shelves: Vec::new(),
+            shelf_page_failed: None,
             search_loading: false,
             search_scope: "catalogo",
             search_filter: "tudo",
@@ -1944,6 +1998,11 @@ impl Shell {
         match &self.view {
             View::Collection => self.load_collection(cx),
             View::Activity => self.load_activity(cx),
+            View::Explore => self.carregar_explore(cx),
+            View::ShelfPage { path, .. } => {
+                let caminho = path.clone();
+                self.carregar_shelf_page(caminho, cx);
+            }
             _ => {}
         }
         // A fonte do loop muda com a tela (detail vs faixa atual).
@@ -4821,7 +4880,8 @@ impl Shell {
                                         "nav-explore",
                                         s.explore,
                                         "bx-globe",
-                                        self.view == View::Explore,
+                                        matches!(&self.view, View::Explore)
+                                            || matches!(&self.view, View::ShelfPage { path, .. } if is_module_page(path)),
                                         View::Explore,
                                         "",
                                         None,
@@ -6026,17 +6086,453 @@ impl Shell {
             .child(text.to_string())
     }
 
-    fn explore(&self, _cx: &mut Context<Self>) -> impl IntoElement {
+    /// O cabeçalho de um módulo do Explorar: o título e, com `more`, o
+    /// "Ver tudo" que abre a subpágina.
+    fn modulo_cabecalho(
+        &self,
+        id: String,
+        shelf: &talune_model::Shelf,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let titulo = shelf.title.clone().unwrap_or_default();
+        let cabecalho = h_flex()
+            .id(id.clone())
+            .w_full()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_size(px(20.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child(titulo.clone()),
+            );
+        match shelf.more.clone() {
+            Some(caminho) => cabecalho.child(
+                div()
+                    .id(format!("{id}-all"))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.go_to(
+                            View::ShelfPage {
+                                title: titulo.clone(),
+                                path: caminho.clone(),
+                            },
+                            cx,
+                        );
+                    }))
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(self.strings.view_all),
+                    ),
+            ),
+            None => cabecalho,
+        }
+    }
+
+    /// Um módulo de pílulas: a fileira rolada de lado com as setas que a
+    /// paginam em 80% da largura à vista. A seta desliga sem para onde
+    /// rolar, em vez de sumir.
+    fn pill_module(
+        &self,
+        indice: usize,
+        shelf: &talune_model::Shelf,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let handle = self
+            .rail_scrolls
+            .borrow_mut()
+            .entry(format!("explore-pills-{indice}"))
+            .or_default()
+            .clone();
+        let mut fileira = h_flex()
+            .id(format!("explore-pills-{indice}"))
+            .w_full()
+            .gap(px(space::PAGE))
+            .overflow_x_scroll()
+            .track_scroll(&handle);
+        for (at, (titulo, caminho, _)) in links_da_shelf(shelf).enumerate() {
+            let titulo_pagina = titulo.to_string();
+            let caminho_pagina = caminho.to_string();
+            fileira = fileira.child(
+                div()
+                    .id(format!("explore-pill-{indice}-{at}"))
+                    .flex_shrink_0()
+                    .h(px(size::EXPLORE_CHIP))
+                    .px(px(space::PAGE))
+                    .flex()
+                    .items_center()
+                    .rounded(px(size::RADIUS_PILL))
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::SURFACE_OVERLAY)))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .child(titulo.to_string()),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.go_to(
+                            View::ShelfPage {
+                                title: titulo_pagina.clone(),
+                                path: caminho_pagina.clone(),
+                            },
+                            cx,
+                        );
+                    })),
+            );
+        }
+        let deslocamento = handle.offset().x.as_f32();
+        let maximo = handle.max_offset().x.as_f32();
+        let mut botoes = h_flex().items_center().gap(px(space::XXS));
+        for (sufixo, volta, habilitado, icone) in [
+            ("prev", true, deslocamento < -0.5, "bx-chevron-left"),
+            (
+                "next",
+                false,
+                deslocamento > -maximo + 0.5,
+                "bx-chevron-right",
+            ),
+        ] {
+            let handle = handle.clone();
+            let mut botao = div()
+                .id(format!("explore-pills-{indice}-{sufixo}"))
+                .w(px(36.0))
+                .h(px(36.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::RADIUS_PILL))
+                .child(icon(
+                    icone,
+                    if habilitado {
+                        color::TEXT_SECONDARY
+                    } else {
+                        color::TEXT_MUTED
+                    },
+                ));
+            if habilitado {
+                botao = botao
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_click(cx.listener(move |_this, _, _, cx| {
+                        let largura = f32::from(handle.bounds().size.width);
+                        let passo = (largura * 0.8).max(200.0);
+                        let atual = handle.offset().x.as_f32();
+                        let fim = handle.max_offset().x.as_f32();
+                        let alvo = if volta { atual + passo } else { atual - passo };
+                        handle.set_offset(gpui_kit::point(px(alvo.clamp(-fim, 0.0)), px(0.0)));
+                        cx.notify();
+                    }));
+            }
+            botoes = botoes.child(botao);
+        }
+        let mut linha = h_flex().w_full().items_center().justify_between();
+        if shelf.title.is_some() || shelf.more.is_some() {
+            linha = linha.child(self.modulo_cabecalho(
+                format!("explore-pills-header-{indice}"),
+                shelf,
+                cx,
+            ));
+        } else {
+            linha = linha.child(div());
+        }
         v_flex()
             .w_full()
-            .gap(px(24.0))
-            .child(self.page_title(self.strings.explore))
+            .gap(px(space::LG))
+            .child(linha.child(botoes))
+            .child(fileira)
+    }
+
+    /// Um módulo de links com ícone: três colunas.
+    fn link_module(
+        &self,
+        indice: usize,
+        shelf: &talune_model::Shelf,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let mut celulas = h_flex().w_full().flex_wrap();
+        for (at, (titulo, caminho, nomeado)) in links_da_shelf(shelf).enumerate() {
+            let icone_nome = link_icon(titulo, caminho, nomeado);
+            let titulo_pagina = titulo.to_string();
+            let caminho_pagina = caminho.to_string();
+            celulas = celulas.child(
+                div()
+                    .w(relative(1.0 / 3.0))
+                    .h(px(size::TRACK_ROW))
+                    .flex()
+                    .items_center()
+                    .child(
+                        h_flex()
+                            .id(format!("explore-link-{indice}-{at}"))
+                            .h(px(36.0))
+                            .px(px(space::MD))
+                            .gap(px(space::MD))
+                            .items_center()
+                            .rounded(px(size::RADIUS_MD))
+                            .cursor_pointer()
+                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                            .hover(|st| st.bg(gpui_kit::rgba(color::SURFACE_RAISED)))
+                            .child(icon(icone_nome, color::TEXT_PRIMARY))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .child(titulo.to_string()),
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.go_to(
+                                    View::ShelfPage {
+                                        title: titulo_pagina.clone(),
+                                        path: caminho_pagina.clone(),
+                                    },
+                                    cx,
+                                );
+                            })),
+                    ),
+            );
+        }
+        let mut modulo = v_flex().w_full().gap(px(space::LG));
+        if shelf.title.is_some() || shelf.more.is_some() {
+            modulo = modulo.child(self.modulo_cabecalho(
+                format!("explore-links-header-{indice}"),
+                shelf,
+                cx,
+            ));
+        }
+        modulo.child(celulas)
+    }
+
+    /// A fileira rolada de cartões de um módulo do Explorar (os leiautes
+    /// que não são pílulas nem links).
+    fn trilho_cartoes(
+        &self,
+        indice: usize,
+        trilho: &fake::Rail,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let handle = self
+            .rail_scrolls
+            .borrow_mut()
+            .entry(format!("explore-cards-{indice}"))
+            .or_default()
+            .clone();
+        let mut cartoes = h_flex()
+            .id(format!("explore-cards-{indice}"))
+            .gap(px(space::MD))
+            .overflow_x_scroll()
+            .track_scroll(&handle);
+        for cartao in &trilho.cards {
+            let alvo_cartao = alvo_do_card(cartao);
+            cartoes = cartoes.child(
+                div()
+                    .id(format!("explore-card-{indice}-{}", cartao.id))
+                    .flex_shrink_0()
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                            if let Some(alvo) = alvo_cartao.clone() {
+                                this.open_context_menu(
+                                    alvo,
+                                    event.position.x.as_f32(),
+                                    event.position.y.as_f32(),
+                                    cx,
+                                );
+                            }
+                        }),
+                    )
+                    .on_click(cx.listener({
+                        let cartao = cartao.clone();
+                        move |this, _, _, cx| {
+                            this.open_detail(&cartao, cx);
+                            cx.notify();
+                        }
+                    }))
+                    .child(crate::ui::cartao(
+                        cartao,
+                        &format!("explore-cartao-{indice}-{}", cartao.id),
+                    )),
+            );
+        }
+        cartoes
+    }
+
+    /// Os módulos de uma página do Explorar: pílulas, links ou o trilho de
+    /// cartões — cada `more` abre a subpágina no cabeçalho.
+    fn shelf_modules(
+        &self,
+        shelves: &[talune_model::Shelf],
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let mut conteudo = v_flex().w_full().gap(px(space::GAP));
+        for (indice, shelf) in shelves.iter().enumerate() {
+            match shelf.layout {
+                talune_model::ShelfLayout::Pills => {
+                    if links_da_shelf(shelf).next().is_none() {
+                        continue;
+                    }
+                    conteudo = conteudo.child(self.pill_module(indice, shelf, cx));
+                }
+                talune_model::ShelfLayout::Links => {
+                    if links_da_shelf(shelf).next().is_none() {
+                        continue;
+                    }
+                    conteudo = conteudo.child(self.link_module(indice, shelf, cx));
+                }
+                _ => {
+                    let trilhos = fake::rails_from_shelves(vec![shelf.clone()]);
+                    if trilhos.is_empty() {
+                        continue;
+                    }
+                    let mut modulo = v_flex().w_full().gap(px(space::LG));
+                    if shelf.title.is_some() || shelf.more.is_some() {
+                        modulo = modulo.child(self.modulo_cabecalho(
+                            format!("explore-cards-header-{indice}"),
+                            shelf,
+                            cx,
+                        ));
+                    }
+                    conteudo =
+                        conteudo.child(modulo.child(self.trilho_cartoes(indice, &trilhos[0], cx)));
+                }
+            }
+        }
+        conteudo
+    }
+
+    /// A tentativa de novo da página do Explorar quando a rede falha.
+    fn explore_retry(
+        &self,
+        id: String,
+        caminho: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .id(id)
+            .px(px(space::LG))
+            .py(px(space::XS))
+            .rounded(px(size::RADIUS_MD))
+            .border_1()
+            .border_color(gpui_kit::rgba(color::ACCENT))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| match caminho.clone() {
+                Some(caminho) => this.carregar_shelf_page(caminho, cx),
+                None => this.carregar_explore(cx),
+            }))
             .child(
                 div()
                     .text_size(px(14.0))
-                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                    .child("Nada para explorar por aqui ainda."),
+                    .text_color(gpui_kit::rgba(color::ACCENT))
+                    .child(self.strings.search_retry),
             )
+    }
+
+    fn explore(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(falha) = self.explore_failed.clone() {
+            return v_flex()
+                .w_full()
+                .gap(px(space::LG))
+                .child(self.page_title(self.strings.explore))
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child(falha),
+                )
+                .child(self.explore_retry("explore-retry".to_string(), None, cx))
+                .into_any_element();
+        }
+        if self.explore_shelves.is_empty() {
+            if self.api.is_none() {
+                // Sem conta: nada vai carregar; mostra o vazio.
+                return v_flex()
+                    .w_full()
+                    .gap(px(space::LG))
+                    .child(self.page_title(self.strings.explore))
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(self.strings.explore_empty),
+                    )
+                    .into_any_element();
+            }
+            let mut esqueleto = v_flex().w_full().gap(px(space::SM));
+            for _ in 0..4 {
+                esqueleto = esqueleto.child(skeleton_block(220.0, size::LIST_ROW_MOBILE));
+            }
+            return v_flex()
+                .w_full()
+                .gap(px(space::LG))
+                .child(self.page_title(self.strings.explore))
+                .child(esqueleto)
+                .into_any_element();
+        }
+        v_flex()
+            .w_full()
+            .gap(px(space::GAP))
+            .child(self.page_title(self.strings.explore))
+            .child(self.shelf_modules(&self.explore_shelves, cx))
+            .into_any_element()
+    }
+
+    /// Uma subpágina do Explorar (gênero, humor, década): os módulos do
+    /// caminho que o `PageLink` ou o `more` trouxe.
+    fn shelf_page(&self, titulo: &str, caminho: &str, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(falha) = self.shelf_page_failed.clone() {
+            return v_flex()
+                .w_full()
+                .gap(px(space::LG))
+                .child(self.page_title(titulo))
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child(falha),
+                )
+                .child(self.explore_retry(
+                    "shelf-page-retry".to_string(),
+                    Some(caminho.to_string()),
+                    cx,
+                ))
+                .into_any_element();
+        }
+        if self.shelf_page_shelves.is_empty() {
+            if self.api.is_none() {
+                // Sem conta: nada vai carregar; mostra o vazio.
+                return v_flex()
+                    .w_full()
+                    .gap(px(space::LG))
+                    .child(self.page_title(titulo))
+                    .child(
+                        div()
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(self.strings.explore_empty),
+                    )
+                    .into_any_element();
+            }
+            let mut esqueleto = v_flex().w_full().gap(px(space::SM));
+            for _ in 0..4 {
+                esqueleto = esqueleto.child(skeleton_block(220.0, size::LIST_ROW_MOBILE));
+            }
+            return v_flex()
+                .w_full()
+                .gap(px(space::LG))
+                .child(self.page_title(titulo))
+                .child(esqueleto)
+                .into_any_element();
+        }
+        v_flex()
+            .w_full()
+            .gap(px(space::GAP))
+            .child(self.page_title(titulo))
+            .child(self.shelf_modules(&self.shelf_page_shelves, cx))
+            .into_any_element()
     }
 
     fn carregar_feed(&mut self, cx: &mut Context<Self>) {
@@ -6062,6 +6558,75 @@ impl Shell {
                         log::warn!("feed TIDAL falhou: {error}");
                         shell.feed_failed =
                             Some(format!("{} ({error}).", shell.strings.feed_failed));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// As prateleiras do Explorar (`pages/explore`): pílulas, links e
+    /// trilhos de cartões.
+    fn carregar_explore(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        api.set_locale(self.settings.locale.api_tag());
+        self.explore_failed = None;
+        let load = crate::runtime::spawn(async move { api.page_shelves("pages/explore").await });
+        cx.spawn(async move |this, cx| {
+            let resultado = load.await;
+            let _ = this.update(cx, |shell, cx| {
+                match resultado {
+                    Ok(Ok(shelves)) => {
+                        shell.explore_shelves = shelves;
+                        shell.explore_failed = None;
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("explore TIDAL falhou: {error}");
+                        shell.explore_failed =
+                            Some(format!("{} ({error}).", shell.strings.explore_failed));
+                    }
+                    Err(error) => {
+                        log::warn!("explore TIDAL falhou: {error}");
+                        shell.explore_failed =
+                            Some(format!("{} ({error}).", shell.strings.explore_failed));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// As prateleiras de uma subpágina do Explorar (gênero, humor, década),
+    /// pelo caminho que o `PageLink` ou o `more` traz.
+    fn carregar_shelf_page(&mut self, path: String, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        api.set_locale(self.settings.locale.api_tag());
+        self.shelf_page_shelves = Vec::new();
+        self.shelf_page_failed = None;
+        let load = crate::runtime::spawn(async move { api.page_shelves(&path).await });
+        cx.spawn(async move |this, cx| {
+            let resultado = load.await;
+            let _ = this.update(cx, |shell, cx| {
+                match resultado {
+                    Ok(Ok(shelves)) => {
+                        shell.shelf_page_shelves = shelves;
+                        shell.shelf_page_failed = None;
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("página do explorar falhou: {error}");
+                        shell.shelf_page_failed =
+                            Some(format!("{} ({error}).", shell.strings.explore_failed));
+                    }
+                    Err(error) => {
+                        log::warn!("página do explorar falhou: {error}");
+                        shell.shelf_page_failed =
+                            Some(format!("{} ({error}).", shell.strings.explore_failed));
                     }
                 }
                 cx.notify();
@@ -12471,6 +13036,7 @@ impl Render for Shell {
         let view_key = match &self.view {
             View::Detail { title, .. } => format!("detail-{title}"),
             View::All(title) => format!("all-{title}"),
+            View::ShelfPage { path, .. } => format!("shelf-{path}"),
             View::ArtistTopTracks { artist_id, .. } => format!("artist-top-{artist_id}"),
             View::Home => "home".to_string(),
             View::Explore => "explore".to_string(),
@@ -12701,6 +13267,12 @@ impl Render for Shell {
                                             View::All(title) => {
                                                 let title = title.clone();
                                                 self.all_grid(&title, cx).into_any_element()
+                                            }
+                                            View::ShelfPage { title, path } => {
+                                                let (titulo, caminho) =
+                                                    (title.clone(), path.clone());
+                                                self.shelf_page(&titulo, &caminho, cx)
+                                                    .into_any_element()
                                             }
                                             View::Detail {
                                                 title,
@@ -13387,5 +13959,72 @@ mod tests_feed_p04_grupos {
         let cartao = Shell::cartao_de_feed(&talune_model::FeedItem::Mix(mix));
         assert_eq!(cartao.id, "mix-abc");
         assert_eq!(cartao.tipo, crate::fake::CardTipo::Mix);
+    }
+}
+
+#[cfg(test)]
+mod tests_explore {
+    use super::{is_module_page, link_icon, links_da_shelf};
+
+    fn prateleira_de_links(
+        titulo: &str,
+        itens: Vec<(&str, &str, Option<&str>)>,
+    ) -> talune_model::Shelf {
+        talune_model::Shelf {
+            title: Some(titulo.into()),
+            layout: talune_model::ShelfLayout::Links,
+            items: itens
+                .into_iter()
+                .map(|(titulo, caminho, icone)| talune_model::ShelfCard {
+                    item: talune_model::ShelfItem::PageLink {
+                        title: titulo.into(),
+                        path: caminho.into(),
+                        icon: icone.map(str::to_string),
+                    },
+                    marks: Vec::new(),
+                })
+                .collect(),
+            more: None,
+            header_title: None,
+            header_cover: None,
+        }
+    }
+
+    #[test]
+    fn links_do_explorar_e_icones() {
+        for (titulo, caminho, icone) in [
+            ("New", "pages/new", "bx-plus"),
+            ("Top Hits", "pages/top", "bx-list-music"),
+            ("Videos", "pages/videos", "bx-play"),
+            ("HiRes", "pages/hires", "bx-speaker"),
+            ("Clean Content", "pages/clean_content", "bx-captions"),
+            ("Mood", "pages/mood", "bx-heart"),
+            ("Pop", "pages/genre_pop", "bx-globe"),
+        ] {
+            assert_eq!(link_icon(titulo, caminho, None), icone, "{titulo}");
+        }
+        assert_eq!(link_icon("Masters", "pages/masters", None), "bx-speaker");
+        assert_eq!(link_icon("Charts", "pages/charts", None), "bx-list-music");
+        assert_eq!(
+            link_icon("Qualquer", "pages/x", Some("Explicit")),
+            "bx-captions"
+        );
+        let mut prateleira = prateleira_de_links("Generos", vec![("Pop", "pages/genre_pop", None)]);
+        prateleira.items.push(talune_model::ShelfCard {
+            item: talune_model::ShelfItem::Unknown,
+            marks: Vec::new(),
+        });
+        let pares: Vec<(&str, &str, Option<&str>)> = links_da_shelf(&prateleira).collect();
+        assert_eq!(pares, vec![("Pop", "pages/genre_pop", None)]);
+    }
+
+    #[test]
+    fn paginas_de_modulos_acendem_o_explorar() {
+        assert!(is_module_page("pages/genre_pop"));
+        assert!(!is_module_page(
+            "pages/data/aaaaaaaa-0000-4000-8000-000000000001"
+        ));
+        assert!(!is_module_page("pages/single-module-page/x/1?albumId=1"));
+        assert!(!is_module_page("v2/home/pages/x"));
     }
 }

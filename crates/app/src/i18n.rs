@@ -66,6 +66,8 @@ pub struct RailStrings {
     pub feed_older: &'static str,
     pub feed_failed: &'static str,
     pub feed_empty: &'static str,
+    pub explore_failed: &'static str,
+    pub explore_empty: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -131,6 +133,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_older: "Mais antigos",
             feed_failed: "Feed falhou",
             feed_empty: "Nenhuma novidade por aqui ainda.",
+            explore_failed: "Explorar falhou",
+            explore_empty: "Nada para explorar por aqui ainda.",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -207,6 +211,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_older: "Older",
             feed_failed: "Feed failed",
             feed_empty: "Nothing new here yet.",
+            explore_failed: "Explore failed",
+            explore_empty: "Nothing to explore here yet.",
             months: [
                 "January",
                 "February",
@@ -283,6 +289,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             feed_older: "Anteriores",
             feed_failed: "El feed falló",
             feed_empty: "Sin novedades por aquí todavía.",
+            explore_failed: "Explorar falló",
+            explore_empty: "Nada que explorar por aquí todavía.",
             months: [
                 "enero",
                 "febrero",
