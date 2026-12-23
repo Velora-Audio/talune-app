@@ -151,6 +151,22 @@ fn migrations() -> Migrations<'static> {
         // `meta`, e dali em diante o banco vence. Tabela nova: sem
         // linha antiga para migrar.
         M::up("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;"),
+        // O índice das capas em disco (fixas `still` + mp4 `video`, P22D
+        // no mesmo índice): o SQL ordena a evicção por `accessed_ms` e
+        // o app apaga os arquivos. Tabela nova: sem linha antiga.
+        M::up(
+            "CREATE TABLE cover_cache (
+                url_hash TEXT PRIMARY KEY NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('still', 'video')),
+                size_px INTEGER NOT NULL,
+                path TEXT NOT NULL,
+                bytes INTEGER NOT NULL,
+                content_type TEXT NOT NULL DEFAULT '',
+                accessed_ms INTEGER NOT NULL,
+                created_ms INTEGER NOT NULL
+            ) STRICT;
+            CREATE INDEX cover_cache_lru ON cover_cache (kind, accessed_ms);",
+        ),
     ])
 }
 
@@ -158,7 +174,7 @@ fn supported_version() -> u32 {
     // `Migrations` não expõe a contagem; o teste de idempotência confere que bate.
     MIGRATION_COUNT
 }
-const MIGRATION_COUNT: u32 = 12;
+const MIGRATION_COUNT: u32 = 13;
 
 /// Ponto de entrada: abre (e migra) o banco de uma conta.
 pub struct Library;

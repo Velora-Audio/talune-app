@@ -61,6 +61,18 @@ pub(crate) fn url_redimensionada(url: &str, tamanho: u32) -> String {
     }
 }
 
+/// A URL canônica da capa fixa: sempre o teto servido de 1280 — uma
+/// URL, um arquivo no cache, qualquer que seja o tamanho pintado na
+/// tela (o `img` reduz o resto na pintura).
+pub(crate) fn url_canonica_1280(url: &str) -> String {
+    match url.rfind('/') {
+        Some(i) if url.ends_with(".jpg") => {
+            format!("{}/1280x1280.jpg", &url[..i])
+        }
+        _ => url.to_string(),
+    }
+}
+
 fn truncar_rotulo(texto: &str, maximo: usize) -> String {
     if texto.chars().count() <= maximo {
         texto.to_string()
@@ -285,4 +297,24 @@ pub fn linha_faixa(
                     16.0,
                 )),
         )
+}
+
+#[cfg(test)]
+mod canonica_tests {
+    use super::*;
+
+    #[test]
+    fn url_canonica_1280_fixa_o_teto() {
+        assert_eq!(
+            url_canonica_1280("https://resources.tidal.com/images/a1b2/c3d4/640x640.jpg"),
+            "https://resources.tidal.com/images/a1b2/c3d4/1280x1280.jpg"
+        );
+        assert_eq!(
+            url_canonica_1280("https://resources.tidal.com/images/a1b2/c3d4/80x80.jpg"),
+            "https://resources.tidal.com/images/a1b2/c3d4/1280x1280.jpg"
+        );
+        // Fora do padrão, não inventa: volta como veio.
+        assert_eq!(url_canonica_1280("https://x/y.png"), "https://x/y.png");
+        assert_eq!(url_canonica_1280("sem-barra"), "sem-barra");
+    }
 }

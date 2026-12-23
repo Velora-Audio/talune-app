@@ -10,6 +10,7 @@ mod runtime;
 mod session;
 mod settings;
 mod shell;
+mod still_cover_cache;
 mod theme;
 mod tray;
 mod ui;
