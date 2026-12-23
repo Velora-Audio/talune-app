@@ -4,11 +4,11 @@
 
 | Repo | Papel |
 |---|---|
-| `Velora Audio/talune-core` | API TIDAL, engine dispatch/pipe, library, playback, player |
-| `Velora Audio/talune-audio` | Saída de áudio por plataforma (Linux ALSA, Windows, Apple) |
-| `Velora Audio/talune-protocol` | Protocolo `talune-protocol` |
-| `Velora Audio/talune-design` | Tokens e design system (fonte do CSS) |
-| `Velora Audio/talune-app` | Cliente Svelte atual: referência visual 1:1 (CSS + `.svelte`) |
+| `Velora Audio/source/talune-core` | API TIDAL, engine dispatch/pipe, library, playback, player |
+| `Velora Audio/source/talune-audio` | Saída de áudio por plataforma (Linux ALSA, Windows, Apple) |
+| `Velora Audio/source/talune-protocol` | Protocolo `talune-protocol` |
+| `Velora Audio/source/talune-design` | Tokens e design system (fonte do CSS) |
+| `Velora Audio/source/talune-app` | Cliente Svelte atual: referência visual 1:1 (CSS + `.svelte`) |
 
 Arquitetura alvo (ruling 2026-12-11): **tudo é crate separado, reutilizável
 por qualquer projeto terceiro.** O Talune-GPUI é só a casca GPUI que consome
