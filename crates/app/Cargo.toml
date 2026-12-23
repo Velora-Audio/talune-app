@@ -25,6 +25,7 @@ talune-engine-dispatch = { workspace = true }
 talune-engine-pipe = { workspace = true }
 talune-tidal = { workspace = true }
 talune-engine = { workspace = true }
+talune-lastfm = { workspace = true }
 talune-platform = { workspace = true }
 audio-out = { workspace = true }
 serde = { workspace = true }
@@ -36,13 +37,30 @@ open = { workspace = true }
 anyhow = { workspace = true }
 # Conversão RGB->RGBA dos quadros da capa animada (já na árvore via gpui).
 image = { workspace = true }
+# Data civil local dos grupos do feed (P04).
+jiff = { workspace = true }
+# utimensat do encosto no mtime (LRU do cache das capas animadas, P24).
+libc = { workspace = true }
+# Bandeja do sistema via gpui-tray 0.3.0 pinado (P21, spike): backend
+# `gpui-kit` (gpui-pre, mesma árvore vendorizada) + `menu-state`
+# (checked/disabled do menu refletem o estado).
+gpui-tray = { version = "=0.3.0", default-features = false, features = ["gpui-kit", "menu-state"] }
 
 [dev-dependencies]
 ttf-parser = { workspace = true }
 tempfile = { workspace = true }
+talune-tidal = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus = "0.9"
+
+# Leitura do accent do SO (UISettings) — permitida pelo brief (P20).
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
+
+# Leitura do accent do SO (NSColor controlAccentColor) — idem.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", features = ["NSColor", "NSColorSpace", "objc2-core-foundation"] }
 
 [lints]
 workspace = true

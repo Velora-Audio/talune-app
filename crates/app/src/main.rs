@@ -1,14 +1,18 @@
+mod cover_cache;
 mod fake;
 mod globalmenu;
 mod gpu;
 mod http;
 mod i18n;
+mod lastfm_auth;
 mod play;
 mod runtime;
 mod session;
 mod settings;
 mod shell;
+mod still_cover_cache;
 mod theme;
+mod tray;
 mod ui;
 mod video_cover;
 
@@ -26,6 +30,256 @@ fn bounds_iniciais(salvo: Option<&settings::JanelaEstado>) -> Option<(f32, f32, 
         return None;
     }
     Some((salvo.x, salvo.y, salvo.w, salvo.h, salvo.maximizada))
+}
+
+/// Vigia o tema do SO e atualiza o global [`theme::NativeTheme`] quando
+/// muda. Linux: sinal `Settings.Changed` do portal via D-Bus (crate já
+/// presente). macOS/Windows: thread de polling do snapshot (a fonte
+/// macOS não tem canal de notificação acessível sem classe observadora
+/// ObjC; o `appearance_changed` da shell relê em paralelo).
+#[cfg(target_os = "linux")]
+fn spawn_native_watcher(cx: &mut gpui_kit::App) {
+    let (tx, rx) = async_channel::unbounded::<theme::native::NativeSnapshot>();
+    std::thread::spawn(move || {
+        let Ok(conn) = dbus::ffidisp::Connection::new_session() else {
+            log::warn!("accent do SO: sem sessao D-Bus para o vigia do portal");
+            return;
+        };
+        let regra = "sender='org.freedesktop.portal.Desktop',\
+            interface='org.freedesktop.portal.Settings',member='Changed'";
+        if let Err(e) = conn.add_match(regra) {
+            log::warn!("accent do SO: AddMatch do portal recusado: {e}");
+            return;
+        }
+        for msg in conn.incoming(1000) {
+            let membro = msg.member().map(|m| m.to_string());
+            if msg.msg_type() == dbus::MessageType::Signal && membro.as_deref() == Some("Changed") {
+                let snap = theme::native::snapshot();
+                if tx.send_blocking(snap).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    cx.spawn(async move |cx| {
+        while let Ok(snap) = rx.recv().await {
+            cx.update(|cx| theme::atualizar_snapshot(cx, snap));
+        }
+    })
+    .detach();
+}
+
+#[cfg(not(target_os = "linux"))]
+fn spawn_native_watcher(cx: &mut gpui_kit::App) {
+    let (tx, rx) = async_channel::unbounded::<theme::native::NativeSnapshot>();
+    std::thread::spawn(move || {
+        let mut ultimo = theme::native::snapshot();
+        if tx.send_blocking(ultimo).is_err() {
+            return;
+        }
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            let snap = theme::native::snapshot();
+            if snap != ultimo {
+                ultimo = snap;
+                if tx.send_blocking(snap).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    cx.spawn(async move |cx| {
+        while let Ok(snap) = rx.recv().await {
+            cx.update(|cx| theme::atualizar_snapshot(cx, snap));
+        }
+    })
+    .detach();
+}
+
+/// Parâmetros para abrir a janela principal — reusados pela bandeja ao
+/// reabrir (`mostrar_janela`).
+#[derive(Clone)]
+pub(crate) struct ParamsJanela {
+    settings: crate::settings::Settings,
+    dirs: Option<talune_platform::paths::AppDirs>,
+    gpu_label: String,
+    seed_artist: Option<u64>,
+    seed_album: Option<u64>,
+    para_bandeja: bool,
+}
+
+/// Fecha a janela ou a esconde (MVP: minimiza) para a bandeja. Devolve
+/// se o fechamento pode seguir (`on_window_should_close`).
+pub(crate) fn fechar_ou_esconder(window: &mut gpui_kit::Window, para_bandeja: bool) -> bool {
+    if para_bandeja {
+        window.minimize_window();
+        false
+    } else {
+        true
+    }
+}
+
+/// Traz a janela principal para a frente; se ela fechou de verdade,
+/// reabre com os mesmos parâmetros.
+pub(crate) fn mostrar_janela(cx: &mut gpui_kit::App, params: &ParamsJanela) {
+    let janela = cx
+        .try_global::<crate::tray::JanelaPrincipal>()
+        .map(|janela| janela.0);
+    if let Some(janela) = janela
+        && cx
+            .update_window(janela, |_, window, _| {
+                window.activate_window();
+            })
+            .is_ok()
+    {
+        return;
+    }
+    let _ = abrir_janela(cx, params, true);
+}
+
+/// Abre a janela principal (geometria salva, GPU dedicada, sementes de
+/// rota), registra o gancho de fechar-para-bandeja e publica a alça no
+/// global [`crate::tray::JanelaPrincipal`].
+fn abrir_janela(
+    cx: &mut gpui_kit::App,
+    params: &ParamsJanela,
+    fell_back: bool,
+) -> anyhow::Result<(
+    gpui_kit::AnyWindowHandle,
+    gpui_kit::Entity<crate::shell::Shell>,
+)> {
+    // `TALUNE_SCREEN="3520,0"` abre a janela no monitor cuja origem
+    // é o par (x, y) dado — no Wayland o cliente não escolhe a
+    // posição, mas escolhe em qual display a janela nasce.
+    let display_id = std::env::var("TALUNE_SCREEN").ok().and_then(|valor| {
+        let (x, y) = valor.split_once(',')?;
+        let origem = gpui_kit::point(
+            px(x.trim().parse::<f32>().ok()?),
+            px(y.trim().parse::<f32>().ok()?),
+        );
+        cx.displays()
+            .into_iter()
+            .find(|d| d.bounds().origin == origem)
+            .map(|d| d.id())
+    });
+    // Geometria salva volta onde o display contém o ponto; senão
+    // centraliza com o tamanho salvo (o Wayland pode ignorar a
+    // origem, mas o tamanho restaurado continua valendo).
+    let restaurado = bounds_iniciais(params.settings.window_state.as_ref());
+    let bounds = match restaurado {
+        Some((x, y, w, h, _)) => {
+            let origem = gpui_kit::point(px(x), px(y));
+            let tamanho = size(px(w), px(h));
+            let ponto_no_display = cx
+                .displays()
+                .into_iter()
+                .any(|d| d.bounds().contains(&origem));
+            if ponto_no_display {
+                gpui_kit::Bounds {
+                    origin: origem,
+                    size: tamanho,
+                }
+            } else {
+                gpui_kit::Bounds::centered(display_id, tamanho, cx)
+            }
+        }
+        None => gpui_kit::Bounds::centered(display_id, size(px(1280.0), px(800.0)), cx),
+    };
+    let gpu_label = params.gpu_label.clone();
+    let app_settings = params.settings.clone();
+    let app_dirs = params.dirs.clone();
+    let seed_artist = params.seed_artist;
+    let seed_album = params.seed_album;
+    let options = gpui_kit::WindowOptions {
+        window_bounds: Some(match restaurado {
+            Some((_, _, _, _, true)) => WindowBounds::Maximized(bounds),
+            _ => WindowBounds::Windowed(bounds),
+        }),
+        // Moldura própria (Client) em todos os sistemas.
+        titlebar: Some(gpui_kit::TitlebarOptions {
+            title: Some("Talune".into()),
+            appears_transparent: true,
+            traffic_light_position: Some(gpui_kit::point(px(22.0), px(30.0))),
+        }),
+        // Como no Tauri no Windows: Linux desenha a barra;
+        // macOS usa traffic lights nativas em (22, 30).
+        window_decorations: Some(gpui_kit::WindowDecorations::Client),
+        app_owns_titlebar_drag: true,
+        // Mesmo app_id do Tauri: Plasma/GNOME casam ícone,
+        // regras de janela e agrupamento por este id.
+        app_id: Some("com.talune.client".into()),
+        window_background: if app_settings.transparency {
+            if cfg!(target_os = "macos") {
+                gpui_kit::WindowBackgroundAppearance::Blurred
+            } else if cfg!(target_os = "windows") {
+                gpui_kit::WindowBackgroundAppearance::MicaBackdrop
+            } else {
+                gpui_kit::WindowBackgroundAppearance::Opaque
+            }
+        } else {
+            gpui_kit::WindowBackgroundAppearance::Opaque
+        },
+        display_id,
+        ..Default::default()
+    };
+    let (handle, shell) = gpui_kit::open_window(options, cx, move |window, cx| {
+        let api = session::restore_api();
+        let shell = cx.new(|cx| {
+            Shell::new(
+                window,
+                cx,
+                api.clone(),
+                app_settings.clone(),
+                app_dirs.clone(),
+                fell_back,
+                gpu_label,
+            )
+        });
+        let shell_seed = shell.clone();
+        let shell_seed_album = shell.clone();
+        let api_album = api.clone();
+        if let (Some(id), Some(api)) = (seed_artist, api) {
+            let load =
+                crate::runtime::spawn(async move { api.artist(talune_model::ArtistId(id)).await });
+            cx.spawn(async move |cx| {
+                if let Ok(Ok(artist)) = load.await {
+                    let card = shell::card_of_artist(&artist);
+                    shell_seed.update(cx, |shell, cx| {
+                        shell.open_detail(&card, cx);
+                    });
+                } else {
+                    log::warn!("seed --artist falhou (rede/token?)");
+                }
+            })
+            .detach();
+        }
+        if let (Some(id), Some(api)) = (seed_album, api_album) {
+            let load =
+                crate::runtime::spawn(async move { api.album(talune_model::AlbumId(id)).await });
+            cx.spawn(async move |cx| {
+                if let Ok(Ok(album)) = load.await {
+                    let card = shell::card_of_album(&album);
+                    shell_seed_album.update(cx, |shell, cx| {
+                        shell.open_detail(&card, cx);
+                    });
+                } else {
+                    log::warn!("seed --album falhou (rede/token?)");
+                }
+            })
+            .detach();
+        }
+        shell
+    })?;
+    // Fechar com a bandeja ligada esconde (minimiza) em vez de sair.
+    let para_bandeja = params.para_bandeja;
+    let _ = cx.update_window(handle, |_, window, cx| {
+        window.on_window_should_close(cx, move |window, _| {
+            crate::fechar_ou_esconder(window, para_bandeja)
+        });
+    });
+    cx.set_global(crate::tray::JanelaPrincipal(handle));
+    cx.set_global(crate::tray::AlcaShell(shell.downgrade()));
+    Ok((handle, shell))
 }
 
 fn main() {
@@ -108,147 +362,127 @@ fn main() {
     } else {
         "padrão do sistema".to_string()
     };
+    // `--minimized`: abre já minimizado (entrada de autostart da bandeja).
+    let minimizado = args.iter().any(|a| a == "--minimized");
+
+    // Instância única: segunda cópia pede foco à primeira e sai sem janela.
+    // A guarda sobrevive no `Arc` até o fim do `main` (o lock do slot cai
+    // com ela); a tarefa do laço drena `commands` via `guarda_cmd`.
+    let Some(guarda_instancia) = talune_platform::instance::claim("talune", "") else {
+        #[cfg(unix)]
+        {
+            let _ = talune_platform::instance::send("talune", "", "show");
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("outra cópia do Talune já está em execução");
+        }
+        return;
+    };
+    // `Mutex`: o `Receiver` da guarda é `Send` mas não `Sync`; o dreno
+    // roda só no laço principal, então o lock nunca contende de verdade.
+    let guarda = std::sync::Arc::new(std::sync::Mutex::new(guarda_instancia));
+    // Acorda o laço quando outra execução manda comando (a thread do
+    // listener nunca toca o estado do app; o dreno roda no laço).
+    let (tx_acorda, rx_acorda) = async_channel::unbounded::<()>();
+    guarda
+        .lock()
+        .unwrap_or_else(|envenenado| envenenado.into_inner())
+        .set_waker(move || {
+            let _ = tx_acorda.send_blocking(());
+        });
+    let guarda_cmd = guarda.clone();
+
+    // Autostart: preserva a escolha do usuário, refrescando a entrada para
+    // o executável atual (só o perfil padrão sincroniza).
+    if talune_platform::autostart::supported() && talune_platform::autostart::is_enabled() {
+        let _ = talune_platform::autostart::sync(true, app_settings.fechar_para_bandeja, "");
+    }
+
+    // Com fechar-para-bandeja ligado, fechar a última janela não sai:
+    // só o Sair da bandeja encerra.
+    let quit_mode = if app_settings.fechar_para_bandeja {
+        gpui_kit::QuitMode::Explicit
+    } else {
+        gpui_kit::QuitMode::default()
+    };
     gpui_kit::application()
         .with_assets(theme::AppAssets)
+        .with_quit_mode(quit_mode)
         .run(move |cx| {
             gpui_kit::init(cx);
-            theme::init(cx);
+            theme::init(cx, theme::native::snapshot(), app_settings.accent_system);
+            spawn_native_watcher(cx);
             http::install(cx);
 
-            // `TALUNE_SCREEN="3520,0"` abre a janela no monitor cuja origem
-            // é o par (x, y) dado — no Wayland o cliente não escolhe a
-            // posição, mas escolhe em qual display a janela nasce.
-            let display_id = std::env::var("TALUNE_SCREEN").ok().and_then(|valor| {
-                let (x, y) = valor.split_once(',')?;
-                let origem = gpui_kit::point(
-                    px(x.trim().parse::<f32>().ok()?),
-                    px(y.trim().parse::<f32>().ok()?),
-                );
-                cx.displays()
-                    .into_iter()
-                    .find(|d| d.bounds().origin == origem)
-                    .map(|d| d.id())
-            });
-            // Geometria salva volta onde o display contém o ponto; senão
-            // centraliza com o tamanho salvo (o Wayland pode ignorar a
-            // origem, mas o tamanho restaurado continua valendo).
-            let restaurado = bounds_iniciais(app_settings.window_state.as_ref());
-            let bounds = match restaurado {
-                Some((x, y, w, h, _)) => {
-                    let origem = gpui_kit::point(px(x), px(y));
-                    let tamanho = size(px(w), px(h));
-                    let ponto_no_display = cx
-                        .displays()
-                        .into_iter()
-                        .any(|d| d.bounds().contains(&origem));
-                    if ponto_no_display {
-                        gpui_kit::Bounds {
-                            origin: origem,
-                            size: tamanho,
-                        }
-                    } else {
-                        gpui_kit::Bounds::centered(display_id, tamanho, cx)
-                    }
-                }
-                None => gpui_kit::Bounds::centered(display_id, size(px(1280.0), px(800.0)), cx),
+            let params = ParamsJanela {
+                settings: app_settings.clone(),
+                dirs: app_dirs.clone(),
+                gpu_label,
+                seed_artist,
+                seed_album,
+                para_bandeja: app_settings.fechar_para_bandeja,
             };
-            let open = |cx: &mut gpui_kit::App, fell_back: bool| {
-                let gpu_label = gpu_label.clone();
-                let app_settings = app_settings.clone();
-                let app_dirs = app_dirs.clone();
-                let options = gpui_kit::WindowOptions {
-                    window_bounds: Some(match restaurado {
-                        Some((_, _, _, _, true)) => WindowBounds::Maximized(bounds),
-                        _ => WindowBounds::Windowed(bounds),
-                    }),
-                    // Moldura própria (Client) em todos os sistemas.
-                    titlebar: Some(gpui_kit::TitlebarOptions {
-                        title: Some("Talune".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui_kit::point(px(22.0), px(30.0))),
-                    }),
-                    // Como no Tauri no Windows: Linux desenha a barra;
-                    // macOS usa traffic lights nativas em (22, 30).
-                    window_decorations: Some(gpui_kit::WindowDecorations::Client),
-                    app_owns_titlebar_drag: true,
-                    // Mesmo app_id do Tauri: Plasma/GNOME casam ícone,
-                    // regras de janela e agrupamento por este id.
-                    app_id: Some("com.talune.client".into()),
-                    window_background: if app_settings.transparency {
-                        if cfg!(target_os = "macos") {
-                            gpui_kit::WindowBackgroundAppearance::Blurred
-                        } else if cfg!(target_os = "windows") {
-                            gpui_kit::WindowBackgroundAppearance::MicaBackdrop
-                        } else {
-                            gpui_kit::WindowBackgroundAppearance::Opaque
-                        }
-                    } else {
-                        gpui_kit::WindowBackgroundAppearance::Opaque
-                    },
-                    display_id,
-                    ..Default::default()
-                };
-                gpui_kit::open_window(options, cx, move |window, cx| {
-                    let api = session::restore_api();
-                    let shell = cx.new(|cx| {
-                        Shell::new(
-                            window,
-                            cx,
-                            api.clone(),
-                            app_settings.clone(),
-                            app_dirs.clone(),
-                            fell_back,
-                            gpu_label,
-                        )
-                    });
-                    let shell_seed = shell.clone();
-                    let shell_seed_album = shell.clone();
-                    let api_album = api.clone();
-                    if let (Some(id), Some(api)) = (seed_artist, api) {
-                        let load = crate::runtime::spawn(async move {
-                            api.artist(talune_model::ArtistId(id)).await
-                        });
-                        cx.spawn(async move |cx| {
-                            if let Ok(Ok(artist)) = load.await {
-                                let card = shell::card_of_artist(&artist);
-                                let _ = shell_seed.update(cx, |shell, cx| {
-                                    shell.open_detail(&card, cx);
-                                });
-                            } else {
-                                log::warn!("seed --artist falhou (rede/token?)");
-                            }
-                        })
-                        .detach();
-                    }
-                    if let (Some(id), Some(api)) = (seed_album, api_album) {
-                        let load = crate::runtime::spawn(async move {
-                            api.album(talune_model::AlbumId(id)).await
-                        });
-                        cx.spawn(async move |cx| {
-                            if let Ok(Ok(album)) = load.await {
-                                let card = shell::card_of_album(&album);
-                                let _ = shell_seed_album.update(cx, |shell, cx| {
-                                    shell.open_detail(&card, cx);
-                                });
-                            } else {
-                                log::warn!("seed --album falhou (rede/token?)");
-                            }
-                        })
-                        .detach();
-                    }
-                    shell
-                })
-            };
-            if let Err(error) = open(cx, false) {
+            if let Err(error) = abrir_janela(cx, &params, false) {
                 if gpu::should_retry_without_dri_prime(applied_dri_prime, true) {
                     log::warn!("GPU dedicada indisponível; usando a GPU padrão ({error})");
                     // SAFETY: ainda não há janela; o carregador relê o ambiente.
                     unsafe { std::env::remove_var(gpu::DRI_PRIME_VAR) };
-                    open(cx, true).expect("failed to open window");
+                    abrir_janela(cx, &params, true).expect("failed to open window");
                 } else {
                     panic!("failed to open window: {error}");
                 }
             }
+            if minimizado {
+                let janela = cx
+                    .try_global::<crate::tray::JanelaPrincipal>()
+                    .map(|janela| janela.0);
+                if let Some(janela) = janela {
+                    let _ = cx.update_window(janela, |_, window, _| {
+                        window.minimize_window();
+                    });
+                }
+            }
+            let com_bandeja = params.para_bandeja;
+            let params_cmd = params.clone();
+            if let Err(error) = crate::tray::instalar(cx, params) {
+                log::warn!("bandeja indisponível: {error}");
+                // Sem bandeja real, fechar-para-bandeja vetaria a saída
+                // sem deixar escape: volta ao padrão (sair ao fechar).
+                if com_bandeja {
+                    cx.set_quit_mode(gpui_kit::QuitMode::default());
+                }
+            }
+            // Drena os comandos da instância única no laço do app: `show`
+            // (2ª cópia) vira mostrar_janela; sem guarda o canal já nasce
+            // morto e a tarefa encerra de uma vez.
+            cx.spawn(async move |cx| {
+                use std::sync::mpsc::TryRecvError as Tentativa;
+                use talune_platform::instance::ControlCommand as Comando;
+                loop {
+                    let mut mostrar = false;
+                    loop {
+                        let pedido = guarda_cmd
+                            .lock()
+                            .unwrap_or_else(|envenenado| envenenado.into_inner())
+                            .commands
+                            .try_recv();
+                        match pedido {
+                            Ok(Comando::Show) => mostrar = true,
+                            Ok(_) => {}
+                            Err(Tentativa::Empty) => break,
+                            Err(Tentativa::Disconnected) => return,
+                        }
+                    }
+                    if mostrar {
+                        cx.update(|cx| crate::mostrar_janela(cx, &params_cmd));
+                    }
+                    if rx_acorda.recv().await.is_err() {
+                        return;
+                    }
+                }
+            })
+            .detach();
         });
 }
 

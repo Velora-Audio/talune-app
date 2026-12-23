@@ -130,6 +130,11 @@ impl TidalApi {
         &self.tokens
     }
 
+    /// O cliente HTTP da API, para as letras do LRCLIB (fora do OpenAPI).
+    pub(crate) fn http_client(&self) -> reqwest::Client {
+        self.http.clone()
+    }
+
     /// GET decodificado com as regras do TIDAL. `path` é relativo à base e
     /// não leva query; ela vem em `query` (o `countryCode` é acrescentado).
     pub async fn get_json<T: DeserializeOwned>(

@@ -61,6 +61,35 @@ pub(crate) fn url_redimensionada(url: &str, tamanho: u32) -> String {
     }
 }
 
+/// A URL canônica da capa fixa: sempre o teto servido de 1280 — uma
+/// URL, um arquivo no cache, qualquer que seja o tamanho pintado na
+/// tela (o `img` reduz o resto na pintura). Só troca o sufixo
+/// `{N}x{N}.jpg`; fora desse padrão volta intacta (inventar URL dá 404
+/// e mistura capas distintas sob o mesmo prefixo).
+pub(crate) fn url_canonica_1280(url: &str) -> String {
+    match url.rfind('/') {
+        Some(i) if eh_tamanho_jpg(&url[i + 1..]) => {
+            format!("{}/1280x1280.jpg", &url[..i])
+        }
+        _ => url.to_string(),
+    }
+}
+
+/// Se `cauda` é um segmento "{lado}x{lado}.jpg" (o tamanho quadrado
+/// servido das capas fixas; espelha `eh_tamanho_mp4` dos mp4).
+fn eh_tamanho_jpg(cauda: &str) -> bool {
+    let Some(base) = cauda.strip_suffix(".jpg") else {
+        return false;
+    };
+    let Some((largura, altura)) = base.split_once('x') else {
+        return false;
+    };
+    !largura.is_empty()
+        && !altura.is_empty()
+        && largura == altura
+        && largura.bytes().all(|b| b.is_ascii_digit())
+}
+
 fn truncar_rotulo(texto: &str, maximo: usize) -> String {
     if texto.chars().count() <= maximo {
         texto.to_string()
@@ -164,6 +193,9 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
 }
 
 #[allow(dead_code)]
+// 11 args espelham os campos da linha; agrupar em struct tocaria os
+// call sites em shell/mod.rs sem ganho (P00b).
+#[allow(clippy::too_many_arguments)]
 pub fn linha_faixa(
     idx: usize,
     name: &str,
@@ -229,11 +261,11 @@ pub fn linha_faixa(
                 .min_w_0()
                 .child(
                     div()
-                        .overflow_hidden()
+                        .truncate()
                         .text_size(px(14.0))
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(if tocando {
-                            gpui_kit::rgba(color::ACCENT)
+                            gpui_kit::rgba(crate::theme::accent_or_brand(cx))
                         } else {
                             gpui_kit::rgba(color::TEXT_PRIMARY)
                         })
@@ -242,7 +274,7 @@ pub fn linha_faixa(
                 .when(artist.is_some(), |d| {
                     d.child(
                         div()
-                            .overflow_hidden()
+                            .truncate()
                             .text_size(px(12.0))
                             .text_color(gpui_kit::rgba(color::TEXT_MUTED))
                             .child(artist.unwrap_or_default().to_string()),
@@ -275,11 +307,40 @@ pub fn linha_faixa(
                         "bx-heart"
                     },
                     if curtido {
-                        color::ACCENT
+                        crate::theme::accent_or_brand(cx)
                     } else {
                         color::TEXT_SECONDARY
                     },
                     16.0,
                 )),
         )
+}
+
+#[cfg(test)]
+mod canonica_tests {
+    use super::*;
+
+    #[test]
+    fn url_canonica_1280_fixa_o_teto() {
+        assert_eq!(
+            url_canonica_1280("https://resources.tidal.com/images/a1b2/c3d4/640x640.jpg"),
+            "https://resources.tidal.com/images/a1b2/c3d4/1280x1280.jpg"
+        );
+        assert_eq!(
+            url_canonica_1280("https://resources.tidal.com/images/a1b2/c3d4/80x80.jpg"),
+            "https://resources.tidal.com/images/a1b2/c3d4/1280x1280.jpg"
+        );
+        // Fora do padrão, não inventa: volta como veio — inclusive
+        // `.jpg` sem dimensão (era reescrito para 1280 e dava 404).
+        assert_eq!(url_canonica_1280("https://x/y.png"), "https://x/y.png");
+        assert_eq!(
+            url_canonica_1280("https://x/capa.jpg"),
+            "https://x/capa.jpg"
+        );
+        assert_eq!(
+            url_canonica_1280("https://x/640x480.jpg"),
+            "https://x/640x480.jpg"
+        );
+        assert_eq!(url_canonica_1280("sem-barra"), "sem-barra");
+    }
 }

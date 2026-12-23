@@ -67,26 +67,32 @@ pub struct Settings {
     /// Playlists fixadas no topo da lista da sidebar (uuids, em ordem).
     #[serde(default)]
     pub pinned_playlists: Vec<String>,
-    /// Última faixa exibida na barra (restaura sem depender do engine).
+    /// Scrobble no last.fm (desligado por padrão: exige chave da API).
     #[serde(default)]
-    pub last_track: Option<LastTrack>,
+    pub lastfm_enabled: bool,
+    /// Chave pública da API last.fm (o segredo fica só no cofre).
+    #[serde(default)]
+    pub lastfm_key: String,
     /// Geometria salva da janela (tamanho/posição/maximizado), como o
     /// window-state do Tauri; posição só volta onde o compositor a expõe.
     #[serde(default)]
     pub window_state: Option<JanelaEstado>,
-}
-
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct LastTrack {
-    pub id: u64,
-    pub title: String,
-    pub artist: String,
-    pub duration_secs: u32,
-    pub cover: Option<String>,
-    pub album_id: Option<u64>,
-    pub album_title: String,
-    pub artist_ids: Vec<u64>,
-    pub context: String,
+    /// Teto do cache em disco das capas animadas, em GB (1 GB por
+    /// padrão); 0 cai no sem-limite (nunca evicta).
+    #[serde(default = "default_cover_cache_max_gb")]
+    pub cover_cache_max_gb: f64,
+    /// Sem limite de disco para o cache das capas animadas: ligado,
+    /// nunca evicta.
+    #[serde(default)]
+    pub cover_cache_unlimited: bool,
+    /// Accent do sistema operacional no lugar do da marca (desligado
+    /// por padrão: a marca é o contrato visual).
+    #[serde(default)]
+    pub accent_system: bool,
+    /// Fechar a janela esconde (minimiza) para a bandeja em vez de sair
+    /// (desligado por padrão: fechar sai do app).
+    #[serde(default)]
+    pub fechar_para_bandeja: bool,
 }
 
 /// Geometria persistida da janela entre sessões.
@@ -115,6 +121,10 @@ fn default_quality() -> String {
     "lossless".into()
 }
 
+fn default_cover_cache_max_gb() -> f64 {
+    1.0
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -129,15 +139,143 @@ impl Default for Settings {
             player_mode: "compacta".into(),
             quality_badge: true,
             transparency: false,
+            lastfm_enabled: false,
+            lastfm_key: String::new(),
             audio_device: "default".into(),
             pinned_playlists: Vec::new(),
-            last_track: None,
             window_state: None,
+            cover_cache_max_gb: default_cover_cache_max_gb(),
+            cover_cache_unlimited: false,
+            accent_system: false,
+            fechar_para_bandeja: false,
         }
     }
 }
 
 impl Settings {
+    /// As settings fora do bootstrap como linhas `(chave, valor)` para o
+    /// banco da conta (migração 12): cada valor é o JSON do campo, como
+    /// no `settings.json`. O bootstrap do aparelho (`prefer_discrete_gpu`,
+    /// `locale`, `ui_scale`, `window_state`) fica só no JSON e nunca vira
+    /// linha — é dele que o app abre antes de qualquer login.
+    pub fn to_kv_rows(&self) -> Vec<(String, String)> {
+        fn linha(chave: &str, valor: impl serde::Serialize) -> (String, String) {
+            (
+                chave.to_string(),
+                serde_json::to_string(&valor).unwrap_or_default(),
+            )
+        }
+        vec![
+            linha("quality", &self.quality),
+            linha("crossfade_secs", self.crossfade_secs),
+            linha("filter_explicit", self.filter_explicit),
+            linha("sidebar_recolhida", self.sidebar_recolhida),
+            linha("animated_covers", self.animated_covers),
+            linha("player_mode", &self.player_mode),
+            linha("quality_badge", self.quality_badge),
+            linha("transparency", self.transparency),
+            linha("audio_device", &self.audio_device),
+            linha("pinned_playlists", &self.pinned_playlists),
+            linha("lastfm_enabled", self.lastfm_enabled),
+            linha("lastfm_key", &self.lastfm_key),
+            linha("cover_cache_max_gb", self.cover_cache_max_gb),
+            linha("cover_cache_unlimited", self.cover_cache_unlimited),
+            linha("accent_system", self.accent_system),
+            linha("fechar_para_bandeja", self.fechar_para_bandeja),
+        ]
+    }
+
+    /// Aplica as linhas do banco sobre as settings correntes; chave
+    /// desconhecida ou valor ilegível é ignorada (linha de versão mais
+    /// nova ou corrompida não derruba o boot).
+    pub fn apply_kv_rows(&mut self, rows: &[(String, String)]) {
+        for (chave, valor) in rows {
+            match chave.as_str() {
+                "quality" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.quality = v;
+                    }
+                }
+                "crossfade_secs" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.crossfade_secs = v;
+                    }
+                }
+                "filter_explicit" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.filter_explicit = v;
+                    }
+                }
+                "sidebar_recolhida" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.sidebar_recolhida = v;
+                    }
+                }
+                "animated_covers" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.animated_covers = v;
+                    }
+                }
+                "player_mode" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.player_mode = v;
+                    }
+                }
+                "quality_badge" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.quality_badge = v;
+                    }
+                }
+                "transparency" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.transparency = v;
+                    }
+                }
+                "audio_device" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.audio_device = v;
+                    }
+                }
+                "pinned_playlists" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.pinned_playlists = v;
+                    }
+                }
+                "lastfm_enabled" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.lastfm_enabled = v;
+                    }
+                }
+                "lastfm_key" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.lastfm_key = v;
+                    }
+                }
+                "cover_cache_max_gb" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.cover_cache_max_gb = v;
+                    }
+                }
+                "cover_cache_unlimited" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.cover_cache_unlimited = v;
+                    }
+                }
+                "accent_system" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.accent_system = v;
+                    }
+                }
+                "fechar_para_bandeja" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.fechar_para_bandeja = v;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     pub fn load(dirs: &AppDirs) -> Settings {
         let path = dirs.config.join("settings.json");
         let Ok(text) = std::fs::read_to_string(&path) else {
@@ -229,6 +367,151 @@ mod tests {
         assert_eq!(settings.locale, Locale::Es);
         assert!(settings.prefer_discrete_gpu);
         assert_eq!(settings.ui_scale, 1.0);
+    }
+
+    #[test]
+    fn settings_kv_roundtrip_preserva_valores() {
+        let origem = Settings {
+            prefer_discrete_gpu: false,
+            locale: Locale::Es,
+            ui_scale: 1.25,
+            quality: "low".into(),
+            crossfade_secs: 6,
+            filter_explicit: true,
+            sidebar_recolhida: true,
+            animated_covers: false,
+            player_mode: "completa".into(),
+            quality_badge: false,
+            transparency: true,
+            audio_device: "hw:1".into(),
+            pinned_playlists: vec!["a".into(), "b".into()],
+            lastfm_enabled: true,
+            lastfm_key: "segredo".into(),
+            cover_cache_max_gb: 0.5,
+            cover_cache_unlimited: true,
+            accent_system: true,
+            fechar_para_bandeja: true,
+            ..Settings::default()
+        };
+        let linhas = origem.to_kv_rows();
+
+        // O bootstrap do aparelho nunca vira linha do banco.
+        for chave in ["prefer_discrete_gpu", "locale", "ui_scale", "window_state"] {
+            assert!(
+                !linhas.iter().any(|(k, _)| k == chave),
+                "bootstrap no banco: {chave}"
+            );
+        }
+
+        let mut destino = Settings::default();
+        destino.apply_kv_rows(&linhas);
+        assert_eq!(destino.quality, "low");
+        assert_eq!(destino.crossfade_secs, 6);
+        assert!(destino.filter_explicit);
+        assert!(destino.sidebar_recolhida);
+        assert!(!destino.animated_covers);
+        assert_eq!(destino.player_mode, "completa");
+        assert!(!destino.quality_badge);
+        assert!(destino.transparency);
+        assert_eq!(destino.audio_device, "hw:1");
+        assert_eq!(destino.pinned_playlists, ["a", "b"]);
+        assert!(destino.lastfm_enabled);
+        assert_eq!(destino.lastfm_key, "segredo");
+        assert_eq!(destino.cover_cache_max_gb, 0.5);
+        assert!(destino.cover_cache_unlimited);
+        assert!(destino.accent_system);
+        assert!(destino.fechar_para_bandeja);
+        // O bootstrap de quem aplica fica intacto.
+        assert!(destino.prefer_discrete_gpu);
+        assert_eq!(destino.locale, Locale::PtBr);
+        assert_eq!(destino.ui_scale, 1.0);
+        assert_eq!(destino.window_state, None);
+
+        // Chave desconhecida ou valor ilegível não derruba nem suja.
+        destino.apply_kv_rows(&[
+            ("campo_do_futuro".into(), "1".into()),
+            ("quality".into(), "{ilegal".into()),
+        ]);
+        assert_eq!(destino.quality, "low");
+    }
+
+    #[test]
+    fn accent_system_roundtrip_preserva_valor() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            accent_system: true,
+            ..Settings::default()
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert_eq!(Settings::load(&dirs), settings);
+        assert!(Settings::load(&dirs).accent_system);
+    }
+
+    #[test]
+    fn accent_system_default_false_em_json_antigo() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        fs::create_dir_all(&dirs.config).unwrap();
+        fs::write(dirs.config.join("settings.json"), r#"{"locale":"es"}"#).unwrap();
+
+        let settings = Settings::load(&dirs);
+
+        assert!(!settings.accent_system);
+        assert!(!Settings::default().accent_system);
+    }
+
+    #[test]
+    fn fechar_para_bandeja_roundtrip_preserva_valor() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            fechar_para_bandeja: true,
+            ..Settings::default()
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert_eq!(Settings::load(&dirs), settings);
+        assert!(Settings::load(&dirs).fechar_para_bandeja);
+    }
+
+    #[test]
+    fn fechar_para_bandeja_default_false_em_json_antigo() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        fs::create_dir_all(&dirs.config).unwrap();
+        fs::write(dirs.config.join("settings.json"), r#"{"locale":"es"}"#).unwrap();
+
+        let settings = Settings::load(&dirs);
+
+        assert!(!settings.fechar_para_bandeja);
+        assert!(!Settings::default().fechar_para_bandeja);
+    }
+
+    #[test]
+    fn cover_cache_defaults_to_1gb_limited() {
+        let settings = Settings::default();
+
+        assert_eq!(settings.cover_cache_max_gb, 1.0);
+        assert!(!settings.cover_cache_unlimited);
+    }
+
+    #[test]
+    fn cover_cache_roundtrip_preserves_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(dir.path());
+        let settings = Settings {
+            cover_cache_max_gb: 0.5,
+            cover_cache_unlimited: true,
+            ..Settings::default()
+        };
+
+        settings.save(&dirs).unwrap();
+
+        assert_eq!(Settings::load(&dirs), settings);
     }
 
     #[cfg(unix)]

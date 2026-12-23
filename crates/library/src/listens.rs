@@ -573,6 +573,13 @@ mod tests {
             cover: Some("https://img/7.jpg".into()),
             duration_ms: 200_000,
             context: "talune://album/90".into(),
+            position_ms: 0,
+            queue_track_ids: Vec::new(),
+            queue_index: 0,
+            shuffle: false,
+            repeat: "off".into(),
+            saved_ms: 0,
+            listen_started_ms: None,
         };
         lib.set_now_playing_detached(info.clone());
         assert_eq!(block_on(lib.now_playing()).unwrap(), Some(info));

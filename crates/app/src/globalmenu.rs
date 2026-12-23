@@ -33,6 +33,21 @@ pub enum AcaoMenuGlobal {
 }
 
 #[cfg(target_os = "linux")]
+type VarianteMenu = Variant<Box<dyn RefArg>>;
+
+#[cfg(target_os = "linux")]
+type PropsMenu = HashMap<String, VarianteMenu>;
+
+#[cfg(target_os = "linux")]
+type FilhosMenu = Vec<(i32, PropsMenu)>;
+
+#[cfg(target_os = "linux")]
+type EntradasGrupoMenu = Vec<(String, VarianteMenu)>;
+
+#[cfg(target_os = "linux")]
+type GrupoPropsMenu = HashMap<i32, EntradasGrupoMenu>;
+
+#[cfg(target_os = "linux")]
 const BUS_NAME: &str = "com.talune.client";
 #[cfg(target_os = "linux")]
 const OBJECT_PATH: &str = "/com/talune/client/AppMenu";
@@ -120,8 +135,7 @@ fn props(it: &ItemMenu, depth: i32) -> HashMap<String, Variant<Box<dyn RefArg>>>
         p.insert("children-display".into(), var("submenu".to_string()));
         if depth != 0 {
             let prox = if depth < 0 { -1 } else { depth - 1 };
-            let filhos: Vec<(i32, HashMap<String, Variant<Box<dyn RefArg>>>)> =
-                it.children.iter().map(|c| (c.id, props(c, prox))).collect();
+            let filhos: FilhosMenu = it.children.iter().map(|c| (c.id, props(c, prox))).collect();
             p.insert("children".into(), var(filhos));
         }
     }
@@ -129,7 +143,7 @@ fn props(it: &ItemMenu, depth: i32) -> HashMap<String, Variant<Box<dyn RefArg>>>
 }
 
 #[cfg(target_os = "linux")]
-fn achar<'a>(itens: &'a [ItemMenu], id: i32) -> Option<&'a ItemMenu> {
+fn achar(itens: &[ItemMenu], id: i32) -> Option<&ItemMenu> {
     for it in itens {
         if it.id == id {
             return Some(it);
@@ -142,11 +156,7 @@ fn achar<'a>(itens: &'a [ItemMenu], id: i32) -> Option<&'a ItemMenu> {
 }
 
 #[cfg(target_os = "linux")]
-fn layout(
-    estado: &EstadoMenuGlobal,
-    parent: i32,
-    depth: i32,
-) -> Vec<(i32, HashMap<String, Variant<Box<dyn RefArg>>>)> {
+fn layout(estado: &EstadoMenuGlobal, parent: i32, depth: i32) -> FilhosMenu {
     let roots = montar(estado);
     if parent == 0 {
         return roots.iter().map(|r| (r.id, props(r, depth))).collect();
@@ -259,7 +269,7 @@ fn responder(
                 return erro("argumentos invalidos");
             };
             let roots = montar(&estado_de(estado));
-            let mut out: HashMap<i32, Vec<(String, Variant<Box<dyn RefArg>>)>> = HashMap::new();
+            let mut out: GrupoPropsMenu = HashMap::new();
             for id in ids {
                 if let Some(it) = achar(&roots, id) {
                     let p = props(it, 0);
