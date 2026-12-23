@@ -1773,7 +1773,12 @@ fn grupo_botoes(
                 .on_click(
                     cx.listener(move |shell: &mut Shell, _, window, _| match botao {
                         BotaoJanela::Fechar => {
-                            crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja);
+                            // `false` (fechar de verdade) segue removendo:
+                            // o predicado sozinho só veta o fechamento.
+                            if crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja)
+                            {
+                                window.remove_window();
+                            }
                         }
                         BotaoJanela::Minimizar => window.minimize_window(),
                         // No Windows o hit-test nativo (Max) assume o clique.
@@ -1820,7 +1825,12 @@ fn grupo_botoes(
                 .on_click(
                     cx.listener(move |shell: &mut Shell, _, window, _| match botao {
                         BotaoJanela::Fechar => {
-                            crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja);
+                            // `false` (fechar de verdade) segue removendo:
+                            // o predicado sozinho só veta o fechamento.
+                            if crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja)
+                            {
+                                window.remove_window();
+                            }
                         }
                         BotaoJanela::Minimizar => window.minimize_window(),
                         // No Windows o hit-test nativo (Max) assume o clique.

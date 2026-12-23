@@ -365,7 +365,9 @@ fn main() {
     let minimizado = args.iter().any(|a| a == "--minimized");
 
     // Instância única: segunda cópia pede foco à primeira e sai sem janela.
-    let Some(_guarda_instancia) = talune_platform::instance::claim("talune", "") else {
+    // A guarda sobrevive no `Arc` até o fim do `main` (o lock do slot cai
+    // com ela); a tarefa do laço drena `commands` via `guarda_cmd`.
+    let Some(guarda_instancia) = talune_platform::instance::claim("talune", "") else {
         #[cfg(unix)]
         {
             let _ = talune_platform::instance::send("talune", "", "show");
@@ -376,6 +378,19 @@ fn main() {
         }
         return;
     };
+    // `Mutex`: o `Receiver` da guarda é `Send` mas não `Sync`; o dreno
+    // roda só no laço principal, então o lock nunca contende de verdade.
+    let guarda = std::sync::Arc::new(std::sync::Mutex::new(guarda_instancia));
+    // Acorda o laço quando outra execução manda comando (a thread do
+    // listener nunca toca o estado do app; o dreno roda no laço).
+    let (tx_acorda, rx_acorda) = async_channel::unbounded::<()>();
+    guarda
+        .lock()
+        .unwrap_or_else(|envenenado| envenenado.into_inner())
+        .set_waker(move || {
+            let _ = tx_acorda.send_blocking(());
+        });
+    let guarda_cmd = guarda.clone();
 
     // Autostart: preserva a escolha do usuário, refrescando a entrada para
     // o executável atual (só o perfil padrão sincroniza).
@@ -427,9 +442,46 @@ fn main() {
                     });
                 }
             }
+            let com_bandeja = params.para_bandeja;
+            let params_cmd = params.clone();
             if let Err(error) = crate::tray::instalar(cx, params) {
                 log::warn!("bandeja indisponível: {error}");
+                // Sem bandeja real, fechar-para-bandeja vetaria a saída
+                // sem deixar escape: volta ao padrão (sair ao fechar).
+                if com_bandeja {
+                    cx.set_quit_mode(gpui_kit::QuitMode::default());
+                }
             }
+            // Drena os comandos da instância única no laço do app: `show`
+            // (2ª cópia) vira mostrar_janela; sem guarda o canal já nasce
+            // morto e a tarefa encerra de uma vez.
+            cx.spawn(async move |cx| {
+                use std::sync::mpsc::TryRecvError as Tentativa;
+                use talune_platform::instance::ControlCommand as Comando;
+                loop {
+                    let mut mostrar = false;
+                    loop {
+                        let pedido = guarda_cmd
+                            .lock()
+                            .unwrap_or_else(|envenenado| envenenado.into_inner())
+                            .commands
+                            .try_recv();
+                        match pedido {
+                            Ok(Comando::Show) => mostrar = true,
+                            Ok(_) => {}
+                            Err(Tentativa::Empty) => break,
+                            Err(Tentativa::Disconnected) => return,
+                        }
+                    }
+                    if mostrar {
+                        cx.update(|cx| crate::mostrar_janela(cx, &params_cmd));
+                    }
+                    if rx_acorda.recv().await.is_err() {
+                        return;
+                    }
+                }
+            })
+            .detach();
         });
 }
 

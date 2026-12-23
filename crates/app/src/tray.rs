@@ -143,6 +143,16 @@ fn item_gpui(item: &ItemBandeja) -> gpui_kit::MenuItem {
     base.disabled(!item.habilitado)
 }
 
+/// A faixa do menu a que o item pertence: abrir, transporte, sair.
+/// O separador cai na fronteira entre faixas, sem depender da posição.
+fn faixa(acao: AcaoBandeja) -> u8 {
+    match acao {
+        AcaoBandeja::AbrirJanela => 0,
+        AcaoBandeja::SairDoApp => 2,
+        _ => 1,
+    }
+}
+
 /// O menu nativo a partir do espelho: abrir, separador, transporte,
 /// separador, sair.
 fn construir_menu(cx: &mut gpui_kit::App) -> Vec<gpui_kit::MenuItem> {
@@ -151,14 +161,13 @@ fn construir_menu(cx: &mut gpui_kit::App) -> Vec<gpui_kit::MenuItem> {
         .copied()
         .unwrap_or_default();
     let mut menu = Vec::new();
-    for (i, item) in itens_menu_bandeja(&espelho.estado, &espelho.strings)
-        .iter()
-        .enumerate()
-    {
-        // Abrir | transporte (3) | sair.
-        if i == 1 || i == 4 {
+    let mut anterior = None;
+    for item in itens_menu_bandeja(&espelho.estado, &espelho.strings).iter() {
+        let atual = faixa(item.acao);
+        if anterior.is_some_and(|faixa_anterior| faixa_anterior != atual) {
             menu.push(gpui_kit::MenuItem::separator());
         }
+        anterior = Some(atual);
         menu.push(item_gpui(item));
     }
     menu
