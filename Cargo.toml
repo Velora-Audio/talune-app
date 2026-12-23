@@ -53,18 +53,18 @@ talune-engine = { path = "crates/engine" }
 audio-out = { path = "crates/audio-out" }
 talune-platform = { path = "crates/platform" }
 
-talune-api = { path = "../Velora Audio/talune-core/crates/talune-api" }
-talune-player-core = { package = "talune-player", path = "../Velora Audio/talune-core/crates/talune-player" }
-talune-playback = { path = "../Velora Audio/talune-core/crates/talune-playback" }
-talune-protocol = { path = "../Velora Audio/talune-protocol" }
-talune-audio-interface = { path = "../Velora Audio/talune-audio/interface" }
-talune-audio-linux = { path = "../Velora Audio/talune-audio/linux" }
+talune-api = { path = "../Velora Audio/source/talune-core/crates/talune-api" }
+talune-player-core = { package = "talune-player", path = "../Velora Audio/source/talune-core/crates/talune-player" }
+talune-playback = { path = "../Velora Audio/source/talune-core/crates/talune-playback" }
+talune-protocol = { path = "../Velora Audio/source/talune-protocol" }
+talune-audio-interface = { path = "../Velora Audio/source/talune-audio/interface" }
+talune-audio-linux = { path = "../Velora Audio/source/talune-audio/linux" }
 
-talune-library-core = { package = "talune-library", path = "../Velora Audio/talune-core/crates/talune-library" }
+talune-library-core = { package = "talune-library", path = "../Velora Audio/source/talune-core/crates/talune-library" }
 talune-library-local = { package = "talune-library", path = "crates/library" }
-talune-engine-dispatch = { path = "../Velora Audio/talune-core/crates/talune-engine-dispatch" }
-talune-engine-pipe = { path = "../Velora Audio/talune-core/crates/talune-engine-pipe" }
-talune-audio-session = { path = "../Velora Audio/talune-audio/session" }
+talune-engine-dispatch = { path = "../Velora Audio/source/talune-core/crates/talune-engine-dispatch" }
+talune-engine-pipe = { path = "../Velora Audio/source/talune-core/crates/talune-engine-pipe" }
+talune-audio-session = { path = "../Velora Audio/source/talune-audio/session" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
