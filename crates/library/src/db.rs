@@ -145,6 +145,12 @@ fn migrations() -> Migrations<'static> {
         // voo sobrevive. Linha antiga lê `0` (o comportamento de antes:
         // sai no primeiro commit).
         M::up("ALTER TABLE favorites ADD COLUMN synced_at INTEGER NOT NULL DEFAULT 0;"),
+        // As preferências da conta (uma linha por chave): o que é do
+        // aparelho continua no `settings.json` (bootstrap) e o resto
+        // vive aqui — conta nova importa o JSON uma vez, com marca no
+        // `meta`, e dali em diante o banco vence. Tabela nova: sem
+        // linha antiga para migrar.
+        M::up("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;"),
     ])
 }
 
@@ -152,7 +158,7 @@ fn supported_version() -> u32 {
     // `Migrations` não expõe a contagem; o teste de idempotência confere que bate.
     MIGRATION_COUNT
 }
-const MIGRATION_COUNT: u32 = 11;
+const MIGRATION_COUNT: u32 = 12;
 
 /// Ponto de entrada: abre (e migra) o banco de uma conta.
 pub struct Library;
@@ -214,6 +220,17 @@ impl Library {
                 file: file.clone(),
                 reason: e.to_string(),
             })?;
+        // O banco da conta guarda segredo (`lastfm_key` vira linha de
+        // `settings`): o arquivo é só do dono, como o `settings.json`.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(dir.join(&file), std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| LibraryError::Io {
+                    file: file.clone(),
+                    reason: e.kind().to_string(),
+                })?;
+        }
 
         let (jobs, rx) = std::sync::mpsc::channel::<Job>();
         std::thread::Builder::new()
@@ -325,6 +342,50 @@ impl LibraryHandle {
                 .optional()
         })
         .await
+    }
+
+    /// Todas as linhas da tabela `settings`, ordenadas por chave.
+    pub async fn settings_rows(&self) -> Result<Vec<(String, String)>, LibraryError> {
+        self.call(|c| {
+            let mut stmt = c.prepare("SELECT key, value FROM settings ORDER BY key")?;
+            let rows = stmt
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .await
+    }
+
+    /// Grava as linhas da tabela `settings` (uma por chave, upsert).
+    pub async fn set_settings(&self, rows: Vec<(String, String)>) -> Result<(), LibraryError> {
+        self.call(move |c| {
+            for (key, value) in &rows {
+                c.execute(
+                    "INSERT INTO settings (key, value) VALUES (?1, ?2) \
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    rusqlite::params![key, value],
+                )?;
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    /// Grava sem esperar (entra na fila da thread do banco, na ordem das
+    /// chamadas seguintes); falha vai para o log.
+    pub fn set_settings_detached(&self, rows: Vec<(String, String)>) {
+        self.enqueue(move |conn| {
+            for (key, value) in &rows {
+                if let Err(error) = conn.execute(
+                    "INSERT INTO settings (key, value) VALUES (?1, ?2) \
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    rusqlite::params![key, value],
+                ) {
+                    log::warn!("não foi possível gravar as configurações na biblioteca: {error}");
+                    return;
+                }
+            }
+        });
     }
 }
 
@@ -439,6 +500,57 @@ mod tests {
         // Valor desconhecido na chave vira `None`, nunca pânico.
         block_on(second.set_meta("last_quality_tier", "lixo")).unwrap();
         assert_eq!(block_on(second.last_quality_tier()).unwrap(), None);
+    }
+
+    #[test]
+    fn settings_roundtrip_sobrevive_reabertura() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(block_on(first.settings_rows()).unwrap(), Vec::new());
+        block_on(first.set_settings(vec![
+            ("quality".into(), "\"lossless\"".into()),
+            ("lastfm_key".into(), "\"segredo\"".into()),
+        ]))
+        .unwrap();
+        // Conta vizinha não vê as linhas (um banco por conta).
+        let outra = Library::open(dir.path(), "43").unwrap();
+        assert_eq!(block_on(outra.settings_rows()).unwrap(), Vec::new());
+
+        // Sobrevive a reabrir o banco, ordenadas por chave.
+        drop(first);
+        let second = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(
+            block_on(second.settings_rows()).unwrap(),
+            vec![
+                ("lastfm_key".into(), "\"segredo\"".into()),
+                ("quality".into(), "\"lossless\"".into()),
+            ]
+        );
+        // Upsert troca o valor sem duplicar a chave.
+        block_on(second.set_settings(vec![("quality".into(), "\"low\"".into())])).unwrap();
+        assert_eq!(
+            block_on(second.settings_rows()).unwrap(),
+            vec![
+                ("lastfm_key".into(), "\"segredo\"".into()),
+                ("quality".into(), "\"low\"".into()),
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn banco_da_conta_e_so_do_dono() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let _lib = Library::open(dir.path(), "42").unwrap();
+
+        // O banco guarda segredo (`lastfm_key` vira linha de `settings`).
+        let mode = std::fs::metadata(dir.path().join("2a.sqlite"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]
