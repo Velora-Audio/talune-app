@@ -574,6 +574,14 @@ pub struct Shell {
     /// Início (unix ms) da escuta da faixa corrente, para gravar o
     /// play ao trocar de faixa.
     listen_started_ms: Option<i64>,
+    /// Quando o retrato da última reprodução foi gravado por último
+    /// (o throttle de ~5 s da gravação periódica de posição).
+    now_playing_saved_at: Option<std::time::Instant>,
+    /// A fila conhecida sem retrato do motor: a última restaurada do
+    /// banco ou a recém-carregada por `play_context` (o motor ainda
+    /// não emitiu o `QueueChanged` dela).
+    restored_queue_ids: Vec<String>,
+    restored_queue_index: usize,
     queue_view: Option<talune_engine::QueueView>,
     credits_title: String,
     credits_lines: Vec<String>,
@@ -1073,6 +1081,71 @@ fn agora_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
         .unwrap_or(0)
+}
+
+/// Intervalo da gravação periódica do retrato (posição+fila) no tick
+/// de 250 ms: na troca de faixa a gravação é imediata (forçada); entre
+/// trocas, no máximo uma a cada ~5 s.
+const RETRATO_SAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Venceu a hora de regravar o retrato? Sem gravação anterior, sim.
+fn deve_persistir_retrato(ultimo: Option<std::time::Instant>, agora: std::time::Instant) -> bool {
+    ultimo.is_none_or(|gravado| agora.duration_since(gravado) >= RETRATO_SAVE_INTERVAL)
+}
+
+/// O que o restore aplica do retrato: a posição (s) e o início da
+/// escuta salvos — este último NÃO é recarimbado, para o tempo já
+/// ouvido contar uma vez só ao fechar a escuta restaurada.
+fn retrato_posicao_restaurada(
+    position_ms: u32,
+    listen_started_ms: Option<i64>,
+) -> (f64, Option<i64>) {
+    (f64::from(position_ms) / 1000.0, listen_started_ms)
+}
+
+/// O modo de repetição como texto no retrato do banco.
+fn repeat_do_retrato(modo: talune_engine::RepeatMode) -> &'static str {
+    match modo {
+        talune_engine::RepeatMode::Off => "off",
+        talune_engine::RepeatMode::Context => "context",
+        talune_engine::RepeatMode::Track => "track",
+    }
+}
+
+/// O modo de repetição do texto do retrato (desconhecido = desligado).
+fn repeat_de_texto(texto: &str) -> talune_engine::RepeatMode {
+    match texto {
+        "context" => talune_engine::RepeatMode::Context,
+        "track" => talune_engine::RepeatMode::Track,
+        _ => talune_engine::RepeatMode::Off,
+    }
+}
+
+/// A fila do retrato: os ids na ordem de tocar (corrente, fila manual,
+/// continuação do contexto) e o índice da corrente. Sem retrato do
+/// motor (antes do primeiro `QueueChanged`, ou fila restaurada do
+/// banco), vale a fila conhecida (fallback).
+fn fila_do_retrato(
+    visao: Option<&talune_engine::QueueView>,
+    corrente: u64,
+    fallback_ids: &[String],
+    fallback_index: usize,
+) -> (Vec<String>, usize) {
+    let Some(visao) = visao else {
+        return (fallback_ids.to_vec(), fallback_index);
+    };
+    let mut ids: Vec<String> = Vec::new();
+    if let Some(atual) = &visao.current {
+        ids.push(atual.id.to_string());
+    }
+    ids.extend(visao.queued.iter().map(|t| t.id.to_string()));
+    ids.extend(visao.next_up.iter().map(|t| t.id.to_string()));
+    let corrente = corrente.to_string();
+    if !ids.contains(&corrente) {
+        ids.insert(0, corrente.clone());
+    }
+    let index = ids.iter().position(|id| *id == corrente).unwrap_or(0);
+    (ids, index)
 }
 
 /// O álbum que uma linha do detail conhece para `track_id` (a fila do
@@ -1990,32 +2063,8 @@ impl Shell {
             })
             .detach();
         }
-        // A ultima faixa do banco ja nasce na barra: "Nada tocando" so
-        // quando nunca houve reproducao (load_real so roda pos-login).
-        let (current_track_ini, current_context_ini) = match &settings.last_track {
-            Some(u) => {
-                log::info!(
-                    target: "talune_app::perf",
-                    "ultima faixa restaurada do banco: id={} titulo={:?}",
-                    u.id,
-                    u.title
-                );
-                (
-                    Some(CurrentNow {
-                        id: u.id,
-                        title: u.title.clone(),
-                        artist: u.artist.clone(),
-                        duration_secs: u.duration_secs,
-                        cover: u.cover.clone(),
-                        album_id: u.album_id,
-                        album_title: u.album_title.clone(),
-                        artist_ids: u.artist_ids.clone(),
-                    }),
-                    u.context.clone(),
-                )
-            }
-            None => (None, String::new()),
-        };
+        // Sem semente pré-login: a última reprodução volta do banco
+        // da conta no `load_real` (`restaurar_agora_do_banco`, pós-login).
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
         // Tema nativo: redesenha quando o global muda (watcher/toggle) e
@@ -2086,8 +2135,8 @@ impl Shell {
             last_quality: None,
             actual_quality_shared: None,
             quality_popover_open: false,
-            current_track: current_track_ini,
-            current_context: current_context_ini,
+            current_track: None,
+            current_context: String::new(),
             sidebar_auto: false,
             selected_track: None,
             stream_format: None,
@@ -2205,6 +2254,9 @@ impl Shell {
             download_store: None,
             library: None,
             listen_started_ms: None,
+            now_playing_saved_at: None,
+            restored_queue_ids: Vec::new(),
+            restored_queue_index: 0,
             queue_view: None,
             credits_title: String::new(),
             credits_lines: Vec::new(),
@@ -2768,7 +2820,6 @@ impl Shell {
                                 atual.album_title = album_title;
                             }
                         }
-                        shell.persistir_ultima_faixa();
                         shell.persistir_agora();
                         shell.player_video_cover = video_cover.filter(|u| !u.is_empty());
                         shell.refresh_cover_loop(cx);
@@ -10329,23 +10380,8 @@ impl Shell {
 
     fn load_real(&mut self, cx: &mut Context<Self>) {
         self.recarregar_contagens();
-        if self.current_track.is_none()
-            && let Some(ultima) = self.settings.last_track.clone()
-        {
-            self.current_context = ultima.context.clone();
-            self.current_track = Some(CurrentNow {
-                id: ultima.id,
-                title: ultima.title,
-                artist: ultima.artist,
-                duration_secs: ultima.duration_secs,
-                cover: ultima.cover,
-                album_id: ultima.album_id,
-                album_title: ultima.album_title,
-                artist_ids: ultima.artist_ids,
-            });
-        }
-        // A faixa restaurada já nasce com o loop dela na barra; o
-        // banco local abre junto e restaura o retrato completo dela.
+        // A última reprodução volta do banco da conta (retrato completo
+        // com posição e fila, sem autoplay) ao abrir a biblioteca.
         self.abrir_library(cx);
         self.sync_player_cover(cx);
         let Some(api) = self.api.clone() else {
@@ -11761,6 +11797,9 @@ impl Shell {
                         shell.agendar_wake_letra(cx);
                         // last.fm: now-playing no armar, scrobble no limiar.
                         shell.lastfm_tick(cx);
+                        // Retrato da última reprodução (posição+fila),
+                        // throttled a ~5 s; na troca de faixa é forçado.
+                        shell.persistir_agora_throttled();
                         if shell.playing {
                             cx.notify();
                         }
@@ -11833,7 +11872,6 @@ impl Shell {
                             album_title: album.map(|(_, titulo, _)| titulo).unwrap_or_default(),
                             artist_ids: atual.artist_ids.clone(),
                         });
-                        self.persistir_ultima_faixa();
                         self.selected_track = Some(atual.id);
                         self.position_secs = 0.0;
                         self.reset_lyrics();
@@ -12204,10 +12242,12 @@ impl Shell {
         .detach();
     }
 
-    /// Restaura a barra do banco: o retrato `now_playing` gravado a
-    /// cada troca (com álbum/contexto completos) ou, sem ele, a escuta
-    /// mais recente. Só preenche o que falta — faixa já montada com
-    /// álbum completo fica como está.
+    /// Restaura a barra do banco: o retrato `now_playing` da última
+    /// reprodução (faixa completa, posição, fila) ou, sem ele, a escuta
+    /// mais recente. Sem autoplay — a posição volta para a barra e
+    /// nada é enviado ao motor; o início da escuta salvo é preservado,
+    /// nunca recarimbado. Só preenche o que falta — faixa já montada
+    /// fica como está.
     fn restaurar_agora_do_banco(&mut self, cx: &mut Context<Self>) {
         let Some(handle) = self.library.clone() else {
             return;
@@ -12274,14 +12314,26 @@ impl Shell {
                         if !info.context.is_empty() {
                             shell.current_context = info.context.clone();
                         }
+                        // A posição volta para a barra (sem autoplay:
+                        // nada vai ao motor) e o início da escuta salvo
+                        // é preservado — recarimbar apagaria o tempo já
+                        // ouvido antes de fechar. Retrato antigo sem
+                        // carimbo ganha o de agora.
+                        let (posicao_secs, inicio_escuta) =
+                            retrato_posicao_restaurada(info.position_ms, info.listen_started_ms);
+                        shell.position_secs = posicao_secs;
                         if shell.listen_started_ms.is_none() {
-                            shell.listen_started_ms = Some(agora_ms());
+                            shell.listen_started_ms = Some(inicio_escuta.unwrap_or_else(agora_ms));
                         }
+                        shell.shuffle = info.shuffle;
+                        shell.repeat_mode = repeat_de_texto(&info.repeat);
+                        shell.restored_queue_ids = info.queue_track_ids.clone();
+                        shell.restored_queue_index = info.queue_index;
                     }
-                    // Ao fim da restauração, o retrato resultante (do
-                    // banco ou do settings) fica gravado no banco — e
-                    // o álbum (id+título) é completado via API quando
-                    // a restauração veio degradada, religando a origem.
+                    // Ao fim da restauração, o retrato resultante fica
+                    // gravado no banco — e o álbum (id+título) é
+                    // completado via API quando a restauração veio
+                    // degradada, religando a origem.
                     shell.persistir_agora();
                     shell.sync_player_cover(cx);
                     cx.notify();
@@ -12291,13 +12343,29 @@ impl Shell {
         .detach();
     }
 
-    /// Grava o retrato completo da faixa atual no banco (meta
-    /// `now_playing`): é daqui que a barra volta sem "Nada tocando"
-    /// nem origem perdida.
+    /// Grava o retrato completo da última reprodução no banco (meta
+    /// `now_playing`): faixa, posição, fila e escuta — é daqui que a
+    /// barra volta sem "Nada tocando" nem origem perdida. Forçado:
+    /// zera o throttle da gravação periódica.
     fn persistir_agora(&mut self) {
         let (Some(handle), Some(atual)) = (self.library.clone(), self.current_track.clone()) else {
             return;
         };
+        self.now_playing_saved_at = Some(std::time::Instant::now());
+        let duration_ms = atual.duration_secs.saturating_mul(1000);
+        let mut position_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
+        if duration_ms > 0 {
+            position_ms = position_ms.min(duration_ms);
+        }
+        let (queue_track_ids, queue_index) = fila_do_retrato(
+            self.queue_view.as_ref(),
+            atual.id,
+            &self.restored_queue_ids,
+            self.restored_queue_index,
+        );
+        // A fila do motor vira a conhecida (vale se o retrato dela sumir).
+        self.restored_queue_ids = queue_track_ids.clone();
+        self.restored_queue_index = queue_index;
         handle.set_now_playing_detached(talune_library_local::NowPlayingInfo {
             track_id: atual.id.to_string(),
             title: atual.title.clone(),
@@ -12305,9 +12373,26 @@ impl Shell {
             album_id: atual.album_id.map(|id| id.to_string()).unwrap_or_default(),
             album_title: atual.album_title.clone(),
             cover: atual.cover.clone(),
-            duration_ms: atual.duration_secs.saturating_mul(1000),
+            duration_ms,
             context: self.current_context.clone(),
+            position_ms,
+            queue_track_ids,
+            queue_index,
+            shuffle: self.shuffle,
+            repeat: repeat_do_retrato(self.repeat_mode).into(),
+            saved_ms: agora_ms(),
+            listen_started_ms: self.listen_started_ms,
         });
+    }
+
+    /// A gravação periódica do retrato no tick de 250 ms (a posição
+    /// andando), throttled a ~5 s; sem faixa corrente, nada.
+    fn persistir_agora_throttled(&mut self) {
+        if self.current_track.is_some()
+            && deve_persistir_retrato(self.now_playing_saved_at, std::time::Instant::now())
+        {
+            self.persistir_agora();
+        }
     }
 
     /// Fecha a escuta da faixa que está saindo e grava no banco
@@ -12546,37 +12631,6 @@ impl Shell {
         .detach();
     }
 
-    fn persistir_ultima_faixa(&mut self) {
-        let Some(atual) = self.current_track.clone() else {
-            return;
-        };
-        // Nunca degrada o álbum já gravado: faixa remontada pela fila
-        // sem álbum não apaga o que a escuta anterior sabia.
-        let (album_id, album_title) = match (atual.album_id, atual.album_title.is_empty()) {
-            (Some(id), false) => (Some(id), atual.album_title.clone()),
-            _ => match &self.settings.last_track {
-                Some(prev) if prev.id == atual.id && prev.album_id.is_some() => {
-                    (prev.album_id, prev.album_title.clone())
-                }
-                _ => (atual.album_id, atual.album_title.clone()),
-            },
-        };
-        self.settings.last_track = Some(crate::settings::LastTrack {
-            id: atual.id,
-            title: atual.title.clone(),
-            artist: atual.artist.clone(),
-            duration_secs: atual.duration_secs,
-            cover: atual.cover.clone(),
-            album_id,
-            album_title,
-            artist_ids: atual.artist_ids.clone(),
-            context: self.current_context.clone(),
-        });
-        if let Some(dirs) = &self.dirs {
-            let _ = self.settings.save(dirs);
-        }
-    }
-
     fn play_context(
         &mut self,
         faixas: Vec<DetailTrack>,
@@ -12614,10 +12668,17 @@ impl Shell {
             });
         }
         self.current_context = contexto.clone();
-        self.persistir_ultima_faixa();
+        // A fila recém-carregada vale no retrato até o motor emitir o
+        // `QueueChanged` dela (posição 0: faixa nova, escuta nova).
+        self.restored_queue_ids = faixas.iter().map(|f| f.id.to_string()).collect();
+        self.restored_queue_index = match &start {
+            talune_engine::Start::Index(i) => *i,
+            talune_engine::Start::Track(t) => faixas.iter().position(|f| f.id == t.id).unwrap_or(0),
+            talune_engine::Start::Beginning => 0,
+        };
         self.listen_started_ms = Some(agora_ms());
-        self.persistir_agora();
         self.position_secs = 0.0;
+        self.persistir_agora();
         self.reset_lyrics();
         if let Some(handle) = &self.engine {
             handle.send(talune_engine::Command::Load {
@@ -16676,5 +16737,86 @@ mod tests_fullscreen {
         // Nas demais vistas a miniatura continua (os dois ramos do espelho).
         assert!(cover_shown(&View::Home));
         assert!(cover_shown(&View::Search));
+    }
+}
+
+#[cfg(test)]
+mod tests_retrato {
+    use super::{
+        deve_persistir_retrato, fila_do_retrato, repeat_de_texto, repeat_do_retrato,
+        retrato_posicao_restaurada,
+    };
+
+    #[test]
+    fn restore_aplica_posicao_sem_recarimbar_escuta() {
+        let inicio = 1_791_763_158_000;
+        let (posicao, escuta) = retrato_posicao_restaurada(42_000, Some(inicio));
+        assert_eq!(posicao, 42.0);
+        // O carimbo salvo volta intacto: nada de agora_ms() por cima.
+        assert_eq!(escuta, Some(inicio));
+
+        // Retrato antigo sem carimbo: posição 0, escuta nenhuma.
+        let (posicao, escuta) = retrato_posicao_restaurada(0, None);
+        assert_eq!(posicao, 0.0);
+        assert_eq!(escuta, None);
+    }
+
+    #[test]
+    fn throttle_do_retrato_respeita_cinco_segundos() {
+        let agora = std::time::Instant::now();
+        assert!(deve_persistir_retrato(None, agora));
+        assert!(!deve_persistir_retrato(Some(agora), agora));
+        assert!(!deve_persistir_retrato(
+            Some(agora),
+            agora + std::time::Duration::from_secs(4)
+        ));
+        assert!(deve_persistir_retrato(
+            Some(agora),
+            agora + std::time::Duration::from_secs(5)
+        ));
+    }
+
+    #[test]
+    fn fila_do_retrato_monta_ordem_de_tocar() {
+        let faixa = |id: u64| talune_engine::Track {
+            id,
+            ..Default::default()
+        };
+        let visao = talune_engine::QueueView {
+            context_uri: "ctx".into(),
+            current: Some(faixa(7)),
+            queued: vec![faixa(8)],
+            next_up: vec![faixa(9), faixa(10)],
+            next_up_current: 2,
+        };
+        let (ids, index) = fila_do_retrato(Some(&visao), 7, &[], 0);
+        assert_eq!(ids, ["7", "8", "9", "10"]);
+        assert_eq!(index, 0);
+
+        // Corrente fora do retrato do motor entra na cabeça.
+        let (ids, index) = fila_do_retrato(Some(&visao), 42, &[], 0);
+        assert_eq!(ids, ["42", "7", "8", "9", "10"]);
+        assert_eq!(index, 0);
+
+        // Sem retrato do motor, vale a fila conhecida (fallback).
+        let (ids, index) = fila_do_retrato(None, 7, &["8".into(), "7".into()], 1);
+        assert_eq!(ids, ["8", "7"]);
+        assert_eq!(index, 1);
+    }
+
+    #[test]
+    fn repeat_do_retrato_vai_e_volta() {
+        for modo in [
+            talune_engine::RepeatMode::Off,
+            talune_engine::RepeatMode::Context,
+            talune_engine::RepeatMode::Track,
+        ] {
+            assert_eq!(repeat_de_texto(repeat_do_retrato(modo)), modo);
+        }
+        assert_eq!(repeat_de_texto(""), talune_engine::RepeatMode::Off);
+        assert_eq!(
+            repeat_de_texto("desconhecido"),
+            talune_engine::RepeatMode::Off
+        );
     }
 }

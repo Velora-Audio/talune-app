@@ -73,9 +73,6 @@ pub struct Settings {
     /// Chave pública da API last.fm (o segredo fica só no cofre).
     #[serde(default)]
     pub lastfm_key: String,
-    /// Última faixa exibida na barra (restaura sem depender do engine).
-    #[serde(default)]
-    pub last_track: Option<LastTrack>,
     /// Geometria salva da janela (tamanho/posição/maximizado), como o
     /// window-state do Tauri; posição só volta onde o compositor a expõe.
     #[serde(default)]
@@ -96,19 +93,6 @@ pub struct Settings {
     /// (desligado por padrão: fechar sai do app).
     #[serde(default)]
     pub fechar_para_bandeja: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct LastTrack {
-    pub id: u64,
-    pub title: String,
-    pub artist: String,
-    pub duration_secs: u32,
-    pub cover: Option<String>,
-    pub album_id: Option<u64>,
-    pub album_title: String,
-    pub artist_ids: Vec<u64>,
-    pub context: String,
 }
 
 /// Geometria persistida da janela entre sessões.
@@ -159,7 +143,6 @@ impl Default for Settings {
             lastfm_key: String::new(),
             audio_device: "default".into(),
             pinned_playlists: Vec::new(),
-            last_track: None,
             window_state: None,
             cover_cache_max_gb: default_cover_cache_max_gb(),
             cover_cache_unlimited: false,
