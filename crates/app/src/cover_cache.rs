@@ -45,6 +45,16 @@ pub fn max_bytes_das_settings(max_gb: f64, unlimited: bool) -> Option<u64> {
     Some((max_gb * 1024.0 * 1024.0 * 1024.0) as u64)
 }
 
+/// O teto dos mp4: 2/3 do orçamento único (`None` = sem limite, nunca
+/// evicta). Somado ao 1/3 das fixas, fecha o teto das settings.
+///
+/// A ordem de quem cai vem do índice SQL (`cover_cache`, espécie
+/// `video`, `ORDER BY accessed_ms`): o SQL apaga as linhas, o app
+/// apaga os arquivos (ver `refresh_cover_loop` na shell).
+pub fn orcamento_video(teto: Option<u64>) -> Option<u64> {
+    teto.map(|t| t - t / 3)
+}
+
 /// A chave do arquivo para `url` no tamanho servido `size`: o uuid da
 /// URL mais o tamanho — 1280 ≠ 320. Só saem ASCII de arquivo.
 pub fn chave(url: &str, size: u32) -> String {

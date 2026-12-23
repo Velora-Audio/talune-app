@@ -1,6 +1,7 @@
 //! Persistência local (SQLite): um banco por conta, aberto numa thread
 //! dedicada; quem chama só espera uma resposta assíncrona.
 
+mod cover_cache;
 mod db;
 mod downloads;
 mod error;
@@ -14,6 +15,7 @@ mod stats;
 mod testing;
 mod uploads;
 
+pub use cover_cache::{COVER_KIND_STILL, COVER_KIND_VIDEO, CoverEntry, agora_ms, url_hash};
 pub use db::{Library, LibraryHandle};
 pub use downloads::{
     CollectionKind, CollectionRef, CollectionSlot, Container, DownloadEntry, DownloadMeta,

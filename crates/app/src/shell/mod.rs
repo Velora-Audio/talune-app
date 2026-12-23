@@ -2618,6 +2618,19 @@ impl Shell {
         )
     }
 
+    /// A capa fixa no disco (jpg 1280 canônico): o caminho quando já
+    /// baixada (o acerto conta no LRU), `None` no miss. A pintura usa no
+    /// próximo lote; o enchimento vem do `obter` das fixas.
+    #[allow(dead_code)]
+    fn cover_src(&self, url: &str) -> Option<std::path::PathBuf> {
+        let dirs = self.dirs.as_ref()?;
+        let dir = dirs.still_cover_cache_dir();
+        let caminho = crate::still_cover_cache::caminho_para(url, &dir);
+        // Só encosta: ler os bytes inteiros aqui seria I/O desperdiçado
+        // no caminho quente da pintura.
+        crate::still_cover_cache::tocar(url, &dir).then_some(caminho)
+    }
+
     fn quality_label(&self) -> String {
         quality_label_of(self.actual_quality, self.last_quality, self.stream_format)
     }
@@ -2671,16 +2684,24 @@ impl Shell {
         let surface = self.cover_surface();
         // O mp4 sai do disco quando já baixado (P24); senão baixa e guarda.
         let dir = self.dirs.as_ref().map(|dirs| dirs.video_cover_cache_dir());
-        let teto = crate::cover_cache::max_bytes_das_settings(
+        // Orçamento único, dividido: 2/3 para os mp4, 1/3 para as fixas.
+        let teto = crate::cover_cache::orcamento_video(crate::cover_cache::max_bytes_das_settings(
             self.settings.cover_cache_max_gb,
             self.settings.cover_cache_unlimited,
-        );
+        ));
+        let lib = self.library.clone();
         let load = crate::runtime::spawn(async move {
+            let agora = talune_library_local::agora_ms();
             if let Some(dir) = dir.as_ref() {
                 let tamanho = crate::video_cover::size_da_url(&url);
                 // O miss não busca nada aqui (`None`): o download com
                 // retry próprio vem abaixo e guarda no disco.
                 if let Some(bytes) = crate::cover_cache::obter(&url, tamanho, dir, teto, || None) {
+                    if let Some(lib) = lib.as_ref() {
+                        let _ = lib
+                            .cover_tocar(&talune_library_local::url_hash(&url), agora)
+                            .await;
+                    }
                     if cancel.load(Ordering::Relaxed) {
                         return None;
                     }
@@ -2697,6 +2718,37 @@ impl Shell {
             if let Some(dir) = dir.as_ref() {
                 let tamanho = crate::video_cover::size_da_url(&url);
                 let _ = crate::cover_cache::guardar(&url, tamanho, dir, teto, &bytes);
+                // O índice SQL manda na evicção (espécie `video`,
+                // `ORDER BY accessed_ms`): o SQL apaga as linhas, o app
+                // apaga os arquivos.
+                if let Some(lib) = lib.as_ref() {
+                    let caminho = crate::cover_cache::caminho_para(&url, tamanho, dir);
+                    let _ = lib
+                        .cover_registrar(talune_library_local::CoverEntry {
+                            url_hash: talune_library_local::url_hash(&url),
+                            kind: talune_library_local::COVER_KIND_VIDEO.into(),
+                            size_px: tamanho,
+                            path: caminho.to_string_lossy().into_owned(),
+                            bytes: bytes.len() as u64,
+                            content_type: "video/mp4".into(),
+                            accessed_ms: agora,
+                            created_ms: agora,
+                        })
+                        .await;
+                    if let Some(teto) = teto {
+                        match lib
+                            .cover_evictar(talune_library_local::COVER_KIND_VIDEO, teto)
+                            .await
+                        {
+                            Ok(vitimas) => {
+                                for vitima in vitimas {
+                                    let _ = std::fs::remove_file(vitima);
+                                }
+                            }
+                            Err(erro) => log::warn!("índice das capas não evictou os mp4: {erro}"),
+                        }
+                    }
+                }
             }
             crate::video_cover::CoverStream::from_bytes(&url, &bytes, cancel, surface)
         });
@@ -11123,10 +11175,12 @@ impl Shell {
             .find(|(id, _)| *id == self.settings.audio_device)
             .map(|(_, nome)| nome.clone())
             .unwrap_or_else(|| "Padrão do sistema (compartilhado)".into());
+        // Orçamento único, dividido: o uso soma as duas espécies.
         let uso_capas = match &self.dirs {
-            Some(dirs) => crate::cover_cache::tamanho_legivel(crate::cover_cache::tamanho_atual(
-                &dirs.video_cover_cache_dir(),
-            )),
+            Some(dirs) => crate::cover_cache::tamanho_legivel(
+                crate::cover_cache::tamanho_atual(&dirs.video_cover_cache_dir())
+                    + crate::still_cover_cache::tamanho_atual(&dirs.still_cover_cache_dir()),
+            ),
             None => "—".to_string(),
         };
         let acao_qualidade: AcaoIndice =
@@ -11513,6 +11567,9 @@ impl Shell {
                                         if let Some(dirs) = &this.dirs {
                                             let _ = crate::cover_cache::purge(
                                                 &dirs.video_cover_cache_dir(),
+                                            );
+                                            let _ = crate::still_cover_cache::purge(
+                                                &dirs.still_cover_cache_dir(),
                                             );
                                         }
                                         cx.notify();
