@@ -1121,6 +1121,29 @@ fn repeat_de_texto(texto: &str) -> talune_engine::RepeatMode {
     }
 }
 
+/// Marca no `meta` do banco da conta de que o `settings.json` já foi
+/// importado (a importação acontece uma vez por conta).
+const SETTINGS_IMPORT_MARK: &str = "settings_imported_v1";
+
+/// Importa as settings para o banco da conta uma única vez: conta nova
+/// (sem marca e sem linhas) semeia o banco com a semente (o JSON que o
+/// app abriu no pré-login) e grava a marca; conta importada devolve as
+/// linhas do banco (que vencem o JSON). Devolve as linhas a aplicar
+/// sobre as settings correntes.
+async fn importar_settings_do_json_uma_vez(
+    handle: &talune_library_local::LibraryHandle,
+    semente: &crate::settings::Settings,
+) -> Result<Vec<(String, String)>, talune_library_local::LibraryError> {
+    let linhas = handle.settings_rows().await?;
+    if handle.meta(SETTINGS_IMPORT_MARK).await?.is_none() && linhas.is_empty() {
+        let semeadas = semente.to_kv_rows();
+        handle.set_settings(semeadas.clone()).await?;
+        handle.set_meta(SETTINGS_IMPORT_MARK, "1").await?;
+        return Ok(semeadas);
+    }
+    Ok(linhas)
+}
+
 /// A fila do retrato: os ids na ordem de tocar (corrente, fila manual,
 /// continuação do contexto) e o índice da corrente. Sem retrato do
 /// motor (antes do primeiro `QueueChanged`, ou fila restaurada do
@@ -2486,9 +2509,7 @@ impl Shell {
                 .await;
             let _ = this.update(cx, |shell, _| {
                 shell.settings.window_state = Some(atual);
-                if let Some(dirs) = &shell.dirs
-                    && let Err(error) = shell.settings.save(dirs)
-                {
+                if let Err(error) = shell.persist_settings() {
                     log::warn!("geometria da janela não salva: {error}");
                 }
             });
@@ -4111,10 +4132,7 @@ impl Shell {
                 } else {
                     self.settings.pinned_playlists.insert(0, p.uuid.clone());
                 }
-                let dirs = self.dirs.clone();
-                if let Some(dirs) = dirs {
-                    let _ = self.settings.save(&dirs);
-                }
+                let _ = self.persist_settings();
             }
             (MenuAlvo::Playlist(p), MenuAcao::EditarPlaylist) => {
                 self.context_menu = Some(MenuState {
@@ -5411,9 +5429,7 @@ impl Shell {
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.settings.sidebar_recolhida =
                                         !this.settings.sidebar_recolhida;
-                                    if let Some(dirs) = &this.dirs {
-                                        let _ = this.settings.save(dirs);
-                                    }
+                                    let _ = this.persist_settings();
                                     cx.notify();
                                 }))
                                 .child(icon("bx-chevron-right", color::TEXT_MUTED)),
@@ -5427,9 +5443,7 @@ impl Shell {
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.settings.sidebar_recolhida =
                                         !this.settings.sidebar_recolhida;
-                                    if let Some(dirs) = &this.dirs {
-                                        let _ = this.settings.save(dirs);
-                                    }
+                                    let _ = this.persist_settings();
                                     cx.notify();
                                 }))
                                 .child(icon("bx-chevron-left", color::TEXT_MUTED)),
@@ -10239,9 +10253,7 @@ impl Shell {
                         {
                             *g = crate::play::audio_quality_of(&this.settings.quality);
                         }
-                        if let Some(dirs) = &this.dirs {
-                            let _ = this.settings.save(dirs);
-                        }
+                        let _ = this.persist_settings();
                         this.quality_popover_open = false;
                         cx.notify();
                     }))
@@ -10366,9 +10378,7 @@ impl Shell {
             }
             A::AlternarBarraLateral => {
                 self.settings.sidebar_recolhida = !self.settings.sidebar_recolhida;
-                if let Some(dirs) = &self.dirs {
-                    let _ = self.settings.save(dirs);
-                }
+                let _ = self.persist_settings();
             }
         }
         cx.notify();
@@ -11128,9 +11138,7 @@ impl Shell {
                 {
                     *g = crate::play::audio_quality_of(&this.settings.quality);
                 }
-                if let Some(dirs) = &this.dirs {
-                    let _ = this.settings.save(dirs);
-                }
+                let _ = this.persist_settings();
                 cx.notify();
             });
         let acao_crossfade: AcaoIndice =
@@ -11142,9 +11150,7 @@ impl Shell {
                         this.settings.crossfade_secs,
                     )));
                 }
-                if let Some(dirs) = &this.dirs {
-                    let _ = this.settings.save(dirs);
-                }
+                let _ = this.persist_settings();
                 cx.notify();
             });
         let acao_tocador: AcaoIndice =
@@ -11154,18 +11160,14 @@ impl Shell {
                 } else {
                     "compacta".into()
                 };
-                if let Some(dirs) = &this.dirs {
-                    let _ = this.settings.save(dirs);
-                }
+                let _ = this.persist_settings();
                 cx.notify();
             });
         let acao_limite_capas: AcaoIndice =
             Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
                 let valores = crate::cover_cache::LIMITE_OPCOES_GB;
                 this.settings.cover_cache_max_gb = valores[idx.min(valores.len() - 1)];
-                if let Some(dirs) = &this.dirs {
-                    let _ = this.settings.save(dirs);
-                }
+                let _ = this.persist_settings();
                 cx.notify();
             });
         let acao_idioma: AcaoIndice =
@@ -11180,9 +11182,7 @@ impl Shell {
                 this.strings = i18n::rail(proximo);
                 this.locale_name = i18n::locale_name(proximo).into();
                 this.carregar_home(cx);
-                if let Some(dirs) = &this.dirs {
-                    let _ = this.settings.save(dirs);
-                }
+                let _ = this.persist_settings();
                 cx.notify();
             });
         div()
@@ -11337,9 +11337,7 @@ impl Shell {
                                             this.quality_popover_open = false;
                                             this.playing = false;
                                         }
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     }))
                                     .child(
@@ -11371,9 +11369,7 @@ impl Shell {
                                     |this: &mut Shell, cx: &mut Context<Shell>| {
                                         this.settings.filter_explicit =
                                             !this.settings.filter_explicit;
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -11394,9 +11390,7 @@ impl Shell {
                                     |this: &mut Shell, cx: &mut Context<Shell>| {
                                         this.settings.transparency =
                                             !this.settings.transparency;
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -11415,9 +11409,7 @@ impl Shell {
                                             cx,
                                             this.settings.accent_system,
                                         );
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -11432,9 +11424,7 @@ impl Shell {
                                     |this: &mut Shell, cx: &mut Context<Shell>| {
                                         this.settings.quality_badge =
                                             !this.settings.quality_badge;
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -11464,9 +11454,7 @@ impl Shell {
                                     |this: &mut Shell, cx: &mut Context<Shell>| {
                                         this.settings.animated_covers =
                                             !this.settings.animated_covers;
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         this.sync_player_cover(cx);
                                         cx.notify();
                                     },
@@ -11501,9 +11489,7 @@ impl Shell {
                                     |this: &mut Shell, cx: &mut Context<Shell>| {
                                         this.settings.cover_cache_unlimited =
                                             !this.settings.cover_cache_unlimited;
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -11568,9 +11554,7 @@ impl Shell {
                                     |this: &mut Shell, cx: &mut Context<Shell>| {
                                         this.settings.lastfm_enabled =
                                             !this.settings.lastfm_enabled;
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -11600,9 +11584,7 @@ impl Shell {
                                                 let chave = texto.trim().to_string();
                                                 if !chave.is_empty() {
                                                     this.settings.lastfm_key = chave;
-                                                    if let Some(dirs) = &this.dirs {
-                                                        let _ = this.settings.save(dirs);
-                                                    }
+                                                    let _ = this.persist_settings();
                                                 }
                                             }
                                             cx.notify();
@@ -11614,9 +11596,7 @@ impl Shell {
                                         cx,
                                         |this: &mut Shell, cx: &mut Context<Shell>| {
                                             this.settings.lastfm_key.clear();
-                                            if let Some(dirs) = &this.dirs {
-                                                let _ = this.settings.save(dirs);
-                                            }
+                                            let _ = this.persist_settings();
                                             cx.notify();
                                         },
                                     )),
@@ -11731,9 +11711,7 @@ impl Shell {
                                             } else {
                                                 "desligada".into()
                                             };
-                                        if let Some(dirs) = &this.dirs {
-                                            let _ = this.settings.save(dirs);
-                                        }
+                                        let _ = this.persist_settings();
                                         cx.notify();
                                     },
                                 ),
@@ -12234,6 +12212,7 @@ impl Shell {
                     if shell.library.is_none() {
                         shell.library = Some(handle);
                         shell.restaurar_agora_do_banco(cx);
+                        shell.importar_settings_do_banco(cx);
                     }
                     cx.notify();
                 });
@@ -12428,6 +12407,44 @@ impl Shell {
             source: talune_library_local::ListenSource::Local,
             context: self.current_context.clone(),
         });
+    }
+
+    /// O único ponto de gravação das settings: o JSON (bootstrap + resto,
+    /// para o pré-login abrir igual) e, com login, o espelho das linhas
+    /// fora do bootstrap no banco da conta (sem esperar).
+    fn persist_settings(&self) -> std::io::Result<()> {
+        let Some(dirs) = self.dirs.clone() else {
+            return Ok(());
+        };
+        self.settings.save(&dirs)?;
+        if let Some(handle) = self.library.clone() {
+            handle.set_settings_detached(self.settings.to_kv_rows());
+        }
+        Ok(())
+    }
+
+    /// Traz as settings da conta do banco para as correntes (importando o
+    /// JSON uma vez, com marca); sem banco aberto, nada. Roda fora da UI
+    /// e aplica de volta na entidade.
+    fn importar_settings_do_banco(&self, cx: &mut Context<Self>) {
+        let Some(handle) = self.library.clone() else {
+            return;
+        };
+        let semente = self.settings.clone();
+        let load = crate::runtime::spawn(async move {
+            importar_settings_do_json_uma_vez(&handle, &semente).await
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(linhas)) = load.await
+                && !linhas.is_empty()
+            {
+                let _ = this.update(cx, |shell, cx| {
+                    shell.settings.apply_kv_rows(&linhas);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     /// O tick last.fm do poll de 250 ms: marca o now-playing uma vez
@@ -16818,5 +16835,69 @@ mod tests_retrato {
             repeat_de_texto("desconhecido"),
             talune_engine::RepeatMode::Off
         );
+    }
+}
+
+#[cfg(test)]
+mod tests_settings_conta {
+    use super::{SETTINGS_IMPORT_MARK, importar_settings_do_json_uma_vez};
+    use crate::settings::{Locale, Settings};
+
+    fn block_on<F: std::future::Future>(fut: F) -> F::Output {
+        crate::runtime::runtime().block_on(fut)
+    }
+
+    #[test]
+    fn settings_no_db_sobrevive_reabertura_e_importa_json_uma_vez() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = talune_platform::paths::AppDirs::under(dir.path());
+        // Sem DB (pré-login): o JSON sobrevive à reabertura.
+        let antes = Settings {
+            locale: Locale::En,
+            ui_scale: 1.25,
+            quality: "low".into(),
+            sidebar_recolhida: true,
+            lastfm_key: "segredo".into(),
+            ..Settings::default()
+        };
+        antes.save(&dirs).unwrap();
+        assert_eq!(Settings::load(&dirs), antes);
+
+        // Login: a conta nova importa o JSON uma vez para o banco.
+        let conta = talune_library_local::Library::open(&dirs.state, "7").unwrap();
+        let mut correntes = Settings::load(&dirs);
+        let linhas = block_on(importar_settings_do_json_uma_vez(&conta, &correntes)).unwrap();
+        correntes.apply_kv_rows(&linhas);
+        assert_eq!(correntes.quality, "low");
+        assert!(correntes.sidebar_recolhida);
+        assert_eq!(correntes.lastfm_key, "segredo");
+        // O bootstrap não vira linha do banco.
+        assert!(!linhas.iter().any(|(k, _)| k == "locale"
+            || k == "ui_scale"
+            || k == "prefer_discrete_gpu"
+            || k == "window_state"));
+        assert_eq!(
+            block_on(conta.meta(SETTINGS_IMPORT_MARK))
+                .unwrap()
+                .as_deref(),
+            Some("1")
+        );
+
+        // Segunda importação não ressemeia: o banco vence o JSON.
+        let alteradas = Settings {
+            quality: "hi_res".into(),
+            sidebar_recolhida: false,
+            ..antes
+        };
+        alteradas.save(&dirs).unwrap();
+        let mut de_novo = Settings::load(&dirs);
+        assert_eq!(de_novo.quality, "hi_res");
+        let linhas = block_on(importar_settings_do_json_uma_vez(&conta, &de_novo)).unwrap();
+        de_novo.apply_kv_rows(&linhas);
+        assert_eq!(de_novo.quality, "low");
+        assert!(de_novo.sidebar_recolhida);
+        // O JSON continua valendo para o bootstrap.
+        assert_eq!(de_novo.locale, Locale::En);
+        assert_eq!(de_novo.ui_scale, 1.25);
     }
 }
