@@ -153,6 +153,129 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// As settings fora do bootstrap como linhas `(chave, valor)` para o
+    /// banco da conta (migração 12): cada valor é o JSON do campo, como
+    /// no `settings.json`. O bootstrap do aparelho (`prefer_discrete_gpu`,
+    /// `locale`, `ui_scale`, `window_state`) fica só no JSON e nunca vira
+    /// linha — é dele que o app abre antes de qualquer login.
+    pub fn to_kv_rows(&self) -> Vec<(String, String)> {
+        fn linha(chave: &str, valor: impl serde::Serialize) -> (String, String) {
+            (
+                chave.to_string(),
+                serde_json::to_string(&valor).unwrap_or_default(),
+            )
+        }
+        vec![
+            linha("quality", &self.quality),
+            linha("crossfade_secs", self.crossfade_secs),
+            linha("filter_explicit", self.filter_explicit),
+            linha("sidebar_recolhida", self.sidebar_recolhida),
+            linha("animated_covers", self.animated_covers),
+            linha("player_mode", &self.player_mode),
+            linha("quality_badge", self.quality_badge),
+            linha("transparency", self.transparency),
+            linha("audio_device", &self.audio_device),
+            linha("pinned_playlists", &self.pinned_playlists),
+            linha("lastfm_enabled", self.lastfm_enabled),
+            linha("lastfm_key", &self.lastfm_key),
+            linha("cover_cache_max_gb", self.cover_cache_max_gb),
+            linha("cover_cache_unlimited", self.cover_cache_unlimited),
+            linha("accent_system", self.accent_system),
+            linha("fechar_para_bandeja", self.fechar_para_bandeja),
+        ]
+    }
+
+    /// Aplica as linhas do banco sobre as settings correntes; chave
+    /// desconhecida ou valor ilegível é ignorada (linha de versão mais
+    /// nova ou corrompida não derruba o boot).
+    pub fn apply_kv_rows(&mut self, rows: &[(String, String)]) {
+        for (chave, valor) in rows {
+            match chave.as_str() {
+                "quality" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.quality = v;
+                    }
+                }
+                "crossfade_secs" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.crossfade_secs = v;
+                    }
+                }
+                "filter_explicit" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.filter_explicit = v;
+                    }
+                }
+                "sidebar_recolhida" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.sidebar_recolhida = v;
+                    }
+                }
+                "animated_covers" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.animated_covers = v;
+                    }
+                }
+                "player_mode" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.player_mode = v;
+                    }
+                }
+                "quality_badge" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.quality_badge = v;
+                    }
+                }
+                "transparency" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.transparency = v;
+                    }
+                }
+                "audio_device" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.audio_device = v;
+                    }
+                }
+                "pinned_playlists" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.pinned_playlists = v;
+                    }
+                }
+                "lastfm_enabled" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.lastfm_enabled = v;
+                    }
+                }
+                "lastfm_key" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.lastfm_key = v;
+                    }
+                }
+                "cover_cache_max_gb" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.cover_cache_max_gb = v;
+                    }
+                }
+                "cover_cache_unlimited" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.cover_cache_unlimited = v;
+                    }
+                }
+                "accent_system" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.accent_system = v;
+                    }
+                }
+                "fechar_para_bandeja" => {
+                    if let Ok(v) = serde_json::from_str(valor) {
+                        self.fechar_para_bandeja = v;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     pub fn load(dirs: &AppDirs) -> Settings {
         let path = dirs.config.join("settings.json");
         let Ok(text) = std::fs::read_to_string(&path) else {
@@ -244,6 +367,72 @@ mod tests {
         assert_eq!(settings.locale, Locale::Es);
         assert!(settings.prefer_discrete_gpu);
         assert_eq!(settings.ui_scale, 1.0);
+    }
+
+    #[test]
+    fn settings_kv_roundtrip_preserva_valores() {
+        let origem = Settings {
+            prefer_discrete_gpu: false,
+            locale: Locale::Es,
+            ui_scale: 1.25,
+            quality: "low".into(),
+            crossfade_secs: 6,
+            filter_explicit: true,
+            sidebar_recolhida: true,
+            animated_covers: false,
+            player_mode: "completa".into(),
+            quality_badge: false,
+            transparency: true,
+            audio_device: "hw:1".into(),
+            pinned_playlists: vec!["a".into(), "b".into()],
+            lastfm_enabled: true,
+            lastfm_key: "segredo".into(),
+            cover_cache_max_gb: 0.5,
+            cover_cache_unlimited: true,
+            accent_system: true,
+            fechar_para_bandeja: true,
+            ..Settings::default()
+        };
+        let linhas = origem.to_kv_rows();
+
+        // O bootstrap do aparelho nunca vira linha do banco.
+        for chave in ["prefer_discrete_gpu", "locale", "ui_scale", "window_state"] {
+            assert!(
+                !linhas.iter().any(|(k, _)| k == chave),
+                "bootstrap no banco: {chave}"
+            );
+        }
+
+        let mut destino = Settings::default();
+        destino.apply_kv_rows(&linhas);
+        assert_eq!(destino.quality, "low");
+        assert_eq!(destino.crossfade_secs, 6);
+        assert!(destino.filter_explicit);
+        assert!(destino.sidebar_recolhida);
+        assert!(!destino.animated_covers);
+        assert_eq!(destino.player_mode, "completa");
+        assert!(!destino.quality_badge);
+        assert!(destino.transparency);
+        assert_eq!(destino.audio_device, "hw:1");
+        assert_eq!(destino.pinned_playlists, ["a", "b"]);
+        assert!(destino.lastfm_enabled);
+        assert_eq!(destino.lastfm_key, "segredo");
+        assert_eq!(destino.cover_cache_max_gb, 0.5);
+        assert!(destino.cover_cache_unlimited);
+        assert!(destino.accent_system);
+        assert!(destino.fechar_para_bandeja);
+        // O bootstrap de quem aplica fica intacto.
+        assert!(destino.prefer_discrete_gpu);
+        assert_eq!(destino.locale, Locale::PtBr);
+        assert_eq!(destino.ui_scale, 1.0);
+        assert_eq!(destino.window_state, None);
+
+        // Chave desconhecida ou valor ilegível não derruba nem suja.
+        destino.apply_kv_rows(&[
+            ("campo_do_futuro".into(), "1".into()),
+            ("quality".into(), "{ilegal".into()),
+        ]);
+        assert_eq!(destino.quality, "low");
     }
 
     #[test]
