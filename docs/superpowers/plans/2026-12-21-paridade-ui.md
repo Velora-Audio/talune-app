@@ -412,12 +412,12 @@ Failing tests: `settings_no_db_sobrevive_reabertura_e_importa_json_uma_vez` + ro
 Run: focused tests then full suite. Commit: `feat: settings por conta no DB (P22A)`.
 Lot: L20-db2 (P22A, spark; DEPOIS do L19 — db.rs + shell).
 
-### Task P22B+D: capas fixas em arquivo + índice no DB (mp4 indexado junto)
+### Task P22BD: capas fixas em arquivo + índice no DB, mp4 indexado junto (P22B+P22D)
 Files: `crates/library/src/db.rs` (mig. 13 `cover_cache`), `lib.rs`, `cover_cache.rs` (novo, SQL evict), `crates/app/src/still_cover_cache.rs` (novo, espelho cover_cache.rs), `main.rs`, `shell/mod.rs` (`cover_src`), `ui.rs` (canônica), `paths.rs` (`still_cover_cache_dir`), `cover_cache.rs` do app (evicção via SQL p/ mp4).
 Interfaces: índice `cover_cache(url_hash,kind,size_px,path,bytes,content_type,accessed_ms,created_ms)`; evicção `ORDER BY accessed_ms` (SQL apaga linhas, app apaga arquivos); orçamento único dividido 1/3 fixa–2/3 mp4 (teto das settings); URL canônica 1280 única; P22D = mp4 com `kind='video'` no mesmo índice.
 Failing tests: `capa_fixa_obtem_do_disco_sem_rede_e_evicta_por_acesso`, `cover_cache_index_survives_reopen_and_evicts_oldest`, `eviccao_mp4_respeita_orcamento_video_sem_tocar_fixas`.
-Run: focused tests then full suite. Commit: `feat: capas em arquivo + índice no DB (P22B+D)`.
-Lot: L21-db3 (P22B+D, spark; DEPOIS do L20 — db.rs + shell).
+Run: focused tests then full suite. Commit: `feat: capas em arquivo + índice no DB (P22BD)`.
+Lot: L21-db3 (P22BD, spark; DEPOIS do L20 — db.rs + shell).
 
 ### Task P21b: ícone simplificado da bandeja em SVG light + dark
 Contexto: a bandeja exige logo simplificado em duas versões — clara (bandeja escura) e escura
