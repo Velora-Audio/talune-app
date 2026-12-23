@@ -73,6 +73,20 @@ pub fn caminho_para(url: &str, cache_dir: &Path) -> PathBuf {
     cache_dir.join(chave(url))
 }
 
+/// Encosta no mtime sem ler os bytes (o acerto do LRU no caminho
+/// quente da pintura). Devolve `false` sem arquivo — quem chama baixa
+/// de novo.
+#[allow(dead_code)]
+pub fn tocar(url: &str, cache_dir: &Path) -> bool {
+    let caminho = caminho_para(url, cache_dir);
+    if caminho.exists() {
+        encostar(&caminho);
+        true
+    } else {
+        false
+    }
+}
+
 /// Lê do disco e encosta no mtime (o acerto conta no LRU). `None` em
 /// qualquer falha — quem chama baixa de novo.
 pub fn ler(url: &str, cache_dir: &Path) -> Option<Vec<u8>> {
@@ -292,6 +306,50 @@ mod tests {
         assert!(
             caminho_para(url_640, dir.path()).exists(),
             "a acessada sobrevive"
+        );
+    }
+
+    #[test]
+    fn evictar_poupa_o_recem_gravado_mesmo_mais_velho() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = "https://resources.tidal.com/images/e5/f6/100x100.jpg";
+        let b = "https://resources.tidal.com/images/e7/f8/100x100.jpg";
+        let c = "https://resources.tidal.com/images/e9/fa/100x100.jpg";
+        guardar(a, dir.path(), None, &[1u8; 10]).unwrap();
+        guardar(b, dir.path(), None, &[2u8; 10]).unwrap();
+        guardar(c, dir.path(), None, &[3u8; 10]).unwrap();
+        retroceder(&caminho_para(a, dir.path()), 300);
+        retroceder(&caminho_para(b, dir.path()), 200);
+        // Mesmo com o mtime mais velho de todos, o recém-gravado é
+        // poupado: cai a mais velha entre as demais.
+        let caminho_c = caminho_para(c, dir.path());
+        retroceder(&caminho_c, 400);
+        evictar(dir.path(), 20, Some(&caminho_c));
+        assert!(caminho_c.exists(), "o recém-gravado é poupado");
+        assert!(!caminho_para(a, dir.path()).exists(), "a mais velha cai");
+        assert!(caminho_para(b, dir.path()).exists());
+        assert_eq!(tamanho_atual(dir.path()), 20);
+    }
+
+    #[test]
+    fn tocar_encosta_sem_ler_e_falha_sem_arquivo() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = "https://resources.tidal.com/images/a1b2/c3d4/640x640.jpg";
+        let vizinha = "https://resources.tidal.com/images/e5/f6/100x100.jpg";
+        assert!(!tocar(url, dir.path()), "sem arquivo é miss");
+        guardar(url, dir.path(), None, &[7u8; 10]).unwrap();
+        guardar(vizinha, dir.path(), None, &[8u8; 10]).unwrap();
+        let caminho = caminho_para(url, dir.path());
+        retroceder(&caminho, 300);
+        retroceder(&caminho_para(vizinha, dir.path()), 200);
+        assert!(tocar(url, dir.path()), "com arquivo é hit");
+        // O encosto rejuvenesceu: com teto para uma, cai a vizinha (sem
+        // o encosto, a mais velha seria a própria capa).
+        evictar(dir.path(), 10, None);
+        assert!(caminho.exists(), "a encostada sobrevive");
+        assert!(
+            !caminho_para(vizinha, dir.path()).exists(),
+            "a não encostada cai"
         );
     }
 

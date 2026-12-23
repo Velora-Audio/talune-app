@@ -2626,7 +2626,9 @@ impl Shell {
         let dirs = self.dirs.as_ref()?;
         let dir = dirs.still_cover_cache_dir();
         let caminho = crate::still_cover_cache::caminho_para(url, &dir);
-        crate::still_cover_cache::ler(url, &dir).map(|_| caminho)
+        // Só encosta: ler os bytes inteiros aqui seria I/O desperdiçado
+        // no caminho quente da pintura.
+        crate::still_cover_cache::tocar(url, &dir).then_some(caminho)
     }
 
     fn quality_label(&self) -> String {
@@ -2734,12 +2736,16 @@ impl Shell {
                         })
                         .await;
                     if let Some(teto) = teto {
-                        let vitimas = lib
+                        match lib
                             .cover_evictar(talune_library_local::COVER_KIND_VIDEO, teto)
                             .await
-                            .unwrap_or_default();
-                        for vitima in vitimas {
-                            let _ = std::fs::remove_file(vitima);
+                        {
+                            Ok(vitimas) => {
+                                for vitima in vitimas {
+                                    let _ = std::fs::remove_file(vitima);
+                                }
+                            }
+                            Err(erro) => log::warn!("índice das capas não evictou os mp4: {erro}"),
                         }
                     }
                 }
