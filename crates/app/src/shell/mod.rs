@@ -9,10 +9,10 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AppContext, Axis, Bounds, ClickEvent, ClipboardItem, Context, DragMoveEvent, Entity,
-    FocusHandle, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseUpEvent,
-    ObjectFit, ParentElement, Pixels, Point, Render, StatefulInteractiveElement, Styled,
-    StyledImage, Task, Window, div, img, linear_color_stop, linear_gradient, px, relative,
+    AppContext, Axis, BorrowAppContext, Bounds, ClickEvent, ClipboardItem, Context, DragMoveEvent,
+    Entity, FocusHandle, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
+    MouseUpEvent, ObjectFit, ParentElement, Pixels, Point, Render, StatefulInteractiveElement,
+    Styled, StyledImage, Task, Window, div, img, linear_color_stop, linear_gradient, px, relative,
 };
 use talune_tidal::api::TidalApi;
 use talune_tidal::pages::HomeFeed;
@@ -1770,15 +1770,24 @@ fn grupo_botoes(
                     .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
             };
             let btn = btn
-                .on_click(cx.listener(move |_, _, window, _| match botao {
-                    BotaoJanela::Fechar => window.remove_window(),
-                    BotaoJanela::Minimizar => window.minimize_window(),
-                    // No Windows o hit-test nativo (Max) assume o clique.
-                    BotaoJanela::Maximizar => {
-                        #[cfg(not(target_os = "windows"))]
-                        window.zoom_window();
-                    }
-                }))
+                .on_click(
+                    cx.listener(move |shell: &mut Shell, _, window, _| match botao {
+                        BotaoJanela::Fechar => {
+                            // `false` (fechar de verdade) segue removendo:
+                            // o predicado sozinho só veta o fechamento.
+                            if crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja)
+                            {
+                                window.remove_window();
+                            }
+                        }
+                        BotaoJanela::Minimizar => window.minimize_window(),
+                        // No Windows o hit-test nativo (Max) assume o clique.
+                        BotaoJanela::Maximizar => {
+                            #[cfg(not(target_os = "windows"))]
+                            window.zoom_window();
+                        }
+                    }),
+                )
                 .child(icon_sized(icone, color::TEXT_PRIMARY, 16.0));
             g = g.child(btn);
         }
@@ -1813,15 +1822,24 @@ fn grupo_botoes(
                     .active(|st| st.bg(gpui_kit::rgba(color::OVERLAY_PRESSED))),
             };
             let btn = btn
-                .on_click(cx.listener(move |_, _, window, _| match botao {
-                    BotaoJanela::Fechar => window.remove_window(),
-                    BotaoJanela::Minimizar => window.minimize_window(),
-                    // No Windows o hit-test nativo (Max) assume o clique.
-                    BotaoJanela::Maximizar => {
-                        #[cfg(not(target_os = "windows"))]
-                        window.zoom_window();
-                    }
-                }))
+                .on_click(
+                    cx.listener(move |shell: &mut Shell, _, window, _| match botao {
+                        BotaoJanela::Fechar => {
+                            // `false` (fechar de verdade) segue removendo:
+                            // o predicado sozinho só veta o fechamento.
+                            if crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja)
+                            {
+                                window.remove_window();
+                            }
+                        }
+                        BotaoJanela::Minimizar => window.minimize_window(),
+                        // No Windows o hit-test nativo (Max) assume o clique.
+                        BotaoJanela::Maximizar => {
+                            #[cfg(not(target_os = "windows"))]
+                            window.zoom_window();
+                        }
+                    }),
+                )
                 // TEXT_PRIMARY é branco puro (#FFFFFF): glifo branco
                 // sobre o círculo DANGER do Fechar, inclusive no hover.
                 .child(icon_sized(icone, color::TEXT_PRIMARY, 12.0));
@@ -10217,6 +10235,20 @@ impl Shell {
             )
     }
 
+    /// Ponte da bandeja: aplica a ação de transporte sem janela (mesmo
+    /// efeito do menu global). Abrir/Sair pertencem ao `main` (janela e
+    /// ciclo de vida) e caem aqui como nada a fazer.
+    pub(crate) fn acao_bandeja(&mut self, acao: crate::tray::AcaoBandeja, cx: &mut Context<Self>) {
+        use crate::globalmenu::AcaoMenuGlobal as G;
+        use crate::tray::AcaoBandeja as B;
+        match acao {
+            B::AlternarReproducao => self.aplicar_acao_menu_global(G::AlternarReproducao, cx),
+            B::Proxima => self.aplicar_acao_menu_global(G::Proxima, cx),
+            B::Anterior => self.aplicar_acao_menu_global(G::Anterior, cx),
+            B::AbrirJanela | B::SairDoApp => {}
+        }
+    }
+
     fn aplicar_acao_menu_global(
         &mut self,
         acao: crate::globalmenu::AcaoMenuGlobal,
@@ -14982,6 +15014,17 @@ impl Render for Shell {
             {
                 *g = novo_estado;
             }
+            // Espelho da bandeja: o menu nativo lê este global ao
+            // (re)construir; só grava quando muda.
+            let espelho = crate::tray::EspelhoBandeja {
+                estado: novo_estado,
+                strings: self.strings,
+            };
+            cx.update_default_global::<crate::tray::EspelhoBandeja, _>(|atual, _| {
+                if *atual != espelho {
+                    *atual = espelho;
+                }
+            });
         }
         let titulo_cliente = !cfg!(target_os = "linux")
             || matches!(

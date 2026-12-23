@@ -125,6 +125,12 @@ pub struct RailStrings {
     pub cover_cache_used: &'static str,
     pub cover_cache_clear: &'static str,
     pub cover_cache_clear_sub: &'static str,
+    pub tray_abrir: &'static str,
+    pub tray_tocar: &'static str,
+    pub tray_pausar: &'static str,
+    pub tray_proxima: &'static str,
+    pub tray_anterior: &'static str,
+    pub tray_sair: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -249,6 +255,12 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_used: "Em uso",
             cover_cache_clear: "Excluir tudo",
             cover_cache_clear_sub: "Apaga os clipes guardados no disco.",
+            tray_abrir: "Abrir janela",
+            tray_tocar: "Tocar",
+            tray_pausar: "Pausar",
+            tray_proxima: "Próxima",
+            tray_anterior: "Anterior",
+            tray_sair: "Sair",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -384,6 +396,12 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_used: "Used",
             cover_cache_clear: "Delete all",
             cover_cache_clear_sub: "Deletes the clips stored on disk.",
+            tray_abrir: "Open window",
+            tray_tocar: "Play",
+            tray_pausar: "Pause",
+            tray_proxima: "Next",
+            tray_anterior: "Previous",
+            tray_sair: "Quit",
             months: [
                 "January",
                 "February",
@@ -519,6 +537,12 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_used: "En uso",
             cover_cache_clear: "Eliminar todo",
             cover_cache_clear_sub: "Borra los clips guardados en disco.",
+            tray_abrir: "Abrir ventana",
+            tray_tocar: "Reproducir",
+            tray_pausar: "Pausar",
+            tray_proxima: "Siguiente",
+            tray_anterior: "Anterior",
+            tray_sair: "Salir",
             months: [
                 "enero",
                 "febrero",
@@ -610,6 +634,12 @@ mod tests {
                 s.cover_cache_used,
                 s.cover_cache_clear,
                 s.cover_cache_clear_sub,
+                s.tray_abrir,
+                s.tray_tocar,
+                s.tray_pausar,
+                s.tray_proxima,
+                s.tray_anterior,
+                s.tray_sair,
             ] {
                 assert!(!valor.is_empty(), "chave vazia em {locale:?}");
             }

@@ -41,6 +41,10 @@ image = { workspace = true }
 jiff = { workspace = true }
 # utimensat do encosto no mtime (LRU do cache das capas animadas, P24).
 libc = { workspace = true }
+# Bandeja do sistema via gpui-tray 0.3.0 pinado (P21, spike): backend
+# `gpui-kit` (gpui-pre, mesma árvore vendorizada) + `menu-state`
+# (checked/disabled do menu refletem o estado).
+gpui-tray = { version = "=0.3.0", default-features = false, features = ["gpui-kit", "menu-state"] }
 
 [dev-dependencies]
 ttf-parser = { workspace = true }
