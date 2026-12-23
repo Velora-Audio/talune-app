@@ -85,6 +85,32 @@ impl TidalApi {
         ))
     }
 
+    /// Todas as faixas favoritadas, da mais recentemente adicionada à
+    /// mais antiga: anda `favorite_tracks` de 100 em 100 via
+    /// `next_offset()` enquanto `has_more()`. O teto de 20_000 trava uma
+    /// resposta patológica; qualquer página com erro falha a leitura
+    /// inteira.
+    pub async fn favorite_tracks_all(&self) -> Result<Vec<model::Track>, ApiError> {
+        const PAGE_LIMIT: u32 = 100;
+        const TRACKS_CAP: usize = 20_000;
+        let mut todas = Vec::new();
+        let mut offset = 0;
+        loop {
+            let page = self.favorite_tracks(offset, PAGE_LIMIT).await?;
+            let more = page.has_more();
+            let next = page.next_offset();
+            todas.extend(page.items);
+            if !more || todas.len() >= TRACKS_CAP {
+                break;
+            }
+            if next <= offset {
+                break;
+            }
+            offset = next;
+        }
+        Ok(todas)
+    }
+
     /// Uma página dos álbuns favoritados, do mais recente ao mais antigo.
     pub async fn favorite_albums(
         &self,
@@ -861,6 +887,75 @@ mod tests {
         assert!(path.contains("orderDirection=DESC"), "{path}");
         assert!(path.contains("offset=0"), "{path}");
         assert!(path.contains("limit=2"), "{path}");
+    }
+
+    /// Uma página de `favorites/tracks` com outros ids: clona as
+    /// entradas da captura e troca id/título.
+    fn pagina_favoritas(base: &serde_json::Value, offset: u32, faixas: &[(u64, &str)]) -> String {
+        let mut page = base.clone();
+        page["offset"] = serde_json::json!(offset);
+        page["limit"] = serde_json::json!(2);
+        page["totalNumberOfItems"] = serde_json::json!(5);
+        let moldes = base["items"].as_array().expect("items da captura");
+        let items: Vec<serde_json::Value> = faixas
+            .iter()
+            .enumerate()
+            .map(|(i, (id, titulo))| {
+                let mut entry = moldes[i % moldes.len()].clone();
+                entry["item"]["id"] = serde_json::json!(id);
+                entry["item"]["title"] = serde_json::json!(titulo);
+                entry
+            })
+            .collect();
+        page["items"] = serde_json::Value::Array(items);
+        page.to_string()
+    }
+
+    #[tokio::test]
+    async fn favorite_tracks_all_pages() {
+        let base: serde_json::Value =
+            serde_json::from_str(FAVORITES_TRACKS).expect("captura válida");
+        let server = TestServer::start().await;
+        let path = user_path("favorites/tracks");
+        server.on("GET", &path, ScriptedResponse::json(200, FAVORITES_TRACKS));
+        server.on(
+            "GET",
+            &path,
+            ScriptedResponse::json(
+                200,
+                &pagina_favoritas(
+                    &base,
+                    2,
+                    &[
+                        (77_646_170, "Lose Yourself to Dance"),
+                        (77_646_171, "Instant Crush"),
+                    ],
+                ),
+            ),
+        );
+        server.on(
+            "GET",
+            &path,
+            ScriptedResponse::json(
+                200,
+                &pagina_favoritas(&base, 4, &[(77_646_172, "Doin' It Right")]),
+            ),
+        );
+        let (_tokens, api) = testing::api(&server);
+        let tracks = api.favorite_tracks_all().await.expect("todas as favoritas");
+
+        assert_eq!(
+            tracks.iter().map(|t| t.id.0).collect::<Vec<_>>(),
+            vec![77_646_168, 77_646_169, 77_646_170, 77_646_171, 77_646_172]
+        );
+
+        let gets = testing::gets_to(&server, &path);
+        assert_eq!(gets.len(), 3);
+        for (i, offset) in [0, 2, 4].iter().enumerate() {
+            let req = &gets[i].path;
+            assert!(req.contains(&format!("offset={offset}")), "{req}");
+            assert!(req.contains("limit=100"), "{req}");
+        }
     }
 
     #[tokio::test]

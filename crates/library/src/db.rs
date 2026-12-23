@@ -3,8 +3,12 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use std::path::Path;
 use std::time::Duration;
+use talune_model::AudioQuality;
 
 type Job = Box<dyn FnOnce(&mut Connection) + Send>;
+
+/// Chave do `meta` com o tier resolvido da última faixa que tocou.
+const LAST_QUALITY_TIER_KEY: &str = "last_quality_tier";
 
 /// Migrações em ordem; o `user_version` do banco é quantas já rodaram.
 /// Cada tarefa seguinte acrescenta a sua ao fim (nunca edita as antigas).
@@ -141,6 +145,28 @@ fn migrations() -> Migrations<'static> {
         // voo sobrevive. Linha antiga lê `0` (o comportamento de antes:
         // sai no primeiro commit).
         M::up("ALTER TABLE favorites ADD COLUMN synced_at INTEGER NOT NULL DEFAULT 0;"),
+        // As preferências da conta (uma linha por chave): o que é do
+        // aparelho continua no `settings.json` (bootstrap) e o resto
+        // vive aqui — conta nova importa o JSON uma vez, com marca no
+        // `meta`, e dali em diante o banco vence. Tabela nova: sem
+        // linha antiga para migrar.
+        M::up("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;"),
+        // O índice das capas em disco (fixas `still` + mp4 `video`, P22D
+        // no mesmo índice): o SQL ordena a evicção por `accessed_ms` e
+        // o app apaga os arquivos. Tabela nova: sem linha antiga.
+        M::up(
+            "CREATE TABLE cover_cache (
+                url_hash TEXT PRIMARY KEY NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('still', 'video')),
+                size_px INTEGER NOT NULL,
+                path TEXT NOT NULL,
+                bytes INTEGER NOT NULL,
+                content_type TEXT NOT NULL DEFAULT '',
+                accessed_ms INTEGER NOT NULL,
+                created_ms INTEGER NOT NULL
+            ) STRICT;
+            CREATE INDEX cover_cache_lru ON cover_cache (kind, accessed_ms);",
+        ),
     ])
 }
 
@@ -148,7 +174,7 @@ fn supported_version() -> u32 {
     // `Migrations` não expõe a contagem; o teste de idempotência confere que bate.
     MIGRATION_COUNT
 }
-const MIGRATION_COUNT: u32 = 11;
+const MIGRATION_COUNT: u32 = 13;
 
 /// Ponto de entrada: abre (e migra) o banco de uma conta.
 pub struct Library;
@@ -210,6 +236,17 @@ impl Library {
                 file: file.clone(),
                 reason: e.to_string(),
             })?;
+        // O banco da conta guarda segredo (`lastfm_key` vira linha de
+        // `settings`): o arquivo é só do dono, como o `settings.json`.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(dir.join(&file), std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| LibraryError::Io {
+                    file: file.clone(),
+                    reason: e.kind().to_string(),
+                })?;
+        }
 
         let (jobs, rx) = std::sync::mpsc::channel::<Job>();
         std::thread::Builder::new()
@@ -282,6 +319,37 @@ impl LibraryHandle {
         .await
     }
 
+    /// O tier resolvido da última faixa que tocou (chave
+    /// `last_quality_tier` do `meta`), para o selo de qualidade ter um
+    /// fallback no boot/sem stream. Só o tier é persistido — a cor é
+    /// sempre derivada dele. Valor desconhecido lê como `None`.
+    pub async fn last_quality_tier(&self) -> Result<Option<AudioQuality>, LibraryError> {
+        Ok(self
+            .meta(LAST_QUALITY_TIER_KEY)
+            .await?
+            .and_then(|v| AudioQuality::from_api(&v)))
+    }
+
+    /// Grava o tier resolvido da faixa que tocou.
+    pub async fn set_last_quality_tier(&self, tier: AudioQuality) -> Result<(), LibraryError> {
+        self.set_meta(LAST_QUALITY_TIER_KEY, tier.as_api()).await
+    }
+
+    /// Grava sem esperar (entra na fila da thread do banco, na ordem das
+    /// chamadas seguintes); falha vai para o log.
+    pub fn set_last_quality_tier_detached(&self, tier: AudioQuality) {
+        let value = tier.as_api();
+        self.enqueue(move |conn| {
+            if let Err(error) = conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2) \
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [LAST_QUALITY_TIER_KEY, value],
+            ) {
+                log::warn!("não foi possível gravar o último tier de qualidade: {error}");
+            }
+        });
+    }
+
     pub async fn meta(&self, key: &str) -> Result<Option<String>, LibraryError> {
         let key = key.to_owned();
         self.call(move |c| {
@@ -290,6 +358,50 @@ impl LibraryHandle {
                 .optional()
         })
         .await
+    }
+
+    /// Todas as linhas da tabela `settings`, ordenadas por chave.
+    pub async fn settings_rows(&self) -> Result<Vec<(String, String)>, LibraryError> {
+        self.call(|c| {
+            let mut stmt = c.prepare("SELECT key, value FROM settings ORDER BY key")?;
+            let rows = stmt
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .await
+    }
+
+    /// Grava as linhas da tabela `settings` (uma por chave, upsert).
+    pub async fn set_settings(&self, rows: Vec<(String, String)>) -> Result<(), LibraryError> {
+        self.call(move |c| {
+            for (key, value) in &rows {
+                c.execute(
+                    "INSERT INTO settings (key, value) VALUES (?1, ?2) \
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    rusqlite::params![key, value],
+                )?;
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    /// Grava sem esperar (entra na fila da thread do banco, na ordem das
+    /// chamadas seguintes); falha vai para o log.
+    pub fn set_settings_detached(&self, rows: Vec<(String, String)>) {
+        self.enqueue(move |conn| {
+            for (key, value) in &rows {
+                if let Err(error) = conn.execute(
+                    "INSERT INTO settings (key, value) VALUES (?1, ?2) \
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    rusqlite::params![key, value],
+                ) {
+                    log::warn!("não foi possível gravar as configurações na biblioteca: {error}");
+                    return;
+                }
+            }
+        });
     }
 }
 
@@ -378,6 +490,83 @@ mod tests {
         block_on(b.set_meta("dono", "b")).unwrap();
         assert_eq!(block_on(a.meta("dono")).unwrap().as_deref(), Some("a"));
         assert_eq!(block_on(b.meta("dono")).unwrap().as_deref(), Some("b"));
+    }
+
+    #[test]
+    fn last_quality_tier_survives_reopen() {
+        use talune_model::AudioQuality;
+        let dir = tempfile::tempdir().unwrap();
+        let first = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(block_on(first.last_quality_tier()).unwrap(), None);
+        block_on(first.set_last_quality_tier(AudioQuality::High)).unwrap();
+        assert_eq!(
+            block_on(first.meta("last_quality_tier"))
+                .unwrap()
+                .as_deref(),
+            Some("HIGH")
+        );
+        drop(first);
+
+        // Reinicia o estado: banco reaberto, só o tier salvo volta.
+        let second = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(
+            block_on(second.last_quality_tier()).unwrap(),
+            Some(AudioQuality::High)
+        );
+        // Valor desconhecido na chave vira `None`, nunca pânico.
+        block_on(second.set_meta("last_quality_tier", "lixo")).unwrap();
+        assert_eq!(block_on(second.last_quality_tier()).unwrap(), None);
+    }
+
+    #[test]
+    fn settings_roundtrip_sobrevive_reabertura() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(block_on(first.settings_rows()).unwrap(), Vec::new());
+        block_on(first.set_settings(vec![
+            ("quality".into(), "\"lossless\"".into()),
+            ("lastfm_key".into(), "\"segredo\"".into()),
+        ]))
+        .unwrap();
+        // Conta vizinha não vê as linhas (um banco por conta).
+        let outra = Library::open(dir.path(), "43").unwrap();
+        assert_eq!(block_on(outra.settings_rows()).unwrap(), Vec::new());
+
+        // Sobrevive a reabrir o banco, ordenadas por chave.
+        drop(first);
+        let second = Library::open(dir.path(), "42").unwrap();
+        assert_eq!(
+            block_on(second.settings_rows()).unwrap(),
+            vec![
+                ("lastfm_key".into(), "\"segredo\"".into()),
+                ("quality".into(), "\"lossless\"".into()),
+            ]
+        );
+        // Upsert troca o valor sem duplicar a chave.
+        block_on(second.set_settings(vec![("quality".into(), "\"low\"".into())])).unwrap();
+        assert_eq!(
+            block_on(second.settings_rows()).unwrap(),
+            vec![
+                ("lastfm_key".into(), "\"segredo\"".into()),
+                ("quality".into(), "\"low\"".into()),
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn banco_da_conta_e_so_do_dono() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let _lib = Library::open(dir.path(), "42").unwrap();
+
+        // O banco guarda segredo (`lastfm_key` vira linha de `settings`).
+        let mode = std::fs::metadata(dir.path().join("2a.sqlite"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]

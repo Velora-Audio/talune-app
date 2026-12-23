@@ -17,7 +17,7 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 use gpui_kit::RenderImage;
-use talune_engine::h264::{Decoder, Frame, H264Error};
+use talune_engine::h264::{Decoder, Frame};
 
 /// Os parâmetros do `avcC`: SPS, PPS e o tamanho do prefixo dos NALs.
 type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
@@ -26,13 +26,14 @@ type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
 /// (espelha o tamanho pintado no detail da shell).
 pub const DETAIL_COVER_PX: u32 = 224;
 
-/// O quadrado do now-playing em que o loop aparece, em pixels
-/// (espelha o tamanho pintado no now-playing da shell).
-pub const NOW_PLAYING_COVER_PX: u32 = 320;
+/// O tamanho pedido para o now-playing fullscreen, em pixels: o teto
+/// servido (1280), sem downscale na tira — o lado pintado na tela é
+/// dinâmico (ver `now_playing_cover_lado` na shell).
+pub const NOW_PLAYING_COVER_PX: u32 = 1280;
 
 /// Onde o loop mudo aparece — cada superfície pede o tamanho servido
-/// que cobre o seu quadrado (a miniatura da barra/pill, a capa do
-/// detail, a do now-playing), nunca um vídeo maior que o necessário.
+/// do seu quadrado (a miniatura da barra/pill, a capa do detail); só o
+/// now-playing fullscreen pede o teto (1280), sem downscale na tira.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverSurface {
     Detail,
@@ -54,17 +55,20 @@ pub fn surface_pixels(surface: CoverSurface, player_px: u32) -> u32 {
 /// o mp4 não revela o fps real (ele vem do `mdhd`/`stts`; ver fps_do_mp4).
 pub const LOOP_FPS: f64 = 30.0;
 
-/// Quantos quadros o loop guarda, no máximo (~11 s a 30 fps; o resto é
-/// descartado para a tira não estourar a RAM — no maior quadrado, o
-/// now-playing em 320 px, ~0,4 MB por quadro, então o teto pesa
-/// ~135 MB; na miniatura da barra é uma fração disso). O loop real
-/// medido do RAM (10th Anniversary) tem 300 quadros em 10 s: o teto
-/// cobre o clipe inteiro com folga.
-pub const MAX_LOOP_FRAMES: usize = 330;
+/// Quantos quadros decodificados o stream segura de uma vez (só o atual):
+/// o resto é descartado para trás e re-decodificado do IDR no wrap, então
+/// a RAM fica dentro do [`STREAM_BYTES`] qualquer que seja a duração —
+/// o clipe inteiro aparece, sem o teto antigo de 330 quadros.
+pub const STREAM_AHEAD: usize = 2;
 
-/// O teto da tira na RAM (o `img` escala na pintura): cada quadro
-/// guarda o tamanho servido para o seu quadrado, sem upscale — só o
-/// que passa deste teto é reduzido para ele.
+/// O teto de RAM do stream (NALs guardados + quadros residentes): o clipe
+/// de 10 s no teto servido de 1280 (~6,25 MB por quadro RGBA) só cabe
+/// inteiro decodificando sob demanda — a tira antiga cortava em ~41.
+pub const STREAM_BYTES: usize = 256 * 1024 * 1024;
+
+/// O tamanho servido por quadro no detail/barra (o `img` escala o resto
+/// na pintura): cada quadro do stream sai neste tamanho, sem upscale —
+/// só o que passa dele é reduzido. No fullscreen sai o nativo.
 pub const LOOP_STORE_PX: u32 = 320;
 
 /// Se o decodificador H.264 está por perto (a OpenH264 do motor, aberta
@@ -95,6 +99,20 @@ pub fn loop_url(uuid: Option<&str>, enabled: bool, pixels: u32) -> Option<String
         uuid,
         talune_model::video_cover_size(pixels),
     ))
+}
+
+/// O tamanho servido embutido na URL (`…/640x640.mp4`): o que a chave
+/// do cache em disco usa; fora do padrão, o teto (1280).
+pub fn size_da_url(url: &str) -> u32 {
+    let cauda = url.rsplit('/').next().unwrap_or(url);
+    let base = cauda.rsplit_once('.').map(|(b, _)| b).unwrap_or(cauda);
+    match base.split_once('x') {
+        Some((largura, altura)) => match (largura.parse::<u32>(), altura.parse::<u32>()) {
+            (Ok(lado), Ok(outro)) if lado == outro && lado > 0 => lado,
+            _ => NOW_PLAYING_COVER_PX,
+        },
+        None => NOW_PLAYING_COVER_PX,
+    }
 }
 
 /// Cadência efetiva do loop: a nativa do clipe quando sã (1–240 fps,
@@ -134,42 +152,246 @@ pub fn surface_uuid<'a>(
     }
 }
 
-/// A tira do loop mudo: os quadros prontos para o `img`, a URL que os
-/// gerou (o gate pode mudar no meio) e o cursor do timer.
-pub struct CoverLoop {
+/// O loop mudo em streaming: guarda NALs demuxados, decodificador e
+/// posição, decodificando para frente sob demanda. A shell puxa pelo
+/// relógio os quadros devidos (`show_elapsed`, mesma semântica do
+/// `frame_index_at` sobre a duração cheia) sem acumular atraso; no wrap,
+/// o reset volta ao começo, onde a AU 0 carrega SPS/PPS + IDR e
+/// ressincroniza o decodificador. Só o quadro atual reside decodificado
+/// (decode-ahead limitado); a troca de faixa aposenta o stream pelo
+/// `cancel`, e qualquer falha na construção vira `None` (capa fixa).
+pub struct CoverStream {
     url: String,
-    frames: Vec<Arc<RenderImage>>,
-    /// O quadro pintado agora (só o timer da shell mexe).
-    index: usize,
-    /// Cadência real do clipe (quadros/s), para o passo do timer.
     fps: f64,
-    /// Relógio do loop: o quadro visível deriva dele, não de contagem.
     started: Instant,
+    /// A duração cheia em quadros: o relógio faz `frame_index_at` sobre ela.
+    total: usize,
+    /// Quadros emitidos até aqui; o atual é `(emitidos - 1) % total`.
+    emitidos: usize,
+    /// O único quadro decodificado residente (o pintado agora).
+    atual: Option<Arc<RenderImage>>,
+    atual_bytes: usize,
+    fonte: Fonte,
+    surface: CoverSurface,
+    cancel: Arc<AtomicBool>,
 }
 
-impl CoverLoop {
-    pub fn new_with_fps(url: String, frames: Vec<Arc<RenderImage>>, fps: f64) -> Self {
-        debug_assert!(!frames.is_empty());
-        Self {
-            url,
-            frames,
-            index: 0,
+/// O decodificador atravessando threads por movimento exclusivo: montado na
+/// task de fundo (`runtime::spawn` exige `Send` no resultado), consumido sob
+/// demanda na thread de UI, sempre via `&mut` e nunca compartilhado. `Send`
+/// é seguro neste embrulho dentro do app; `Sync` segue proibido.
+struct DecoderNaThread(Decoder);
+
+// Ver `DecoderNaThread`: viagem entre threads só por movimento exclusivo.
+unsafe impl Send for DecoderNaThread {}
+
+/// De onde sai cada quadro do stream: o caminho real alimenta as access
+/// units demuxadas no decodificador; o fake (só em testes) gera o quadro
+/// i sob demanda, sem pré-carregar nada.
+enum Fonte {
+    Real {
+        aus: Vec<Vec<u8>>,
+        decoder: DecoderNaThread,
+        cursor: usize,
+    },
+    #[cfg(test)]
+    Fake {
+        gerar: Box<dyn FnMut(usize) -> Frame + Send>,
+    },
+}
+
+impl CoverStream {
+    /// Monta o stream dos bytes baixados (mp4 demuxado, ou Annex B cru):
+    /// só separa as access units e abre o decodificador — o primeiro
+    /// quadro sai aqui mesmo, ainda na task de fundo. `None` em qualquer
+    /// falha ou com `cancel` marcado (capa fixa).
+    pub fn from_bytes(
+        url: &str,
+        bytes: &[u8],
+        cancel: Arc<AtomicBool>,
+        surface: CoverSurface,
+    ) -> Option<Self> {
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        let fps = if is_mp4(bytes) {
+            fps_do_mp4(bytes)
+        } else {
+            None
+        }
+        .unwrap_or(LOOP_FPS);
+        let aus = access_units(bytes)?;
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        let decoder = Decoder::load()?;
+        let total = aus.len();
+        let mut stream = Self {
+            url: url.to_string(),
             fps: effective_fps(fps),
             started: Instant::now(),
-        }
+            total,
+            emitidos: 0,
+            atual: None,
+            atual_bytes: 0,
+            fonte: Fonte::Real {
+                aus,
+                decoder: DecoderNaThread(decoder),
+                cursor: 0,
+            },
+            surface,
+            cancel,
+        };
+        stream.next_frame()?;
+        debug_assert!(stream.bytes_estimados() <= STREAM_BYTES);
+        log::info!(
+            target: "talune_app::perf",
+            "capa animada em streaming: {} quadros a {:.2} fps (~{} bytes)",
+            stream.total(),
+            stream.fps,
+            stream.bytes_estimados(),
+        );
+        Some(stream)
     }
 
-    /// O instante em que o loop começou (base do relógio do timer).
+    /// Uma fita de teste com `total` quadros gerados sob demanda.
+    #[cfg(test)]
+    pub fn fake(
+        url: String,
+        fps: f64,
+        total: usize,
+        surface: CoverSurface,
+        cancel: Arc<AtomicBool>,
+        gerar: Box<dyn FnMut(usize) -> Frame + Send>,
+    ) -> Self {
+        assert!(total > 0);
+        let mut stream = Self {
+            url,
+            fps: effective_fps(fps),
+            started: Instant::now(),
+            total,
+            emitidos: 0,
+            atual: None,
+            atual_bytes: 0,
+            fonte: Fonte::Fake { gerar },
+            surface,
+            cancel,
+        };
+        stream
+            .next_frame()
+            .expect("a fita fake sempre abre no quadro 0");
+        stream
+    }
+
+    /// O instante em que o stream começou (base do relógio do timer).
     pub fn started_at(&self) -> Instant {
         self.started
     }
 
-    /// Pinta o quadro que o relógio pede `elapsed` após o começo.
-    /// Devolve se o quadro mudou (a shell só repinta nesse caso).
+    /// A duração cheia em quadros.
+    pub fn total(&self) -> usize {
+        self.total
+    }
+
+    /// O índice do quadro atual (0 quando ainda não há quadro).
+    fn pos(&self) -> usize {
+        if self.atual.is_none() || self.total == 0 {
+            return 0;
+        }
+        (self.emitidos - 1) % self.total
+    }
+
+    /// Quantos quadros decodificados residem (só o atual, no máximo).
+    fn quadros_residentes(&self) -> usize {
+        usize::from(self.atual.is_some())
+    }
+
+    /// RAM estimada do stream: NALs guardados + quadro residente.
+    fn bytes_estimados(&self) -> usize {
+        let aus = match &self.fonte {
+            Fonte::Real { aus, .. } => aus.iter().map(Vec::len).sum::<usize>(),
+            #[cfg(test)]
+            Fonte::Fake { .. } => 0,
+        };
+        aus + self.atual_bytes
+    }
+
+    /// Decodifica o próximo quadro da fita (dá a volta no fim, do IDR) e
+    /// o promove a atual. `None` com `cancel` marcado ou em falha — quem
+    /// chama mantém o último quadro pintado.
+    pub fn next_frame(&mut self) -> Option<Arc<RenderImage>> {
+        if self.cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        let quadro = self.proximo_quadro()?;
+        let (imagem, bytes) = imagem_do_frame(&quadro, self.surface)?;
+        self.atual = Some(imagem.clone());
+        self.atual_bytes = bytes;
+        self.emitidos += 1;
+        debug_assert!(self.quadros_residentes() <= STREAM_AHEAD);
+        Some(imagem)
+    }
+
+    /// O próximo quadro bruto da fonte: no caminho real, alimenta AUs até
+    /// sair um quadro (pula o que não rende); no fim da fita, volta ao
+    /// começo (reset no primeiro IDR).
+    fn proximo_quadro(&mut self) -> Option<Frame> {
+        match &mut self.fonte {
+            Fonte::Real {
+                aus,
+                decoder,
+                cursor,
+            } => {
+                let mut voltas = 0;
+                loop {
+                    if *cursor >= aus.len() {
+                        // Fim da fita: recomeça do começo, onde a AU 0
+                        // carrega SPS/PPS + IDR e ressincroniza.
+                        *cursor = 0;
+                        voltas += 1;
+                        if voltas > 1 {
+                            return None;
+                        }
+                    }
+                    let au = &aus[*cursor];
+                    *cursor += 1;
+                    if self.cancel.load(Ordering::Relaxed) {
+                        return None;
+                    }
+                    match decoder.0.decode(au) {
+                        Ok(Some(quadro)) => return Some(quadro),
+                        Ok(None) => continue,
+                        Err(_) => return None,
+                    }
+                }
+            }
+            #[cfg(test)]
+            Fonte::Fake { gerar } => Some(gerar(self.emitidos % self.total)),
+        }
+    }
+
+    /// Avança até o quadro que o relógio pede `elapsed` após o começo
+    /// (para frente ou dando a volta), decodificando o caminho. Devolve
+    /// se o quadro mudou (a shell só repinta nesse caso).
     pub fn show_elapsed(&mut self, elapsed: Duration) -> bool {
-        let novo = frame_index_at(elapsed, self.fps, self.frames.len());
-        let mudou = novo != self.index;
-        self.index = novo;
+        if self.cancel.load(Ordering::Relaxed) {
+            return false;
+        }
+        let alvo = frame_index_at(elapsed, self.fps, self.total);
+        if self.atual.is_some() && self.pos() == alvo {
+            return false;
+        }
+        let mut mudou = false;
+        for _ in 0..=self.total {
+            if self.atual.is_some() && self.pos() == alvo {
+                break;
+            }
+            match self.next_frame() {
+                Some(_) => mudou = true,
+                None => break,
+            }
+        }
+        debug_assert!(self.quadros_residentes() <= STREAM_AHEAD);
         mudou
     }
 
@@ -184,7 +406,7 @@ impl CoverLoop {
 
     /// O quadro pintado agora.
     pub fn current(&self) -> Option<&Arc<RenderImage>> {
-        self.frames.get(self.index % self.frames.len().max(1))
+        self.atual.as_ref()
     }
 }
 
@@ -563,175 +785,92 @@ fn fatiar(fluxo: &[u8]) -> Vec<&[u8]> {
     nals
 }
 
-/// Decodifica o mp4 do loop em quadros: com ISO-BMFF (`ftyp`), demuxa
-/// antes; com Annex B cru, agrupa os NALs por access unit e alimenta o
-/// `decode` uma vez por unidade. Qualquer erro pede a fixa, então a
-/// resposta é vazia; o teto é o [`MAX_LOOP_FRAMES`]. `cancelado` sai
-/// antes do próximo NAL (a troca de álbum aposenta a baixa em voo).
-pub fn decode_loop_frames_cancelavel(
-    mut decode: impl FnMut(Option<&[u8]>) -> Result<Option<Frame>, H264Error>,
-    bytes: &[u8],
-    cancelado: &AtomicBool,
-) -> Vec<Frame> {
-    let annex_b;
-    let fluxo: &[u8] = if is_mp4(bytes) {
-        let Some(demuxado) = demux_mp4_para_annex_b(bytes) else {
-            return Vec::new();
-        };
-        annex_b = demuxado;
-        &annex_b
-    } else {
-        bytes
-    };
-    let mut frames = Vec::new();
-    let mut emitidos_fluxo = 0usize;
-    let mut emitidos_flush = 0usize;
-    let mut alimentadas = 0usize;
-    let mut primeira_au: Option<Vec<u8>> = None;
+/// Agrupa o fluxo Annex B em access units (uma por fatia, com os códigos
+/// de início como o `decode` do motor espera): cada NAL acumula até a
+/// próxima fatia (tipos 1–5), que fecha a unidade. Sem fatia, vazio.
+fn access_units_de_annex_b(fluxo: &[u8]) -> Vec<Vec<u8>> {
+    let mut aus = Vec::new();
     let mut unidade: Vec<u8> = Vec::new();
     for nal in fatiar(fluxo) {
-        if cancelado.load(Ordering::Relaxed) {
-            return Vec::new();
-        }
         let Some((cabeca, _)) = nal.split_first() else {
             continue;
         };
-        let kind = cabeca & 0x1f;
         unidade.extend_from_slice(&[0, 0, 0, 1]);
         unidade.extend_from_slice(nal);
-        if !(1..=5).contains(&kind) {
-            continue;
-        }
-        alimentadas += 1;
-        if primeira_au.is_none() {
-            primeira_au = Some(unidade.clone());
-        }
-        match decode(Some(&unidade)) {
-            Ok(Some(quadro)) => {
-                emitidos_fluxo += 1;
-                frames.push(quadro);
-                if frames.len() >= MAX_LOOP_FRAMES {
-                    break;
-                }
-            }
-            Ok(None) => {}
-            Err(_) => return Vec::new(),
-        }
-        unidade.clear();
-    }
-    // Fim do fluxo: drena o buffer de reordenação do decodificador
-    // (os últimos quadros; sem isto o loop pula o rabo do clipe).
-    if !cancelado.load(Ordering::Relaxed) {
-        loop {
-            if cancelado.load(Ordering::Relaxed) || frames.len() >= MAX_LOOP_FRAMES {
-                break;
-            }
-            match decode(None) {
-                Ok(Some(quadro)) => {
-                    emitidos_flush += 1;
-                    frames.push(quadro);
-                }
-                _ => break,
-            }
+        if (1..=5).contains(&(cabeca & 0x1f)) {
+            aus.push(std::mem::take(&mut unidade));
         }
     }
-    // Último recurso de fim de fluxo: realimenta a primeira AU (IDR) —
-    // o decodificador libera o que segurava na reordenação antes dela;
-    // a duplicata do primeiro quadro encerra a drenagem (não entra).
-    if !cancelado.load(Ordering::Relaxed) && frames.len() < MAX_LOOP_FRAMES {
-        if let Some(au) = &primeira_au {
-            for _ in 0..8 {
-                if cancelado.load(Ordering::Relaxed) || frames.len() >= MAX_LOOP_FRAMES {
-                    break;
-                }
-                match decode(Some(au)) {
-                    Ok(Some(quadro)) => {
-                        let duplicata = !frames.is_empty()
-                            && quadro.width == frames[0].width
-                            && quadro.height == frames[0].height
-                            && quadro.rgb == frames[0].rgb;
-                        if duplicata {
-                            break;
-                        }
-                        emitidos_flush += 1;
-                        frames.push(quadro);
-                    }
-                    _ => break,
-                }
-            }
-        }
-    }
-    log::info!(
-        target: "talune_app::perf",
-        "decode loop: {alimentadas} AUs, {emitidos_fluxo} no fluxo + {emitidos_flush} no flush (total {})",
-        frames.len()
-    );
-    frames
+    aus
 }
 
-/// Vira os quadros decodificados em imagens prontas para o `img`, no
-/// tamanho servido (o do quadrado da superfície), só reduzindo o que
-/// passa do teto [`LOOP_STORE_PX`]: RGB vira RGBA opaco (com R/B
-/// trocados, como o GPUI espera) e o que não tem dimensão ou tamanho
-/// íntegro cai fora.
-pub fn loop_images(frames: Vec<Frame>) -> Vec<Arc<RenderImage>> {
-    frames
-        .into_iter()
-        .filter_map(|frame| {
-            if frame.width == 0 || frame.height == 0 {
-                return None;
-            }
-            if frame.rgb.len() != frame.width as usize * frame.height as usize * 3 {
-                return None;
-            }
-            let mut rgba = image::RgbaImage::new(frame.width, frame.height);
-            let (trios, _) = frame.rgb.as_chunks::<3>();
-            for (pixel, rgb) in rgba.pixels_mut().zip(trios) {
-                pixel.0 = [rgb[2], rgb[1], rgb[0], 255];
-            }
-            let pronto = if frame.width <= LOOP_STORE_PX && frame.height <= LOOP_STORE_PX {
-                rgba
-            } else {
-                image::imageops::resize(
-                    &rgba,
-                    LOOP_STORE_PX,
-                    LOOP_STORE_PX,
-                    image::imageops::FilterType::Triangle,
-                )
-            };
-            Some(Arc::new(RenderImage::new(vec![image::Frame::new(pronto)])))
-        })
-        .collect()
+/// As access units do loop: com ISO-BMFF (`ftyp`), demuxa antes; com Annex
+/// B cru, agrupa direto. `None` sem `moov` de vídeo íntegro ou sem fatia —
+/// quem chama segue na fixa.
+fn access_units(bytes: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let aus = if is_mp4(bytes) {
+        access_units_de_annex_b(&demux_mp4_para_annex_b(bytes)?)
+    } else {
+        access_units_de_annex_b(bytes)
+    };
+    (!aus.is_empty()).then_some(aus)
 }
 
-/// Baixa-e-decodifica já resolvidos (bytes do mp4 -> tira pronta). Roda
-/// fora da thread de UI; `None` em qualquer falha pede a capa fixa.
-pub fn decode_to_loop(url: &str, bytes: &[u8], cancelado: &AtomicBool) -> Option<CoverLoop> {
-    let mut decodificador = Decoder::load()?;
-    let frames = decode_loop_frames_cancelavel(
-        |entrada| match entrada {
-            Some(chunk) => decodificador.decode(chunk),
-            None => decodificador.flush(),
-        },
-        bytes,
-        cancelado,
-    );
-    let imagens = loop_images(frames);
-    if imagens.is_empty() {
+/// O quadro decodificado presta para virar imagem: tem dimensão e o
+/// RGB íntegro (3 bytes por pixel).
+fn frame_integro(frame: &Frame) -> bool {
+    frame.width != 0
+        && frame.height != 0
+        && frame.rgb.len() == frame.width as usize * frame.height as usize * 3
+}
+
+/// RGB vira RGBA opaco (com R/B trocados, como o GPUI espera).
+fn rgba_do_frame(frame: &Frame) -> image::RgbaImage {
+    let mut rgba = image::RgbaImage::new(frame.width, frame.height);
+    let (trios, _) = frame.rgb.as_chunks::<3>();
+    for (pixel, rgb) in rgba.pixels_mut().zip(trios) {
+        pixel.0 = [rgb[2], rgb[1], rgb[0], 255];
+    }
+    rgba
+}
+
+/// Vira um quadro decodificado em imagem pronta para o `img`, no tamanho
+/// servido (o do quadrado da superfície): o fullscreen guarda o nativo,
+/// sem downscale e sem teto de quadros; as demais reduzem para
+/// [`LOOP_STORE_PX`]. O que não tem dimensão ou tamanho íntegro cai fora
+/// (`None`); junto vêm os bytes RGBA residentes.
+fn imagem_do_frame(frame: &Frame, surface: CoverSurface) -> Option<(Arc<RenderImage>, usize)> {
+    if !frame_integro(frame) {
         return None;
     }
-    let fps = if is_mp4(bytes) {
-        fps_do_mp4(bytes)
-    } else {
-        None
-    }
-    .unwrap_or(LOOP_FPS);
-    log::info!(
-        target: "talune_app::perf",
-        "capa animada: {} quadros a {fps:.2} fps",
-        imagens.len()
-    );
-    Some(CoverLoop::new_with_fps(url.to_string(), imagens, fps))
+    let rgba = rgba_do_frame(frame);
+    let (pronto, bytes) = match surface {
+        CoverSurface::NowPlaying => {
+            let bytes = frame.width as usize * frame.height as usize * 4;
+            (rgba, bytes)
+        }
+        _ => {
+            if frame.width <= LOOP_STORE_PX && frame.height <= LOOP_STORE_PX {
+                let bytes = frame.width as usize * frame.height as usize * 4;
+                (rgba, bytes)
+            } else {
+                let bytes = LOOP_STORE_PX as usize * LOOP_STORE_PX as usize * 4;
+                (
+                    image::imageops::resize(
+                        &rgba,
+                        LOOP_STORE_PX,
+                        LOOP_STORE_PX,
+                        image::imageops::FilterType::Triangle,
+                    ),
+                    bytes,
+                )
+            }
+        }
+    };
+    Some((
+        Arc::new(RenderImage::new(vec![image::Frame::new(pronto)])),
+        bytes,
+    ))
 }
 
 #[cfg(test)]
@@ -758,45 +897,27 @@ mod tests {
         }
     }
 
-    fn decode_fake(bytes: &[u8], cancelado: &AtomicBool, chamadas: &mut usize) -> Vec<Frame> {
-        decode_loop_frames_cancelavel(
-            |entrada: Option<&[u8]>| {
-                if entrada.is_some() {
-                    *chamadas += 1;
-                }
-                Ok::<Option<Frame>, H264Error>(if entrada.is_some() {
-                    Some(solid_frame([1, 2, 3]))
-                } else {
-                    None
-                })
-            },
-            bytes,
-            cancelado,
-        )
-    }
-
     #[test]
-    fn loop_agrupa_por_access_unit_e_para_no_cancelamento() {
+    fn stream_agrupa_nals_por_access_unit() {
+        // SPS + PPS + IDR fecham a AU 0; cada fatia seguinte é uma AU.
         let bytes = [
-            [0u8, 0, 0, 1, 0x65, 0xaa].as_slice(),
-            [0, 0, 0, 1, 0x67, 0x42].as_slice(),
+            [0u8, 0, 0, 1, 0x67, 0x42].as_slice(),
+            [0, 0, 0, 1, 0x68, 0xce].as_slice(),
+            [0, 0, 0, 1, 0x65, 0xaa].as_slice(),
             [0, 0, 0, 1, 0x61, 0xbb].as_slice(),
             [0, 0, 1, 0x65, 0xcc].as_slice(),
         ]
         .concat();
-        let livre = AtomicBool::new(false);
-        let mut chamadas = 0;
-        let quadros = decode_fake(&bytes, &livre, &mut chamadas);
-        // 3 AUs do fluxo + 1 realimentação da primeira na drenagem
-        // (a duplicata é descartada e não entra na tira).
-        assert_eq!(chamadas, 4);
-        assert_eq!(quadros.len(), 3);
-
-        let cancelado = AtomicBool::new(true);
-        let mut chamadas = 0;
-        let quadros = decode_fake(&bytes, &cancelado, &mut chamadas);
-        assert!(quadros.is_empty());
-        assert_eq!(chamadas, 0);
+        let aus = access_units(&bytes).expect("fatia rende AU");
+        assert_eq!(aus.len(), 3);
+        // Cada AU alimenta o `decode` com códigos de início (o de 3
+        // bytes vira 4, ambos valem em Annex B).
+        assert!(aus[0].starts_with(&[0, 0, 0, 1, 0x67]));
+        assert!(aus[2].starts_with(&[0, 0, 0, 1, 0x65]));
+        // Sem fatia não há stream: quem chama segue na fixa.
+        let so_params = [[0u8, 0, 0, 1, 0x67, 0x42].as_slice()].concat();
+        assert!(access_units(&so_params).is_none());
+        assert!(access_units(b"lixo sem start code").is_none());
     }
 
     #[test]
@@ -853,19 +974,16 @@ mod tests {
         assert_eq!(frame_index_at(Duration::from_secs(1), 30.0, 0), 0);
 
         // show_elapsed dirige o cursor pela cadência do clipe (10fps aqui).
-        let imagens = loop_images(vec![
-            solid_frame([1, 1, 1]),
-            solid_frame([2, 2, 2]),
-            solid_frame([3, 3, 3]),
-        ]);
-        let mut tira = CoverLoop::new_with_fps("url".into(), imagens, 10.0);
-        assert_eq!(tira.index, 0);
-        tira.show_elapsed(Duration::from_millis(100));
-        assert_eq!(tira.index, 1);
-        tira.show_elapsed(Duration::from_millis(250));
-        assert_eq!(tira.index, 2);
-        tira.show_elapsed(Duration::from_millis(300));
-        assert_eq!(tira.index, 0);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_fake(3, 10.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        assert_eq!(stream.pos(), 0);
+        stream.show_elapsed(Duration::from_millis(100));
+        assert_eq!(stream.pos(), 1);
+        stream.show_elapsed(Duration::from_millis(250));
+        assert_eq!(stream.pos(), 2);
+        stream.show_elapsed(Duration::from_millis(300));
+        assert_eq!(stream.pos(), 0);
     }
 
     #[test]
@@ -878,11 +996,11 @@ mod tests {
             talune_model::video_cover_size(surface_pixels(CoverSurface::Detail, 52)),
             320
         );
-        // Now-playing pinta em 320px: servido 320.
-        assert_eq!(surface_pixels(CoverSurface::NowPlaying, 52), 320);
+        // Now-playing fullscreen: pede o teto (1280), sem downscale.
+        assert_eq!(surface_pixels(CoverSurface::NowPlaying, 52), 1280);
         assert_eq!(
             talune_model::video_cover_size(surface_pixels(CoverSurface::NowPlaying, 52)),
-            320
+            1280
         );
         // Barra/pill pintam a miniatura (52px): servido 80, sem baixar 640.
         assert_eq!(surface_pixels(CoverSurface::Player, 52), 52);
@@ -893,36 +1011,249 @@ mod tests {
     }
 
     #[test]
-    fn quadro_ruim_nao_vira_imagem_e_bom_vira_320() {
-        let imagens = loop_images(vec![
-            Frame {
-                width: 0,
-                height: 0,
-                rgb: Vec::new(),
-            },
-            Frame {
-                width: 2,
-                height: 2,
-                rgb: vec![0; 5],
-            },
-            solid_frame([10, 20, 30]),
-        ]);
-        assert_eq!(imagens.len(), 1);
-        assert_eq!(imagens[0].frame_count(), 1);
-        // Sem upscale: o quadro guarda o tamanho servido (2px aqui);
-        // o teto de 320 só reduz o que passa dele.
-        assert_eq!(imagens[0].size(0).width.0, 2);
-        let grandes = loop_images(vec![Frame {
+    fn size_da_url_le_o_servido_da_url() {
+        assert_eq!(
+            super::size_da_url("https://resources.tidal.com/videos/aa/bb/cc/640x640.mp4"),
+            640
+        );
+        assert_eq!(
+            super::size_da_url("https://resources.tidal.com/videos/aa/bb/cc/1280x1280.mp4"),
+            1280
+        );
+        // Fora do padrão, o teto: a chave nunca quebra.
+        assert_eq!(
+            super::size_da_url("https://x/y.mp4"),
+            super::NOW_PLAYING_COVER_PX
+        );
+        assert_eq!(super::size_da_url("sem-barra"), super::NOW_PLAYING_COVER_PX);
+    }
+
+    #[test]
+    fn loop_url_now_playing_pede_maximo() {
+        // O fullscreen pede o teto (1280): nada de 320 no mp4 do now-playing.
+        let pixels = surface_pixels(CoverSurface::NowPlaying, 52);
+        assert_eq!(talune_model::video_cover_size(pixels), 1280);
+        let url = talune_model::video_cover_url(UUID, talune_model::video_cover_size(pixels));
+        assert!(url.ends_with("1280x1280.mp4"), "{url}");
+        // Detail e barra seguem nos tamanhos de sempre.
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::Detail, 52)),
+            320
+        );
+        assert_eq!(
+            talune_model::video_cover_size(surface_pixels(CoverSurface::Player, 52)),
+            80
+        );
+    }
+
+    #[test]
+    fn imagem_do_frame_por_superficie_sem_teto_de_quadros() {
+        // O ruim cai fora (sem dimensão ou RGB curto).
+        assert!(
+            imagem_do_frame(
+                &Frame {
+                    width: 0,
+                    height: 0,
+                    rgb: Vec::new(),
+                },
+                CoverSurface::Detail
+            )
+            .is_none()
+        );
+        assert!(
+            imagem_do_frame(
+                &Frame {
+                    width: 2,
+                    height: 2,
+                    rgb: vec![0; 5],
+                },
+                CoverSurface::Detail
+            )
+            .is_none()
+        );
+        // Detail: o que passa de 320 desce para o teto; o pequeno não dá upscale.
+        let (pequena, _) =
+            imagem_do_frame(&solid_frame([10, 20, 30]), CoverSurface::Detail).unwrap();
+        assert_eq!(pequena.size(0).width.0, 2);
+        let grande = Frame {
             width: 640,
             height: 640,
             rgb: vec![7u8; 640 * 640 * 3],
-        }]);
-        assert_eq!(grandes.len(), 1);
-        assert_eq!(grandes[0].size(0).width.0, LOOP_STORE_PX as i32);
-        let mut tira = CoverLoop::new_with_fps("url".into(), imagens, LOOP_FPS);
-        assert!(tira.current().is_some());
-        // Tira de um quadro só: o relógio roda e ela fica no mesmo.
-        tira.show_elapsed(std::time::Duration::from_secs(1));
-        assert_eq!(tira.index, 0);
+        };
+        let (reduzida, bytes) = imagem_do_frame(&grande, CoverSurface::Detail).unwrap();
+        assert_eq!(reduzida.size(0).width.0, LOOP_STORE_PX as i32);
+        assert_eq!(bytes, 320 * 320 * 4);
+        // Fullscreen: nativo preservado, sem corte de quadros.
+        let (nativa, bytes) = imagem_do_frame(&grande, CoverSurface::NowPlaying).unwrap();
+        assert_eq!(nativa.size(0).width.0, 640);
+        assert_eq!(nativa.frame_count(), 1);
+        assert_eq!(bytes, 640 * 640 * 4);
+    }
+
+    // ---- P23: o loop em streaming (vídeo completo, RAM limitada) ----
+
+    /// O quadro i da fita fake: 2x2 sólido com o índice nos canais.
+    fn quadro_fake(i: usize) -> Frame {
+        let r = (i % 256) as u8;
+        let g = ((i / 256) % 256) as u8;
+        solid_frame([r, g, 0])
+    }
+
+    /// Uma fita fake de `total` quadros que anota cada índice gerado.
+    fn fita_fake(
+        total: usize,
+        fps: f64,
+        cancel: Arc<AtomicBool>,
+        gerados: Arc<std::sync::Mutex<Vec<usize>>>,
+    ) -> CoverStream {
+        CoverStream::fake(
+            "stream-fake".to_string(),
+            fps,
+            total,
+            CoverSurface::Detail,
+            cancel,
+            Box::new(move |i| {
+                gerados.lock().unwrap().push(i);
+                quadro_fake(i)
+            }),
+        )
+    }
+
+    /// Uma fita fake de `total` quadros em 1280² (o tamanho do fullscreen),
+    /// gerados sob demanda sem pré-carregar nada.
+    fn fita_grande(
+        total: usize,
+        fps: f64,
+        cancel: Arc<AtomicBool>,
+        gerados: Arc<std::sync::Mutex<Vec<usize>>>,
+    ) -> CoverStream {
+        CoverStream::fake(
+            "stream-fake-1280".to_string(),
+            fps,
+            total,
+            CoverSurface::NowPlaying,
+            cancel,
+            Box::new(move |i| {
+                gerados.lock().unwrap().push(i);
+                Frame {
+                    width: 1280,
+                    height: 1280,
+                    rgb: vec![(i % 256) as u8; 1280 * 1280 * 3],
+                }
+            }),
+        )
+    }
+
+    #[test]
+    fn stream_fake_entrega_600_quadros_no_orcamento() {
+        // 600 quadros a 60fps (10s): a fita inteira aparece, sem o teto
+        // antigo de 330 e sem o corte de 256MB do fullscreen.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_fake(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        assert_eq!(stream.total(), 600);
+        for esperado in 0..599 {
+            assert!(
+                stream.next_frame().is_some(),
+                "quadro {esperado} some no meio"
+            );
+            assert!(
+                stream.quadros_residentes() <= STREAM_AHEAD,
+                "buffer estourou no quadro {esperado}"
+            );
+            assert!(
+                stream.bytes_estimados() <= STREAM_BYTES,
+                "orçamento estourou no quadro {esperado}"
+            );
+        }
+        assert_eq!(stream.pos(), 599);
+        assert_eq!(*gerados.lock().unwrap(), (0..600).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn stream_quadros_1280_no_orcamento() {
+        // 600 quadros em 1280² (o caso que a tira antiga cortava em ~41):
+        // o stream passa 1s de vídeo com 1 residente e dentro de STREAM_BYTES.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_grande(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        assert_eq!(stream.total(), 600);
+        for esperado in 0..60 {
+            assert!(
+                stream.next_frame().is_some(),
+                "quadro {esperado} some no meio"
+            );
+            assert_eq!(stream.quadros_residentes(), 1);
+            assert!(
+                stream.bytes_estimados() <= STREAM_BYTES,
+                "orçamento estourou no quadro {esperado}"
+            );
+        }
+        // Nativo preservado no fullscreen: 1280 de lado, ~6,25 MB.
+        assert_eq!(stream.current().unwrap().size(0).width.0, 1280);
+        assert_eq!(stream.bytes_estimados(), 1280 * 1280 * 4);
+    }
+
+    #[test]
+    fn stream_wrap_recomeca_do_zero() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_fake(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        for _ in 0..599 {
+            assert!(stream.next_frame().is_some());
+        }
+        assert_eq!(stream.pos(), 599);
+        // Fim da fita: o próximo é o quadro 0 de novo (reset no IDR).
+        assert!(stream.next_frame().is_some());
+        assert_eq!(stream.pos(), 0);
+        assert_eq!(*gerados.lock().unwrap().last().unwrap(), 0);
+    }
+
+    #[test]
+    fn stream_cancelamento_no_meio_devolve_vazio() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_fake(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        for _ in 0..10 {
+            assert!(stream.next_frame().is_some());
+        }
+        cancel.store(true, Ordering::Relaxed);
+        assert!(stream.next_frame().is_none());
+        assert!(!stream.show_elapsed(std::time::Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn stream_fps_nativo_preservado() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_fake(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        assert_eq!(stream.fps(), 60.0);
+        // 1s a 60fps sobre 600 quadros: o relógio pede o índice 60.
+        assert!(stream.show_elapsed(std::time::Duration::from_secs(1)));
+        assert_eq!(stream.pos(), 60);
+        // Voltar no relógio dá a volta na fita (mesma semântica do
+        // `frame_index_at` sobre a duração cheia).
+        assert!(stream.show_elapsed(std::time::Duration::from_millis(500)));
+        assert_eq!(stream.pos(), 30);
+    }
+
+    #[test]
+    fn stream_bytes_ruins_ou_cancelados_viram_none() {
+        // Qualquer falha pede a capa fixa: bytes sem fatia e carga
+        // cancelada no meio viram `None`.
+        assert!(
+            CoverStream::from_bytes(
+                "url",
+                b"nem mp4 nem annex b",
+                Arc::new(AtomicBool::new(false)),
+                CoverSurface::Detail
+            )
+            .is_none()
+        );
+        let cancelado = Arc::new(AtomicBool::new(true));
+        assert!(
+            CoverStream::from_bytes("url", b"qualquer coisa", cancelado, CoverSurface::Detail)
+                .is_none()
+        );
     }
 }

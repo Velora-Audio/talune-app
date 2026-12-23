@@ -7,12 +7,15 @@
 //! presente sem palavra nenhuma é instrumental (`model::Lyrics::
 //! instrumental`), que a UI mostra como estado vazio em vez de sumir.
 
+use std::path::Path;
+
 use serde_json::Value;
 use talune_model as model;
 
 use crate::api::{Base, TidalApi};
 use crate::dto;
 use crate::error::ApiError;
+use crate::lrclib::LyricsQuery;
 
 impl TidalApi {
     /// A letra da faixa; `None` quando o TIDAL não tem uma — resposta
@@ -35,6 +38,52 @@ impl TidalApi {
             Err(error) => return Err(error),
         };
         Ok(dto::lyrics::jsonapi_lyrics(&document).map(|attributes| attributes.into_lyrics()))
+    }
+
+    /// A letra da faixa, com reserva: o disco (`tidal-{id}.json`, o "não
+    /// achei" incluso), o TIDAL e, sem ele, o LRCLIB. O caminho do TIDAL
+    /// filtra as linhas vazias (`dto::lyrics`); o do LRCLIB as mantém —
+    /// a pausa que a UI rende como ♪.
+    pub async fn lyrics_full(
+        &self,
+        id: model::TrackId,
+        query: &LyricsQuery,
+        cache_dir: Option<&Path>,
+    ) -> Result<Option<model::Lyrics>, ApiError> {
+        self.lyrics_full_from(id, query, cache_dir, crate::lrclib::LRCLIB_API)
+            .await
+    }
+
+    /// O [`Self::lyrics_full`] contra outra base do LRCLIB (a costura
+    /// dos testes aponta para o servidor local).
+    pub(crate) async fn lyrics_full_from(
+        &self,
+        id: model::TrackId,
+        query: &LyricsQuery,
+        cache_dir: Option<&Path>,
+        lrclib_api: &str,
+    ) -> Result<Option<model::Lyrics>, ApiError> {
+        let tidal_path = cache_dir.map(|dir| dir.join(format!("tidal-{}.json", id.0)));
+        let tidal = match &tidal_path {
+            Some(path) => match crate::lrclib::read_cached(path) {
+                Some(cached) => cached,
+                None => {
+                    let found = self.lyrics(id).await?;
+                    crate::lrclib::write_cached(path, &found);
+                    found
+                }
+            },
+            None => self.lyrics(id).await?,
+        };
+        if let Some(found) = tidal {
+            return Ok(Some(found));
+        }
+        // O TIDAL não tem: o "não achei" dele já está guardado acima; a
+        // reserva do LRCLIB tem o cache próprio.
+        let Some(dir) = cache_dir else {
+            return Ok(None);
+        };
+        crate::lrclib::fetch(&self.http_client(), lrclib_api, dir, query).await
     }
 }
 
@@ -93,6 +142,160 @@ fn leading_stamp(text: &str) -> Option<(u32, usize)> {
 }
 
 #[cfg(test)]
+mod tests_full {
+    use std::path::Path;
+
+    use talune_model as model;
+
+    use crate::api::testing;
+    use crate::lrclib::LyricsQuery;
+    use crate::test_server::{ScriptedResponse, TestServer};
+
+    fn consulta() -> LyricsQuery {
+        LyricsQuery {
+            artist: "Daft Punk".into(),
+            title: "Get Lucky".into(),
+            album: String::new(),
+            duration_ms: 369_000,
+        }
+    }
+
+    /// O TIDAL sem letra (404) e o LRCLIB com: o combinado vem de fora.
+    #[tokio::test]
+    async fn lyrics_full_falls_back_to_lrclib_when_tidal_none() {
+        let server = TestServer::start().await;
+        server.on(
+            "GET",
+            "/v2/tracks/99/relationships/lyrics",
+            ScriptedResponse::json(404, r#"{"status":404,"subStatus":null}"#),
+        );
+        server.on(
+            "GET",
+            "/get",
+            ScriptedResponse::json(
+                200,
+                r#"{"trackName":"Get Lucky","artistName":"Daft Punk","duration":369.0,
+                    "syncedLyrics":"[00:28.12]Like the legend of the phoenix",
+                    "plainLyrics":"Like the legend of the phoenix"}"#,
+            ),
+        );
+        let (_tokens, api) = testing::api(&server);
+        let dir = tempfile::tempdir().expect("tempdir");
+
+        let letra = api
+            .lyrics_full_from(
+                model::TrackId(99),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
+            .await
+            .expect("letras")
+            .expect("o LRCLIB tem uma");
+        assert!(letra.synced);
+        assert_eq!(letra.lines.len(), 1);
+        assert_eq!(letra.lines[0].at_ms, Some(28_120));
+        assert_eq!(
+            testing::gets_to(&server, "/v2/tracks/99/relationships/lyrics").len(),
+            1
+        );
+
+        // De novo, tudo do disco: nem TIDAL nem LRCLIB são chamados.
+        let pedidos = server.requests().len();
+        let de_novo = api
+            .lyrics_full_from(
+                model::TrackId(99),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
+            .await
+            .expect("letras")
+            .expect("o cache tem uma");
+        assert_eq!(de_novo, letra);
+        assert_eq!(server.requests().len(), pedidos);
+    }
+
+    /// O "não achei" do TIDAL (404) com LRCLIB vazio cacheia negativo.
+    #[tokio::test]
+    async fn lyrics_full_caches_tidal_none() {
+        let server = TestServer::start().await;
+        server.on(
+            "GET",
+            "/v2/tracks/100/relationships/lyrics",
+            ScriptedResponse::json(404, r#"{"status":404,"subStatus":null}"#),
+        );
+        server.on("GET", "/get", ScriptedResponse::json(404, "{}"));
+        server.on("GET", "/search", ScriptedResponse::json(200, "[]"));
+        let (_tokens, api) = testing::api(&server);
+        let dir = tempfile::tempdir().expect("tempdir");
+
+        let nada = api
+            .lyrics_full_from(
+                model::TrackId(100),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
+            .await
+            .expect("ausência não é erro");
+        assert_eq!(nada, None);
+        let pedidos = server.requests().len();
+        assert!(pedidos >= 2, "TIDAL + LRCLIB, ao menos: {pedidos}");
+        let nada_de_novo = api
+            .lyrics_full_from(
+                model::TrackId(100),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
+            .await
+            .expect("ausência não é erro");
+        assert_eq!(nada_de_novo, None);
+        assert_eq!(server.requests().len(), pedidos, "o negativo sai do disco");
+    }
+
+    /// O acerto do TIDAL cacheia sob `tidal-{id}.json`.
+    #[tokio::test]
+    async fn lyrics_full_caches_tidal_hit() {
+        let server = TestServer::start().await;
+        server.on(
+            "GET",
+            "/v2/tracks/77646168/relationships/lyrics",
+            ScriptedResponse::json(200, super::tests::LYRICS),
+        );
+        let (_tokens, api) = testing::api(&server);
+        let dir = tempfile::tempdir().expect("tempdir");
+
+        let letra = api
+            .lyrics_full_from(
+                model::TrackId(77_646_168),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
+            .await
+            .expect("letras")
+            .expect("o TIDAL tem uma");
+        assert!(letra.synced);
+        let pedidos = server.requests().len();
+        assert!(Path::new(&dir.path().join("tidal-77646168.json")).exists());
+        let de_novo = api
+            .lyrics_full_from(
+                model::TrackId(77_646_168),
+                &consulta(),
+                Some(dir.path()),
+                &server.base_url(),
+            )
+            .await
+            .expect("letras")
+            .expect("o cache tem uma");
+        assert_eq!(de_novo, letra);
+        assert_eq!(server.requests().len(), pedidos);
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use talune_model as model;
 
@@ -103,7 +306,7 @@ mod tests {
     /// Captura da API do TIDAL (`fixtures/lyrics.json`
     /// (dados): o documento JSON:API de `relationships/lyrics`, com LRC
     /// multi-carimbo, provedora e `LEFT_TO_RIGHT`.
-    const LYRICS: &str = include_str!("../tests/fixtures/lyrics.json");
+    pub(super) const LYRICS: &str = include_str!("../tests/fixtures/lyrics.json");
 
     #[test]
     fn lyrics_lrc_parses_multi_stamp() {

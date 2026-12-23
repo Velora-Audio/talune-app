@@ -1,3 +1,4 @@
+pub mod native;
 pub mod tokens;
 
 use std::borrow::Cow;
@@ -16,13 +17,27 @@ fn hex(c: u32) -> SharedString {
     format!("#{c:08x}").into()
 }
 
-/// Registra a Geist e aplica o tema escuro do Talune.
-/// Deve rodar depois de `gpui_kit::init` e antes de abrir qualquer janela.
-pub fn init(cx: &mut App) {
-    cx.text_system()
-        .add_fonts(EMBEDDED_FONTS.iter().copied().map(Cow::Borrowed).collect())
-        .expect("falha ao registrar a fonte Geist");
+/// Tema nativo global: a foto do SO e se o accent dela está ligado.
+/// Lido a cada frame pelos pontos de accent da shell via
+/// [`accent_or_brand`]; `observe_global` redesenha quando muda.
+#[derive(Debug, Clone, Copy)]
+pub struct NativeTheme {
+    pub snapshot: native::NativeSnapshot,
+    pub accent_enabled: bool,
+}
 
+impl gpui_kit::Global for NativeTheme {}
+
+/// Accent efetivo neste instante: o do SO (via global) quando ligado e
+/// disponível, senão o da marca. Sem global registrado, marca.
+pub fn accent_or_brand(cx: &App) -> u32 {
+    match cx.try_global::<NativeTheme>() {
+        Some(tema) if tema.accent_enabled => tema.snapshot.accent_or_brand(),
+        _ => tokens::color::ACCENT,
+    }
+}
+
+fn config_com_accent(accent: u32) -> std::rc::Rc<ThemeConfig> {
     let mut config = ThemeConfig::default();
     config.name = "Talune Dark".into();
     config.mode = ThemeMode::Dark;
@@ -35,14 +50,75 @@ pub fn init(cx: &mut App) {
     colors.muted_foreground = Some(hex(tokens::color::TEXT_MUTED));
     colors.muted = Some(hex(tokens::color::SURFACE));
     colors.border = Some(hex(tokens::color::BORDER));
-    colors.primary = Some(hex(tokens::color::ACCENT));
-    colors.primary_foreground = Some(hex(tokens::color::BACKGROUND));
+    colors.primary = Some(hex(accent));
+    colors.primary_foreground = Some(hex(tokens::color::accent_on_accent(accent)));
     colors.secondary = Some(hex(tokens::color::SURFACE_RAISED));
     colors.accent = Some(hex(tokens::color::SURFACE_RAISED));
     colors.accent_foreground = Some(hex(tokens::color::TEXT_PRIMARY));
+    std::rc::Rc::new(config)
+}
 
-    let config = std::rc::Rc::new(config);
+fn reaplicar(cx: &mut App) {
+    let config = config_com_accent(accent_or_brand(cx));
     Theme::update(cx, |theme| theme.apply_config(&config));
+}
+
+/// Liga/desliga o accent do SO: atualiza o global e reaplica o tema.
+/// Chamado pela linha de Ajustes a cada alternância.
+pub fn set_accent_enabled(cx: &mut App, enabled: bool) {
+    let mut tema = cx
+        .try_global::<NativeTheme>()
+        .copied()
+        .unwrap_or(NativeTheme {
+            snapshot: native::NativeSnapshot::SEM_FONTE,
+            accent_enabled: false,
+        });
+    tema.accent_enabled = enabled;
+    cx.set_global(tema);
+    reaplicar(cx);
+}
+
+/// Grava uma foto nova do SO (watcher/appearance) mantendo o liga/desliga.
+pub fn atualizar_snapshot(cx: &mut App, snapshot: native::NativeSnapshot) {
+    let mut tema = cx
+        .try_global::<NativeTheme>()
+        .copied()
+        .unwrap_or(NativeTheme {
+            snapshot: native::NativeSnapshot::SEM_FONTE,
+            accent_enabled: false,
+        });
+    tema.snapshot = snapshot;
+    cx.set_global(tema);
+    reaplicar(cx);
+}
+
+/// Aparência de fundo da janela para o modo transparência (o mesmo
+/// mapeamento da abertura em `main.rs`), para o toggle reaplicar na hora.
+pub fn background_appearance(transparencia: bool) -> gpui_kit::WindowBackgroundAppearance {
+    if !transparencia {
+        return gpui_kit::WindowBackgroundAppearance::Opaque;
+    }
+    if cfg!(target_os = "macos") {
+        gpui_kit::WindowBackgroundAppearance::Blurred
+    } else if cfg!(target_os = "windows") {
+        gpui_kit::WindowBackgroundAppearance::MicaBackdrop
+    } else {
+        gpui_kit::WindowBackgroundAppearance::Opaque
+    }
+}
+
+/// Registra a Geist e aplica o tema escuro do Talune.
+/// Deve rodar depois de `gpui_kit::init` e antes de abrir qualquer janela.
+pub fn init(cx: &mut App, snapshot: native::NativeSnapshot, accent_enabled: bool) {
+    cx.text_system()
+        .add_fonts(EMBEDDED_FONTS.iter().copied().map(Cow::Borrowed).collect())
+        .expect("falha ao registrar a fonte Geist");
+
+    cx.set_global(NativeTheme {
+        snapshot,
+        accent_enabled,
+    });
+    reaplicar(cx);
 }
 
 #[cfg(test)]

@@ -90,6 +90,54 @@ pub mod color {
     pub const VELO_NEVOA: u32 = 0x0000009E;
     /// `--tl-fila-fundo`: surface 42% sobre background.
     pub const FILA_FUNDO: u32 = 0x0A0A0BFF;
+
+    /// Tint do accent (alpha 0x1A, como `ACCENT_TINT`) preservando o RGB
+    /// do accent recebido — o alpha do derivado é fixo, o do original não
+    /// vaza. Sobre a marca reproduz `ACCENT_TINT`.
+    pub fn accent_tint(accent: u32) -> u32 {
+        (accent & 0xFFFFFF00) | 0x1A
+    }
+
+    /// Accent clareado rumo ao branco (40%), preservando o alpha.
+    pub fn accent_brilhante(accent: u32) -> u32 {
+        mix_rgb(accent, 0xFFFFFFFF, 0.4)
+    }
+
+    /// Accent escurecido rumo ao preto (30%), preservando o alpha.
+    pub fn accent_pressionado(accent: u32) -> u32 {
+        mix_rgb(accent, 0x000000FF, 0.3)
+    }
+
+    /// Texto sobre o accent: fundo escuro sobre accent claro (marca),
+    /// texto claro sobre accent escuro do SO — contraste por luminância.
+    pub fn accent_on_accent(accent: u32) -> u32 {
+        if luminancia_rgb(accent) >= 0.5 {
+            BACKGROUND
+        } else {
+            TEXT_PRIMARY
+        }
+    }
+
+    fn luminancia_rgb(rrggbbaa: u32) -> f64 {
+        let canal = |shift: u32| -> f64 {
+            let c = ((rrggbbaa >> shift) & 0xFF) as f64 / 255.0;
+            if c <= 0.03928 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * canal(24) + 0.7152 * canal(16) + 0.0722 * canal(8)
+    }
+
+    fn mix_rgb(origem: u32, destino: u32, fator: f32) -> u32 {
+        let canal = |shift: u32| -> u32 {
+            let a = ((origem >> shift) & 0xFF) as f32;
+            let b = ((destino >> shift) & 0xFF) as f32;
+            (a + (b - a) * fator).round().clamp(0.0, 255.0) as u32
+        };
+        (canal(24) << 24) | (canal(16) << 16) | (canal(8) << 8) | (origem & 0xFF)
+    }
 }
 
 #[allow(dead_code)] // idem: contrato do CSS, uso cresce com as telas
@@ -156,12 +204,16 @@ pub mod size {
     pub const PLAYER_ACTION: f32 = 32.0;
     /// `--tl-size-player-blur: 1.5rem`
     pub const PLAYER_BLUR: f32 = 24.0;
+    /// Ícone único do transporte/volume/fila do player (24px).
+    pub const PLAYER_ICON: f32 = 24.0;
     /// `--tl-size-queue-header: 3.5rem`
     pub const QUEUE_HEADER: f32 = 56.0;
     /// `--tl-size-queue-panel: 21.875rem`
     pub const QUEUE_PANEL: f32 = 350.0;
     /// `--tl-size-rail-collapsed: 4.5rem`
     pub const RAIL_COLLAPSED: f32 = 72.0;
+    /// `--tl-size-search-top-hit: 10rem`
+    pub const SEARCH_TOP_HIT: f32 = 160.0;
     /// `--tl-size-section-gap: 2.5rem`
     pub const SECTION_GAP: f32 = 40.0;
     /// `--tl-size-tab-bar: 3.5rem`
@@ -275,9 +327,11 @@ mod tests {
         assert_eq!(size::PAGE_PADDING, 20.0);
         assert_eq!(size::PLAYER_ACTION, 32.0);
         assert_eq!(size::PLAYER_BLUR, 24.0);
+        assert_eq!(size::PLAYER_ICON, 24.0);
         assert_eq!(size::QUEUE_HEADER, 56.0);
         assert_eq!(size::QUEUE_PANEL, 350.0);
         assert_eq!(size::RAIL_COLLAPSED, 72.0);
+        assert_eq!(size::SEARCH_TOP_HIT, 160.0);
         assert_eq!(size::SECTION_GAP, 40.0);
         assert_eq!(size::TAB_BAR, 56.0);
         assert_eq!(size::VISUALIZER, 160.0);
