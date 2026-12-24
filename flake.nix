@@ -6,7 +6,7 @@
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-utils.url = "github:numtide/flake-utils/v1.0.0";
     talune-core = {
-      url = "github:Velora-Audio/talune-core/9bb5d4f1b1c771bee8813098e5448422bbfb535b";
+      url = "github:Velora-Audio/talune-core/d68c8cbf01d05ea1085ae4f86baf1cbefccfbc5c";
       flake = false;
     };
     talune-protocol = {
