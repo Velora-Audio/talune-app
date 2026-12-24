@@ -82,10 +82,23 @@
 
               openh264 # H.264 das capas animadas e vídeos (aberta por dlopen via libloading)
             ];
+          desktopItem = pkgs.makeDesktopItem {
+            name = "talune";
+            exec = "talune";
+            icon = "talune";
+            desktopName = "Talune";
+            comment = "Talune music client";
+            categories = [ "AudioVideo" "Audio" "Music" "Player" ];
+          };
           talune = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
             pname = "talune";
             version = "0.1.0";
             src = ./.;
+            postInstall = ''
+              mkdir -p $out/share/applications $out/share/icons/hicolor/scalable/apps
+              cp ${desktopItem}/share/applications/* $out/share/applications/
+              cp $sourceRoot/legacy/client/public/favicon.svg $out/share/icons/hicolor/scalable/apps/talune.svg
+            '';
             cargoLock = {
               lockFile = ./Cargo.lock;
               outputHashes = {
