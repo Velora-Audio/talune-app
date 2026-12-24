@@ -78,6 +78,8 @@
 
               dbus # libdbus: backend Secret Service do keyring no Linux
 
+              sqlite # rusqlite 0.43 unificado linka -lsqlite3 no sistema
+
               openh264 # H.264 das capas animadas e vídeos (aberta por dlopen via libloading)
             ];
           talune = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
