@@ -97,7 +97,7 @@
             postInstall = ''
               mkdir -p $out/share/applications $out/share/icons/hicolor/scalable/apps
               cp ${desktopItem}/share/applications/* $out/share/applications/
-              cp $sourceRoot/legacy/client/public/favicon.svg $out/share/icons/hicolor/scalable/apps/talune.svg
+              cp ${./legacy/client/public/favicon.svg} $out/share/icons/hicolor/scalable/apps/talune.svg
             '';
             cargoLock = {
               lockFile = ./Cargo.lock;
