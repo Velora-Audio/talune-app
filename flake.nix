@@ -94,6 +94,9 @@
             };
             nativeBuildInputs = build-dependencies;
             buildInputs = dynamic-libraries;
+            # A suite roda no build (doCheck padrão) e um teste exige fuso
+            # horário real (America/Sao_Paulo); o sandbox não tem zoneinfo.
+            env.TZDIR = "${pkgs.tzdata}/share/zoneinfo";
             # O Cargo.toml do workspace referencia os repos irmãos por
             # caminho de host ("../Velora Audio/source/..."), que não
             # existe no sandbox puro do build. Recria esse layout via
