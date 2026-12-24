@@ -5,6 +5,18 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-utils.url = "github:numtide/flake-utils/v1.0.0";
+    talune-core = {
+      url = "github:Velora-Audio/talune-core/f205805c1757246b0d3a2290079c9478b6e44486";
+      flake = false;
+    };
+    talune-protocol = {
+      url = "github:Velora-Audio/talune-protocol/d3fd170f30588714f05cd5d6017a9db7c5352bce";
+      flake = false;
+    };
+    talune-audio = {
+      url = "github:Velora-Audio/talune-audio/04fa5e4702a03d41192e87ea662f71177eeba4d7";
+      flake = false;
+    };
   };
 
   outputs =
@@ -13,6 +25,9 @@
       nixpkgs,
       rust-overlay,
       flake-utils,
+      talune-core,
+      talune-protocol,
+      talune-audio,
       ...
     }:
     # Sistemas cobertos pelo flake oficial (P30b): só os que avaliam e
@@ -77,6 +92,16 @@
             };
             nativeBuildInputs = build-dependencies;
             buildInputs = dynamic-libraries;
+            # O Cargo.toml do workspace referencia os repos irmãos por
+            # caminho de host ("../Velora Audio/source/..."), que não
+            # existe no sandbox puro do build. Recria esse layout via
+            # symlink para as fontes pinadas dos inputs (flake = false).
+            postUnpack = ''
+              mkdir -p "$sourceRoot/../Velora Audio/source"
+              ln -s ${talune-core} "$sourceRoot/../Velora Audio/source/talune-core"
+              ln -s ${talune-protocol} "$sourceRoot/../Velora Audio/source/talune-protocol"
+              ln -s ${talune-audio} "$sourceRoot/../Velora Audio/source/talune-audio"
+            '';
             # O wrapper de LD_LIBRARY_PATH só faz sentido no Linux (dinâmico).
             postFixup = pkgs.lib.optionalString pkgs.stdenv.isLinux ''
               wrapProgram $out/bin/talune \
