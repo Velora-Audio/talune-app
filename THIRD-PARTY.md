@@ -14,6 +14,7 @@ não-permissiva nova sem registro aqui e decisão explícita.**
 | `symphonia` | MPL-2.0 | Copyleft fraco em nível de arquivo; já estava na árvore. |
 | `rusty_aac`, `quick-xml`, `alsa` | Apache-2.0 / MIT | Já na árvore, ver comentários no `Cargo.toml`. |
 | `image`, `reqwest`, `tokio`, `serde`, demais | MIT/Apache-2.0 ou Unlicense | Árvore atual do lock. |
+| `winresource` (0.1, só `[build-dependencies]` de `talune-app`) | MIT | Embute `packaging/windows/talune.ico` no executável Windows via `windres`; o build script só age quando `CARGO_CFG_TARGET_OS == "windows"`. Não entra no binário. |
 
 ## Código portado para dentro deste repo
 
