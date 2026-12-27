@@ -100,11 +100,16 @@ fn abrir_dispositivo(
             .get_default_device(&Direction::Render)
             .map_err(|error| output_error("dispositivo", error))
     } else {
-        enumerator.get_device(&id).or_else(|_| {
-            enumerator
-                .get_default_device(&Direction::Render)
-                .map_err(|error| output_error("dispositivo", error))
-        })
+        match enumerator.get_device(&id) {
+            Ok(device) => Ok(device),
+            Err(_) => {
+                // Corrida: o dispositivo sumiu entre listar e abrir.
+                log::warn!("dispositivo de áudio não achado; usando o padrão do sistema");
+                enumerator
+                    .get_default_device(&Direction::Render)
+                    .map_err(|error| output_error("dispositivo", error))
+            }
+        }
     }
 }
 
