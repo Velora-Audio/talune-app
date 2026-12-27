@@ -1869,14 +1869,22 @@ fn grupo_botoes(
                 .on_click(
                     cx.listener(move |shell: &mut Shell, _, window, _| match botao {
                         BotaoJanela::Fechar => {
-                            // `false` (fechar de verdade) segue removendo:
-                            // o predicado sozinho só veta o fechamento.
+                            // Com bandeja o predicado já removeu (some da
+                            // barra); sem bandeja, remove aqui e sai.
                             if crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja)
                             {
                                 window.remove_window();
                             }
                         }
-                        BotaoJanela::Minimizar => window.minimize_window(),
+                        BotaoJanela::Minimizar => {
+                            // Na bandeja, minimizar esconde (remove) em vez
+                            // de ir à barra; a bandeja reabre.
+                            if shell.settings.fechar_para_bandeja {
+                                window.remove_window();
+                            } else {
+                                window.minimize_window();
+                            }
+                        }
                         // No Windows o hit-test nativo (Max) assume o clique.
                         BotaoJanela::Maximizar => {
                             #[cfg(not(target_os = "windows"))]
@@ -1921,14 +1929,22 @@ fn grupo_botoes(
                 .on_click(
                     cx.listener(move |shell: &mut Shell, _, window, _| match botao {
                         BotaoJanela::Fechar => {
-                            // `false` (fechar de verdade) segue removendo:
-                            // o predicado sozinho só veta o fechamento.
+                            // Com bandeja o predicado já removeu (some da
+                            // barra); sem bandeja, remove aqui e sai.
                             if crate::fechar_ou_esconder(window, shell.settings.fechar_para_bandeja)
                             {
                                 window.remove_window();
                             }
                         }
-                        BotaoJanela::Minimizar => window.minimize_window(),
+                        BotaoJanela::Minimizar => {
+                            // Na bandeja, minimizar esconde (remove) em vez
+                            // de ir à barra; a bandeja reabre.
+                            if shell.settings.fechar_para_bandeja {
+                                window.remove_window();
+                            } else {
+                                window.minimize_window();
+                            }
+                        }
                         // No Windows o hit-test nativo (Max) assume o clique.
                         BotaoJanela::Maximizar => {
                             #[cfg(not(target_os = "windows"))]
@@ -11518,6 +11534,31 @@ impl Shell {
                             )),
                     ))
                     .child(self.settings_section(
+                        "Sistema",
+                        "Comportamento da janela.",
+                        v_flex()
+                            .w_full()
+                            .child(self.settings_row(
+                                self.strings.tray_close_title,
+                                self.strings.tray_close_sub,
+                                self.settings_switch(
+                                    "toggle-tray-close",
+                                    self.settings.fechar_para_bandeja,
+                                    cx,
+                                    |this: &mut Shell, cx: &mut Context<Shell>| {
+                                        this.settings.fechar_para_bandeja =
+                                            !this.settings.fechar_para_bandeja;
+                                        crate::aplicar_modo_quit(
+                                            cx,
+                                            this.settings.fechar_para_bandeja,
+                                        );
+                                        let _ = this.persist_settings();
+                                        cx.notify();
+                                    },
+                                ),
+                            )),
+                    ))
+                    .child(self.settings_section(
                         self.strings.cover_cache_title,
                         self.strings.cover_cache_sub,
                         v_flex()
@@ -15157,11 +15198,17 @@ impl Render for Shell {
                 estado: novo_estado,
                 strings: self.strings,
             };
+            let mut espelho_mudou = false;
             cx.update_default_global::<crate::tray::EspelhoBandeja, _>(|atual, _| {
                 if *atual != espelho {
                     *atual = espelho;
+                    espelho_mudou = true;
                 }
             });
+            // O menu nativo congela no instalar: reaplica quando o espelho muda.
+            if espelho_mudou {
+                crate::tray::refrescar_menu(cx);
+            }
         }
         let titulo_cliente = !cfg!(target_os = "linux")
             || matches!(

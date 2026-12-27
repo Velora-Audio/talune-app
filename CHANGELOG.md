@@ -1,5 +1,11 @@
 # Changelog
 
+## Não lançado
+
+- Artista: vitrine com 10 populares (2×5, sem buraco) e Aleatório nas 50 top tracks.
+- Bandeja (Plasma): menu omite transporte desabilitado (virava linha vazia) e atualiza ao vivo.
+- Bandeja: fechar e minimizar escondem a janela (novo toggle em Ajustes → Sistema); só o Sair encerra.
+
 ## v0.1.0 (2026-12-27)
 
 Primeira release do cliente GPUI (Linux x86_64): login TIDAL por device code,

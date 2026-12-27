@@ -44,7 +44,8 @@ pub struct ItemBandeja {
 
 /// Os itens do menu da bandeja para o `estado`: abrir, o transporte da
 /// seção Reprodução de `montar` (Tocar/Pausar conforme `tocando`, só com
-/// faixa) e sair. Rótulos i18n; habilitado espelha o `montar`.
+/// faixa) e sair. Rótulos i18n; transporte sem faixa é omitido (item
+/// desabilitado vira linha vazia no SNI do Plasma).
 pub fn itens_menu_bandeja(estado: &EstadoMenuGlobal, st: &RailStrings) -> Vec<ItemBandeja> {
     use crate::globalmenu::{AcaoMenuGlobal as G, acao_de, montar};
 
@@ -55,6 +56,11 @@ pub fn itens_menu_bandeja(estado: &EstadoMenuGlobal, st: &RailStrings) -> Vec<It
     }];
     for secao in montar(estado) {
         for item in &secao.children {
+            // gpui-tray 0.3.0 não emite `visible` no dbusmenu e o Plasma
+            // desenha o desabilitado como linha vazia: omite em vez disso.
+            if !item.enabled {
+                continue;
+            }
             let acao = match acao_de(item.id) {
                 Some(G::AlternarReproducao) => AcaoBandeja::AlternarReproducao,
                 Some(G::Proxima) => AcaoBandeja::Proxima,
@@ -173,6 +179,22 @@ fn construir_menu(cx: &mut gpui_kit::App) -> Vec<gpui_kit::MenuItem> {
         menu.push(item_gpui(item));
     }
     menu
+}
+
+/// Reaplica o menu nativo a partir do espelho. O `builder().menu()` só
+/// constrói no instalar (`about_to_show` não reconstrói), então a shell
+/// chama isto toda vez que o espelho muda. Sem bandeja instalada, não faz nada.
+pub fn refrescar_menu(cx: &mut gpui_kit::App) {
+    let bandeja = cx.try_global::<Bandeja>().map(|b| b.0.clone());
+    if let Some(bandeja) = bandeja {
+        let _ = bandeja.refresh_menu(cx);
+    }
+}
+
+/// A bandeja instalou com sucesso? Sem ela, prender a saída (`Explicit`)
+/// deixaria o app sem escape: ninguém encerraria.
+pub(crate) fn instalada(cx: &mut gpui_kit::App) -> bool {
+    cx.try_global::<Bandeja>().is_some()
 }
 
 /// Lado do ícone da bandeja em pixels (o mesmo do disco de reserva).
@@ -371,16 +393,17 @@ mod tests {
         );
         assert!(itens.iter().all(|i| i.habilitado));
 
-        // Sem faixa: transporte desabilitado; abrir e sair continuam.
+        // Sem faixa: transporte omitido (desabilitado vira linha vazia
+        // no SNI do Plasma); abrir e sair continuam, tudo habilitado.
         let vazia = EstadoMenuGlobal {
             tocando: false,
             tem_faixa: false,
             ..tocando
         };
         let itens = itens_menu_bandeja(&vazia, &st);
-        let habilitados: Vec<bool> = itens.iter().map(|i| i.habilitado).collect();
-        assert_eq!(habilitados, vec![true, false, false, false, true]);
-        assert_eq!(itens[1].rotulo, "Tocar");
+        let rotulos: Vec<&str> = itens.iter().map(|i| i.rotulo).collect();
+        assert_eq!(rotulos, vec!["Abrir janela", "Sair"]);
+        assert!(itens.iter().all(|i| i.habilitado));
     }
 
     #[test]

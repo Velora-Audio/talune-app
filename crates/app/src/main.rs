@@ -108,15 +108,27 @@ pub(crate) struct ParamsJanela {
     para_bandeja: bool,
 }
 
-/// Fecha a janela ou a esconde (MVP: minimiza) para a bandeja. Devolve
-/// se o fechamento pode seguir (`on_window_should_close`).
+/// Fecha a janela ou a esconde na bandeja (remove; o app segue vivo com
+/// `QuitMode::Explicit` e a bandeja reabre). Devolve se o chamador deve
+/// remover: com bandeja já removeu aqui; sem bandeja, o chamador remove.
 pub(crate) fn fechar_ou_esconder(window: &mut gpui_kit::Window, para_bandeja: bool) -> bool {
     if para_bandeja {
-        window.minimize_window();
+        window.remove_window();
         false
     } else {
         true
     }
+}
+
+/// Aplica o modo de saída ao `fechar_para_bandeja` (toggle em Ajustes).
+/// Só prende a saída com bandeja instalada: sem ela não haveria escape.
+pub(crate) fn aplicar_modo_quit(cx: &mut gpui_kit::App, para_bandeja: bool) {
+    let explicito = para_bandeja && crate::tray::instalada(cx);
+    cx.set_quit_mode(if explicito {
+        gpui_kit::QuitMode::Explicit
+    } else {
+        gpui_kit::QuitMode::default()
+    });
 }
 
 /// Traz a janela principal para a frente; se ela fechou de verdade,
@@ -270,12 +282,10 @@ fn abrir_janela(
         }
         shell
     })?;
-    // Fechar com a bandeja ligada esconde (minimiza) em vez de sair.
-    let para_bandeja = params.para_bandeja;
+    // Fechar do SO sempre remove a janela: com bandeja o app segue vivo
+    // (`QuitMode::Explicit`) e a bandeja reabre; sem bandeja, sai junto.
     let _ = cx.update_window(handle, |_, window, cx| {
-        window.on_window_should_close(cx, move |window, _| {
-            crate::fechar_ou_esconder(window, para_bandeja)
-        });
+        window.on_window_should_close(cx, move |_, _| true);
     });
     cx.set_global(crate::tray::JanelaPrincipal(handle));
     cx.set_global(crate::tray::AlcaShell(shell.downgrade()));
