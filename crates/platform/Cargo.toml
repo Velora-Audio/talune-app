@@ -23,6 +23,7 @@ keyring = { workspace = true, features = ["apple-native"] } # Keychain
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { workspace = true, features = ["windows-native"] } # Credential Manager
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry"] } # valor Run do autostart
 
 [dev-dependencies]
 tempfile = { workspace = true }

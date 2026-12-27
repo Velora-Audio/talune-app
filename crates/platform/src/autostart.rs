@@ -1,18 +1,20 @@
-//! "Iniciar com o sistema" (autostart XDG) e a flag `--minimized`.
+//! "Iniciar com o sistema" (autostart) e a flag `--minimized`.
 //!
 //! O Linux lê `~/.config/autostart/*.desktop` no início da sessão: escrever
 //! lá um `.desktop` que aponta para o executável atual faz o app abrir no
-//! login. O arquivo é reescrito a cada início com a preferência ligada —
-//! se o executável mudou de lugar (AppImage novo, `cargo install` em outro
-//! prefixo), a entrada segue o novo lugar; com a preferência desligada, uma
-//! entrada órfã é removida. A entrada carrega [`MINIMIZED_FLAG`]: um início
-//! por login abre minimizado, nunca um início que a pessoa fez.
+//! login. O Windows lê o valor `Talune` em
+//! `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`: gravar nele
+//! `"<exe>" --minimized` faz o mesmo. Nos dois casos a entrada é refeita a
+//! cada início com a preferência ligada — se o executável mudou de lugar
+//! (AppImage novo, `cargo install` em outro prefixo), a entrada segue o
+//! novo lugar; com a preferência desligada, uma entrada órfã é removida.
+//! A entrada carrega [`MINIMIZED_FLAG`]: um início por login abre
+//! minimizado, nunca um início que a pessoa fez.
 //!
 //! macOS não tem item de login aqui e o Flatpak não escreve fora do sandbox,
-//! então o módulo inteiro é `#[cfg(target_os = "linux")]` (o Windows, com o
-//! valor `Run` do registro, e o macOS ficam como roteiro). Um perfil
-//! alternativo também nunca registra nada: é cópia de teste, e uma entrada
-//! para ele iniciaria em todo login. Os testes apontam o registro para
+//! então o módulo só existe no Linux e no Windows. Um perfil alternativo
+//! também nunca registra nada: é cópia de teste, e uma entrada para ele
+//! iniciaria em todo login. Os testes do Linux apontam o registro para
 //! outro lugar com [`OVERRIDE_ENV`].
 
 use std::path::{Path, PathBuf};
@@ -24,10 +26,12 @@ pub const MINIMIZED_FLAG: &str = "--minimized";
 pub const OVERRIDE_ENV: &str = "TIDALGPUI_AUTOSTART_TEST";
 
 /// O nome do arquivo `.desktop` (o mesmo da instância única).
+#[cfg(target_os = "linux")]
 const FILE_NAME: &str = "talune.desktop";
 
 /// Se esta plataforma pode iniciar o app no login: fora do Flatpak (que não
 /// escreve fora do sandbox) e sem a sobreposição de teste.
+#[cfg(target_os = "linux")]
 pub fn supported() -> bool {
     if std::env::var_os(OVERRIDE_ENV).is_some() {
         return true;
@@ -35,11 +39,18 @@ pub fn supported() -> bool {
     std::env::var_os("FLATPAK_ID").is_none()
 }
 
+/// No Windows o valor `Run` do HKCU do próprio usuário é sempre gravável.
+#[cfg(target_os = "windows")]
+pub fn supported() -> bool {
+    true
+}
+
 /// Uma entrada XDG autostart que roda `program`.
 ///
 /// O caminho vai entre aspas, com `"`, `` ` ``, `$` e `\` escapados e `%`
 /// dobrado (regra de `Exec`; um `%u` no caminho viraria a URL), e a flag
 /// [`MINIMIZED_FLAG`] entra quando `minimized`.
+#[cfg(target_os = "linux")]
 pub fn desktop_entry(program: &Path, minimized: bool) -> String {
     let mut exec = crate::scheme::exec_quote(program);
     if minimized {
@@ -58,9 +69,24 @@ pub fn desktop_entry(program: &Path, minimized: bool) -> String {
     )
 }
 
+/// O comando que o valor `Run` do registro roda no Windows: o caminho do
+/// programa entre aspas (um caminho com espaços continua um argumento só)
+/// e a flag [`MINIMIZED_FLAG`] quando `minimized`. Pura, para o teste rodar
+/// em qualquer plataforma.
+#[cfg(any(target_os = "windows", test))]
+fn run_command(program: &Path, minimized: bool) -> String {
+    let mut command = format!("\"{}\"", program.display());
+    if minimized {
+        command.push(' ');
+        command.push_str(MINIMIZED_FLAG);
+    }
+    command
+}
+
 /// A pasta da entrada: `$XDG_CONFIG_HOME/autostart` (ou
 /// `$HOME/.config/autostart`) — o lugar que a especificação XDG autostart
 /// manda, não o diretório do app —, ou a pasta do [`OVERRIDE_ENV`].
+#[cfg(target_os = "linux")]
 fn folder() -> Result<PathBuf, String> {
     if let Some(folder) = std::env::var_os(OVERRIDE_ENV) {
         return Ok(PathBuf::from(folder));
@@ -71,6 +97,7 @@ fn folder() -> Result<PathBuf, String> {
 /// O programa que o login deve rodar: o AppImage (`$APPIMAGE` sobrevive ao
 /// fim do processo) ou o executável atual — trocando o binário embrulhado
 /// do Nix pelo wrapper, como o `.desktop` do esquema faz.
+#[cfg(target_os = "linux")]
 fn program() -> Option<PathBuf> {
     if let Some(appimage) = std::env::var_os("APPIMAGE").filter(|value| !value.is_empty()) {
         return Some(PathBuf::from(appimage));
@@ -78,6 +105,12 @@ fn program() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
         .map(|exe| crate::scheme::unwrap_nix_wrapper(&exe))
+}
+
+/// No Windows o programa do login é o executável atual, sem embrulhos.
+#[cfg(target_os = "windows")]
+fn program() -> Option<PathBuf> {
+    std::env::current_exe().ok()
 }
 
 /// Aplica a preferência no início do app: liga (e atualiza) a entrada quando
@@ -102,6 +135,7 @@ pub fn disable() -> Result<(), String> {
 
 /// A entrada está no lugar, apontando para este programa (com ou sem a
 /// flag [`MINIMIZED_FLAG`])?
+#[cfg(target_os = "linux")]
 pub fn is_enabled() -> bool {
     let Ok(file) = file() else {
         return false;
@@ -113,10 +147,22 @@ pub fn is_enabled() -> bool {
         .is_ok_and(|text| text.contains(&format!("Exec={}", crate::scheme::exec_quote(&program))))
 }
 
+/// No Windows: o valor `Run` está gravado, apontando para este programa
+/// (com ou sem a flag [`MINIMIZED_FLAG`]).
+#[cfg(target_os = "windows")]
+pub fn is_enabled() -> bool {
+    let Some(program) = program() else {
+        return false;
+    };
+    read_run_value().is_some_and(|value| value.starts_with(&run_command(&program, false)))
+}
+
+#[cfg(target_os = "linux")]
 fn file() -> Result<PathBuf, String> {
     Ok(folder()?.join(FILE_NAME))
 }
 
+#[cfg(target_os = "linux")]
 fn apply(enabled: bool, minimized: bool) -> Result<(), String> {
     let file = file()?;
     if !enabled {
@@ -135,20 +181,154 @@ fn apply(enabled: bool, minimized: bool) -> Result<(), String> {
     crate::fs::write_atomic(&file, entry.as_bytes()).map_err(|error| error.to_string())
 }
 
+/// A chave `Run` do HKCU: o login do Windows roda tudo que está gravado aqui.
+#[cfg(target_os = "windows")]
+const RUN_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+
+/// O nome do valor dentro da chave [`RUN_SUBKEY`].
+#[cfg(target_os = "windows")]
+const VALUE_NAME: &str = "Talune";
+
+/// Texto em UTF-16 terminado em nulo, como a API do registro espera.
+#[cfg(target_os = "windows")]
+fn wide(text: &str) -> Vec<u16> {
+    let mut units: Vec<u16> = text.encode_utf16().collect();
+    units.push(0);
+    units
+}
+
+/// O valor atual de `Talune` no `Run`, se gravado. Ausente ou ilegível é
+/// `None`: quem chama trata os dois como "nada gravado" (regra da
+/// comparação antes de escrever, igual ao arquivo do Linux).
+#[cfg(target_os = "windows")]
+fn read_run_value() -> Option<String> {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+
+    let subkey = wide(RUN_SUBKEY);
+    let value_name = wide(VALUE_NAME);
+    // Primeira leitura só com o tamanho: `pvdata` nulo devolve em bytes o
+    // que uma leitura de verdade precisa.
+    let mut needed: u32 = 0;
+    let code = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            value_name.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut needed,
+        )
+    };
+    if code != ERROR_SUCCESS || needed == 0 {
+        return None;
+    }
+    let mut buffer = vec![0u8; needed as usize];
+    let mut size = needed;
+    let code = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            value_name.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            buffer.as_mut_ptr().cast::<std::ffi::c_void>(),
+            &mut size,
+        )
+    };
+    if code != ERROR_SUCCESS {
+        return None;
+    }
+    let units: Vec<u16> = buffer
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .collect();
+    let end = units
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(units.len());
+    Some(String::from_utf16_lossy(&units[..end]))
+}
+
+#[cfg(target_os = "windows")]
+fn apply(enabled: bool, minimized: bool) -> Result<(), String> {
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, REG_SZ, RegCloseKey, RegCreateKeyW, RegDeleteKeyValueW,
+        RegSetValueExW,
+    };
+
+    let subkey = wide(RUN_SUBKEY);
+    let value_name = wide(VALUE_NAME);
+    if !enabled {
+        // Apagar valor ausente já está feito (o `NotFound` do Linux).
+        let code =
+            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, subkey.as_ptr(), value_name.as_ptr()) };
+        return if code == ERROR_SUCCESS || code == ERROR_FILE_NOT_FOUND {
+            Ok(())
+        } else {
+            Err(format!(
+                "falha ao apagar {VALUE_NAME} do registro (código {code})"
+            ))
+        };
+    }
+    let program = program().ok_or("não achei o programa para o login iniciar")?;
+    let command = run_command(&program, minimized);
+    // Igual ao que já está lá: nada a fazer (como no arquivo do Linux).
+    if read_run_value().as_deref() == Some(command.as_str()) {
+        return Ok(());
+    }
+    // `RegSetValueExW` grava numa chave já aberta: abre o `Run` (criando-o
+    // se faltar). O `RegCreateKeyW` dispensa a feature `Win32_Security` que
+    // o `RegCreateKeyExW` arrasta só pelo descritor de segurança nulo.
+    let mut key: HKEY = std::ptr::null_mut();
+    let code = unsafe { RegCreateKeyW(HKEY_CURRENT_USER, subkey.as_ptr(), &mut key) };
+    if code != ERROR_SUCCESS {
+        return Err(format!(
+            "falha ao abrir a chave Run do registro (código {code})"
+        ));
+    }
+    let data = wide(&command);
+    let code = unsafe {
+        RegSetValueExW(
+            key,
+            value_name.as_ptr(),
+            0,
+            REG_SZ,
+            data.as_ptr().cast::<u8>(),
+            (data.len() * std::mem::size_of::<u16>()) as u32,
+        )
+    };
+    unsafe { RegCloseKey(key) };
+    if code != ERROR_SUCCESS {
+        return Err(format!(
+            "falha ao gravar {VALUE_NAME} no registro (código {code})"
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
     use std::os::unix::fs::PermissionsExt;
+    #[cfg(target_os = "linux")]
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     /// Os testes deste módulo mexem em variáveis de ambiente (globais ao
     /// processo, que o cargo roda em paralelo): o mutex serializa os que
     /// mexem, e cada um limpa ao sair.
+    #[cfg(target_os = "linux")]
     fn env_lock() -> MutexGuard<'static, ()> {
         static LOCK: Mutex<()> = Mutex::new(());
         LOCK.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn autostart_entry_written_atomically_and_idempotent() {
         let _guard = env_lock();
@@ -201,6 +381,7 @@ mod tests {
         unsafe { std::env::remove_var(OVERRIDE_ENV) };
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn autostart_unsupported_on_flatpak() {
         let _guard = env_lock();
@@ -213,9 +394,29 @@ mod tests {
         assert!(supported(), "Linux sem Flatpak: suportado");
     }
 
+    #[test]
+    fn run_command_quotes_program_and_appends_minimized_flag() {
+        let program = Path::new(r"C:\Users\eu\Talune\talune.exe");
+        assert_eq!(
+            run_command(program, false),
+            r#""C:\Users\eu\Talune\talune.exe""#
+        );
+        assert_eq!(
+            run_command(program, true),
+            r#""C:\Users\eu\Talune\talune.exe" --minimized"#
+        );
+        // Espaços no caminho ficam dentro das aspas.
+        let com_espaco = Path::new(r"C:\Arquivos de Programas\Talune.exe");
+        assert_eq!(
+            run_command(com_espaco, true),
+            r#""C:\Arquivos de Programas\Talune.exe" --minimized"#
+        );
+    }
+
     /// O caminho do executável que o teste espera no `Exec`: o `current_exe`
     /// real (o teste roda no binário de teste, com caminho que pode conter
     /// espaços — as aspas/escapes servem para isso).
+    #[cfg(target_os = "linux")]
     fn exe_for_test() -> String {
         std::env::current_exe()
             .map(|exe| exe.to_string_lossy().into_owned())

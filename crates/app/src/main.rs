@@ -1,3 +1,7 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 mod cover_cache;
 mod fake;
 mod globalmenu;
@@ -404,9 +408,9 @@ fn main() {
     let guarda_cmd = guarda.clone();
 
     // Autostart: preserva a escolha do usuário, refrescando a entrada para
-    // o executável atual (só o perfil padrão sincroniza). O autostart XDG
-    // só existe no Linux.
-    #[cfg(target_os = "linux")]
+    // o executável atual (só o perfil padrão sincroniza). No Linux é a
+    // entrada XDG; no Windows, o valor `Run` do registro.
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     {
         if talune_platform::autostart::supported() && talune_platform::autostart::is_enabled() {
             let _ = talune_platform::autostart::sync(true, app_settings.fechar_para_bandeja, "");
