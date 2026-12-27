@@ -1,6 +1,7 @@
 # Pipeline de release do Talune-GPUI.
 # - push em develop/staging/main: só valida o build Linux (artefato efêmero).
 # - push de tag v*: valida + publica o tarball na GitHub Release.
+#   Depois, o job nix-bump aponta o flake.nix para o tarball novo.
 name: release
 
 on:
@@ -94,6 +95,65 @@ jobs:
           files: talune-app/dist/*.tar.gz
           name: Talune ${{ github.ref_name }}
           generate_release_notes: true
+
+  # Depois da Release publicada, aponta o pacote Nix (flake.nix) para o
+  # tarball novo: baixa o arquivo da própria Release (os mesmos bytes que o
+  # `fetchurl` vai buscar), calcula o hash SRI e faz commit em develop,
+  # avançando staging e main por fast-forward. Assim o flake sempre segue a
+  # última release sem ninguém editar o hash à mão.
+  nix-bump:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: linux-tarball
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # commit do bump em develop/staging/main
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Atualizar version + hash do flake
+        id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          ASSET="talune-${VERSION}-x86_64-linux.tar.gz"
+          gh release download "$GITHUB_REF_NAME" --pattern "$ASSET" --dir /tmp/nixbump
+          HASH="sha256-$(openssl dgst -sha256 -binary "/tmp/nixbump/$ASSET" | base64 -w0)"
+          sed -i -E "s|^(\s*version = )\"[^\"]+\";|\1\"${VERSION}\";|" flake.nix
+          sed -i -E "/releases\/download\/v\\\$\{version\}/{n;s|hash = \"sha256-[^\"]+\";|hash = \"${HASH}\";|}" flake.nix
+          sed -i -E "s|talune-[0-9]+\.[0-9]+\.[0-9]+/|talune-${VERSION}/|" docs/nix.md
+          grep -q "version = \"${VERSION}\";" flake.nix
+          grep -q "hash = \"${HASH}\";" flake.nix
+          if git diff --quiet; then
+            echo "flake.nix já aponta para ${VERSION}"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit em develop e fast-forward de staging/main
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "nix: pacote aponta para o tarball ${GITHUB_REF_NAME}"
+          git push origin HEAD:develop
+          for b in staging main; do
+            git fetch origin "$b"
+            if git merge-base --is-ancestor "origin/$b" HEAD; then
+              git push origin "HEAD:$b"
+            else
+              echo "::warning::$b divergiu de develop; bump do Nix não promovido para $b"
+            fi
+          done
 
   windows-portable:
     runs-on: windows-latest

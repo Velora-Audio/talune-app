@@ -25,5 +25,7 @@ locais. Validação: `scripts/check-matrix.sh` + `nix flake check`.
    envie pelo fluxo `develop>staging>main`.
 2. Crie e envie a tag: `git tag v<ver> main && git push talune-app v<ver>`
    (a CI compila, empacota e publica o tarball na Release).
-3. Com o tarball publicado, atualize `version` + `hash` do `fetchurl` no
-   `flake.nix`, rode `nix flake lock` e envie pelo mesmo fluxo.
+3. Automático: o job `nix-bump` da CI (só em tag) baixa o tarball da
+   Release, atualiza `version` + `hash` do `fetchurl` no `flake.nix`, faz
+   commit em `develop` e avança `staging`/`main` por fast-forward (se um
+   deles tiver divergido, a CI avisa e só `develop` recebe o bump).
