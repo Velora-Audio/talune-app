@@ -1,0 +1,96 @@
+# Pipeline de release do Talune-GPUI.
+# - push em develop/staging/main: só valida o build Linux (artefato efêmero).
+# - push de tag v*: valida + publica o tarball na GitHub Release.
+name: release
+
+on:
+  push:
+    branches: [develop, staging, main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-tarball:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    permissions:
+      contents: write # criar a Release + subir o artefato (só em tag)
+    steps:
+      - name: Checkout talune-app
+        uses: actions/checkout@v4
+        with:
+          path: talune-app
+
+      # Deps por caminho ("../Velora Audio/source/..."): espelha o layout
+      # que o Cargo.toml espera, com os SHAs pinados desta release.
+      - name: Checkout talune-core
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          ref: d68c8cbf01d05ea1085ae4f86baf1cbefccfbc5c
+          path: Velora Audio/source/talune-core
+      - name: Checkout talune-protocol
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          ref: 385371958f7c9c777bdec4c5c287123b6770dae5
+          path: Velora Audio/source/talune-protocol
+      - name: Checkout talune-audio
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          ref: 4d8d9f130e4ee1f1eb39993a8d31e5bc293b33e6
+          path: Velora Audio/source/talune-audio
+
+      - name: Toolchain Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.0"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: talune-app
+
+      - name: Deps nativas (GPUI no Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config clang cmake \
+            libfontconfig1-dev libfreetype6-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev \
+            libxcb-randr0-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxcursor-dev libxi-dev libxrandr-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libasound2-dev libdbus-1-dev \
+            libsqlite3-dev libvulkan-dev
+
+      - name: Build release
+        working-directory: talune-app
+        run: cargo build --release --locked
+
+      - name: Tarball
+        working-directory: talune-app
+        run: BIN=target/release/talune bash scripts/build-tarball.sh
+
+      - name: Artefato (debug)
+        uses: actions/upload-artifact@v4
+        with:
+          name: talune-linux-tarball
+          path: talune-app/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: talune-app/dist/*.tar.gz
+          name: Talune ${{ github.ref_name }}
+          generate_release_notes: true

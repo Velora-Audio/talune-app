@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0 (2026-12-27)
+
+Primeira release do cliente GPUI (Linux x86_64): login TIDAL por device code,
+home/explorar/busca reais, player completo (fila, letras, Last.fm, fullscreen),
+capas reais + animadas com cache, bandeja do sistema, settings persistentes e
+pacote Nix (`.desktop`, ícone, wrapper de libs).
+
 ## Paridade UI P01–P19 + clippy verde (2026-12-22, RUN 2026-12-21-paridade-ui)
 
 - Busca paridade TidalGPUI/Svelte: vídeos/uploads, did-you-mean, faixas em lista, top-hit abre o álbum, tudo via i18n pt/en/es (P01, F1).
