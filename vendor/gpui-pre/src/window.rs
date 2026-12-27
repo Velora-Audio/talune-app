@@ -6,8 +6,10 @@ use crate::Inspector;
 use crate::profiler;
 use crate::subscription::SingleSubscriberSet;
 use crate::taffy::TaffyLayoutEngine;
+#[cfg(target_os = "linux")]
+use crate::Backdrop;
 use crate::{
-    Backdrop, BackdropTint, Action, AnyDrag, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Arena, Asset,
+    BackdropTint, Action, AnyDrag, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Arena, Asset,
     AsyncWindowContext, AtlasTile, AvailableSpace, Background, BorderStyle, Bounds, BoxShadow,
     Capslock, Context, Corners, CursorHideMode, CursorStyle, Decorations, DevicePixels,
     DispatchActionListener, DispatchNodeId, DispatchTree, DisplayId, Edges, Effect, Entity,
@@ -5129,6 +5131,7 @@ impl Window {
     }
 
     /// Paints a blurred backdrop behind the element's bounds.
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     pub fn paint_backdrop(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -5137,21 +5140,24 @@ impl Window {
         saturation: f32,
         tint: BackdropTint,
     ) {
-        self.invalidator.debug_assert_paint();
+        #[cfg(target_os = "linux")]
+        {
+            self.invalidator.debug_assert_paint();
 
-        let opacity = self.element_opacity();
-        let mut tint = tint;
-        tint.color = tint.color.opacity(opacity);
-        let backdrop = Backdrop {
-            order: 0,
-            bounds: self.snap_bounds(bounds),
-            content_mask: self.snapped_content_mask(),
-            corner_radii: corner_radii.scale(self.scale_factor()),
-            blur: blur.scale(self.scale_factor()),
-            saturation,
-            tint,
-        };
-        self.next_frame.scene.insert_primitive(backdrop);
+            let opacity = self.element_opacity();
+            let mut tint = tint;
+            tint.color = tint.color.opacity(opacity);
+            let backdrop = Backdrop {
+                order: 0,
+                bounds: self.snap_bounds(bounds),
+                content_mask: self.snapped_content_mask(),
+                corner_radii: corner_radii.scale(self.scale_factor()),
+                blur: blur.scale(self.scale_factor()),
+                saturation,
+                tint,
+            };
+            self.next_frame.scene.insert_primitive(backdrop);
+        }
     }
 
     fn insert_quad(&mut self, quad: Quad) {

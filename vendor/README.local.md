@@ -26,6 +26,14 @@ renderer blade/wgpu desta stack — nenhum código da Sonora foi
 copiado; o desenho (API e estratégia de passes) segue o deles, com
 este registro de proveniência (ver também `THIRD-PARTY.md`).
 
+## Limites de plataforma
+
+O `Backdrop`/`PrimitiveBatch::Backdrops` só existe no Linux (`#[cfg]`):
+os renderers DirectX (Windows) e Metal (macOS) do upstream fazem match
+exaustivo e quebrariam. Nessas plataformas `backdrop_blur`/`backdrop_tint`
+são no-op (o fundo translúcido some; a janela usa o material nativo —
+Mica no Windows 11, blur no macOS — via `background_appearance`).
+
 ## Como remover o patch
 
 Apagar a seção `[patch.crates-io]` do `Cargo.toml` raiz e este

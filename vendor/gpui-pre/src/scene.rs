@@ -258,6 +258,7 @@ impl Scene {
         match primitive {
             Primitive::Shadow(shadow) => self.shadows.push(Shadow { order, ..shadow }),
             Primitive::Quad(quad) => self.quads.push(Quad { order, ..quad }),
+            #[cfg(target_os = "linux")]
             Primitive::Backdrop(backdrop) => self.backdrops.push(Backdrop { order, ..backdrop }),
             Primitive::Path(mut path) => {
                 path.order = order;
@@ -461,6 +462,7 @@ pub(crate) enum PrimitiveKind {
     Shadow,
     #[default]
     Quad,
+    #[cfg(target_os = "linux")]
     Backdrop,
     Path,
     Underline,
@@ -483,6 +485,7 @@ impl PrimitiveKind {
             Self::MonochromeSprite => Self::Underline,
             Self::SubpixelSprite => Self::MonochromeSprite,
             Self::PolychromeSprite => Self::SubpixelSprite,
+            #[cfg(target_os = "linux")]
             Self::Backdrop => Self::Shadow,
             kind => kind,
         }
@@ -500,6 +503,7 @@ pub(crate) enum PaintOperation {
 pub enum Primitive {
     Shadow(Shadow),
     Quad(Quad),
+    #[cfg(target_os = "linux")]
     Backdrop(Backdrop),
     Path(PaintedPath),
     Underline(Underline),
@@ -516,6 +520,7 @@ impl Primitive {
         match self {
             Primitive::Shadow(_) => PrimitiveKind::Shadow,
             Primitive::Quad(_) => PrimitiveKind::Quad,
+            #[cfg(target_os = "linux")]
             Primitive::Backdrop(_) => PrimitiveKind::Backdrop,
             Primitive::Path(_) => PrimitiveKind::Path,
             Primitive::Underline(_) => PrimitiveKind::Underline,
@@ -531,6 +536,7 @@ impl Primitive {
         match self {
             Primitive::Shadow(shadow) => &shadow.bounds,
             Primitive::Quad(quad) => &quad.bounds,
+            #[cfg(target_os = "linux")]
             Primitive::Backdrop(backdrop) => &backdrop.bounds,
             Primitive::Path(path) => &path.bounds,
             Primitive::Underline(underline) => &underline.bounds,
@@ -560,6 +566,7 @@ impl Primitive {
         match self {
             Primitive::Shadow(shadow) => &shadow.content_mask,
             Primitive::Quad(quad) => &quad.content_mask,
+            #[cfg(target_os = "linux")]
             Primitive::Backdrop(backdrop) => &backdrop.content_mask,
             Primitive::Path(path) => &path.paint.content_mask,
             Primitive::Underline(underline) => &underline.content_mask,
@@ -598,7 +605,9 @@ struct BatchIterator<'a> {
     surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
     native_views_start: usize,
     native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     backdrops_start: usize,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     backdrops_iter: Peekable<slice::Iter<'a, Backdrop>>,
 }
 
@@ -642,6 +651,7 @@ impl<'a> Iterator for BatchIterator<'a> {
                     .map(|native_view| native_view.order),
                 PrimitiveKind::NativeView,
             ),
+            #[cfg(target_os = "linux")]
             (
                 self.backdrops_iter.peek().map(|b| b.order),
                 PrimitiveKind::Backdrop,
@@ -807,6 +817,7 @@ impl<'a> Iterator for BatchIterator<'a> {
                     native_views_start..native_views_end,
                 ))
             }
+            #[cfg(target_os = "linux")]
             PrimitiveKind::Backdrop => {
                 let backdrops_start = self.backdrops_start;
                 let mut backdrops_end = backdrops_start + 1;
@@ -854,6 +865,7 @@ pub enum PrimitiveBatch {
     },
     Surfaces(Range<usize>),
     NativeViews(Range<usize>),
+    #[cfg(target_os = "linux")]
     Backdrops(Range<usize>),
 }
 
@@ -888,6 +900,7 @@ impl PrimitiveBatch {
             }
             Self::Surfaces(range) => format!("surfaces ({})", range.len()),
             Self::NativeViews(range) => format!("native views ({})", range.len()),
+            #[cfg(target_os = "linux")]
             Self::Backdrops(range) => format!("backdrops ({})", range.len()),
         }
     }
@@ -910,6 +923,7 @@ pub struct Backdrop {
     pub tint: BackdropTint,
 }
 
+#[cfg(target_os = "linux")]
 impl From<Backdrop> for Primitive {
     fn from(backdrop: Backdrop) -> Self {
         Primitive::Backdrop(backdrop)

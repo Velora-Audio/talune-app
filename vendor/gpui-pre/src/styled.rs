@@ -497,7 +497,9 @@ pub trait Styled: Sized {
     }
 
     /// Blurs whatever is painted behind this element.
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     fn backdrop_blur(mut self, blur: Pixels) -> Self {
+        #[cfg(target_os = "linux")]
         self.style().backdrop_blur = Some(blur);
         self
     }
@@ -505,14 +507,18 @@ pub trait Styled: Sized {
     /// Saturates the blurred backdrop by `factor` before any tint, so the
     /// colours under a thick tint still come through: 1 leaves them as
     /// they are and 0 turns them grey. It takes [`Self::backdrop_blur`] to show.
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     fn backdrop_saturate(mut self, factor: f32) -> Self {
+        #[cfg(target_os = "linux")]
         self.style().backdrop_saturation = Some(factor.max(0.));
         self
     }
 
     /// Mixes the blurred backdrop `amount` of the way towards `color`,
     /// alpha included. It takes [`Self::backdrop_blur`] to show.
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     fn backdrop_tint(mut self, color: impl Into<Hsla>, amount: f32) -> Self {
+        #[cfg(target_os = "linux")]
         self.style().backdrop_tint = Some(crate::BackdropTint {
             color: color.into(),
             amount: amount.clamp(0., 1.),

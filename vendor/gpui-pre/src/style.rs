@@ -736,6 +736,7 @@ impl Style {
 
         window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow);
 
+        #[cfg(target_os = "linux")]
         if let Some(blur) = self.backdrop_blur {
             let tint = self.backdrop_tint.unwrap_or_default();
             let saturation = self.backdrop_saturation.unwrap_or(1.);

@@ -161,7 +161,7 @@ jobs:
           files: talune-app/dist/*.zip
 
   macos-dmg:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 120
     permissions:
       contents: write # subir os artefatos na Release (só em tag)
