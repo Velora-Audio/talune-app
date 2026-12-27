@@ -81,7 +81,7 @@ nix build .#talune   # = nix build .#default (só baixa + desembrulha, sem compi
 ./result/bin/talune  # atalho para o resultado
 ```
 
-Entrega `./result` (symlink para `/nix/store/...-talune-0.1.0/`): o binário
+Entrega `./result` (symlink para `/nix/store/...-talune-0.2.0/`): o binário
 `bin/talune` já com o interpretador ajustado para o store (patchelf) e
 embrulhado com as libs dinâmicas. `nix build --dry-run` mostra o plano
 (derivações que faltam baixar) sem baixar nada — útil para conferir o comando

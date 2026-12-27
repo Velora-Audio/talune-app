@@ -65,7 +65,7 @@
 
               openh264 # H.264 das capas animadas e vídeos (aberta por dlopen via libloading)
             ];
-          version = "0.1.0";
+          version = "0.2.0";
           talune = pkgs.stdenv.mkDerivation {
             pname = "talune";
             inherit version;
@@ -73,7 +73,7 @@
             # o flake NÃO compila Rust, só desembrulha o tarball.
             src = pkgs.fetchurl {
               url = "https://github.com/Velora-Audio/talune-app/releases/download/v${version}/talune-${version}-x86_64-linux.tar.gz";
-              hash = "sha256-ug7EMhZb0m3L4kAcv3eFu+0JvUbEzd/vk8R4sEu5/tY=";
+              hash = "sha256-A3TdqBy2to4pzDCcUOudygEYd2F/4E1n55tPdqwYXZw=";
             };
             nativeBuildInputs = with pkgs; [
               autoPatchelfHook
