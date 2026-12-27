@@ -561,6 +561,7 @@ fn listen(
     std::thread::Builder::new()
         .name("talune-platform-instance".to_owned())
         .spawn(move || {
+            let mut pausa = Duration::from_secs(1);
             loop {
                 let wide_name = wide(&name);
                 // SAFETY: nome NUL-terminado válido durante a chamada; sem
@@ -581,9 +582,16 @@ fn listen(
                     )
                 };
                 if pipe == windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
-                    std::thread::sleep(Duration::from_secs(1));
+                    let error = std::io::Error::last_os_error();
+                    log::warn!(
+                        "instância única: não foi possível criar {name} ({error}); nova tentativa em {} s",
+                        pausa.as_secs()
+                    );
+                    std::thread::sleep(pausa);
+                    pausa = (pausa * 2).min(Duration::from_secs(30));
                     continue;
                 }
+                pausa = Duration::from_secs(1);
                 // SAFETY: o handle é uma instância recém-criada desta thread.
                 let connected = unsafe { ConnectNamedPipe(pipe, std::ptr::null_mut()) };
                 if connected == 0 {
