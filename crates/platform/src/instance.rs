@@ -17,28 +17,29 @@
 //! o cliente ver uma conexão encerrada em vez de um comando que nunca enviou
 //! ser obedecido.
 //!
-//! O lock e o socket usam só a biblioteca padrão. O Windows (porta de loopback
-//! com token) fica como roteiro: fora do Unix a execução roda sem guarda,
-//! sem duplicar a API.
+//! O lock e o socket usam só a biblioteca padrão. No Windows o papel do lock
+//! é de um mutex nomeado e o do socket, de um named pipe (`windows-sys`);
+//! o protocolo de texto é o mesmo, então cliente e servidor falam igual nas
+//! duas plataformas.
 
 #[cfg(unix)]
 use std::fs::{File, OpenOptions};
 use std::io;
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 use std::sync::mpsc::Sender;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 use std::time::{Duration, Instant};
 
 /// Snapshot informado quando nada está tocando.
 pub const NOTHING_PLAYING: &str = "stopped";
 
 /// Prefixo de todo pedido e resposta.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 const PREFIX: &str = "talune:";
 /// Resposta a um comando aceito.
 const OK_REPLY: &str = "ok";
@@ -51,17 +52,18 @@ const LOCK_FILE: &str = "instance.lock";
 #[cfg(unix)]
 const SOCKET_FILE: &str = "instance.sock";
 /// Maior linha de pedido aceita; cabe um link de busca percent-encoded.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 const REQUEST_LIMIT: usize = 16 * 1024;
-/// Tempo para um cliente enviar o pedido inteiro.
+/// Tempo para um cliente enviar o pedido inteiro (só o socket Unix tem
+/// timeout; o pipe do Windows lê bloqueando na thread do listener).
 #[cfg(unix)]
 const REQUEST_TIME: Duration = Duration::from_secs(1);
-/// Tempo que um cliente espera pela resposta.
+/// Tempo que um cliente espera pela resposta (só o socket Unix tem timeout).
 #[cfg(unix)]
 const REPLY_TIME: Duration = Duration::from_secs(5);
 /// Quanto uma segunda execução espera a instância em execução responder,
 /// enquanto ela ainda pode estar iniciando.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
 /// O que um cliente de controle pediu à instância em execução.
@@ -148,7 +150,7 @@ type WakeFn = Arc<dyn Fn() + Send + Sync>;
 /// Acorda o laço de eventos do app, de qualquer thread.
 #[derive(Clone, Default)]
 struct Waker {
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(not(any(unix, target_os = "windows")), allow(dead_code))]
     callback: Arc<Mutex<Option<WakeFn>>>,
 }
 
@@ -160,7 +162,7 @@ impl Waker {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Arc::new(wake));
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, target_os = "windows"))]
     fn wake(&self) {
         let callback = self
             .callback
@@ -189,7 +191,34 @@ pub struct Guard {
     /// Acorda o app quando um comando entra na fila.
     wake: Waker,
     /// O lock do slot; `None` quando a execução roda sem guarda.
+    #[cfg(unix)]
     _lock: Option<std::fs::File>,
+    /// O mutex do slot no Windows; o SO o solta quando o processo termina.
+    #[cfg(target_os = "windows")]
+    _mutex: Option<MutexHandle>,
+}
+
+/// Dono do mutex da instância no Windows. O handle fecha no `drop`, e o
+/// sistema já o libera se o processo morrer, então nada deixado para trás
+/// bloqueia uma execução futura.
+#[cfg(target_os = "windows")]
+#[derive(Debug)]
+struct MutexHandle(windows_sys::Win32::Foundation::HANDLE);
+
+#[cfg(target_os = "windows")]
+unsafe impl Send for MutexHandle {}
+
+#[cfg(target_os = "windows")]
+unsafe impl Sync for MutexHandle {}
+
+#[cfg(target_os = "windows")]
+impl Drop for MutexHandle {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: o handle veio do `CreateMutexW` e só este dono o fecha.
+            unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
+        }
+    }
 }
 
 impl Guard {
@@ -200,7 +229,10 @@ impl Guard {
             commands: rx,
             now: Arc::new(Mutex::new(NOTHING_PLAYING.to_owned())),
             wake: Waker::default(),
+            #[cfg(unix)]
             _lock: None,
+            #[cfg(target_os = "windows")]
+            _mutex: None,
         }
     }
 
@@ -233,7 +265,7 @@ pub fn claim(app: &str, profile: &str) -> Option<Guard> {
 /// verbo desconhecido ou inválido vira `InvalidData` (o canal fecha sem
 /// responder).
 pub fn send(app: &str, profile: &str, request: &str) -> io::Result<Reply> {
-    send_in(&slot_dir(app, profile), request)
+    send_in(&slot_dir(app, profile), app, request)
 }
 
 /// Diretório do slot: `$XDG_RUNTIME_DIR/talune[-<perfil>]` no Linux. No
@@ -281,6 +313,49 @@ fn slot_name(app: &str, profile: &str) -> String {
     }
 }
 
+/// Nome do named pipe do slot no Windows: `\\.\pipe\talune-<app>-<hash>`.
+/// O hash amarra o nome ao diretório do slot, então perfis diferentes têm
+/// canais diferentes. Função pura, para o teste rodar em qualquer plataforma.
+#[cfg(any(test, target_os = "windows"))]
+fn pipe_name(dir: &Path, app: &str) -> String {
+    format!(
+        r"\\.\pipe\talune-{}-{:016x}",
+        file_name_safe(app),
+        dir_hash(dir)
+    )
+}
+
+/// Nome do mutex do slot no Windows: `Local\talune-<app>-<hash>`. O prefixo
+/// `Local\` prende o mutex à sessão do usuário.
+#[cfg(any(test, target_os = "windows"))]
+fn mutex_name(dir: &Path, app: &str) -> String {
+    format!(
+        r"Local\talune-{}-{:016x}",
+        file_name_safe(app),
+        dir_hash(dir)
+    )
+}
+
+/// Hash estável (FNV-1a 64) dos bytes do `dir`: o `DefaultHasher` usa chaves
+/// aleatórias por processo e mudaria o nome do canal a cada execução.
+#[cfg(any(test, target_os = "windows"))]
+fn dir_hash(dir: &Path) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in dir.as_os_str().as_encoded_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+/// Texto em UTF-16 terminado em nulo, como a API do Windows espera.
+#[cfg(target_os = "windows")]
+fn wide(text: &str) -> Vec<u16> {
+    let mut units: Vec<u16> = text.encode_utf16().collect();
+    units.push(0);
+    units
+}
+
 /// Mantém letras ASCII, dígitos, `-`, `_` e `.`; o resto vira `_`. Também
 /// impede que app/perfil escapem do diretório do slot.
 fn file_name_safe(text: &str) -> String {
@@ -309,7 +384,7 @@ pub fn claim_in(dir: &Path, app: &str) -> Option<Guard> {
     let lock = match lock(dir) {
         Ok(Some(lock)) => lock,
         Ok(None) => {
-            hand_over(dir);
+            hand_over(dir, app);
             return None;
         }
         Err(error) => {
@@ -336,12 +411,56 @@ pub fn claim_in(dir: &Path, app: &str) -> Option<Guard> {
     })
 }
 
-/// Fora do Unix ainda não há canal (o Windows da referência usa porta de
-/// loopback com token). A execução roda sem guarda em vez de duplicar uma API
-/// sem transporte.
-#[cfg(not(unix))]
+/// Como [`claim_in`], no Windows: o lock é um mutex nomeado e o canal, um
+/// named pipe. O `CreateMutexW` com `ERROR_ALREADY_EXISTS` diz que outra
+/// execução já é a dona do slot.
+#[cfg(target_os = "windows")]
+pub fn claim_in(dir: &Path, app: &str) -> Option<Guard> {
+    use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    use windows_sys::Win32::System::Threading::CreateMutexW;
+
+    let name = wide(&mutex_name(dir, app));
+    // SAFETY: ponteiro NUL-terminado válido durante a chamada; sem dono
+    // inicial e sem atributos de segurança (só a sessão local usa o mutex).
+    let mutex = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+    if mutex.is_null() {
+        let error = std::io::Error::last_os_error();
+        log::warn!("{app}: não foi possível travar a instância; rodando sem guarda: {error}");
+        return Some(Guard::unguarded());
+    }
+    // SAFETY: só lê o último erro da thread, logo após o `CreateMutexW`.
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        // SAFETY: handle válido e só nosso; a segunda cópia não o guarda.
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(mutex) };
+        hand_over(dir, app);
+        return None;
+    }
+
+    let (tx, rx) = mpsc::channel();
+    let now = Arc::new(Mutex::new(NOTHING_PLAYING.to_owned()));
+    let wake = Waker::default();
+    if let Err(error) = listen(dir, app, tx, Arc::clone(&now), wake.clone()) {
+        // SAFETY: handle válido e só nosso; sem listener, solta o mutex.
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(mutex) };
+        log::warn!("{app}: não foi possível escutar outras execuções; rodando sem guarda: {error}");
+        return Some(Guard::unguarded());
+    }
+
+    Some(Guard {
+        commands: rx,
+        now,
+        wake,
+        _mutex: Some(MutexHandle(mutex)),
+    })
+}
+
+/// Fora do Unix e do Windows ainda não há canal. A execução roda sem guarda
+/// em vez de duplicar uma API sem transporte.
+#[cfg(not(any(unix, target_os = "windows")))]
 pub fn claim_in(_dir: &Path, app: &str) -> Option<Guard> {
-    log::warn!("{app}: instância única só está implementada no Unix; rodando sem guarda");
+    log::warn!(
+        "{app}: instância única só está implementada no Unix e no Windows; rodando sem guarda"
+    );
     Some(Guard::unguarded())
 }
 
@@ -373,11 +492,11 @@ fn lock(dir: &Path) -> io::Result<Option<File>> {
 
 /// Pede à instância em execução que venha para a frente, esperando enquanto
 /// ela ainda pode estar iniciando.
-#[cfg(unix)]
-fn hand_over(dir: &Path) {
+#[cfg(any(unix, target_os = "windows"))]
+fn hand_over(dir: &Path, app: &str) {
     let deadline = Instant::now() + ANSWER_WAIT;
     loop {
-        match send_in(dir, "show") {
+        match send_in(dir, app, "show") {
             Ok(_) => return,
             Err(error) if error.kind() == io::ErrorKind::InvalidInput => return,
             Err(_) if Instant::now() >= deadline => {
@@ -420,6 +539,123 @@ fn listen(
         .map(drop)
 }
 
+/// Escuta o named pipe do slot numa thread própria, uma requisição por
+/// conexão, com a mesma semântica do socket Unix. O pipe rejeita clientes
+/// remotos (`PIPE_REJECT_REMOTE_CLIENTS`): só a sessão local fala no canal.
+#[cfg(target_os = "windows")]
+fn listen(
+    dir: &Path,
+    app: &str,
+    commands: Sender<ControlCommand>,
+    now: Arc<Mutex<String>>,
+    wake: Waker,
+) -> io::Result<()> {
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_PIPE_CONNECTED, GetLastError};
+    use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
+    use windows_sys::Win32::System::Pipes::{
+        ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS,
+        PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+    };
+
+    let name = pipe_name(dir, app);
+    std::thread::Builder::new()
+        .name("talune-platform-instance".to_owned())
+        .spawn(move || {
+            loop {
+                let wide_name = wide(&name);
+                // SAFETY: nome NUL-terminado válido durante a chamada; sem
+                // atributos de segurança (só a sessão local usa o pipe).
+                let pipe = unsafe {
+                    CreateNamedPipeW(
+                        wide_name.as_ptr(),
+                        PIPE_ACCESS_DUPLEX,
+                        PIPE_TYPE_BYTE
+                            | PIPE_READMODE_BYTE
+                            | PIPE_WAIT
+                            | PIPE_REJECT_REMOTE_CLIENTS,
+                        PIPE_UNLIMITED_INSTANCES,
+                        4096,
+                        4096,
+                        0,
+                        std::ptr::null(),
+                    )
+                };
+                if pipe == windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
+                    std::thread::sleep(Duration::from_secs(1));
+                    continue;
+                }
+                // SAFETY: o handle é uma instância recém-criada desta thread.
+                let connected = unsafe { ConnectNamedPipe(pipe, std::ptr::null_mut()) };
+                if connected == 0 {
+                    // SAFETY: só lê o último erro da thread, logo após conectar.
+                    let already = unsafe { GetLastError() } == ERROR_PIPE_CONNECTED;
+                    if !already {
+                        // SAFETY: handle válido e só desta thread.
+                        unsafe { CloseHandle(pipe) };
+                        continue;
+                    }
+                }
+                serve_handle(pipe, &commands, &now, &wake);
+            }
+        })
+        .map(drop)
+        .map_err(|error| io::Error::new(io::ErrorKind::Other, error.to_string()))?;
+    Ok(())
+}
+
+/// Atende um pedido do pipe e desconecta: uma requisição por conexão.
+#[cfg(target_os = "windows")]
+fn serve_handle(
+    pipe: windows_sys::Win32::Foundation::HANDLE,
+    commands: &Sender<ControlCommand>,
+    now: &Arc<Mutex<String>>,
+    wake: &Waker,
+) {
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Win32::System::Pipes::DisconnectNamedPipe;
+
+    // SAFETY: o handle é um pipe conectado e a posse passa para o `File`,
+    // que o fecha no fim; nenhum outro dono o toca.
+    let mut file = unsafe { std::fs::File::from_raw_handle(pipe) };
+    serve(&mut file, commands, now, wake);
+    // SAFETY: desconecta antes de o `File` fechar o handle, na mesma thread.
+    unsafe { DisconnectNamedPipe(pipe) };
+}
+
+/// Atende um pedido por conexão no Windows, com a mesma semântica do Unix.
+#[cfg(target_os = "windows")]
+fn serve(
+    stream: &mut std::fs::File,
+    commands: &Sender<ControlCommand>,
+    now: &Arc<Mutex<String>>,
+    wake: &Waker,
+) {
+    // Cliente sem o prefixo não recebe nada.
+    let Some(request) = receive(stream) else {
+        return;
+    };
+    if let Some(reply) = handle(&request, commands, now, wake) {
+        let reply = reply.replace('\n', " ");
+        let _ = stream.write_all(format!("{PREFIX}{reply}\n").as_bytes());
+    }
+}
+
+/// Lê uma linha `talune:<verbo>` do pipe, com limite de tamanho.
+#[cfg(target_os = "windows")]
+fn receive(stream: &mut std::fs::File) -> Option<String> {
+    let mut buffer = Vec::with_capacity(256);
+    let mut reader = BufReader::new(stream.take(REQUEST_LIMIT as u64));
+    reader.read_until(b'\n', &mut buffer).ok()?;
+    if buffer.is_empty() || (buffer.len() >= REQUEST_LIMIT && !buffer.ends_with(b"\n")) {
+        return None;
+    }
+
+    let line = std::str::from_utf8(&buffer).ok()?;
+    line.trim_end_matches(['\r', '\n'])
+        .strip_prefix(PREFIX)
+        .map(str::to_owned)
+}
+
 /// Atende um pedido por conexão até o listener fechar.
 #[cfg(unix)]
 fn serve(
@@ -458,7 +694,7 @@ fn receive(stream: &mut std::os::unix::net::UnixStream) -> Option<String> {
 
 /// Enfileira comandos para o app e acorda o laço de eventos; status é lido
 /// do snapshot, então a thread do listener nunca toca o estado da aplicação.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 fn handle(
     request: &str,
     commands: &Sender<ControlCommand>,
@@ -486,14 +722,14 @@ fn handle(
 
 /// Um pedido lido: um comando para o app, ou leitura que o listener responde
 /// sozinho.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 enum Request {
     Command(ControlCommand),
     NowPlaying,
 }
 
 /// Lê um pedido já sem o prefixo do canal.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 fn parse(line: &str) -> Option<Request> {
     let line = line.trim_end();
     let (verb, argument) = match line.split_once(' ') {
@@ -561,7 +797,7 @@ fn parse(line: &str) -> Option<Request> {
     Some(Request::Command(command))
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 fn number(text: &str) -> Option<f64> {
     let value: f64 = text.parse().ok()?;
     value.is_finite().then_some(value)
@@ -570,7 +806,7 @@ fn number(text: &str) -> Option<f64> {
 /// Valida esquema, tamanho e caracteres de uma URI TIDAL canônica recebida
 /// pelo canal. Ids de recurso têm no máximo 64 caracteres `[A-Za-z0-9-]`;
 /// buscas carregam texto percent-encoded e só obedecem ao limite total.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 fn tidal_uri(text: &str) -> Option<String> {
     let shaped = text.starts_with("tidal:")
         && text.len() <= 128
@@ -596,7 +832,7 @@ fn tidal_uri(text: &str) -> Option<String> {
 }
 
 /// Palavras de busca: não vazias, até 200 caracteres, sem controles.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 fn search_text(text: &str) -> Option<String> {
     let text = text.trim();
     let shaped =
@@ -607,7 +843,7 @@ fn search_text(text: &str) -> Option<String> {
 /// Link vindo de fora (TIDAL ou `tidaluna://` de plugin): não vazio, até 2048
 /// bytes, sem espaços nem caracteres de controle. A canonicalização TIDAL é do
 /// app; este crate só protege a fronteira.
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "windows"))]
 fn open_link(text: &str) -> Option<String> {
     let text = text.trim();
     let shaped = !text.is_empty()
@@ -616,15 +852,36 @@ fn open_link(text: &str) -> Option<String> {
     shaped.then(|| text.to_owned())
 }
 
-/// Como [`send`], para o slot em `dir`.
-pub fn send_in(dir: &Path, request: &str) -> io::Result<Reply> {
+/// Como [`send`], para o slot em `dir`. O `app` entra no nome do canal no
+/// Windows (`Local\talune-<app>-…`); no Unix ele só aparece no log.
+pub fn send_in(dir: &Path, app: &str, request: &str) -> io::Result<Reply> {
     if request.contains('\n') {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "um pedido é uma linha",
         ));
     }
-    reply(&exchange(dir, request)?)
+    reply(&exchange_for(dir, app, request)?)
+}
+
+/// Troca um pedido por uma resposta no transporte da plataforma.
+#[cfg(unix)]
+fn exchange_for(dir: &Path, _app: &str, request: &str) -> io::Result<String> {
+    exchange(dir, request)
+}
+
+/// No Windows o nome do pipe precisa do `app`, igual ao do `claim_in`.
+#[cfg(target_os = "windows")]
+fn exchange_for(dir: &Path, app: &str, request: &str) -> io::Result<String> {
+    exchange(dir, app, request)
+}
+
+#[cfg(not(any(unix, target_os = "windows")))]
+fn exchange_for(_dir: &Path, _app: &str, _request: &str) -> io::Result<String> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "a instância única só está implementada no Unix e no Windows",
+    ))
 }
 
 /// Converte a linha de resposta, já sem o prefixo do canal.
@@ -664,11 +921,37 @@ fn exchange(dir: &Path, request: &str) -> io::Result<String> {
     }
 }
 
-#[cfg(not(unix))]
+/// Abre o pipe como arquivo (`\\.\pipe\…` abre com `OpenOptions`) e troca
+/// uma linha, com a mesma semântica do socket Unix: uma requisição fecha.
+#[cfg(target_os = "windows")]
+fn exchange(dir: &Path, app: &str, request: &str) -> io::Result<String> {
+    use std::fs::OpenOptions;
+
+    let mut pipe = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(pipe_name(dir, app))?;
+    pipe.write_all(format!("{PREFIX}{request}\n").as_bytes())?;
+
+    // A resposta é uma linha, então a conexão fecha.
+    let mut buffer = String::new();
+    pipe.take(REQUEST_LIMIT as u64)
+        .read_to_string(&mut buffer)?;
+    let line = buffer.lines().next().unwrap_or_default();
+    match line.strip_prefix(PREFIX) {
+        Some(reply) => Ok(reply.to_owned()),
+        None => Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "o canal não é do TidalGPUI",
+        )),
+    }
+}
+
+#[cfg(not(any(unix, target_os = "windows")))]
 fn exchange(_dir: &Path, _request: &str) -> io::Result<String> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "a instância única só está implementada no Unix",
+        "a instância única só está implementada no Unix e no Windows",
     ))
 }
 
@@ -738,7 +1021,7 @@ mod tests {
         // #when
         for verb in [&long_uri, &long_search, &bad_id, &long_link, &unknown] {
             assert!(
-                send_in(&dir, verb).is_err(),
+                send_in(&dir, "talune-test", verb).is_err(),
                 "o verbo '{}' deveria ser descartado",
                 verb.split_whitespace().next().unwrap_or_default()
             );
@@ -749,7 +1032,7 @@ mod tests {
             guard.commands.recv_timeout(Duration::from_millis(100)),
             Err(RecvTimeoutError::Timeout)
         );
-        assert_eq!(send_in(&dir, "next").unwrap(), Reply::Ok);
+        assert_eq!(send_in(&dir, "talune-test", "next").unwrap(), Reply::Ok);
         assert_eq!(
             guard.commands.recv_timeout(Duration::from_secs(2)).unwrap(),
             ControlCommand::Next
@@ -769,9 +1052,15 @@ mod tests {
         });
 
         // #when
-        assert_eq!(send_in(&dir, "playpause").unwrap(), Reply::Ok);
-        assert_eq!(send_in(&dir, "seek-by 1500").unwrap(), Reply::Ok);
-        let status = send_in(&dir, "nowplaying").unwrap();
+        assert_eq!(
+            send_in(&dir, "talune-test", "playpause").unwrap(),
+            Reply::Ok
+        );
+        assert_eq!(
+            send_in(&dir, "talune-test", "seek-by 1500").unwrap(),
+            Reply::Ok
+        );
+        let status = send_in(&dir, "talune-test", "nowplaying").unwrap();
 
         // #then
         assert_eq!(
@@ -818,7 +1107,7 @@ mod tests {
         let (_temp, dir) = test_slot("status");
         let guard = claim_in(&dir, "talune-test").expect("slot livre");
         assert_eq!(
-            send_in(&dir, "nowplaying").unwrap(),
+            send_in(&dir, "talune-test", "nowplaying").unwrap(),
             Reply::NowPlaying(NOTHING_PLAYING.to_owned())
         );
 
@@ -827,7 +1116,7 @@ mod tests {
 
         // #then
         assert_eq!(
-            send_in(&dir, "nowplaying").unwrap(),
+            send_in(&dir, "talune-test", "nowplaying").unwrap(),
             Reply::NowPlaying("playing\tGo\tThe Band".to_owned())
         );
     }
@@ -954,5 +1243,36 @@ mod tests {
         );
         let long = format!("open-link tidaluna://x?code={}", "a".repeat(4096));
         assert!(command(&long).is_none());
+    }
+}
+
+/// Nome do canal no Windows deriva só de `dir` + `app`: roda em qualquer
+/// plataforma porque a função é pura.
+#[cfg(test)]
+mod pipe_naming_tests {
+    use super::{mutex_name, pipe_name};
+    use std::path::Path;
+
+    #[test]
+    fn pipe_name_deriva_do_dir_e_da_app() {
+        // #given
+        let dir = Path::new("/tmp/talune-slot");
+        let outro = Path::new("/tmp/talune-slot-outro");
+
+        // #when
+        let um = pipe_name(dir, "talune");
+        let dois = pipe_name(dir, "talune");
+
+        // #then: determinístico, com o app no nome e o dir no hash.
+        assert_eq!(um, dois);
+        assert!(um.starts_with(r"\\.\pipe\talune-talune-"), "{um}");
+        assert_ne!(um, pipe_name(outro, "talune"));
+        assert_ne!(um, pipe_name(dir, "talune-outra"));
+        assert_ne!(um, pipe_name(dir, "talune/outra"));
+        assert!(pipe_name(dir, "talune/outra").starts_with(r"\\.\pipe\talune-talune_outra-"));
+
+        let mutex = mutex_name(dir, "talune");
+        assert!(mutex.starts_with(r"Local\talune-talune-"), "{mutex}");
+        assert_eq!(mutex.len(), um.len() - r"\\.\pipe\".len() + r"Local\".len());
     }
 }
