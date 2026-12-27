@@ -6,6 +6,50 @@
 
 use std::fmt;
 
+/// O id do dispositivo padrão do sistema no seletor das configurações:
+/// no Linux é o `default` do ALSA, no Windows o padrão do WASAPI.
+pub const DEFAULT_DEVICE_ID: &str = "default";
+
+/// Um dispositivo de saída: o padrão do sistema ou um dispositivo dedicado.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioDevice {
+    /// O id para a configuração (`"default"`, `"hw:0,0"` ou um id WASAPI).
+    pub id: String,
+    /// O nome humano (`"Padrão do sistema"`, `"HDA Intel PCH, ALC1220 Analog"`).
+    pub name: String,
+    /// Se abre exclusivo (com reserva de dispositivo).
+    pub exclusive: bool,
+}
+
+/// Ordena os dispositivos para o seletor das configurações: o padrão
+/// primeiro, o resto por nome (a ordem do `list_devices` da referência).
+pub fn ordenar_dispositivos(dispositivos: &mut [AudioDevice]) {
+    dispositivos.sort_by(|a, b| {
+        (a.id != DEFAULT_DEVICE_ID)
+            .cmp(&(b.id != DEFAULT_DEVICE_ID))
+            .then(a.name.cmp(&b.name))
+    });
+}
+
+/// Resolve o id pedido na lista do seletor: o id ou o nome amigável resolve
+/// sem fallback; sem pedido, `"default"` ou id desconhecido, vale o padrão
+/// (o desconhecido marca fallback, para o log da chamada).
+pub fn escolher_dispositivo(pedido: Option<&str>, dispositivos: &[AudioDevice]) -> (String, bool) {
+    match pedido {
+        Some(valor) if valor != DEFAULT_DEVICE_ID => {
+            let achado = dispositivos
+                .iter()
+                .find(|d| d.id == valor)
+                .or_else(|| dispositivos.iter().find(|d| d.name == valor));
+            match achado {
+                Some(dispositivo) => (dispositivo.id.clone(), false),
+                None => (DEFAULT_DEVICE_ID.to_string(), true),
+            }
+        }
+        _ => (DEFAULT_DEVICE_ID.to_string(), false),
+    }
+}
+
 /// Amostragem que a saída aceita.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PcmFormat {
@@ -207,6 +251,81 @@ pub enum OutputError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::output::{escolher_dispositivo, ordenar_dispositivos};
+
+    fn dispositivo(id: &str, nome: &str) -> AudioDevice {
+        AudioDevice {
+            id: id.to_string(),
+            name: nome.to_string(),
+            exclusive: false,
+        }
+    }
+
+    /// O seletor mostra o padrão primeiro e o resto por nome.
+    #[test]
+    fn ordenar_poe_padrao_primeiro_e_resto_por_nome() {
+        let mut lista = vec![
+            dispositivo("hw:1,0", "Placa Z"),
+            dispositivo("hw:0,0", "Placa A"),
+            dispositivo("default", "Padrão do sistema (compartilhado)"),
+        ];
+        ordenar_dispositivos(&mut lista);
+        let ids: Vec<&str> = lista.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, vec!["default", "hw:0,0", "hw:1,0"]);
+    }
+
+    /// Sem pedido, vale o padrão sem fallback.
+    #[test]
+    fn escolher_sem_pedido_cai_no_padrao() {
+        let lista = vec![dispositivo("default", "Padrão"), dispositivo("x", "Caixa")];
+        assert_eq!(
+            escolher_dispositivo(None, &lista),
+            ("default".to_string(), false)
+        );
+    }
+
+    /// O `"default"` explícito também vale o padrão sem fallback.
+    #[test]
+    fn escolher_default_explicito_nao_e_fallback() {
+        let lista = vec![dispositivo("default", "Padrão"), dispositivo("x", "Caixa")];
+        assert_eq!(
+            escolher_dispositivo(Some("default"), &lista),
+            ("default".to_string(), false)
+        );
+    }
+
+    /// O id conhecido resolve sem fallback.
+    #[test]
+    fn escolher_id_conhecido_resolve() {
+        let lista = vec![dispositivo("default", "Padrão"), dispositivo("x", "Caixa")];
+        assert_eq!(
+            escolher_dispositivo(Some("x"), &lista),
+            ("x".to_string(), false)
+        );
+    }
+
+    /// O nome amigável também resolve (como o `get_device_with_name`).
+    #[test]
+    fn escolher_nome_amigavel_resolve() {
+        let lista = vec![
+            dispositivo("default", "Padrão"),
+            dispositivo("x", "Caixa USB"),
+        ];
+        assert_eq!(
+            escolher_dispositivo(Some("Caixa USB"), &lista),
+            ("x".to_string(), false)
+        );
+    }
+
+    /// O id desconhecido cai para o padrão COM fallback (para o log).
+    #[test]
+    fn escolher_desconhecido_cai_no_padrao_com_fallback() {
+        let lista = vec![dispositivo("default", "Padrão"), dispositivo("x", "Caixa")];
+        assert_eq!(
+            escolher_dispositivo(Some("sumiu"), &lista),
+            ("default".to_string(), true)
+        );
+    }
 
     #[test]
     fn pcm_buffer_debug_hides_bytes() {

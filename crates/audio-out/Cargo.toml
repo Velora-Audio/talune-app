@@ -21,6 +21,7 @@ objc2-audio-toolbox = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 wasapi = { workspace = true }
+log = { workspace = true } # aviso quando o id pedido cai para o padrão
 
 [features]
 test-support = [] # expõe o módulo `fake` (FakeOutput/FakeFactory) para os testes dos outros crates

@@ -134,7 +134,8 @@ fn container_of(codec: &str) -> talune_engine::decode::Container {
 }
 
 /// A fábrica de saída do motor, por plataforma: no Linux o ALSA com o
-/// dispositivo escolhido (`default` ou `hw:`); no Windows/macOS o backend
+/// dispositivo escolhido (`default` ou `hw:`); no Windows o WASAPI com o
+/// id pedido (`"default"` = padrão do sistema); no macOS o backend
 /// compartilhado da plataforma (`device_id` sem uso).
 #[cfg(target_os = "linux")]
 fn output_factory(device_id: &str) -> Box<dyn audio_out::OutputFactory> {
@@ -151,8 +152,12 @@ fn output_factory(device_id: &str) -> Box<dyn audio_out::OutputFactory> {
 
 #[cfg(target_os = "windows")]
 fn output_factory(device_id: &str) -> Box<dyn audio_out::OutputFactory> {
-    let _ = device_id;
-    Box::new(audio_out::WasapiFactory)
+    let pedido = if device_id == "default" {
+        None
+    } else {
+        Some(device_id.to_string())
+    };
+    Box::new(audio_out::WasapiFactory { device_id: pedido })
 }
 
 #[cfg(target_os = "macos")]
