@@ -2074,8 +2074,9 @@ fn ver_tudo_visivel(max_offset_x: f32) -> bool {
 }
 
 /// Dispositivos de saída para o seletor das configurações, como
-/// `(id, nome)`: só o Linux enumera (`audio_out::devices`); fora dele o
-/// seletor fica sem opções (o backend compartilhado não enumera).
+/// `(id, nome)`: o Linux enumera o ALSA e o Windows o WASAPI
+/// (`audio_out::devices`); nas outras plataformas o seletor fica sem
+/// opções (o backend compartilhado não enumera).
 #[cfg(target_os = "linux")]
 fn dispositivos_audio() -> Vec<(String, String)> {
     audio_out::devices()
@@ -2084,7 +2085,15 @@ fn dispositivos_audio() -> Vec<(String, String)> {
         .collect()
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "windows")]
+fn dispositivos_audio() -> Vec<(String, String)> {
+    audio_out::devices()
+        .iter()
+        .map(|d| (d.id.clone(), d.name.clone()))
+        .collect()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn dispositivos_audio() -> Vec<(String, String)> {
     Vec::new()
 }
@@ -15580,8 +15589,17 @@ mod tests_dispositivos_audio {
             Some("default"),
             "o compartilhado vem primeiro no Linux"
         );
-        #[cfg(not(target_os = "linux"))]
-        assert!(dispositivos.is_empty(), "fora do Linux nada enumera");
+        #[cfg(target_os = "windows")]
+        assert_eq!(
+            dispositivos.first().map(|d| d.0.as_str()),
+            Some("default"),
+            "o padrão do sistema vem primeiro no Windows"
+        );
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+        assert!(
+            dispositivos.is_empty(),
+            "fora do Linux/Windows nada enumera"
+        );
     }
 }
 
