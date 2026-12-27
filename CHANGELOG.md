@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+## v0.2.1 (2026-12-27)
+
+- Linux: com a transparência ligada, a player bar não some mais ao passar sobre os títulos dos trilhos da Home (o blur era desenhado por cima do conteúdo da barra: a lista de backdrops não era ordenada na cena).
+- Linux: cada blur do frame usa seus próprios parâmetros na GPU (lotes diferentes não se sobrescrevem mais).
+- Nix: o pacote do flake passa a ser atualizado automaticamente a cada release.
+
 ## v0.2.0 (2026-12-27)
 
 Primeira release com builds para **Linux, Windows e macOS**.

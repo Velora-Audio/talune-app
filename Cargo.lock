@@ -552,7 +552,7 @@ dependencies = [
 
 [[package]]
 name = "audio-out"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "alsa",
  "coreaudio-rs",
@@ -7201,7 +7201,7 @@ dependencies = [
 
 [[package]]
 name = "talune-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -7226,7 +7226,7 @@ dependencies = [
  "talune-engine-dispatch",
  "talune-engine-pipe",
  "talune-lastfm",
- "talune-library 0.2.0",
+ "talune-library 0.2.1",
  "talune-library 1.4.11",
  "talune-model",
  "talune-platform",
@@ -7247,7 +7247,7 @@ version = "1.2.0"
 
 [[package]]
 name = "talune-engine"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "audio-out",
  "libloading",
@@ -7292,7 +7292,7 @@ dependencies = [
 
 [[package]]
 name = "talune-lastfm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "log",
  "md-5",
@@ -7307,7 +7307,7 @@ dependencies = [
 
 [[package]]
 name = "talune-library"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-channel",
  "jiff",
@@ -7340,7 +7340,7 @@ dependencies = [
 
 [[package]]
 name = "talune-model"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -7348,7 +7348,7 @@ dependencies = [
 
 [[package]]
 name = "talune-platform"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "directories",
  "keyring",
@@ -7410,7 +7410,7 @@ dependencies = [
 
 [[package]]
 name = "talune-tidal"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-channel",
  "base64 0.22.1",
