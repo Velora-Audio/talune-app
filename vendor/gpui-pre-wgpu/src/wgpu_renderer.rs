@@ -150,6 +150,43 @@ unsafe impl bytemuck::Pod for BlurUniforms {}
 unsafe impl bytemuck::Zeroable for CompUniforms {}
 unsafe impl bytemuck::Pod for CompUniforms {}
 
+/// Slots do buffer `backdrop_uniforms` reservados ao blur (downsample/blur vertical/horizontal).
+const BACKDROP_BLUR_SLOTS: usize = 3;
+/// Slots do buffer `backdrop_uniforms` para o compósito: o buffer tem 16 slots
+/// (`size: stride * 16` na criação), então cabem 13 backdrops por frame no total.
+const BACKDROP_MAX_COMP_SLOTS: usize = 16 - BACKDROP_BLUR_SLOTS;
+
+/// Aloca os slots do compósito de um lote `Backdrops` dentro do limite por frame.
+///
+/// Devolve o intervalo de slots do lote, truncado a `limite`, e avança `proximo`
+/// para o fim do intervalo. Lotes diferentes nunca recebem o mesmo slot: quem
+/// chama mantém um único `proximo` por frame, zerado a cada `render_frame`.
+/// Depois do limite, o intervalo devolvido é vazio e `proximo` não passa dele.
+fn alocar_slots_backdrop(
+    proximo: &mut usize,
+    quantos: usize,
+    limite: usize,
+) -> std::ops::Range<usize> {
+    let inicio = (*proximo).min(limite);
+    let fim = inicio.saturating_add(quantos).min(limite);
+    *proximo = fim;
+    inicio..fim
+}
+
+/// Avisa uma única vez por processo quando o limite de backdrops por frame estoura.
+static AVISO_LIMITE_BACKDROP_EMITIDO: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn avisar_limite_backdrop_excedido() {
+    if !AVISO_LIMITE_BACKDROP_EMITIDO.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        warn!(
+            "Limite de backdrops por frame excedido (máximo de {} slots); \
+             backdrops excedentes não serão desenhados neste frame.",
+            BACKDROP_MAX_COMP_SLOTS
+        );
+    }
+}
+
 struct WgpuPipelines {
     quads: wgpu::RenderPipeline,
     opaque_quads: wgpu::RenderPipeline,
@@ -2006,6 +2043,11 @@ impl WgpuRendererCore {
             let viewport_height = size.height.0 as f32;
             let mut quad_cursor: u32 = 0;
             let mut path_tile_cursor = 0;
+            // Slots do compósito de backdrop são numerados por frame, não por lote:
+            // as escritas em `backdrop_uniforms` são enfileiradas e aplicadas todas
+            // antes do passe executar, então lotes diferentes no mesmo frame
+            // precisam de slots disjuntos (senão o último lote sobrescreve o primeiro).
+            let mut slot_backdrop: usize = 0;
             for batch in scene.batches() {
                 // Quad shaders assign each quad its own depth.
                 // In every other batch type, the depth is fixed to the position of the quad cursor.
@@ -2030,8 +2072,17 @@ impl WgpuRendererCore {
                     PrimitiveBatch::Backdrops(range) => {
                         if !self.skip_backdrops {
                             if let Some(blur_view) = &self.backdrop_blur_view {
-                                let prims = &scene.backdrops[range.clone()];
-                                let prims = &prims[..prims.len().min(13)];
+                                let pedidos = &scene.backdrops[range.clone()];
+                                let slots = alocar_slots_backdrop(
+                                    &mut slot_backdrop,
+                                    pedidos.len(),
+                                    BACKDROP_MAX_COMP_SLOTS,
+                                );
+                                if pedidos.len() > slots.len() {
+                                    avisar_limite_backdrop_excedido();
+                                }
+                                // O k-ésimo backdrop desenhado deste lote ocupa o slot `slots.start + k`.
+                                let prims = &pedidos[..slots.len()];
                                 let stride =
                                     self.resources.pipelines.backdrop_uniform_stride as usize;
                                 let mut data = Vec::with_capacity(stride * prims.len());
@@ -2077,7 +2128,7 @@ impl WgpuRendererCore {
                                 }
                                 self.resources.queue.write_buffer(
                                     &self.resources.pipelines.backdrop_uniforms,
-                                    3 * stride as u64,
+                                    ((BACKDROP_BLUR_SLOTS + slots.start) * stride) as u64,
                                     &data,
                                 );
                                 let tex_bg = self
@@ -2108,17 +2159,17 @@ impl WgpuRendererCore {
                                         (x1 - x0) as u32,
                                         (y1 - y0) as u32,
                                     );
-                                    if self.backdrop_comp_bgs.len() <= i {
-                                        self.backdrop_comp_bgs.resize_with(i + 1, || None);
+                                    let slot = slots.start + i;
+                                    if self.backdrop_comp_bgs.len() <= slot {
+                                        self.backdrop_comp_bgs.resize_with(slot + 1, || None);
                                     }
-                                    if self.backdrop_comp_bgs[i].is_none() {
-                                        self.backdrop_comp_bgs[i] = Some(
-                                            self.make_backdrop_uni_bg(
-                                                3 * stride as u64 + (i * stride) as u64,
-                                            ),
-                                        );
+                                    if self.backdrop_comp_bgs[slot].is_none() {
+                                        self.backdrop_comp_bgs[slot] =
+                                            Some(self.make_backdrop_uni_bg(
+                                                ((BACKDROP_BLUR_SLOTS + slot) * stride) as u64,
+                                            ));
                                     }
-                                    let bg = self.backdrop_comp_bgs[i].clone().unwrap();
+                                    let bg = self.backdrop_comp_bgs[slot].clone().unwrap();
                                     pass.set_bind_group(0, &bg, &[]);
                                     pass.draw(0..3, 0..1);
                                 }
@@ -3413,6 +3464,37 @@ mod tests {
         naga::valid::Validator::new(naga::valid::ValidationFlags::all(), capabilities)
             .validate(&module)
             .expect("shader should validate");
+    }
+
+    #[test]
+    fn alocar_slots_backdrop_atribui_intervals_disjuntos_entre_lotes() {
+        let mut proximo = 0;
+        let primeiro = alocar_slots_backdrop(&mut proximo, 3, 13);
+        let segundo = alocar_slots_backdrop(&mut proximo, 1, 13);
+        assert_eq!(primeiro, 0..3);
+        assert_eq!(segundo, 3..4);
+        assert!(
+            primeiro.end <= segundo.start,
+            "slots de lotes diferentes não podem coincidir: {primeiro:?} e {segundo:?}"
+        );
+        assert_eq!(proximo, 4);
+    }
+
+    #[test]
+    fn alocar_slots_backdrop_trunca_lote_que_estoura_o_limite_global() {
+        let mut proximo = 12;
+        assert_eq!(alocar_slots_backdrop(&mut proximo, 3, 13), 12..13);
+        assert_eq!(proximo, 13);
+        // Lote depois do limite recebe intervalo vazio.
+        assert_eq!(alocar_slots_backdrop(&mut proximo, 2, 13), 13..13);
+        assert_eq!(proximo, 13);
+    }
+
+    #[test]
+    fn alocar_slots_backdrop_sem_pedido_nao_avanca() {
+        let mut proximo = 5;
+        assert_eq!(alocar_slots_backdrop(&mut proximo, 0, 13), 5..5);
+        assert_eq!(proximo, 5);
     }
 
     #[test]
