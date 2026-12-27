@@ -326,6 +326,8 @@ impl Scene {
         self.surfaces.sort_by_key(|surface| surface.order);
         self.native_views
             .sort_by_key(|native_view| native_view.order);
+        #[cfg(target_os = "linux")]
+        self.backdrops.sort_by_key(|backdrop| backdrop.order);
         self.keep_first_painted_native_views();
 
         // Sorting moved the sprites, so animations learn where theirs ended up.
