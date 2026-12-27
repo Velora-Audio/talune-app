@@ -5,18 +5,6 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-utils.url = "github:numtide/flake-utils/v1.0.0";
-    talune-core = {
-      url = "github:Velora-Audio/talune-core/d68c8cbf01d05ea1085ae4f86baf1cbefccfbc5c";
-      flake = false;
-    };
-    talune-protocol = {
-      url = "github:Velora-Audio/talune-protocol/d3fd170f30588714f05cd5d6017a9db7c5352bce";
-      flake = false;
-    };
-    talune-audio = {
-      url = "github:Velora-Audio/talune-audio/04fa5e4702a03d41192e87ea662f71177eeba4d7";
-      flake = false;
-    };
   };
 
   outputs =
@@ -25,19 +13,15 @@
       nixpkgs,
       rust-overlay,
       flake-utils,
-      talune-core,
-      talune-protocol,
-      talune-audio,
       ...
     }:
-    # Sistemas cobertos pelo flake oficial (P30b): só os que avaliam e
-    # constroem nativamente, sem binário cruzado. Fora desta lista
-    # (i686-linux, armv7l-linux, …) não há output — ver docs/nix.md.
+    # Sistemas avaliados (devShell em todos). O pacote binário existe só
+    # onde há tarball de release (hoje: x86_64-linux) — ver docs/nix.md.
+    # Sem x86_64-darwin: o nixpkgs 26.11 removeu o suporte (26.05 foi o último).
     flake-utils.lib.eachSystem
       [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ]
       (
@@ -49,16 +33,15 @@
           };
           rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
           build-dependencies = with pkgs; [
-            pkg-config # For dynamically linked libraries
+            pkg-config
             clang
-            makeWrapper # To provide LD_LIBRARY_PATH to the final binary
             rustToolchain
           ];
-          # Libs dinâmicas só existem no Linux; no darwin o GPUI liga nos
-          # frameworks do sistema e a lista vazia deixa o drv avaliar.
+          # Libs dinâmicas (Linux) para o wrapper do binário pré-compilado
+          # e para o devShell. No darwin a lista é vazia.
           dynamic-libraries =
             with pkgs;
-            lib.optionals stdenv.isLinux [
+            lib.optionals stdenv.hostPlatform.isLinux [
               wayland
 
               vulkan-loader
@@ -76,52 +59,43 @@
               freetype
               alsa-lib
 
-              dbus # libdbus: backend Secret Service do keyring no Linux
+              dbus # backend Secret Service do keyring no Linux
 
-              sqlite # rusqlite 0.43 unificado linka -lsqlite3 no sistema
+              sqlite # rusqlite linka -lsqlite3 no sistema
 
               openh264 # H.264 das capas animadas e vídeos (aberta por dlopen via libloading)
             ];
-          desktopItem = pkgs.makeDesktopItem {
-            name = "talune";
-            exec = "talune";
-            icon = "talune";
-            desktopName = "Talune";
-            comment = "Talune music client";
-            categories = [ "AudioVideo" "Audio" "Music" "Player" ];
-          };
-          talune = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
+          version = "0.1.0";
+          talune = pkgs.stdenv.mkDerivation {
             pname = "talune";
-            version = "0.1.0";
-            src = ./.;
-            postInstall = ''
-              mkdir -p $out/share/applications $out/share/icons/hicolor/scalable/apps
-              cp ${desktopItem}/share/applications/* $out/share/applications/
-              cp ${./legacy/client/public/favicon.svg} $out/share/icons/hicolor/scalable/apps/talune.svg
-            '';
-            cargoLock = {
-              lockFile = ./Cargo.lock;
-              outputHashes = {
-                "talune-protocol-1.1.0" = "sha256-k0E7XbRT9ipEi7wlUhln4WyxESSDb6OR7MhyYxdbKVc=";
-              };
+            inherit version;
+            # Binário pré-compilado pela pipeline de release (tag v*):
+            # o flake NÃO compila Rust, só desembrulha o tarball.
+            src = pkgs.fetchurl {
+              url = "https://github.com/Velora-Audio/talune-app/releases/download/v${version}/talune-${version}-x86_64-linux.tar.gz";
+              hash = "sha256-ug7EMhZb0m3L4kAcv3eFu+0JvUbEzd/vk8R4sEu5/tY=";
             };
-            nativeBuildInputs = build-dependencies;
+            nativeBuildInputs = with pkgs; [
+              autoPatchelfHook
+              makeWrapper
+            ];
             buildInputs = dynamic-libraries;
-            # A suite roda no build (doCheck padrão) e um teste exige fuso
-            # horário real (America/Sao_Paulo); o sandbox não tem zoneinfo.
-            env.TZDIR = "${pkgs.tzdata}/share/zoneinfo";
-            # O Cargo.toml do workspace referencia os repos irmãos por
-            # caminho de host ("../Velora Audio/source/..."), que não
-            # existe no sandbox puro do build. Recria esse layout via
-            # symlink para as fontes pinadas dos inputs (flake = false).
-            postUnpack = ''
-              mkdir -p "$sourceRoot/../Velora Audio/source"
-              ln -s ${talune-core} "$sourceRoot/../Velora Audio/source/talune-core"
-              ln -s ${talune-protocol} "$sourceRoot/../Velora Audio/source/talune-protocol"
-              ln -s ${talune-audio} "$sourceRoot/../Velora Audio/source/talune-audio"
+            dontConfigure = true;
+            dontBuild = true;
+            # O tarball tem um único diretório `talune/` (bin + .desktop +
+            # ícone + docs); o unpack padrão já deixa o cwd nele.
+            installPhase = ''
+              runHook preInstall
+              mkdir -p $out/bin $out/share/applications $out/share/icons/hicolor/scalable/apps $out/share/doc/talune
+              install -Dm755 talune $out/bin/talune
+              install -Dm644 com.talune.client.desktop $out/share/applications/com.talune.client.desktop
+              install -Dm644 com.talune.client.svg $out/share/icons/hicolor/scalable/apps/com.talune.client.svg
+              install -Dm644 CHANGELOG.md THIRD-PARTY.md -t $out/share/doc/talune/
+              runHook postInstall
             '';
-            # O wrapper de LD_LIBRARY_PATH só faz sentido no Linux (dinâmico).
-            postFixup = pkgs.lib.optionalString pkgs.stdenv.isLinux ''
+            # autoPatchelfHook acerta o interpretador ELF + RPATH para o
+            # store; o wrapper cobre o que é aberto por dlopen (openh264).
+            postFixup = ''
               wrapProgram $out/bin/talune \
                 --suffix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath dynamic-libraries}
             '';
@@ -129,9 +103,25 @@
               description = "Talune-GPUI: cliente TIDAL nativo em Rust + GPUI-KIT";
               mainProgram = "talune";
             };
-          });
+          };
         in
         {
+          devShells.default =
+            with pkgs;
+            mkShell {
+              buildInputs = build-dependencies ++ dynamic-libraries;
+              packages = lib.optionals stdenv.hostPlatform.isLinux [ mold ];
+              env = {
+                RUST_BACKTRACE = "1";
+                LD_LIBRARY_PATH = lib.makeLibraryPath dynamic-libraries;
+              }
+              // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+                CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+                CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+              };
+            };
+        }
+        // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           packages = {
             inherit talune;
             default = talune;
@@ -144,20 +134,6 @@
             };
             default = self.apps.${system}.talune;
           };
-          devShells.default =
-            with pkgs;
-            mkShell {
-              buildInputs = build-dependencies ++ dynamic-libraries;
-              packages = lib.optionals stdenv.isLinux [ mold ];
-              env = {
-                RUST_BACKTRACE = "1";
-                LD_LIBRARY_PATH = lib.makeLibraryPath dynamic-libraries;
-              }
-              // lib.optionalAttrs stdenv.isLinux {
-                CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
-                CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
-              };
-            };
         }
       );
 }

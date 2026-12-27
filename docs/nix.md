@@ -1,14 +1,15 @@
 # Nix: flake oficial do Talune (P30b)
 
-Guia para quem **não** é o autor do repo: rodar e construir o Talune com Nix
-em NixOS, em outra distro Linux com Nix instalado, e em macOS com nix-darwin.
-Não exige checkout de desenvolvimento nem toolchain Rust na máquina — o flake
-fixa o nixpkgs (26.05), o rust-overlay e a toolchain de `rust-toolchain.toml`.
+Guia para quem **não** é o autor do repo: rodar e instalar o Talune com Nix
+em NixOS e em outra distro Linux com Nix instalado. Não exige checkout de
+desenvolvimento nem toolchain Rust na máquina — o pacote baixa o binário
+pré-compilado da GitHub Release (o flake fixa o nixpkgs 26.11; a toolchain
+Rust só aparece no `devShell` de desenvolvimento).
 
 ## Pré-requisitos
 
 - Nix 2.18+ (single-user ou multi-user; no Linux multi-user é o padrão dos
-  instaladores oficiais e o que o builder sandboxado espera).
+  instaladores oficiais).
 - Flakes e o novo CLI habilitados. Se os comandos abaixo falharem com
   `error: experimental Nix feature 'flakes' is disabled`, habilite de forma
   permanente em `~/.config/nix/nix.conf` (single-user) ou
@@ -22,16 +23,14 @@ fixa o nixpkgs (26.05), o rust-overlay e a toolchain de `rust-toolchain.toml`.
   nix --extra-experimental-features 'nix-command flakes' run .
   ```
 
-- Rede na primeira vez: o build baixa as dependências do Cargo (o flake usa
-  vendor via `Cargo.lock`; a fonte é o checkout/flake local). Builds seguintes
+- Rede na primeira vez: o pacote baixa o tarball da release. Usos seguintes
   reusam o store.
-- Linux: sessão gráfica Wayland ou X11. O pacote carrega as próprias libs
-  (`wayland`, X11/XCB, `fontconfig`, `freetype`, `alsa-lib`, `dbus`,
-  `vulkan-loader`, `openh264`) via wrapper de `LD_LIBRARY_PATH` — **não**
-  precisa de `nix-ld` nem de libs do sistema para rodar o binário do flake.
-  `nix-ld` só importa se você for rodar binários não-Nix fora do flake
-  (ex.: ferramentas de debug baixadas soltas) ou mexer no `devShell` com
-  binários pré-compilados no PATH:
+- Linux x86_64: o pacote carrega as próprias libs (`wayland`, X11/XCB,
+  `fontconfig`, `freetype`, `alsa-lib`, `dbus`, `vulkan-loader`, `openh264`)
+  via wrapper de `LD_LIBRARY_PATH` — **não** precisa de `nix-ld` nem de libs
+  do sistema para rodar o binário do flake. `nix-ld` só importa se você for
+  rodar binários não-Nix fora do flake (ex.: ferramentas de debug baixadas
+  soltas) ou mexer no `devShell` com binários pré-compilados no PATH:
 
   ```nix
   # host NixOS / home-manager, opcional
@@ -40,26 +39,26 @@ fixa o nixpkgs (26.05), o rust-overlay e a toolchain de `rust-toolchain.toml`.
 
 ## Sistemas cobertos
 
-`flake.nix` usa `flake-utils.lib.eachSystem` com exatamente quatro sistemas —
-os que avaliam **e** constroem nativamente, sem binário cruzado:
+`flake.nix` usa `flake-utils.lib.eachSystem` com três sistemas. O `devShell`
+existe nos três; o **pacote binário** existe só onde há tarball de release
+(hoje: `x86_64-linux`):
 
 | Sistema | `packages.<sistema>.talune` | Observação |
 |---|---|---|
 | `x86_64-linux` | sim | sistema principal (NixOS e distros com Nix) |
-| `aarch64-linux` | sim | ex.: placas ARM64, VMs ARM |
-| `x86_64-darwin` | sim (avalia) | nixpkgs 26.05 é o último a suportar `x86_64-darwin` (aviso do upstream); build em Intel Mac não testado neste repo |
-| `aarch64-darwin` | sim (avalia) | Apple Silicon via nix-darwin |
+| `aarch64-linux` | não (só devShell) | sem tarball publicado; ver matriz de distribuição |
+| `aarch64-darwin` | não (só devShell) | sem tarball publicado; ver matriz de distribuição |
 
-Fora da lista **não há output**: `i686-linux`, `armv7l-linux`, Windows
-(OS nativo não-Nix) etc. Para esses alvos use a matriz de distribuição em
+Sem `x86_64-darwin`: o nixpkgs 26.11 removeu o suporte (26.05 foi o último).
+
+Fora do `x86_64-linux` use a matriz de distribuição em
 [release-matrix.md](release-matrix.md) (tarball, Homebrew, Flatpak, portable
-Windows, `.app`/`.dmg`, musl).
+Windows, `.app`/`.dmg`, musl) ou compile via `nix develop` + cargo.
 
-Em cada sistema coberto existem quatro entradas, todas apontando para o mesmo
-build: `packages.talune`, `packages.default`, `apps.talune`, `apps.default`.
-`nix flake check --all-systems` avalia as quatro e os `devShells`.
+No `x86_64-linux` existem quatro entradas, todas apontando para o mesmo
+pacote: `packages.talune`, `packages.default`, `apps.talune`, `apps.default`.
 
-## Rodar sem instalar (qualquer sistema coberto)
+## Rodar sem instalar (x86_64-linux)
 
 A partir de um checkout do repo (ou de um flake publicado, trocando `.` pela
 referência git):
@@ -69,21 +68,24 @@ nix run .            # = nix run .#talune = nix run .#default
 nix run .#talune
 ```
 
-`nix run` constrói (se faltar no store) e executa `bin/talune` do pacote,
-com o wrapper de `LD_LIBRARY_PATH` no Linux. Nada fica instalado no perfil;
-fechar a janela encerra. Use-o para testar uma versão rapidamente.
+`nix run` baixa o tarball da release (se faltar no store) e executa
+`bin/talune` do pacote, com o wrapper de `LD_LIBRARY_PATH`. Nada fica
+instalado no perfil; fechar a janela encerra. Use-o para testar uma versão
+rapidamente. Nada é compilado: o binário vem pronto da pipeline de release
+(tag `v*`).
 
-## Construir o pacote
+## Baixar o pacote
 
 ```console
-nix build .#talune   # = nix build .#default
-./result/bin/talune  # atalho para o resultado do build
+nix build .#talune   # = nix build .#default (só baixa + desembrulha, sem compilar)
+./result/bin/talune  # atalho para o resultado
 ```
 
 Entrega `./result` (symlink para `/nix/store/...-talune-0.1.0/`): o binário
-`bin/talune` já embrulhado com as libs dinâmicas no Linux. `nix build --dry-run`
-mostra o plano (derivações que faltam baixar/construir) sem construir nada —
-útil para conferir o comando antes de gastar CPU/rede.
+`bin/talune` já com o interpretador ajustado para o store (patchelf) e
+embrulhado com as libs dinâmicas. `nix build --dry-run` mostra o plano
+(derivações que faltam baixar) sem baixar nada — útil para conferir o comando
+antes de gastar rede.
 
 Para instalar no perfil do usuário (persiste entre sessões, removível):
 
@@ -115,11 +117,9 @@ environment.systemPackages = [
 Os mesmos comandos: `nix run .`, `nix build .#talune`, `nix profile install`.
 Diferenças práticas:
 
-- **Multi-user** (daemon `nix-daemon`): builds sandboxados funcionam como no
-  NixOS; é a configuração recomendada.
-- **Single-user**: builds rodam como seu usuário; alguns pacotes que exigem
-  sandbox/user namespaces podem falhar — nesse caso, `--no-sandbox` no
-  `nix build` é a saída de emergência, não o padrão.
+- **Multi-user** (daemon `nix-daemon`): funciona como no NixOS; é a
+  configuração recomendada.
+- **Single-user**: downloads rodam como seu usuário.
 - **Sem flakes por padrão** em instalações antigas: habilite
   `experimental-features = nix-command flakes` (ver Pré-requisitos) ou use
   `--extra-experimental-features 'nix-command flakes'` em cada comando.
@@ -128,16 +128,9 @@ Diferenças práticas:
 
 ### macOS com nix-darwin
 
-```console
-nix run .#talune     # Apple Silicon e Intel (ver tabela: Intel sem teste de build)
-nix build .#talune
-./result/bin/talune
-```
-
-No darwin não há wrapper de `LD_LIBRARY_PATH`: o GPUI liga nos frameworks do
-sistema (Metal/AppKit) e a lista de libs dinâmicas do flake é vazia nesse
-sistema. O `.app`/`.dmg` ad-hoc continua sendo o artefato de distribuição
-para quem não usa Nix — ver [release-matrix.md](release-matrix.md).
+Sem pacote binário (não há tarball darwin publicado). Opções: o `.app`/`.dmg`
+ad-hoc da [matriz de distribuição](release-matrix.md), ou compilar via
+`nix develop` + `cargo build --release` no checkout.
 
 ## Desenvolver a partir do flake
 
@@ -146,20 +139,18 @@ nix develop          # devShell: toolchain Rust + pkg-config/clang + libs do bui
 cargo test --workspace
 ```
 
-O `devShells.default` expõe as mesmas dependências nativas do pacote (e o
+O `devShells.default` expõe as dependências nativas para compilar o app (e o
 `mold` como linker só no Linux). Fora do `nix develop`, o build quebra por
 falta de `pkg-config`/fontconfig no host — sempre rode cargo dentro do shell.
 
 ## Verificar o flake
 
 ```console
-nix flake check                  # sistema local
-nix flake check --all-systems    # avalia os 4 sistemas cobertos (sem construir cross)
+nix flake metadata               # resolve os inputs (sem baixar o tarball)
+nix flake check                  # sistema local (baixa o tarball + patchelf, sem compilar Rust)
 nix flake show --all-systems     # lista packages/apps/devShells por sistema
-nix build .#talune --dry-run     # plano do build local, sem executar
+nix build .#talune --dry-run     # plano do fetch local, sem executar
 ```
 
-`nix flake check --all-systems` **avalia** os drv de todos os sistemas, mas
-só **constrói** o do sistema local (`nix build` cruza nada) — um drv darwin
-verde aqui significa "avalia e está pronto para construir num Mac", não
-"build darwin executado".
+`nix flake check --all-systems` avalia os `devShells` dos três sistemas; o
+pacote só existe (e só é checado) no `x86_64-linux`.
