@@ -133,6 +133,34 @@ fn container_of(codec: &str) -> talune_engine::decode::Container {
     }
 }
 
+/// A fábrica de saída do motor, por plataforma: no Linux o ALSA com o
+/// dispositivo escolhido (`default` ou `hw:`); no Windows/macOS o backend
+/// compartilhado da plataforma (`device_id` sem uso).
+#[cfg(target_os = "linux")]
+fn output_factory(device_id: &str) -> Box<dyn audio_out::OutputFactory> {
+    let device = if device_id == "default" {
+        audio_out::DeviceChoice::Default
+    } else {
+        audio_out::DeviceChoice::Hw(device_id.to_string())
+    };
+    Box::new(audio_out::AlsaFactory {
+        device,
+        options: audio_out::OutputOptions::default(),
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn output_factory(device_id: &str) -> Box<dyn audio_out::OutputFactory> {
+    let _ = device_id;
+    Box::new(audio_out::WasapiFactory)
+}
+
+#[cfg(target_os = "macos")]
+fn output_factory(device_id: &str) -> Box<dyn audio_out::OutputFactory> {
+    let _ = device_id;
+    Box::new(audio_out::CoreAudioFactory)
+}
+
 /// Sobe o motor persistente da sessão: eventos vão para `tx` (a shell
 /// os bombeia para o estado dela) e o crossfade/gapless das settings já
 /// entram aplicados. Devolve o handle, a qualidade pedida compartilhada e
@@ -150,16 +178,8 @@ pub fn start_persistent_engine(
 ) {
     let quality = Arc::new(std::sync::Mutex::new(audio_quality_of(quality_setting)));
     let actual: ActualQualityShared = Arc::new(std::sync::Mutex::new(None));
-    let device = if device_id == "default" {
-        audio_out::DeviceChoice::Default
-    } else {
-        audio_out::DeviceChoice::Hw(device_id.to_string())
-    };
     let handle = start_engine(
-        Box::new(audio_out::AlsaFactory {
-            device,
-            options: audio_out::OutputOptions::default(),
-        }),
+        output_factory(device_id),
         Arc::new(TidalFetch { api: api.clone() }),
         Arc::new(TidalResolver {
             api,
@@ -211,6 +231,18 @@ pub fn play_track(api: Arc<TidalApi>, track_id: u64, seconds: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fábrica escolhida é a do backend da plataforma em execução.
+    #[test]
+    fn output_factory_matches_platform() {
+        let factory = output_factory("default");
+        #[cfg(target_os = "linux")]
+        assert_eq!(audio_out::OutputFactory::name(&*factory), "alsa");
+        #[cfg(target_os = "windows")]
+        assert_eq!(audio_out::OutputFactory::name(&*factory), "wasapi");
+        #[cfg(target_os = "macos")]
+        assert_eq!(audio_out::OutputFactory::name(&*factory), "coreaudio");
+    }
 
     #[test]
     fn container_maps_codecs() {
