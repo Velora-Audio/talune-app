@@ -8216,7 +8216,8 @@ impl Shell {
             }
         });
         let contexto_artist = format!("talune://{}", self.detail_id.clone().unwrap_or_default());
-        let top5: Vec<DetailTrack> = self.detail_tracks.iter().take(5).cloned().collect();
+        // Vitrine: 10 populares (2 colunas x 5 linhas); "ver tudo" abre as 50.
+        let top10: Vec<DetailTrack> = self.detail_tracks.iter().take(10).cloned().collect();
         let artista_id: Option<u64> = self
             .detail_id
             .as_deref()
@@ -8249,9 +8250,10 @@ impl Shell {
             linear_color_stop(gpui_kit::rgba(0x00000099), 1.0),
         )));
         let ctx_play = contexto_artist.clone();
-        let top5_play = top5.clone();
+        let top10_play = top10.clone();
         let ctx_shuffle = contexto_artist.clone();
-        let top5_shuffle = top5.clone();
+        // Aleatório embaralha TODAS as top tracks carregadas (até 50), não só a vitrine.
+        let shuffle_all = self.detail_tracks.clone();
         cabecalho = cabecalho.child(
             h_flex()
                 .relative()
@@ -8334,7 +8336,7 @@ impl Shell {
                                         .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.play_context(
-                                                top5_play.clone(),
+                                                top10_play.clone(),
                                                 talune_engine::Start::Beginning,
                                                 ctx_play.clone(),
                                                 None,
@@ -8357,7 +8359,7 @@ impl Shell {
                                         .cursor_pointer()
                                         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            let mut faixas = top5_shuffle.clone();
+                                            let mut faixas = shuffle_all.clone();
                                             let mut seed = std::time::SystemTime::now()
                                                 .duration_since(std::time::UNIX_EPOCH)
                                                 .map(|d| d.as_nanos() as u64)
@@ -8554,7 +8556,7 @@ impl Shell {
                         .child(self.strings.popular_tracks),
                 )
                 .child(div().flex_1())
-                .when(self.detail_tracks.len() > 5 && artista_id.is_some(), |d| {
+                .when(self.detail_tracks.len() > 10 && artista_id.is_some(), |d| {
                     d.child(
                         div()
                             .id("artist-view-all")
@@ -8584,9 +8586,9 @@ impl Shell {
                     )
                 }),
         );
-        if top5.is_empty() {
+        if top10.is_empty() {
             if self.detail_loading {
-                for _ in 0..5 {
+                for _ in 0..10 {
                     populares = populares.child(
                         div()
                             .w_full()
@@ -8607,7 +8609,7 @@ impl Shell {
         // Populares em 2 colunas como o Svelte (`Detail.svelte`, faixas em
         // 2 colunas): as linhas ocupam metade da largura e quebram linha.
         let mut grade_populares = h_flex().w_full().flex_wrap();
-        for (i, track) in top5.iter().enumerate() {
+        for (i, track) in top10.iter().enumerate() {
             let tocando = self
                 .current_track
                 .as_ref()
@@ -8626,10 +8628,10 @@ impl Shell {
                 (None, None) => track.artist.clone(),
             };
             let ctx_cover = contexto_artist.clone();
-            let top5_cover = top5.clone();
+            let top10_cover = top10.clone();
             let ctx_info = contexto_artist.clone();
-            let top5_info = top5.clone();
-            let faixas_menu = top5.clone();
+            let top10_info = top10.clone();
+            let faixas_menu = top10.clone();
             grade_populares = grade_populares.child(
                 div()
                     .id(format!("artist-track-{i}"))
@@ -8665,7 +8667,7 @@ impl Shell {
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.selected_track = Some(track_id);
                                         this.play_context(
-                                            top5_cover.clone(),
+                                            top10_cover.clone(),
                                             talune_engine::Start::Index(i),
                                             ctx_cover.clone(),
                                             None,
@@ -8710,7 +8712,7 @@ impl Shell {
                                         move |this, event: &ClickEvent, _, cx| {
                                             if event.click_count() >= 2 {
                                                 this.play_context(
-                                                    top5_info.clone(),
+                                                    top10_info.clone(),
                                                     talune_engine::Start::Index(i),
                                                     ctx_info.clone(),
                                                     None,
@@ -8812,7 +8814,7 @@ impl Shell {
                     ),
             );
         }
-        if !top5.is_empty() {
+        if !top10.is_empty() {
             populares = populares.child(grade_populares);
         }
         destaques = destaques.child(populares);
