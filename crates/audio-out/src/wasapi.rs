@@ -2,11 +2,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use wasapi::{
-    AudioClient, AudioRenderClient, DeviceEnumerator, Direction, Handle, SampleType, StreamMode,
-    WasapiError, WaveFormat, initialize_mta,
+    AudioClient, AudioRenderClient, Device, DeviceEnumerator, Direction, Handle, SampleType,
+    StreamMode, WasapiError, WaveFormat, initialize_mta,
 };
 
-use crate::output::{Output, OutputError, OutputFactory, PcmBuffer, PcmFormat, StreamParams};
+use crate::output::{
+    AudioDevice, DEFAULT_DEVICE_ID, Output, OutputError, OutputFactory, PcmBuffer, PcmFormat,
+    StreamParams, escolher_dispositivo, ordenar_dispositivos,
+};
 
 const DEVICE_INVALIDATED: u32 = 0x8889_0004;
 const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
@@ -35,11 +38,88 @@ fn output_error(context: &str, error: WasapiError) -> OutputError {
     }
 }
 
+/// Enumera o padrão do sistema primeiro e cada destino WASAPI de
+/// reprodução depois, na ordem do `list_devices` da referência
+/// (`DeviceEnumerator`, padrão primeiro, resto por nome).
+fn listar_dispositivos(enumerator: &DeviceEnumerator) -> Vec<AudioDevice> {
+    let mut saidas = vec![AudioDevice {
+        id: DEFAULT_DEVICE_ID.to_string(),
+        name: "Padrão do sistema".to_string(),
+        exclusive: false,
+    }];
+    if let Ok(colecao) = enumerator.get_device_collection(&Direction::Render) {
+        for dispositivo in (&colecao).into_iter().flatten() {
+            let Ok(id) = dispositivo.get_id() else {
+                continue;
+            };
+            let nome = dispositivo
+                .get_friendlyname()
+                .unwrap_or_else(|_| "(sem nome)".to_string());
+            saidas.push(AudioDevice {
+                id,
+                name: nome,
+                exclusive: false,
+            });
+        }
+    }
+    ordenar_dispositivos(&mut saidas);
+    saidas
+}
+
+/// Lista os destinos de saída para o seletor das configurações: o padrão
+/// do sistema mais cada destino WASAPI. Sem COM/enumerador, só o padrão.
+pub fn devices() -> Vec<AudioDevice> {
+    let padrao = vec![AudioDevice {
+        id: DEFAULT_DEVICE_ID.to_string(),
+        name: "Padrão do sistema".to_string(),
+        exclusive: false,
+    }];
+    if initialize_mta().is_err() {
+        return padrao;
+    }
+    match DeviceEnumerator::new() {
+        Ok(enumerator) => listar_dispositivos(&enumerator),
+        Err(_) => padrao,
+    }
+}
+
+/// Abre o dispositivo pedido: o id WASAPI, o nome amigável ou o padrão do
+/// sistema (`None`/`"default"`). O id desconhecido cai para o padrão com
+/// log (o `resolve_device` da referência).
+fn abrir_dispositivo(
+    enumerator: &DeviceEnumerator,
+    pedido: Option<&str>,
+) -> Result<Device, OutputError> {
+    let lista = listar_dispositivos(enumerator);
+    let (id, caiu) = escolher_dispositivo(pedido, &lista);
+    if caiu {
+        log::warn!("dispositivo de áudio não achado; usando o padrão do sistema");
+    }
+    if id == DEFAULT_DEVICE_ID {
+        enumerator
+            .get_default_device(&Direction::Render)
+            .map_err(|error| output_error("dispositivo", error))
+    } else {
+        match enumerator.get_device(&id) {
+            Ok(device) => Ok(device),
+            Err(_) => {
+                // Corrida: o dispositivo sumiu entre listar e abrir.
+                log::warn!("dispositivo de áudio não achado; usando o padrão do sistema");
+                enumerator
+                    .get_default_device(&Direction::Render)
+                    .map_err(|error| output_error("dispositivo", error))
+            }
+        }
+    }
+}
+
 pub struct WasapiOutput {
     client: Option<AudioClient>,
     render: Option<AudioRenderClient>,
     event: Option<Handle>,
     params: Option<StreamParams>,
+    /// O id WASAPI pedido na fábrica (`None` = padrão do sistema).
+    device_id: Option<String>,
     blockalign: usize,
     submitted: u64,
     /// Maior `played_frames` já devolvido: o relógio nunca anda para trás.
@@ -54,12 +134,13 @@ pub struct WasapiOutput {
 unsafe impl Send for WasapiOutput {}
 
 impl WasapiOutput {
-    fn new() -> Self {
+    fn new(device_id: Option<String>) -> Self {
         Self {
             client: None,
             render: None,
             event: None,
             params: None,
+            device_id,
             blockalign: 0,
             submitted: 0,
             rendered: AtomicU64::new(0),
@@ -73,9 +154,7 @@ impl WasapiOutput {
             .map_err(|error| OutputError::Failed(format!("COM: {error:?}")))?;
         let enumerator =
             DeviceEnumerator::new().map_err(|error| output_error("enumerador", error))?;
-        let device = enumerator
-            .get_default_device(&Direction::Render)
-            .map_err(|error| output_error("dispositivo", error))?;
+        let device = abrir_dispositivo(&enumerator, self.device_id.as_deref())?;
         let mut client = device
             .get_iaudioclient()
             .map_err(|error| output_error("cliente", error))?;
@@ -306,11 +385,17 @@ impl Output for WasapiOutput {
     }
 }
 
-pub struct WasapiFactory;
+/// Fábrica da saída WASAPI: o dispositivo pedido (`Some(id)`) ou o padrão
+/// do sistema (`None`). O id desconhecido cai para o padrão com log.
+#[derive(Debug, Clone, Default)]
+pub struct WasapiFactory {
+    /// O id WASAPI pedido (`None` = padrão do sistema).
+    pub device_id: Option<String>,
+}
 
 impl OutputFactory for WasapiFactory {
     fn open(&self) -> Result<Box<dyn Output>, OutputError> {
-        Ok(Box::new(WasapiOutput::new()))
+        Ok(Box::new(WasapiOutput::new(self.device_id.clone())))
     }
 
     fn name(&self) -> &'static str {
@@ -333,20 +418,29 @@ mod tests {
         }
     }
 
+    fn fabrica() -> WasapiFactory {
+        WasapiFactory::default()
+    }
+
     #[test]
     fn factory_name_is_wasapi() {
-        assert_eq!(WasapiFactory.name(), "wasapi");
+        assert_eq!(fabrica().name(), "wasapi");
+    }
+
+    #[test]
+    fn padrao_sem_device_id() {
+        assert_eq!(fabrica().device_id, None);
     }
 
     #[test]
     fn factory_open_needs_no_hardware() {
-        let out = WasapiFactory.open().expect("open sem hardware");
+        let out = fabrica().open().expect("open sem hardware");
         assert_eq!(out.played_frames(), 0);
     }
 
     #[test]
     fn write_before_start_fails() {
-        let mut out = WasapiFactory.open().expect("open sem hardware");
+        let mut out = fabrica().open().expect("open sem hardware");
         let result = out.write(&block());
         assert!(
             matches!(result, Err(OutputError::Failed(_))),
@@ -356,7 +450,7 @@ mod tests {
 
     #[test]
     fn zero_rate_start_fails() {
-        let mut out = WasapiFactory.open().expect("open sem hardware");
+        let mut out = fabrica().open().expect("open sem hardware");
         let bad = StreamParams {
             sample_rate: 0,
             ..params()
@@ -370,7 +464,7 @@ mod tests {
 
     #[test]
     fn zero_channels_start_fails() {
-        let mut out = WasapiFactory.open().expect("open sem hardware");
+        let mut out = fabrica().open().expect("open sem hardware");
         let bad = StreamParams {
             channels: 0,
             ..params()
@@ -384,7 +478,7 @@ mod tests {
 
     #[test]
     fn divergent_params_write_fails() {
-        let mut out = WasapiFactory.open().expect("open sem hardware");
+        let mut out = fabrica().open().expect("open sem hardware");
         let active = params();
         if out.start(&active).is_err() {
             return;
@@ -404,14 +498,14 @@ mod tests {
 
     #[test]
     fn pause_without_stream_is_ok() {
-        let mut out = WasapiFactory.open().expect("open sem hardware");
+        let mut out = fabrica().open().expect("open sem hardware");
         out.pause().expect("pause sem stream");
         assert_eq!(out.played_frames(), 0);
     }
 
     #[test]
     fn resume_without_params_fails() {
-        let mut out = WasapiFactory.open().expect("open sem hardware");
+        let mut out = fabrica().open().expect("open sem hardware");
         let result = out.resume();
         assert!(
             matches!(result, Err(OutputError::Failed(_))),

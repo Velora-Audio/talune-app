@@ -10,8 +10,8 @@ mod output;
 pub use fallback::{FallbackFactory, OutputReport, SharedReport, refusal_reason};
 
 pub use output::{
-    FallbackReason, Output, OutputError, OutputFactory, OutputOptions, PcmBuffer, PcmFormat,
-    StreamParams,
+    AudioDevice, FallbackReason, Output, OutputError, OutputFactory, OutputOptions, PcmBuffer,
+    PcmFormat, StreamParams, escolher_dispositivo, ordenar_dispositivos,
 };
 
 /// Saída exclusiva ALSA (`hw:` com reserva de dispositivo) no Linux.
@@ -21,7 +21,7 @@ pub mod exclusive;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{AlsaFactory, AlsaOutput, AudioDevice, DeviceChoice, devices};
+pub use linux::{AlsaFactory, AlsaOutput, DeviceChoice, devices};
 
 /// Backend CoreAudio compartilhado no macOS.
 #[cfg(target_os = "macos")]
@@ -32,7 +32,7 @@ pub use coreaudio::{CoreAudioFactory, CoreAudioOutput};
 #[cfg(target_os = "windows")]
 mod wasapi;
 #[cfg(target_os = "windows")]
-pub use wasapi::{WasapiFactory, WasapiOutput};
+pub use wasapi::{WasapiFactory, WasapiOutput, devices};
 
 /// Fake de saída para testes; disponível com a feature `test-support`
 /// (ou nos testes do próprio crate).

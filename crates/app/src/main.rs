@@ -383,14 +383,7 @@ fn main() {
     // A guarda sobrevive no `Arc` até o fim do `main` (o lock do slot cai
     // com ela); a tarefa do laço drena `commands` via `guarda_cmd`.
     let Some(guarda_instancia) = talune_platform::instance::claim("talune", "") else {
-        #[cfg(unix)]
-        {
-            let _ = talune_platform::instance::send("talune", "", "show");
-        }
-        #[cfg(not(unix))]
-        {
-            eprintln!("outra cópia do Talune já está em execução");
-        }
+        let _ = talune_platform::instance::send("talune", "", "show");
         return;
     };
     // `Mutex`: o `Receiver` da guarda é `Send` mas não `Sync`; o dreno
