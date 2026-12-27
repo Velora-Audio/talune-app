@@ -46,6 +46,11 @@ libc = { workspace = true }
 # (checked/disabled do menu refletem o estado).
 gpui-tray = { version = "=0.3.0", default-features = false, features = ["gpui-kit", "menu-state"] }
 
+# Ícone do executável no Windows: o build.rs embute o .ico via winresource
+# (só quando CARGO_CFG_TARGET_OS == "windows"; no Linux/macOS não faz nada).
+[build-dependencies]
+winresource = "0.1"
+
 [dev-dependencies]
 ttf-parser = { workspace = true }
 tempfile = { workspace = true }

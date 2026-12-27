@@ -23,6 +23,11 @@ keyring = { workspace = true, features = ["apple-native"] } # Keychain
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { workspace = true, features = ["windows-native"] } # Credential Manager
+# Autostart usa o registro; a instância única usa mutex + named pipe (o
+# `Security` libera o `CreateMutexW`/`CreateNamedPipeW` e o
+# `ConnectNamedPipe`, e o `Security_Authorization` converte o SDDL só do
+# usuário, no windows-sys 0.61).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }

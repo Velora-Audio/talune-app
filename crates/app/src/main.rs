@@ -1,3 +1,7 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 mod cover_cache;
 mod fake;
 mod globalmenu;
@@ -379,14 +383,7 @@ fn main() {
     // A guarda sobrevive no `Arc` até o fim do `main` (o lock do slot cai
     // com ela); a tarefa do laço drena `commands` via `guarda_cmd`.
     let Some(guarda_instancia) = talune_platform::instance::claim("talune", "") else {
-        #[cfg(unix)]
-        {
-            let _ = talune_platform::instance::send("talune", "", "show");
-        }
-        #[cfg(not(unix))]
-        {
-            eprintln!("outra cópia do Talune já está em execução");
-        }
+        let _ = talune_platform::instance::send("talune", "", "show");
         return;
     };
     // `Mutex`: o `Receiver` da guarda é `Send` mas não `Sync`; o dreno
@@ -404,9 +401,13 @@ fn main() {
     let guarda_cmd = guarda.clone();
 
     // Autostart: preserva a escolha do usuário, refrescando a entrada para
-    // o executável atual (só o perfil padrão sincroniza).
-    if talune_platform::autostart::supported() && talune_platform::autostart::is_enabled() {
-        let _ = talune_platform::autostart::sync(true, app_settings.fechar_para_bandeja, "");
+    // o executável atual (só o perfil padrão sincroniza). No Linux é a
+    // entrada XDG; no Windows, o valor `Run` do registro.
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    {
+        if talune_platform::autostart::supported() && talune_platform::autostart::is_enabled() {
+            let _ = talune_platform::autostart::sync(true, app_settings.fechar_para_bandeja, "");
+        }
     }
 
     // Com fechar-para-bandeja ligado, fechar a última janela não sai:

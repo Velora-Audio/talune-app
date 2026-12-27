@@ -500,7 +500,9 @@ pub trait Styled: Sized {
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     fn backdrop_blur(mut self, blur: Pixels) -> Self {
         #[cfg(target_os = "linux")]
-        self.style().backdrop_blur = Some(blur);
+        {
+            self.style().backdrop_blur = Some(blur);
+        }
         self
     }
 
@@ -510,7 +512,9 @@ pub trait Styled: Sized {
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     fn backdrop_saturate(mut self, factor: f32) -> Self {
         #[cfg(target_os = "linux")]
-        self.style().backdrop_saturation = Some(factor.max(0.));
+        {
+            self.style().backdrop_saturation = Some(factor.max(0.));
+        }
         self
     }
 
@@ -519,10 +523,12 @@ pub trait Styled: Sized {
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut, unused_variables))]
     fn backdrop_tint(mut self, color: impl Into<Hsla>, amount: f32) -> Self {
         #[cfg(target_os = "linux")]
-        self.style().backdrop_tint = Some(crate::BackdropTint {
-            color: color.into(),
-            amount: amount.clamp(0., 1.),
-        });
+        {
+            self.style().backdrop_tint = Some(crate::BackdropTint {
+                color: color.into(),
+                amount: amount.clamp(0., 1.),
+            });
+        }
         self
     }
 

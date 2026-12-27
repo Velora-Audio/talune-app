@@ -1,6 +1,6 @@
 //! Integração com o sistema operacional (reutilizável, sem TIDAL).
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod autostart;
 pub mod diskspace;
 pub mod fs;

@@ -16,7 +16,8 @@ use alsa::{Direction, ValueOr};
 
 use crate::exclusive::alsa_hw::{AlsaBackend, ExclusiveAlsaOutput};
 use crate::output::{
-    Output, OutputError, OutputFactory, OutputOptions, PcmBuffer, PcmFormat, StreamParams,
+    AudioDevice, Output, OutputError, OutputFactory, OutputOptions, PcmBuffer, PcmFormat,
+    StreamParams,
 };
 
 /// Períodos em que o buffer pedido ao dispositivo se divide.
@@ -239,17 +240,6 @@ pub enum DeviceChoice {
     /// Um `hw:` exclusivo pelo nome da configuração (`hw:0,0`,
     /// `hw:CARD=PCH,DEV=0` ou o nome humano listado por [`devices`]).
     Hw(String),
-}
-
-/// Um dispositivo de saída: o compartilhado ou um `hw:` exclusivo.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AudioDevice {
-    /// O id para a configuração (`"default"` ou `"hw:0,0"`).
-    pub id: String,
-    /// O nome humano (`"Padrão do sistema"`, `"HDA Intel PCH, ALC1220 Analog"`).
-    pub name: String,
-    /// Se abre exclusivo (com reserva de dispositivo).
-    pub exclusive: bool,
 }
 
 /// Enumera o compartilhado primeiro e cada `hw:` de reprodução depois

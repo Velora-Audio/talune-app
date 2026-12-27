@@ -2073,6 +2073,31 @@ fn ver_tudo_visivel(max_offset_x: f32) -> bool {
     max_offset_x > 1.0
 }
 
+/// Dispositivos de saída para o seletor das configurações, como
+/// `(id, nome)`: o Linux enumera o ALSA e o Windows o WASAPI
+/// (`audio_out::devices`); nas outras plataformas o seletor fica sem
+/// opções (o backend compartilhado não enumera).
+#[cfg(target_os = "linux")]
+fn dispositivos_audio() -> Vec<(String, String)> {
+    audio_out::devices()
+        .iter()
+        .map(|d| (d.id.clone(), d.name.clone()))
+        .collect()
+}
+
+#[cfg(target_os = "windows")]
+fn dispositivos_audio() -> Vec<(String, String)> {
+    audio_out::devices()
+        .iter()
+        .map(|d| (d.id.clone(), d.name.clone()))
+        .collect()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn dispositivos_audio() -> Vec<(String, String)> {
+    Vec::new()
+}
+
 impl Shell {
     pub fn new(
         window: &mut Window,
@@ -2299,10 +2324,7 @@ impl Shell {
             queue_view: None,
             credits_title: String::new(),
             credits_lines: Vec::new(),
-            audio_devices: audio_out::devices()
-                .iter()
-                .map(|d| (d.id.clone(), d.name.clone()))
-                .collect(),
+            audio_devices: dispositivos_audio(),
             scroll: gpui_kit::ScrollHandle::new(),
             context_menu_scroll: gpui_kit::ScrollHandle::new(),
             queue_scroll: gpui_kit::ScrollHandle::new(),
@@ -15551,6 +15573,33 @@ mod tests_lastfm {
         assert_eq!(mascarar_chave(""), "—");
         assert_eq!(mascarar_chave("ab"), "ab••••");
         assert_eq!(mascarar_chave("abcdefgh"), "abcd••••");
+    }
+}
+
+#[cfg(test)]
+mod tests_dispositivos_audio {
+    use super::dispositivos_audio;
+
+    #[test]
+    fn dispositivos_por_plataforma() {
+        let dispositivos = dispositivos_audio();
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            dispositivos.first().map(|d| d.0.as_str()),
+            Some("default"),
+            "o compartilhado vem primeiro no Linux"
+        );
+        #[cfg(target_os = "windows")]
+        assert_eq!(
+            dispositivos.first().map(|d| d.0.as_str()),
+            Some("default"),
+            "o padrão do sistema vem primeiro no Windows"
+        );
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+        assert!(
+            dispositivos.is_empty(),
+            "fora do Linux/Windows nada enumera"
+        );
     }
 }
 
