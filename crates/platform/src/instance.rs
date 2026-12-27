@@ -58,8 +58,9 @@ const REQUEST_LIMIT: usize = 16 * 1024;
 /// timeout; o pipe do Windows lê bloqueando na thread do listener).
 #[cfg(unix)]
 const REQUEST_TIME: Duration = Duration::from_secs(1);
-/// Tempo que um cliente espera pela resposta (só o socket Unix tem timeout).
-#[cfg(unix)]
+/// Tempo que um cliente espera pela resposta, no socket Unix e no pipe do
+/// Windows (lá, aplicado com uma thread auxiliar e `recv_timeout`).
+#[cfg(any(unix, target_os = "windows"))]
 const REPLY_TIME: Duration = Duration::from_secs(5);
 /// Quanto uma segunda execução espera a instância em execução responder,
 /// enquanto ela ainda pode estar iniciando.
@@ -356,6 +357,213 @@ fn wide(text: &str) -> Vec<u16> {
     units
 }
 
+/// Roda `f` numa thread auxiliar e espera até `prazo`: se a troca travar
+/// (um pipe que nunca responde), a segunda execução recebe `TimedOut` em
+/// vez de bloquear para sempre. A thread presa é abandonada, o que é
+/// aceitável na 2ª cópia, que vai sair. Função pura, para o teste rodar no
+/// Linux.
+#[cfg(any(test, target_os = "windows"))]
+fn com_prazo<T>(
+    prazo: Duration,
+    f: impl FnOnce() -> io::Result<T> + Send + 'static,
+) -> io::Result<T>
+where
+    T: Send + 'static,
+{
+    let (tx, rx) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("talune-platform-exchange".to_owned())
+        .spawn(move || {
+            let _ = tx.send(f());
+        })
+        .map_err(io::Error::other)?;
+    match rx.recv_timeout(prazo) {
+        Ok(resultado) => resultado,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            "a instância em execução não respondeu a tempo",
+        )),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::other(
+            "a troca com a instância em execução foi interrompida",
+        )),
+    }
+}
+
+/// SDDL que dá acesso total só ao usuário dono (`sid`) e ao SYSTEM: a DACL
+/// padrão deixaria outro usuário da mesma sessão conectar no pipe e no
+/// mutex (no Unix o socket é 0600). Função pura, para o teste rodar no
+/// Linux.
+#[cfg(any(test, target_os = "windows"))]
+fn sddl_so_usuario(sid: &str) -> String {
+    format!("D:P(A;;GA;;;{sid})(A;;GA;;;SY)")
+}
+
+/// Atributos de segurança do pipe/mutex no Windows, com o descritor alocado
+/// pelo `ConvertStringSecurityDescriptorToSecurityDescriptorW`. O `Drop`
+/// libera com `LocalFree`; o `sa` aponta para o `sd` enquanto o dono vive.
+#[cfg(target_os = "windows")]
+struct SaGuard {
+    sa: windows_sys::Win32::Security::SECURITY_ATTRIBUTES,
+    sd: *mut std::ffi::c_void,
+}
+
+#[cfg(target_os = "windows")]
+unsafe impl Send for SaGuard {}
+
+#[cfg(target_os = "windows")]
+unsafe impl Sync for SaGuard {}
+
+#[cfg(target_os = "windows")]
+impl SaGuard {
+    fn atributos(&mut self) -> *mut windows_sys::Win32::Security::SECURITY_ATTRIBUTES {
+        &mut self.sa
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for SaGuard {
+    fn drop(&mut self) {
+        if !self.sd.is_null() {
+            // SAFETY: o descritor veio do
+            // `ConvertStringSecurityDescriptorToSecurityDescriptorW` e só
+            // este dono o libera.
+            unsafe { windows_sys::Win32::Foundation::LocalFree(self.sd) };
+        }
+    }
+}
+
+/// Monta os atributos de segurança que liberam pipe e mutex só para o
+/// usuário atual e o SYSTEM. Qualquer falha devolve `None` e quem chama usa
+/// NULL (o comportamento atual): nunca impedir o app de abrir.
+#[cfg(target_os = "windows")]
+fn owner_only_sa() -> Option<SaGuard> {
+    let sid = current_user_sid()?;
+    let sd = sddl_para_sd(&sddl_so_usuario(&sid))?;
+    Some(SaGuard {
+        sa: windows_sys::Win32::Security::SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<windows_sys::Win32::Security::SECURITY_ATTRIBUTES>()
+                as u32,
+            lpSecurityDescriptor: sd,
+            bInheritHandle: 0,
+        },
+        sd,
+    })
+}
+
+/// SID do usuário atual como texto (`S-1-5-…`), via token do processo.
+/// Falha devolve `None` (quem chama registra e cai no NULL).
+#[cfg(target_os = "windows")]
+fn current_user_sid() -> Option<String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree};
+    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
+    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    // SAFETY: o handle do processo atual é válido durante a chamada; o
+    // token devolvido fecha no fim da função.
+    let mut token = std::ptr::null_mut();
+    let abriu = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) };
+    if abriu == 0 || token.is_null() {
+        log::warn!("instância única: sem token do processo; pipe/mutex sem DACL própria");
+        return None;
+    }
+
+    // Primeira chamada só com o tamanho que o `TOKEN_USER` precisa.
+    let classe = windows_sys::Win32::Security::TokenUser;
+    let mut tamanho: u32 = 0;
+    unsafe { GetTokenInformation(token, classe, std::ptr::null_mut(), 0, &mut tamanho) };
+    if tamanho == 0 {
+        log::warn!("instância única: sem tamanho do token; pipe/mutex sem DACL própria");
+        // SAFETY: handle válido e só desta função.
+        unsafe { CloseHandle(token) };
+        return None;
+    }
+    let mut buffer = vec![0u8; tamanho as usize];
+    let leu = unsafe {
+        GetTokenInformation(
+            token,
+            classe,
+            buffer.as_mut_ptr().cast::<std::ffi::c_void>(),
+            tamanho,
+            &mut tamanho,
+        )
+    };
+    if leu == 0 {
+        log::warn!("instância única: sem ler o token; pipe/mutex sem DACL própria");
+        // SAFETY: handle válido e só desta função.
+        unsafe { CloseHandle(token) };
+        return None;
+    }
+    // SAFETY: o `GetTokenInformation` preencheu um `TOKEN_USER` no buffer,
+    // que vive até o fim da função.
+    let sid = unsafe {
+        buffer
+            .as_ptr()
+            .cast::<windows_sys::Win32::Security::TOKEN_USER>()
+            .as_ref()
+            .map(|usuario| usuario.User.Sid)
+    };
+    let sid = match sid {
+        Some(sid) if !sid.is_null() => sid,
+        _ => {
+            log::warn!("instância única: sem SID no token; pipe/mutex sem DACL própria");
+            // SAFETY: handle válido e só desta função.
+            unsafe { CloseHandle(token) };
+            return None;
+        }
+    };
+    let mut texto: *mut u16 = std::ptr::null_mut();
+    // SAFETY: o SID veio do token lido acima e o buffer de texto sai por
+    // `LocalFree` deste dono.
+    let converteu = unsafe { ConvertSidToStringSidW(sid, &mut texto) };
+    // SAFETY: handle válido e só desta função; fecha após copiar o SID.
+    unsafe { CloseHandle(token) };
+    if converteu == 0 || texto.is_null() {
+        log::warn!("instância única: sem texto do SID; pipe/mutex sem DACL própria");
+        return None;
+    }
+    // SAFETY: `texto` é uma cadeia UTF-16 NUL-terminada válida até o
+    // `LocalFree` abaixo.
+    let sid_texto = unsafe {
+        let mut fim = 0usize;
+        while *texto.add(fim) != 0 {
+            fim += 1;
+        }
+        String::from_utf16_lossy(std::slice::from_raw_parts(texto, fim))
+    };
+    // SAFETY: o buffer veio do `ConvertSidToStringSidW` e só este dono o
+    // libera.
+    unsafe { LocalFree(texto.cast::<std::ffi::c_void>()) };
+    Some(sid_texto)
+}
+
+/// Converte o SDDL só-do-usuário no descritor que o pipe/mutex usa. Falha
+/// devolve `None` (quem chama registra e cai no NULL).
+#[cfg(target_os = "windows")]
+fn sddl_para_sd(sddl: &str) -> Option<*mut std::ffi::c_void> {
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+    };
+
+    let largo = wide(sddl);
+    let mut sd: *mut std::ffi::c_void = std::ptr::null_mut();
+    // SAFETY: texto NUL-terminado válido durante a chamada; o descritor
+    // sai por quem chama e é liberado no `SaGuard`.
+    let converteu = unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            largo.as_ptr(),
+            SDDL_REVISION_1,
+            &mut sd,
+            std::ptr::null_mut(),
+        )
+    };
+    if converteu == 0 || sd.is_null() {
+        log::warn!("instância única: sem descritor de segurança; pipe/mutex sem DACL própria");
+        return None;
+    }
+    Some(sd)
+}
+
 /// Mantém letras ASCII, dígitos, `-`, `_` e `.`; o resto vira `_`. Também
 /// impede que app/perfil escapem do diretório do slot.
 fn file_name_safe(text: &str) -> String {
@@ -420,9 +628,15 @@ pub fn claim_in(dir: &Path, app: &str) -> Option<Guard> {
     use windows_sys::Win32::System::Threading::CreateMutexW;
 
     let name = wide(&mutex_name(dir, app));
+    // Sem DACL própria, cai no comportamento atual (NULL): o app sempre abre.
+    let mut seguranca = owner_only_sa();
+    let atributos = seguranca
+        .as_mut()
+        .map(SaGuard::atributos)
+        .unwrap_or(std::ptr::null_mut());
     // SAFETY: ponteiro NUL-terminado válido durante a chamada; sem dono
-    // inicial e sem atributos de segurança (só a sessão local usa o mutex).
-    let mutex = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+    // inicial; os atributos vivem até o fim da função.
+    let mutex = unsafe { CreateMutexW(atributos, 0, name.as_ptr()) };
     if mutex.is_null() {
         let error = std::io::Error::last_os_error();
         log::warn!("{app}: não foi possível travar a instância; rodando sem guarda: {error}");
@@ -561,11 +775,18 @@ fn listen(
     std::thread::Builder::new()
         .name("talune-platform-instance".to_owned())
         .spawn(move || {
+            // Uma DACL só do usuário para todas as instâncias do loop; sem
+            // ela, cai no comportamento atual (NULL) e o app sempre abre.
+            let mut seguranca = owner_only_sa();
             let mut pausa = Duration::from_secs(1);
             loop {
                 let wide_name = wide(&name);
-                // SAFETY: nome NUL-terminado válido durante a chamada; sem
-                // atributos de segurança (só a sessão local usa o pipe).
+                let atributos = seguranca
+                    .as_mut()
+                    .map(SaGuard::atributos)
+                    .unwrap_or(std::ptr::null_mut());
+                // SAFETY: nome NUL-terminado válido durante a chamada; os
+                // atributos vivem enquanto o dono `seguranca` vive.
                 let pipe = unsafe {
                     CreateNamedPipeW(
                         wide_name.as_ptr(),
@@ -578,7 +799,7 @@ fn listen(
                         4096,
                         4096,
                         0,
-                        std::ptr::null(),
+                        atributos,
                     )
                 };
                 if pipe == windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
@@ -931,28 +1152,31 @@ fn exchange(dir: &Path, request: &str) -> io::Result<String> {
 
 /// Abre o pipe como arquivo (`\\.\pipe\…` abre com `OpenOptions`) e troca
 /// uma linha, com a mesma semântica do socket Unix: uma requisição fecha.
+/// Roda com o mesmo `REPLY_TIME` do Unix: se a primeira cópia travar, a
+/// segunda recebe `TimedOut` em vez de bloquear para sempre.
 #[cfg(target_os = "windows")]
 fn exchange(dir: &Path, app: &str, request: &str) -> io::Result<String> {
-    use std::fs::OpenOptions;
+    let nome = pipe_name(dir, app);
+    let pedido = format!("{PREFIX}{request}\n");
+    com_prazo(REPLY_TIME, move || {
+        use std::fs::OpenOptions;
 
-    let mut pipe = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(pipe_name(dir, app))?;
-    pipe.write_all(format!("{PREFIX}{request}\n").as_bytes())?;
+        let mut pipe = OpenOptions::new().read(true).write(true).open(nome)?;
+        pipe.write_all(pedido.as_bytes())?;
 
-    // A resposta é uma linha, então a conexão fecha.
-    let mut buffer = String::new();
-    pipe.take(REQUEST_LIMIT as u64)
-        .read_to_string(&mut buffer)?;
-    let line = buffer.lines().next().unwrap_or_default();
-    match line.strip_prefix(PREFIX) {
-        Some(reply) => Ok(reply.to_owned()),
-        None => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "o canal não é do TidalGPUI",
-        )),
-    }
+        // A resposta é uma linha, então a conexão fecha.
+        let mut buffer = String::new();
+        pipe.take(REQUEST_LIMIT as u64)
+            .read_to_string(&mut buffer)?;
+        let line = buffer.lines().next().unwrap_or_default();
+        match line.strip_prefix(PREFIX) {
+            Some(reply) => Ok(reply.to_owned()),
+            None => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "o canal não é do TidalGPUI",
+            )),
+        }
+    })
 }
 
 #[cfg(not(any(unix, target_os = "windows")))]
@@ -1258,8 +1482,9 @@ mod tests {
 /// plataforma porque a função é pura.
 #[cfg(test)]
 mod pipe_naming_tests {
-    use super::{mutex_name, pipe_name};
+    use super::{com_prazo, mutex_name, pipe_name, sddl_so_usuario};
     use std::path::Path;
+    use std::time::Duration;
 
     #[test]
     fn pipe_name_deriva_do_dir_e_da_app() {
@@ -1282,5 +1507,40 @@ mod pipe_naming_tests {
         let mutex = mutex_name(dir, "talune");
         assert!(mutex.starts_with(r"Local\talune-talune-"), "{mutex}");
         assert_eq!(mutex.len(), um.len() - r"\\.\pipe\".len() + r"Local\".len());
+    }
+
+    #[test]
+    fn sddl_libera_so_usuario_e_system() {
+        // #given
+        let sid = "S-1-5-21-1-2-3-1001";
+
+        // #when
+        let sddl = sddl_so_usuario(sid);
+
+        // #then: só o usuário dono e o SYSTEM têm acesso total.
+        assert_eq!(sddl, "D:P(A;;GA;;;S-1-5-21-1-2-3-1001)(A;;GA;;;SY)");
+    }
+
+    #[test]
+    fn com_prazo_devolve_o_valor_quando_termina_a_tempo() {
+        // #given / #when
+        let valor = com_prazo(Duration::from_secs(5), || Ok::<_, std::io::Error>(42));
+
+        // #then
+        assert_eq!(valor.unwrap(), 42);
+    }
+
+    #[test]
+    fn com_prazo_estoura_quando_a_troca_trava() {
+        // #given: uma troca presa, como um pipe que nunca responde.
+        // #when
+        let erro = com_prazo(Duration::from_millis(50), || {
+            std::thread::sleep(Duration::from_secs(30));
+            Ok::<_, std::io::Error>(())
+        })
+        .unwrap_err();
+
+        // #then: a segunda execução não bloqueia para sempre.
+        assert_eq!(erro.kind(), std::io::ErrorKind::TimedOut);
     }
 }
