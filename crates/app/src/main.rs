@@ -404,9 +404,13 @@ fn main() {
     let guarda_cmd = guarda.clone();
 
     // Autostart: preserva a escolha do usuário, refrescando a entrada para
-    // o executável atual (só o perfil padrão sincroniza).
-    if talune_platform::autostart::supported() && talune_platform::autostart::is_enabled() {
-        let _ = talune_platform::autostart::sync(true, app_settings.fechar_para_bandeja, "");
+    // o executável atual (só o perfil padrão sincroniza). O autostart XDG
+    // só existe no Linux.
+    #[cfg(target_os = "linux")]
+    {
+        if talune_platform::autostart::supported() && talune_platform::autostart::is_enabled() {
+            let _ = talune_platform::autostart::sync(true, app_settings.fechar_para_bandeja, "");
+        }
     }
 
     // Com fechar-para-bandeja ligado, fechar a última janela não sai:
