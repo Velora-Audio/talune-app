@@ -5,11 +5,11 @@
 cask "talune" do
   version "0.1.0"
 
-  url "https://github.com/talune-app/talune/releases/download/v#{version}/Talune-#{version}-aarch64.dmg",
-      verified: "github.com/talune-app/talune/"
+  url "https://github.com/Velora-Audio/talune-app/releases/download/v#{version}/Talune-#{version}-aarch64.dmg",
+      verified: "github.com/Velora-Audio/talune-app/"
   name "Talune"
   desc "Cliente TIDAL nativo para desktop"
-  homepage "https://github.com/talune-app/talune"
+  homepage "https://github.com/Velora-Audio/talune-app"
 
   # Build ad-hoc: sem assinatura Apple, sem sha256 fixo neste run.
   # O release publica o sha256 do .dmg aqui.

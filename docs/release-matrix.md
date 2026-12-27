@@ -9,8 +9,8 @@ locais. Validação: `scripts/check-matrix.sh` + `nix flake check`.
 | Linux tarball | `dist/talune-<ver>-x86_64-linux.tar.gz` (bin + `.desktop` + ícone + docs) | CI em tag `v*` (publica na Release) ou local: `BIN=target/release/talune scripts/build-tarball.sh` |
 | Homebrew | `packaging/homebrew/talune.rb` (tap interno) + `Casks/talune.rb` | release publica o tarball + sha256 na fórmula |
 | Flatpak | `packaging/flatpak/com.talune.client.json` (runtime Freedesktop 23.08) | `flatpak-builder` no CI (build com rede: o cargo baixa as deps no build; CI valida) |
-| Windows portable | `dist/talune-<ver>-x86_64-windows-portable.zip` | `scripts/build-windows.sh` (detalhes em `packaging/windows/README.md`; NSIS documentado como passo futuro) |
-| macOS | `Talune.app` + `.dmg` ad-hoc | `scripts/build-macos-app.sh` no mac (quarentena em `packaging/macos/QUARANTINE.md`) |
+| Windows portable | `dist/talune-<ver>-x86_64-windows-portable.zip` (exe MSVC + docs, sem instalador) | CI em tag `v*` (zip na Release) ou local: `scripts/build-windows.sh` cross gnu (detalhes em `packaging/windows/README.md`; NSIS documentado como passo futuro) |
+| macOS | `Talune.app` + `.dmg` ad-hoc + tarball da fórmula | CI em tag `v*` (`.dmg` + tarball na Release) ou local: `scripts/build-macos-app.sh` no mac (quarentena em `packaging/macos/QUARANTINE.md`) |
 | musl estático | `dist/talune-x86_64-musl` (onde viável) | `cargo check --target x86_64-unknown-linux-musl`; limites em `packaging/musl/README.md` |
 | Nix | `packages`/`apps` no `x86_64-linux` via `fetchurl` do tarball (sem compilar) + `devShells` nos 4 sistemas | `nix flake check` / `nix build` |
 

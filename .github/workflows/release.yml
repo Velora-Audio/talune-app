@@ -94,3 +94,144 @@ jobs:
           files: talune-app/dist/*.tar.gz
           name: Talune ${{ github.ref_name }}
           generate_release_notes: true
+
+  windows-portable:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write # subir o artefato na Release (só em tag)
+    steps:
+      - name: Checkout talune-app
+        uses: actions/checkout@v4
+        with:
+          path: talune-app
+
+      # Mesmo layout de "Velora Audio/source/..." do job Linux.
+      - name: Checkout talune-core
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          ref: d68c8cbf01d05ea1085ae4f86baf1cbefccfbc5c
+          path: Velora Audio/source/talune-core
+      - name: Checkout talune-protocol
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          ref: 385371958f7c9c777bdec4c5c287123b6770dae5
+          path: Velora Audio/source/talune-protocol
+      - name: Checkout talune-audio
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          ref: 4d8d9f130e4ee1f1eb39993a8d31e5bc293b33e6
+          path: Velora Audio/source/talune-audio
+
+      - name: Toolchain Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.0"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: talune-app
+
+      - name: Build release (MSVC nativo)
+        working-directory: talune-app
+        run: cargo build --release --locked
+
+      - name: Zip portable
+        run: |
+          $ver = (Get-Content talune-app/Cargo.toml | Select-String '^version' | Select-Object -First 1) -replace '.*"([^"]+)".*','$1'
+          New-Item -ItemType Directory -Force talune-app/dist | Out-Null
+          Compress-Archive -Path talune-app/target/release/talune.exe, talune-app/THIRD-PARTY.md, talune-app/CHANGELOG.md -DestinationPath "talune-app/dist/talune-$ver-x86_64-windows-portable.zip"
+
+      - name: Artefato (debug)
+        uses: actions/upload-artifact@v4
+        with:
+          name: talune-windows-zip
+          path: talune-app/dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: talune-app/dist/*.zip
+
+  macos-dmg:
+    runs-on: macos-14
+    timeout-minutes: 120
+    permissions:
+      contents: write # subir os artefatos na Release (só em tag)
+    steps:
+      - name: Checkout talune-app
+        uses: actions/checkout@v4
+        with:
+          path: talune-app
+
+      # Mesmo layout de "Velora Audio/source/..." do job Linux.
+      - name: Checkout talune-core
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-core
+          ref: d68c8cbf01d05ea1085ae4f86baf1cbefccfbc5c
+          path: Velora Audio/source/talune-core
+      - name: Checkout talune-protocol
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-protocol
+          ref: 385371958f7c9c777bdec4c5c287123b6770dae5
+          path: Velora Audio/source/talune-protocol
+      - name: Checkout talune-audio
+        uses: actions/checkout@v4
+        with:
+          repository: Velora-Audio/talune-audio
+          ref: 4d8d9f130e4ee1f1eb39993a8d31e5bc293b33e6
+          path: Velora Audio/source/talune-audio
+
+      - name: Toolchain Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.0"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: talune-app
+
+      - name: Deps do ícone
+        run: brew install librsvg
+
+      - name: Build release
+        working-directory: talune-app
+        run: cargo build --release --locked
+
+      - name: App + DMG
+        working-directory: talune-app
+        run: BIN=target/release/talune bash scripts/build-macos-app.sh
+
+      - name: Tarball (fórmula Homebrew)
+        working-directory: talune-app
+        run: |
+          VERSION="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')"
+          tar -czf "dist/talune-$VERSION-aarch64-macos.tar.gz" -C target/release talune
+
+      - name: Artefatos (debug)
+        uses: actions/upload-artifact@v4
+        with:
+          name: talune-macos-dmg
+          path: |
+            talune-app/dist/*.dmg
+            talune-app/dist/*-aarch64-macos.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            talune-app/dist/*.dmg
+            talune-app/dist/*-aarch64-macos.tar.gz
