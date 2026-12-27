@@ -2,6 +2,17 @@
 
 ## Não lançado
 
+## v0.2.0 (2026-12-27)
+
+Primeira release com builds para **Linux, Windows e macOS**.
+
+### Windows
+- Build volta a compilar (`#[cfg]` sobre expressão no vendor `gpui-pre` quebrava o rustc estável; áudio, dispositivos e autostart eram só Linux).
+- Saída de áudio WASAPI com listagem e escolha do dispositivo; se o escolhido some, volta ao padrão do sistema.
+- Instância única: abrir de novo traz o Talune já aberto para a frente (mutex nomeado + named pipe só do usuário, com prazo).
+- Iniciar com o sistema (`HKCU\...\Run`), ícone no `.exe` e sem janela de console no build release.
+
+### Outros
 - Artista: vitrine com 10 populares (2×5, sem buraco) e Aleatório nas 50 top tracks.
 - Bandeja (Plasma): menu omite transporte desabilitado (virava linha vazia) e atualiza ao vivo.
 - Bandeja: fechar e minimizar escondem a janela (novo toggle em Ajustes → Sistema); só o Sair encerra.
