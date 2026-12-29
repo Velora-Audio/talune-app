@@ -231,7 +231,19 @@ pub struct Sps {
     pub tem_scaling: bool,
 }
 
-/// Matrizes padrão da 7.4.2.1.1.1 (na ordem do fluxo, como a VA espera).
+/// Varredura em zigue-zague 4x4: o índice é a posição no fluxo, o
+/// valor é a posição raster que a VA espera.
+const ZIGZAG_4X4: [usize; 16] = [0, 1, 4, 8, 5, 2, 3, 6, 9, 12, 13, 10, 7, 11, 14, 15];
+
+/// Varredura em zigue-zague 8x8 de quadro (só progressivo chega aqui):
+/// o índice é a posição no fluxo, o valor é a posição raster da VA.
+const ZIGZAG_8X8: [usize; 64] = [
+    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27,
+    20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
+    58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
+];
+
+/// Matrizes padrão da tabela 7-2 em ordem raster (como a VA espera).
 const PADRAO_4X4_INTRA: [u8; 16] = [
     6, 13, 13, 20, 20, 20, 28, 28, 28, 28, 32, 32, 32, 37, 37, 42,
 ];
@@ -249,16 +261,18 @@ const PADRAO_8X8_INTER: [u8; 64] = [
     32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
 ];
 
-/// Uma lista de quantização lida (7.3.2.1.1.1): os valores na ordem do
-/// fluxo e se a padrão vale no lugar.
+/// Uma lista de quantização lida (7.3.2.1.1.1): os valores em ordem
+/// raster (zigue-zague do fluxo convertido) e se o padrão 7-2 vale no
+/// lugar (`useDefaultScalingMatrixFlag`, que quem chama aplica).
 fn le_scaling_list<const N: usize>(
     leitor: &mut LeitorBits<'_>,
+    zigzag: &[usize; N],
 ) -> Result<([u8; N], bool), H264Error> {
-    let mut lista = [16u8; N];
+    let mut varredura = [0u8; N];
     let mut padrao = false;
     let mut ultimo = 8i32;
     let mut proximo = 8i32;
-    for (posicao, slot) in lista.iter_mut().enumerate() {
+    for (posicao, slot) in varredura.iter_mut().enumerate() {
         if proximo != 0 {
             let delta = leitor.ler_se()?;
             proximo = (ultimo + delta).rem_euclid(256);
@@ -270,19 +284,29 @@ fn le_scaling_list<const N: usize>(
         *slot = valor as u8;
         ultimo = valor;
     }
-    Ok((lista, padrao))
+    let mut raster = [0u8; N];
+    for (i, &destino) in zigzag.iter().enumerate() {
+        raster[destino] = varredura[i];
+    }
+    Ok((raster, padrao))
 }
 
-/// Lê as matrizes do SPS/PPS para os destinos (7.3.2.1.1 / 7.3.2.2).
+/// Lê as matrizes do SPS/PPS para os destinos (7.3.2.1.1 / 7.3.2.2):
+/// lista presente decodifica do fluxo (raster, padrão 7-2 no
+/// `useDefaultScalingMatrixFlag`); lista ausente herda a `reserva` —
+/// o padrão 7-2 no SPS (regra A da 7.4.2.1.1) ou a matriz da sequência
+/// no PPS (regra B da 7.4.2.2).
 fn le_scaling_matrizes(
     leitor: &mut LeitorBits<'_>,
     tem_8x8: bool,
+    reserva_4x4: &[[u8; 16]; 6],
+    reserva_8x8: &[[u8; 64]; 2],
     matriz_4x4: &mut [[u8; 16]; 6],
     matriz_8x8: &mut [[u8; 64]; 2],
 ) -> Result<(), H264Error> {
     for (i, slot) in matriz_4x4.iter_mut().enumerate() {
         if leitor.ler_flag()? {
-            let (lista, padrao) = le_scaling_list::<16>(leitor)?;
+            let (lista, padrao) = le_scaling_list::<16>(leitor, &ZIGZAG_4X4)?;
             *slot = if padrao {
                 if i < 3 {
                     PADRAO_4X4_INTRA
@@ -292,12 +316,14 @@ fn le_scaling_matrizes(
             } else {
                 lista
             };
+        } else {
+            *slot = reserva_4x4[i];
         }
     }
     if tem_8x8 {
         for (i, slot) in matriz_8x8.iter_mut().enumerate() {
             if leitor.ler_flag()? {
-                let (lista, padrao) = le_scaling_list::<64>(leitor)?;
+                let (lista, padrao) = le_scaling_list::<64>(leitor, &ZIGZAG_8X8)?;
                 *slot = if padrao {
                     if i == 0 {
                         PADRAO_8X8_INTRA
@@ -307,6 +333,8 @@ fn le_scaling_matrizes(
                 } else {
                     lista
                 };
+            } else {
+                *slot = reserva_8x8[i];
             }
         }
     }
@@ -407,7 +435,24 @@ pub fn parse_sps(rbsp: &[u8]) -> Result<Sps, H264Error> {
         }
         leitor.ler_bits(1)?; // qpprime_y_zero_transform_bypass
         if leitor.ler_flag()? {
-            le_scaling_matrizes(&mut leitor, true, &mut matriz_4x4, &mut matriz_8x8)?;
+            // Sem lista no SPS vale o padrão 7-2 (regra A da 7.4.2.1.1).
+            let reserva_4x4 = [
+                PADRAO_4X4_INTRA,
+                PADRAO_4X4_INTRA,
+                PADRAO_4X4_INTRA,
+                PADRAO_4X4_INTER,
+                PADRAO_4X4_INTER,
+                PADRAO_4X4_INTER,
+            ];
+            let reserva_8x8 = [PADRAO_8X8_INTRA, PADRAO_8X8_INTER];
+            le_scaling_matrizes(
+                &mut leitor,
+                true,
+                &reserva_4x4,
+                &reserva_8x8,
+                &mut matriz_4x4,
+                &mut matriz_8x8,
+            )?;
             tem_scaling = true;
         }
     }
@@ -595,7 +640,15 @@ pub fn parse_pps(rbsp: &[u8], sps: &Sps) -> Result<Pps, H264Error> {
     if leitor.tem_mais_rbsp() {
         transform_8x8 = leitor.ler_flag()?;
         if leitor.ler_flag()? {
-            le_scaling_matrizes(&mut leitor, transform_8x8, &mut matriz_4x4, &mut matriz_8x8)?;
+            // Sem lista no PPS vale a da sequência (regra B da 7.4.2.2).
+            le_scaling_matrizes(
+                &mut leitor,
+                transform_8x8,
+                &sps.scaling_4x4,
+                &sps.scaling_8x8,
+                &mut matriz_4x4,
+                &mut matriz_8x8,
+            )?;
             tem_scaling = true;
         }
         qp_croma2 = leitor.ler_se()?;
@@ -1132,6 +1185,227 @@ mod tests {
         let sps = parse_sps(&escritor.fim()).unwrap();
         assert_eq!((sps.largura, sps.altura), (636, 636));
         assert_eq!(sps.crop, [2, 2, 2, 2]);
+    }
+
+    #[test]
+    fn tem_mais_rbsp_olha_o_padrao_do_trailing() {
+        // Cauda do PPS High: o byte fecha exato (`10001011`), sem zeros
+        // de enchimento — conta como dados (ver F9).
+        assert!(LeitorBits::novo(&[0x8B]).tem_mais_rbsp());
+        // Só parada+enchimento: sem dados.
+        assert!(!LeitorBits::novo(&[0x80]).tem_mais_rbsp());
+        assert!(!LeitorBits::novo(&[]).tem_mais_rbsp());
+        // Dado + trailing no resto do byte: há mais.
+        let mut leitor = LeitorBits::novo(&[0b1011_0000]);
+        leitor.ler_bits(2).unwrap(); // consome `10` de dado
+        assert!(leitor.tem_mais_rbsp());
+        // Só o trailing no resto do byte: sem dados.
+        let mut leitor = LeitorBits::novo(&[0b1011_0000]);
+        leitor.ler_bits(3).unwrap(); // consome `101` de dado
+        assert!(!leitor.tem_mais_rbsp());
+    }
+
+    /// Monta os bits de `le_scaling_matrizes` com as listas indicadas
+    /// como presentes e os deltas de cada lista presente, na ordem.
+    fn bits_matrizes(
+        presentes_4x4: [bool; 6],
+        deltas_4x4: &[Vec<i32>],
+        tem_8x8: bool,
+        presentes_8x8: [bool; 2],
+        deltas_8x8: &[Vec<i32>],
+    ) -> Vec<u8> {
+        let mut escritor = EscritorBits::novo();
+        let mut d4 = deltas_4x4.iter();
+        for &presente in &presentes_4x4 {
+            escritor.bit(presente);
+            if presente {
+                for &delta in d4.next().expect("delta da lista 4x4") {
+                    escritor.se(delta);
+                }
+            }
+        }
+        if tem_8x8 {
+            let mut d8 = deltas_8x8.iter();
+            for &presente in &presentes_8x8 {
+                escritor.bit(presente);
+                if presente {
+                    for &delta in d8.next().expect("delta da lista 8x8") {
+                        escritor.se(delta);
+                    }
+                }
+            }
+        }
+        escritor.fim()
+    }
+
+    /// Um SPS High de 1x1 MBs com o flag geral de matrizes dado e as
+    /// listas indicadas como presentes (deltas por lista presente).
+    fn sps_high_com_matrizes(
+        geral: bool,
+        presentes_4x4: [bool; 6],
+        deltas_4x4: &[Vec<i32>],
+        presentes_8x8: [bool; 2],
+        deltas_8x8: &[Vec<i32>],
+    ) -> Vec<u8> {
+        let mut escritor = EscritorBits::novo();
+        escritor.byte(100); // perfil High
+        escritor.byte(0); // restrições
+        escritor.byte(40); // nível 4.0
+        escritor.ue(0); // sps_id
+        escritor.ue(1); // croma 4:2:0
+        escritor.ue(0); // luma 8 bits
+        escritor.ue(0); // croma 8 bits
+        escritor.bit(false); // qpprime
+        escritor.bit(geral); // seq_scaling_matrix_present_flag
+        if geral {
+            let mut d4 = deltas_4x4.iter();
+            for &presente in &presentes_4x4 {
+                escritor.bit(presente);
+                if presente {
+                    for &delta in d4.next().expect("delta da lista 4x4") {
+                        escritor.se(delta);
+                    }
+                }
+            }
+            let mut d8 = deltas_8x8.iter();
+            for &presente in &presentes_8x8 {
+                escritor.bit(presente);
+                if presente {
+                    for &delta in d8.next().expect("delta da lista 8x8") {
+                        escritor.se(delta);
+                    }
+                }
+            }
+        }
+        escritor.ue(0); // log2_max_frame_num_minus4
+        escritor.ue(0); // poc tipo 0
+        escritor.ue(0); // log2_max_poc_lsb_minus4
+        escritor.ue(1); // num_ref_frames
+        escritor.bit(false); // gaps
+        escritor.ue(0); // 1 MB de largura
+        escritor.ue(0); // 1 MB de altura
+        escritor.bit(true); // frame_mbs_only
+        escritor.bit(true); // direct_8x8
+        escritor.bit(false); // sem crop
+        escritor.bit(false); // sem vui
+        escritor.fim()
+    }
+
+    #[test]
+    fn scaling_converte_zigzag_para_raster() {
+        // As tabelas cobrem cada posição raster uma vez.
+        let mut ordem_4 = ZIGZAG_4X4;
+        ordem_4.sort_unstable();
+        assert!(ordem_4.iter().enumerate().all(|(i, &v)| i == v));
+        let mut ordem_8 = ZIGZAG_8X8;
+        ordem_8.sort_unstable();
+        assert!(ordem_8.iter().enumerate().all(|(i, &v)| i == v));
+        // Lista 0 presente com valores de varredura 8..23 (delta 0 e
+        // quinze 1s); a 8x8 presente com 8..71 (delta 0 e 63 1s).
+        let deltas_4 = [std::iter::once(0).chain(std::iter::repeat(1).take(15)).collect::<Vec<_>>()];
+        let deltas_8 = [std::iter::once(0).chain(std::iter::repeat(1).take(63)).collect::<Vec<_>>()];
+        let bits = bits_matrizes(
+            [true, false, false, false, false, false],
+            &deltas_4,
+            true,
+            [true, false],
+            &deltas_8,
+        );
+        let mut leitor = LeitorBits::novo(&bits);
+        let reserva_4x4 = [[16u8; 16]; 6];
+        let reserva_8x8 = [[16u8; 64]; 2];
+        let mut matriz_4x4 = [[0u8; 16]; 6];
+        let mut matriz_8x8 = [[0u8; 64]; 2];
+        le_scaling_matrizes(
+            &mut leitor,
+            true,
+            &reserva_4x4,
+            &reserva_8x8,
+            &mut matriz_4x4,
+            &mut matriz_8x8,
+        )
+        .unwrap();
+        for (j, &destino) in ZIGZAG_4X4.iter().enumerate() {
+            assert_eq!(
+                matriz_4x4[0][destino],
+                8 + j as u8,
+                "varredura 4x4 {j} cai no raster {destino}"
+            );
+        }
+        for (j, &destino) in ZIGZAG_8X8.iter().enumerate() {
+            assert_eq!(
+                matriz_8x8[0][destino],
+                8 + j as u8,
+                "varredura 8x8 {j} cai no raster {destino}"
+            );
+        }
+    }
+
+    #[test]
+    fn scaling_ausente_herda_reserva_regra_b() {
+        // Regra B: sem lista no PPS, vale a da sequência — aqui uma
+        // reserva marcada (7s), para provar a herança e não o plano.
+        let bits = bits_matrizes([false; 6], &[], true, [false, false], &[]);
+        let mut leitor = LeitorBits::novo(&bits);
+        let reserva_4x4 = [[7u8; 16]; 6];
+        let reserva_8x8 = [[7u8; 64]; 2];
+        let mut matriz_4x4 = [[0u8; 16]; 6];
+        let mut matriz_8x8 = [[0u8; 64]; 2];
+        le_scaling_matrizes(
+            &mut leitor,
+            true,
+            &reserva_4x4,
+            &reserva_8x8,
+            &mut matriz_4x4,
+            &mut matriz_8x8,
+        )
+        .unwrap();
+        assert_eq!(matriz_4x4, reserva_4x4);
+        assert_eq!(matriz_8x8, reserva_8x8);
+    }
+
+    #[test]
+    fn scaling_regra_a_usa_padrao_7_2() {
+        // Regra A: com o flag geral ligado mas nenhuma lista presente no
+        // SPS, valem os padrões da tabela 7-2, não o plano em 16.
+        let sps = parse_sps(&sps_high_com_matrizes(
+            true,
+            [false; 6],
+            &[],
+            [false, false],
+            &[],
+        ))
+        .unwrap();
+        assert!(sps.tem_scaling);
+        for lista in &sps.scaling_4x4[..3] {
+            assert_eq!(*lista, PADRAO_4X4_INTRA);
+        }
+        for lista in &sps.scaling_4x4[3..] {
+            assert_eq!(*lista, PADRAO_4X4_INTER);
+        }
+        assert_eq!(sps.scaling_8x8, [PADRAO_8X8_INTRA, PADRAO_8X8_INTER]);
+    }
+
+    #[test]
+    fn scaling_primeiro_delta_zero_usa_padrao() {
+        // `useDefaultScalingMatrixFlag` (primeiro `nextScale == 0,
+        // delta -8): vale o padrão 7-2 mesmo com a lista presente.
+        let bits = bits_matrizes([true, false, false, false, false, false], &[vec![-8]], false, [false, false], &[]);
+        let mut leitor = LeitorBits::novo(&bits);
+        let reserva_4x4 = [[16u8; 16]; 6];
+        let reserva_8x8 = [[16u8; 64]; 2];
+        let mut matriz_4x4 = [[0u8; 16]; 6];
+        let mut matriz_8x8 = [[0u8; 64]; 2];
+        le_scaling_matrizes(
+            &mut leitor,
+            false,
+            &reserva_4x4,
+            &reserva_8x8,
+            &mut matriz_4x4,
+            &mut matriz_8x8,
+        )
+        .unwrap();
+        assert_eq!(matriz_4x4[0], PADRAO_4X4_INTRA);
     }
 
     #[test]
