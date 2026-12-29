@@ -469,6 +469,10 @@ pub struct CoverPlayer {
     stream: Arc<std::sync::Mutex<CoverStream>>,
     pronto: Arc<std::sync::Mutex<Option<Arc<RenderImage>>>>,
     ocupado: Arc<AtomicBool>,
+    /// As durações de decode medidas na thread de fundo: ela recolhe do
+    /// stream e empurra para cá (só `take` + `extend`, microssegundos) e
+    /// a UI drena daqui — nunca espera um decode em curso.
+    amostras: Arc<std::sync::Mutex<Vec<Duration>>>,
     atual: Option<Arc<RenderImage>>,
     governador: Governor,
 }
@@ -484,6 +488,7 @@ impl CoverPlayer {
             stream: Arc::new(std::sync::Mutex::new(stream)),
             pronto: Arc::new(std::sync::Mutex::new(None)),
             ocupado: Arc::new(AtomicBool::new(false)),
+            amostras: Arc::new(std::sync::Mutex::new(Vec::new())),
             atual,
             governador,
         }
@@ -517,9 +522,10 @@ impl CoverPlayer {
             let stream = Arc::clone(&self.stream);
             let pronto = Arc::clone(&self.pronto);
             let ocupado = Arc::clone(&self.ocupado);
+            let amostras = Arc::clone(&self.amostras);
             let started = self.started;
             std::thread::spawn(move || {
-                if let Ok(mut stream) = stream.lock() {
+                let novas = if let Ok(mut stream) = stream.lock() {
                     if stream.show_elapsed(started.elapsed()) {
                         if let (Some(img), Ok(mut slot)) =
                             (stream.current().cloned(), pronto.lock())
@@ -527,6 +533,15 @@ impl CoverPlayer {
                             *slot = Some(img);
                         }
                     }
+                    // Recolhe as amostras ainda sob o mutex do stream (só
+                    // um `take`, microssegundos); a UI as drena da fila
+                    // própria sem tocar neste mutex.
+                    stream.take_decode_samples()
+                } else {
+                    Vec::new()
+                };
+                if let Ok(mut fila) = amostras.lock() {
+                    fila.extend(novas);
                 }
                 ocupado.store(false, Ordering::Release);
             });
@@ -536,12 +551,14 @@ impl CoverPlayer {
 
     /// Alimenta o governador com as descodificações medidas na thread de
     /// fundo desde a última coleta e devolve a decisão resultante (`None`
-    /// sem amostras novas; a mais grave do lote quando há várias).
+    /// sem amostras novas; a mais grave do lote quando há várias). Drena
+    /// só a fila própria — nunca o mutex do stream, que pode estar preso
+    /// num decode de centenas de ms na thread de fundo.
     pub fn take_decision(&mut self) -> Option<Decision> {
         let amostras = self
-            .stream
+            .amostras
             .lock()
-            .map(|mut stream| stream.take_decode_samples())
+            .map(|mut fila| std::mem::take(&mut *fila))
             .unwrap_or_default();
         // A mais grave do lote vence: um StepDown/GiveUp no meio das
         // amostras não pode ser engolido pelos Keeps seguintes (a
@@ -1454,6 +1471,32 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn take_decision_nao_bloqueia_com_o_stream_ocupado() {
+        // A UI nunca espera o decode: com o mutex do stream ocupado por
+        // 500 ms noutra thread (um `show_elapsed` lento na thread de
+        // fundo), `take_decision` tem de voltar em menos de 50 ms.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stream = fita_fake(600, 30.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        let mut player = CoverPlayer::new(stream, 0);
+        let stream = Arc::clone(&player.stream);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _guard = stream.lock().unwrap();
+            tx.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+        });
+        rx.recv().unwrap();
+        let t0 = Instant::now();
+        let _ = player.take_decision();
+        assert!(
+            t0.elapsed() < Duration::from_millis(50),
+            "take_decision bloqueou no mutex do stream: {:?}",
+            t0.elapsed()
+        );
     }
 
     #[test]
