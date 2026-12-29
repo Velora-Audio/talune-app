@@ -53,7 +53,8 @@ const VA_PIC_INVALID: u32 = 0x0000_0001;
 const VA_PIC_SHORT_TERM: u32 = 0x0000_0008;
 const VA_SLICE_DATA_FLAG_ALL: u32 = 0x00;
 
-/// `VAPictureH264` do `va.h`.
+/// `VAPictureH264` do `va.h` (libva 2.24): 5×`u32`/`i32` +
+/// `va_reserved[VA_PADDING_LOW]` = 36 bytes, campo a campo.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaPictureH264 {
@@ -90,8 +91,11 @@ impl VaPictureH264 {
     }
 }
 
-/// `VAPictureParameterBufferH264` do `va.h` (`seq_fields`/`pic_fields`
-/// como `u32`; os bits seguem o header, ver `seq_bits`/`pic_bits`).
+/// `VAPictureParameterBufferH264` do `va.h` (libva 2.24): a ordem dos
+/// campos é a do header (`bit_depth_*` são `*_minus8`, os 3 de FMO seguem
+/// presentes mas obsoletos, `va_reserved[VA_PADDING_MEDIUM]`) = 672 bytes.
+/// `seq_fields`/`pic_fields` como `u32`; os bits seguem o header, ver
+/// `seq_bits`/`pic_bits`.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaPicParamH264 {
@@ -117,7 +121,8 @@ struct VaPicParamH264 {
 
 const _: () = assert!(size_of::<VaPicParamH264>() == 672);
 
-/// `VAIQMatrixBufferH264` do `va.h` (listas na ordem do fluxo).
+/// `VAIQMatrixBufferH264` do `va.h` (libva 2.24): listas na ordem do
+/// fluxo + `va_reserved[VA_PADDING_LOW]` = 240 bytes.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct VaIqMatrixH264 {
@@ -139,7 +144,9 @@ impl Default for VaIqMatrixH264 {
 
 const _: () = assert!(size_of::<VaIqMatrixH264>() == 240);
 
-/// `VASliceParameterBufferH264` do `va.h`.
+/// `VASliceParameterBufferH264` do `va.h` (libva 2.24): a ordem dos
+/// campos é a do header (`slice_data_bit_offset`/`first_mb_in_slice`
+/// `u16`, pesos `i16`, `va_reserved[VA_PADDING_LOW]`) = 3128 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaSliceParamH264 {
@@ -178,7 +185,8 @@ struct VaSliceParamH264 {
 
 const _: () = assert!(size_of::<VaSliceParamH264>() == 3128);
 
-/// `VAImageFormat` do `va.h`.
+/// `VAImageFormat` do `va.h` (libva 2.24): 8×`u32` +
+/// `va_reserved[VA_PADDING_LOW]` = 48 bytes, campo a campo.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaImageFormat {
@@ -195,7 +203,9 @@ struct VaImageFormat {
 
 const _: () = assert!(size_of::<VaImageFormat>() == 48);
 
-/// `VAImage` do `va.h`.
+/// `VAImage` do `va.h` (libva 2.24): a ordem é a do header
+/// (`width`/`height` `u16`, paleta `i32`, `component_order` `i8[4]`,
+/// `va_reserved[VA_PADDING_LOW]`) = 120 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaImage {
@@ -1474,12 +1484,15 @@ fn seq_bits(sps: &Sps) -> u32 {
     v
 }
 
-/// Os bits de `pic_fields` (ordem e larguras do `va.h`).
+/// Os bits de `pic_fields` (ordem e larguras do `va.h`, libva 2.24:
+/// cabac 0, ponderada 1, bipred_idc 2-3, transform_8x8 4, field_pic 5,
+/// intra_restrita 6, ordem 7, deblocking 8, redundante 9, ref 10).
 fn pic_bits(pps: &Pps, ref_idc: u8) -> u32 {
     let mut v = pps.cabac as u32;
     v |= (pps.pred_ponderada as u32) << 1;
     v |= (pps.bipred_ponderado as u32) << 2;
     v |= (pps.transform_8x8 as u32) << 4;
+    // bit 5 field_pic_flag fica zerado (só progressivo chega aqui).
     v |= (pps.intra_restrita as u32) << 6;
     v |= (pps.ordem_pic_presente as u32) << 7;
     v |= (pps.deblocking_presente as u32) << 8;
