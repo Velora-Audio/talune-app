@@ -7666,6 +7666,7 @@ dependencies = [
  "alhazen-core",
  "audio-out",
  "crossbeam-channel",
+ "libc",
  "thiserror 2.0.21",
 ]
 

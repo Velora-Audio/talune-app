@@ -3111,8 +3111,11 @@ impl Shell {
                     if cancel.load(Ordering::Relaxed) {
                         return None;
                     }
-                    return crate::video_cover::CoverStream::from_bytes(
-                        &url, &bytes, cancel, surface,
+                    // O `Clip` abre direto do mp4 em disco; os bytes seguem
+                    // como reserva do decode próprio.
+                    let caminho = crate::cover_cache::caminho_para(&url, tamanho, dir);
+                    return crate::video_cover::CoverStream::from_bytes_com_arquivo(
+                        &url, &bytes, &caminho, cancel, surface,
                     );
                 }
             }
@@ -3156,7 +3159,17 @@ impl Shell {
                     }
                 }
             }
-            crate::video_cover::CoverStream::from_bytes(&url, &bytes, cancel, surface)
+            // O recém-baixado já está no disco: o `Clip` abre dele.
+            match dir.as_ref() {
+                Some(dir) => {
+                    let tamanho = crate::video_cover::size_da_url(&url);
+                    let caminho = crate::cover_cache::caminho_para(&url, tamanho, dir);
+                    crate::video_cover::CoverStream::from_bytes_com_arquivo(
+                        &url, &bytes, &caminho, cancel, surface,
+                    )
+                }
+                None => crate::video_cover::CoverStream::from_bytes(&url, &bytes, cancel, surface),
+            }
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Some(stream)) = load.await {

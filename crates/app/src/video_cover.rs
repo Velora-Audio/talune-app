@@ -10,13 +10,15 @@
 //! `THIRD-PARTY.md` na raiz. O mecanismo é o mesmo da webview: o loop
 //! só aparece com a preferência ligada e some sem ela.
 
+use std::path::Path;
 use std::sync::{
     Arc, OnceLock,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use std::time::{Duration, Instant};
 
 use gpui_kit::RenderImage;
+use talune_clip::{Clip, ClipEvent, ClipFrame};
 use talune_engine::h264::Frame;
 use talune_engine::h264_vaapi::AnyDecoder;
 
@@ -200,14 +202,52 @@ struct DecoderNaThread(AnyDecoder);
 // Ver `DecoderNaThread`: viagem entre threads só por movimento exclusivo.
 unsafe impl Send for DecoderNaThread {}
 
-/// De onde sai cada quadro do stream: o caminho real alimenta as access
-/// units demuxadas no decodificador; o fake (só em testes) gera o quadro
-/// i sob demanda, sem pré-carregar nada.
+/// Um mp4 encenado em arquivo só para abrir o `Clip` (que lê de caminho
+/// ou URL, nunca de bytes): some do disco com o stream, por melhor esforço.
+struct ArquivoTemporario {
+    caminho: std::path::PathBuf,
+}
+
+impl ArquivoTemporario {
+    /// Grava os bytes num arquivo único do diretório temporário, com
+    /// extensão `.mp4` para a sonda de contêiner do motor acertar.
+    fn grava(bytes: &[u8]) -> Option<Self> {
+        static CONTADOR: AtomicU64 = AtomicU64::new(0);
+        let caminho = std::env::temp_dir().join(format!(
+            "talune-capa-{}-{}.mp4",
+            std::process::id(),
+            CONTADOR.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&caminho, bytes).ok()?;
+        Some(Self { caminho })
+    }
+}
+
+impl Drop for ArquivoTemporario {
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.caminho).ok();
+    }
+}
+
+/// De onde sai cada quadro do stream: o `Clip` (o motor dos clipes, em
+/// loop mudo) é a preferência; o caminho real alimenta as access units
+/// demuxadas no decodificador próprio quando o `Clip` falha; o fake (só
+/// em testes) gera o quadro i sob demanda, sem pré-carregar nada.
 enum Fonte {
     Real {
         aus: Vec<Vec<u8>>,
         decoder: DecoderNaThread,
         cursor: usize,
+    },
+    Clipe {
+        /// Em caixa: o `Clip` é a variante grande (fios e filas do motor).
+        clip: Box<Clip>,
+        /// Descartados vistos na última coleta: o `Clip` descodifica em
+        /// fios próprios, então o atraso dele aparece aqui, não no
+        /// tempo da puxada (ver `take_decode_samples`).
+        descartados: u64,
+        /// O encenado desta fonte, quando os bytes vieram sem arquivo.
+        _temp: Option<ArquivoTemporario>,
     },
     #[cfg(test)]
     Fake {
@@ -215,12 +255,139 @@ enum Fonte {
     },
 }
 
+/// O próximo quadro bruto: RGB do descodificador próprio ou BGRA do `Clip`.
+enum QuadroCru {
+    Rgb(Frame),
+    Bgra(ClipFrame),
+}
+
+impl QuadroCru {
+    fn dimensoes(&self) -> (u32, u32) {
+        match self {
+            QuadroCru::Rgb(f) => (f.width, f.height),
+            QuadroCru::Bgra(q) => (q.width, q.height),
+        }
+    }
+}
+
 impl CoverStream {
+    /// Monta o stream dos bytes baixados, com o `Clip` (loop mudo sobre
+    /// um arquivo encenado) primeiro e o decode próprio como reserva.
+    /// O primeiro quadro sai aqui mesmo, ainda na task de fundo. `None`
+    /// em qualquer falha ou com `cancel` marcado (capa fixa).
+    pub fn from_bytes(
+        url: &str,
+        bytes: &[u8],
+        cancel: Arc<AtomicBool>,
+        surface: CoverSurface,
+    ) -> Option<Self> {
+        if let Some(stream) = Self::tenta_clipe(url, bytes, None, Arc::clone(&cancel), surface) {
+            return Some(stream);
+        }
+        Self::from_bytes_legado(url, bytes, cancel, surface)
+    }
+
+    /// Como [`CoverStream::from_bytes`], mas o `Clip` abre direto do mp4
+    /// já guardado em `caminho` (o cache em disco da shell), sem encenar
+    /// outra cópia; a reserva segue lendo dos `bytes` em memória.
+    pub fn from_bytes_com_arquivo(
+        url: &str,
+        bytes: &[u8],
+        caminho: &Path,
+        cancel: Arc<AtomicBool>,
+        surface: CoverSurface,
+    ) -> Option<Self> {
+        if let Some(stream) =
+            Self::tenta_clipe(url, bytes, Some(caminho), Arc::clone(&cancel), surface)
+        {
+            return Some(stream);
+        }
+        Self::from_bytes_legado(url, bytes, cancel, surface)
+    }
+
+    /// O stream sobre o motor dos clipes: abre o loop mudo no arquivo do
+    /// cache (ou num encenado, quando só há bytes) e espera o primeiro
+    /// quadro, que a abertura descodifica em fundo. `None` quando o `Clip`
+    /// não abre, não informa a duração ou não entrega o primeiro quadro
+    /// em 5 s — quem chama cai na reserva.
+    fn tenta_clipe(
+        url: &str,
+        bytes: &[u8],
+        caminho: Option<&Path>,
+        cancel: Arc<AtomicBool>,
+        surface: CoverSurface,
+    ) -> Option<Self> {
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        // A cadência do relógio sai do mp4 como antes; o `Clip` não a informa.
+        let fps = if is_mp4(bytes) {
+            fps_do_mp4(bytes)
+        } else {
+            None
+        }
+        .unwrap_or(LOOP_FPS);
+        let fps = effective_fps(fps);
+        let temp = match caminho {
+            Some(_) => None,
+            None => Some(ArquivoTemporario::grava(bytes)?),
+        };
+        let fonte = match caminho {
+            Some(p) => p.to_string_lossy().into_owned(),
+            None => temp.as_ref()?.caminho.to_string_lossy().into_owned(),
+        };
+        let clip = Clip::open_loop(&fonte).ok()?;
+        let duracao = clip.duration()?;
+        // A volta cheia em quadros, para o relógio (`frame_index_at`):
+        // o `Clip` recomeça sozinho no fim, e o `emitidos` segue contando.
+        let total = (duracao.as_secs_f64() * fps).round() as usize;
+        if total == 0 {
+            return None;
+        }
+        let mut stream = Self {
+            url: url.to_string(),
+            fps,
+            started: Instant::now(),
+            total,
+            emitidos: 0,
+            atual: None,
+            atual_bytes: 0,
+            fonte: Fonte::Clipe {
+                clip: Box::new(clip),
+                descartados: 0,
+                _temp: temp,
+            },
+            surface,
+            cancel: Arc::clone(&cancel),
+            decodes: Vec::new(),
+        };
+        let inicio = Instant::now();
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return None;
+            }
+            if stream.next_frame().is_some() {
+                break;
+            }
+            if inicio.elapsed() > Duration::from_secs(5) {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        log::info!(
+            target: "talune_app::perf",
+            "capa animada no Clip: {} quadros a {:.2} fps",
+            stream.total(),
+            stream.fps,
+        );
+        Some(stream)
+    }
+
     /// Monta o stream dos bytes baixados (mp4 demuxado, ou Annex B cru):
     /// só separa as access units e abre o decodificador — o primeiro
     /// quadro sai aqui mesmo, ainda na task de fundo. `None` em qualquer
     /// falha ou com `cancel` marcado (capa fixa).
-    pub fn from_bytes(
+    fn from_bytes_legado(
         url: &str,
         bytes: &[u8],
         cancel: Arc<AtomicBool>,
@@ -339,10 +506,12 @@ impl CoverStream {
         usize::from(self.atual.is_some())
     }
 
-    /// RAM estimada do stream: NALs guardados + quadro residente.
+    /// RAM estimada do stream: NALs guardados + quadro residente (no
+    /// `Clip`, só o residente: o motor guarda o resto por dentro).
     fn bytes_estimados(&self) -> usize {
         let aus = match &self.fonte {
             Fonte::Real { aus, .. } => aus.iter().map(Vec::len).sum::<usize>(),
+            Fonte::Clipe { .. } => 0,
             #[cfg(test)]
             Fonte::Fake { .. } => 0,
         };
@@ -371,14 +540,15 @@ impl CoverStream {
             self.emitidos += 1;
             return self.atual.clone();
         }
-        let (imagem, bytes) = imagem_do_frame(&quadro, self.surface)?;
+        let (imagem, bytes) = match &quadro {
+            QuadroCru::Rgb(frame) => imagem_do_frame(frame, self.surface)?,
+            QuadroCru::Bgra(quadro) => imagem_do_clip_frame(quadro, self.surface)?,
+        };
         if self.emitidos > 0 && self.emitidos.is_multiple_of(120) {
+            let (largura, altura) = quadro.dimensoes();
             log::info!(
                 target: "talune_app::perf",
-                "capa animada: {}x{} decode={:?}",
-                quadro.width,
-                quadro.height,
-                t_dec
+                "capa animada: {largura}x{altura} decode={t_dec:?}",
             );
         }
         self.atual = Some(imagem.clone());
@@ -390,8 +560,9 @@ impl CoverStream {
 
     /// O próximo quadro bruto da fonte: no caminho real, alimenta AUs até
     /// sair um quadro (pula o que não rende); no fim da fita, volta ao
-    /// começo (reset no primeiro IDR).
-    fn proximo_quadro(&mut self) -> Option<Frame> {
+    /// começo (reset no primeiro IDR). No `Clip`, puxa o quadro novo do
+    /// loop (o recomeço é por dentro do motor).
+    fn proximo_quadro(&mut self) -> Option<QuadroCru> {
         match &mut self.fonte {
             Fonte::Real {
                 aus,
@@ -415,14 +586,24 @@ impl CoverStream {
                         return None;
                     }
                     match decoder.0.decode(au) {
-                        Ok(Some(quadro)) => return Some(quadro),
+                        Ok(Some(quadro)) => return Some(QuadroCru::Rgb(quadro)),
                         Ok(None) => continue,
                         Err(_) => return None,
                     }
                 }
             }
+            Fonte::Clipe { clip, .. } => {
+                let quadro = clip.poll_frame()?;
+                // Erro fatal do motor não trava o relógio em silêncio.
+                while let Some(evento) = clip.poll_event() {
+                    if let ClipEvent::Error(detalhe) = evento {
+                        log::warn!("capa animada no Clip: {detalhe}");
+                    }
+                }
+                Some(QuadroCru::Bgra(quadro))
+            }
             #[cfg(test)]
-            Fonte::Fake { gerar } => Some(gerar(self.emitidos % self.total)),
+            Fonte::Fake { gerar } => Some(QuadroCru::Rgb(gerar(self.emitidos % self.total))),
         }
     }
 
@@ -463,18 +644,43 @@ impl CoverStream {
     }
 
     /// Recolhe as durações de `proximo_quadro` acumuladas desde a
-    /// última coleta, para o governador do `CoverPlayer`.
+    /// última coleta, para o governador do `CoverPlayer`. No `Clip`, a
+    /// puxada é barata (o decode roda em fios do motor) e o atraso real
+    /// aparece no descarte de quadros tardios: quando ele cresce, uma
+    /// amostra acima do orçamento segue junto para o governador.
     pub fn take_decode_samples(&mut self) -> Vec<Duration> {
-        std::mem::take(&mut self.decodes)
+        let mut amostras = std::mem::take(&mut self.decodes);
+        if let Fonte::Clipe {
+            clip, descartados, ..
+        } = &mut self.fonte
+        {
+            let agora = clip.dropped_frames();
+            if agora > *descartados {
+                *descartados = agora;
+                amostras.push(Duration::from_secs_f64(2.0 / self.fps));
+            }
+        }
+        amostras
     }
 
     /// Se o quadro sai do hardware (a escada começa no topo com VA-API).
     pub fn is_hardware(&self) -> bool {
         match &self.fonte {
             Fonte::Real { decoder, .. } => decoder.0.is_hardware(),
+            // Nomes dos motores com aceleração por GPU no alhazen.
+            Fonte::Clipe { clip, .. } => matches!(
+                clip.video_backend(),
+                Some("vaapi" | "nvdec" | "mediacodec" | "videotoolbox" | "mf")
+            ),
             #[cfg(test)]
             Fonte::Fake { .. } => false,
         }
+    }
+
+    /// Se esta fonte é o `Clip` (só em testes: prova a preferência).
+    #[cfg(test)]
+    fn usa_clipe(&self) -> bool {
+        matches!(self.fonte, Fonte::Clipe { .. })
     }
 
     /// Cadência do clipe em quadros por segundo.
@@ -1072,24 +1278,22 @@ fn rgba_do_frame(frame: &Frame) -> image::RgbaImage {
     rgba
 }
 
-/// Vira um quadro decodificado em imagem pronta para o `img`, no tamanho
-/// servido (o do quadrado da superfície): o fullscreen guarda o nativo,
-/// sem downscale e sem teto de quadros; as demais reduzem para
-/// [`LOOP_STORE_PX`]. O que não tem dimensão ou tamanho íntegro cai fora
-/// (`None`); junto vêm os bytes RGBA residentes.
-fn imagem_do_frame(frame: &Frame, surface: CoverSurface) -> Option<(Arc<RenderImage>, usize)> {
-    if !frame_integro(frame) {
-        return None;
-    }
-    let rgba = rgba_do_frame(frame);
+/// Guarda o RGBA no tamanho servido do quadrado da superfície: o
+/// fullscreen guarda o nativo, sem downscale e sem teto de quadros; as
+/// demais reduzem para [`LOOP_STORE_PX`]. Junto vêm os bytes residentes.
+fn servido_para_surface(
+    rgba: image::RgbaImage,
+    surface: CoverSurface,
+) -> (Arc<RenderImage>, usize) {
+    let (largura, altura) = (rgba.width(), rgba.height());
     let (pronto, bytes) = match surface {
         CoverSurface::NowPlaying => {
-            let bytes = frame.width as usize * frame.height as usize * 4;
+            let bytes = largura as usize * altura as usize * 4;
             (rgba, bytes)
         }
         _ => {
-            if frame.width <= LOOP_STORE_PX && frame.height <= LOOP_STORE_PX {
-                let bytes = frame.width as usize * frame.height as usize * 4;
+            if largura <= LOOP_STORE_PX && altura <= LOOP_STORE_PX {
+                let bytes = largura as usize * altura as usize * 4;
                 (rgba, bytes)
             } else {
                 let bytes = LOOP_STORE_PX as usize * LOOP_STORE_PX as usize * 4;
@@ -1105,10 +1309,46 @@ fn imagem_do_frame(frame: &Frame, surface: CoverSurface) -> Option<(Arc<RenderIm
             }
         }
     };
-    Some((
+    (
         Arc::new(RenderImage::new(vec![image::Frame::new(pronto)])),
         bytes,
-    ))
+    )
+}
+
+/// Vira um quadro decodificado em imagem pronta para o `img`, no tamanho
+/// servido (o do quadrado da superfície). O que não tem dimensão ou
+/// tamanho íntegro cai fora (`None`); junto vêm os bytes RGBA residentes.
+fn imagem_do_frame(frame: &Frame, surface: CoverSurface) -> Option<(Arc<RenderImage>, usize)> {
+    if !frame_integro(frame) {
+        return None;
+    }
+    Some(servido_para_surface(rgba_do_frame(frame), surface))
+}
+
+/// O quadro do `Clip` presta para virar imagem: tem dimensão e o BGRA
+/// íntegro (4 bytes por pixel).
+fn clip_integro(quadro: &ClipFrame) -> bool {
+    quadro.width != 0
+        && quadro.height != 0
+        && quadro.bgra.len() == quadro.width as usize * quadro.height as usize * 4
+}
+
+/// Vira um quadro BGRA do `Clip` em imagem pronta para o `img`: BGR vira
+/// RGB e o alfa sai sempre opaco (a capa não tem transparência). O
+/// tamanho servido segue o da superfície, como no caminho próprio.
+fn imagem_do_clip_frame(
+    quadro: &ClipFrame,
+    surface: CoverSurface,
+) -> Option<(Arc<RenderImage>, usize)> {
+    if !clip_integro(quadro) {
+        return None;
+    }
+    let mut rgba = image::RgbaImage::new(quadro.width, quadro.height);
+    let (quartetos, _) = quadro.bgra.as_chunks::<4>();
+    for (pixel, bgra) in rgba.pixels_mut().zip(quartetos) {
+        pixel.0 = [bgra[2], bgra[1], bgra[0], 255];
+    }
+    Some(servido_para_surface(rgba, surface))
 }
 
 #[cfg(test)]
@@ -1588,5 +1828,154 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    // ---- F15: a capa animada sobre o `Clip`, com o decode próprio de reserva ----
+
+    /// A fixture H.264+AAC da crate do clipe (3 s, 640x360 a 30 fps).
+    fn fixture_clipe() -> Vec<u8> {
+        let caminho = format!(
+            "{}/../clip/tests/fixtures/clip-640.mp4",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        std::fs::read(&caminho).expect("lê a fixture do clipe")
+    }
+
+    #[test]
+    fn clipe_bgra_vira_rgba_sem_trocar_cores() {
+        let quadro = ClipFrame {
+            width: 2,
+            height: 1,
+            bgra: Arc::from([10u8, 20, 30, 0, 40, 50, 60, 255]),
+            pts: Duration::ZERO,
+        };
+        let (imagem, bytes) = imagem_do_clip_frame(&quadro, CoverSurface::Detail)
+            .expect("quadro íntegro vira imagem");
+        // BGR -> RGB, alfa sempre opaco (a capa não tem transparência).
+        assert_eq!(
+            imagem.as_bytes(0).expect("bytes do quadro"),
+            &[30, 20, 10, 255, 60, 50, 40, 255]
+        );
+        assert_eq!(bytes, 8); // 2x1 RGBA
+        // O ruim cai fora, como no caminho próprio.
+        let vazio = ClipFrame {
+            width: 0,
+            height: 0,
+            bgra: Arc::from([]),
+            pts: Duration::ZERO,
+        };
+        assert!(imagem_do_clip_frame(&vazio, CoverSurface::Detail).is_none());
+        let curto = ClipFrame {
+            width: 2,
+            height: 1,
+            bgra: Arc::from([1u8, 2, 3]),
+            pts: Duration::ZERO,
+        };
+        assert!(imagem_do_clip_frame(&curto, CoverSurface::Detail).is_none());
+        // O tamanho servido segue o da superfície: o grande desce para
+        // 320 no detail e sai nativo no fullscreen.
+        let grande = ClipFrame {
+            width: 640,
+            height: 640,
+            bgra: Arc::from(vec![7u8; 640 * 640 * 4]),
+            pts: Duration::ZERO,
+        };
+        let (reduzida, bytes) =
+            imagem_do_clip_frame(&grande, CoverSurface::Detail).expect("reduz no detail");
+        assert_eq!(reduzida.size(0).width.0, LOOP_STORE_PX as i32);
+        assert_eq!(bytes, 320 * 320 * 4);
+        let (nativa, _) =
+            imagem_do_clip_frame(&grande, CoverSurface::NowPlaying).expect("nativo no fullscreen");
+        assert_eq!(nativa.size(0).width.0, 640);
+    }
+
+    #[test]
+    fn tenta_clipe_recusa_lixo() {
+        // Lixo não abre loop: quem chama cai na reserva (que também
+        // recusa, e o `from_bytes` composto devolve `None` — ver
+        // `stream_bytes_ruins_ou_cancelados_viram_none`).
+        assert!(
+            CoverStream::tenta_clipe(
+                "url",
+                b"nem mp4 nem annex b",
+                None,
+                Arc::new(AtomicBool::new(false)),
+                CoverSurface::Detail,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn legado_sem_clipe_rejeita_lixo() {
+        // A reserva segue recusando o que não presta, com ou sem `cancel`.
+        assert!(
+            CoverStream::from_bytes_legado(
+                "url",
+                b"nem mp4 nem annex b",
+                Arc::new(AtomicBool::new(false)),
+                CoverSurface::Detail,
+            )
+            .is_none()
+        );
+        assert!(
+            CoverStream::from_bytes_legado(
+                "url",
+                b"qualquer coisa",
+                Arc::new(AtomicBool::new(true)),
+                CoverSurface::Detail,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn from_bytes_prefere_o_clipe() {
+        // O mp4 íntegro abre no `Clip` (não na reserva) e os quadros
+        // andam em ritmo real: 3 s a 30 fps dão 90 quadros na volta.
+        let bytes = fixture_clipe();
+        let mut stream = CoverStream::from_bytes(
+            "fixture-clipe",
+            &bytes,
+            Arc::new(AtomicBool::new(false)),
+            CoverSurface::Detail,
+        )
+        .expect("a fixture abre em stream");
+        assert!(stream.usa_clipe(), "o Clip é a preferência");
+        assert_eq!(stream.fps(), 30.0);
+        assert_eq!(stream.total(), 90);
+        let inicio = Instant::now();
+        let mut quadros = 1u32;
+        while quadros < 3 {
+            if stream.next_frame().is_some() {
+                quadros += 1;
+            } else {
+                assert!(
+                    inicio.elapsed() < Duration::from_secs(15),
+                    "só {quadros} quadros do Clip em 15 s"
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+
+    #[test]
+    fn from_bytes_com_arquivo_abre_do_cache() {
+        // O caminho do mp4 já guardado evita o encenado: o stream sai do
+        // arquivo, com os mesmos bytes de reserva.
+        let caminho = format!(
+            "{}/../clip/tests/fixtures/clip-640.mp4",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let bytes = std::fs::read(&caminho).expect("lê a fixture do clipe");
+        let stream = CoverStream::from_bytes_com_arquivo(
+            "fixture-clipe",
+            &bytes,
+            std::path::Path::new(&caminho),
+            Arc::new(AtomicBool::new(false)),
+            CoverSurface::Detail,
+        )
+        .expect("a fixture abre do arquivo");
+        assert!(stream.usa_clipe(), "o Clip abre do arquivo do cache");
     }
 }
