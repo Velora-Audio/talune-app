@@ -6,4 +6,21 @@ license = "MIT OR Apache-2.0"
 description = "Clipes e vídeos longos do Talune (fachada sobre alhazen-core)"
 
 [dependencies]
-alhazen-core = { version = "=0.9.2", default-features = false, features = ["native", "http", "hls", "vaapi", "nvdec"] }
+# Sem `audio-output`: o cpal dele puxa `alsa-sys 0.4` e conflita com o
+# `links = "alsa"` do nosso `audio-out` (ver AUDIO.md). O PCM decodificado
+# chega por `AudioOutputConfig::Null` e a bomba o empurra ao `audio-out`.
+# `ffmpeg-cli` é a queda graciosa de software: o backend nativo do core não
+# decodifica H.264, então sem GPU (nem VA-API/NVDEC por perto) o clipe só
+# abre pelo binário ffmpeg no PATH. Prioridade -10: com GPU, o hardware
+# continua ganhando e o gate do spike mede o hardware.
+alhazen-core = { version = "=0.9.2", default-features = false, features = ["native", "http", "hls", "vaapi", "nvdec", "native-aac", "ffmpeg-cli"] }
+audio-out = { workspace = true }
+crossbeam-channel = "0.5" # fila de eventos do `Player` (`Player::events`)
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# Expõe o `FakeOutput` do `audio-out` para o teste da bomba de áudio.
+audio-out = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true
