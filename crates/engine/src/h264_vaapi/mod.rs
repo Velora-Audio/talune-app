@@ -216,15 +216,16 @@ struct VaImage {
 
 const _: () = assert!(size_of::<VaImage>() == 120);
 
-/// `VAConfigAttrib` do `va.h`.
+/// `VAConfigAttrib` do `va.h` (`{ VAConfigAttribType; uintptr_t }`: o
+/// valor tem a largura do ponteiro, com enchimento no 64 bits).
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaConfigAttrib {
     tipo: c_int,
-    valor: u32,
+    valor: usize,
 }
 
-const _: () = assert!(size_of::<VaConfigAttrib>() == 8);
+const _: () = assert!(size_of::<VaConfigAttrib>() == 2 * size_of::<usize>());
 
 /// `VADisplay vaGetDisplayDRM(int fd)` (libva-drm).
 type VaMostrarDrmFn = unsafe extern "C" fn(c_int) -> *mut c_void;
@@ -682,10 +683,10 @@ impl VaapiDecoder {
         };
         // SAFETY: ecrã inicializado; `atrib` recebe os formatos do perfil.
         let st = unsafe { (funcoes.atribs)(ecra, perfil, VA_ENTRYPOINT_VLD, &mut atrib, 1) };
-        if st != 0 || atrib.valor & VA_RT_FORMAT_YUV420 == 0 {
+        if st != 0 || atrib.valor & VA_RT_FORMAT_YUV420 as usize == 0 {
             return Err(H264Error::Unsupported);
         }
-        atrib.valor = VA_RT_FORMAT_YUV420;
+        atrib.valor = VA_RT_FORMAT_YUV420 as usize;
         let mut config = VA_INVALID_ID;
         // SAFETY: perfil sondado com VLD; `config` recebe o id criado.
         let st = unsafe {
@@ -1572,6 +1573,15 @@ mod tests {
         let uv = [85u8, 255, 0xBB, 0xBB];
         let esperado = [0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255];
         assert_eq!(nv12_to_bgr(&y, &uv, 2, 2, 4), esperado.to_vec());
+    }
+
+    #[test]
+    fn va_config_attrib_espelha_o_va_h() {
+        // `VAConfigAttrib` do `va.h`: `{ VAConfigAttribType tipo; uintptr_t
+        // valor; }` — o valor tem a largura do ponteiro (16 bytes no
+        // 64 bits). Com `u32` o driver escrevia fora da struct e a leitura
+        // do `VA_RT_FORMAT_YUV420` vinha zerada (sessão nunca criada).
+        assert_eq!(size_of::<VaConfigAttrib>(), 2 * size_of::<usize>());
     }
 
     #[test]
