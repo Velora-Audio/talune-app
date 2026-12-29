@@ -29,6 +29,12 @@ impl Locale {
     }
 }
 
+/// Diz se o SO expõe cor de destaque do sistema utilizável: no Linux
+/// não há fonte confiável, então a linha de Ajustes fica escondida lá.
+pub fn accent_system_supported() -> bool {
+    !cfg!(target_os = "linux")
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -311,7 +317,7 @@ mod tests {
 
     use talune_platform::paths::AppDirs;
 
-    use super::{Locale, Settings};
+    use super::{Locale, Settings, accent_system_supported};
 
     #[test]
     fn roundtrip_preserves_values() {
@@ -512,6 +518,11 @@ mod tests {
         settings.save(&dirs).unwrap();
 
         assert_eq!(Settings::load(&dirs), settings);
+    }
+
+    #[test]
+    fn accent_system_supported_matches_platform() {
+        assert_eq!(accent_system_supported(), !cfg!(target_os = "linux"));
     }
 
     #[cfg(unix)]

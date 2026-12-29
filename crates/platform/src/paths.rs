@@ -9,6 +9,9 @@ pub const VIDEO_COVER_CACHE_DIR: &str = "video-covers";
 /// 1280 única por capa, ver `url_canonica_1280` no app).
 pub const STILL_COVER_CACHE_DIR: &str = "still-covers";
 
+/// O dir dos jpegs desfocados do fundo giratório (128 px, um por capa).
+pub const NP_BACKDROP_CACHE_DIR: &str = "np-backdrop";
+
 /// Diretórios de dados do aplicativo: configuração, estado e cache.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppDirs {
@@ -53,6 +56,11 @@ impl AppDirs {
     /// por capa qualquer que seja o tamanho pintado).
     pub fn still_cover_cache_dir(&self) -> PathBuf {
         self.cache.join(STILL_COVER_CACHE_DIR)
+    }
+
+    /// O cache das desfocadas do fundo giratório (128 px, uma por capa).
+    pub fn np_backdrop_cache_dir(&self) -> PathBuf {
+        self.cache.join(NP_BACKDROP_CACHE_DIR)
     }
 
     /// Diretórios enraizados em `root` (`root/config`, `root/state`, `root/cache`).

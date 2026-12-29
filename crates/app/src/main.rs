@@ -4,11 +4,13 @@
 )]
 mod cover_cache;
 mod fake;
+mod frame_retire;
 mod globalmenu;
 mod gpu;
 mod http;
 mod i18n;
 mod lastfm_auth;
+mod np_backdrop;
 mod play;
 mod runtime;
 mod session;
@@ -19,6 +21,7 @@ mod theme;
 mod tray;
 mod ui;
 mod video_cover;
+mod video_quality;
 
 use gpui_kit::{AppContext, WindowBounds, px, size};
 use shell::Shell;
@@ -366,16 +369,22 @@ fn main() {
         .as_ref()
         .map(settings::Settings::load)
         .unwrap_or_default();
-    let applied_dri_prime = gpu::apply_discrete_gpu_env(app_settings.prefer_discrete_gpu);
-    if applied_dri_prime {
-        log::info!(target: "talune_app::perf", "GPU dedicada preferida: DRI_PRIME=1 aplicado");
-    }
+    // Cada variável aplicada já é registrada no log dentro do `apply`.
+    let aplicado = gpu::apply_discrete_gpu_env(app_settings.prefer_discrete_gpu);
 
-    let gpu_label = if applied_dri_prime {
-        "automática (DRI_PRIME=1)".to_string()
-    } else {
-        "padrão do sistema".to_string()
-    };
+    // A linha "GPU" mostra o fabricante honesto do sysfs (a discreta
+    // quando o app a prendeu, senão a de boot); sem fabricante
+    // conhecido, o padrão do catálogo. Nunca variável de ambiente: o
+    // nome do adaptador só existe depois da primeira janela (o contexto
+    // wgpu é `None` antes dela, ver `note_gpu_context` em `vendor/`).
+    #[cfg(target_os = "linux")]
+    let gpus = gpu::read_sysfs_gpus(std::path::Path::new(gpu::SYSFS_DRM));
+    #[cfg(not(target_os = "linux"))]
+    let gpus: Vec<gpu::PciGpu> = Vec::new();
+    let padrao = i18n::rail(app_settings.locale).gpu_system_default;
+    let gpu_label = gpu::gpu_vendor_label(&gpus, aplicado.zed_device_id)
+        .map(str::to_string)
+        .unwrap_or_else(|| gpu::gpu_display_label(None, padrao));
     // `--minimized`: abre já minimizado (entrada de autostart da bandeja).
     let minimizado = args.iter().any(|a| a == "--minimized");
 
@@ -422,7 +431,11 @@ fn main() {
         .with_quit_mode(quit_mode)
         .run(move |cx| {
             gpui_kit::init(cx);
-            theme::init(cx, theme::native::snapshot(), app_settings.accent_system);
+            theme::init(
+                cx,
+                theme::native::snapshot(),
+                app_settings.accent_system && settings::accent_system_supported(),
+            );
             spawn_native_watcher(cx);
             http::install(cx);
 
@@ -435,10 +448,14 @@ fn main() {
                 para_bandeja: app_settings.fechar_para_bandeja,
             };
             if let Err(error) = abrir_janela(cx, &params, false) {
-                if gpu::should_retry_without_dri_prime(applied_dri_prime, true) {
+                if gpu::should_retry_without_dri_prime(aplicado.dri_prime, true) {
                     log::warn!("GPU dedicada indisponível; usando a GPU padrão ({error})");
-                    // SAFETY: ainda não há janela; o carregador relê o ambiente.
-                    unsafe { std::env::remove_var(gpu::DRI_PRIME_VAR) };
+                    // Só o que o app definiu sai (o `DRI_PRIME` do
+                    // usuário fica): SAFETY ainda não há janela, o
+                    // carregador e o wgpu relêem o ambiente.
+                    for var in gpu::vars_to_unset(&aplicado) {
+                        unsafe { std::env::remove_var(var) };
+                    }
                     abrir_janela(cx, &params, true).expect("failed to open window");
                 } else {
                     panic!("failed to open window: {error}");

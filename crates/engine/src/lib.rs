@@ -18,6 +18,7 @@ pub mod dedupe;
 pub mod download;
 pub mod eq;
 pub mod h264;
+pub mod h264_vaapi;
 pub mod latency;
 pub mod limiter;
 pub mod player;

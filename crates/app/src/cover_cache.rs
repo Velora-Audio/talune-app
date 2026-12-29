@@ -36,6 +36,31 @@ pub fn indice_do_limite(gb: f64) -> usize {
     melhor
 }
 
+/// Os pontos finitos do slider do teto (os mesmos valores de
+/// [`LIMITE_OPCOES_GB`); o último ponto do slider é o sem-limite.
+pub const LIMITES_GB: [f64; 4] = LIMITE_OPCOES_GB;
+
+/// O passo do slider do teto a partir das settings: 0..=3 nos pontos
+/// finitos, 4 no sem-limite (o último ponto).
+pub fn passo_do_slider(max_gb: f64, unlimited: bool) -> usize {
+    if unlimited {
+        LIMITES_GB.len()
+    } else {
+        indice_do_limite(max_gb)
+    }
+}
+
+/// Aplica o passo do slider: o passo 4 liga o sem-limite e devolve o
+/// `ultimo_gb` intacto (a volta restaura o limite); 0..=3 desliga o
+/// sem-limite e devolve o ponto finito correspondente.
+pub fn aplicar_passo(passo: usize, ultimo_gb: f64) -> (f64, bool) {
+    if passo >= LIMITES_GB.len() {
+        (ultimo_gb, true)
+    } else {
+        (LIMITES_GB[passo], false)
+    }
+}
+
 /// O teto em bytes a partir das settings: `None` é sem limite (nunca
 /// evicta) — vale com `unlimited` ligado ou `max_gb <= 0`.
 pub fn max_bytes_das_settings(max_gb: f64, unlimited: bool) -> Option<u64> {
@@ -380,6 +405,42 @@ mod tests {
         purge(dir.path()).unwrap();
         assert!(dir.path().is_dir());
         assert_eq!(tamanho_atual(dir.path()), 0);
+    }
+
+    #[test]
+    fn passo_do_slider_mapeia_os_cinco_pontos() {
+        assert_eq!(passo_do_slider(0.25, false), 0);
+        assert_eq!(passo_do_slider(0.5, false), 1);
+        assert_eq!(passo_do_slider(1.0, false), 2);
+        assert_eq!(passo_do_slider(2.0, false), 3);
+        assert_eq!(passo_do_slider(2.0, true), 4);
+        assert_eq!(passo_do_slider(0.25, true), 4);
+    }
+
+    #[test]
+    fn aplicar_passo_ultimo_e_sem_limite_e_preserva_gb() {
+        assert_eq!(aplicar_passo(4, 1.0), (1.0, true));
+        assert_eq!(aplicar_passo(4, 0.5), (0.5, true));
+    }
+
+    #[test]
+    fn aplicar_passo_voltar_restaura_limite() {
+        assert_eq!(aplicar_passo(0, 1.0), (0.25, false));
+        assert_eq!(aplicar_passo(1, 1.0), (0.5, false));
+        assert_eq!(aplicar_passo(2, 2.0), (1.0, false));
+        assert_eq!(aplicar_passo(3, 0.25), (2.0, false));
+    }
+
+    #[test]
+    fn ida_e_volta_nao_perde_o_limite() {
+        for (gb, passo) in [(0.25, 0), (0.5, 1), (1.0, 2), (2.0, 3)] {
+            assert_eq!(passo_do_slider(gb, false), passo);
+            // Vai ao sem-limite e volta: o limite anterior reaparece.
+            let (gb_ida, sem_limite) = aplicar_passo(4, gb);
+            assert!(sem_limite);
+            assert_eq!(passo_do_slider(gb_ida, sem_limite), 4);
+            assert_eq!(aplicar_passo(passo, gb_ida), (gb, false));
+        }
     }
 
     #[test]

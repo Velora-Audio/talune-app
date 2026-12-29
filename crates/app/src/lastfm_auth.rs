@@ -1,8 +1,13 @@
-//! Conta last.fm: sessão no cofre do SO, segredo no cofre e o estado
-//! da UI do scrobble (armação, espera do login, backoff da descarga).
+//! Conta last.fm: sessão no cofre do SO, credenciais embutidas no
+//! binário e o estado da UI do scrobble (armação, espera do login,
+//! backoff da descarga).
 //!
-//! A chave pública vai no `settings.lastfm_key`; o segredo nunca sai
-//! do cofre e nunca aparece em erro, log, `Debug` ou `Display`.
+//! A chave e o segredo vêm do build (`TALUNE_LASTFM_API_KEY` e
+//! `TALUNE_LASTFM_API_SECRET`); o usuário nunca cola nada. O segredo
+//! nunca aparece em erro, log, `Debug` ou `Display`. Sem chave
+//! embutida, a seção some da tela. A entrada antiga do cofre
+//! (`lastfm_secret`) e o `lastfm_key` do settings são ignorados, mas
+//! o arquivo de settings continua lendo sem erro.
 
 use std::time::Duration;
 
@@ -11,8 +16,6 @@ use talune_platform::secrets::{KeyringStore, SecretStore};
 
 /// Entrada da sessão (`KeyringStore("talune")`).
 pub const SESSION_ENTRY: &str = "lastfm_session";
-/// Entrada do segredo da API (só no cofre, nunca no settings).
-const SECRET_ENTRY: &str = "lastfm_secret";
 
 fn store() -> KeyringStore {
     KeyringStore::new("talune")
@@ -44,30 +47,6 @@ pub fn clear_session_in(store: &impl SecretStore) {
     }
 }
 
-/// Guarda o segredo da API no cofre; `false` quando o cofre falhou.
-pub fn save_secret_in(store: &impl SecretStore, secret: &str) -> bool {
-    if secret.is_empty() {
-        return false;
-    }
-    if store.save(SECRET_ENTRY, secret).is_err() {
-        log::warn!("last.fm: não foi possível guardar o segredo");
-        return false;
-    }
-    true
-}
-
-/// Lê o segredo da API do cofre; `None` quando ausente.
-pub fn load_secret_in(store: &impl SecretStore) -> Option<String> {
-    store.load(SECRET_ENTRY).ok()?
-}
-
-/// Apaga o segredo da API do cofre.
-pub fn clear_secret_in(store: &impl SecretStore) {
-    if store.delete(SECRET_ENTRY).is_err() {
-        log::warn!("last.fm: não foi possível apagar o segredo");
-    }
-}
-
 /// Guarda a sessão no cofre do aparelho.
 pub fn save_session(session: &LastFmSessionData) -> bool {
     save_session_in(&store(), session)
@@ -83,37 +62,30 @@ pub fn clear_session() {
     clear_session_in(&store())
 }
 
-/// Guarda o segredo da API no cofre do aparelho.
-pub fn save_secret(secret: &str) -> bool {
-    save_secret_in(&store(), secret)
+/// Junta chave e segredo vindos do build; `None` quando qualquer um
+/// falta ou vem vazio (pura, para teste).
+pub fn credentials_from(
+    key: Option<&'static str>,
+    secret: Option<&'static str>,
+) -> Option<(&'static str, &'static str)> {
+    let chave = key.filter(|k| !k.trim().is_empty())?;
+    let segredo = secret.filter(|s| !s.trim().is_empty())?;
+    Some((chave, segredo))
 }
 
-/// Lê o segredo da API do cofre do aparelho.
-pub fn load_secret() -> Option<String> {
-    load_secret_in(&store())
+/// Lê a chave e o segredo embutidos no build; `None` quando o build
+/// não trouxe algum dos dois (a seção some da tela nesse caso).
+pub fn embedded_credentials() -> Option<(&'static str, &'static str)> {
+    credentials_from(
+        option_env!("TALUNE_LASTFM_API_KEY"),
+        option_env!("TALUNE_LASTFM_API_SECRET"),
+    )
 }
 
-/// Apaga o segredo da API do cofre do aparelho.
-pub fn clear_secret() {
-    clear_secret_in(&store())
-}
-
-/// Monta o cliente com a chave do settings e o segredo do cofre;
-/// `None` quando falta qualquer um dos dois.
-pub fn client_from_parts(key: &str, store: &impl SecretStore) -> Option<LastFmClient> {
-    if key.trim().is_empty() {
-        return None;
-    }
-    let secret = load_secret_in(store)?;
-    if secret.is_empty() {
-        return None;
-    }
-    Some(LastFmClient::new(key.trim(), secret))
-}
-
-/// Monta o cliente para o login com o cofre do aparelho.
-pub fn login_client(key: &str) -> Option<LastFmClient> {
-    client_from_parts(key, &store())
+/// Monta o cliente com as credenciais embutidas; `None` sem elas.
+pub fn embedded_client() -> Option<LastFmClient> {
+    let (chave, segredo) = embedded_credentials()?;
+    Some(LastFmClient::new(chave, segredo))
 }
 
 /// Passo 1 do login: pede o token e devolve `(token, url)` para o
@@ -157,8 +129,6 @@ pub struct LastFmUi {
     pub fails: u32,
     /// Só tenta descarregar depois deste carimbo (ms).
     pub retry_at_ms: i64,
-    /// O cofre tem o segredo (lido na abertura; colar/limpar atualiza).
-    pub secret_set: bool,
     /// Um trabalho de cofre+rede corre fora da UI (o poll não empilha).
     pub io_busy: bool,
 }
@@ -192,24 +162,13 @@ mod tests {
     }
 
     #[test]
-    fn secret_roundtrip_in_memory_store() {
-        let store = MemoryStore::default();
-        assert!(load_secret_in(&store).is_none());
-        assert!(!save_secret_in(&store, ""));
-        assert!(save_secret_in(&store, "segredo-abc"));
-        assert_eq!(load_secret_in(&store).as_deref(), Some("segredo-abc"));
-        clear_secret_in(&store);
-        assert!(load_secret_in(&store).is_none());
-    }
-
-    #[test]
-    fn client_needs_key_and_secret() {
-        let store = MemoryStore::default();
-        assert!(client_from_parts("", &store).is_none());
-        assert!(client_from_parts("chave", &store).is_none());
-        assert!(save_secret_in(&store, "segredo"));
-        assert!(client_from_parts("", &store).is_none());
-        assert!(client_from_parts("chave", &store).is_some());
+    fn credentials_from_none_se_faltar_ou_vazio() {
+        assert!(credentials_from(None, None).is_none());
+        assert!(credentials_from(None, Some("s")).is_none());
+        assert!(credentials_from(Some("k"), None).is_none());
+        assert!(credentials_from(Some(""), Some("s")).is_none());
+        assert!(credentials_from(Some("k"), Some("")).is_none());
+        assert_eq!(credentials_from(Some("k"), Some("s")), Some(("k", "s")));
     }
 
     #[test]
