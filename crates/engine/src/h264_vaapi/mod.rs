@@ -718,11 +718,9 @@ impl VaapiDecoder {
                 .as_ref()
                 .ok_or(H264Error::Invalid("fatia sem SPS"))
                 .etapa("sessao_sem_sps")?;
-            (
-                self.perfil_va(sps)?,
-                sps.mb_largura * 16,
-                sps.mb_altura * 16,
-            )
+            let perfil = self.perfil_va(sps)?;
+            let (largura, altura) = tamanho_codificado(sps);
+            (perfil, largura, altura)
         };
         let igual = self
             .sessao
@@ -851,6 +849,14 @@ impl VaapiDecoder {
             sessao.livres.push(surface);
         }
     }
+}
+
+/// Tamanho codificado do SPS (puro, testado sem GPU): macroblocos ×
+/// 16 em cada eixo — é ele que dimensiona surfaces, contexto e a imagem
+/// de leitura, nunca o visível com crop. Só progressivo chega aqui
+/// (`frame_mbs_only`, barrado no parse), então a altura não dobra.
+fn tamanho_codificado(sps: &Sps) -> (u32, u32) {
+    (sps.mb_largura * 16, sps.mb_altura * 16)
 }
 
 /// O perfil VA do `profile_idc` (puro, testado sem GPU): só entre os
@@ -1276,7 +1282,7 @@ impl VaapiDecoder {
                 .as_ref()
                 .ok_or(H264Error::Invalid("leitura sem SPS"))
                 .etapa("leitura_sem_sps")?;
-            (sps.mb_largura * 16, sps.mb_altura * 16)
+            tamanho_codificado(sps)
         };
         // SAFETY: `VaImage` é só inteiros; zero é estado inicial válido.
         let mut imagem: VaImage = unsafe { std::mem::zeroed() };
@@ -2008,6 +2014,104 @@ mod tests {
     }
 
     #[test]
+    fn primeira_au_traz_parametros_e_fatia_juntos() {
+        // A AU 0 da main carrega SPS+PPS+IDR no mesmo buffer: o parse
+        // guarda os parâmetros e a fatia é aceita na mesma chamada (nada
+        // é rejeitado por "vir junto").
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/main-bf2-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let aus = divide_em_aus(&bytes);
+        let nals = divide_nals(aus[0]);
+        let tipos: Vec<u8> = nals.iter().map(|n| n.tipo).collect();
+        // SEI (6) no meio é ignorado pelo decode (só SPS/PPS/fatia valem).
+        assert_eq!(tipos, [NAL_SPS, NAL_PPS, 6, NAL_IDR]);
+        let sps = parse_sps(&tira_emulation_prevention(&nals[0].bytes[1..])).unwrap();
+        let pps = parse_pps(&tira_emulation_prevention(&nals[1].bytes[1..]), &sps).unwrap();
+        assert_eq!(pps.sps_id, sps.id);
+        let idr = &nals[3];
+        let fatia = parse_fatia(
+            &tira_emulation_prevention(&idr.bytes[1..]),
+            &sps,
+            &pps,
+            idr.ref_idc,
+            true,
+        )
+        .unwrap();
+        assert_eq!(fatia.pps_id, pps.id);
+        assert_eq!(fatia.primeiro_mb, 0);
+    }
+
+    #[test]
+    fn decode_da_au0_chega_ate_a_sessao() {
+        // Com o decodificador falso (sem perfis VA), a AU 0 real passa
+        // pelo parse inteiro e só para na escolha do perfil — prova que
+        // SPS+PPS+IDR juntos não são rejeitados antes da GPU.
+        let mut falso = match decodificador_falso() {
+            Some(falso) => falso,
+            None => {
+                eprintln!("SKIP decode_da_au0: sem libc");
+                return;
+            }
+        };
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/main-bf2-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let aus = divide_em_aus(&bytes);
+        let erro = falso.decode(aus[0]).unwrap_err();
+        assert_eq!(erro, H264Error::Unsupported);
+        let motivo = falso.ultimo_motivo.expect("falha registra o motivo");
+        assert_eq!(motivo.etapa, "perfil_va");
+    }
+
+    #[test]
+    fn tamanho_codificado_e_o_alinhado_em_mb() {
+        // Surfaces e contexto usam o tamanho codificado (MBs × 16), não
+        // o visível com crop — nas 3 fixtures dá 640×640.
+        for nome in [
+            "main-bf2-640.h264",
+            "baseline-640.h264",
+            "high-bf3-640.h264",
+        ] {
+            let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/h264")
+                .join(nome);
+            let bytes = std::fs::read(&caminho).expect("lê a fixture");
+            let nals = divide_nals(&bytes);
+            let sps_nal = nals.iter().find(|n| n.tipo == NAL_SPS).unwrap();
+            let sps = parse_sps(&tira_emulation_prevention(&sps_nal.bytes[1..])).unwrap();
+            assert_eq!(tamanho_codificado(&sps), (640, 640), "{nome}");
+            assert_eq!(
+                tamanho_codificado(&sps),
+                (sps.mb_largura * 16, sps.mb_altura * 16),
+                "{nome}"
+            );
+        }
+    }
+
+    #[test]
+    fn queda_para_programa_preservada() {
+        // Hardware que falha vira programa sem erro visível: aqui o falso
+        // falha no parse (sem GPU) e a troca acontece igual.
+        if Decoder::load().is_none() {
+            eprintln!("SKIP queda_para_programa: OpenH264 ausente");
+            return;
+        }
+        let falso = match decodificador_falso() {
+            Some(falso) => falso,
+            None => {
+                eprintln!("SKIP queda_para_programa: sem libc");
+                return;
+            }
+        };
+        let mut qualquer = AnyDecoder::Hardware(Box::new(falso));
+        assert!(qualquer.is_hardware());
+        let au = [0, 0, 0, 1, 0x41, 0xAA, 0xBB];
+        let _ = qualquer.decode(&au);
+        assert!(!qualquer.is_hardware(), "falhou: caiu para o programa");
+    }
+
+    #[test]
     fn escolhe_perfil_por_constraints() {
         // Main e High: exatos, sem queda nem subida.
         assert_eq!(
@@ -2134,6 +2238,7 @@ mod tests {
         // Fatia IDR: NAL inteiro no buffer, tipo I, sem refs ativas.
         let fatia_param = monta_slice_param(&fatia, &[], &[], &bruto).unwrap();
         assert_eq!(fatia_param.slice_data_size, 4812);
+        assert_eq!(fatia_param.slice_data_size as usize, bruto.len());
         assert_eq!(fatia_param.slice_data_offset, 0);
         assert_eq!(fatia_param.slice_data_flag, VA_SLICE_DATA_FLAG_ALL);
         assert_eq!(fatia_param.slice_type, 2);
