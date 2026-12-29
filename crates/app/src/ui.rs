@@ -145,7 +145,10 @@ fn subtitulo_cartao(card: &fake::Card, group: &str, cx: &mut Context<Shell>) -> 
         .line_clamp(1)
         .text_size(px(12.0))
         .text_color(gpui_kit::rgba(color::TEXT_SECONDARY));
-    for segmento in segmentos_truncados(&card.subtitle, &card.artists, 30) {
+    for (indice, segmento) in segmentos_truncados(&card.subtitle, &card.artists, 30)
+        .into_iter()
+        .enumerate()
+    {
         match segmento {
             fake::Segment::Text(texto) => {
                 linha = linha.child(div().child(texto));
@@ -154,7 +157,9 @@ fn subtitulo_cartao(card: &fake::Card, group: &str, cx: &mut Context<Shell>) -> 
                 let id = artista.id;
                 linha = linha.child(
                     div()
-                        .id(format!("{group}-artista-{id}"))
+                        // O índice entra no id: o mesmo artista pode
+                        // aparecer duas vezes no subtítulo ("A, A").
+                        .id(format!("{group}-artista-{id}-{indice}"))
                         .cursor_pointer()
                         .hover(|estilo| estilo.underline())
                         .on_click(cx.listener(move |this, _, _, cx| {
