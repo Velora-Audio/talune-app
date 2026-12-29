@@ -1451,26 +1451,25 @@ fn envia_quadro(
     // A guarda destrói os buffers aqui (após o sync — a GPU terminou).
 }
 
-/// Os bits de `seq_fields` (ordem e larguras do `va.h`: chroma 0-1,
-/// reservado 2, residual 3, gaps 4, frame_mbs_only 5, mb_adaptive 6,
-/// direct_8x8 7, MinLuma 8, log2_frame 9-12, poc_tipo 13-14, log2_poc
-/// 15-18, delta_zero 19).
+/// Os bits de `seq_fields` (ordem e larguras do `va.h`, libva 2.24:
+/// chroma 0-1, residual 2, gaps 3, frame_mbs_only 4, mb_adaptive 5,
+/// direct_8x8 6, MinLuma 7, log2_frame 8-11, poc_tipo 12-13, log2_poc
+/// 14-17, delta_zero 18).
 fn seq_bits(sps: &Sps) -> u32 {
     let mut v = 1u32; // chroma_format_idc = 1 (4:2:0)
-    // bit 2 reservado e bit 3 residual_colour_transform_flag ficam zerados
-    // (só 4:2:0 progressivo chega aqui).
-    v |= (sps.gaps_ok as u32) << 4;
-    v |= 1 << 5; // frame_mbs_only_flag
-    // bit 6 mb_adaptive_frame_field_flag fica zerado (sem entrelaçado).
-    v |= (sps.direct_8x8 as u32) << 7;
-    v |= ((sps.nivel >= 31) as u32) << 8; // MinLumaBiPredSize8x8 (A.3.3.2)
-    v |= (sps.log2_max_frame_num - 4) << 9;
-    v |= (sps.poc_tipo as u32) << 13;
+    // bit 2 residual_colour_transform_flag fica zerado (só 4:2:0 chega aqui).
+    v |= (sps.gaps_ok as u32) << 3;
+    v |= 1 << 4; // frame_mbs_only_flag
+    // bit 5 mb_adaptive_frame_field_flag fica zerado (sem entrelaçado).
+    v |= (sps.direct_8x8 as u32) << 6;
+    v |= ((sps.nivel >= 31) as u32) << 7; // MinLumaBiPredSize8x8 (A.3.3.2)
+    v |= (sps.log2_max_frame_num - 4) << 8;
+    v |= (sps.poc_tipo as u32) << 12;
     if sps.poc_tipo == 0 {
-        v |= (sps.log2_max_poc_lsb - 4) << 15;
+        v |= (sps.log2_max_poc_lsb - 4) << 14;
     }
     if sps.poc_tipo == 1 {
-        v |= (sps.delta_poc_zero as u32) << 19;
+        v |= (sps.delta_poc_zero as u32) << 18;
     }
     v
 }
@@ -2179,36 +2178,36 @@ mod tests {
 
     #[test]
     fn seq_bits_posicoes_do_va_h() {
-        // Ordem do `va.h` (`seq_fields.bits`): chroma 0-1, reservado 2,
-        // residual 3, gaps 4, frame_mbs_only 5, mb_adaptive 6, direct_8x8
-        // 7, MinLuma 8, log2_frame 9-12, poc_tipo 13-14, log2_poc 15-18,
-        // delta_zero 19.
+        // Ordem do `va.h` (`seq_fields.bits`, libva 2.24): chroma 0-1,
+        // residual 2, gaps 3, frame_mbs_only 4, mb_adaptive 5, direct_8x8
+        // 6, MinLuma 7, log2_frame 8-11, poc_tipo 12-13, log2_poc 14-17,
+        // delta_zero 18 (sem bit reservado no meio).
         let (sps, _, _, _, _) = parametros_da_main();
         let v = seq_bits(&sps);
-        assert_eq!(v & 0xF, 1, "chroma 4:2:0 nos bits 0-1, resto zero");
-        assert_eq!((v >> 4) & 1, u32::from(sps.gaps_ok), "gaps no bit 4");
-        assert_eq!((v >> 5) & 1, 1, "frame_mbs_only no bit 5");
-        assert_eq!((v >> 6) & 1, 0, "mb_adaptive zerado no bit 6");
+        assert_eq!(v & 0x7, 1, "chroma 4:2:0 nos bits 0-1, residual 0");
+        assert_eq!((v >> 3) & 1, u32::from(sps.gaps_ok), "gaps no bit 3");
+        assert_eq!((v >> 4) & 1, 1, "frame_mbs_only no bit 4");
+        assert_eq!((v >> 5) & 1, 0, "mb_adaptive zerado no bit 5");
         assert_eq!(
-            (v >> 7) & 1,
+            (v >> 6) & 1,
             u32::from(sps.direct_8x8),
-            "direct_8x8 no bit 7"
+            "direct_8x8 no bit 6"
         );
-        assert_eq!((v >> 8) & 1, u32::from(sps.nivel >= 31), "MinLuma no bit 8");
+        assert_eq!((v >> 7) & 1, u32::from(sps.nivel >= 31), "MinLuma no bit 7");
         assert_eq!(
-            (v >> 9) & 0xF,
+            (v >> 8) & 0xF,
             sps.log2_max_frame_num - 4,
-            "log2_frame 9-12"
+            "log2_frame 8-11"
         );
-        assert_eq!((v >> 13) & 0x3, u32::from(sps.poc_tipo), "poc_tipo 13-14");
+        assert_eq!((v >> 12) & 0x3, u32::from(sps.poc_tipo), "poc_tipo 12-13");
         if sps.poc_tipo == 0 {
-            assert_eq!((v >> 15) & 0xF, sps.log2_max_poc_lsb - 4, "log2_poc 15-18");
+            assert_eq!((v >> 14) & 0xF, sps.log2_max_poc_lsb - 4, "log2_poc 14-17");
         }
         if sps.poc_tipo == 1 {
             assert_eq!(
-                (v >> 19) & 1,
+                (v >> 18) & 1,
                 u32::from(sps.delta_poc_zero),
-                "delta_zero 19"
+                "delta_zero 18"
             );
         }
     }
@@ -2223,7 +2222,7 @@ mod tests {
         assert_eq!((param.pic_w_mbs_minus1, param.pic_h_mbs_minus1), (39, 39));
         assert_eq!(param.num_ref_frames, 4);
         assert_eq!(param.frame_num, 0);
-        assert_eq!(param.seq_fields, 65953);
+        assert_eq!(param.seq_fields, 32977);
         assert_eq!(param.pic_fields, 1291);
         assert_eq!(param.pic_init_qp_minus26, 8);
         assert_eq!(param.pic_init_qs_minus26, 0);
