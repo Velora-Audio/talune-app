@@ -78,16 +78,16 @@ pub const STREAM_BYTES: usize = 256 * 1024 * 1024;
 /// só o que passa dele é reduzido. No fullscreen sai o nativo.
 pub const LOOP_STORE_PX: u32 = 320;
 
-/// Se o decodificador H.264 está por perto (a OpenH264 do motor, aberta
-/// em tempo de execução): sem ele, só a capa fixa. A sonda abre a
-/// biblioteca uma vez por processo.
+/// Se um descodificador H.264 está por perto (VA-API primeiro, OpenH264
+/// de reserva, abertos em tempo de execução): sem nenhum dos dois, só a
+/// capa fixa. A sonda abre a biblioteca uma vez por processo.
 pub fn decoder_present() -> bool {
     static CACHE: OnceLock<bool> = OnceLock::new();
     *CACHE.get_or_init(|| {
         if AnyDecoder::load_best().is_some() {
             true
         } else {
-            log::warn!("OpenH264 ausente; capas animadas ficam na fixa");
+            log::warn!("VA-API e OpenH264 ausentes; capas animadas ficam na fixa");
             false
         }
     })
@@ -237,15 +237,20 @@ impl CoverStream {
         // A VA-API primeiro, a OpenH264 de reserva: o governador mede o
         // `decode` de qualquer um (ver `avancar`), então nada muda abaixo.
         let decoder = AnyDecoder::load_best()?;
-        log::info!(
-            target: "talune_app::perf",
-            "capa animada: descodificador {}",
-            if decoder.is_hardware() {
-                "VA-API (hardware)"
-            } else {
-                "OpenH264 (programa)"
-            }
-        );
+        // Um stream por faixa: o tipo do descodificador sai uma vez só
+        // por processo para não inundar o log a cada faixa.
+        static LOGOU_DESCODIFICADOR: std::sync::Once = std::sync::Once::new();
+        LOGOU_DESCODIFICADOR.call_once(|| {
+            log::info!(
+                target: "talune_app::perf",
+                "capa animada: descodificador {}",
+                if decoder.is_hardware() {
+                    "VA-API (hardware)"
+                } else {
+                    "OpenH264 (programa)"
+                }
+            );
+        });
         let total = aus.len();
         let mut stream = Self {
             url: url.to_string(),

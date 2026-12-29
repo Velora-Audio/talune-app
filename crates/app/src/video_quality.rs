@@ -77,7 +77,6 @@ impl Governor {
         }
         Decision::Keep
     }
-
 }
 
 /// Nível inicial: programa por programa cai para o mais baixo; senão
@@ -107,7 +106,11 @@ pub fn load_tier(dir: &std::path::Path) -> Option<usize> {
         .and_then(|meta| meta.modified().ok())
         .and_then(|modified| std::time::SystemTime::now().duration_since(modified).ok())
         .is_some_and(|idade| idade > TIER_TTL);
-    Some(if expirado { tier.saturating_sub(1) } else { tier })
+    Some(if expirado {
+        tier.saturating_sub(1)
+    } else {
+        tier
+    })
 }
 
 /// Guarda do rebaixamento: com a recarga pendente (o stream novo
@@ -239,8 +242,7 @@ mod tests {
         save_tier(&dir, 2);
         assert_eq!(load_tier(&dir), Some(2));
         // Envelhece o mtime para além do TTL: a volta é um nível acima.
-        let velho =
-            std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
+        let velho = std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
         std::fs::File::options()
             .write(true)
             .open(dir.join("video_tier"))
@@ -255,8 +257,7 @@ mod tests {
     fn expirado_no_topo_continua_no_topo() {
         let dir = unique_dir("expirado-topo");
         save_tier(&dir, 0);
-        let velho =
-            std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
+        let velho = std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
         std::fs::File::options()
             .write(true)
             .open(dir.join("video_tier"))
@@ -285,7 +286,10 @@ mod tests {
     fn sem_pendencia_desce_um_nivel_no_teto() {
         assert_eq!(step_down_tier(0, false), Some(1));
         assert_eq!(step_down_tier(2, false), Some(3));
-        assert_eq!(step_down_tier(LADDER.len() - 1, false), Some(LADDER.len() - 1));
+        assert_eq!(
+            step_down_tier(LADDER.len() - 1, false),
+            Some(LADDER.len() - 1)
+        );
     }
 
     #[test]
