@@ -408,6 +408,60 @@ impl Drop for GuardaVa {
     }
 }
 
+/// Motivo interno da falha no hardware: a etapa que falhou (chamada
+/// da libva ou passo do parse/sintaxe) e o status devolvido pela VA
+/// (0 quando não houve chamada — erro de sintaxe ou decisão de cair).
+/// O erro público segue [`H264Error::Unsupported`]; o motivo existe só
+/// para diagnóstico (log, `TALUNE_VAAPI_TRACE=1` e o pânico do teste).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MotivoVaapi {
+    etapa: &'static str,
+    status: c_int,
+}
+
+impl std::fmt::Display for MotivoVaapi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} (status VA {})", self.etapa, self.status)
+    }
+}
+
+/// Erro interno do caminho de hardware: o [`H264Error`] público mais o
+/// motivo observável (ver [`MotivoVaapi`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FalhaVa {
+    erro: H264Error,
+    motivo: MotivoVaapi,
+}
+
+impl FalhaVa {
+    /// Falha de chamada da libva (o status do driver vai junto).
+    fn va(etapa: &'static str, status: c_int) -> Self {
+        Self {
+            erro: H264Error::Unsupported,
+            motivo: MotivoVaapi { etapa, status },
+        }
+    }
+
+    /// Falha de sintaxe ou decisão de cair (sem chamada; status 0).
+    fn passo(etapa: &'static str, erro: H264Error) -> Self {
+        Self {
+            erro,
+            motivo: MotivoVaapi { etapa, status: 0 },
+        }
+    }
+}
+
+/// Anexa a etapa ao erro de sintaxe (vira motivo interno).
+trait ComEtapa<T> {
+    fn etapa(self, etapa: &'static str) -> Result<T, FalhaVa>;
+}
+
+impl<T> ComEtapa<T> for Result<T, H264Error> {
+    fn etapa(self, etapa: &'static str) -> Result<T, FalhaVa> {
+        self.map_err(|erro| FalhaVa::passo(etapa, erro))
+    }
+}
+
 /// Converte um quadro NV12 (plano Y + plano UV intercalado) em BGR
 /// entrelaçado (3 bytes por pixel, ordem B, G, R), na mesma matemática
 /// BT.601 inteira do caminho de programa. O `stride` é o passo da linha
@@ -526,6 +580,10 @@ pub struct VaapiDecoder {
     pps: Option<Pps>,
     dpb: Option<Dpb<Frame>>,
     fila: VecDeque<Frame>,
+    /// Motivo da última falha do `decode` (lido no teste de
+    /// equivalência; limpo a cada `decode` que presta).
+    #[allow(dead_code)]
+    ultimo_motivo: Option<MotivoVaapi>,
 }
 
 impl VaapiDecoder {
@@ -572,6 +630,7 @@ impl VaapiDecoder {
                             pps: None,
                             dpb: None,
                             fila: VecDeque::new(),
+                            ultimo_motivo: None,
                         });
                     }
                 }
@@ -638,7 +697,7 @@ impl VaapiDecoder {
     }
 
     /// O perfil VA do `profile_idc` (só entre os sondados com `VLD`).
-    fn perfil_va(&self, perfil_sps: u8) -> Result<c_int, H264Error> {
+    fn perfil_va(&self, perfil_sps: u8) -> Result<c_int, FalhaVa> {
         let tem = |perfil| self.perfis.contains(&perfil);
         match perfil_sps {
             77 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
@@ -649,18 +708,19 @@ impl VaapiDecoder {
             // Baseline sem o perfil contido: o Main decodifica igual (sem
             // FMO/ASO, já rejeitados no parse).
             66 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
-            _ => Err(H264Error::Unsupported),
+            _ => Err(FalhaVa::passo("perfil_va", H264Error::Unsupported)),
         }
     }
 
     /// Garante sessão e DPB para o SPS atual (recomeça se a geometria ou
     /// o perfil mudaram no meio do fluxo).
-    fn garantir_sessao(&mut self) -> Result<(), H264Error> {
+    fn garantir_sessao(&mut self) -> Result<(), FalhaVa> {
         let (perfil, largura, altura) = {
             let sps = self
                 .sps
                 .as_ref()
-                .ok_or(H264Error::Invalid("fatia sem SPS"))?;
+                .ok_or(H264Error::Invalid("fatia sem SPS"))
+                .etapa("sessao_sem_sps")?;
             (
                 self.perfil_va(sps.perfil)?,
                 sps.mb_largura * 16,
@@ -683,8 +743,11 @@ impl VaapiDecoder {
         };
         // SAFETY: ecrã inicializado; `atrib` recebe os formatos do perfil.
         let st = unsafe { (funcoes.atribs)(ecra, perfil, VA_ENTRYPOINT_VLD, &mut atrib, 1) };
-        if st != 0 || atrib.valor & VA_RT_FORMAT_YUV420 as usize == 0 {
-            return Err(H264Error::Unsupported);
+        if st != 0 {
+            return Err(FalhaVa::va("vaGetConfigAttributes", st));
+        }
+        if atrib.valor & VA_RT_FORMAT_YUV420 as usize == 0 {
+            return Err(FalhaVa::passo("formato_yuv420", H264Error::Unsupported));
         }
         atrib.valor = VA_RT_FORMAT_YUV420 as usize;
         let mut config = VA_INVALID_ID;
@@ -693,7 +756,7 @@ impl VaapiDecoder {
             (funcoes.cria_config)(ecra, perfil, VA_ENTRYPOINT_VLD, &mut atrib, 1, &mut config)
         };
         if st != 0 || config == VA_INVALID_ID {
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaCreateConfig", st));
         }
         let mut surfaces = vec![VA_INVALID_ID; N_SURFACES as usize];
         // SAFETY: config válido; o vetor recebe os ids das surfaces.
@@ -714,7 +777,7 @@ impl VaapiDecoder {
             unsafe {
                 (funcoes.destroi_config)(ecra, config);
             }
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaCreateSurfaces", st));
         }
         let mut contexto = VA_INVALID_ID;
         // SAFETY: config e surfaces válidos; `contexto` recebe o id.
@@ -736,7 +799,7 @@ impl VaapiDecoder {
                 (funcoes.destroi_surfaces)(ecra, surfaces.as_mut_ptr(), N_SURFACES as c_int);
                 (funcoes.destroi_config)(ecra, config);
             }
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaCreateContext", st));
         }
         let livres = surfaces.clone();
         self.sessao = Some(Sessao {
@@ -748,7 +811,11 @@ impl VaapiDecoder {
             surfaces,
             livres,
         });
-        let sps = self.sps.as_ref().ok_or(H264Error::Invalid("SPS sumiu"))?;
+        let sps = self
+            .sps
+            .as_ref()
+            .ok_or(H264Error::Invalid("SPS sumiu"))
+            .etapa("sessao_sem_sps")?;
         self.dpb = Some(Dpb::novo(sps));
         Ok(())
     }
@@ -813,13 +880,36 @@ impl VaapiDecoder {
     /// Decodifica a access unit no hardware: `Some` com o primeiro quadro
     /// pronto (ordem de apresentação), `None` quando consumiu e precisa de
     /// mais dados. Qualquer falha cai em `Unsupported` (uma vez: quem
-    /// chama troca para o programa de vez).
+    /// chama troca para o programa de vez) — mas o motivo interno é
+    /// registrado, avisado no log e, com `TALUNE_VAAPI_TRACE=1`, impresso.
     fn decode(&mut self, au: &[u8]) -> Result<Option<Frame>, DecodeError> {
-        self.decode_interno(au).map_err(|_| H264Error::Unsupported)
+        match self.decode_interno(au) {
+            Ok(pronto) => {
+                self.ultimo_motivo = None;
+                Ok(pronto)
+            }
+            Err(falha) => {
+                self.ultimo_motivo = Some(falha.motivo);
+                log::warn!(target: "talune_app::perf", "vaapi: {} [{:?}]", falha.motivo, falha.erro);
+                if std::env::var("TALUNE_VAAPI_TRACE").as_deref() == Ok("1") {
+                    eprintln!("[talune vaapi] {} [{:?}]", falha.motivo, falha.erro);
+                }
+                Err(H264Error::Unsupported)
+            }
+        }
+    }
+
+    /// Texto do último motivo (p/ o pânico do teste de equivalência).
+    #[allow(dead_code)]
+    fn motivo_texto(&self) -> String {
+        match self.ultimo_motivo {
+            Some(motivo) => motivo.to_string(),
+            None => "sem motivo registrado".to_string(),
+        }
     }
 
     /// O decode com o erro interno (mapeado para `Unsupported` acima).
-    fn decode_interno(&mut self, au: &[u8]) -> Result<Option<Frame>, H264Error> {
+    fn decode_interno(&mut self, au: &[u8]) -> Result<Option<Frame>, FalhaVa> {
         let nals = divide_nals(au);
         if nals.is_empty() {
             return Ok(None);
@@ -831,7 +921,7 @@ impl VaapiDecoder {
             match nal.tipo {
                 NAL_SPS => {
                     let rbsp = tira_emulation_prevention(&nal.bytes[1..]);
-                    let novo = parse_sps(&rbsp)?;
+                    let novo = parse_sps(&rbsp).etapa("parse_sps")?;
                     let mudou = self.sps.as_ref().is_none_or(|atual| {
                         atual.perfil != novo.perfil
                             || atual.mb_largura != novo.mb_largura
@@ -851,8 +941,9 @@ impl VaapiDecoder {
                     let sps = self
                         .sps
                         .as_ref()
-                        .ok_or(H264Error::Invalid("PPS antes do SPS"))?;
-                    self.pps = Some(parse_pps(&rbsp, sps)?);
+                        .ok_or(H264Error::Invalid("PPS antes do SPS"))
+                        .etapa("pps_sem_sps")?;
+                    self.pps = Some(parse_pps(&rbsp, sps).etapa("parse_pps")?);
                 }
                 _ => {}
             }
@@ -864,24 +955,29 @@ impl VaapiDecoder {
         }
         let (sps, pps) = match (self.sps.as_ref(), self.pps.as_ref()) {
             (Some(sps), Some(pps)) if pps.sps_id == sps.id => (sps, pps),
-            _ => return Err(H264Error::Invalid("fatia sem parâmetros")),
+            _ => {
+                return Err(FalhaVa::passo(
+                    "parametros",
+                    H264Error::Invalid("fatia sem parâmetros"),
+                ));
+            }
         };
         let mut cabecalhos = Vec::with_capacity(fatias_nal.len());
         let mut quadro_de = None;
         for nal in &fatias_nal {
             let eh_idr = nal.tipo == NAL_IDR;
             let rbsp = tira_emulation_prevention(&nal.bytes[1..]);
-            let fatia = parse_fatia(&rbsp, sps, pps, nal.ref_idc, eh_idr)?;
+            let fatia = parse_fatia(&rbsp, sps, pps, nal.ref_idc, eh_idr).etapa("parse_fatia")?;
             if fatia.pps_id != pps.id {
                 // Vários PPS no fluxo: o programa cobre.
-                return Err(H264Error::Unsupported);
+                return Err(FalhaVa::passo("pps_trocado", H264Error::Unsupported));
             }
             let chave = (fatia.frame_num, eh_idr, nal.ref_idc);
             match quadro_de {
                 None => quadro_de = Some(chave),
                 Some(anterior) if anterior == chave => {}
                 // Dois quadros numa AU só: o programa cobre.
-                _ => return Err(H264Error::Unsupported),
+                _ => return Err(FalhaVa::passo("dois_quadros_au", H264Error::Unsupported)),
             }
             cabecalhos.push(fatia);
         }
@@ -889,7 +985,7 @@ impl VaapiDecoder {
         if primeira.primeiro_mb != 0 {
             // Continuação de quadro fatiado em outra AU (Annex B com várias
             // fatias por quadro, dividido pelo app): o programa cobre.
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::passo("fatia_continuada", H264Error::Unsupported));
         }
         let idr = fatias_nal[0].tipo == NAL_IDR;
         let ref_idc = fatias_nal[0].ref_idc;
@@ -898,13 +994,15 @@ impl VaapiDecoder {
         let poc = self
             .dpb
             .as_mut()
-            .ok_or(H264Error::Invalid("DPB sem sessão"))?
+            .ok_or(H264Error::Invalid("DPB sem sessão"))
+            .etapa("dpb_poc")?
             .calcula_poc(primeira, idr, ref_idc);
         let listas = {
             let dpb = self
                 .dpb
                 .as_ref()
-                .ok_or(H264Error::Invalid("DPB sem sessão"))?;
+                .ok_or(H264Error::Invalid("DPB sem sessão"))
+                .etapa("dpb_listas")?;
             cabecalhos
                 .iter()
                 .map(|f| dpb.listas_ref(f, poc))
@@ -913,20 +1011,31 @@ impl VaapiDecoder {
         let refs = self
             .dpb
             .as_ref()
-            .ok_or(H264Error::Invalid("DPB sem sessão"))?
+            .ok_or(H264Error::Invalid("DPB sem sessão"))
+            .etapa("dpb_refs")?
             .refs_curtas();
         let alvo = self
             .sessao
             .as_mut()
-            .ok_or(H264Error::Invalid("sessão sumiu"))?
+            .ok_or(H264Error::Invalid("sessão sumiu"))
+            .etapa("sessao_alvo")?
             .livres
             .pop()
-            .ok_or(H264Error::Invalid("pool de surfaces esgotado"))?;
+            .ok_or(H264Error::Invalid("pool de surfaces esgotado"))
+            .etapa("pool_surfaces")?;
         // Parâmetros (puros): a VA recebe os NALs intactos, com o byte de
         // cabeçalho e a prevenção de emulação originais.
         let (pic_param, iq, slice_params) = {
-            let sps = self.sps.as_ref().ok_or(H264Error::Invalid("SPS sumiu"))?;
-            let pps = self.pps.as_ref().ok_or(H264Error::Invalid("PPS sumiu"))?;
+            let sps = self
+                .sps
+                .as_ref()
+                .ok_or(H264Error::Invalid("SPS sumiu"))
+                .etapa("parametros_sps")?;
+            let pps = self
+                .pps
+                .as_ref()
+                .ok_or(H264Error::Invalid("PPS sumiu"))
+                .etapa("parametros_pps")?;
             let pic_param = monta_pic_param(sps, pps, primeira, ref_idc, poc, alvo, &refs);
             let iq = monta_iq(sps, pps);
             let mut slice_params = Vec::with_capacity(cabecalhos.len());
@@ -947,7 +1056,8 @@ impl VaapiDecoder {
         let contexto = self
             .sessao
             .as_ref()
-            .ok_or(H264Error::Invalid("sessão sumiu"))?
+            .ok_or(H264Error::Invalid("sessão sumiu"))
+            .etapa("sessao_contexto")?
             .contexto;
         if let Err(erro) = envia_quadro(funcoes, ecra, contexto, alvo, &pic_param, &iq, &dados) {
             self.devolve_surface(alvo);
@@ -963,8 +1073,10 @@ impl VaapiDecoder {
         let resultado = self
             .dpb
             .as_mut()
-            .ok_or(H264Error::Invalid("DPB sem sessão"))?
-            .insere(primeira, idr, ref_idc, poc, quadro, alvo);
+            .ok_or(H264Error::Invalid("DPB sem sessão"))
+            .etapa("dpb_insere")?
+            .insere(primeira, idr, ref_idc, poc, quadro, alvo)
+            .etapa("dpb_insere");
         match resultado {
             Ok((saidas, livres)) => {
                 if let Some(sessao) = self.sessao.as_mut() {
@@ -993,11 +1105,12 @@ impl VaapiDecoder {
 
     /// Lê a surface decodificada como NV12 e converte para BGR (só o
     /// retângulo visível — o crop do SPS é respeitado).
-    fn le_quadro(&self, surface: u32) -> Result<Frame, H264Error> {
+    fn le_quadro(&self, surface: u32) -> Result<Frame, FalhaVa> {
         let sps = self
             .sps
             .as_ref()
-            .ok_or(H264Error::Invalid("leitura sem SPS"))?;
+            .ok_or(H264Error::Invalid("leitura sem SPS"))
+            .etapa("leitura_sem_sps")?;
         let (vis_esq, vis_topo) = (sps.crop[0] as usize, sps.crop[2] as usize);
         let (largura, altura) = (sps.largura as usize, sps.altura as usize);
         let funcoes = self.funcoes;
@@ -1024,7 +1137,10 @@ impl VaapiDecoder {
             self.pega_imagem_nv12(surface)?
         };
         if imagem.num_planes < 2 || imagem.buf == VA_INVALID_ID {
-            return Err(H264Error::Invalid("imagem VA sem planos NV12"));
+            return Err(FalhaVa::passo(
+                "imagem_sem_nv12",
+                H264Error::Invalid("imagem VA sem planos NV12"),
+            ));
         }
         guarda.imagem = Some(imagem.image_id);
         guarda.mapeado = Some(imagem.buf);
@@ -1032,7 +1148,7 @@ impl VaapiDecoder {
         // SAFETY: buf da imagem válida; `ptr` recebe o mapeamento.
         let st = unsafe { (funcoes.mapeia)(ecra, imagem.buf, &mut ptr) };
         if st != 0 || ptr.is_null() {
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaMapBuffer", st));
         }
         // Tudo que o driver devolve é suspeito: contas checadas e fatias
         // limitadas pelo `data_size` (o `nv12_to_bgr` tolera o resto).
@@ -1041,7 +1157,10 @@ impl VaapiDecoder {
         let off_uv = imagem.offsets[1] as usize;
         let passo = imagem.pitches[0] as usize;
         if passo == 0 {
-            return Err(H264Error::Invalid("passo NV12 zerado"));
+            return Err(FalhaVa::passo(
+                "passo_nv12",
+                H264Error::Invalid("passo NV12 zerado"),
+            ));
         }
         // SAFETY: mapeado agora, com `data_size` bytes válidos.
         let dados: &[u8] = unsafe { std::slice::from_raw_parts(ptr as *const u8, total) };
@@ -1049,44 +1168,57 @@ impl VaapiDecoder {
             .checked_add(
                 vis_topo
                     .checked_mul(passo)
-                    .ok_or(H264Error::Invalid("passo estoura"))?,
+                    .ok_or(H264Error::Invalid("passo estoura"))
+                    .etapa("nv12_corte")?,
             )
             .and_then(|base| base.checked_add(vis_esq))
-            .ok_or(H264Error::Invalid("crop sai da imagem"))?;
+            .ok_or(H264Error::Invalid("crop sai da imagem"))
+            .etapa("nv12_corte")?;
         let ini_uv = off_uv
             .checked_add(
                 (vis_topo / 2)
                     .checked_mul(passo)
-                    .ok_or(H264Error::Invalid("passo estoura"))?,
+                    .ok_or(H264Error::Invalid("passo estoura"))
+                    .etapa("nv12_corte")?,
             )
             .and_then(|base| base.checked_add((vis_esq / 2) * 2))
-            .ok_or(H264Error::Invalid("crop sai da imagem"))?;
+            .ok_or(H264Error::Invalid("crop sai da imagem"))
+            .etapa("nv12_corte")?;
         let y = dados
             .get(ini_y..)
-            .ok_or(H264Error::Invalid("Y fora da imagem"))?;
+            .ok_or(H264Error::Invalid("Y fora da imagem"))
+            .etapa("nv12_corte")?;
         let uv = dados
             .get(ini_uv..)
-            .ok_or(H264Error::Invalid("UV fora da imagem"))?;
+            .ok_or(H264Error::Invalid("UV fora da imagem"))
+            .etapa("nv12_corte")?;
         // O retângulo visível inteiro tem que caber no mapeado (sem isso o
         // enchimento padrão do `nv12_to_bgr` pintaria lixo em silêncio).
         let fim_y = ini_y
             .checked_add(
                 (altura - 1)
                     .checked_mul(passo)
-                    .ok_or(H264Error::Invalid("NV12 curto"))?,
+                    .ok_or(H264Error::Invalid("NV12 curto"))
+                    .etapa("nv12_corte")?,
             )
             .and_then(|base| base.checked_add(largura))
-            .ok_or(H264Error::Invalid("NV12 curto"))?;
+            .ok_or(H264Error::Invalid("NV12 curto"))
+            .etapa("nv12_corte")?;
         let fim_uv = ini_uv
             .checked_add(
                 ((altura - 1) / 2)
                     .checked_mul(passo)
-                    .ok_or(H264Error::Invalid("NV12 curto"))?,
+                    .ok_or(H264Error::Invalid("NV12 curto"))
+                    .etapa("nv12_corte")?,
             )
             .and_then(|base| base.checked_add(largura))
-            .ok_or(H264Error::Invalid("NV12 curto"))?;
+            .ok_or(H264Error::Invalid("NV12 curto"))
+            .etapa("nv12_corte")?;
         if fim_y > total || fim_uv > total {
-            return Err(H264Error::Invalid("NV12 curto para o visível"));
+            return Err(FalhaVa::passo(
+                "nv12_corte",
+                H264Error::Invalid("NV12 curto para o visível"),
+            ));
         }
         let rgb = nv12_to_bgr(y, uv, largura, altura, passo);
         Ok(Frame {
@@ -1098,32 +1230,34 @@ impl VaapiDecoder {
 
     /// Puxa a surface para uma imagem NV12 via `vaGetImage` (reserva do
     /// `vaDeriveImage`).
-    fn pega_imagem_nv12(&self, surface: u32) -> Result<VaImage, H264Error> {
+    fn pega_imagem_nv12(&self, surface: u32) -> Result<VaImage, FalhaVa> {
         let funcoes = self.funcoes;
         let ecra = self.ecra;
         // SAFETY: ecrã inicializado; só pergunta o teto da lista.
         let max = unsafe { (funcoes.max_formatos)(ecra) };
         if max <= 0 || max > 1024 {
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::passo("formatos_va", H264Error::Unsupported));
         }
         let mut formatos = vec![VaImageFormat::default(); max as usize];
         let mut n = 0;
         // SAFETY: buffer com `max` entradas, como o driver espera.
         let st = unsafe { (funcoes.formatos)(ecra, formatos.as_mut_ptr(), &mut n) };
         if st != 0 || n <= 0 {
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaQueryImageFormats", st));
         }
         let mut formato = formatos
             .iter()
             .take(n.min(max) as usize)
             .find(|f| f.fourcc == VA_FOURCC_NV12)
             .copied()
-            .ok_or(H264Error::Unsupported)?;
+            .ok_or(H264Error::Unsupported)
+            .etapa("formato_nv12")?;
         let (sps_largura, sps_altura) = {
             let sps = self
                 .sps
                 .as_ref()
-                .ok_or(H264Error::Invalid("leitura sem SPS"))?;
+                .ok_or(H264Error::Invalid("leitura sem SPS"))
+                .etapa("leitura_sem_sps")?;
             (sps.mb_largura * 16, sps.mb_altura * 16)
         };
         // SAFETY: `VaImage` é só inteiros; zero é estado inicial válido.
@@ -1139,7 +1273,7 @@ impl VaapiDecoder {
             )
         };
         if st != 0 || imagem.image_id == VA_INVALID_ID {
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaCreateImage", st));
         }
         // SAFETY: surface e imagem desta sessão; lê o retângulo codificado.
         let st = unsafe {
@@ -1158,7 +1292,7 @@ impl VaapiDecoder {
             unsafe {
                 (funcoes.destroi_imagem)(ecra, imagem.image_id);
             }
-            return Err(H264Error::Unsupported);
+            return Err(FalhaVa::va("vaGetImage", st));
         }
         Ok(imagem)
     }
@@ -1204,68 +1338,82 @@ fn envia_quadro(
     pic: &VaPicParamH264,
     iq: &VaIqMatrixH264,
     fatias: &[(&VaSliceParamH264, &[u8])],
-) -> Result<(), H264Error> {
+) -> Result<(), FalhaVa> {
     /// Timeout do sync em nanossegundos (10 s: folgado até sob carga).
     const SYNC_TIMEOUT_NS: u64 = 10_000_000_000;
     let mut guarda = GuardaVa::novo(funcoes, ecra);
-    let cria = |tipo: c_int, dados: *const c_void, tamanho: usize| -> Result<u32, H264Error> {
+    let cria = |etapa: &'static str,
+                tipo: c_int,
+                dados: *const c_void,
+                tamanho: usize|
+     -> Result<u32, FalhaVa> {
         let mut id = VA_INVALID_ID;
-        let tamanho =
-            u32::try_from(tamanho).map_err(|_| H264Error::Invalid("buffer longo demais"))?;
+        let tamanho = u32::try_from(tamanho)
+            .map_err(|_| H264Error::Invalid("buffer longo demais"))
+            .etapa("buffer_tamanho")?;
         // SAFETY: contexto válido; copia `tamanho` bytes de `dados`.
         let st = unsafe {
             (funcoes.cria_buffer)(ecra, contexto, tipo, tamanho, 1, dados.cast_mut(), &mut id)
         };
         if st != 0 || id == VA_INVALID_ID {
-            Err(H264Error::Unsupported)
+            Err(FalhaVa::va(etapa, st))
         } else {
             Ok(id)
         }
     };
     guarda.guarda_buffer(cria(
+        "vaCreateBuffer/pic_param",
         VA_PICTURE_PARAM_BUFFER,
         std::ptr::from_ref(pic).cast(),
         size_of::<VaPicParamH264>(),
     )?);
     guarda.guarda_buffer(cria(
+        "vaCreateBuffer/iq",
         VA_IQ_MATRIX_BUFFER,
         std::ptr::from_ref(iq).cast(),
         size_of::<VaIqMatrixH264>(),
     )?);
     for (param, dados) in fatias {
         if dados.is_empty() {
-            return Err(H264Error::Invalid("fatia vazia"));
+            return Err(FalhaVa::passo(
+                "fatia_vazia",
+                H264Error::Invalid("fatia vazia"),
+            ));
         }
         guarda.guarda_buffer(cria(
+            "vaCreateBuffer/slice_param",
             VA_SLICE_PARAM_BUFFER,
             std::ptr::from_ref(*param).cast(),
             size_of::<VaSliceParamH264>(),
         )?);
         guarda.guarda_buffer(cria(
+            "vaCreateBuffer/slice_data",
             VA_SLICE_DATA_BUFFER,
             dados.as_ptr().cast(),
             dados.len(),
         )?);
     }
     // SAFETY: contexto e surface desta sessão; abre o envio do quadro.
-    if unsafe { (funcoes.comeca_quadro)(ecra, contexto, alvo) } != 0 {
-        return Err(H264Error::Unsupported);
+    let st = unsafe { (funcoes.comeca_quadro)(ecra, contexto, alvo) };
+    if st != 0 {
+        return Err(FalhaVa::va("vaBeginPicture", st));
     }
     // SAFETY: buffers criados acima e ainda válidos.
-    if unsafe {
+    let st = unsafe {
         (funcoes.envia_quadro)(
             ecra,
             contexto,
             guarda.buffers.as_mut_ptr(),
             guarda.buffers.len() as c_int,
         )
-    } != 0
-    {
-        return Err(H264Error::Unsupported);
+    };
+    if st != 0 {
+        return Err(FalhaVa::va("vaRenderPicture", st));
     }
     // SAFETY: quadro aberto acima; fecha e dispara a decodificação.
-    if unsafe { (funcoes.termina_quadro)(ecra, contexto) } != 0 {
-        return Err(H264Error::Unsupported);
+    let st = unsafe { (funcoes.termina_quadro)(ecra, contexto) };
+    if st != 0 {
+        return Err(FalhaVa::va("vaEndPicture", st));
     }
     // SAFETY: surface enviada acima; espera a GPU terminar.
     let st = match funcoes.sincroniza2 {
@@ -1273,7 +1421,7 @@ fn envia_quadro(
         None => unsafe { (funcoes.sincroniza)(ecra, alvo) },
     };
     if st != 0 {
-        return Err(H264Error::Unsupported);
+        return Err(FalhaVa::va("vaSyncSurface", st));
     }
     Ok(())
     // A guarda destrói os buffers aqui (após o sync — a GPU terminou).
@@ -1380,14 +1528,17 @@ fn preenche_pesos_luma(
     offsets_saida: &mut [i16; 32],
     lista: &[PesoRef],
     padrao: i16,
-) -> Result<(), H264Error> {
+) -> Result<(), FalhaVa> {
     *flag = lista.iter().any(|p| p.luma_explicito) as u8;
     for (i, slot) in pesos_saida.iter_mut().enumerate() {
         let (peso, offset) = match lista.get(i) {
             Some(p) if p.luma_explicito => (
-                i16::try_from(p.peso_luma).map_err(|_| H264Error::Invalid("peso fora da faixa"))?,
+                i16::try_from(p.peso_luma)
+                    .map_err(|_| H264Error::Invalid("peso fora da faixa"))
+                    .etapa("pesos")?,
                 i16::try_from(p.offset_luma)
-                    .map_err(|_| H264Error::Invalid("offset fora da faixa"))?,
+                    .map_err(|_| H264Error::Invalid("offset fora da faixa"))
+                    .etapa("pesos")?,
             ),
             _ => (padrao, 0),
         };
@@ -1404,22 +1555,26 @@ fn preenche_pesos_croma(
     offsets_saida: &mut [[i16; 2]; 32],
     lista: &[PesoRef],
     padrao: i16,
-) -> Result<(), H264Error> {
+) -> Result<(), FalhaVa> {
     *flag = lista.iter().any(|p| p.croma_explicito) as u8;
     for (i, slot) in pesos_saida.iter_mut().enumerate() {
         let (peso, offset) = match lista.get(i) {
             Some(p) if p.croma_explicito => (
                 [
                     i16::try_from(p.peso_croma[0])
-                        .map_err(|_| H264Error::Invalid("peso fora da faixa"))?,
+                        .map_err(|_| H264Error::Invalid("peso fora da faixa"))
+                        .etapa("pesos")?,
                     i16::try_from(p.peso_croma[1])
-                        .map_err(|_| H264Error::Invalid("peso fora da faixa"))?,
+                        .map_err(|_| H264Error::Invalid("peso fora da faixa"))
+                        .etapa("pesos")?,
                 ],
                 [
                     i16::try_from(p.offset_croma[0])
-                        .map_err(|_| H264Error::Invalid("offset fora da faixa"))?,
+                        .map_err(|_| H264Error::Invalid("offset fora da faixa"))
+                        .etapa("pesos")?,
                     i16::try_from(p.offset_croma[1])
-                        .map_err(|_| H264Error::Invalid("offset fora da faixa"))?,
+                        .map_err(|_| H264Error::Invalid("offset fora da faixa"))
+                        .etapa("pesos")?,
                 ],
             ),
             _ => ([padrao, padrao], [0, 0]),
@@ -1438,7 +1593,7 @@ fn monta_slice_param(
     l0: &[FotoRef],
     l1: &[FotoRef],
     dados_len: usize,
-) -> Result<VaSliceParamH264, H264Error> {
+) -> Result<VaSliceParamH264, FalhaVa> {
     let mut ref_pic_list0 = [VaPictureH264::invalida(); 32];
     for (slot, r) in ref_pic_list0.iter_mut().zip(l0.iter()) {
         *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
@@ -1449,12 +1604,15 @@ fn monta_slice_param(
     }
     let mut param = VaSliceParamH264 {
         slice_data_size: u32::try_from(dados_len)
-            .map_err(|_| H264Error::Invalid("fatia longa demais"))?,
+            .map_err(|_| H264Error::Invalid("fatia longa demais"))
+            .etapa("slice_param")?,
         slice_data_flag: VA_SLICE_DATA_FLAG_ALL,
         slice_data_bit_offset: u16::try_from(8 + fatia.bits_cabecalho)
-            .map_err(|_| H264Error::Invalid("cabeçalho longo demais"))?,
+            .map_err(|_| H264Error::Invalid("cabeçalho longo demais"))
+            .etapa("slice_param")?,
         first_mb_in_slice: u16::try_from(fatia.primeiro_mb)
-            .map_err(|_| H264Error::Invalid("first_mb fora da faixa"))?,
+            .map_err(|_| H264Error::Invalid("first_mb fora da faixa"))
+            .etapa("slice_param")?,
         slice_type: fatia.tipo,
         direct_spatial: fatia.direta_espacial as u8,
         num_ref_l0: (fatia.num_ref_l0 - 1) as u8,
@@ -1581,6 +1739,115 @@ mod tests {
         assert_eq!(nv12_to_bgr(&y, &uv, 2, 2, 4), esperado.to_vec());
     }
 
+    /// Stub único dos símbolos da libva no decodificador falso: se um
+    /// dia for chamado, o teste quebra em vez de pular para nulo.
+    unsafe extern "C" fn stub_va() -> c_int {
+        unreachable!("decodificador falso não chama a libva")
+    }
+
+    /// Símbolos falsos (todos apontam para o [`stub_va`]).
+    fn funcoes_falsas() -> FuncoesVa {
+        // SAFETY: endereço de código válido, nunca chamado; só preenche
+        // a struct no teste de motivo.
+        unsafe {
+            let ponta = stub_va as *const ();
+            FuncoesVa {
+                terminar: std::mem::transmute::<*const (), VaTerminarFn>(ponta),
+                max_entrypoints: std::mem::transmute::<*const (), VaMaxEntrypointsFn>(ponta),
+                entrypoints: std::mem::transmute::<*const (), VaEntrypointsFn>(ponta),
+                atribs: std::mem::transmute::<*const (), VaAtribsFn>(ponta),
+                cria_config: std::mem::transmute::<*const (), VaCriaConfigFn>(ponta),
+                destroi_config: std::mem::transmute::<*const (), VaDestroiConfigFn>(ponta),
+                cria_surfaces: std::mem::transmute::<*const (), VaCriaSurfacesFn>(ponta),
+                destroi_surfaces: std::mem::transmute::<*const (), VaDestroiSurfacesFn>(ponta),
+                cria_contexto: std::mem::transmute::<*const (), VaCriaContextoFn>(ponta),
+                destroi_contexto: std::mem::transmute::<*const (), VaDestroiContextoFn>(ponta),
+                cria_buffer: std::mem::transmute::<*const (), VaCriaBufferFn>(ponta),
+                destroi_buffer: std::mem::transmute::<*const (), VaDestroiBufferFn>(ponta),
+                comeca_quadro: std::mem::transmute::<*const (), VaComecaQuadroFn>(ponta),
+                envia_quadro: std::mem::transmute::<*const (), VaEnviaQuadroFn>(ponta),
+                termina_quadro: std::mem::transmute::<*const (), VaTerminaQuadroFn>(ponta),
+                sincroniza: std::mem::transmute::<*const (), VaSincronizaFn>(ponta),
+                sincroniza2: None,
+                deriva_imagem: std::mem::transmute::<*const (), VaDerivaImagemFn>(ponta),
+                pega_imagem: std::mem::transmute::<*const (), VaPegaImagemFn>(ponta),
+                cria_imagem: std::mem::transmute::<*const (), VaCriaImagemFn>(ponta),
+                destroi_imagem: std::mem::transmute::<*const (), VaDestroiImagemFn>(ponta),
+                max_formatos: std::mem::transmute::<*const (), VaMaxFormatosFn>(ponta),
+                formatos: std::mem::transmute::<*const (), VaFormatosFn>(ponta),
+                mapeia: std::mem::transmute::<*const (), VaMapeiaFn>(ponta),
+                desmapeia: std::mem::transmute::<*const (), VaDesmapeiaFn>(ponta),
+            }
+        }
+    }
+
+    /// Um decodificador VA-API falso (sem GPU): só os caminhos que
+    /// falham antes de qualquer chamada da libva são seguros nele (o
+    /// resto cai no [`stub_va`]). `None` quando nem a libc abre.
+    fn decodificador_falso() -> Option<VaapiDecoder> {
+        let abre = || {
+            ["libc.so.6", "libc.dylib", "libSystem.B.dylib"]
+                .iter()
+                .find_map(|nome| unsafe { libloading::Library::new(nome) }.ok())
+        };
+        // Qualquer arquivo legível serve de dono do `_drm` (nunca lido).
+        let drm = std::fs::File::open(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
+        )
+        .ok()?;
+        Some(VaapiDecoder {
+            _va: abre()?,
+            _va_drm: abre()?,
+            _drm: drm,
+            funcoes: funcoes_falsas(),
+            ecra: std::ptr::null_mut(),
+            perfis: Vec::new(),
+            sessao: None,
+            sps: None,
+            pps: None,
+            dpb: None,
+            fila: VecDeque::new(),
+            ultimo_motivo: None,
+        })
+    }
+
+    #[test]
+    fn motivo_formata_etapa_e_status() {
+        let chamada = MotivoVaapi {
+            etapa: "vaCreateConfig",
+            status: -1,
+        };
+        assert_eq!(chamada.to_string(), "vaCreateConfig (status VA -1)");
+        let sintaxe = MotivoVaapi {
+            etapa: "parse_sps",
+            status: 0,
+        };
+        assert_eq!(sintaxe.to_string(), "parse_sps (status VA 0)");
+    }
+
+    #[test]
+    fn decode_falho_registra_motivo_sem_gpu() {
+        // Fatia sem parâmetros: falha no parse, antes de qualquer chamada
+        // da libva — segura no decodificador falso. O erro público segue
+        // `Unsupported` (a queda para o programa não muda); o motivo
+        // interno diz a etapa.
+        let mut falso = match decodificador_falso() {
+            Some(falso) => falso,
+            None => {
+                eprintln!("SKIP decode_falho_registra_motivo: sem libc");
+                return;
+            }
+        };
+        assert!(falso.ultimo_motivo.is_none());
+        let au = [0, 0, 0, 1, 0x41, 0xAA, 0xBB];
+        let erro = falso.decode(&au).unwrap_err();
+        assert_eq!(erro, H264Error::Unsupported);
+        let motivo = falso.ultimo_motivo.expect("falha registra o motivo");
+        assert_eq!(motivo.etapa, "parametros");
+        assert_eq!(motivo.status, 0);
+        assert!(falso.motivo_texto().contains("parametros"));
+    }
+
     #[test]
     fn va_config_attrib_espelha_o_va_h() {
         // `VAConfigAttrib` do `va.h`: `{ VAConfigAttribType tipo; uintptr_t
@@ -1682,15 +1949,27 @@ mod tests {
         assert_eq!((v >> 4) & 1, u32::from(sps.gaps_ok), "gaps no bit 4");
         assert_eq!((v >> 5) & 1, 1, "frame_mbs_only no bit 5");
         assert_eq!((v >> 6) & 1, 0, "mb_adaptive zerado no bit 6");
-        assert_eq!((v >> 7) & 1, u32::from(sps.direct_8x8), "direct_8x8 no bit 7");
+        assert_eq!(
+            (v >> 7) & 1,
+            u32::from(sps.direct_8x8),
+            "direct_8x8 no bit 7"
+        );
         assert_eq!((v >> 8) & 1, u32::from(sps.nivel >= 31), "MinLuma no bit 8");
-        assert_eq!((v >> 9) & 0xF, sps.log2_max_frame_num - 4, "log2_frame 9-12");
+        assert_eq!(
+            (v >> 9) & 0xF,
+            sps.log2_max_frame_num - 4,
+            "log2_frame 9-12"
+        );
         assert_eq!((v >> 13) & 0x3, u32::from(sps.poc_tipo), "poc_tipo 13-14");
         if sps.poc_tipo == 0 {
             assert_eq!((v >> 15) & 0xF, sps.log2_max_poc_lsb - 4, "log2_poc 15-18");
         }
         if sps.poc_tipo == 1 {
-            assert_eq!((v >> 19) & 1, u32::from(sps.delta_poc_zero), "delta_zero 19");
+            assert_eq!(
+                (v >> 19) & 1,
+                u32::from(sps.delta_poc_zero),
+                "delta_zero 19"
+            );
         }
     }
 
@@ -1775,11 +2054,19 @@ mod tests {
         quadros
     }
 
-    /// Decodifica todas as AUs no hardware + dreno (cap no dreno).
+    /// Decodifica todas as AUs no hardware + dreno (cap no dreno). No
+    /// pânico vai o motivo interno (etapa + status VA), não só o
+    /// `Unsupported` público.
     fn decodifica_hardware(decodificador: &mut VaapiDecoder, aus: &[&[u8]]) -> Vec<Frame> {
         let mut quadros = Vec::new();
         for au in aus {
-            if let Some(quadro) = decodificador.decode(au).expect("hardware decodifica a AU") {
+            let pronto = decodificador.decode(au).unwrap_or_else(|erro| {
+                panic!(
+                    "hardware decodifica a AU: {erro:?} [{}]",
+                    decodificador.motivo_texto()
+                )
+            });
+            if let Some(quadro) = pronto {
                 quadros.push(quadro);
             }
         }
