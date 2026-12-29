@@ -21,6 +21,10 @@ thiserror = { workspace = true }
 [dev-dependencies]
 # Expõe o `FakeOutput` do `audio-out` para o teste da bomba de áudio.
 audio-out = { workspace = true, features = ["test-support"] }
+# `malloc_trim` no teste de loop: devolve as páginas livres antes de cada
+# amostra de RSS (já no grafo via `audio-out`/app; nada novo no lock).
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+libc = { workspace = true }
 
 [lints]
 workspace = true
