@@ -680,8 +680,8 @@ pub fn parse_pps(rbsp: &[u8], sps: &Sps) -> Result<Pps, H264Error> {
 }
 
 /// Uma operação de modificação de lista de refs (8.2.4.3): `(idc, valor)`,
-/// onde `idc` 0 carrega `abs_diff_pic_num_minus1` e 1 `long_term_pic_num`
-/// (o x264 emite `idc = 1` sem refs longas; a DPB pula sem alvo).
+/// onde `idc` 0/1 carrega `abs_diff_pic_num_minus1` (curto prazo para
+/// trás/frente) e 2 `long_term_pic_num` (a DPB pula sem alvo longo).
 pub type OpModLista = (u8, u32);
 
 /// Peso de uma referência na tabela de pesos (7.3.3.2).

@@ -217,12 +217,24 @@ impl<Q> Dpb<Q> {
             l1 = Self::como_refs(&depois);
             l1.extend(Self::como_refs(&antes));
         }
-        Self::aplica_mod(&mut l0, &fatia.mod_l0, fatia.frame_num, self.max_frame);
+        l0 = Self::aplica_mod(
+            &l0,
+            &fatia.mod_l0,
+            fatia.frame_num,
+            self.max_frame,
+            fatia.num_ref_l0 as usize,
+        );
         if fatia.tipo == 1 {
-            Self::aplica_mod(&mut l1, &fatia.mod_l1, fatia.frame_num, self.max_frame);
+            l1 = Self::aplica_mod(
+                &l1,
+                &fatia.mod_l1,
+                fatia.frame_num,
+                self.max_frame,
+                fatia.num_ref_l1 as usize,
+            );
+        } else {
+            l1.truncate(fatia.num_ref_l1 as usize);
         }
-        l0.truncate(fatia.num_ref_l0 as usize);
-        l1.truncate(fatia.num_ref_l1 as usize);
         (l0, l1)
     }
 
@@ -241,38 +253,48 @@ impl<Q> Dpb<Q> {
             .collect()
     }
 
-    /// Aplica a modificação de lista (8.2.4.3): cada operação puxa a ref
-    /// de `PicNum` alvo para a posição da vez. Operação sem alvo na DPB
-    /// é pulada (o x264 emite `idc = 1` sem refs longas e redundâncias
-    /// sem alvo; decoders lenientes pulam igual).
+    /// Aplica a modificação de lista (8.2.4.3) com a semântica do
+    /// ffmpeg: `idc = 0` subtrai e `idc = 1` SOMA no `pred` (curto prazo
+    /// para frente — `idc = 2` é que mira longa); o alvo envolve módulo
+    /// `MaxFrameNum` e é procurado por `frame_num` na lista inicial
+    /// inteira; cada acerto INSERE uma cópia na posição da vez,
+    /// deslocando o resto à direita dentro dos ativos (a lista cresce
+    /// com duplicatas, sem buraco inválido). O x264 conta com isso: toda
+    /// P da high-bf3 reafirma a cabeça com `(0, MaxFrameNum-1)`, que
+    /// envolve e duplica a primeira ref. Alvo ausente é pulado sem
+    /// consumir o índice (decoder leniente); `idc = 2` sempre pula (a
+    /// marcação longa cai em `Unsupported` no parse, sem longa na DPB).
     fn aplica_mod(
-        lista: &mut Vec<FotoRef>,
+        inicial: &[FotoRef],
         ops: &[super::bitstream::OpModLista],
         frame_num: u32,
         max_frame: u32,
-    ) {
-        let mut pred = frame_num as i64;
+        ativos: usize,
+    ) -> Vec<FotoRef> {
+        let mut lista = inicial.to_vec();
+        let mut pred = i64::from(frame_num);
         let mut destino = 0usize;
         for &(idc, valor) in ops {
-            // `idc = 1` mira refs longas: sem nenhuma na DPB (marcação
-            // longa cai em `Unsupported` no parse), sempre pula.
-            let alvo = if idc == 0 {
-                let alvo = pred - (valor as i64 + 1);
-                pred = alvo;
-                alvo
+            if destino >= ativos {
+                break;
+            }
+            if idc == 2 {
+                continue;
+            }
+            if idc == 0 {
+                pred -= i64::from(valor) + 1;
             } else {
+                pred += i64::from(valor) + 1;
+            }
+            let alvo = pred.rem_euclid(i64::from(max_frame)) as u32;
+            let Some(foto) = inicial.iter().find(|r| r.frame_num == alvo).copied() else {
                 continue;
             };
-            let Some(pos) = lista
-                .iter()
-                .position(|r| pic_num(r.frame_num, frame_num, max_frame) as i64 == alvo)
-            else {
-                continue;
-            };
-            let foto = lista.remove(pos);
             lista.insert(destino.min(lista.len()), foto);
             destino += 1;
         }
+        lista.truncate(ativos);
+        lista
     }
 
     /// Todas as refs de curto prazo, da mais nova à mais antiga
@@ -815,27 +837,208 @@ mod tests {
         }
     }
 
+    /// Uma DPB com as refs `(frame_num, poc)` dadas (quadro/surface
+    /// sintéticos; Deslizante, sem expulsar: até 4 refs com folga).
+    fn dpb_com_refs(sps: &Sps, refs: &[(u32, i32)]) -> Dpb<usize> {
+        let mut dpb = Dpb::novo(sps);
+        for (indice, &(frame_num, poc)) in refs.iter().enumerate() {
+            let fatia = fatia_p_sintetica(frame_num);
+            dpb.insere(&fatia, false, 1, poc, indice, 100 + indice as u32)
+                .unwrap();
+        }
+        dpb
+    }
+
+    /// Uma fatia P com as modificações de L0 dadas (o resto sintético).
+    fn fatia_p_mods(frame_num: u32, num_ref_l0: u32, mods: Vec<(u8, u32)>) -> Fatia {
+        Fatia {
+            frame_num,
+            num_ref_l0,
+            mod_l0: mods,
+            ..fatia_p_sintetica(frame_num)
+        }
+    }
+
+    /// A L0 como pares `(frame_num, poc)` (surface é id local).
+    fn achata_lista(l0: &[FotoRef]) -> Vec<(u32, i32)> {
+        l0.iter().map(|r| (r.frame_num, r.poc)).collect()
+    }
+
     #[test]
-    fn modificacao_sem_alvo_e_pulada() {
-        // A high-bf3 au14 (P fn 9) carrega `mod_l0 = [(0,1),(0,15),(1,0),
-        // (0,1)]`: a 1ª op põe a fn 7 na frente (intenção clara do x264) e
-        // as demais não resolvem (sem longa na DPB, PicNum fora da faixa)
-        // — decoders lenientes (ffmpeg) pulam: a L0 abre na fn 7.
+    fn mod_lista_reafirma_duplicando_a_cabeca() {
+        // Padrão x264 da high au03 (P fn 2, refs fn 0/1): `[(0,0),(0,15),
+        // (0,0)]` — a 2ª op (`pred - 16`) envolve módulo `MaxFrameNum` e
+        // reafirma a mesma ref, e cada op INSERE deslocando à direita
+        // (cópia, como o ffmpeg): a L0 enche os 3 ativos com a fn 1
+        // duplicada, sem buraco inválido para a VA.
+        let (sps, _) = fatias_da_fixture("high-bf3-640.h264");
+        let dpb = dpb_com_refs(&sps, &[(0, 0), (1, 4)]);
+        let fatia = fatia_p_mods(2, 3, vec![(0, 0), (0, 15), (0, 0)]);
+        let (l0, _) = dpb.listas_ref(&fatia, 8);
+        assert_eq!(achata_lista(&l0), [(1, 4), (1, 4), (0, 0)]);
+    }
+
+    #[test]
+    fn mod_lista_idc1_soma_e_envolve() {
+        // Padrão x264 da high au14 (P fn 9): `[(0,1),(0,15),(1,0),(0,1)]`
+        // — `idc = 1` é curto prazo para frente (SOMA, 8.2.4.3.2), não
+        // longo prazo; com a volta módulo 16 as 4 ops acertam (7, 7, 8,
+        // 6): `[(7,26),(7,26),(8,22),(6,20)]`, como o trace do ffmpeg.
+        let (sps, _) = fatias_da_fixture("high-bf3-640.h264");
+        let dpb = dpb_com_refs(&sps, &[(6, 20), (7, 26), (8, 22)]);
+        let fatia = fatia_p_mods(9, 4, vec![(0, 1), (0, 15), (1, 0), (0, 1)]);
+        let (l0, _) = dpb.listas_ref(&fatia, 30);
+        assert_eq!(
+            achata_lista(&l0),
+            [(7, 26), (7, 26), (8, 22), (6, 20)]
+        );
+    }
+
+    #[test]
+    fn mod_lista_idc1_puro_soma() {
+        // `idc = 1` mínimo: atual fn 8, `[(0,1),(1,0)]` acerta fn 6
+        // (`8-2`) e depois fn 7 (`6+1`), inserindo cada uma na sua vez.
+        let (sps, _) = fatias_da_fixture("high-bf3-640.h264");
+        let dpb = dpb_com_refs(&sps, &[(5, 50), (6, 60), (7, 70)]);
+        let fatia = fatia_p_mods(8, 3, vec![(0, 1), (1, 0)]);
+        let (l0, _) = dpb.listas_ref(&fatia, 80);
+        assert_eq!(achata_lista(&l0), [(6, 60), (7, 70), (7, 70)]);
+    }
+
+    #[test]
+    fn mod_lista_sem_alvo_pula_sem_consumir_indice() {
+        // Alvo fora da DPB é pulado (decoder leniente) SEM consumir o
+        // índice de inserção: `[(0,50),(0,14)]` na fn 8 erra a fn 5 e
+        // depois acerta a fn 6 na posição 0 (não na 1).
+        let (sps, _) = fatias_da_fixture("high-bf3-640.h264");
+        let dpb = dpb_com_refs(&sps, &[(6, 60), (7, 70)]);
+        let fatia = fatia_p_mods(8, 2, vec![(0, 50), (0, 14)]);
+        let (l0, _) = dpb.listas_ref(&fatia, 80);
+        assert_eq!(achata_lista(&l0), [(6, 60), (7, 70)]);
+    }
+
+    #[test]
+    fn mod_lista_idc2_longo_prazo_e_pulado() {
+        // `idc = 2` mira refs longas: sem nenhuma na DPB, pula sem mexer
+        // no `pred` (a op seguinte parte do mesmo `pred`).
+        let (sps, _) = fatias_da_fixture("high-bf3-640.h264");
+        let dpb = dpb_com_refs(&sps, &[(6, 60), (7, 70)]);
+        let fatia = fatia_p_mods(8, 2, vec![(2, 0), (0, 1)]);
+        let (l0, _) = dpb.listas_ref(&fatia, 80);
+        assert_eq!(achata_lista(&l0), [(6, 60), (7, 70)]);
+    }
+
+    #[test]
+    fn mod_lista_com_volta_de_frame_num() {
+        // Padrão x264 da high au26 (P fn 0, após a volta 15→0):
+        // `[(0,0),(0,15),(0,1),(1,0)]` mira (15, 15, 13, 14) no espaço de
+        // `frame_num` (módulo 16): `[(15,50),(15,50),(13,46),(14,42)]`.
+        let (sps, _) = fatias_da_fixture("high-bf3-640.h264");
+        let dpb = dpb_com_refs(&sps, &[(13, 46), (14, 42), (15, 50)]);
+        let fatia = fatia_p_mods(0, 4, vec![(0, 0), (0, 15), (0, 1), (1, 0)]);
+        let (l0, _) = dpb.listas_ref(&fatia, 58);
+        assert_eq!(
+            achata_lista(&l0),
+            [(15, 50), (15, 50), (13, 46), (14, 42)]
+        );
+    }
+
+    #[test]
+    fn modificacao_high_au14_resolve_com_a_volta() {
+        // A high au14 (P fn 9) carrega `[(0,1),(0,15),(1,0),(0,1)]`: com a
+        // volta módulo 16 e o `idc = 1` somando, as 4 ops acertam as fns
+        // (7, 7, 8, 6) — a L0 cheia, como o trace do ffmpeg.
         let (sps, fatias) = fatias_da_fixture("high-bf3-640.h264");
         let mut dpb = Dpb::novo(&sps);
         for (indice, (idr, ref_idc, fatia)) in fatias.iter().enumerate().take(15) {
             let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
             if indice == 14 {
                 assert_eq!((fatia.frame_num, fatia.tipo), (9, 0));
+                assert_eq!(fatia.mod_l0, [(0, 1), (0, 15), (1, 0), (0, 1)]);
                 let (l0, _) = dpb.listas_ref(fatia, poc);
-                assert_eq!(l0[0].frame_num, 7, "au14: mod põe a fn 7 na frente");
-                assert_eq!(l0[0].poc, 26);
+                assert_eq!(
+                    achata_lista(&l0),
+                    [(7, 26), (7, 26), (8, 22), (6, 20)],
+                    "au14: volta + idc1 resolve as 4 ops"
+                );
                 return;
             }
             dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
                 .unwrap();
         }
         unreachable!("a au14 existe na fixture");
+    }
+
+    #[test]
+    fn l0_da_high_igual_ao_ffmpeg() {
+        // As L0 das 18 fatias P da high-bf3, `(frame_num, poc)` contra o
+        // trace do ffmpeg na mesma GPU (decode order; POC sem o +65536) —
+        // mais 2 Bs de guarda (a B-ref au12 e a au28 com L1 dupla).
+        let (sps, fatias) = fatias_da_fixture("high-bf3-640.h264");
+        let esperadas: &[(usize, &[(u32, i32)])] = &[
+            (3, &[(1, 4), (1, 4), (0, 0)]),
+            (5, &[(2, 8), (2, 8), (1, 4), (0, 0)]),
+            (6, &[(3, 10), (3, 10), (2, 8), (1, 4), (0, 0)]),
+            (7, &[(4, 12), (4, 12), (3, 10), (2, 8), (1, 4)]),
+            (9, &[(5, 16), (5, 16), (4, 12), (3, 10)]),
+            (11, &[(6, 20), (6, 20), (5, 16), (4, 12)]),
+            (14, &[(7, 26), (7, 26), (8, 22), (6, 20)]),
+            (16, &[(9, 30), (9, 30), (7, 26), (8, 22)]),
+            (19, &[(10, 36), (10, 36), (11, 32), (9, 30)]),
+            (21, &[(12, 40), (12, 40), (10, 36), (11, 32)]),
+            (24, &[(13, 46), (13, 46), (14, 42), (12, 40)]),
+            (26, &[(15, 50), (15, 50), (13, 46), (14, 42)]),
+            (30, &[(0, 58), (0, 58), (1, 54), (15, 50)]),
+            (34, &[(2, 66), (2, 66), (3, 62), (0, 58)]),
+            (36, &[(4, 70), (4, 70), (2, 66), (3, 62)]),
+            (38, &[(5, 74), (5, 74), (4, 70), (2, 66)]),
+            (40, &[(6, 78), (6, 78), (5, 74), (4, 70)]),
+            (42, &[(7, 82), (7, 82), (6, 78), (5, 74)]),
+        ];
+        let mut dpb = Dpb::novo(&sps);
+        for (indice, (idr, ref_idc, fatia)) in fatias.iter().enumerate() {
+            let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+            let (l0, l1) = dpb.listas_ref(fatia, poc);
+            if indice == 12 {
+                assert_eq!(achata_lista(&l0), [(6, 20), (5, 16), (4, 12)], "au12 L0");
+                assert_eq!(achata_lista(&l1), [(7, 26)], "au12 L1");
+            }
+            if indice == 28 {
+                assert_eq!(achata_lista(&l0), [(15, 50)], "au28 L0");
+                assert_eq!(achata_lista(&l1), [(1, 54), (0, 58)], "au28 L1");
+            }
+            if let Some((_, quero)) = esperadas.iter().find(|(i, _)| *i == indice) {
+                assert_eq!(fatia.tipo, 0, "au{indice} é P");
+                assert_eq!(achata_lista(&l0), quero.to_vec(), "au{indice}: L0");
+            }
+            dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn tmp_despejo_high() {
+        // TEMPORÁRIO (diagnóstico F10): despeja parse + DPB da high-bf3.
+        let (sps, fatias) = fatias_da_fixture("high-bf3-640.h264");
+        eprintln!(
+            "SPS perfil={} log2fn={} poc_tipo={} num_ref={} max_reorder={}",
+            sps.perfil, sps.log2_max_frame_num, sps.poc_tipo, sps.num_ref_frames, sps.max_reorder
+        );
+        let mut dpb = Dpb::novo(&sps);
+        for (i, (idr, ref_idc, f)) in fatias.iter().enumerate() {
+            let poc = dpb.calcula_poc(f, *idr, *ref_idc);
+            let (l0, l1) = dpb.listas_ref(f, poc);
+            let refs = dpb.refs_curtas(f.frame_num);
+            let ach = |v: Vec<super::FotoRef>| {
+                v.iter().map(|r| (r.frame_num, r.poc)).collect::<Vec<_>>()
+            };
+            eprintln!(
+                "au{i:02} idr={idr} ref={ref_idc} tipo={} fn={} poc={poc:3} nL0={} nL1={} modL0={:?} modL1={:?} mmco={:?}\n     refs={:?}\n     L0={:?} L1={:?}",
+                f.tipo, f.frame_num, f.num_ref_l0, f.num_ref_l1, f.mod_l0, f.mod_l1, f.marcacao,
+                ach(refs), ach(l0), ach(l1),
+            );
+            dpb.insere(f, *idr, *ref_idc, poc, i, i as u32).unwrap();
+        }
     }
 
     #[test]
