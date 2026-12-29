@@ -1,0 +1,245 @@
+//! Governador de qualidade da capa animada: reduz a resolução do
+//! `loop` quando a descodificação atrasa e desiste no nível mais baixo.
+
+/// Escada de larguras-alvo (px) da capa animada, do nível mais alto ao mais baixo.
+pub const LADDER: [u32; 4] = [1280, 750, 640, 320];
+
+/// Nome do ficheiro onde o nível persiste dentro do diretório de estado.
+const TIER_FILE: &str = "video_tier";
+
+/// Quantas observações lentas seguidas disparam a descida de nível.
+const SLOW_STREAK: u32 = 30;
+
+/// Peso da média móvel exponencial da descodificação.
+const EMA_ALPHA: f64 = 0.2;
+
+/// Validade do nível guardado em disco.
+const TIER_TTL: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Decisão do governador após uma observação de descodificação.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decision {
+    /// Manter o nível atual.
+    Keep,
+    /// Descer um nível na escada.
+    StepDown,
+    /// Já no nível mais baixo: desistir do `loop` animado.
+    GiveUp,
+}
+
+/// Governador de qualidade: média móvel da descodificação contra o
+/// orçamento do ritmo (`1000/fps`) e descida de nível após 30
+/// observações lentas seguidas.
+#[derive(Debug)]
+pub struct Governor {
+    tier: usize,
+    budget_ms: f64,
+    ema_ms: f64,
+    streak: u32,
+}
+
+impl Governor {
+    /// Novo governador no `start_tier` (limitado à escada) com o ritmo
+    /// `fps` (saneado por [`crate::video_cover::effective_fps`]).
+    pub fn new(start_tier: usize, fps: f64) -> Self {
+        let fps = crate::video_cover::effective_fps(fps);
+        Self {
+            tier: start_tier.min(LADDER.len() - 1),
+            budget_ms: 1000.0 / fps,
+            ema_ms: 0.0,
+            streak: 0,
+        }
+    }
+
+    /// Regista uma descodificação e devolve a decisão. A primeira
+    /// observação funda a média; a sequência lenta zera quando a média
+    /// volta para dentro do orçamento.
+    pub fn observe(&mut self, decode: std::time::Duration) -> Decision {
+        let ms = decode.as_secs_f64() * 1000.0;
+        self.ema_ms = if self.ema_ms == 0.0 {
+            ms
+        } else {
+            EMA_ALPHA * ms + (1.0 - EMA_ALPHA) * self.ema_ms
+        };
+        if self.ema_ms > self.budget_ms {
+            self.streak += 1;
+        } else {
+            self.streak = 0;
+            return Decision::Keep;
+        }
+        if self.streak >= SLOW_STREAK {
+            self.streak = 0;
+            if self.tier + 1 >= LADDER.len() {
+                return Decision::GiveUp;
+            }
+            self.tier += 1;
+            return Decision::StepDown;
+        }
+        Decision::Keep
+    }
+
+    /// Nível atual na escada (0 = mais alto).
+    pub fn tier(&self) -> usize {
+        self.tier
+    }
+
+    /// Largura-alvo (px) do nível atual.
+    pub fn pixels(&self) -> u32 {
+        LADDER[self.tier]
+    }
+
+    /// Verdade quando a média está folgada (≤ 0.7×orçamento): mostra
+    /// todos os quadros em vez de saltar para acompanhar o relógio.
+    pub fn show_all_frames(&self) -> bool {
+        self.ema_ms <= 0.7 * self.budget_ms
+    }
+}
+
+/// Nível inicial: programa por programa cai para o mais baixo; senão
+/// usa o guardado (quando válido) ou o mais alto.
+pub fn start_tier(software_adapter: bool, saved: Option<usize>) -> usize {
+    if software_adapter {
+        return LADDER.len() - 1;
+    }
+    match saved {
+        Some(tier) if tier < LADDER.len() => tier,
+        _ => 0,
+    }
+}
+
+/// Lê o nível guardado em `dir/video_tier`: `None` quando falta,
+/// está corrompido, fora da escada ou mais velho que 7 dias.
+pub fn load_tier(dir: &std::path::Path) -> Option<usize> {
+    let path = dir.join(TIER_FILE);
+    let meta = std::fs::metadata(&path).ok()?;
+    if let Ok(modified) = meta.modified()
+        && let Ok(age) = std::time::SystemTime::now().duration_since(modified)
+        && age > TIER_TTL
+    {
+        return None;
+    }
+    let raw = std::fs::read_to_string(&path).ok()?;
+    let tier: usize = raw.trim().parse().ok()?;
+    if tier < LADDER.len() {
+        Some(tier)
+    } else {
+        None
+    }
+}
+
+/// Guarda o nível em `dir/video_tier` (melhor esforço, sem erro).
+pub fn save_tier(dir: &std::path::Path, tier: usize) {
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    std::fs::write(dir.join(TIER_FILE), tier.to_string()).ok();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn keeps_when_fast() {
+        let mut gov = Governor::new(0, 30.0);
+        for _ in 0..100 {
+            assert!(matches!(
+                gov.observe(Duration::from_millis(3)),
+                Decision::Keep
+            ));
+        }
+        assert!(gov.show_all_frames());
+    }
+
+    #[test]
+    fn steps_down_when_slow() {
+        let mut gov = Governor::new(0, 30.0);
+        for _ in 0..29 {
+            gov.observe(Duration::from_millis(80));
+        }
+        assert!(matches!(
+            gov.observe(Duration::from_millis(80)),
+            Decision::StepDown
+        ));
+        assert_eq!(gov.tier(), 1);
+        assert_eq!(gov.pixels(), 750);
+    }
+
+    #[test]
+    fn gives_up_at_lowest() {
+        let mut gov = Governor::new(LADDER.len() - 1, 30.0);
+        for _ in 0..29 {
+            gov.observe(Duration::from_millis(80));
+        }
+        assert!(matches!(
+            gov.observe(Duration::from_millis(80)),
+            Decision::GiveUp
+        ));
+        assert_eq!(gov.tier(), LADDER.len() - 1);
+        assert_eq!(gov.pixels(), 320);
+    }
+
+    #[test]
+    fn no_flap_on_spike() {
+        let mut gov = Governor::new(0, 30.0);
+        for _ in 0..10 {
+            assert!(matches!(
+                gov.observe(Duration::from_millis(3)),
+                Decision::Keep
+            ));
+        }
+        assert!(matches!(
+            gov.observe(Duration::from_millis(80)),
+            Decision::Keep
+        ));
+        for _ in 0..10 {
+            assert!(matches!(
+                gov.observe(Duration::from_millis(3)),
+                Decision::Keep
+            ));
+        }
+    }
+
+    #[test]
+    fn start_tier_software_is_lowest() {
+        assert_eq!(start_tier(true, Some(0)), LADDER.len() - 1);
+        assert_eq!(start_tier(true, None), LADDER.len() - 1);
+        assert_eq!(start_tier(false, Some(2)), 2);
+        assert_eq!(start_tier(false, None), 0);
+    }
+
+    fn unique_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "talune-video-quality-{}-{}-{}",
+            std::process::id(),
+            tag,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn tier_file_roundtrip_and_corrupt_is_none() {
+        let dir = unique_dir("roundtrip");
+        assert_eq!(load_tier(&dir), None);
+        save_tier(&dir, 2);
+        assert_eq!(load_tier(&dir), Some(2));
+        std::fs::write(dir.join("video_tier"), "lixo").unwrap();
+        assert_eq!(load_tier(&dir), None);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn fps_zero_does_not_panic() {
+        let mut gov = Governor::new(0, 0.0);
+        assert!(matches!(
+            gov.observe(Duration::from_millis(3)),
+            Decision::Keep
+        ));
+    }
+}

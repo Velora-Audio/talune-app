@@ -20,6 +20,7 @@ mod theme;
 mod tray;
 mod ui;
 mod video_cover;
+mod video_quality;
 
 use gpui_kit::{AppContext, WindowBounds, px, size};
 use shell::Shell;
