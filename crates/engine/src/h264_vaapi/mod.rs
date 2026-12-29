@@ -2389,7 +2389,12 @@ mod tests {
         assert_eq!(fatia_param.slice_data_flag, VA_SLICE_DATA_FLAG_ALL);
         assert_eq!(fatia_param.slice_type, 2);
         assert_eq!(fatia_param.first_mb_in_slice, 0);
-        assert!(fatia_param.slice_data_bit_offset > 8);
+        // O trace do ffmpeg na mesma imagem e GPU (`ff.trace.*.thd-0x000fb769`):
+        // fatia I não carrega `cabac_init_idc` (7.3.3), então o qp_delta é 1
+        // e o `slice_data()` começa no bit 36 (1 a menos que o parse errado).
+        assert_eq!(fatia.cabac_init_idc, 0);
+        assert_eq!(fatia.qp_delta, 1);
+        assert_eq!(fatia_param.slice_data_bit_offset, 36);
         // O deslocamento bruto nunca é menor que o do RBSP (a prevenção
         // só soma bits).
         assert!(u32::from(fatia_param.slice_data_bit_offset) >= 8 + fatia.bits_cabecalho as u32);

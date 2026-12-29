@@ -880,7 +880,10 @@ pub fn parse_fatia(
         Marcacao::Deslizante
     };
     let mut cabac_init_idc = 0;
-    if pps.cabac {
+    // 7.3.3: o `cabac_init_idc` só é transmitido em fatia P/B — ler em
+    // fatia I come o bit do `slice_qp_delta` e desloca o `slice_data()`
+    // (o iHD acusava DECODING_ERROR no IDR por 1 bit, ver F8).
+    if pps.cabac && tipo != 2 {
         cabac_init_idc = leitor.ler_ue()?;
         if cabac_init_idc > 2 {
             return Err(H264Error::Invalid("cabac_init_idc fora da faixa"));
