@@ -216,16 +216,16 @@ struct VaImage {
 
 const _: () = assert!(size_of::<VaImage>() == 120);
 
-/// `VAConfigAttrib` do `va.h` (`{ VAConfigAttribType; uintptr_t }`: o
-/// valor tem a largura do ponteiro, com enchimento no 64 bits).
+/// `VAConfigAttrib` do `va.h` (`{ VAConfigAttribType; uint32_t }`:
+/// 8 bytes, valor no offset 4 — onde o driver escreve os flags).
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct VaConfigAttrib {
     tipo: c_int,
-    valor: usize,
+    valor: u32,
 }
 
-const _: () = assert!(size_of::<VaConfigAttrib>() == 2 * size_of::<usize>());
+const _: () = assert!(size_of::<VaConfigAttrib>() == 8);
 
 /// `VADisplay vaGetDisplayDRM(int fd)` (libva-drm).
 type VaMostrarDrmFn = unsafe extern "C" fn(c_int) -> *mut c_void;
@@ -741,10 +741,10 @@ impl VaapiDecoder {
         if st != 0 {
             return Err(FalhaVa::va("vaGetConfigAttributes", st));
         }
-        if atrib.valor & VA_RT_FORMAT_YUV420 as usize == 0 {
+        if atrib.valor & VA_RT_FORMAT_YUV420 == 0 {
             return Err(FalhaVa::passo("formato_yuv420", H264Error::Unsupported));
         }
-        atrib.valor = VA_RT_FORMAT_YUV420 as usize;
+        atrib.valor = VA_RT_FORMAT_YUV420;
         let mut config = VA_INVALID_ID;
         // SAFETY: perfil sondado com VLD; `config` recebe o id criado.
         let st = unsafe {
@@ -1924,11 +1924,14 @@ mod tests {
 
     #[test]
     fn va_config_attrib_espelha_o_va_h() {
-        // `VAConfigAttrib` do `va.h`: `{ VAConfigAttribType tipo; uintptr_t
-        // valor; }` — o valor tem a largura do ponteiro (16 bytes no
-        // 64 bits). Com `u32` o driver escrevia fora da struct e a leitura
-        // do `VA_RT_FORMAT_YUV420` vinha zerada (sessão nunca criada).
-        assert_eq!(size_of::<VaConfigAttrib>(), 2 * size_of::<usize>());
+        // `VAConfigAttrib` do `va.h` (libva 2.24): `{ VAConfigAttribType
+        // tipo; uint32_t valor; }` — 8 bytes, com o valor no offset 4,
+        // onde o driver escreve. Com `usize` a struct tinha 16 bytes e a
+        // leitura do `VA_RT_FORMAT_YUV420` vinha zerada (sessão nunca
+        // criada, verificado na GPU real).
+        assert_eq!(size_of::<VaConfigAttrib>(), 8);
+        assert_eq!(std::mem::offset_of!(VaConfigAttrib, valor), 4);
+        assert_eq!(std::mem::offset_of!(VaConfigAttrib, tipo), 0);
     }
 
     #[test]
