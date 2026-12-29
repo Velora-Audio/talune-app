@@ -115,7 +115,6 @@ pub struct ClipView {
     posicao: Duration,
     duracao: Option<Duration>,
     volume: f32,
-    erro: Option<String>,
     progresso_bounds: Option<Bounds<Pixels>>,
     volume_bounds: Option<Bounds<Pixels>>,
     timer: u64,
@@ -133,7 +132,6 @@ impl ClipView {
                 posicao: Duration::ZERO,
                 duracao: None,
                 volume: 1.0,
-                erro: None,
                 progresso_bounds: None,
                 volume_bounds: None,
                 timer: 0,
@@ -249,7 +247,6 @@ impl ClipView {
                     mudou = true;
                 }
                 ClipEvent::Error(msg) => {
-                    self.erro = Some(msg.clone());
                     cx.emit(ClipViewEvent::Erro(msg));
                     mudou = true;
                 }
