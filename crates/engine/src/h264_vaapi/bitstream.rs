@@ -238,9 +238,9 @@ const ZIGZAG_4X4: [usize; 16] = [0, 1, 4, 8, 5, 2, 3, 6, 9, 12, 13, 10, 7, 11, 1
 /// Varredura em zigue-zague 8x8 de quadro (só progressivo chega aqui):
 /// o índice é a posição no fluxo, o valor é a posição raster da VA.
 const ZIGZAG_8X8: [usize; 64] = [
-    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27,
-    20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
-    58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
+    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20,
+    13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59,
+    52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 ];
 
 /// Matrizes padrão da tabela 7-2 em ordem raster (como a VA espera).
@@ -1302,8 +1302,12 @@ mod tests {
         assert!(ordem_8.iter().enumerate().all(|(i, &v)| i == v));
         // Lista 0 presente com valores de varredura 8..23 (delta 0 e
         // quinze 1s); a 8x8 presente com 8..71 (delta 0 e 63 1s).
-        let deltas_4 = [std::iter::once(0).chain(std::iter::repeat(1).take(15)).collect::<Vec<_>>()];
-        let deltas_8 = [std::iter::once(0).chain(std::iter::repeat(1).take(63)).collect::<Vec<_>>()];
+        let deltas_4 = [std::iter::once(0)
+            .chain(std::iter::repeat_n(1, 15))
+            .collect::<Vec<_>>()];
+        let deltas_8 = [std::iter::once(0)
+            .chain(std::iter::repeat_n(1, 63))
+            .collect::<Vec<_>>()];
         let bits = bits_matrizes(
             [true, false, false, false, false, false],
             &deltas_4,
@@ -1390,7 +1394,13 @@ mod tests {
     fn scaling_primeiro_delta_zero_usa_padrao() {
         // `useDefaultScalingMatrixFlag` (primeiro `nextScale == 0,
         // delta -8): vale o padrão 7-2 mesmo com a lista presente.
-        let bits = bits_matrizes([true, false, false, false, false, false], &[vec![-8]], false, [false, false], &[]);
+        let bits = bits_matrizes(
+            [true, false, false, false, false, false],
+            &[vec![-8]],
+            false,
+            [false, false],
+            &[],
+        );
         let mut leitor = LeitorBits::novo(&bits);
         let reserva_4x4 = [[16u8; 16]; 6];
         let reserva_8x8 = [[16u8; 64]; 2];
