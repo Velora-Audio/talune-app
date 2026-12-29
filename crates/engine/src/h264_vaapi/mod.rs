@@ -8,6 +8,9 @@
 
 use crate::h264::{DecodeError, Decoder, Frame, H264Error};
 
+mod bitstream;
+mod dpb;
+
 /// Nomes tentados ao abrir a libva, do mais específico ao genérico.
 pub const LIBVA_NAMES: &[&str] = &["libva.so.2", "libva.so"];
 /// Nomes tentados ao abrir a libva-drm (o `vaGetDisplayDRM` mora nela).

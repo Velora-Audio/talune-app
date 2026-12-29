@@ -1,0 +1,644 @@
+//! Ordem de imagem (POC) e buffer de imagens decodificadas (DPB).
+//!
+//! Puro e sem GPU: calcula o POC de cada fatia (tipos 0/1/2 da seção
+//! 8.2.1), monta as listas de referência (8.2.4.2), aplica a marcação
+//! (janela deslizante ou MMCO, 8.2.5) e solta os quadros em ordem de
+//! apresentação (bumping limitado por `max_num_reorder_frames`). A carga
+//! `Q` é genérica: no teste, o índice do quadro; na VA, o quadro lido.
+
+use std::collections::VecDeque;
+
+use super::bitstream::{Fatia, Marcacao, Sps};
+
+/// Uma foto guardada na DPB.
+pub struct Foto<Q> {
+    /// POC do quadro (Top == Bottom: só progressivo).
+    pub poc: i32,
+    /// `frame_num` do cabeçalho.
+    pub frame_num: u32,
+    /// Se ainda serve de referência.
+    pub referencia: bool,
+    /// Se já saiu para apresentação.
+    pub saiu: bool,
+    /// A imagem (vira `None` ao sair).
+    pub quadro: Option<Q>,
+    /// A surface VA (vira `None` ao perder a referência).
+    pub surface: Option<u32>,
+}
+
+/// Uma referência resolvida, pronta para os parâmetros da VA.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FotoRef {
+    /// A surface VA da foto (a DPB segue dona: libera depois).
+    pub surface: u32,
+    /// `frame_num` da foto.
+    pub frame_num: u32,
+    /// POC da foto.
+    pub poc: i32,
+}
+
+/// Um quadro pronto para apresentação, em ordem crescente de POC.
+pub struct Saida<Q> {
+    /// POC do quadro.
+    pub poc: i32,
+    /// A imagem.
+    pub quadro: Q,
+}
+
+/// O `PicNum` de curto prazo (8.2.4.1): `frame_num` com a volta
+/// relativa ao atual.
+fn pic_num(frame_num: u32, atual: u32, max_frame: u32) -> i32 {
+    if frame_num > atual {
+        frame_num as i32 - max_frame as i32
+    } else {
+        frame_num as i32
+    }
+}
+
+/// A DPB: guarda refs + pendentes, solta em ordem de apresentação.
+pub struct Dpb<Q> {
+    fotos: Vec<Foto<Q>>,
+    prev_msb: i32,
+    prev_lsb: u32,
+    prev_frame_num: u32,
+    prev_frame_offset: i32,
+    poc_tipo: u8,
+    max_frame: u32,
+    max_lsb: u32,
+    offset_nao_ref: i32,
+    offset_top_bottom: i32,
+    offset_ciclos: Vec<i32>,
+    max_reorder: usize,
+    max_refs: usize,
+}
+
+impl<Q> Dpb<Q> {
+    /// Começa vazia pelos parâmetros da sequência.
+    pub fn novo(sps: &Sps) -> Self {
+        Self {
+            fotos: Vec::new(),
+            prev_msb: 0,
+            prev_lsb: 0,
+            prev_frame_num: 0,
+            prev_frame_offset: 0,
+            poc_tipo: sps.poc_tipo,
+            max_frame: 1 << sps.log2_max_frame_num,
+            max_lsb: if sps.poc_tipo == 0 {
+                1 << sps.log2_max_poc_lsb
+            } else {
+                0
+            },
+            offset_nao_ref: sps.offset_nao_ref,
+            offset_top_bottom: sps.offset_top_bottom,
+            offset_ciclos: sps.offset_ciclos.clone(),
+            max_reorder: sps.max_reorder as usize,
+            max_refs: sps.num_ref_frames as usize,
+        }
+    }
+
+    /// O POC do quadro atual (8.2.1, só quadros; atualiza o estado —
+    /// chamar uma vez por imagem, com a primeira fatia).
+    pub fn calcula_poc(&mut self, fatia: &Fatia, idr: bool, ref_idc: u8) -> i32 {
+        match self.poc_tipo {
+            0 => self.poc_tipo0(fatia, idr),
+            1 => self.poc_tipo1(fatia, idr, ref_idc),
+            _ => self.poc_tipo2(fatia, idr),
+        }
+    }
+
+    /// POC tipo 0 (8.2.1.1).
+    fn poc_tipo0(&mut self, fatia: &Fatia, idr: bool) -> i32 {
+        let (base_msb, base_lsb) = if idr { (0, 0) } else { (self.prev_msb, self.prev_lsb) };
+        let lsb = fatia.poc_lsb;
+        let metade = self.max_lsb / 2;
+        let msb = if lsb < base_lsb && base_lsb - lsb >= metade {
+            base_msb + self.max_lsb as i32
+        } else if lsb > base_lsb && lsb - base_lsb > metade {
+            base_msb - self.max_lsb as i32
+        } else {
+            base_msb
+        };
+        let topo = msb + lsb as i32;
+        let poc = topo.min(topo + fatia.delta_poc_bottom);
+        self.prev_msb = msb;
+        self.prev_lsb = lsb;
+        poc
+    }
+
+    /// `FrameNumOffset` dos tipos 1/2 (8.2.1.2, sem MMCO 5 — rejeitado).
+    fn frame_offset(&self, fatia: &Fatia, idr: bool) -> i32 {
+        if idr {
+            0
+        } else if fatia.frame_num < self.prev_frame_num {
+            self.prev_frame_offset + self.max_frame as i32
+        } else {
+            self.prev_frame_offset
+        }
+    }
+
+    /// POC tipo 1 (8.2.1.2).
+    fn poc_tipo1(&mut self, fatia: &Fatia, idr: bool, ref_idc: u8) -> i32 {
+        let offset = self.frame_offset(fatia, idr);
+        let mut esperada = 0i64;
+        let mut abs_frame = if self.offset_ciclos.is_empty() {
+            0
+        } else {
+            offset as i64 + i64::from(fatia.frame_num)
+        };
+        if ref_idc == 0 && abs_frame > 0 {
+            abs_frame -= 1;
+        }
+        if abs_frame > 0 {
+            let ciclos = self.offset_ciclos.len() as i64;
+            let voltas = (abs_frame - 1) / ciclos;
+            let resto = ((abs_frame - 1) % ciclos) as usize;
+            esperada = voltas * self.offset_ciclos.iter().map(|o| *o as i64).sum::<i64>();
+            esperada += self.offset_ciclos[..=resto]
+                .iter()
+                .map(|o| *o as i64)
+                .sum::<i64>();
+        }
+        if ref_idc == 0 {
+            esperada += i64::from(self.offset_nao_ref);
+        }
+        let topo = esperada + i64::from(fatia.delta_poc[0]);
+        let base = esperada + i64::from(fatia.delta_poc[1]) + i64::from(self.offset_top_bottom);
+        self.prev_frame_num = fatia.frame_num;
+        self.prev_frame_offset = offset;
+        topo.min(base).clamp(i32::MIN as i64, i32::MAX as i64) as i32
+    }
+
+    /// POC tipo 2 (8.2.1.3).
+    fn poc_tipo2(&mut self, fatia: &Fatia, idr: bool) -> i32 {
+        // O offset sai antes de atualizar o anterior (recalcular depois
+        // compararia o `frame_num` com ele mesmo e perderia a volta).
+        let offset = self.frame_offset(fatia, idr);
+        self.prev_frame_num = fatia.frame_num;
+        self.prev_frame_offset = offset;
+        if idr {
+            0
+        } else {
+            2 * (offset + fatia.frame_num as i32)
+        }
+    }
+
+    /// As listas de refs da fatia (8.2.4.2, L0 e L1 — vazias em fatia I),
+    /// com as modificações do cabeçalho aplicadas e cortadas nos ativos.
+    /// Chamar antes de inserir o atual.
+    pub fn listas_ref(&self, fatia: &Fatia, poc_atual: i32) -> (Vec<FotoRef>, Vec<FotoRef>) {
+        if fatia.tipo == 2 {
+            return (Vec::new(), Vec::new());
+        }
+        let mut refs: Vec<&Foto<Q>> = self.fotos.iter().filter(|f| f.referencia).collect();
+        let mut l0;
+        let mut l1 = Vec::new();
+        if fatia.tipo == 0 {
+            // P: PicNum descendente (8.2.4.2.2).
+            refs.sort_by_key(|f| -pic_num(f.frame_num, fatia.frame_num, self.max_frame));
+            l0 = Self::como_refs(&refs);
+        } else {
+            // B: passado descendente + futuro ascendente, e o espelho (8.2.4.2.3/4).
+            let mut antes: Vec<&Foto<Q>> =
+                refs.iter().copied().filter(|f| f.poc <= poc_atual).collect();
+            antes.sort_by_key(|f| -f.poc);
+            let mut depois: Vec<&Foto<Q>> =
+                refs.iter().copied().filter(|f| f.poc > poc_atual).collect();
+            depois.sort_by_key(|f| f.poc);
+            l0 = Self::como_refs(&antes);
+            l0.extend(Self::como_refs(&depois));
+            let mut antes_cresc = antes.clone();
+            antes_cresc.sort_by_key(|f| f.poc);
+            let mut depois_decresc = depois;
+            depois_decresc.sort_by_key(|f| -f.poc);
+            l1 = Self::como_refs(&depois_decresc);
+            l1.extend(Self::como_refs(&antes_cresc));
+        }
+        Self::aplica_mod(&mut l0, &fatia.mod_l0, fatia.frame_num, self.max_frame);
+        if fatia.tipo == 1 {
+            Self::aplica_mod(&mut l1, &fatia.mod_l1, fatia.frame_num, self.max_frame);
+        }
+        l0.truncate(fatia.num_ref_l0 as usize);
+        l1.truncate(fatia.num_ref_l1 as usize);
+        (l0, l1)
+    }
+
+    /// As fotos como refs (só com surface — ref sem surface não existe;
+    /// se um dia faltar, sai da lista e a VA acusa no envio).
+    fn como_refs(fotos: &[&Foto<Q>]) -> Vec<FotoRef> {
+        fotos
+            .iter()
+            .filter_map(|f| {
+                f.surface.map(|surface| FotoRef {
+                    surface,
+                    frame_num: f.frame_num,
+                    poc: f.poc,
+                })
+            })
+            .collect()
+    }
+
+    /// Aplica a modificação de lista (8.2.4.3): cada operação puxa a ref
+    /// de `PicNum` alvo para a posição da vez. Operação sem alvo na DPB
+    /// é pulada (o x264 emite `idc = 1` sem refs longas e redundâncias
+    /// sem alvo; decoders lenientes pulam igual).
+    fn aplica_mod(
+        lista: &mut Vec<FotoRef>,
+        ops: &[super::bitstream::OpModLista],
+        frame_num: u32,
+        max_frame: u32,
+    ) {
+        let mut pred = frame_num as i64;
+        let mut destino = 0usize;
+        for &(idc, valor) in ops {
+            // `idc = 1` mira refs longas: sem nenhuma na DPB (marcação
+            // longa cai em `Unsupported` no parse), sempre pula.
+            let alvo = if idc == 0 {
+                let alvo = pred - (valor as i64 + 1);
+                pred = alvo;
+                alvo
+            } else {
+                continue;
+            };
+            let Some(pos) = lista
+                .iter()
+                .position(|r| pic_num(r.frame_num, frame_num, max_frame) as i64 == alvo)
+            else {
+                continue;
+            };
+            let foto = lista.remove(pos);
+            lista.insert(destino.min(lista.len()), foto);
+            destino += 1;
+        }
+    }
+
+    /// Todas as refs de curto prazo, da mais nova à mais antiga
+    /// (p/ `ReferenceFrames` da VA).
+    pub fn refs_curtas(&self) -> Vec<FotoRef> {
+        let mut refs: Vec<&Foto<Q>> = self.fotos.iter().filter(|f| f.referencia).collect();
+        refs.sort_by_key(|f| u32::MAX - f.frame_num);
+        Self::como_refs(&refs)
+    }
+
+    /// Desmarca a ref de `PicNum` alvo (MMCO 1): some a surface; sem
+    /// quadro pendente, some a entrada.
+    fn desmarca(&mut self, alvo: i64, frame_num: u32, livres: &mut Vec<u32>) -> bool {
+        let pos = self.fotos.iter().position(|f| {
+            f.referencia && pic_num(f.frame_num, frame_num, self.max_frame) as i64 == alvo
+        });
+        let Some(pos) = pos else {
+            return false;
+        };
+        self.fotos[pos].referencia = false;
+        if let Some(surface) = self.fotos[pos].surface.take() {
+            livres.push(surface);
+        }
+        if self.fotos[pos].saiu {
+            self.fotos.remove(pos);
+        }
+        true
+    }
+
+    /// Insere o quadro decodificado (IDR esvazia primeiro; depois a
+    /// marcação, o bumping): devolve `(saídas em ordem, surfaces livres)`.
+    pub fn insere(
+        &mut self,
+        fatia: &Fatia,
+        idr: bool,
+        ref_idc: u8,
+        poc: i32,
+        quadro: Q,
+        surface: u32,
+    ) -> Result<(Vec<Saida<Q>>, Vec<u32>), crate::h264::H264Error> {
+        use crate::h264::H264Error;
+        let mut saidas = Vec::new();
+        let mut livres = Vec::new();
+        let referencia = ref_idc != 0;
+        if idr {
+            // 8.2.5.2: tudo perde a referência; o pendente sai em ordem
+            // (ou descarta, com o flag).
+            let descarta = matches!(
+                &fatia.marcacao,
+                Marcacao::Idr {
+                    descarta_anteriores: true
+                }
+            );
+            self.fotos.sort_by_key(|f| f.poc);
+            for mut foto in self.fotos.drain(..) {
+                if !descarta {
+                    if let Some(quadro) = foto.quadro.take() {
+                        saidas.push(Saida {
+                            poc: foto.poc,
+                            quadro,
+                        });
+                    }
+                }
+                if let Some(surface) = foto.surface.take() {
+                    livres.push(surface);
+                }
+            }
+        } else if referencia {
+            match &fatia.marcacao {
+                Marcacao::Deslizante => {
+                    // 8.2.5.3: cheia, esquece a mais antiga (menor PicNum).
+                    let refs = self.fotos.iter().filter(|f| f.referencia).count();
+                    if refs >= self.max_refs.max(1) {
+                        let alvo = self
+                            .fotos
+                            .iter()
+                            .filter(|f| f.referencia)
+                            .map(|f| pic_num(f.frame_num, fatia.frame_num, self.max_frame) as i64)
+                            .min();
+                        if let Some(alvo) = alvo {
+                            self.desmarca(alvo, fatia.frame_num, &mut livres);
+                        }
+                    }
+                }
+                Marcacao::Adaptativa(ops) => {
+                    // 8.2.5.4: op 1 esquece, op 2 não tem longa aqui.
+                    for &(op, param) in ops {
+                        if op == 1 {
+                            let alvo = fatia.frame_num as i64 - (param as i64 + 1);
+                            if !self.desmarca(alvo, fatia.frame_num, &mut livres) {
+                                return Err(H264Error::Invalid("MMCO mira ref ausente"));
+                            }
+                        }
+                    }
+                }
+                Marcacao::Idr { .. } => {}
+            }
+        }
+        self.fotos.push(Foto {
+            poc,
+            frame_num: fatia.frame_num,
+            referencia,
+            saiu: false,
+            quadro: Some(quadro),
+            surface: Some(surface),
+        });
+        // Bumping: pendente além do limite solta o menor POC primeiro.
+        while self.fotos.iter().filter(|f| !f.saiu).count() > self.max_reorder {
+            let pos = self
+                .fotos
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| !f.saiu)
+                .min_by_key(|(_, f)| f.poc)
+                .map(|(pos, _)| pos);
+            let Some(pos) = pos else {
+                break;
+            };
+            let mut foto = self.fotos.remove(pos);
+            foto.saiu = true;
+            if let Some(quadro) = foto.quadro.take() {
+                saidas.push(Saida {
+                    poc: foto.poc,
+                    quadro,
+                });
+            }
+            if foto.referencia {
+                self.fotos.push(foto);
+            } else if let Some(surface) = foto.surface.take() {
+                livres.push(surface);
+            }
+        }
+        Ok((saidas, livres))
+    }
+
+    /// No fim do fluxo: tudo que falta, em ordem de POC (surfaces junto).
+    pub fn drena(&mut self) -> (Vec<Saida<Q>>, Vec<u32>) {
+        let mut saidas = Vec::new();
+        let mut livres = Vec::new();
+        self.fotos.sort_by_key(|f| f.poc);
+        for mut foto in self.fotos.drain(..) {
+            if let Some(quadro) = foto.quadro.take() {
+                saidas.push(Saida {
+                    poc: foto.poc,
+                    quadro,
+                });
+            }
+            if let Some(surface) = foto.surface.take() {
+                livres.push(surface);
+            }
+        }
+        (saidas, livres)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::bitstream::{divide_nals, parse_fatia, parse_pps, parse_sps};
+    use super::*;
+
+    /// As fatias de `fixture` em ordem de decodificação: cada uma com
+    /// `(idr, ref_idc, cabeçalho)`, e o SPS/PPS do fluxo.
+    fn fatias_da_fixture(nome: &str) -> (Sps, Vec<(bool, u8, Fatia)>) {
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264")
+            .join(nome);
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let nals = divide_nals(&bytes);
+        let rbsp = |nal: &super::super::bitstream::NalCru<'_>| {
+            super::super::bitstream::tira_emulation_prevention(&nal.bytes[1..])
+        };
+        let sps = parse_sps(&rbsp(
+            nals.iter()
+                .find(|nal| nal.tipo == crate::h264::NAL_SPS)
+                .unwrap(),
+        ))
+        .unwrap();
+        let pps = parse_pps(&rbsp(
+            nals.iter()
+                .find(|nal| nal.tipo == crate::h264::NAL_PPS)
+                .unwrap(),
+        ))
+        .unwrap();
+        let mut fatias = Vec::new();
+        for (indice, nal) in nals
+            .iter()
+            .filter(|nal| (1..=5).contains(&nal.tipo))
+            .enumerate()
+        {
+            let idr = nal.tipo == crate::h264::NAL_IDR;
+            match parse_fatia(&rbsp(nal), &sps, &pps, nal.ref_idc, idr) {
+                Ok(fatia) => fatias.push((idr, nal.ref_idc, fatia)),
+                Err(erro) => panic!(
+                    "{nome} fatia {indice} (tipo {}, ref {}): {erro:?}",
+                    nal.tipo, nal.ref_idc
+                ),
+            }
+        }
+        (sps, fatias)
+    }
+
+    #[test]
+    fn poc_ordena_saida_com_b_frames() {
+        // Só cabeçalhos, sem GPU: a DPB recebe na ordem do arquivo e
+        // solta em ordem crescente de POC, sem perder nem repetir.
+        let (sps, fatias) = fatias_da_fixture("main-bf2-640.h264");
+        assert_eq!(fatias.len(), 45);
+        let mut dpb = Dpb::novo(&sps);
+        let mut pocs = Vec::new();
+        for (indice, (idr, ref_idc, fatia)) in fatias.iter().enumerate() {
+            let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+            let (saidas, _) = dpb.insere(fatia, *idr, *ref_idc, poc, indice, 0).unwrap();
+            pocs.extend(saidas.iter().map(|saida| saida.poc));
+        }
+        let (saidas, _) = dpb.drena();
+        pocs.extend(saidas.iter().map(|saida| saida.poc));
+        assert_eq!(pocs.len(), 45);
+        // O fluxo tem 2 IDRs (o POC recomeça): cada sequência sai em
+        // POC estritamente crescente, sem perder nem repetir.
+        let mut segmentos: Vec<Vec<i32>> = vec![Vec::new()];
+        for poc in &pocs {
+            if let Some(ultimo) = segmentos.last().unwrap().last() {
+                if poc <= ultimo {
+                    segmentos.push(Vec::new());
+                }
+            }
+            segmentos.last_mut().unwrap().push(*poc);
+        }
+        assert_eq!(segmentos.len(), 2, "um segmento por IDR: {pocs:?}");
+        assert_eq!((segmentos[0].len(), segmentos[1].len()), (30, 15));
+        for segmento in &segmentos {
+            assert!(
+                segmento.windows(2).all(|par| par[0] < par[1]),
+                "POC crescente no segmento: {segmento:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn fluxo_completo_das_fixtures() {
+        // As 3 fixtures passam inteiras só pelos cabeçalhos (POC, listas
+        // de refs, marcação, bumping): 45 quadros cada, em segmentos de
+        // POC crescente — inclusive o POC tipo 2 do baseline. Nenhuma
+        // fatia usa construção fora da VA (MMCO 5, refs longas, SP/SI).
+        for (nome, tamanhos) in [
+            ("main-bf2-640.h264", [30, 15]),
+            ("baseline-640.h264", [30, 15]),
+            ("high-bf3-640.h264", [45, 0]),
+        ] {
+            let (sps, fatias) = fatias_da_fixture(nome);
+            assert_eq!(fatias.len(), 45, "{nome}");
+            let mut dpb = Dpb::novo(&sps);
+            let mut pocs = Vec::new();
+            for (indice, (idr, ref_idc, fatia)) in fatias.iter().enumerate() {
+                let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+                dpb.listas_ref(fatia, poc);
+                let (saidas, _) = dpb.insere(fatia, *idr, *ref_idc, poc, indice, 0).unwrap();
+                pocs.extend(saidas.iter().map(|saida| saida.poc));
+            }
+            let (saidas, _) = dpb.drena();
+            pocs.extend(saidas.iter().map(|saida| saida.poc));
+            assert_eq!(pocs.len(), 45, "{nome}");
+            // Segmenta pelos tombos de POC (cada IDR recomeça do 0).
+            let mut cortes = vec![0usize];
+            for (i, par) in pocs.windows(2).enumerate() {
+                if par[1] <= par[0] {
+                    cortes.push(i + 1);
+                }
+            }
+            cortes.push(45);
+            let lens: Vec<usize> = cortes.windows(2).map(|c| c[1] - c[0]).collect();
+            if tamanhos[1] == 0 {
+                assert_eq!(lens, [45], "{nome}: {pocs:?}");
+            } else {
+                assert_eq!(lens, tamanhos, "{nome}: {pocs:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn lista_ref_ordena_por_frame_num_e_poc() {
+        // DPB de mentira (POC tipo 0, `max_frame = 16`): P lista por
+        // PicNum descendente (com a volta), B por POC passado/futuro.
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/main-bf2-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let nals = divide_nals(&bytes);
+        let rbsp = |tipo: u8| {
+            let nal = nals.iter().find(|nal| nal.tipo == tipo).unwrap();
+            super::super::bitstream::tira_emulation_prevention(&nal.bytes[1..])
+        };
+        let sps = parse_sps(&rbsp(crate::h264::NAL_SPS)).unwrap();
+        let pps = parse_pps(&rbsp(crate::h264::NAL_PPS)).unwrap();
+        // Fatias reais só pelo formato; o teste monta a DPB à mão.
+        let fatias: Vec<(bool, u8, Fatia)> = nals
+            .iter()
+            .filter(|nal| (1..=5).contains(&nal.tipo))
+            .map(|nal| {
+                let idr = nal.tipo == crate::h264::NAL_IDR;
+                let fatia = parse_fatia(
+                    &super::super::bitstream::tira_emulation_prevention(&nal.bytes[1..]),
+                    &sps,
+                    &pps,
+                    nal.ref_idc,
+                    idr,
+                )
+                .unwrap();
+                (idr, nal.ref_idc, fatia)
+            })
+            .collect();
+        let mut dpb = Dpb::novo(&sps);
+        // Alimenta as 6 primeiras (IDR + P/Bs): refs fn 0..5 na DPB.
+        for (indice, (idr, ref_idc, fatia)) in fatias.iter().take(6).enumerate() {
+            let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+            dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
+                .unwrap();
+        }
+        // Uma P com frame_num 6: L0 em PicNum descendente (5,4,3,…).
+        let mut fatia_p = Fatia {
+            primeiro_mb: 0,
+            tipo: 0,
+            pps_id: 0,
+            frame_num: 6,
+            idr_pic_id: 0,
+            poc_lsb: 0,
+            delta_poc_bottom: 0,
+            delta_poc: [0, 0],
+            redundante: 0,
+            direta_espacial: false,
+            num_ref_l0: 4,
+            num_ref_l1: 1,
+            mod_l0: Vec::new(),
+            mod_l1: Vec::new(),
+            pesos: Default::default(),
+            tem_pesos: false,
+            marcacao: Marcacao::Deslizante,
+            cabac_init_idc: 0,
+            qp_delta: 0,
+            deblock_idc: 0,
+            alfa_c0: 0,
+            beta: 0,
+            bits_cabecalho: 0,
+        };
+        let (l0, l1) = dpb.listas_ref(&fatia_p, 12);
+        assert!(l1.is_empty());
+        let fns: Vec<u32> = l0.iter().map(|r| r.frame_num).collect();
+        let mut ordenados = fns.clone();
+        ordenados.sort_unstable_by(|a, b| b.cmp(a));
+        assert_eq!(fns, ordenados, "P: PicNum descendente");
+        // Modificação puxa a ref de PicNum 3 para a frente.
+        fatia_p.mod_l0 = vec![(0, 2)]; // 6 - (2+1) = 3
+        let (l0m, _) = dpb.listas_ref(&fatia_p, 12);
+        assert_eq!(l0m[0].frame_num, 3);
+        // Uma B: L0 passado-desc + futuro-asc, L1 o espelho.
+        fatia_p.tipo = 1;
+        fatia_p.mod_l0.clear();
+        fatia_p.num_ref_l1 = 2;
+        let (bl0, bl1) = dpb.listas_ref(&fatia_p, 7);
+        assert!(!bl0.is_empty() && !bl1.is_empty());
+        let pocs_l0: Vec<i32> = bl0.iter().map(|r| r.poc).collect();
+        let pasado: Vec<i32> = pocs_l0.iter().copied().filter(|p| *p <= 7).collect();
+        let mut decresc = pasado.clone();
+        decresc.sort_unstable_by(|a, b| b.cmp(a));
+        assert_eq!(pasado, decresc, "B L0: passado descendente");
+        let primeiro_futuro = pocs_l0.iter().position(|p| *p > 7);
+        if let Some(pos) = primeiro_futuro {
+            let futuro = &pocs_l0[pos..];
+            let mut cresc = futuro.to_vec();
+            cresc.sort_unstable();
+            assert_eq!(futuro, &cresc, "B L0: futuro ascendente");
+        }
+    }
+}
