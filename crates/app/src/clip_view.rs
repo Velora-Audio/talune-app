@@ -10,8 +10,8 @@ use gpui_kit::component::{Icon, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     AppContext, Bounds, Context, Entity, EventEmitter, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, ObjectFit, ParentElement, Pixels, Render, Size, StatefulInteractiveElement,
-    Styled, StyledImage, Window, div, img, point, px, size,
+    MouseButton, MouseDownEvent, ObjectFit, ParentElement, Pixels, Render, Size,
+    StatefulInteractiveElement, Styled, StyledImage, Window, div, img, point, px, size,
 };
 use talune_clip::{Clip, ClipEvent, ClipFrame};
 
@@ -80,9 +80,9 @@ fn imagem_do_quadro(quadro: &ClipFrame) -> Option<Arc<gpui_kit::RenderImage>> {
     for (pixel, bgra) in rgba.pixels_mut().zip(quartetos) {
         pixel.0 = [bgra[2], bgra[1], bgra[0], 255];
     }
-    Some(Arc::new(gpui_kit::RenderImage::new(vec![image::Frame::new(
-        rgba,
-    )])))
+    Some(Arc::new(gpui_kit::RenderImage::new(vec![
+        image::Frame::new(rgba),
+    ])))
 }
 
 /// `m:ss` da posição, com ` / m:ss` da duração quando conhecida.
@@ -269,8 +269,9 @@ impl ClipView {
             return;
         }
         let fracao = progress_from_click(x, faixa);
-        self.clip
-            .seek(Duration::from_secs_f64(f64::from(fracao) * duracao.as_secs_f64()));
+        self.clip.seek(Duration::from_secs_f64(
+            f64::from(fracao) * duracao.as_secs_f64(),
+        ));
     }
 
     fn barra_progresso(&self, cx: &mut Context<Self>) -> impl IntoElement {

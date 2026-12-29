@@ -62,7 +62,10 @@ enum View {
     },
     /// A tela do clipe (vídeo do artista): o id resolvido pela fonte e o
     /// título exibido. Entrar pausa o motor; sair (ou erro) o restaura.
-    Clip { video_id: String, titulo: String },
+    Clip {
+        video_id: String,
+        titulo: String,
+    },
 }
 
 /// A aba ativa da Home: Para você, Seleções dos Editores ou Uploads.
@@ -11261,9 +11264,7 @@ impl Shell {
             .collect();
         // Ponto de entrada mínimo do clipe (só dev, com arquivo de stub):
         // a UI nunca cita a variável — o stub a lê fora daqui.
-        if cfg!(debug_assertions)
-            && crate::clip_source::StubClipSource::arquivo_dev().is_some()
-        {
+        if cfg!(debug_assertions) && crate::clip_source::StubClipSource::arquivo_dev().is_some() {
             content = content.child(
                 div()
                     .id("videos-abrir-clipe")

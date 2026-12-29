@@ -58,9 +58,8 @@ impl StubClipSource {
 
 impl ClipSource for StubClipSource {
     fn resolve(&self, _video_id: &str) -> Result<String, ClipSourceError> {
-        Self::arquivo_dev().ok_or_else(|| {
-            ClipSourceError::Indisponivel("sem arquivo de dev configurado".into())
-        })
+        Self::arquivo_dev()
+            .ok_or_else(|| ClipSourceError::Indisponivel("sem arquivo de dev configurado".into()))
     }
 }
 
