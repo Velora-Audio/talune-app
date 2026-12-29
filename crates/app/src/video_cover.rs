@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 use gpui_kit::RenderImage;
 use talune_engine::h264::{Decoder, Frame};
 
+use crate::video_quality::{Decision, Governor};
+
 /// Os parâmetros do `avcC`: SPS, PPS e o tamanho do prefixo dos NALs.
 type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
 
@@ -178,6 +180,9 @@ pub struct CoverStream {
     fonte: Fonte,
     surface: CoverSurface,
     cancel: Arc<AtomicBool>,
+    /// Durações de cada `proximo_quadro` desde a última coleta: a thread
+    /// de fundo mede, o `CoverPlayer` recolhe e alimenta o governador.
+    decodes: Vec<Duration>,
 }
 
 /// O decodificador atravessando threads por movimento exclusivo: montado na
@@ -245,6 +250,7 @@ impl CoverStream {
             },
             surface,
             cancel,
+            decodes: Vec::new(),
         };
         stream.next_frame()?;
         debug_assert!(stream.bytes_estimados() <= STREAM_BYTES);
@@ -280,6 +286,7 @@ impl CoverStream {
             fonte: Fonte::Fake { gerar },
             surface,
             cancel,
+            decodes: Vec::new(),
         };
         stream
             .next_frame()
@@ -337,20 +344,19 @@ impl CoverStream {
         let t0 = Instant::now();
         let quadro = self.proximo_quadro()?;
         let t_dec = t0.elapsed();
+        self.decodes.push(t_dec);
         if !converter && self.atual.is_some() {
             self.emitidos += 1;
             return self.atual.clone();
         }
-        let t1 = Instant::now();
         let (imagem, bytes) = imagem_do_frame(&quadro, self.surface)?;
-        if self.emitidos < 40 || self.emitidos % 30 == 0 {
+        if self.emitidos > 0 && self.emitidos.is_multiple_of(120) {
             log::info!(
                 target: "talune_app::perf",
-                "cover perf: {}x{} decode={:?} rgba={:?}",
+                "capa animada: {}x{} decode={:?}",
                 quadro.width,
                 quadro.height,
-                t_dec,
-                t1.elapsed()
+                t_dec
             );
         }
         self.atual = Some(imagem.clone());
@@ -431,6 +437,12 @@ impl CoverStream {
         mudou
     }
 
+    /// Recolhe as durações de `proximo_quadro` acumuladas desde a
+    /// última coleta, para o governador do `CoverPlayer`.
+    pub fn take_decode_samples(&mut self) -> Vec<Duration> {
+        std::mem::take(&mut self.decodes)
+    }
+
     /// Cadência do clipe em quadros por segundo.
     pub fn fps(&self) -> f64 {
         self.fps
@@ -457,12 +469,18 @@ pub struct CoverPlayer {
     stream: Arc<std::sync::Mutex<CoverStream>>,
     pronto: Arc<std::sync::Mutex<Option<Arc<RenderImage>>>>,
     ocupado: Arc<AtomicBool>,
+    /// As durações de decode medidas na thread de fundo: ela recolhe do
+    /// stream e empurra para cá (só `take` + `extend`, microssegundos) e
+    /// a UI drena daqui — nunca espera um decode em curso.
+    amostras: Arc<std::sync::Mutex<Vec<Duration>>>,
     atual: Option<Arc<RenderImage>>,
+    governador: Governor,
 }
 
 impl CoverPlayer {
-    pub fn new(stream: CoverStream) -> Self {
+    pub fn new(stream: CoverStream, tier: usize) -> Self {
         let atual = stream.current().cloned();
+        let governador = Governor::new(tier, stream.fps());
         Self {
             url: stream.url().to_string(),
             fps: stream.fps(),
@@ -470,7 +488,9 @@ impl CoverPlayer {
             stream: Arc::new(std::sync::Mutex::new(stream)),
             pronto: Arc::new(std::sync::Mutex::new(None)),
             ocupado: Arc::new(AtomicBool::new(false)),
+            amostras: Arc::new(std::sync::Mutex::new(Vec::new())),
             atual,
+            governador,
         }
     }
 
@@ -502,20 +522,57 @@ impl CoverPlayer {
             let stream = Arc::clone(&self.stream);
             let pronto = Arc::clone(&self.pronto);
             let ocupado = Arc::clone(&self.ocupado);
+            let amostras = Arc::clone(&self.amostras);
             let started = self.started;
             std::thread::spawn(move || {
-                if let Ok(mut stream) = stream.lock() {
+                let novas = if let Ok(mut stream) = stream.lock() {
                     if stream.show_elapsed(started.elapsed()) {
-                        if let (Some(img), Ok(mut slot)) = (stream.current().cloned(), pronto.lock())
+                        if let (Some(img), Ok(mut slot)) =
+                            (stream.current().cloned(), pronto.lock())
                         {
                             *slot = Some(img);
                         }
                     }
+                    // Recolhe as amostras ainda sob o mutex do stream (só
+                    // um `take`, microssegundos); a UI as drena da fila
+                    // própria sem tocar neste mutex.
+                    stream.take_decode_samples()
+                } else {
+                    Vec::new()
+                };
+                if let Ok(mut fila) = amostras.lock() {
+                    fila.extend(novas);
                 }
                 ocupado.store(false, Ordering::Release);
             });
         }
         mudou
+    }
+
+    /// Alimenta o governador com as descodificações medidas na thread de
+    /// fundo desde a última coleta e devolve a decisão resultante (`None`
+    /// sem amostras novas; a mais grave do lote quando há várias). Drena
+    /// só a fila própria — nunca o mutex do stream, que pode estar preso
+    /// num decode de centenas de ms na thread de fundo.
+    pub fn take_decision(&mut self) -> Option<Decision> {
+        let amostras = self
+            .amostras
+            .lock()
+            .map(|mut fila| std::mem::take(&mut *fila))
+            .unwrap_or_default();
+        // A mais grave do lote vence: um StepDown/GiveUp no meio das
+        // amostras não pode ser engolido pelos Keeps seguintes (a
+        // sequência lenta do governador já zerou ali).
+        let mut decisao = None;
+        for amostra in amostras {
+            let atual = self.governador.observe(amostra);
+            decisao = Some(match (decisao, atual) {
+                (Some(Decision::GiveUp), _) | (_, Decision::GiveUp) => Decision::GiveUp,
+                (Some(Decision::StepDown), _) | (_, Decision::StepDown) => Decision::StepDown,
+                _ => atual,
+            });
+        }
+        decisao
     }
 }
 
@@ -1383,5 +1440,81 @@ mod tests {
             CoverStream::from_bytes("url", b"qualquer coisa", cancelado, CoverSurface::Detail)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn player_reports_stepdown_when_decode_is_slow() {
+        use crate::video_quality::Decision;
+        // Fonte lenta: 80 ms por quadro a 30 fps (orçamento de ~33 ms).
+        let cancel = Arc::new(AtomicBool::new(false));
+        let stream = CoverStream::fake(
+            "lento".to_string(),
+            30.0,
+            600,
+            CoverSurface::NowPlaying,
+            Arc::clone(&cancel),
+            Box::new(move |i| {
+                std::thread::sleep(Duration::from_millis(80));
+                quadro_fake(i)
+            }),
+        );
+        let mut player = CoverPlayer::new(stream, 0);
+        let inicio = Instant::now();
+        loop {
+            player.tick();
+            if player.take_decision() == Some(Decision::StepDown) {
+                break;
+            }
+            assert!(
+                inicio.elapsed() < Duration::from_secs(5),
+                "sem StepDown em 5 s de descodificação lenta"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn take_decision_nao_bloqueia_com_o_stream_ocupado() {
+        // A UI nunca espera o decode: com o mutex do stream ocupado por
+        // 500 ms noutra thread (um `show_elapsed` lento na thread de
+        // fundo), `take_decision` tem de voltar em menos de 50 ms.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stream = fita_fake(600, 30.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        let mut player = CoverPlayer::new(stream, 0);
+        let stream = Arc::clone(&player.stream);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _guard = stream.lock().unwrap();
+            tx.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+        });
+        rx.recv().unwrap();
+        let t0 = Instant::now();
+        let _ = player.take_decision();
+        assert!(
+            t0.elapsed() < Duration::from_millis(50),
+            "take_decision bloqueou no mutex do stream: {:?}",
+            t0.elapsed()
+        );
+    }
+
+    #[test]
+    fn player_keeps_when_fast() {
+        use crate::video_quality::Decision;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let stream = fita_fake(600, 30.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        let mut player = CoverPlayer::new(stream, 0);
+        let inicio = Instant::now();
+        while inicio.elapsed() < Duration::from_millis(500) {
+            player.tick();
+            let decisao = player.take_decision();
+            assert!(
+                decisao != Some(Decision::StepDown) && decisao != Some(Decision::GiveUp),
+                "descodificação rápida não rebaixa: {decisao:?}"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }
