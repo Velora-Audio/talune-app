@@ -129,6 +129,7 @@ pub struct RailStrings {
     pub cover_cache_clear_sub: &'static str,
     pub animated_covers_title: &'static str,
     pub animated_covers_sub: &'static str,
+    pub gpu_system_default: &'static str,
     pub tray_abrir: &'static str,
     pub tray_tocar: &'static str,
     pub tray_pausar: &'static str,
@@ -263,6 +264,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_clear_sub: "Apaga as capas animadas guardadas no disco.",
             animated_covers_title: "Capas animadas",
             animated_covers_sub: "Mostra a capa animada em loop quando disponível; sem ela, a capa estática.",
+            gpu_system_default: "Padrão do sistema",
             tray_abrir: "Abrir janela",
             tray_tocar: "Tocar",
             tray_pausar: "Pausar",
@@ -408,6 +410,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_clear_sub: "Deletes the animated covers stored on disk.",
             animated_covers_title: "Animated covers",
             animated_covers_sub: "Shows the animated cover in a loop when available; otherwise the still cover.",
+            gpu_system_default: "System default",
             tray_abrir: "Open window",
             tray_tocar: "Play",
             tray_pausar: "Pause",
@@ -553,6 +556,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_clear_sub: "Borra las portadas animadas guardadas en disco.",
             animated_covers_title: "Portadas animadas",
             animated_covers_sub: "Muestra la portada animada en bucle cuando está disponible; si no, la portada estática.",
+            gpu_system_default: "Predeterminado del sistema",
             tray_abrir: "Abrir ventana",
             tray_tocar: "Reproducir",
             tray_pausar: "Pausar",
@@ -744,6 +748,7 @@ mod tests {
                 s.cover_cache_clear_sub,
                 s.animated_covers_title,
                 s.animated_covers_sub,
+                s.gpu_system_default,
                 s.tray_abrir,
                 s.tray_tocar,
                 s.tray_pausar,
@@ -763,6 +768,13 @@ mod tests {
                         && !valor.contains("Clip "),
                     "termo proibido em {locale:?}: {valor}"
                 );
+                // `clip` isolado em minúsculas também vale (`clipboard`
+                // não conta: só a palavra inteira).
+                let tem_clip = valor
+                    .to_lowercase()
+                    .split(|c: char| !c.is_alphanumeric())
+                    .any(|palavra| palavra == "clip");
+                assert!(!tem_clip, "termo proibido em {locale:?}: {valor}");
             }
         }
     }
@@ -811,6 +823,7 @@ mod tests {
                 s.cover_cache_clear_sub,
                 s.animated_covers_title,
                 s.animated_covers_sub,
+                s.gpu_system_default,
                 s.tray_abrir,
                 s.tray_tocar,
                 s.tray_pausar,
