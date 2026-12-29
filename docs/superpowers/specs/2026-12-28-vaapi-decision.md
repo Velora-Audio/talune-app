@@ -38,3 +38,12 @@ para verificar, a submissão de fatias entra e a porta cai.
 - Leitura NV12 (`vaDeriveImage`/`vaGetImage`) e tempos reais de `decode`.
 - `flake.nix` não muda: a ausência é graciosa. Para verificar no futuro,
   a shell vai precisar de libva + libva-drm no caminho de bibliotecas.
+
+## Atualização (Task 9, 2026-12-28)
+
+A submissão de fatias entrou (`crates/engine/src/h264_vaapi/`, com a
+sintaxe H.264 pura em `bitstream`/`dpb`): a porta `TALUNE_VAAPI=1` caiu e
+o hardware é tentado primeiro, com `TALUNE_VAAPI=0` de kill switch e queda
+permanente para o programa na primeira falha. Verificação exigida antes do
+merge: `vaapi_equivale_ao_software` numa máquina com GPU (compara as 3
+fixtures quadro a quadro, MAD < 4.0).

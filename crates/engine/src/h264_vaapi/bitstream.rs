@@ -73,7 +73,7 @@ impl<'a> LeitorBits<'a> {
     pub fn ler_se(&mut self) -> Result<i32, H264Error> {
         let codigo = u64::from(self.ler_ue()?);
         let valor = if codigo % 2 == 1 {
-            ((codigo + 1) / 2) as i64
+            codigo.div_ceil(2) as i64
         } else {
             -((codigo / 2) as i64)
         };
@@ -118,7 +118,8 @@ pub struct NalCru<'a> {
     pub ref_idc: u8,
     /// O NAL completo (cabeçalho + carga), sem o código de início.
     pub bytes: &'a [u8],
-    /// O NAL no buffer original, com o código de início.
+    /// O NAL no buffer original, com o código de início (lido nos testes).
+    #[allow(dead_code)]
     pub alcance: Range<usize>,
 }
 
@@ -174,8 +175,6 @@ pub fn divide_nals(bytes: &[u8]) -> Vec<NalCru<'_>> {
 pub struct Sps {
     /// `profile_idc` (66, 77 ou 100 aqui).
     pub perfil: u8,
-    /// Os flags de restrição (`constraint_set*`).
-    pub restricoes: u8,
     /// `level_idc`.
     pub nivel: u8,
     /// `seq_parameter_set_id`.
@@ -221,9 +220,12 @@ pub struct Sps {
 }
 
 /// Matrizes padrão da 7.4.2.1.1.1 (na ordem do fluxo, como a VA espera).
-const PADRAO_4X4_INTRA: [u8; 16] = [6, 13, 13, 20, 20, 20, 28, 28, 28, 28, 32, 32, 32, 37, 37, 42];
-const PADRAO_4X4_INTER: [u8; 16] =
-    [10, 14, 14, 16, 16, 16, 20, 20, 20, 20, 22, 22, 22, 24, 24, 27];
+const PADRAO_4X4_INTRA: [u8; 16] = [
+    6, 13, 13, 20, 20, 20, 28, 28, 28, 28, 32, 32, 32, 37, 37, 42,
+];
+const PADRAO_4X4_INTER: [u8; 16] = [
+    10, 14, 14, 16, 16, 16, 20, 20, 20, 20, 22, 22, 22, 24, 24, 27,
+];
 const PADRAO_8X8_INTRA: [u8; 64] = [
     6, 10, 10, 13, 11, 13, 16, 16, 16, 16, 18, 18, 21, 21, 21, 21, 18, 18, 22, 22, 22, 22, 24, 24,
     24, 24, 25, 25, 25, 25, 25, 25, 27, 27, 27, 27, 27, 27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 29,
@@ -237,12 +239,14 @@ const PADRAO_8X8_INTER: [u8; 64] = [
 
 /// Uma lista de quantização lida (7.3.2.1.1.1): os valores na ordem do
 /// fluxo e se a padrão vale no lugar.
-fn le_scaling_list<const N: usize>(leitor: &mut LeitorBits<'_>) -> Result<([u8; N], bool), H264Error> {
+fn le_scaling_list<const N: usize>(
+    leitor: &mut LeitorBits<'_>,
+) -> Result<([u8; N], bool), H264Error> {
     let mut lista = [16u8; N];
     let mut padrao = false;
     let mut ultimo = 8i32;
     let mut proximo = 8i32;
-    for posicao in 0..N {
+    for (posicao, slot) in lista.iter_mut().enumerate() {
         if proximo != 0 {
             let delta = leitor.ler_se()?;
             proximo = (ultimo + delta).rem_euclid(256);
@@ -251,7 +255,7 @@ fn le_scaling_list<const N: usize>(leitor: &mut LeitorBits<'_>) -> Result<([u8; 
             }
         }
         let valor = if proximo == 0 { ultimo } else { proximo };
-        lista[posicao] = valor as u8;
+        *slot = valor as u8;
         ultimo = valor;
     }
     Ok((lista, padrao))
@@ -264,10 +268,10 @@ fn le_scaling_matrizes(
     matriz_4x4: &mut [[u8; 16]; 6],
     matriz_8x8: &mut [[u8; 64]; 2],
 ) -> Result<(), H264Error> {
-    for i in 0..6 {
+    for (i, slot) in matriz_4x4.iter_mut().enumerate() {
         if leitor.ler_flag()? {
             let (lista, padrao) = le_scaling_list::<16>(leitor)?;
-            matriz_4x4[i] = if padrao {
+            *slot = if padrao {
                 if i < 3 {
                     PADRAO_4X4_INTRA
                 } else {
@@ -279,10 +283,10 @@ fn le_scaling_matrizes(
         }
     }
     if tem_8x8 {
-        for i in 0..2 {
+        for (i, slot) in matriz_8x8.iter_mut().enumerate() {
             if leitor.ler_flag()? {
                 let (lista, padrao) = le_scaling_list::<64>(leitor)?;
-                matriz_8x8[i] = if padrao {
+                *slot = if padrao {
                     if i == 0 {
                         PADRAO_8X8_INTRA
                     } else {
@@ -376,7 +380,7 @@ const MB_MAXIMO: u32 = 256;
 pub fn parse_sps(rbsp: &[u8]) -> Result<Sps, H264Error> {
     let mut leitor = LeitorBits::novo(rbsp);
     let perfil = leitor.ler_bits(8)? as u8;
-    let restricoes = leitor.ler_bits(8)? as u8;
+    leitor.ler_bits(8)?; // constraint_set*: consumido, sem uso na VA
     let nivel = leitor.ler_bits(8)? as u8;
     let id = leitor.ler_ue()?;
     let mut matriz_4x4 = [[16u8; 16]; 6];
@@ -449,8 +453,12 @@ pub fn parse_sps(rbsp: &[u8]) -> Result<Sps, H264Error> {
         }
     }
     // CropUnitX = 2, CropUnitY = 2 (4:2:0 progressivo).
-    let corta_x = crop[0].checked_add(crop[1]).ok_or(H264Error::Invalid("crop inválido"))?;
-    let corta_y = crop[2].checked_add(crop[3]).ok_or(H264Error::Invalid("crop inválido"))?;
+    let corta_x = crop[0]
+        .checked_add(crop[1])
+        .ok_or(H264Error::Invalid("crop inválido"))?;
+    let corta_y = crop[2]
+        .checked_add(crop[3])
+        .ok_or(H264Error::Invalid("crop inválido"))?;
     let largura = mb_largura
         .checked_mul(16)
         .and_then(|total| total.checked_sub(corta_x.checked_mul(2)?))
@@ -469,7 +477,6 @@ pub fn parse_sps(rbsp: &[u8]) -> Result<Sps, H264Error> {
     }
     Ok(Sps {
         perfil,
-        restricoes,
         nivel,
         id,
         log2_max_frame_num,
@@ -537,8 +544,9 @@ pub struct Pps {
     pub tem_scaling: bool,
 }
 
-/// Lê o PPS do RBSP da carga (cabeçalho do NAL fora).
-pub fn parse_pps(rbsp: &[u8]) -> Result<Pps, H264Error> {
+/// Lê o PPS do RBSP da carga (cabeçalho do NAL fora); as matrizes
+/// partem das do SPS (a 7.4.2.2 manda herdar as ausentes no PPS).
+pub fn parse_pps(rbsp: &[u8], sps: &Sps) -> Result<Pps, H264Error> {
     let mut leitor = LeitorBits::novo(rbsp);
     let id = leitor.ler_ue()?;
     let sps_id = leitor.ler_ue()?;
@@ -567,9 +575,9 @@ pub fn parse_pps(rbsp: &[u8]) -> Result<Pps, H264Error> {
     let intra_restrita = leitor.ler_flag()?;
     let redundante_presente = leitor.ler_flag()?;
     let mut transform_8x8 = false;
-    let mut matriz_4x4 = [[16u8; 16]; 6];
-    let mut matriz_8x8 = [[16u8; 64]; 2];
-    let mut tem_scaling = false;
+    let mut matriz_4x4 = sps.scaling_4x4;
+    let mut matriz_8x8 = sps.scaling_8x8;
+    let mut tem_scaling = sps.tem_scaling;
     let mut qp_croma2 = qp_croma;
     if leitor.tem_mais_rbsp() {
         transform_8x8 = leitor.ler_flag()?;
@@ -670,16 +678,12 @@ pub struct Fatia {
     pub pps_id: u32,
     /// `frame_num`.
     pub frame_num: u32,
-    /// `idr_pic_id` (só IDR).
-    pub idr_pic_id: u32,
     /// `pic_order_cnt_lsb` (só POC tipo 0).
     pub poc_lsb: u32,
     /// `delta_pic_order_cnt_bottom` (só POC tipo 0).
     pub delta_poc_bottom: i32,
     /// `delta_pic_order_cnt[0..1]` (só POC tipo 1).
     pub delta_poc: [i32; 2],
-    /// `redundant_pic_cnt` (só com o flag do PPS).
-    pub redundante: u32,
     /// `direct_spatial_mv_pred_flag` (só B).
     pub direta_espacial: bool,
     /// Refs ativas em L0 (com override ou o padrão do PPS), `+1` já somado.
@@ -690,10 +694,8 @@ pub struct Fatia {
     pub mod_l0: Vec<OpModLista>,
     /// Modificações de L1 (só B).
     pub mod_l1: Vec<OpModLista>,
-    /// Pesos da fatia (defaults quando a tabela não vem).
+    /// Pesos da fatia (listas vazias quando a tabela não vem).
     pub pesos: Pesos,
-    /// Se a tabela de pesos veio no fluxo.
-    pub tem_pesos: bool,
     /// Marcação das refs (só quando `ref_idc != 0`).
     pub marcacao: Marcacao,
     /// `cabac_init_idc` (só CABAC).
@@ -737,10 +739,7 @@ fn le_mod_lista(leitor: &mut LeitorBits<'_>) -> Result<Vec<OpModLista>, H264Erro
 }
 
 /// Lê os pesos de uma lista (7.3.3.2): `contagem` entradas na ordem.
-fn le_pesos_lista(
-    leitor: &mut LeitorBits<'_>,
-    contagem: u32,
-) -> Result<Vec<PesoRef>, H264Error> {
+fn le_pesos_lista(leitor: &mut LeitorBits<'_>, contagem: u32) -> Result<Vec<PesoRef>, H264Error> {
     let mut pesos = Vec::with_capacity(contagem as usize);
     for _ in 0..contagem {
         let mut peso = PesoRef::default();
@@ -781,9 +780,8 @@ pub fn parse_fatia(
     // Sem `field_pic_flag` no fluxo: o SPS aceito tem `frame_mbs_only = 1`
     // (entrelaçado cai em `Unsupported` lá), e com ele o flag nem é
     // transmitido — vale 0 inferido.
-    let mut idr_pic_id = 0;
     if idr {
-        idr_pic_id = leitor.ler_ue()?;
+        leitor.ler_ue()?; // idr_pic_id: consumido, sem uso na VA
     }
     let mut poc_lsb = 0;
     let mut delta_poc_bottom = 0;
@@ -799,9 +797,8 @@ pub fn parse_fatia(
             delta_poc[1] = leitor.ler_se()?;
         }
     }
-    let mut redundante = 0;
     if pps.redundante_presente {
-        redundante = leitor.ler_ue()?;
+        leitor.ler_ue()?; // redundant_pic_cnt: consumido, sem uso na VA
     }
     let mut direta_espacial = false;
     if tipo == 1 {
@@ -829,11 +826,9 @@ pub fn parse_fatia(
         }
     }
     let mut pesos = Pesos::default();
-    let mut tem_pesos = false;
     let tem_l0 = (pps.pred_ponderada && tipo == 0) || (pps.bipred_ponderado == 1 && tipo == 1);
     let tem_l1 = pps.bipred_ponderado == 1 && tipo == 1;
     if tem_l0 || tem_l1 {
-        tem_pesos = true;
         let denom_luma = leitor.ler_ue()?;
         let denom_croma = leitor.ler_ue()?;
         if denom_luma > 7 || denom_croma > 7 {
@@ -872,7 +867,7 @@ pub fn parse_fatia(
                 1 | 2 => ops.push((op as u8, leitor.ler_ue()?)),
                 // 5 (ponto de recuperação) e 3/4/6 (refs longas): o programa
                 // cobre; a VA cai para ele sem erro visível.
-                3 | 4 | 5 | 6 => return Err(H264Error::Unsupported),
+                3..=6 => return Err(H264Error::Unsupported),
                 _ => return Err(H264Error::Invalid("marcação inválida")),
             }
         }
@@ -912,18 +907,15 @@ pub fn parse_fatia(
         tipo,
         pps_id,
         frame_num,
-        idr_pic_id,
         poc_lsb,
         delta_poc_bottom,
         delta_poc,
-        redundante,
         direta_espacial,
         num_ref_l0,
         num_ref_l1,
         mod_l0,
         mod_l1,
         pesos,
-        tem_pesos,
         marcacao,
         cabac_init_idc: cabac_init_idc as u8,
         qp_delta: qp_delta as i8,
@@ -994,7 +986,8 @@ mod tests {
 
         fn fim(mut self) -> Vec<u8> {
             if self.tem_avulsos > 0 {
-                self.bytes.push((self.avulsos << (8 - self.tem_avulsos)) as u8);
+                self.bytes
+                    .push((self.avulsos << (8 - self.tem_avulsos)) as u8);
             }
             self.bytes
         }

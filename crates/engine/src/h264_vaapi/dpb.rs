@@ -6,8 +6,6 @@
 //! apresentação (bumping limitado por `max_num_reorder_frames`). A carga
 //! `Q` é genérica: no teste, o índice do quadro; na VA, o quadro lido.
 
-use std::collections::VecDeque;
-
 use super::bitstream::{Fatia, Marcacao, Sps};
 
 /// Uma foto guardada na DPB.
@@ -39,7 +37,8 @@ pub struct FotoRef {
 
 /// Um quadro pronto para apresentação, em ordem crescente de POC.
 pub struct Saida<Q> {
-    /// POC do quadro.
+    /// POC do quadro (lido nos testes; a ordem é garantida pela DPB).
+    #[allow(dead_code)]
     pub poc: i32,
     /// A imagem.
     pub quadro: Q,
@@ -108,7 +107,11 @@ impl<Q> Dpb<Q> {
 
     /// POC tipo 0 (8.2.1.1).
     fn poc_tipo0(&mut self, fatia: &Fatia, idr: bool) -> i32 {
-        let (base_msb, base_lsb) = if idr { (0, 0) } else { (self.prev_msb, self.prev_lsb) };
+        let (base_msb, base_lsb) = if idr {
+            (0, 0)
+        } else {
+            (self.prev_msb, self.prev_lsb)
+        };
         let lsb = fatia.poc_lsb;
         let metade = self.max_lsb / 2;
         let msb = if lsb < base_lsb && base_lsb - lsb >= metade {
@@ -198,8 +201,11 @@ impl<Q> Dpb<Q> {
             l0 = Self::como_refs(&refs);
         } else {
             // B: passado descendente + futuro ascendente, e o espelho (8.2.4.2.3/4).
-            let mut antes: Vec<&Foto<Q>> =
-                refs.iter().copied().filter(|f| f.poc <= poc_atual).collect();
+            let mut antes: Vec<&Foto<Q>> = refs
+                .iter()
+                .copied()
+                .filter(|f| f.poc <= poc_atual)
+                .collect();
             antes.sort_by_key(|f| -f.poc);
             let mut depois: Vec<&Foto<Q>> =
                 refs.iter().copied().filter(|f| f.poc > poc_atual).collect();
@@ -324,13 +330,11 @@ impl<Q> Dpb<Q> {
             );
             self.fotos.sort_by_key(|f| f.poc);
             for mut foto in self.fotos.drain(..) {
-                if !descarta {
-                    if let Some(quadro) = foto.quadro.take() {
-                        saidas.push(Saida {
-                            poc: foto.poc,
-                            quadro,
-                        });
-                    }
+                if !descarta && let Some(quadro) = foto.quadro.take() {
+                    saidas.push(Saida {
+                        poc: foto.poc,
+                        quadro,
+                    });
                 }
                 if let Some(surface) = foto.surface.take() {
                     livres.push(surface);
@@ -446,11 +450,14 @@ mod tests {
                 .unwrap(),
         ))
         .unwrap();
-        let pps = parse_pps(&rbsp(
-            nals.iter()
-                .find(|nal| nal.tipo == crate::h264::NAL_PPS)
-                .unwrap(),
-        ))
+        let pps = parse_pps(
+            &rbsp(
+                nals.iter()
+                    .find(|nal| nal.tipo == crate::h264::NAL_PPS)
+                    .unwrap(),
+            ),
+            &sps,
+        )
         .unwrap();
         let mut fatias = Vec::new();
         for (indice, nal) in nals
@@ -490,10 +497,9 @@ mod tests {
         // POC estritamente crescente, sem perder nem repetir.
         let mut segmentos: Vec<Vec<i32>> = vec![Vec::new()];
         for poc in &pocs {
-            if let Some(ultimo) = segmentos.last().unwrap().last() {
-                if poc <= ultimo {
-                    segmentos.push(Vec::new());
-                }
+            let cai = segmentos.last().unwrap().last().is_some_and(|u| poc <= u);
+            if cai {
+                segmentos.push(Vec::new());
             }
             segmentos.last_mut().unwrap().push(*poc);
         }
@@ -561,7 +567,7 @@ mod tests {
             super::super::bitstream::tira_emulation_prevention(&nal.bytes[1..])
         };
         let sps = parse_sps(&rbsp(crate::h264::NAL_SPS)).unwrap();
-        let pps = parse_pps(&rbsp(crate::h264::NAL_PPS)).unwrap();
+        let pps = parse_pps(&rbsp(crate::h264::NAL_PPS), &sps).unwrap();
         // Fatias reais só pelo formato; o teste monta a DPB à mão.
         let fatias: Vec<(bool, u8, Fatia)> = nals
             .iter()
@@ -592,18 +598,15 @@ mod tests {
             tipo: 0,
             pps_id: 0,
             frame_num: 6,
-            idr_pic_id: 0,
             poc_lsb: 0,
             delta_poc_bottom: 0,
             delta_poc: [0, 0],
-            redundante: 0,
             direta_espacial: false,
             num_ref_l0: 4,
             num_ref_l1: 1,
             mod_l0: Vec::new(),
             mod_l1: Vec::new(),
             pesos: Default::default(),
-            tem_pesos: false,
             marcacao: Marcacao::Deslizante,
             cabac_init_idc: 0,
             qp_delta: 0,

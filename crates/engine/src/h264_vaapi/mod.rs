@@ -1,20 +1,411 @@
-//! Sonda VA-API (descodificação H.264 por hardware) com OpenH264 de reserva.
+//! Descodificação H.264 por hardware (VA-API) com OpenH264 de reserva.
 //!
 //! Só por `dlopen` (`libva.so.2`/`libva-drm.so.2`), como o motor já faz
-//! com a OpenH264: sem libva, a construção cai para o programa sem erro.
-//! A conversão NV12→BGR é pura e testada; a submissão de fatias ao
-//! hardware fica para quando houver GPU para verificar (ver o doc de
-//! decisão em `docs/superpowers/specs/2026-12-28-vaapi-decision.md`).
+//! com a OpenH264: sem libva, sem `/dev/dri` ou sem perfil H.264 com
+//! `VLD`, a construção cai para o programa sem erro. O `TALUNE_VAAPI=0`
+//! força o programa (kill switch); o `TALUNE_VAAPI_DEVICE` escolhe o nó
+//! DRM. O `LIBVA_DRIVER_NAME` do usuário é honrado (a libva lê sozinha;
+//! nunca fixamos).
+//!
+//! - [`bitstream`]: sintaxe H.264 pura (SPS/PPS/fatia), sem GPU.
+//! - [`dpb`]: ordem de imagem (POC) e buffer de decodificadas, sem GPU.
+//! - [`VaapiDecoder::decode`]: envia a access unit à GPU e lê o NV12 de
+//!   volta; qualquer falha (sintaxe fora do suportado, erro da VA,
+//!   dispositivo perdido) vira [`H264Error::Unsupported`] e o
+//!   [`AnyDecoder`] cai para o programa de vez naquele stream.
 
-use crate::h264::{DecodeError, Decoder, Frame, H264Error};
+use std::collections::VecDeque;
+use std::ffi::{c_int, c_void};
+
+use crate::h264::{DecodeError, Decoder, Frame, H264Error, NAL_IDR, NAL_PPS, NAL_SPS};
 
 mod bitstream;
 mod dpb;
+
+use bitstream::{
+    Fatia, NalCru, PesoRef, Pps, Sps, divide_nals, parse_fatia, parse_pps, parse_sps,
+    tira_emulation_prevention,
+};
+use dpb::{Dpb, FotoRef};
 
 /// Nomes tentados ao abrir a libva, do mais específico ao genérico.
 pub const LIBVA_NAMES: &[&str] = &["libva.so.2", "libva.so"];
 /// Nomes tentados ao abrir a libva-drm (o `vaGetDisplayDRM` mora nela).
 pub const LIBVA_DRM_NAMES: &[&str] = &["libva-drm.so.2", "libva-drm.so"];
+
+// Perfis, entrypoint, formatos e flags copiados do `va.h` da libva 2.24
+// (os layouts `repr(C)` abaixo espelham o header; os tamanhos são
+// conferidos em tempo de compilação).
+const VA_PROFILE_H264_MAIN: c_int = 6;
+const VA_PROFILE_H264_HIGH: c_int = 7;
+const VA_PROFILE_H264_CONSTRAINED_BASELINE: c_int = 13;
+const VA_ENTRYPOINT_VLD: c_int = 1;
+const VA_RT_FORMAT_YUV420: u32 = 0x0000_0001;
+const VA_CONFIG_ATTRIB_RT_FORMAT: c_int = 0;
+const VA_PICTURE_PARAM_BUFFER: c_int = 0;
+const VA_IQ_MATRIX_BUFFER: c_int = 1;
+const VA_SLICE_PARAM_BUFFER: c_int = 4;
+const VA_SLICE_DATA_BUFFER: c_int = 5;
+const VA_FOURCC_NV12: u32 = 0x3231_564e;
+const VA_PROGRESSIVE: c_int = 0x1;
+const VA_INVALID_ID: u32 = 0xffff_ffff;
+const VA_PIC_INVALID: u32 = 0x0000_0001;
+const VA_PIC_SHORT_TERM: u32 = 0x0000_0008;
+const VA_SLICE_DATA_FLAG_ALL: u32 = 0x00;
+
+/// `VAPictureH264` do `va.h`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct VaPictureH264 {
+    picture_id: u32,
+    frame_idx: u32,
+    flags: u32,
+    top_poc: i32,
+    bottom_poc: i32,
+    va_reserved: [u32; 4],
+}
+
+const _: () = assert!(size_of::<VaPictureH264>() == 36);
+
+impl VaPictureH264 {
+    /// Posição sem referência.
+    fn invalida() -> Self {
+        Self {
+            picture_id: VA_INVALID_ID,
+            flags: VA_PIC_INVALID,
+            ..Self::default()
+        }
+    }
+
+    /// Uma referência de curto prazo progressiva.
+    fn curta(surface: u32, frame_num: u32, poc: i32) -> Self {
+        Self {
+            picture_id: surface,
+            frame_idx: frame_num,
+            flags: VA_PIC_SHORT_TERM,
+            top_poc: poc,
+            bottom_poc: poc,
+            ..Self::default()
+        }
+    }
+}
+
+/// `VAPictureParameterBufferH264` do `va.h` (`seq_fields`/`pic_fields`
+/// como `u32`; os bits seguem o header, ver `seq_bits`/`pic_bits`).
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct VaPicParamH264 {
+    curr_pic: VaPictureH264,
+    refs: [VaPictureH264; 16],
+    pic_w_mbs_minus1: u16,
+    pic_h_mbs_minus1: u16,
+    bit_depth_luma: u8,
+    bit_depth_chroma: u8,
+    num_ref_frames: u8,
+    seq_fields: u32,
+    num_slice_groups_minus1: u8,
+    slice_group_map_type: u8,
+    slice_group_change_rate_minus1: u16,
+    pic_init_qp_minus26: i8,
+    pic_init_qs_minus26: i8,
+    chroma_qp_index_offset: i8,
+    second_chroma_qp_index_offset: i8,
+    pic_fields: u32,
+    frame_num: u16,
+    va_reserved: [u32; 8],
+}
+
+const _: () = assert!(size_of::<VaPicParamH264>() == 672);
+
+/// `VAIQMatrixBufferH264` do `va.h` (listas na ordem do fluxo).
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct VaIqMatrixH264 {
+    scaling_4x4: [[u8; 16]; 6],
+    scaling_8x8: [[u8; 64]; 2],
+    va_reserved: [u32; 4],
+}
+
+impl Default for VaIqMatrixH264 {
+    // `[u8; 64]` não tem `Default` (só até 32): zera à mão.
+    fn default() -> Self {
+        Self {
+            scaling_4x4: [[0; 16]; 6],
+            scaling_8x8: [[0; 64]; 2],
+            va_reserved: [0; 4],
+        }
+    }
+}
+
+const _: () = assert!(size_of::<VaIqMatrixH264>() == 240);
+
+/// `VASliceParameterBufferH264` do `va.h`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct VaSliceParamH264 {
+    slice_data_size: u32,
+    slice_data_offset: u32,
+    slice_data_flag: u32,
+    slice_data_bit_offset: u16,
+    first_mb_in_slice: u16,
+    slice_type: u8,
+    direct_spatial: u8,
+    num_ref_l0: u8,
+    num_ref_l1: u8,
+    cabac_init_idc: u8,
+    slice_qp_delta: i8,
+    disable_deblock: u8,
+    slice_alpha: i8,
+    slice_beta: i8,
+    ref_pic_list0: [VaPictureH264; 32],
+    ref_pic_list1: [VaPictureH264; 32],
+    luma_log2_denom: u8,
+    chroma_log2_denom: u8,
+    luma_weight_l0_flag: u8,
+    luma_weight_l0: [i16; 32],
+    luma_offset_l0: [i16; 32],
+    chroma_weight_l0_flag: u8,
+    chroma_weight_l0: [[i16; 2]; 32],
+    chroma_offset_l0: [[i16; 2]; 32],
+    luma_weight_l1_flag: u8,
+    luma_weight_l1: [i16; 32],
+    luma_offset_l1: [i16; 32],
+    chroma_weight_l1_flag: u8,
+    chroma_weight_l1: [[i16; 2]; 32],
+    chroma_offset_l1: [[i16; 2]; 32],
+    va_reserved: [u32; 4],
+}
+
+const _: () = assert!(size_of::<VaSliceParamH264>() == 3128);
+
+/// `VAImageFormat` do `va.h`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct VaImageFormat {
+    fourcc: u32,
+    byte_order: u32,
+    bits_per_pixel: u32,
+    depth: u32,
+    red_mask: u32,
+    green_mask: u32,
+    blue_mask: u32,
+    alpha_mask: u32,
+    va_reserved: [u32; 4],
+}
+
+const _: () = assert!(size_of::<VaImageFormat>() == 48);
+
+/// `VAImage` do `va.h`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct VaImage {
+    image_id: u32,
+    format: VaImageFormat,
+    buf: u32,
+    width: u16,
+    height: u16,
+    data_size: u32,
+    num_planes: u32,
+    pitches: [u32; 3],
+    offsets: [u32; 3],
+    num_palette_entries: i32,
+    entry_bytes: i32,
+    component_order: [i8; 4],
+    va_reserved: [u32; 4],
+}
+
+const _: () = assert!(size_of::<VaImage>() == 120);
+
+/// `VAConfigAttrib` do `va.h`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct VaConfigAttrib {
+    tipo: c_int,
+    valor: u32,
+}
+
+const _: () = assert!(size_of::<VaConfigAttrib>() == 8);
+
+/// `VADisplay vaGetDisplayDRM(int fd)` (libva-drm).
+type VaMostrarDrmFn = unsafe extern "C" fn(c_int) -> *mut c_void;
+/// `VAStatus vaInitialize(VADisplay, int *major, int *minor)` (libva).
+type VaIniciarFn = unsafe extern "C" fn(*mut c_void, *mut c_int, *mut c_int) -> c_int;
+/// `VAStatus vaTerminate(VADisplay)` (libva).
+type VaTerminarFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+/// `int vaMaxNumEntrypoints(VADisplay)` (libva).
+type VaMaxEntrypointsFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+/// `VAStatus vaQueryConfigEntrypoints(...)` (libva).
+type VaEntrypointsFn = unsafe extern "C" fn(*mut c_void, c_int, *mut c_int, *mut c_int) -> c_int;
+/// `VAStatus vaGetConfigAttributes(...)` (libva).
+type VaAtribsFn =
+    unsafe extern "C" fn(*mut c_void, c_int, c_int, *mut VaConfigAttrib, c_int) -> c_int;
+/// `VAStatus vaCreateConfig(...)` (libva).
+type VaCriaConfigFn =
+    unsafe extern "C" fn(*mut c_void, c_int, c_int, *mut VaConfigAttrib, c_int, *mut u32) -> c_int;
+/// `VAStatus vaDestroyConfig(VADisplay, VAConfigID)` (libva).
+type VaDestroiConfigFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+/// `VAStatus vaCreateSurfaces(...)` (libva; sem atributos aqui).
+type VaCriaSurfacesFn =
+    unsafe extern "C" fn(*mut c_void, u32, u32, u32, *mut u32, u32, *mut c_void, u32) -> c_int;
+/// `VAStatus vaDestroySurfaces(VADisplay, VASurfaceID*, int)` (libva).
+type VaDestroiSurfacesFn = unsafe extern "C" fn(*mut c_void, *mut u32, c_int) -> c_int;
+/// `VAStatus vaCreateContext(...)` (libva).
+type VaCriaContextoFn =
+    unsafe extern "C" fn(*mut c_void, u32, c_int, c_int, c_int, *mut u32, c_int, *mut u32) -> c_int;
+/// `VAStatus vaDestroyContext(VADisplay, VAContextID)` (libva).
+type VaDestroiContextoFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+/// `VAStatus vaCreateBuffer(...)` (libva).
+type VaCriaBufferFn =
+    unsafe extern "C" fn(*mut c_void, u32, c_int, u32, u32, *mut c_void, *mut u32) -> c_int;
+/// `VAStatus vaDestroyBuffer(VADisplay, VABufferID)` (libva).
+type VaDestroiBufferFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+/// `VAStatus vaBeginPicture(VADisplay, VAContextID, VASurfaceID)` (libva).
+type VaComecaQuadroFn = unsafe extern "C" fn(*mut c_void, u32, u32) -> c_int;
+/// `VAStatus vaRenderPicture(VADisplay, VAContextID, VABufferID*, int)` (libva).
+type VaEnviaQuadroFn = unsafe extern "C" fn(*mut c_void, u32, *mut u32, c_int) -> c_int;
+/// `VAStatus vaEndPicture(VADisplay, VAContextID)` (libva).
+type VaTerminaQuadroFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+/// `VAStatus vaSyncSurface(VADisplay, VASurfaceID)` (libva).
+type VaSincronizaFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+/// `VAStatus vaSyncSurface2(VADisplay, VASurfaceID, uint64_t ns)` (libva).
+type VaSincroniza2Fn = unsafe extern "C" fn(*mut c_void, u32, u64) -> c_int;
+/// `VAStatus vaDeriveImage(VADisplay, VASurfaceID, VAImage*)` (libva).
+type VaDerivaImagemFn = unsafe extern "C" fn(*mut c_void, u32, *mut VaImage) -> c_int;
+/// `VAStatus vaGetImage(...)` (libva).
+type VaPegaImagemFn = unsafe extern "C" fn(*mut c_void, u32, c_int, c_int, u32, u32, u32) -> c_int;
+/// `VAStatus vaCreateImage(...)` (libva).
+type VaCriaImagemFn =
+    unsafe extern "C" fn(*mut c_void, *mut VaImageFormat, c_int, c_int, *mut VaImage) -> c_int;
+/// `VAStatus vaDestroyImage(VADisplay, VAImageID)` (libva).
+type VaDestroiImagemFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+/// `int vaMaxNumImageFormats(VADisplay)` (libva).
+type VaMaxFormatosFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+/// `VAStatus vaQueryImageFormats(...)` (libva).
+type VaFormatosFn = unsafe extern "C" fn(*mut c_void, *mut VaImageFormat, *mut c_int) -> c_int;
+/// `VAStatus vaMapBuffer(VADisplay, VABufferID, void**)` (libva).
+type VaMapeiaFn = unsafe extern "C" fn(*mut c_void, u32, *mut *mut c_void) -> c_int;
+/// `VAStatus vaUnmapBuffer(VADisplay, VABufferID)` (libva).
+type VaDesmapeiaFn = unsafe extern "C" fn(*mut c_void, u32) -> c_int;
+
+/// Os símbolos da libva usados (só endereços; a chamada valida tudo).
+#[derive(Clone, Copy)]
+struct FuncoesVa {
+    terminar: VaTerminarFn,
+    max_entrypoints: VaMaxEntrypointsFn,
+    entrypoints: VaEntrypointsFn,
+    atribs: VaAtribsFn,
+    cria_config: VaCriaConfigFn,
+    destroi_config: VaDestroiConfigFn,
+    cria_surfaces: VaCriaSurfacesFn,
+    destroi_surfaces: VaDestroiSurfacesFn,
+    cria_contexto: VaCriaContextoFn,
+    destroi_contexto: VaDestroiContextoFn,
+    cria_buffer: VaCriaBufferFn,
+    destroi_buffer: VaDestroiBufferFn,
+    comeca_quadro: VaComecaQuadroFn,
+    envia_quadro: VaEnviaQuadroFn,
+    termina_quadro: VaTerminaQuadroFn,
+    sincroniza: VaSincronizaFn,
+    sincroniza2: Option<VaSincroniza2Fn>,
+    deriva_imagem: VaDerivaImagemFn,
+    pega_imagem: VaPegaImagemFn,
+    cria_imagem: VaCriaImagemFn,
+    destroi_imagem: VaDestroiImagemFn,
+    max_formatos: VaMaxFormatosFn,
+    formatos: VaFormatosFn,
+    mapeia: VaMapeiaFn,
+    desmapeia: VaDesmapeiaFn,
+}
+
+impl FuncoesVa {
+    /// Carrega todos os símbolos (`None` se algum faltar, menos o
+    /// `vaSyncSurface2`, que é opcional — sem ele vale o sem timeout).
+    fn carrega(va: &libloading::Library) -> Option<Self> {
+        Some(Self {
+            terminar: carrega(va, b"vaTerminate")?,
+            max_entrypoints: carrega(va, b"vaMaxNumEntrypoints")?,
+            entrypoints: carrega(va, b"vaQueryConfigEntrypoints")?,
+            atribs: carrega(va, b"vaGetConfigAttributes")?,
+            cria_config: carrega(va, b"vaCreateConfig")?,
+            destroi_config: carrega(va, b"vaDestroyConfig")?,
+            cria_surfaces: carrega(va, b"vaCreateSurfaces")?,
+            destroi_surfaces: carrega(va, b"vaDestroySurfaces")?,
+            cria_contexto: carrega(va, b"vaCreateContext")?,
+            destroi_contexto: carrega(va, b"vaDestroyContext")?,
+            cria_buffer: carrega(va, b"vaCreateBuffer")?,
+            destroi_buffer: carrega(va, b"vaDestroyBuffer")?,
+            comeca_quadro: carrega(va, b"vaBeginPicture")?,
+            envia_quadro: carrega(va, b"vaRenderPicture")?,
+            termina_quadro: carrega(va, b"vaEndPicture")?,
+            sincroniza: carrega(va, b"vaSyncSurface")?,
+            sincroniza2: carrega(va, b"vaSyncSurface2"),
+            deriva_imagem: carrega(va, b"vaDeriveImage")?,
+            pega_imagem: carrega(va, b"vaGetImage")?,
+            cria_imagem: carrega(va, b"vaCreateImage")?,
+            destroi_imagem: carrega(va, b"vaDestroyImage")?,
+            max_formatos: carrega(va, b"vaMaxNumImageFormats")?,
+            formatos: carrega(va, b"vaQueryImageFormats")?,
+            mapeia: carrega(va, b"vaMapBuffer")?,
+            desmapeia: carrega(va, b"vaUnmapBuffer")?,
+        })
+    }
+}
+
+/// Copia o endereço do símbolo (nada é chamado aqui).
+fn carrega<T: Copy>(lib: &libloading::Library, nome: &[u8]) -> Option<T> {
+    // SAFETY: só lê o endereço do símbolo para chamar depois com checks.
+    unsafe { lib.get(nome).ok().map(|s: libloading::Symbol<T>| *s) }
+}
+
+/// Destrutor RAII dos objetos VA de um quadro (buffers e imagem mapeada):
+/// tudo criado no envio morre no fim do escopo, com erro ou sem.
+struct GuardaVa {
+    funcoes: FuncoesVa,
+    ecra: *mut c_void,
+    buffers: Vec<u32>,
+    imagem: Option<u32>,
+    mapeado: Option<u32>,
+}
+
+impl GuardaVa {
+    fn novo(funcoes: FuncoesVa, ecra: *mut c_void) -> Self {
+        Self {
+            funcoes,
+            ecra,
+            buffers: Vec::new(),
+            imagem: None,
+            mapeado: None,
+        }
+    }
+
+    fn guarda_buffer(&mut self, id: u32) {
+        self.buffers.push(id);
+    }
+}
+
+impl Drop for GuardaVa {
+    fn drop(&mut self) {
+        let funcoes = self.funcoes;
+        for buffer in self.buffers.drain(..) {
+            // SAFETY: id criado nesta sessão e ainda válido; erro ignorado.
+            unsafe {
+                (funcoes.destroi_buffer)(self.ecra, buffer);
+            }
+        }
+        if let Some(buffer) = self.mapeado.take() {
+            // SAFETY: buffer mapeado acima e ainda válido; erro ignorado.
+            unsafe {
+                (funcoes.desmapeia)(self.ecra, buffer);
+            }
+        }
+        if let Some(imagem) = self.imagem.take() {
+            // SAFETY: imagem criada acima e já desmapeada; erro ignorado.
+            unsafe {
+                (funcoes.destroi_imagem)(self.ecra, imagem);
+            }
+        }
+    }
+}
 
 /// Converte um quadro NV12 (plano Y + plano UV intercalado) em BGR
 /// entrelaçado (3 bytes por pixel, ordem B, G, R), na mesma matemática
@@ -45,33 +436,22 @@ pub fn nv12_to_bgr(y: &[u8], uv: &[u8], width: usize, height: usize, stride: usi
     bgr
 }
 
-/// O decodificador por hardware (VA-API): segura as bibliotecas abertas
-/// e o ecrã VA. A sessão só existe quando a libva inicializou de verdade
-/// contra um nó DRM; sem isso, `load` devolve `None` e quem chama segue
-/// no programa.
-pub struct VaapiDecoder {
-    // Segura as aberturas: soltar fecha as bibliotecas.
-    _va: libloading::Library,
-    _va_drm: libloading::Library,
-    // O `File` do nó DRM precisa viver enquanto o ecrã existir.
-    _drm: std::fs::File,
-    ecrã: *mut std::ffi::c_void,
-    terminar: VaTerminarFn,
-}
-
 /// O descodificador da capa animada: hardware quando a VA-API prestou,
-/// programa (OpenH264) nos outros casos.
+/// programa (OpenH264) nos outros casos — e para onde o hardware cai de
+/// vez na primeira falha (a AU da queda se perde; o programa virgem só
+/// ressincroniza no próximo IDR).
 pub enum AnyDecoder {
-    Hardware(VaapiDecoder),
+    Hardware(Box<VaapiDecoder>),
     Software(Decoder),
 }
 
 impl AnyDecoder {
     /// Tenta a VA-API primeiro e cai para a OpenH264; `None` sem nenhum
-    /// dos dois — nunca pânico, quem chama pinta a capa estática.
+    /// dos dois — nunca pânico, quem chama pinta a capa estática. O
+    /// `TALUNE_VAAPI=0` pula o hardware (kill switch).
     pub fn load_best() -> Option<Self> {
         if let Some(hardware) = VaapiDecoder::load() {
-            return Some(Self::Hardware(hardware));
+            return Some(Self::Hardware(Box::new(hardware)));
         }
         Decoder::load().map(Self::Software)
     }
@@ -85,20 +465,75 @@ impl AnyDecoder {
     /// quando o decodificador consumiu e precisa de mais dados).
     pub fn decode(&mut self, au: &[u8]) -> Result<Option<Frame>, DecodeError> {
         match self {
-            Self::Hardware(hardware) => hardware.decode(au),
+            Self::Hardware(hardware) => match hardware.decode(au) {
+                Err(H264Error::Unsupported) => {
+                    let mut programa = Decoder::load().ok_or(H264Error::MissingLibrary)?;
+                    let saida = programa.decode(au);
+                    *self = Self::Software(programa);
+                    // A AU da queda raramente sai no programa virgem (sem
+                    // o SPS/IDR, nada ressincroniza): engole o erro uma vez
+                    // e deixa o stream realimentar do próximo IDR.
+                    match saida {
+                        Err(_) => Ok(None),
+                        ok => ok,
+                    }
+                }
+                outro => outro,
+            },
             Self::Software(programa) => programa.decode(au),
+        }
+    }
+
+    /// Drena o que ficou no buffer de reordenação no fim do fluxo.
+    pub fn flush(&mut self) -> Result<Option<Frame>, DecodeError> {
+        match self {
+            Self::Hardware(hardware) => hardware.flush(),
+            Self::Software(programa) => programa.flush(),
         }
     }
 }
 
+/// Quantas surfaces a sessão segura (16 refs + atual + folga).
+const N_SURFACES: u32 = 20;
+
+/// A sessão VA de uma geometria/perfil: config, contexto e o pool de
+/// surfaces (só ids; o dono destrói na troca e no `Drop`).
+struct Sessao {
+    perfil: c_int,
+    largura: u32,
+    altura: u32,
+    config: u32,
+    contexto: u32,
+    surfaces: Vec<u32>,
+    livres: Vec<u32>,
+}
+
+/// O decodificador por hardware (VA-API): segura as bibliotecas abertas,
+/// o ecrã VA e a sessão da geometria atual (criada no primeiro SPS).
+/// Soltar destrói sessão e ecrã, nessa ordem, e fecha as bibliotecas.
+pub struct VaapiDecoder {
+    // Segura as aberturas: soltar fecha as bibliotecas.
+    _va: libloading::Library,
+    _va_drm: libloading::Library,
+    // O `File` do nó DRM precisa viver enquanto o ecrã existir.
+    _drm: std::fs::File,
+    funcoes: FuncoesVa,
+    ecra: *mut c_void,
+    perfis: Vec<c_int>,
+    sessao: Option<Sessao>,
+    sps: Option<Sps>,
+    pps: Option<Pps>,
+    dpb: Option<Dpb<Frame>>,
+    fila: VecDeque<Frame>,
+}
+
 impl VaapiDecoder {
-    /// Abre a libva e inicializa contra o primeiro nó DRM que prestar;
-    /// `None` em qualquer falha (sem libva, sem `/dev/dri`, sem GPU).
-    /// A ativação exige `TALUNE_VAAPI=1`: a submissão de fatias ainda não
-    /// foi verificada com GPU (ver o doc de decisão), então por omissão
-    /// o caminho de programa — já medido — continua valendo.
+    /// Abre a libva e inicializa contra o primeiro nó DRM que prestar
+    /// (com perfil H.264 + `VLD`); `None` em qualquer falha (sem libva,
+    /// sem `/dev/dri`, sem GPU, kill switch) — quem chama segue no
+    /// programa.
     pub fn load() -> Option<Self> {
-        if std::env::var("TALUNE_VAAPI").as_deref() != Ok("1") {
+        if std::env::var("TALUNE_VAAPI").as_deref() == Ok("0") {
             return None;
         }
         Self::sondar(LIBVA_NAMES, LIBVA_DRM_NAMES)
@@ -106,30 +541,36 @@ impl VaapiDecoder {
 
     /// Sonda com os nomes dados (os testes injetam nomes inexistentes).
     fn sondar(nomes_va: &[&str], nomes_drm: &[&str]) -> Option<Self> {
+        let nos = Self::nos_candidatos();
         for nome_va in nomes_va {
-            // A abertura é insegura por natureza: o único efeito é mapear
-            // a biblioteca, sem chamar nada dela.
+            // SAFETY: a abertura só mapeia a biblioteca, sem chamar nada.
             let Ok(va) = (unsafe { libloading::Library::new(nome_va) }) else {
                 continue;
             };
             for nome_drm in nomes_drm {
+                // SAFETY: idem, só mapeia.
                 let Ok(va_drm) = (unsafe { libloading::Library::new(nome_drm) }) else {
                     continue;
                 };
                 // Só tenta os nós que existem: sem `/dev/dri`, nada abre.
-                for placa in 128..136 {
-                    let caminho = format!("/dev/dri/renderD{placa}");
-                    if std::fs::metadata(&caminho).is_err() {
+                for no in &nos {
+                    if std::fs::metadata(no).is_err() {
                         continue;
                     }
-                    if let Some((ecrã, terminar, drm)) = Self::inicializar(&va, &va_drm, &caminho)
+                    if let Some((ecra, funcoes, perfis, drm)) = Self::inicializar(&va, &va_drm, no)
                     {
                         return Some(Self {
                             _va: va,
                             _va_drm: va_drm,
                             _drm: drm,
-                            ecrã,
-                            terminar,
+                            funcoes,
+                            ecra,
+                            perfis,
+                            sessao: None,
+                            sps: None,
+                            pps: None,
+                            dpb: None,
+                            fila: VecDeque::new(),
                         });
                     }
                 }
@@ -138,65 +579,921 @@ impl VaapiDecoder {
         None
     }
 
-    /// Abre o nó DRM e inicializa a libva nele; o ecrã, o `vaTerminate` e
-    /// o `File` (que precisa viver enquanto o ecrã existir). `None` se
-    /// algo falhar.
+    /// Os nós DRM candidatos: o do `TALUNE_VAAPI_DEVICE` ou os `renderD*`.
+    fn nos_candidatos() -> Vec<String> {
+        if let Ok(no) = std::env::var("TALUNE_VAAPI_DEVICE")
+            && !no.trim().is_empty()
+        {
+            return vec![no];
+        }
+        (128..136)
+            .map(|placa| format!("/dev/dri/renderD{placa}"))
+            .collect()
+    }
+
+    /// Abre o nó DRM, inicializa a libva e sonda os perfis H.264 com
+    /// `VLD`; `None` se algo falhar (com tudo já destruído).
     fn inicializar(
         va: &libloading::Library,
         va_drm: &libloading::Library,
         no_drm: &str,
-    ) -> Option<(*mut std::ffi::c_void, VaTerminarFn, std::fs::File)> {
-        let mostrar: VaMostrarDrmFn = unsafe { *va_drm.get(b"vaGetDisplayDRM").ok()? };
-        let iniciar: VaIniciarFn = unsafe { *va.get(b"vaInitialize").ok()? };
-        let terminar: VaTerminarFn = unsafe { *va.get(b"vaTerminate").ok()? };
+    ) -> Option<(*mut c_void, FuncoesVa, Vec<c_int>, std::fs::File)> {
+        let mostrar: VaMostrarDrmFn = carrega(va_drm, b"vaGetDisplayDRM")?;
+        let iniciar: VaIniciarFn = carrega(va, b"vaInitialize")?;
+        let funcoes = FuncoesVa::carrega(va)?;
         let drm = std::fs::File::open(no_drm).ok()?;
         let fd = std::os::unix::io::AsRawFd::as_raw_fd(&drm);
-        // Só o efeito é mapear o ecrã; nada do fluxo é tocado aqui.
-        let ecrã = unsafe { mostrar(fd) };
-        if ecrã.is_null() {
+        // SAFETY: só cria o ecrã a partir do fd aberto; nada mais é tocado.
+        let ecra = unsafe { mostrar(fd) };
+        if ecra.is_null() {
             return None;
         }
         let mut maior = 0;
         let mut menor = 0;
-        if unsafe { iniciar(ecrã, &mut maior, &mut menor) } != 0 {
-            // Sem inicializar, o ecrã não serve: termina para não vazar.
+        // SAFETY: ecrã válido recém-criado; os ints recebem a versão.
+        if unsafe { iniciar(ecra, &mut maior, &mut menor) } != 0 {
+            // SAFETY: ecrã criado acima; termina para não vazar.
             unsafe {
-                terminar(ecrã);
+                (funcoes.terminar)(ecra);
             }
             return None;
         }
-        Some((ecrã, terminar, drm))
+        let perfis = [
+            VA_PROFILE_H264_MAIN,
+            VA_PROFILE_H264_HIGH,
+            VA_PROFILE_H264_CONSTRAINED_BASELINE,
+        ]
+        .into_iter()
+        .filter(|perfil| tem_vld(&funcoes, ecra, *perfil))
+        .collect::<Vec<_>>();
+        if perfis.is_empty() {
+            // SAFETY: ecrã inicializado; sem perfil H264 ele não serve.
+            unsafe {
+                (funcoes.terminar)(ecra);
+            }
+            return None;
+        }
+        Some((ecra, funcoes, perfis, drm))
     }
 
-    /// Submissão de fatias ao hardware: ainda não verificada com GPU
-    /// (ver o doc de decisão), então pede a capa estática em vez de
-    /// fingir um quadro.
-    fn decode(&mut self, _au: &[u8]) -> Result<Option<Frame>, DecodeError> {
-        Err(H264Error::Unsupported)
+    /// O perfil VA do `profile_idc` (só entre os sondados com `VLD`).
+    fn perfil_va(&self, perfil_sps: u8) -> Result<c_int, H264Error> {
+        let tem = |perfil| self.perfis.contains(&perfil);
+        match perfil_sps {
+            77 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
+            100 if tem(VA_PROFILE_H264_HIGH) => Ok(VA_PROFILE_H264_HIGH),
+            66 if tem(VA_PROFILE_H264_CONSTRAINED_BASELINE) => {
+                Ok(VA_PROFILE_H264_CONSTRAINED_BASELINE)
+            }
+            // Baseline sem o perfil contido: o Main decodifica igual (sem
+            // FMO/ASO, já rejeitados no parse).
+            66 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
+            _ => Err(H264Error::Unsupported),
+        }
+    }
+
+    /// Garante sessão e DPB para o SPS atual (recomeça se a geometria ou
+    /// o perfil mudaram no meio do fluxo).
+    fn garantir_sessao(&mut self) -> Result<(), H264Error> {
+        let (perfil, largura, altura) = {
+            let sps = self
+                .sps
+                .as_ref()
+                .ok_or(H264Error::Invalid("fatia sem SPS"))?;
+            (
+                self.perfil_va(sps.perfil)?,
+                sps.mb_largura * 16,
+                sps.mb_altura * 16,
+            )
+        };
+        let igual = self
+            .sessao
+            .as_ref()
+            .is_some_and(|s| s.perfil == perfil && s.largura == largura && s.altura == altura);
+        if igual {
+            return Ok(());
+        }
+        self.recomeca_fluxo();
+        let funcoes = self.funcoes;
+        let ecra = self.ecra;
+        let mut atrib = VaConfigAttrib {
+            tipo: VA_CONFIG_ATTRIB_RT_FORMAT,
+            valor: 0,
+        };
+        // SAFETY: ecrã inicializado; `atrib` recebe os formatos do perfil.
+        let st = unsafe { (funcoes.atribs)(ecra, perfil, VA_ENTRYPOINT_VLD, &mut atrib, 1) };
+        if st != 0 || atrib.valor & VA_RT_FORMAT_YUV420 == 0 {
+            return Err(H264Error::Unsupported);
+        }
+        atrib.valor = VA_RT_FORMAT_YUV420;
+        let mut config = VA_INVALID_ID;
+        // SAFETY: perfil sondado com VLD; `config` recebe o id criado.
+        let st = unsafe {
+            (funcoes.cria_config)(ecra, perfil, VA_ENTRYPOINT_VLD, &mut atrib, 1, &mut config)
+        };
+        if st != 0 || config == VA_INVALID_ID {
+            return Err(H264Error::Unsupported);
+        }
+        let mut surfaces = vec![VA_INVALID_ID; N_SURFACES as usize];
+        // SAFETY: config válido; o vetor recebe os ids das surfaces.
+        let st = unsafe {
+            (funcoes.cria_surfaces)(
+                ecra,
+                VA_RT_FORMAT_YUV420,
+                largura,
+                altura,
+                surfaces.as_mut_ptr(),
+                N_SURFACES,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if st != 0 || surfaces.contains(&VA_INVALID_ID) {
+            // SAFETY: config criado acima; desfaz para não vazar.
+            unsafe {
+                (funcoes.destroi_config)(ecra, config);
+            }
+            return Err(H264Error::Unsupported);
+        }
+        let mut contexto = VA_INVALID_ID;
+        // SAFETY: config e surfaces válidos; `contexto` recebe o id.
+        let st = unsafe {
+            (funcoes.cria_contexto)(
+                ecra,
+                config,
+                largura as c_int,
+                altura as c_int,
+                VA_PROGRESSIVE,
+                surfaces.as_mut_ptr(),
+                N_SURFACES as c_int,
+                &mut contexto,
+            )
+        };
+        if st != 0 || contexto == VA_INVALID_ID {
+            // SAFETY: objetos criados acima; desfaz na ordem reversa.
+            unsafe {
+                (funcoes.destroi_surfaces)(ecra, surfaces.as_mut_ptr(), N_SURFACES as c_int);
+                (funcoes.destroi_config)(ecra, config);
+            }
+            return Err(H264Error::Unsupported);
+        }
+        let livres = surfaces.clone();
+        self.sessao = Some(Sessao {
+            perfil,
+            largura,
+            altura,
+            config,
+            contexto,
+            surfaces,
+            livres,
+        });
+        let sps = self.sps.as_ref().ok_or(H264Error::Invalid("SPS sumiu"))?;
+        self.dpb = Some(Dpb::novo(sps));
+        Ok(())
+    }
+
+    /// Drena a DPB para a fila e derruba sessão e DPB (troca de SPS).
+    fn recomeca_fluxo(&mut self) {
+        if let Some(dpb) = self.dpb.as_mut() {
+            let (saidas, _) = dpb.drena();
+            // As surfaces caem junto com a sessão; o pool recomeça zerado.
+            self.fila.extend(saidas.into_iter().map(|s| s.quadro));
+        }
+        self.dpb = None;
+        if let Some(sessao) = self.sessao.take() {
+            self.destroi_sessao(&sessao);
+        }
+    }
+
+    /// Destroi config, contexto e surfaces (ordem reversa da criação).
+    fn destroi_sessao(&self, sessao: &Sessao) {
+        let funcoes = self.funcoes;
+        // SAFETY: ids criados nesta sessão; teardown é melhor esforço.
+        unsafe {
+            (funcoes.destroi_contexto)(self.ecra, sessao.contexto);
+            (funcoes.destroi_surfaces)(
+                self.ecra,
+                sessao.surfaces.as_ptr().cast_mut(),
+                sessao.surfaces.len() as c_int,
+            );
+            (funcoes.destroi_config)(self.ecra, sessao.config);
+        }
+    }
+
+    /// Devolve uma surface ao pool (caminho de erro do envio/leitura).
+    fn devolve_surface(&mut self, surface: u32) {
+        if let Some(sessao) = self.sessao.as_mut() {
+            sessao.livres.push(surface);
+        }
+    }
+}
+
+/// Se o perfil tem `VAEntrypointVLD` no nó (`false` em qualquer falha).
+fn tem_vld(funcoes: &FuncoesVa, ecra: *mut c_void, perfil: c_int) -> bool {
+    // SAFETY: ecrã inicializado; só pergunta o teto da lista.
+    let max = unsafe { (funcoes.max_entrypoints)(ecra) };
+    if max <= 0 || max > 1024 {
+        return false;
+    }
+    let mut lista: Vec<c_int> = vec![0; max as usize];
+    let mut n = 0;
+    // SAFETY: buffer com `max` entradas, como o driver espera.
+    let st = unsafe { (funcoes.entrypoints)(ecra, perfil, lista.as_mut_ptr(), &mut n) };
+    if st != 0 || n <= 0 {
+        return false;
+    }
+    lista
+        .iter()
+        .take(n.min(max) as usize)
+        .any(|e| *e == VA_ENTRYPOINT_VLD)
+}
+
+impl VaapiDecoder {
+    /// Decodifica a access unit no hardware: `Some` com o primeiro quadro
+    /// pronto (ordem de apresentação), `None` quando consumiu e precisa de
+    /// mais dados. Qualquer falha cai em `Unsupported` (uma vez: quem
+    /// chama troca para o programa de vez).
+    fn decode(&mut self, au: &[u8]) -> Result<Option<Frame>, DecodeError> {
+        self.decode_interno(au).map_err(|_| H264Error::Unsupported)
+    }
+
+    /// O decode com o erro interno (mapeado para `Unsupported` acima).
+    fn decode_interno(&mut self, au: &[u8]) -> Result<Option<Frame>, H264Error> {
+        let nals = divide_nals(au);
+        if nals.is_empty() {
+            return Ok(None);
+        }
+        // Parâmetros primeiro (a AU 0 traz SPS/PPS + IDR juntos). O SPS
+        // novo só recomeça o fluxo se a geometria/perfil mudou (o SPS
+        // repetido do 2º IDR é idêntico e mantém DPB e sessão).
+        for nal in &nals {
+            match nal.tipo {
+                NAL_SPS => {
+                    let rbsp = tira_emulation_prevention(&nal.bytes[1..]);
+                    let novo = parse_sps(&rbsp)?;
+                    let mudou = self.sps.as_ref().is_none_or(|atual| {
+                        atual.perfil != novo.perfil
+                            || atual.mb_largura != novo.mb_largura
+                            || atual.mb_altura != novo.mb_altura
+                            || atual.num_ref_frames != novo.num_ref_frames
+                            || atual.poc_tipo != novo.poc_tipo
+                            || atual.log2_max_frame_num != novo.log2_max_frame_num
+                            || atual.max_reorder != novo.max_reorder
+                    });
+                    if mudou {
+                        self.recomeca_fluxo();
+                    }
+                    self.sps = Some(novo);
+                }
+                NAL_PPS => {
+                    let rbsp = tira_emulation_prevention(&nal.bytes[1..]);
+                    let sps = self
+                        .sps
+                        .as_ref()
+                        .ok_or(H264Error::Invalid("PPS antes do SPS"))?;
+                    self.pps = Some(parse_pps(&rbsp, sps)?);
+                }
+                _ => {}
+            }
+        }
+        // Fatias da AU (em geral uma só; várias valem se do mesmo quadro).
+        let fatias_nal: Vec<&NalCru> = nals.iter().filter(|n| (1..=5).contains(&n.tipo)).collect();
+        if fatias_nal.is_empty() {
+            return Ok(None);
+        }
+        let (sps, pps) = match (self.sps.as_ref(), self.pps.as_ref()) {
+            (Some(sps), Some(pps)) if pps.sps_id == sps.id => (sps, pps),
+            _ => return Err(H264Error::Invalid("fatia sem parâmetros")),
+        };
+        let mut cabecalhos = Vec::with_capacity(fatias_nal.len());
+        let mut quadro_de = None;
+        for nal in &fatias_nal {
+            let eh_idr = nal.tipo == NAL_IDR;
+            let rbsp = tira_emulation_prevention(&nal.bytes[1..]);
+            let fatia = parse_fatia(&rbsp, sps, pps, nal.ref_idc, eh_idr)?;
+            if fatia.pps_id != pps.id {
+                // Vários PPS no fluxo: o programa cobre.
+                return Err(H264Error::Unsupported);
+            }
+            let chave = (fatia.frame_num, eh_idr, nal.ref_idc);
+            match quadro_de {
+                None => quadro_de = Some(chave),
+                Some(anterior) if anterior == chave => {}
+                // Dois quadros numa AU só: o programa cobre.
+                _ => return Err(H264Error::Unsupported),
+            }
+            cabecalhos.push(fatia);
+        }
+        let primeira = &cabecalhos[0];
+        if primeira.primeiro_mb != 0 {
+            // Continuação de quadro fatiado em outra AU (Annex B com várias
+            // fatias por quadro, dividido pelo app): o programa cobre.
+            return Err(H264Error::Unsupported);
+        }
+        let idr = fatias_nal[0].tipo == NAL_IDR;
+        let ref_idc = fatias_nal[0].ref_idc;
+        self.garantir_sessao()?;
+        // POC e listas antes de enviar (a DPB existe após a sessão).
+        let poc = self
+            .dpb
+            .as_mut()
+            .ok_or(H264Error::Invalid("DPB sem sessão"))?
+            .calcula_poc(primeira, idr, ref_idc);
+        let listas = {
+            let dpb = self
+                .dpb
+                .as_ref()
+                .ok_or(H264Error::Invalid("DPB sem sessão"))?;
+            cabecalhos
+                .iter()
+                .map(|f| dpb.listas_ref(f, poc))
+                .collect::<Vec<_>>()
+        };
+        let refs = self
+            .dpb
+            .as_ref()
+            .ok_or(H264Error::Invalid("DPB sem sessão"))?
+            .refs_curtas();
+        let alvo = self
+            .sessao
+            .as_mut()
+            .ok_or(H264Error::Invalid("sessão sumiu"))?
+            .livres
+            .pop()
+            .ok_or(H264Error::Invalid("pool de surfaces esgotado"))?;
+        // Parâmetros (puros): a VA recebe os NALs intactos, com o byte de
+        // cabeçalho e a prevenção de emulação originais.
+        let (pic_param, iq, slice_params) = {
+            let sps = self.sps.as_ref().ok_or(H264Error::Invalid("SPS sumiu"))?;
+            let pps = self.pps.as_ref().ok_or(H264Error::Invalid("PPS sumiu"))?;
+            let pic_param = monta_pic_param(sps, pps, primeira, ref_idc, poc, alvo, &refs);
+            let iq = monta_iq(sps, pps);
+            let mut slice_params = Vec::with_capacity(cabecalhos.len());
+            for ((fatia, (l0, l1)), nal) in
+                cabecalhos.iter().zip(listas.iter()).zip(fatias_nal.iter())
+            {
+                slice_params.push(monta_slice_param(fatia, l0, l1, nal.bytes.len())?);
+            }
+            (pic_param, iq, slice_params)
+        };
+        let dados: Vec<(&VaSliceParamH264, &[u8])> = slice_params
+            .iter()
+            .zip(fatias_nal.iter())
+            .map(|(param, nal)| (param, nal.bytes))
+            .collect();
+        let funcoes = self.funcoes;
+        let ecra = self.ecra;
+        let contexto = self
+            .sessao
+            .as_ref()
+            .ok_or(H264Error::Invalid("sessão sumiu"))?
+            .contexto;
+        if let Err(erro) = envia_quadro(funcoes, ecra, contexto, alvo, &pic_param, &iq, &dados) {
+            self.devolve_surface(alvo);
+            return Err(erro);
+        }
+        let quadro = match self.le_quadro(alvo) {
+            Ok(quadro) => quadro,
+            Err(erro) => {
+                self.devolve_surface(alvo);
+                return Err(erro);
+            }
+        };
+        let resultado = self
+            .dpb
+            .as_mut()
+            .ok_or(H264Error::Invalid("DPB sem sessão"))?
+            .insere(primeira, idr, ref_idc, poc, quadro, alvo);
+        match resultado {
+            Ok((saidas, livres)) => {
+                if let Some(sessao) = self.sessao.as_mut() {
+                    sessao.livres.extend(livres);
+                }
+                // IDR com descarte limpa a fila (o anterior não sai).
+                if idr
+                    && matches!(
+                        &primeira.marcacao,
+                        bitstream::Marcacao::Idr {
+                            descarta_anteriores: true
+                        }
+                    )
+                {
+                    self.fila.clear();
+                }
+                self.fila.extend(saidas.into_iter().map(|s| s.quadro));
+                Ok(self.fila.pop_front())
+            }
+            Err(erro) => {
+                self.devolve_surface(alvo);
+                Err(erro)
+            }
+        }
+    }
+
+    /// Lê a surface decodificada como NV12 e converte para BGR (só o
+    /// retângulo visível — o crop do SPS é respeitado).
+    fn le_quadro(&self, surface: u32) -> Result<Frame, H264Error> {
+        let sps = self
+            .sps
+            .as_ref()
+            .ok_or(H264Error::Invalid("leitura sem SPS"))?;
+        let (vis_esq, vis_topo) = (sps.crop[0] as usize, sps.crop[2] as usize);
+        let (largura, altura) = (sps.largura as usize, sps.altura as usize);
+        let funcoes = self.funcoes;
+        let ecra = self.ecra;
+        let mut guarda = GuardaVa::novo(funcoes, ecra);
+        // Deriva a imagem da surface (zero cópia no driver); fora do NV12
+        // ou com falha, tenta o `vaGetImage` com formato NV12.
+        // SAFETY: `VaImage` é só inteiros; zero é estado inicial válido.
+        let mut imagem: VaImage = unsafe { std::mem::zeroed() };
+        // SAFETY: surface desta sessão; `imagem` recebe a descrição.
+        let st = unsafe { (funcoes.deriva_imagem)(ecra, surface, &mut imagem) };
+        let imagem = if st == 0
+            && imagem.image_id != VA_INVALID_ID
+            && imagem.format.fourcc == VA_FOURCC_NV12
+        {
+            imagem
+        } else {
+            if st == 0 && imagem.image_id != VA_INVALID_ID {
+                // SAFETY: imagem derivada acima; desfaz antes da outra via.
+                unsafe {
+                    (funcoes.destroi_imagem)(ecra, imagem.image_id);
+                }
+            }
+            self.pega_imagem_nv12(surface)?
+        };
+        if imagem.num_planes < 2 || imagem.buf == VA_INVALID_ID {
+            return Err(H264Error::Invalid("imagem VA sem planos NV12"));
+        }
+        guarda.imagem = Some(imagem.image_id);
+        guarda.mapeado = Some(imagem.buf);
+        let mut ptr: *mut c_void = std::ptr::null_mut();
+        // SAFETY: buf da imagem válida; `ptr` recebe o mapeamento.
+        let st = unsafe { (funcoes.mapeia)(ecra, imagem.buf, &mut ptr) };
+        if st != 0 || ptr.is_null() {
+            return Err(H264Error::Unsupported);
+        }
+        // Tudo que o driver devolve é suspeito: contas checadas e fatias
+        // limitadas pelo `data_size` (o `nv12_to_bgr` tolera o resto).
+        let total = imagem.data_size as usize;
+        let off_y = imagem.offsets[0] as usize;
+        let off_uv = imagem.offsets[1] as usize;
+        let passo = imagem.pitches[0] as usize;
+        if passo == 0 {
+            return Err(H264Error::Invalid("passo NV12 zerado"));
+        }
+        // SAFETY: mapeado agora, com `data_size` bytes válidos.
+        let dados: &[u8] = unsafe { std::slice::from_raw_parts(ptr as *const u8, total) };
+        let ini_y = off_y
+            .checked_add(
+                vis_topo
+                    .checked_mul(passo)
+                    .ok_or(H264Error::Invalid("passo estoura"))?,
+            )
+            .and_then(|base| base.checked_add(vis_esq))
+            .ok_or(H264Error::Invalid("crop sai da imagem"))?;
+        let ini_uv = off_uv
+            .checked_add(
+                (vis_topo / 2)
+                    .checked_mul(passo)
+                    .ok_or(H264Error::Invalid("passo estoura"))?,
+            )
+            .and_then(|base| base.checked_add((vis_esq / 2) * 2))
+            .ok_or(H264Error::Invalid("crop sai da imagem"))?;
+        let y = dados
+            .get(ini_y..)
+            .ok_or(H264Error::Invalid("Y fora da imagem"))?;
+        let uv = dados
+            .get(ini_uv..)
+            .ok_or(H264Error::Invalid("UV fora da imagem"))?;
+        // O retângulo visível inteiro tem que caber no mapeado (sem isso o
+        // enchimento padrão do `nv12_to_bgr` pintaria lixo em silêncio).
+        let fim_y = ini_y
+            .checked_add(
+                (altura - 1)
+                    .checked_mul(passo)
+                    .ok_or(H264Error::Invalid("NV12 curto"))?,
+            )
+            .and_then(|base| base.checked_add(largura))
+            .ok_or(H264Error::Invalid("NV12 curto"))?;
+        let fim_uv = ini_uv
+            .checked_add(
+                ((altura - 1) / 2)
+                    .checked_mul(passo)
+                    .ok_or(H264Error::Invalid("NV12 curto"))?,
+            )
+            .and_then(|base| base.checked_add(largura))
+            .ok_or(H264Error::Invalid("NV12 curto"))?;
+        if fim_y > total || fim_uv > total {
+            return Err(H264Error::Invalid("NV12 curto para o visível"));
+        }
+        let rgb = nv12_to_bgr(y, uv, largura, altura, passo);
+        Ok(Frame {
+            width: largura as u32,
+            height: altura as u32,
+            rgb,
+        })
+    }
+
+    /// Puxa a surface para uma imagem NV12 via `vaGetImage` (reserva do
+    /// `vaDeriveImage`).
+    fn pega_imagem_nv12(&self, surface: u32) -> Result<VaImage, H264Error> {
+        let funcoes = self.funcoes;
+        let ecra = self.ecra;
+        // SAFETY: ecrã inicializado; só pergunta o teto da lista.
+        let max = unsafe { (funcoes.max_formatos)(ecra) };
+        if max <= 0 || max > 1024 {
+            return Err(H264Error::Unsupported);
+        }
+        let mut formatos = vec![VaImageFormat::default(); max as usize];
+        let mut n = 0;
+        // SAFETY: buffer com `max` entradas, como o driver espera.
+        let st = unsafe { (funcoes.formatos)(ecra, formatos.as_mut_ptr(), &mut n) };
+        if st != 0 || n <= 0 {
+            return Err(H264Error::Unsupported);
+        }
+        let mut formato = formatos
+            .iter()
+            .take(n.min(max) as usize)
+            .find(|f| f.fourcc == VA_FOURCC_NV12)
+            .copied()
+            .ok_or(H264Error::Unsupported)?;
+        let (sps_largura, sps_altura) = {
+            let sps = self
+                .sps
+                .as_ref()
+                .ok_or(H264Error::Invalid("leitura sem SPS"))?;
+            (sps.mb_largura * 16, sps.mb_altura * 16)
+        };
+        // SAFETY: `VaImage` é só inteiros; zero é estado inicial válido.
+        let mut imagem: VaImage = unsafe { std::mem::zeroed() };
+        // SAFETY: formato suportado; `imagem` recebe a descrição.
+        let st = unsafe {
+            (funcoes.cria_imagem)(
+                ecra,
+                &mut formato,
+                sps_largura as c_int,
+                sps_altura as c_int,
+                &mut imagem,
+            )
+        };
+        if st != 0 || imagem.image_id == VA_INVALID_ID {
+            return Err(H264Error::Unsupported);
+        }
+        // SAFETY: surface e imagem desta sessão; lê o retângulo codificado.
+        let st = unsafe {
+            (funcoes.pega_imagem)(
+                ecra,
+                surface,
+                0,
+                0,
+                sps_largura,
+                sps_altura,
+                imagem.image_id,
+            )
+        };
+        if st != 0 {
+            // SAFETY: imagem criada acima; desfaz para não vazar.
+            unsafe {
+                (funcoes.destroi_imagem)(ecra, imagem.image_id);
+            }
+            return Err(H264Error::Unsupported);
+        }
+        Ok(imagem)
+    }
+
+    /// Drena a fila e a DPB em ordem de apresentação (`None` no fim).
+    fn flush(&mut self) -> Result<Option<Frame>, H264Error> {
+        if let Some(quadro) = self.fila.pop_front() {
+            return Ok(Some(quadro));
+        }
+        let Some(dpb) = self.dpb.as_mut() else {
+            return Ok(None);
+        };
+        let (saidas, livres) = dpb.drena();
+        if let Some(sessao) = self.sessao.as_mut() {
+            sessao.livres.extend(livres);
+        }
+        self.fila.extend(saidas.into_iter().map(|s| s.quadro));
+        Ok(self.fila.pop_front())
     }
 }
 
 impl Drop for VaapiDecoder {
     fn drop(&mut self) {
-        if !self.ecrã.is_null() {
-            // O ecrã veio do `vaGetDisplayDRM`; o dono termina aqui.
+        if let Some(sessao) = self.sessao.take() {
+            self.destroi_sessao(&sessao);
+        }
+        if !self.ecra.is_null() {
+            // SAFETY: o ecrã veio do `vaGetDisplayDRM` válido; o dono termina aqui.
             unsafe {
-                (self.terminar)(self.ecrã);
+                (self.funcoes.terminar)(self.ecra);
             }
         }
     }
 }
 
-/// `VADisplay vaGetDisplayDRM(int fd)` (libva-drm).
-type VaMostrarDrmFn = unsafe extern "C" fn(std::ffi::c_int) -> *mut std::ffi::c_void;
-/// `VAStatus vaInitialize(VADisplay, int *major, int *minor)` (libva).
-type VaIniciarFn = unsafe extern "C" fn(
-    *mut std::ffi::c_void,
-    *mut std::ffi::c_int,
-    *mut std::ffi::c_int,
-) -> std::ffi::c_int;
-/// `VAStatus vaTerminate(VADisplay)` (libva).
-type VaTerminarFn = unsafe extern "C" fn(*mut std::ffi::c_void) -> std::ffi::c_int;
+/// Envia um quadro (parâmetros + fatias) e espera a GPU terminar (com
+/// timeout quando o driver tem `vaSyncSurface2`, para nunca travar).
+fn envia_quadro(
+    funcoes: FuncoesVa,
+    ecra: *mut c_void,
+    contexto: u32,
+    alvo: u32,
+    pic: &VaPicParamH264,
+    iq: &VaIqMatrixH264,
+    fatias: &[(&VaSliceParamH264, &[u8])],
+) -> Result<(), H264Error> {
+    /// Timeout do sync em nanossegundos (10 s: folgado até sob carga).
+    const SYNC_TIMEOUT_NS: u64 = 10_000_000_000;
+    let mut guarda = GuardaVa::novo(funcoes, ecra);
+    let cria = |tipo: c_int, dados: *const c_void, tamanho: usize| -> Result<u32, H264Error> {
+        let mut id = VA_INVALID_ID;
+        let tamanho =
+            u32::try_from(tamanho).map_err(|_| H264Error::Invalid("buffer longo demais"))?;
+        // SAFETY: contexto válido; copia `tamanho` bytes de `dados`.
+        let st = unsafe {
+            (funcoes.cria_buffer)(ecra, contexto, tipo, tamanho, 1, dados.cast_mut(), &mut id)
+        };
+        if st != 0 || id == VA_INVALID_ID {
+            Err(H264Error::Unsupported)
+        } else {
+            Ok(id)
+        }
+    };
+    guarda.guarda_buffer(cria(
+        VA_PICTURE_PARAM_BUFFER,
+        std::ptr::from_ref(pic).cast(),
+        size_of::<VaPicParamH264>(),
+    )?);
+    guarda.guarda_buffer(cria(
+        VA_IQ_MATRIX_BUFFER,
+        std::ptr::from_ref(iq).cast(),
+        size_of::<VaIqMatrixH264>(),
+    )?);
+    for (param, dados) in fatias {
+        if dados.is_empty() {
+            return Err(H264Error::Invalid("fatia vazia"));
+        }
+        guarda.guarda_buffer(cria(
+            VA_SLICE_PARAM_BUFFER,
+            std::ptr::from_ref(*param).cast(),
+            size_of::<VaSliceParamH264>(),
+        )?);
+        guarda.guarda_buffer(cria(
+            VA_SLICE_DATA_BUFFER,
+            dados.as_ptr().cast(),
+            dados.len(),
+        )?);
+    }
+    // SAFETY: contexto e surface desta sessão; abre o envio do quadro.
+    if unsafe { (funcoes.comeca_quadro)(ecra, contexto, alvo) } != 0 {
+        return Err(H264Error::Unsupported);
+    }
+    // SAFETY: buffers criados acima e ainda válidos.
+    if unsafe {
+        (funcoes.envia_quadro)(
+            ecra,
+            contexto,
+            guarda.buffers.as_mut_ptr(),
+            guarda.buffers.len() as c_int,
+        )
+    } != 0
+    {
+        return Err(H264Error::Unsupported);
+    }
+    // SAFETY: quadro aberto acima; fecha e dispara a decodificação.
+    if unsafe { (funcoes.termina_quadro)(ecra, contexto) } != 0 {
+        return Err(H264Error::Unsupported);
+    }
+    // SAFETY: surface enviada acima; espera a GPU terminar.
+    let st = match funcoes.sincroniza2 {
+        Some(sincroniza2) => unsafe { sincroniza2(ecra, alvo, SYNC_TIMEOUT_NS) },
+        None => unsafe { (funcoes.sincroniza)(ecra, alvo) },
+    };
+    if st != 0 {
+        return Err(H264Error::Unsupported);
+    }
+    Ok(())
+    // A guarda destrói os buffers aqui (após o sync — a GPU terminou).
+}
+
+/// Os bits de `seq_fields` (ordem e larguras do `va.h`).
+fn seq_bits(sps: &Sps) -> u32 {
+    let mut v = 1u32; // chroma_format_idc = 1 (4:2:0)
+    v |= (sps.gaps_ok as u32) << 3;
+    v |= 1 << 4; // frame_mbs_only_flag
+    v |= (sps.direct_8x8 as u32) << 6;
+    v |= ((sps.nivel >= 31) as u32) << 7; // MinLumaBiPredSize8x8 (A.3.3.2)
+    v |= (sps.log2_max_frame_num - 4) << 8;
+    v |= (sps.poc_tipo as u32) << 12;
+    if sps.poc_tipo == 0 {
+        v |= (sps.log2_max_poc_lsb - 4) << 14;
+    }
+    if sps.poc_tipo == 1 {
+        v |= (sps.delta_poc_zero as u32) << 18;
+    }
+    v
+}
+
+/// Os bits de `pic_fields` (ordem e larguras do `va.h`).
+fn pic_bits(pps: &Pps, ref_idc: u8) -> u32 {
+    let mut v = pps.cabac as u32;
+    v |= (pps.pred_ponderada as u32) << 1;
+    v |= (pps.bipred_ponderado as u32) << 2;
+    v |= (pps.transform_8x8 as u32) << 4;
+    v |= (pps.intra_restrita as u32) << 6;
+    v |= (pps.ordem_pic_presente as u32) << 7;
+    v |= (pps.deblocking_presente as u32) << 8;
+    v |= (pps.redundante_presente as u32) << 9;
+    v |= ((ref_idc != 0) as u32) << 10; // reference_pic_flag
+    v
+}
+
+/// Monta o parâmetro da imagem (puro, testado sem GPU).
+fn monta_pic_param(
+    sps: &Sps,
+    pps: &Pps,
+    fatia: &Fatia,
+    ref_idc: u8,
+    poc: i32,
+    alvo: u32,
+    refs: &[FotoRef],
+) -> VaPicParamH264 {
+    let curr_pic = if ref_idc != 0 {
+        VaPictureH264::curta(alvo, fatia.frame_num, poc)
+    } else {
+        VaPictureH264 {
+            picture_id: alvo,
+            frame_idx: fatia.frame_num,
+            top_poc: poc,
+            bottom_poc: poc,
+            ..VaPictureH264::default()
+        }
+    };
+    let mut refs_param = [VaPictureH264::invalida(); 16];
+    for (slot, r) in refs_param.iter_mut().zip(refs.iter().take(16)) {
+        *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
+    }
+    VaPicParamH264 {
+        curr_pic,
+        refs: refs_param,
+        pic_w_mbs_minus1: (sps.mb_largura - 1) as u16,
+        pic_h_mbs_minus1: (sps.mb_altura - 1) as u16,
+        num_ref_frames: sps.num_ref_frames as u8,
+        seq_fields: seq_bits(sps),
+        pic_init_qp_minus26: pps.qp_init,
+        pic_init_qs_minus26: pps.qs_init,
+        chroma_qp_index_offset: pps.qp_croma,
+        second_chroma_qp_index_offset: pps.qp_croma2,
+        pic_fields: pic_bits(pps, ref_idc),
+        frame_num: fatia.frame_num as u16,
+        ..VaPicParamH264::default()
+    }
+}
+
+/// Monta a matriz de quantização (a do PPS, senão a do SPS, senão plana).
+fn monta_iq(sps: &Sps, pps: &Pps) -> VaIqMatrixH264 {
+    let (m4, m8) = if pps.tem_scaling {
+        (&pps.scaling_4x4, &pps.scaling_8x8)
+    } else {
+        (&sps.scaling_4x4, &sps.scaling_8x8)
+    };
+    VaIqMatrixH264 {
+        scaling_4x4: *m4,
+        scaling_8x8: *m8,
+        va_reserved: [0; 4],
+    }
+}
+
+/// Preenche os pesos do luma de uma lista (explícitos ou `2^denom`/0).
+fn preenche_pesos_luma(
+    flag: &mut u8,
+    pesos_saida: &mut [i16; 32],
+    offsets_saida: &mut [i16; 32],
+    lista: &[PesoRef],
+    padrao: i16,
+) -> Result<(), H264Error> {
+    *flag = lista.iter().any(|p| p.luma_explicito) as u8;
+    for (i, slot) in pesos_saida.iter_mut().enumerate() {
+        let (peso, offset) = match lista.get(i) {
+            Some(p) if p.luma_explicito => (
+                i16::try_from(p.peso_luma).map_err(|_| H264Error::Invalid("peso fora da faixa"))?,
+                i16::try_from(p.offset_luma)
+                    .map_err(|_| H264Error::Invalid("offset fora da faixa"))?,
+            ),
+            _ => (padrao, 0),
+        };
+        *slot = peso;
+        offsets_saida[i] = offset;
+    }
+    Ok(())
+}
+
+/// Preenche os pesos do croma de uma lista (explícitos ou `2^denom`/0).
+fn preenche_pesos_croma(
+    flag: &mut u8,
+    pesos_saida: &mut [[i16; 2]; 32],
+    offsets_saida: &mut [[i16; 2]; 32],
+    lista: &[PesoRef],
+    padrao: i16,
+) -> Result<(), H264Error> {
+    *flag = lista.iter().any(|p| p.croma_explicito) as u8;
+    for (i, slot) in pesos_saida.iter_mut().enumerate() {
+        let (peso, offset) = match lista.get(i) {
+            Some(p) if p.croma_explicito => (
+                [
+                    i16::try_from(p.peso_croma[0])
+                        .map_err(|_| H264Error::Invalid("peso fora da faixa"))?,
+                    i16::try_from(p.peso_croma[1])
+                        .map_err(|_| H264Error::Invalid("peso fora da faixa"))?,
+                ],
+                [
+                    i16::try_from(p.offset_croma[0])
+                        .map_err(|_| H264Error::Invalid("offset fora da faixa"))?,
+                    i16::try_from(p.offset_croma[1])
+                        .map_err(|_| H264Error::Invalid("offset fora da faixa"))?,
+                ],
+            ),
+            _ => ([padrao, padrao], [0, 0]),
+        };
+        *slot = peso;
+        offsets_saida[i] = offset;
+    }
+    Ok(())
+}
+
+/// Monta o parâmetro de uma fatia (puro, testado sem GPU): o NAL inteiro
+/// (cabeçalho + prevenção originais) vai no buffer de dados, com o bit
+/// inicial de `slice_data()` em `slice_data_bit_offset`.
+fn monta_slice_param(
+    fatia: &Fatia,
+    l0: &[FotoRef],
+    l1: &[FotoRef],
+    dados_len: usize,
+) -> Result<VaSliceParamH264, H264Error> {
+    let mut ref_pic_list0 = [VaPictureH264::invalida(); 32];
+    for (slot, r) in ref_pic_list0.iter_mut().zip(l0.iter()) {
+        *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
+    }
+    let mut ref_pic_list1 = [VaPictureH264::invalida(); 32];
+    for (slot, r) in ref_pic_list1.iter_mut().zip(l1.iter()) {
+        *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
+    }
+    let mut param = VaSliceParamH264 {
+        slice_data_size: u32::try_from(dados_len)
+            .map_err(|_| H264Error::Invalid("fatia longa demais"))?,
+        slice_data_flag: VA_SLICE_DATA_FLAG_ALL,
+        slice_data_bit_offset: u16::try_from(8 + fatia.bits_cabecalho)
+            .map_err(|_| H264Error::Invalid("cabeçalho longo demais"))?,
+        first_mb_in_slice: u16::try_from(fatia.primeiro_mb)
+            .map_err(|_| H264Error::Invalid("first_mb fora da faixa"))?,
+        slice_type: fatia.tipo,
+        direct_spatial: fatia.direta_espacial as u8,
+        num_ref_l0: (fatia.num_ref_l0 - 1) as u8,
+        num_ref_l1: (fatia.num_ref_l1 - 1) as u8,
+        cabac_init_idc: fatia.cabac_init_idc,
+        slice_qp_delta: fatia.qp_delta,
+        disable_deblock: fatia.deblock_idc,
+        slice_alpha: fatia.alfa_c0,
+        slice_beta: fatia.beta,
+        ref_pic_list0,
+        ref_pic_list1,
+        luma_log2_denom: fatia.pesos.denom_luma,
+        chroma_log2_denom: fatia.pesos.denom_croma,
+        ..VaSliceParamH264::default()
+    };
+    let pesos = &fatia.pesos;
+    preenche_pesos_luma(
+        &mut param.luma_weight_l0_flag,
+        &mut param.luma_weight_l0,
+        &mut param.luma_offset_l0,
+        &pesos.l0,
+        1i16 << pesos.denom_luma,
+    )?;
+    preenche_pesos_croma(
+        &mut param.chroma_weight_l0_flag,
+        &mut param.chroma_weight_l0,
+        &mut param.chroma_offset_l0,
+        &pesos.l0,
+        1i16 << pesos.denom_croma,
+    )?;
+    preenche_pesos_luma(
+        &mut param.luma_weight_l1_flag,
+        &mut param.luma_weight_l1,
+        &mut param.luma_offset_l1,
+        &pesos.l1,
+        1i16 << pesos.denom_luma,
+    )?;
+    preenche_pesos_croma(
+        &mut param.chroma_weight_l1_flag,
+        &mut param.chroma_weight_l1,
+        &mut param.chroma_offset_l1,
+        &pesos.l1,
+        1i16 << pesos.denom_croma,
+    )?;
+    Ok(param)
+}
 
 #[cfg(test)]
 mod tests {
@@ -206,29 +1503,44 @@ mod tests {
     /// global ao processo, então esses testes rodam um de cada vez.
     static PORTA_VAAPI: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// Guarda que tira `TALUNE_VAAPI` do ambiente e devolve o valor
-    /// antigo ao soltar, ainda com o cadeado preso (sem corrida).
-    struct SemPortaVaapi {
+    /// Guarda o `TALUNE_VAAPI` durante o teste: prende o cadeado, fixa o
+    /// valor pedido (ou preserva) e devolve o anterior ao soltar.
+    struct GuardaVaapi {
         _cadeado: std::sync::MutexGuard<'static, ()>,
         antes: Option<String>,
+        mexeu: bool,
     }
 
-    impl SemPortaVaapi {
-        fn nova() -> Self {
+    impl GuardaVaapi {
+        fn trava() -> Self {
             let cadeado = PORTA_VAAPI.lock().unwrap_or_else(|erro| erro.into_inner());
             let antes = std::env::var("TALUNE_VAAPI").ok();
-            unsafe { std::env::remove_var("TALUNE_VAAPI") };
             Self {
                 _cadeado: cadeado,
                 antes,
+                mexeu: false,
             }
+        }
+
+        fn fixa(valor: &str) -> Self {
+            let mut guarda = Self::trava();
+            // SAFETY: com o cadeado preso, ninguém mais mexe na variável.
+            unsafe { std::env::set_var("TALUNE_VAAPI", valor) };
+            guarda.mexeu = true;
+            guarda
         }
     }
 
-    impl Drop for SemPortaVaapi {
+    impl Drop for GuardaVaapi {
         fn drop(&mut self) {
+            if !self.mexeu {
+                return;
+            }
+            // SAFETY: ainda com o cadeado preso (campo sai depois).
             if let Some(valor) = self.antes.take() {
                 unsafe { std::env::set_var("TALUNE_VAAPI", valor) };
+            } else {
+                unsafe { std::env::remove_var("TALUNE_VAAPI") };
             }
         }
     }
@@ -275,29 +1587,29 @@ mod tests {
     }
 
     #[test]
-    fn load_best_cai_para_software_sem_libva() {
-        // Sem a porta explícita, o hardware nem é tentado: ou sai o
+    fn load_best_forca_software_com_kill_switch() {
+        // Com o kill switch, o hardware nem é tentado: ou sai o
         // programa, ou nada — e nada quebra.
-        let _sem_porta = SemPortaVaapi::nova();
+        let _guarda = GuardaVaapi::fixa("0");
         match AnyDecoder::load_best() {
-            None => eprintln!("SKIP load_best: sem OpenH264 nem VA-API"),
+            None => eprintln!("SKIP load_best kill switch: sem OpenH264"),
             Some(decodificador) => assert!(
                 !decodificador.is_hardware(),
-                "sem TALUNE_VAAPI=1, só o programa vale"
+                "TALUNE_VAAPI=0 força o programa"
             ),
         }
     }
 
     /// A mesma access unit IDR real do teste do programa (`h264_idr.264`,
-    /// 64×64; ver `tests/fixtures/NOTICE.md`): pelo `AnyDecoder`, o
-    /// programa decodifica igual — dimensões e RGB íntegro. Sem
+    /// 64×64; ver `tests/fixtures/NOTICE.md`): pelo `AnyDecoder` forçado
+    /// no programa, decodifica igual — dimensões e RGB íntegro. Sem
     /// biblioteca, pula (não falha).
     #[test]
     fn any_decoder_software_decodifica_o_mesmo_fixture_de_antes() {
         let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/h264_idr.264");
         let bytes = std::fs::read(&caminho).expect("lê a fixture h264_idr.264");
-        let _sem_porta = SemPortaVaapi::nova();
+        let _guarda = GuardaVaapi::fixa("0");
         let mut decodificador = match AnyDecoder::load_best() {
             Some(decodificador) => decodificador,
             None => {
@@ -316,5 +1628,206 @@ mod tests {
             quadro.rgb.iter().any(|amostra| *amostra != 0),
             "quadro todo preto: nada foi decodificado"
         );
+    }
+
+    /// O SPS, o PPS e a primeira fatia (IDR) da fixture main.
+    fn parametros_da_main() -> (Sps, Pps, Fatia, u8) {
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/main-bf2-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let nals = divide_nals(&bytes);
+        let rbsp = |tipo: u8| {
+            let nal = nals.iter().find(|nal| nal.tipo == tipo).unwrap();
+            tira_emulation_prevention(&nal.bytes[1..])
+        };
+        let sps = parse_sps(&rbsp(NAL_SPS)).unwrap();
+        let pps = parse_pps(&rbsp(NAL_PPS), &sps).unwrap();
+        let idr = nals.iter().find(|nal| nal.tipo == NAL_IDR).unwrap();
+        let fatia = parse_fatia(
+            &tira_emulation_prevention(&idr.bytes[1..]),
+            &sps,
+            &pps,
+            idr.ref_idc,
+            true,
+        )
+        .unwrap();
+        (sps, pps, fatia, idr.ref_idc)
+    }
+
+    #[test]
+    fn pic_param_bits_da_fixture() {
+        // Os parâmetros da VA do IDR da main, sem GPU: cada bit dos
+        // campos vem dos valores já fixados do SPS/PPS (perfil 77,
+        // 40x40 MBs, POC tipo 0, CABAC, qp 8/-2).
+        let (sps, pps, fatia, ref_idc) = parametros_da_main();
+        let param = monta_pic_param(&sps, &pps, &fatia, ref_idc, 0, 42, &[]);
+        assert_eq!((param.pic_w_mbs_minus1, param.pic_h_mbs_minus1), (39, 39));
+        assert_eq!(param.num_ref_frames, 4);
+        assert_eq!(param.frame_num, 0);
+        assert_eq!(param.seq_fields, 32977);
+        assert_eq!(param.pic_fields, 1291);
+        assert_eq!(param.pic_init_qp_minus26, 8);
+        assert_eq!(param.pic_init_qs_minus26, 0);
+        assert_eq!(param.chroma_qp_index_offset, -2);
+        assert_eq!(param.second_chroma_qp_index_offset, -2);
+        assert_eq!(param.curr_pic.picture_id, 42);
+        assert_eq!(param.curr_pic.frame_idx, 0);
+        assert_eq!(param.curr_pic.flags, VA_PIC_SHORT_TERM);
+        assert_eq!((param.curr_pic.top_poc, param.curr_pic.bottom_poc), (0, 0));
+        // DPB vazia no IDR: tudo inválido.
+        for slot in &param.refs {
+            assert_eq!(slot.picture_id, VA_INVALID_ID);
+            assert_eq!(slot.flags, VA_PIC_INVALID);
+        }
+        // Fatia IDR: NAL inteiro no buffer, tipo I, sem refs ativas.
+        let fatia_param = monta_slice_param(&fatia, &[], &[], 4812).unwrap();
+        assert_eq!(fatia_param.slice_data_size, 4812);
+        assert_eq!(fatia_param.slice_data_offset, 0);
+        assert_eq!(fatia_param.slice_data_flag, VA_SLICE_DATA_FLAG_ALL);
+        assert_eq!(fatia_param.slice_type, 2);
+        assert_eq!(fatia_param.first_mb_in_slice, 0);
+        assert!(fatia_param.slice_data_bit_offset > 8);
+        for slot in fatia_param
+            .ref_pic_list0
+            .iter()
+            .chain(fatia_param.ref_pic_list1.iter())
+        {
+            assert_eq!(slot.picture_id, VA_INVALID_ID);
+        }
+        // Sem matrizes no fluxo: plana em 16.
+        let iq = monta_iq(&sps, &pps);
+        assert!(iq.scaling_4x4.iter().all(|l| l.iter().all(|v| *v == 16)));
+        assert!(iq.scaling_8x8.iter().all(|l| l.iter().all(|v| *v == 16)));
+    }
+
+    /// Divide o Annex B em AUs (uma por fatia, com os parâmetros grudados
+    /// — como o app entrega ao `decode`).
+    fn divide_em_aus(bytes: &[u8]) -> Vec<&[u8]> {
+        let nals = divide_nals(bytes);
+        let mut aus = Vec::new();
+        let mut inicio = None;
+        for nal in &nals {
+            if inicio.is_none() {
+                inicio = Some(nal.alcance.start);
+            }
+            if (1..=5).contains(&nal.tipo) {
+                aus.push(&bytes[inicio.unwrap_or(nal.alcance.start)..nal.alcance.end]);
+                inicio = None;
+            }
+        }
+        aus
+    }
+
+    /// Decodifica todas as AUs no programa + dreno (cap no dreno).
+    fn decodifica_programa(decodificador: &mut Decoder, aus: &[&[u8]]) -> Vec<Frame> {
+        let mut quadros = Vec::new();
+        for au in aus {
+            if let Some(quadro) = decodificador.decode(au).expect("programa decodifica a AU") {
+                quadros.push(quadro);
+            }
+        }
+        for _ in 0..64 {
+            match decodificador.flush().expect("programa drena") {
+                Some(quadro) => quadros.push(quadro),
+                None => break,
+            }
+        }
+        quadros
+    }
+
+    /// Decodifica todas as AUs no hardware + dreno (cap no dreno).
+    fn decodifica_hardware(decodificador: &mut VaapiDecoder, aus: &[&[u8]]) -> Vec<Frame> {
+        let mut quadros = Vec::new();
+        for au in aus {
+            if let Some(quadro) = decodificador.decode(au).expect("hardware decodifica a AU") {
+                quadros.push(quadro);
+            }
+        }
+        for _ in 0..64 {
+            match decodificador.flush().expect("hardware drena") {
+                Some(quadro) => quadros.push(quadro),
+                None => break,
+            }
+        }
+        quadros
+    }
+
+    /// Diferença absoluta média por byte entre o quadro do programa (RGB)
+    /// e o do hardware (BGR): compara canal a canal.
+    fn diferenca_media(programa: &Frame, hardware: &Frame) -> f64 {
+        assert_eq!(programa.rgb.len(), hardware.rgb.len());
+        let (trios_sw, _) = programa.rgb.as_chunks::<3>();
+        let (trios_va, _) = hardware.rgb.as_chunks::<3>();
+        let soma: u64 = trios_sw
+            .iter()
+            .zip(trios_va.iter())
+            .map(|(p, h)| {
+                (p[0] as i16 - h[2] as i16).unsigned_abs() as u64
+                    + (p[1] as i16 - h[1] as i16).unsigned_abs() as u64
+                    + (p[2] as i16 - h[0] as i16).unsigned_abs() as u64
+            })
+            .sum();
+        soma as f64 / programa.rgb.len() as f64
+    }
+
+    /// A VA-API decodifica igual ao programa nas 3 fixtures (contagem,
+    /// dimensões e pixels a menos de 4.0 de média por byte). Sem dispo-
+    /// sitivo VA (areia, CI sem GPU), pula com SKIP — a metade do
+    /// programa roda em todo lugar e fixa a contagem esperada.
+    ///
+    /// O programa sai com menos quadros que o hardware nas fixtures com
+    /// B-frames (43/45 na main, 42/45 na high; 45/45 na baseline): o
+    /// `Decoder::flush` alimenta entrada vazia em vez do `FlushFrame`,
+    /// então os Bs finais presos no buffer de reordenação nunca saem
+    /// (pré-existente; no app o IDR da volta drena tudo e nada se perde).
+    /// A saída do programa é o prefixo exato da ordem de apresentação
+    /// (provado quadro a quadro contra o ffmpeg, MAD ~0.63 só do
+    /// arredondamento YUV→RGB): a comparação usa esse prefixo, e o
+    /// hardware tem que sair os 45 sozinho.
+    #[test]
+    fn vaapi_equivale_ao_software() {
+        let _guarda = GuardaVaapi::trava();
+        if std::env::var("TALUNE_VAAPI").as_deref() == Ok("0") {
+            eprintln!("SKIP vaapi_equivale_ao_software: kill switch TALUNE_VAAPI=0");
+            return;
+        }
+        if Decoder::load().is_none() {
+            eprintln!("SKIP vaapi_equivale_ao_software: OpenH264 ausente");
+            return;
+        }
+        for (nome, saidas_sw) in [
+            ("main-bf2-640.h264", 43),
+            ("baseline-640.h264", 45),
+            ("high-bf3-640.h264", 42),
+        ] {
+            let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/h264")
+                .join(nome);
+            let bytes = std::fs::read(&caminho).expect("lê a fixture");
+            let aus = divide_em_aus(&bytes);
+            assert_eq!(aus.len(), 45, "{nome}: uma AU por quadro");
+            let mut programa = Decoder::load().expect("OpenH264 presente");
+            let quadros_sw = decodifica_programa(&mut programa, &aus);
+            assert_eq!(
+                quadros_sw.len(),
+                saidas_sw,
+                "{nome}: o programa sai {saidas_sw}"
+            );
+            let mut hardware = match VaapiDecoder::load() {
+                Some(decodificador) => decodificador,
+                None => {
+                    eprintln!("SKIP {nome}: sem VA-API (libva, /dev/dri ou perfil H264)");
+                    continue;
+                }
+            };
+            let quadros_va = decodifica_hardware(&mut hardware, &aus);
+            assert_eq!(quadros_va.len(), 45, "{nome}: o hardware sai 45");
+            for (i, (sw, va)) in quadros_sw.iter().zip(quadros_va.iter()).enumerate() {
+                assert_eq!((sw.width, sw.height), (640, 640), "{nome} quadro {i}");
+                assert_eq!((va.width, va.height), (640, 640), "{nome} quadro {i}");
+                let mad = diferenca_media(sw, va);
+                assert!(mad < 4.0, "{nome} quadro {i}: MAD {mad} acima de 4.0");
+            }
+        }
     }
 }
