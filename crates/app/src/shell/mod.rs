@@ -17,6 +17,7 @@ use gpui_kit::{
 use talune_tidal::api::TidalApi;
 use talune_tidal::pages::HomeFeed;
 
+use crate::clip_source::ClipSource as _;
 use crate::fake;
 use crate::i18n;
 use crate::theme::tokens::{color, size, space};
@@ -58,6 +59,12 @@ enum View {
         subtitle: String,
         image: Option<String>,
         tipo: fake::CardTipo,
+    },
+    /// A tela do clipe (vídeo do artista): o id resolvido pela fonte e o
+    /// título exibido. Entrar pausa o motor; sair (ou erro) o restaura.
+    Clip {
+        video_id: String,
+        titulo: String,
     },
 }
 
@@ -704,6 +711,12 @@ pub struct Shell {
     /// Quando o governador desiste no nível mais baixo: o now-playing
     /// fica na capa fixa até o fim da sessão.
     cover_np_static: bool,
+    /// O mostrador do clipe aberto e a política de áudio que guarda o
+    /// estado do motor (só vivem com a vista `View::Clip`).
+    clipe: Option<Entity<crate::clip_view::ClipView>>,
+    clipe_audio: Option<crate::clip_audio::ClipAudioPolicy>,
+    /// Abertura de clipe em curso (sonda fora da UI): um pedido por vez.
+    clipe_abrindo: bool,
     sidebar_playlists_scroll: gpui_kit::ScrollHandle,
     sidebar_playlists: Vec<SidebarPlaylist>,
     sidebar_recentes: Vec<SidebarRecent>,
@@ -2558,6 +2571,9 @@ impl Shell {
             cover_tier,
             cover_reload_pending: false,
             cover_np_static: false,
+            clipe: None,
+            clipe_audio: None,
+            clipe_abrindo: false,
             sidebar_playlists_scroll: gpui_kit::ScrollHandle::new(),
             sidebar_playlists: Vec::new(),
             sidebar_recentes: Vec::new(),
@@ -2840,7 +2856,9 @@ impl Shell {
         self.after_navigate(cx);
     }
 
-    fn reset_navigation(&mut self, destino: View) {
+    fn reset_navigation(&mut self, destino: View, cx: &mut Context<Self>) {
+        // Sessão nova (logout): solta o clipe sem retomar o motor.
+        self.fechar_clipe(false, cx);
         self.view = destino;
         self.back_stack.clear();
         self.forward_stack.clear();
@@ -2870,6 +2888,11 @@ impl Shell {
     }
 
     fn after_navigate(&mut self, cx: &mut Context<Self>) {
+        // Sair do clipe por qualquer caminho fecha o mostrador e devolve
+        // o motor ao estado anterior.
+        if !matches!(self.view, View::Clip { .. }) {
+            self.fechar_clipe(true, cx);
+        }
         match &self.view {
             View::Collection => self.load_collection(cx),
             View::Activity => self.load_activity(cx),
@@ -10876,7 +10899,7 @@ impl Shell {
                 self.player_video_cover = None;
                 self.player_cover_track = None;
                 self.refresh_cover_loop(cx);
-                self.reset_navigation(View::Auth);
+                self.reset_navigation(View::Auth, cx);
             }
             A::IrPara(rota) => {
                 let destino = match rota {
@@ -11239,6 +11262,26 @@ impl Shell {
                 }
             })
             .collect();
+        // Ponto de entrada mínimo do clipe (só dev, com arquivo de stub):
+        // a UI nunca cita a variável — o stub a lê fora daqui.
+        if cfg!(debug_assertions) && crate::clip_source::StubClipSource::arquivo_dev().is_some() {
+            content = content.child(
+                div()
+                    .id("videos-abrir-clipe")
+                    .cursor_pointer()
+                    .px(px(16.0))
+                    .py(px(8.0))
+                    .rounded(px(8.0))
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .text_size(px(14.0))
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .on_click(cx.listener(|shell, _, _, cx| {
+                        let titulo = shell.strings.clip_title.to_string();
+                        shell.abrir_clipe("dev".into(), titulo, cx);
+                    }))
+                    .child(self.strings.clip_open.to_string()),
+            );
+        }
         if rails.is_empty() {
             content = content.child(
                 div()
@@ -11250,6 +11293,200 @@ impl Shell {
             content = content.child(self.rails_owned(rails, cx));
         }
         content
+    }
+
+    /// Abre o clipe do vídeo: resolve a fonte, pausa o motor e sonda a
+    /// mídia fora da UI. Falha antes ou durante a abertura deixa tudo
+    /// como estava (motor e tela).
+    fn abrir_clipe(&mut self, video_id: String, titulo: String, cx: &mut Context<Self>) {
+        // Um clipe por vez: abertura em curso ignora novo pedido, e o
+        // mesmo clipe aberto também.
+        if self.clipe_abrindo {
+            return;
+        }
+        if matches!(&self.view, View::Clip { video_id: atual, .. } if atual == &video_id) {
+            return;
+        }
+        let fonte = match crate::clip_source::StubClipSource.resolve(&video_id) {
+            Ok(fonte) => fonte,
+            Err(_) => return,
+        };
+        // Troca de clipe: solta o mostrador velho sem tocar no motor.
+        if self.clipe.is_some() {
+            self.soltar_mostrador_do_clipe(cx);
+        }
+        let (politica, pausar) = match self.clipe_audio.take() {
+            // Troca de clipe: a política original segue valendo.
+            Some(politica) => (politica, false),
+            None => crate::clip_audio::ClipAudioPolicy::entrar(self.playing),
+        };
+        if pausar {
+            if let Some(motor) = &self.engine {
+                motor.send(talune_engine::Command::Pause);
+            }
+            self.playing = false;
+            cx.notify();
+        }
+        self.clipe_abrindo = true;
+        // A sonda bloqueia: vai no pool de bloqueio, fora dos workers.
+        let abertura = crate::runtime::runtime().spawn_blocking(move || {
+            match crate::clip_audio::abrir_saida_do_clipe() {
+                Ok(saida) => talune_clip::Clip::open_com_saida(&fonte, saida),
+                Err(_) => talune_clip::Clip::open(&fonte),
+            }
+        });
+        cx.spawn(async move |vista, cx| {
+            let aberto = abertura.await;
+            let _ = vista.update(cx, |shell, cx| {
+                shell.clipe_abrindo = false;
+                match aberto {
+                    Ok(Ok(clip)) => shell.mostrar_clipe(clip, politica, video_id, titulo, cx),
+                    // Abertura falhou (ou cancelou): o motor volta ao
+                    // estado guardado e a tela nem troca.
+                    _ => {
+                        if politica.retomar_na_saida() {
+                            if let Some(motor) = &shell.engine {
+                                motor.send(talune_engine::Command::Resume);
+                            }
+                            shell.playing = true;
+                        }
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Mostra o clipe aberto: cria o mostrador, assina os eventos e navega.
+    /// Troca de clipe substitui a vista em vez de empilhar.
+    fn mostrar_clipe(
+        &mut self,
+        clip: talune_clip::Clip,
+        politica: crate::clip_audio::ClipAudioPolicy,
+        video_id: String,
+        titulo: String,
+        cx: &mut Context<Self>,
+    ) {
+        let vista = crate::clip_view::ClipView::new(clip, cx);
+        let volume = self.volume;
+        vista.update(cx, |vista, _| vista.set_volume(volume));
+        cx.subscribe(
+            &vista,
+            |shell: &mut Shell,
+             _vista: Entity<crate::clip_view::ClipView>,
+             evento: &crate::clip_view::ClipViewEvent,
+             cx: &mut Context<Shell>| {
+                match evento {
+                    // Erro do clipe: volta ao estado anterior (motor + tela).
+                    crate::clip_view::ClipViewEvent::Erro(detalhe) => {
+                        log::warn!("clipe falhou, voltando à música: {detalhe}");
+                        shell.fechar_clipe(true, cx);
+                        shell.go_back(cx);
+                    }
+                    crate::clip_view::ClipViewEvent::Fim => {}
+                    // O slider do clipe vira o volume único da UI.
+                    crate::clip_view::ClipViewEvent::Volume(fracao) => {
+                        shell.volume = fracao.clamp(0.0, 1.0);
+                        if shell.volume > 0.0 {
+                            shell.prev_volume = shell.volume;
+                        }
+                        if let Some(motor) = &shell.engine {
+                            motor.send(talune_engine::Command::SetVolume(shell.volume));
+                        }
+                        cx.notify();
+                    }
+                }
+            },
+        )
+        .detach();
+        // Troca de clipe mantém a política original (nunca sobrescreve).
+        if self.clipe_audio.is_none() {
+            self.clipe_audio = Some(politica);
+        }
+        self.clipe = Some(vista);
+        if matches!(self.view, View::Clip { .. }) {
+            self.view = View::Clip { video_id, titulo };
+            self.after_navigate(cx);
+        } else {
+            self.go_to(View::Clip { video_id, titulo }, cx);
+        }
+    }
+
+    /// Fecha o clipe: solta o mostrador (texturas para `drop_image`) e,
+    /// com `restaurar_motor`, devolve o motor ao estado guardado.
+    fn fechar_clipe(&mut self, restaurar_motor: bool, cx: &mut Context<Self>) {
+        self.soltar_mostrador_do_clipe(cx);
+        let politica = self.clipe_audio.take();
+        if restaurar_motor && politica.is_some_and(|p| p.retomar_na_saida()) {
+            if let Some(motor) = &self.engine {
+                motor.send(talune_engine::Command::Resume);
+            }
+            self.playing = true;
+            cx.notify();
+        }
+    }
+
+    /// Solta o mostrador do clipe e suas texturas, sem tocar no motor nem
+    /// na política (a troca de clipe usa isto; o resto usa `fechar_clipe`).
+    fn soltar_mostrador_do_clipe(&mut self, cx: &mut Context<Self>) {
+        if let Some(vista) = self.clipe.take() {
+            let soltos = vista.update(cx, |vista, _| vista.aposentar_quadros());
+            for quadro in soltos {
+                cx.drop_image(quadro, None);
+            }
+        }
+    }
+
+    /// A tela do clipe: cabeçalho ("Clipe" + voltar) e o mostrador.
+    fn tela_clipe(&self, titulo: &str, cx: &mut Context<Self>) -> impl IntoElement {
+        // O volume único da UI vale para o clipe: propaga a cada pintura.
+        if let Some(vista) = &self.clipe {
+            let volume = self.volume;
+            vista.update(cx, |vista, _| vista.set_volume(volume));
+        }
+        v_flex()
+            .w_full()
+            .gap(px(16.0))
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .gap(px(12.0))
+                    .child(
+                        div()
+                            .id("clip-voltar")
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|shell, _, _, cx| {
+                                shell.go_back(cx);
+                            }))
+                            .child(icon("bx-chevron-left", color::TEXT_SECONDARY))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                    .child(self.strings.clip_back.to_string()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.0))
+                            .font_weight(gpui_kit::FontWeight::MEDIUM)
+                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                            .child(tracked_caps(self.strings.clip_title)),
+                    ),
+            )
+            .child(self.page_title(titulo))
+            .child(
+                div()
+                    .w_full()
+                    .flex_1()
+                    .min_h(px(360.0))
+                    .when_some(self.clipe.clone(), |area, vista| area.child(vista)),
+            )
     }
 
     fn load_activity(&mut self, cx: &mut Context<Self>) {
@@ -11949,7 +12186,7 @@ impl Shell {
                                             this.player_video_cover = None;
                                             this.player_cover_track = None;
                                             this.refresh_cover_loop(cx);
-                                            this.reset_navigation(View::Auth);
+                                            this.reset_navigation(View::Auth, cx);
                                             cx.notify();
                                         }))
                                         .child(
@@ -13351,6 +13588,14 @@ impl Shell {
     }
 
     fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        // Com clipe aberto, o espaço alterna o clipe (nunca o motor junto).
+        if let Some(vista) = &self.clipe {
+            vista.update(cx, |vista, cx| {
+                vista.alternar();
+                cx.notify();
+            });
+            return;
+        }
         if self.playing {
             if let Some(handle) = &self.engine {
                 handle.send(talune_engine::Command::Pause);
@@ -16878,6 +17123,7 @@ impl Render for Shell {
             View::Activity => "activity".to_string(),
             View::Profile => "profile".to_string(),
             View::Credits => "credits".to_string(),
+            View::Clip { video_id, .. } => format!("clip-{video_id}"),
         };
         if view_key != self.last_view_key {
             self.last_view_key = view_key;
@@ -16958,6 +17204,12 @@ impl Render for Shell {
                         return;
                     }
                     if event.keystroke.key.as_str() == "escape" && this.view == View::NowPlaying {
+                        this.go_back(cx);
+                        return;
+                    }
+                    if event.keystroke.key.as_str() == "escape"
+                        && matches!(this.view, View::Clip { .. })
+                    {
                         this.go_back(cx);
                         return;
                     }
@@ -17131,6 +17383,10 @@ impl Render for Shell {
                                                     .into_any_element()
                                             }
                                             View::Home => self.home(cx).into_any_element(),
+                                            View::Clip { titulo, .. } => {
+                                                let titulo = titulo.clone();
+                                                self.tela_clipe(&titulo, cx).into_any_element()
+                                            }
                                         };
                                         if self.view == View::NowPlaying {
                                             pagina

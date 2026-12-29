@@ -136,6 +136,9 @@ pub struct RailStrings {
     pub tray_proxima: &'static str,
     pub tray_anterior: &'static str,
     pub tray_sair: &'static str,
+    pub clip_title: &'static str,
+    pub clip_back: &'static str,
+    pub clip_open: &'static str,
 }
 
 pub fn rail(locale: Locale) -> RailStrings {
@@ -271,6 +274,9 @@ pub fn rail(locale: Locale) -> RailStrings {
             tray_proxima: "Próxima",
             tray_anterior: "Anterior",
             tray_sair: "Sair",
+            clip_title: "Clipe",
+            clip_back: "Voltar à música",
+            clip_open: "Abrir clipe",
             months: [
                 "janeiro",
                 "fevereiro",
@@ -417,6 +423,9 @@ pub fn rail(locale: Locale) -> RailStrings {
             tray_proxima: "Next",
             tray_anterior: "Previous",
             tray_sair: "Quit",
+            clip_title: "Music video",
+            clip_back: "Back to music",
+            clip_open: "Open music video",
             months: [
                 "January",
                 "February",
@@ -563,6 +572,9 @@ pub fn rail(locale: Locale) -> RailStrings {
             tray_proxima: "Siguiente",
             tray_anterior: "Anterior",
             tray_sair: "Salir",
+            clip_title: "Videoclip",
+            clip_back: "Volver a la música",
+            clip_open: "Abrir videoclip",
             months: [
                 "enero",
                 "febrero",
@@ -618,8 +630,11 @@ mod tests {
         assert_eq!(rail(Locale::Es).search_uploads, "Uploads");
     }
 
-    // Nenhum texto visível usa "clipe"/"clip": o termo da interface é
-    // "capa animada" (pt), "animated cover" (en) e "portada animada" (es).
+    // Nenhum texto visível usa "clipe"/"clip" — exceto as três chaves da
+    // tela do clipe (`clip_title`, `clip_back`, `clip_open`), que falam do
+    // vídeo do artista, coisa distinta da capa animada (o plano dos clipes
+    // fixa os dois termos). Fora delas, o termo da interface é "capa
+    // animada" (pt), "animated cover" (en) e "portada animada" (es).
     #[test]
     fn no_catalog_uses_the_word_clip() {
         for locale in [Locale::PtBr, Locale::En, Locale::Es] {
@@ -830,6 +845,9 @@ mod tests {
                 s.tray_proxima,
                 s.tray_anterior,
                 s.tray_sair,
+                s.clip_title,
+                s.clip_back,
+                s.clip_open,
             ] {
                 assert!(!valor.is_empty(), "chave vazia em {locale:?}");
             }
@@ -837,6 +855,21 @@ mod tests {
         assert_eq!(rail(Locale::PtBr).search_filter_all, "Tudo");
         assert_eq!(rail(Locale::En).search_filter_all, "All");
         assert_eq!(rail(Locale::Es).search_filter_all, "Todo");
+    }
+
+    // Textos da tela do clipe (vídeo do artista, coisa distinta da capa
+    // animada — ver `no_catalog_uses_the_word_clip`).
+    #[test]
+    fn textos_do_clipe_em_todos_os_idiomas() {
+        assert_eq!(rail(Locale::PtBr).clip_title, "Clipe");
+        assert_eq!(rail(Locale::En).clip_title, "Music video");
+        assert_eq!(rail(Locale::Es).clip_title, "Videoclip");
+        assert_eq!(rail(Locale::PtBr).clip_back, "Voltar à música");
+        assert_eq!(rail(Locale::En).clip_back, "Back to music");
+        assert_eq!(rail(Locale::Es).clip_back, "Volver a la música");
+        assert_eq!(rail(Locale::PtBr).clip_open, "Abrir clipe");
+        assert_eq!(rail(Locale::En).clip_open, "Open music video");
+        assert_eq!(rail(Locale::Es).clip_open, "Abrir videoclip");
     }
 
     // O último ponto do slider do limite do cache é o "sem limite".
