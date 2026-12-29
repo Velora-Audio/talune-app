@@ -691,6 +691,12 @@ pub struct Shell {
     cover_cancel: Option<Arc<AtomicBool>>,
     cover_timer: u64,
     _cover_task: Option<Task<()>>,
+    /// Nível atual da escada de qualidade da capa animada no now-playing
+    /// fullscreen (índice em `video_quality::LADDER`).
+    cover_tier: usize,
+    /// Quando o governador desiste no nível mais baixo: o now-playing
+    /// fica na capa fixa até o fim da sessão.
+    cover_np_static: bool,
     sidebar_playlists_scroll: gpui_kit::ScrollHandle,
     sidebar_playlists: Vec<SidebarPlaylist>,
     sidebar_recentes: Vec<SidebarRecent>,
@@ -2326,6 +2332,17 @@ impl Shell {
             }
         })
         .detach();
+        // Nível inicial do now-playing: o guardado em disco, salvo o
+        // programa. O tipo do adaptador wgpu não chega à shell (o
+        // contexto mora no toolkit vendorizado, fora de `vendor/` não há
+        // como consultá-lo daqui), então nunca conta como software.
+        let cover_tier = {
+            let saved = dirs
+                .as_ref()
+                .map(|dirs| crate::video_quality::load_tier(&dirs.cache))
+                .unwrap_or(None);
+            crate::video_quality::start_tier(false, saved)
+        };
         let mut this = Self {
             view: View::Home,
             fell_back,
@@ -2465,6 +2482,8 @@ impl Shell {
             cover_cancel: None,
             cover_timer: 0,
             _cover_task: None,
+            cover_tier,
+            cover_np_static: false,
             sidebar_playlists_scroll: gpui_kit::ScrollHandle::new(),
             sidebar_playlists: Vec::new(),
             sidebar_recentes: Vec::new(),
@@ -2863,15 +2882,24 @@ impl Shell {
 
     fn wanted_cover_url(&self) -> Option<String> {
         // Fonte e qualidade pela superfície: detail anima com o álbum
-        // aberto, now-playing fullscreen com a faixa atual (em 1280, que
-        // cobre os ~700px pintados 1:1, sem downscale); na barra/pill
-        // (e nas telas sem capa grande) nenhum loop é carregado por ora.
+        // aberto, now-playing fullscreen com a faixa atual (no nível da
+        // escada que a máquina aguenta); na barra/pill (e nas telas sem
+        // capa grande) nenhum loop é carregado por ora.
         let surface = self.cover_surface();
         let uuid = crate::video_cover::surface_uuid(
             surface,
             self.detail_video_cover.as_deref(),
             self.player_video_cover.as_deref(),
         );
+        if surface == crate::video_cover::CoverSurface::NowPlaying {
+            // Desistência da sessão: capa fixa no fullscreen.
+            if self.cover_np_static {
+                return None;
+            }
+            let tier = self.cover_tier.min(crate::video_quality::LADDER.len() - 1);
+            let pixels = crate::video_quality::LADDER[tier];
+            return crate::video_cover::loop_url(uuid, self.settings.animated_covers, pixels);
+        }
         let pixels = crate::video_cover::surface_pixels(surface, size::COVER_PLAYER as u32);
         crate::video_cover::loop_url(uuid, self.settings.animated_covers, pixels)
     }
@@ -3033,7 +3061,10 @@ impl Shell {
                         .as_ref()
                         .is_some_and(|c| c.load(Ordering::Relaxed));
                     if !cancelled && shell.wanted_cover_url().as_deref() == Some(stream.url()) {
-                        shell.cover_loop = Some(crate::video_cover::CoverPlayer::new(stream));
+                        shell.cover_loop = Some(crate::video_cover::CoverPlayer::new(
+                            stream,
+                            shell.cover_tier,
+                        ));
                         shell.cover_timer = shell.cover_timer.wrapping_add(1);
                         let timer = shell.cover_timer;
                         shell.spawn_cover_timer(cx, timer);
@@ -3084,6 +3115,33 @@ impl Shell {
                             .is_some_and(|stream| stream.tick());
                         if mudou {
                             cx.notify();
+                        }
+                        // O governador mediu a descodificação na thread de
+                        // fundo: rebaixa o fullscreen (e persiste o nível)
+                        // ou aposenta o loop da sessão. Só vale no
+                        // now-playing; detail/barra seguem intocados.
+                        let decisao = shell
+                            .cover_loop
+                            .as_mut()
+                            .and_then(|player| player.take_decision());
+                        let no_np =
+                            shell.cover_surface() == crate::video_cover::CoverSurface::NowPlaying;
+                        match decisao {
+                            Some(crate::video_quality::Decision::StepDown) if no_np => {
+                                shell.cover_tier = (shell.cover_tier + 1)
+                                    .min(crate::video_quality::LADDER.len() - 1);
+                                if let Some(cache) =
+                                    shell.dirs.as_ref().map(|dirs| dirs.cache.clone())
+                                {
+                                    crate::video_quality::save_tier(&cache, shell.cover_tier);
+                                }
+                                shell.refresh_cover_loop(cx);
+                            }
+                            Some(crate::video_quality::Decision::GiveUp) if no_np => {
+                                shell.cover_np_static = true;
+                                shell.refresh_cover_loop(cx);
+                            }
+                            _ => {}
                         }
                         true
                     })
