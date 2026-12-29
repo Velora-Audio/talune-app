@@ -27,6 +27,9 @@ talune-tidal = { workspace = true }
 talune-engine = { workspace = true }
 talune-lastfm = { workspace = true }
 talune-platform = { workspace = true }
+# Fachada dos clipes sobre o alhazen-core (path direto: o Cargo.toml do
+# workspace pertence a outro lote; equivale ao `workspace = true`).
+talune-clip = { path = "../clip" }
 audio-out = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
