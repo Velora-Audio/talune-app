@@ -580,6 +580,10 @@ pub struct Shell {
     volume_bounds: Option<Bounds<Pixels>>,
     seek_dragging: bool,
     volume_dragging: bool,
+    /// Faixa do slider do teto do cache (clique/arrasto no trilho) e se
+    /// há um arrasto em curso.
+    limite_capas_bounds: Option<Bounds<Pixels>>,
+    limite_capas_arrastando: bool,
     seek_hover: bool,
     sidebar_header_hover: bool,
     volume_hover: bool,
@@ -1711,6 +1715,11 @@ struct SeekDrag;
 #[derive(Clone, Copy)]
 struct VolumeDrag;
 
+/// Carga do arrasto do slider do teto do cache: ativa o `on_drag_move`
+/// do trilho (mesmo molde do volume, só muda o destino do passo).
+#[derive(Clone, Copy)]
+struct LimiteCapasDrag;
+
 /// Fantasma invisível do arrasto dos sliders (o `on_drag` exige uma vista).
 struct SliderDragGhost;
 
@@ -1816,6 +1825,36 @@ impl Shell {
     fn end_volume_drag(&mut self, cx: &mut Context<Self>) {
         self.volume_dragging = false;
         cx.notify();
+    }
+
+    /// Aplica o passo do slider do teto do cache (clique ou arrasto no
+    /// trilho): grava como os outros Ajustes e o teto vale na hora.
+    fn aplicar_passo_capas(&mut self, passo: usize, cx: &mut Context<Self>) {
+        let (gb, sem_limite) =
+            crate::cover_cache::aplicar_passo(passo, self.settings.cover_cache_max_gb);
+        self.settings.cover_cache_max_gb = gb;
+        self.settings.cover_cache_unlimited = sem_limite;
+        let _ = self.persist_settings();
+        cx.notify();
+    }
+
+    /// Encerra o arrasto do slider do teto (o passo já foi aplicado).
+    fn encerrar_arrasto_capas(&mut self, cx: &mut Context<Self>) {
+        self.limite_capas_arrastando = false;
+        cx.notify();
+    }
+
+    /// O passo do trilho sob o cursor: fração 0..=1 vira 0..=`pontos`-1
+    /// (o ponto mais próximo; fora da faixa fixa nos extremos).
+    fn passo_capas_em(
+        &self,
+        bounds: Bounds<Pixels>,
+        posicao: Point<Pixels>,
+        pontos: usize,
+    ) -> usize {
+        let pontos = pontos.max(2);
+        let fracao = fraction_at(bounds, posicao, Axis::Horizontal);
+        (fracao * (pontos - 1) as f32).round() as usize
     }
 }
 
@@ -2393,6 +2432,8 @@ impl Shell {
             volume_bounds: None,
             seek_dragging: false,
             volume_dragging: false,
+            limite_capas_bounds: None,
+            limite_capas_arrastando: false,
             seek_hover: false,
             sidebar_header_hover: false,
             volume_hover: false,
@@ -11513,30 +11554,169 @@ impl Shell {
         linha
     }
 
-    /// A fileira segmentada apagada do teto do disco: sem destaque de
-    /// seleção e sem clique (vale com "Sem limite" ligado).
-    fn settings_segmented_disabled(&self, prefixo: &str, opcoes: &[&str]) -> impl IntoElement {
-        let mut linha = h_flex().flex_wrap().gap(px(4.0)).opacity(0.4);
-        for (i, rotulo) in opcoes.iter().enumerate() {
-            linha = linha.child(
+    /// Trilho discreto de Ajustes com uma parada por rótulo (o slider do
+    /// teto do cache): o clique numa parada ou no trilho e o arrasto
+    /// mudam o passo; a parada atual vai destacada e o valor corrente
+    /// sai à direita. Mesmo molde de arrasto do trilho do volume.
+    fn settings_slider_stops(
+        &self,
+        prefixo: &str,
+        rotulos: &[&str],
+        selecionado: usize,
+        cx: &mut Context<Self>,
+        acao: AcaoIndice,
+    ) -> impl IntoElement {
+        let pontos = rotulos.len().max(2);
+        let atual = selecionado.min(pontos - 1);
+        let fracao = atual as f32 / (pontos - 1) as f32;
+        let fraca = cx.entity().downgrade();
+        // Rótulos clicáveis sob o trilho (a parada atual destacada).
+        let mut paradas = h_flex().w_full();
+        for (i, rotulo) in rotulos.iter().enumerate() {
+            let marcado = i == atual;
+            let acao_rotulo = acao.clone();
+            paradas = paradas.child(
                 div()
-                    .id(format!("{prefixo}-{i}"))
-                    .px(px(8.0))
-                    .py(px(4.0))
-                    .rounded(px(size::RADIUS_MD))
-                    .border_1()
-                    .border_color(gpui_kit::rgba(color::BORDER))
-                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .id(format!("{prefixo}-rotulo-{i}"))
+                    .flex_1()
+                    .flex()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.aplicar_passo_capas_por_acao(&acao_rotulo, i, cx);
+                    }))
                     .child(
                         div()
-                            .text_size(px(14.0))
+                            .text_size(px(11.0))
                             .font_weight(gpui_kit::FontWeight::MEDIUM)
-                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .text_color(gpui_kit::rgba(if marcado {
+                                color::TEXT_PRIMARY
+                            } else {
+                                color::TEXT_SECONDARY
+                            }))
                             .child(rotulo.to_string()),
                     ),
             );
         }
-        linha
+        // Trilho com as paradas sobre a linha (só visuais: o clique e o
+        // arrasto passam pelo trilho, como no volume).
+        let mut trilho = div()
+            .id(format!("{prefixo}-trilho"))
+            .w_full()
+            .h(px(16.0))
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .relative()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, evento: &MouseDownEvent, _, cx| {
+                    this.limite_capas_arrastando = true;
+                    if let Some(faixa) = this.limite_capas_bounds
+                        && faixa.size.width.as_f32() > 0.0
+                    {
+                        let passo = this.passo_capas_em(faixa, evento.position, pontos);
+                        this.aplicar_passo_capas(passo, cx);
+                    } else {
+                        cx.notify();
+                    }
+                }),
+            )
+            .on_drag(LimiteCapasDrag, |_, _, _, cx| cx.new(|_| SliderDragGhost))
+            .on_drag_move(cx.listener(
+                move |this, evento: &DragMoveEvent<LimiteCapasDrag>, _, cx| {
+                    if this.limite_capas_arrastando
+                        && let Some(faixa) = this.limite_capas_bounds
+                        && faixa.size.width.as_f32() > 0.0
+                    {
+                        let passo = this.passo_capas_em(faixa, evento.event.position, pontos);
+                        this.aplicar_passo_capas(passo, cx);
+                    }
+                },
+            ))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.encerrar_arrasto_capas(cx);
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.encerrar_arrasto_capas(cx);
+                }),
+            )
+            .on_prepaint(move |faixa, _, cx| {
+                let _ = fraca.update(cx, |shell, _| {
+                    shell.limite_capas_bounds = Some(faixa);
+                });
+            })
+            .child(
+                div()
+                    .w_full()
+                    .h(px(4.0))
+                    .rounded(px(999.0))
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .child(
+                        div()
+                            .w(relative(fracao))
+                            .h(px(4.0))
+                            .rounded(px(999.0))
+                            .bg(gpui_kit::rgba(crate::theme::accent_or_brand(cx))),
+                    ),
+            );
+        for i in 0..pontos {
+            let marcado = i == atual;
+            let centro = i as f32 / (pontos - 1) as f32;
+            let lado = if marcado { 12.0 } else { 8.0 };
+            trilho = trilho.child(
+                div()
+                    .absolute()
+                    .left(relative(centro))
+                    .top(px((16.0 - lado) / 2.0))
+                    .ml(px(-lado / 2.0))
+                    .w(px(lado))
+                    .h(px(lado))
+                    .rounded(px(999.0))
+                    .bg(gpui_kit::rgba(if marcado {
+                        crate::theme::accent_or_brand(cx)
+                    } else {
+                        color::TEXT_SECONDARY
+                    })),
+            );
+        }
+        h_flex()
+            .w_full()
+            .items_center()
+            .gap(px(12.0))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(2.0))
+                    .child(trilho)
+                    .child(paradas),
+            )
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                    .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                    .child(rotulos[atual].to_string()),
+            )
+    }
+
+    /// Aplica o passo do slider pelo `AcaoIndice` da fileira (o clique
+    /// nas paradas/rótulos passa por aqui; trilho e arrasto chamam
+    /// [`Shell::aplicar_passo_capas`] direto).
+    fn aplicar_passo_capas_por_acao(
+        &mut self,
+        acao: &AcaoIndice,
+        passo: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let acao = acao.clone();
+        acao(self, cx, passo);
     }
 
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -11605,10 +11785,7 @@ impl Shell {
             });
         let acao_limite_capas: AcaoIndice =
             Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
-                let valores = crate::cover_cache::LIMITE_OPCOES_GB;
-                this.settings.cover_cache_max_gb = valores[idx.min(valores.len() - 1)];
-                let _ = this.persist_settings();
-                cx.notify();
+                this.aplicar_passo_capas(idx, cx);
             });
         let acao_idioma: AcaoIndice =
             Arc::new(|this: &mut Shell, cx: &mut Context<Shell>, idx: usize| {
@@ -11940,42 +12117,21 @@ impl Shell {
                             .child(self.settings_row_wide(
                                 self.strings.cover_cache_limit,
                                 self.strings.cover_cache_limit_sub,
-                                match crate::cover_cache::limite_ativo(
-                                    self.settings.cover_cache_unlimited,
-                                    crate::cover_cache::indice_do_limite(
+                                self.settings_slider_stops(
+                                    "cover-cache-limit",
+                                    &[
+                                        "256 MB",
+                                        "512 MB",
+                                        "1 GB",
+                                        "2 GB",
+                                        self.strings.cover_cache_unlimited,
+                                    ],
+                                    crate::cover_cache::passo_do_slider(
                                         self.settings.cover_cache_max_gb,
+                                        self.settings.cover_cache_unlimited,
                                     ),
-                                ) {
-                                    Some(idx) => self
-                                        .settings_segmented(
-                                            "cover-cache-limit",
-                                            &["256 MB", "512 MB", "1 GB", "2 GB"],
-                                            idx,
-                                            cx,
-                                            acao_limite_capas,
-                                        )
-                                        .into_any_element(),
-                                    None => self
-                                        .settings_segmented_disabled(
-                                            "cover-cache-limit",
-                                            &["256 MB", "512 MB", "1 GB", "2 GB"],
-                                        )
-                                        .into_any_element(),
-                                },
-                            ))
-                            .child(self.settings_row(
-                                self.strings.cover_cache_unlimited,
-                                "",
-                                self.settings_switch(
-                                    "toggle-cover-cache-unlimited",
-                                    self.settings.cover_cache_unlimited,
                                     cx,
-                                    |this: &mut Shell, cx: &mut Context<Shell>| {
-                                        this.settings.cover_cache_unlimited =
-                                            !this.settings.cover_cache_unlimited;
-                                        let _ = this.persist_settings();
-                                        cx.notify();
-                                    },
+                                    acao_limite_capas,
                                 ),
                             ))
                             .child(self.settings_row(
