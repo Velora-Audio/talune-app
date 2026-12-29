@@ -2435,6 +2435,32 @@ mod tests {
         assert_eq!(param.pic_fields & (1 << 10), 0);
     }
 
+    #[test]
+    fn cada_au_tem_uma_fatia_nas_fixtures() {
+        // As 3 fixtures trazem 1 NAL de fatia por AU (45 AUs cada): o
+        // envio monta 1 `VASliceParameterBufferH264` por NAL de fatia, e
+        // aqui vale 1 parâmetro + 1 dados por imagem (ver F8.5).
+        for nome in [
+            "main-bf2-640.h264",
+            "baseline-640.h264",
+            "high-bf3-640.h264",
+        ] {
+            let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/h264")
+                .join(nome);
+            let bytes = std::fs::read(&caminho).expect("lê a fixture");
+            let aus = divide_em_aus(&bytes);
+            assert_eq!(aus.len(), 45, "{nome}");
+            for (i, au) in aus.iter().enumerate() {
+                let fatias = divide_nals(au)
+                    .iter()
+                    .filter(|n| (1..=5).contains(&n.tipo))
+                    .count();
+                assert_eq!(fatias, 1, "{nome} au{i}");
+            }
+        }
+    }
+
     /// Divide o Annex B em AUs (uma por fatia, com os parâmetros grudados
     /// — como o app entrega ao `decode`).
     fn divide_em_aus(bytes: &[u8]) -> Vec<&[u8]> {

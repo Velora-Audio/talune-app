@@ -676,6 +676,134 @@ mod tests {
     }
 
     #[test]
+    fn dpb_igual_ao_ffmpeg_nas_22_primeiras() {
+        // A DPB (POC, listas L0/L1, `ReferenceFrames`, marcação) nas 22
+        // primeiras imagens da main, byte a byte contra o trace do ffmpeg
+        // na mesma GPU (`ff.trace.*`; POC do trace menos 65536). Surfaces
+        // são ids locais: compara só `(frame_num, poc)`.
+        let esperadas: &[(i32, u32, &[(u32, i32)], &[(u32, i32)], &[(u32, i32)])] = &[
+            (0, 0, &[], &[], &[]),
+            (4, 1, &[(0, 0)], &[], &[(0, 0)]),
+            (2, 2, &[(0, 0)], &[(1, 4)], &[(1, 4), (0, 0)]),
+            (8, 2, &[(1, 4)], &[], &[(1, 4), (0, 0)]),
+            (6, 3, &[(1, 4)], &[(2, 8)], &[(2, 8), (1, 4), (0, 0)]),
+            (10, 3, &[(2, 8)], &[], &[(2, 8), (1, 4), (0, 0)]),
+            (12, 4, &[(3, 10)], &[], &[(3, 10), (2, 8), (1, 4), (0, 0)]),
+            (16, 5, &[(4, 12)], &[], &[(4, 12), (3, 10), (2, 8), (1, 4)]),
+            (14, 6, &[(4, 12)], &[(5, 16)], &[(5, 16), (4, 12), (3, 10)]),
+            (20, 6, &[(5, 16)], &[], &[(5, 16), (4, 12), (3, 10)]),
+            (18, 7, &[(5, 16)], &[(6, 20)], &[(6, 20), (5, 16), (4, 12)]),
+            (26, 7, &[(6, 20)], &[], &[(6, 20), (5, 16), (4, 12)]),
+            (22, 8, &[(6, 20)], &[(7, 26)], &[(7, 26), (6, 20), (5, 16), (4, 12)]),
+            (24, 9, &[(8, 22)], &[(7, 26)], &[(8, 22), (7, 26), (6, 20)]),
+            (30, 9, &[(7, 26)], &[], &[(8, 22), (7, 26), (6, 20)]),
+            (28, 10, &[(7, 26)], &[(9, 30)], &[(9, 30), (8, 22), (7, 26)]),
+            (36, 10, &[(9, 30)], &[], &[(9, 30), (8, 22), (7, 26)]),
+            (
+                32, 11, &[(9, 30)], &[(10, 36)],
+                &[(10, 36), (9, 30), (8, 22), (7, 26)],
+            ),
+            (34, 12, &[(11, 32)], &[(10, 36)], &[(11, 32), (10, 36), (9, 30)]),
+            (40, 12, &[(10, 36)], &[], &[(11, 32), (10, 36), (9, 30)]),
+            (38, 13, &[(10, 36)], &[(12, 40)], &[(12, 40), (11, 32), (10, 36)]),
+            (46, 13, &[(12, 40)], &[], &[(12, 40), (11, 32), (10, 36)]),
+        ];
+        let (sps, fatias) = fatias_da_fixture("main-bf2-640.h264");
+        let mut dpb = Dpb::novo(&sps);
+        for (indice, (idr, ref_idc, fatia)) in fatias.iter().take(22).enumerate() {
+            let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+            let (l0, l1) = dpb.listas_ref(fatia, poc);
+            let refs = dpb.refs_curtas(fatia.frame_num);
+            let achata = |lista: Vec<FotoRef>| {
+                lista.iter().map(|r| (r.frame_num, r.poc)).collect::<Vec<_>>()
+            };
+            let (poc_e, fn_e, l0_e, l1_e, refs_e) = &esperadas[indice];
+            assert_eq!(fatia.frame_num, *fn_e, "au{indice}: frame_num");
+            assert_eq!(poc, *poc_e, "au{indice}: poc");
+            assert_eq!(achata(l0), l0_e.to_vec(), "au{indice}: L0");
+            assert_eq!(achata(l1), l1_e.to_vec(), "au{indice}: L1");
+            assert_eq!(achata(refs), refs_e.to_vec(), "au{indice}: refs");
+            dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn listas_iniciais_seguem_a_8_2_4_2() {
+        // Sem modificação de lista, a cabeça das listas é a da norma em
+        // TODAS as fatias das 3 fixtures: P puxa o maior PicNum; B puxa
+        // em L0 o passado mais próximo e em L1 o futuro mais próximo.
+        for nome in [
+            "main-bf2-640.h264",
+            "baseline-640.h264",
+            "high-bf3-640.h264",
+        ] {
+            let (sps, fatias) = fatias_da_fixture(nome);
+            let max_frame = 1u32 << sps.log2_max_frame_num;
+            let mut dpb = Dpb::novo(&sps);
+            for (indice, (idr, ref_idc, fatia)) in fatias.iter().enumerate() {
+                let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+                let (l0, l1) = dpb.listas_ref(fatia, poc);
+                let refs = dpb.refs_curtas(fatia.frame_num);
+                let pic_num = |f: u32| {
+                    if f > fatia.frame_num {
+                        f as i32 - max_frame as i32
+                    } else {
+                        f as i32
+                    }
+                };
+                if fatia.tipo == 0 && fatia.mod_l0.is_empty() && !refs.is_empty() {
+                    let maior = refs.iter().map(|r| pic_num(r.frame_num)).max().unwrap();
+                    assert_eq!(
+                        pic_num(l0[0].frame_num),
+                        maior,
+                        "{nome} au{indice}: L0 abre no maior PicNum"
+                    );
+                }
+                if fatia.tipo == 1 && fatia.num_ref_l0 > 0 && fatia.mod_l0.is_empty() {
+                    let passado = refs.iter().filter(|r| r.poc <= poc).map(|r| r.poc).max();
+                    if let Some(p) = passado {
+                        assert_eq!(l0[0].poc, p, "{nome} au{indice}: L0 abre no passado próximo");
+                    }
+                }
+                if fatia.tipo == 1 && fatia.num_ref_l1 > 0 && fatia.mod_l1.is_empty() {
+                    let futuro = refs.iter().filter(|r| r.poc > poc).map(|r| r.poc).min();
+                    let passado = refs.iter().filter(|r| r.poc <= poc).map(|r| r.poc).max();
+                    // L1 = futuro crescente + passado decrescente: abre no
+                    // futuro mais próximo, ou no passado próximo sem futuro.
+                    let esperado = futuro.or(passado).expect("alguma ref para a L1");
+                    assert_eq!(l1[0].poc, esperado, "{nome} au{indice}: L1 abre certo");
+                }
+                dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
+                    .unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn modificacao_sem_alvo_e_pulada() {
+        // A high-bf3 au14 (P fn 9) carrega `mod_l0 = [(0,1),(0,15),(1,0),
+        // (0,1)]`: a 1ª op põe a fn 7 na frente (intenção clara do x264) e
+        // as demais não resolvem (sem longa na DPB, PicNum fora da faixa)
+        // — decoders lenientes (ffmpeg) pulam: a L0 abre na fn 7.
+        let (sps, fatias) = fatias_da_fixture("high-bf3-640.h264");
+        let mut dpb = Dpb::novo(&sps);
+        for (indice, (idr, ref_idc, fatia)) in fatias.iter().enumerate().take(15) {
+            let poc = dpb.calcula_poc(fatia, *idr, *ref_idc);
+            if indice == 14 {
+                assert_eq!((fatia.frame_num, fatia.tipo), (9, 0));
+                let (l0, _) = dpb.listas_ref(fatia, poc);
+                assert_eq!(l0[0].frame_num, 7, "au14: mod põe a fn 7 na frente");
+                assert_eq!(l0[0].poc, 26);
+                return;
+            }
+            dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
+                .unwrap();
+        }
+        unreachable!("a au14 existe na fixture");
+    }
+
+    #[test]
     fn refs_curtas_ordena_por_novidade_com_volta() {
         // Com a volta do `frame_num` (`max_frame = 16`): refs fn 14, 15
         // do ciclo antigo + fn 0 do novo — para o atual fn 1, a ordem é
