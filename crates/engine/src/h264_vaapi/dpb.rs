@@ -681,7 +681,15 @@ mod tests {
         // primeiras imagens da main, byte a byte contra o trace do ffmpeg
         // na mesma GPU (`ff.trace.*`; POC do trace menos 65536). Surfaces
         // são ids locais: compara só `(frame_num, poc)`.
-        let esperadas: &[(i32, u32, &[(u32, i32)], &[(u32, i32)], &[(u32, i32)])] = &[
+        /// Uma imagem esperada: `(poc, frame_num, L0, L1, refs)`.
+        type Esperada = (
+            i32,
+            u32,
+            &'static [(u32, i32)],
+            &'static [(u32, i32)],
+            &'static [(u32, i32)],
+        );
+        let esperadas: &[Esperada] = &[
             (0, 0, &[], &[], &[]),
             (4, 1, &[(0, 0)], &[], &[(0, 0)]),
             (2, 2, &[(0, 0)], &[(1, 4)], &[(1, 4), (0, 0)]),
@@ -694,18 +702,39 @@ mod tests {
             (20, 6, &[(5, 16)], &[], &[(5, 16), (4, 12), (3, 10)]),
             (18, 7, &[(5, 16)], &[(6, 20)], &[(6, 20), (5, 16), (4, 12)]),
             (26, 7, &[(6, 20)], &[], &[(6, 20), (5, 16), (4, 12)]),
-            (22, 8, &[(6, 20)], &[(7, 26)], &[(7, 26), (6, 20), (5, 16), (4, 12)]),
+            (
+                22,
+                8,
+                &[(6, 20)],
+                &[(7, 26)],
+                &[(7, 26), (6, 20), (5, 16), (4, 12)],
+            ),
             (24, 9, &[(8, 22)], &[(7, 26)], &[(8, 22), (7, 26), (6, 20)]),
             (30, 9, &[(7, 26)], &[], &[(8, 22), (7, 26), (6, 20)]),
             (28, 10, &[(7, 26)], &[(9, 30)], &[(9, 30), (8, 22), (7, 26)]),
             (36, 10, &[(9, 30)], &[], &[(9, 30), (8, 22), (7, 26)]),
             (
-                32, 11, &[(9, 30)], &[(10, 36)],
+                32,
+                11,
+                &[(9, 30)],
+                &[(10, 36)],
                 &[(10, 36), (9, 30), (8, 22), (7, 26)],
             ),
-            (34, 12, &[(11, 32)], &[(10, 36)], &[(11, 32), (10, 36), (9, 30)]),
+            (
+                34,
+                12,
+                &[(11, 32)],
+                &[(10, 36)],
+                &[(11, 32), (10, 36), (9, 30)],
+            ),
             (40, 12, &[(10, 36)], &[], &[(11, 32), (10, 36), (9, 30)]),
-            (38, 13, &[(10, 36)], &[(12, 40)], &[(12, 40), (11, 32), (10, 36)]),
+            (
+                38,
+                13,
+                &[(10, 36)],
+                &[(12, 40)],
+                &[(12, 40), (11, 32), (10, 36)],
+            ),
             (46, 13, &[(12, 40)], &[], &[(12, 40), (11, 32), (10, 36)]),
         ];
         let (sps, fatias) = fatias_da_fixture("main-bf2-640.h264");
@@ -715,7 +744,10 @@ mod tests {
             let (l0, l1) = dpb.listas_ref(fatia, poc);
             let refs = dpb.refs_curtas(fatia.frame_num);
             let achata = |lista: Vec<FotoRef>| {
-                lista.iter().map(|r| (r.frame_num, r.poc)).collect::<Vec<_>>()
+                lista
+                    .iter()
+                    .map(|r| (r.frame_num, r.poc))
+                    .collect::<Vec<_>>()
             };
             let (poc_e, fn_e, l0_e, l1_e, refs_e) = &esperadas[indice];
             assert_eq!(fatia.frame_num, *fn_e, "au{indice}: frame_num");
@@ -763,7 +795,10 @@ mod tests {
                 if fatia.tipo == 1 && fatia.num_ref_l0 > 0 && fatia.mod_l0.is_empty() {
                     let passado = refs.iter().filter(|r| r.poc <= poc).map(|r| r.poc).max();
                     if let Some(p) = passado {
-                        assert_eq!(l0[0].poc, p, "{nome} au{indice}: L0 abre no passado próximo");
+                        assert_eq!(
+                            l0[0].poc, p,
+                            "{nome} au{indice}: L0 abre no passado próximo"
+                        );
                     }
                 }
                 if fatia.tipo == 1 && fatia.num_ref_l1 > 0 && fatia.mod_l1.is_empty() {
@@ -815,11 +850,7 @@ mod tests {
             dpb.insere(&fatia, false, 1, *poc, indice, *frame_num)
                 .unwrap();
         }
-        let fns: Vec<u32> = dpb
-            .refs_curtas(1)
-            .iter()
-            .map(|r| r.frame_num)
-            .collect();
+        let fns: Vec<u32> = dpb.refs_curtas(1).iter().map(|r| r.frame_num).collect();
         assert_eq!(fns, [0, 15, 14]);
     }
 }
