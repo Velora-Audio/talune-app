@@ -563,11 +563,11 @@ impl CoverPlayer {
     pub fn tick(&mut self) -> bool {
         let novo = self.pronto.lock().ok().and_then(|mut slot| slot.take());
         let mudou = novo.is_some();
-        if let Some(novo) = novo {
-            if let Some(antigo) = self.atual.replace(novo) {
-                self.prontos.extend(self.aposento.push(antigo));
-                debug_assert!(self.aposento.len() <= APOSENTO_ATRASO);
-            }
+        if let Some(novo) = novo
+            && let Some(antigo) = self.atual.replace(novo)
+        {
+            self.prontos.extend(self.aposento.push(antigo));
+            debug_assert!(self.aposento.len() <= APOSENTO_ATRASO);
         }
         if !self.ocupado.swap(true, Ordering::AcqRel) {
             let stream = Arc::clone(&self.stream);
