@@ -110,6 +110,16 @@ pub fn load_tier(dir: &std::path::Path) -> Option<usize> {
     Some(if expirado { tier.saturating_sub(1) } else { tier })
 }
 
+/// Guarda do rebaixamento: com a recarga pendente (o stream novo
+/// ainda não pousou), um segundo `StepDown` é ignorado (`None`);
+/// senão devolve o nível seguinte, limitado ao mais baixo.
+pub fn step_down_tier(tier: usize, reload_pending: bool) -> Option<usize> {
+    if reload_pending {
+        return None;
+    }
+    Some((tier + 1).min(LADDER.len() - 1))
+}
+
 /// Guarda o nível em `dir/video_tier` (melhor esforço, sem erro).
 pub fn save_tier(dir: &std::path::Path, tier: usize) {
     if std::fs::create_dir_all(dir).is_err() {
@@ -263,6 +273,19 @@ mod tests {
         save_tier(&dir, 2);
         assert_eq!(load_tier(&dir), Some(2));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn recarga_pendente_ignora_o_segundo_stepdown() {
+        assert_eq!(step_down_tier(0, true), None);
+        assert_eq!(step_down_tier(2, true), None);
+    }
+
+    #[test]
+    fn sem_pendencia_desce_um_nivel_no_teto() {
+        assert_eq!(step_down_tier(0, false), Some(1));
+        assert_eq!(step_down_tier(2, false), Some(3));
+        assert_eq!(step_down_tier(LADDER.len() - 1, false), Some(LADDER.len() - 1));
     }
 
     #[test]

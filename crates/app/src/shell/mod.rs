@@ -694,6 +694,9 @@ pub struct Shell {
     /// Nível atual da escada de qualidade da capa animada no now-playing
     /// fullscreen (índice em `video_quality::LADDER`).
     cover_tier: usize,
+    /// Recarga do stream novo ainda sem pousar: um segundo `StepDown`
+    /// com o tocador velho encosta e espera (ver `step_down_tier`).
+    cover_reload_pending: bool,
     /// Quando o governador desiste no nível mais baixo: o now-playing
     /// fica na capa fixa até o fim da sessão.
     cover_np_static: bool,
@@ -2471,6 +2474,7 @@ impl Shell {
             cover_timer: 0,
             _cover_task: None,
             cover_tier,
+            cover_reload_pending: false,
             cover_np_static: false,
             sidebar_playlists_scroll: gpui_kit::ScrollHandle::new(),
             sidebar_playlists: Vec::new(),
@@ -2966,6 +2970,8 @@ impl Shell {
         self._cover_task = None;
         let Some(url) = wanted else {
             self.cover_cancel = None;
+            // Sem stream, não há recarga pendente.
+            self.cover_reload_pending = false;
             return;
         };
         let cancel = Arc::new(AtomicBool::new(false));
@@ -3053,6 +3059,8 @@ impl Shell {
                             stream,
                             shell.cover_tier,
                         ));
+                        // O stream novo pousou: outro `StepDown` vale.
+                        shell.cover_reload_pending = false;
                         shell.cover_timer = shell.cover_timer.wrapping_add(1);
                         let timer = shell.cover_timer;
                         shell.spawn_cover_timer(cx, timer);
@@ -3116,12 +3124,24 @@ impl Shell {
                             shell.cover_surface() == crate::video_cover::CoverSurface::NowPlaying;
                         match decisao {
                             Some(crate::video_quality::Decision::StepDown) if no_np => {
-                                shell.cover_tier = (shell.cover_tier + 1)
-                                    .min(crate::video_quality::LADDER.len() - 1);
+                                let Some(nivel) = crate::video_quality::step_down_tier(
+                                    shell.cover_tier,
+                                    shell.cover_reload_pending,
+                                ) else {
+                                    return true;
+                                };
+                                shell.cover_tier = nivel;
+                                shell.cover_reload_pending = true;
                                 if let Some(cache) =
                                     shell.dirs.as_ref().map(|dirs| dirs.cache.clone())
                                 {
-                                    crate::video_quality::save_tier(&cache, shell.cover_tier);
+                                    // O disco sai da thread da UI: o
+                                    // `save_tier` escreve num `spawn` do
+                                    // runtime, como o `load` do stream.
+                                    let nivel = shell.cover_tier;
+                                    crate::runtime::spawn(async move {
+                                        crate::video_quality::save_tier(&cache, nivel);
+                                    });
                                 }
                                 shell.refresh_cover_loop(cx);
                             }
