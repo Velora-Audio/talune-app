@@ -1042,7 +1042,7 @@ impl VaapiDecoder {
             for ((fatia, (l0, l1)), nal) in
                 cabecalhos.iter().zip(listas.iter()).zip(fatias_nal.iter())
             {
-                slice_params.push(monta_slice_param(fatia, l0, l1, nal.bytes.len())?);
+                slice_params.push(monta_slice_param(fatia, l0, l1, nal.bytes)?);
             }
             (pic_param, iq, slice_params)
         };
@@ -1585,14 +1585,48 @@ fn preenche_pesos_croma(
     Ok(())
 }
 
+/// Se `nal[i]` é byte de prevenção de emulação (`03` após `00 00`).
+fn eh_prevencao(nal: &[u8], i: usize) -> bool {
+    i >= 3 && nal[i] == 3 && nal[i - 1] == 0 && nal[i - 2] == 0
+}
+
+/// Deslocamento em bits de `slice_data()` no NAL bruto, como o iHD
+/// espera: conta o cabeçalho do NAL (8 bits) e os bytes de prevenção
+/// de emulação do jeito que vão no buffer. O `bits_rbsp` vem do parse
+/// (domínio sem prevenção); cada `03` antes dele soma 8 bits brutos.
+fn deslocamento_bruto_bits(nal: &[u8], bits_rbsp: usize) -> usize {
+    let mut brutos = 8usize; // o cabeçalho do NAL
+    let mut faltam = bits_rbsp;
+    let mut i = 1usize;
+    while i < nal.len() && faltam >= 8 {
+        // Prevenção soma bruto sem consumir RBSP; dado consome os dois.
+        brutos += 8;
+        if !eh_prevencao(nal, i) {
+            faltam -= 8;
+        }
+        i += 1;
+    }
+    // Na fronteira (ou no meio) do byte, um `03` logo à frente ainda é
+    // do cabeçalho bruto: o primeiro bit de `slice_data()` vem depois.
+    while i < nal.len() && eh_prevencao(nal, i) {
+        brutos += 8;
+        i += 1;
+    }
+    if faltam > 0 && i < nal.len() {
+        brutos += faltam;
+    }
+    brutos
+}
+
 /// Monta o parâmetro de uma fatia (puro, testado sem GPU): o NAL inteiro
 /// (cabeçalho + prevenção originais) vai no buffer de dados, com o bit
-/// inicial de `slice_data()` em `slice_data_bit_offset`.
+/// inicial de `slice_data()` em `slice_data_bit_offset` (no domínio
+/// bruto, ver [`deslocamento_bruto_bits`]).
 fn monta_slice_param(
     fatia: &Fatia,
     l0: &[FotoRef],
     l1: &[FotoRef],
-    dados_len: usize,
+    nal: &[u8],
 ) -> Result<VaSliceParamH264, FalhaVa> {
     let mut ref_pic_list0 = [VaPictureH264::invalida(); 32];
     for (slot, r) in ref_pic_list0.iter_mut().zip(l0.iter()) {
@@ -1603,11 +1637,11 @@ fn monta_slice_param(
         *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
     }
     let mut param = VaSliceParamH264 {
-        slice_data_size: u32::try_from(dados_len)
+        slice_data_size: u32::try_from(nal.len())
             .map_err(|_| H264Error::Invalid("fatia longa demais"))
             .etapa("slice_param")?,
         slice_data_flag: VA_SLICE_DATA_FLAG_ALL,
-        slice_data_bit_offset: u16::try_from(8 + fatia.bits_cabecalho)
+        slice_data_bit_offset: u16::try_from(deslocamento_bruto_bits(nal, fatia.bits_cabecalho))
             .map_err(|_| H264Error::Invalid("cabeçalho longo demais"))
             .etapa("slice_param")?,
         first_mb_in_slice: u16::try_from(fatia.primeiro_mb)
@@ -1913,8 +1947,9 @@ mod tests {
         );
     }
 
-    /// O SPS, o PPS e a primeira fatia (IDR) da fixture main.
-    fn parametros_da_main() -> (Sps, Pps, Fatia, u8) {
+    /// O SPS, o PPS, a primeira fatia (IDR) e os bytes brutos do NAL
+    /// IDR da fixture main.
+    fn parametros_da_main() -> (Sps, Pps, Fatia, u8, Vec<u8>) {
         let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/h264/main-bf2-640.h264");
         let bytes = std::fs::read(&caminho).expect("lê a fixture");
@@ -1934,7 +1969,26 @@ mod tests {
             true,
         )
         .unwrap();
-        (sps, pps, fatia, idr.ref_idc)
+        let bruto = idr.bytes.to_vec();
+        (sps, pps, fatia, idr.ref_idc, bruto)
+    }
+
+    #[test]
+    fn deslocamento_bruto_conta_prevencao() {
+        // Cabeçalho do NAL + `00 00 03 AA`: o `03` é prevenção de
+        // emulação (no RBSP valem `00 00 AA`).
+        let nal = [0x65u8, 0x00, 0x00, 0x03, 0xAA, 0xBB];
+        // Cabeçalho de 16 bits no RBSP (`00 00`): no bruto, 8 (NAL) +
+        // 16 + 8 (o `03`, que antecede o primeiro bit de slice_data()).
+        assert_eq!(deslocamento_bruto_bits(&nal, 16), 32);
+        // Cabeçalho de 8 bits: 8 + 8, sem prevenção no caminho.
+        assert_eq!(deslocamento_bruto_bits(&nal, 8), 16);
+        // Cabeçalho no meio do terceiro byte do RBSP (20 bits): 8 + 16
+        // + 8 (o `03`) + 4.
+        assert_eq!(deslocamento_bruto_bits(&nal, 20), 36);
+        // Sem prevenção, vale o `8 + bits` de antes.
+        let limpo = [0x65u8, 0x11, 0x22, 0x33];
+        assert_eq!(deslocamento_bruto_bits(&limpo, 20), 28);
     }
 
     #[test]
@@ -1943,7 +1997,7 @@ mod tests {
         // residual 3, gaps 4, frame_mbs_only 5, mb_adaptive 6, direct_8x8
         // 7, MinLuma 8, log2_frame 9-12, poc_tipo 13-14, log2_poc 15-18,
         // delta_zero 19.
-        let (sps, _, _, _) = parametros_da_main();
+        let (sps, _, _, _, _) = parametros_da_main();
         let v = seq_bits(&sps);
         assert_eq!(v & 0xF, 1, "chroma 4:2:0 nos bits 0-1, resto zero");
         assert_eq!((v >> 4) & 1, u32::from(sps.gaps_ok), "gaps no bit 4");
@@ -1978,7 +2032,7 @@ mod tests {
         // Os parâmetros da VA do IDR da main, sem GPU: cada bit dos
         // campos vem dos valores já fixados do SPS/PPS (perfil 77,
         // 40x40 MBs, POC tipo 0, CABAC, qp 8/-2).
-        let (sps, pps, fatia, ref_idc) = parametros_da_main();
+        let (sps, pps, fatia, ref_idc, bruto) = parametros_da_main();
         let param = monta_pic_param(&sps, &pps, &fatia, ref_idc, 0, 42, &[]);
         assert_eq!((param.pic_w_mbs_minus1, param.pic_h_mbs_minus1), (39, 39));
         assert_eq!(param.num_ref_frames, 4);
@@ -1999,13 +2053,16 @@ mod tests {
             assert_eq!(slot.flags, VA_PIC_INVALID);
         }
         // Fatia IDR: NAL inteiro no buffer, tipo I, sem refs ativas.
-        let fatia_param = monta_slice_param(&fatia, &[], &[], 4812).unwrap();
+        let fatia_param = monta_slice_param(&fatia, &[], &[], &bruto).unwrap();
         assert_eq!(fatia_param.slice_data_size, 4812);
         assert_eq!(fatia_param.slice_data_offset, 0);
         assert_eq!(fatia_param.slice_data_flag, VA_SLICE_DATA_FLAG_ALL);
         assert_eq!(fatia_param.slice_type, 2);
         assert_eq!(fatia_param.first_mb_in_slice, 0);
         assert!(fatia_param.slice_data_bit_offset > 8);
+        // O deslocamento bruto nunca é menor que o do RBSP (a prevenção
+        // só soma bits).
+        assert!(u32::from(fatia_param.slice_data_bit_offset) >= 8 + fatia.bits_cabecalho as u32);
         for slot in fatia_param
             .ref_pic_list0
             .iter()
