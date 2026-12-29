@@ -16,6 +16,8 @@ pub enum ClipSourceError {
     /// Nenhuma fonte responde por este id (stub sem arquivo, catálogo fora).
     Indisponivel(String),
     /// O id pedido não existe nesta fonte.
+    /// Para a fonte real do núcleo (o stub resolve todo id).
+    #[allow(dead_code)]
     Desconhecido(String),
 }
 

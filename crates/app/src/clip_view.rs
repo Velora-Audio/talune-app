@@ -33,6 +33,9 @@ pub enum ClipViewEvent {
 /// Encaixa o quadro na área (`object-fit: contain`): o maior retângulo com
 /// a proporção do quadro que cabe na área, centrado nela. Quadro ou área
 /// sem dimensão devolve Bounds zerado (nada para encaixar).
+/// A pintura delega o contain ao renderizador (`ObjectFit::Contain`); esta
+/// função fixa a conta em teste para o dia em que o layout for manual.
+#[allow(dead_code)]
 pub fn fit_contain(quadro: Size<Pixels>, area: Size<Pixels>) -> Bounds<Pixels> {
     let (qw, qh) = (quadro.width.as_f32(), quadro.height.as_f32());
     let (aw, ah) = (area.width.as_f32(), area.height.as_f32());
@@ -155,10 +158,15 @@ impl ClipView {
         self.tocando = true;
     }
 
-    /// Volume 0..=1 (grampado), aplicado na hora ao clipe.
+    /// Volume 0..=1 (grampado), aplicado na hora ao clipe. Valor igual
+    /// ao atual não toca no player (a shell propaga a cada pintura).
     pub fn set_volume(&mut self, volume: f32) {
-        self.volume = volume.clamp(0.0, 1.0);
-        self.clip.set_volume(self.volume);
+        let volume = volume.clamp(0.0, 1.0);
+        if (self.volume - volume).abs() < f32::EPSILON {
+            return;
+        }
+        self.volume = volume;
+        self.clip.set_volume(volume);
     }
 
     /// Quadros presos aqui (o atual e a fila): quem hospeda chama antes de
