@@ -78,21 +78,6 @@ impl Governor {
         Decision::Keep
     }
 
-    /// Nível atual na escada (0 = mais alto).
-    pub fn tier(&self) -> usize {
-        self.tier
-    }
-
-    /// Largura-alvo (px) do nível atual.
-    pub fn pixels(&self) -> u32 {
-        LADDER[self.tier]
-    }
-
-    /// Verdade quando a média está folgada (≤ 0.7×orçamento): mostra
-    /// todos os quadros em vez de saltar para acompanhar o relógio.
-    pub fn show_all_frames(&self) -> bool {
-        self.ema_ms <= 0.7 * self.budget_ms
-    }
 }
 
 /// Nível inicial: programa por programa cai para o mais baixo; senão
@@ -147,21 +132,29 @@ mod tests {
                 Decision::Keep
             ));
         }
-        assert!(gov.show_all_frames());
     }
 
     #[test]
     fn steps_down_when_slow() {
         let mut gov = Governor::new(0, 30.0);
+        // Desce a escada inteira só por decisão, sem espiar o nível:
+        // três StepDown (0→1→2→3) e a desistência no mais baixo.
+        for _ in 0..3 {
+            for _ in 0..29 {
+                gov.observe(Duration::from_millis(80));
+            }
+            assert!(matches!(
+                gov.observe(Duration::from_millis(80)),
+                Decision::StepDown
+            ));
+        }
         for _ in 0..29 {
             gov.observe(Duration::from_millis(80));
         }
         assert!(matches!(
             gov.observe(Duration::from_millis(80)),
-            Decision::StepDown
+            Decision::GiveUp
         ));
-        assert_eq!(gov.tier(), 1);
-        assert_eq!(gov.pixels(), 750);
     }
 
     #[test]
@@ -174,8 +167,6 @@ mod tests {
             gov.observe(Duration::from_millis(80)),
             Decision::GiveUp
         ));
-        assert_eq!(gov.tier(), LADDER.len() - 1);
-        assert_eq!(gov.pixels(), 320);
     }
 
     #[test]

@@ -423,6 +423,9 @@ impl CoverStream {
     /// quadros num tick só, cada atraso piorando o próximo). Atrás do
     /// relógio, o vídeo corre a até 4× até alcançar, sem espiral. Devolve
     /// se o quadro mudou (a shell só repinta nesse caso).
+    /// Seguir o relógio é o que mostra cada quadro quando a
+    /// descodificação está folgada e salta quadros quando ela atrasa —
+    /// por isso não há flag de "mostrar tudo": o relógio já decide.
     pub fn show_elapsed(&mut self, elapsed: Duration) -> bool {
         if self.cancel.load(Ordering::Relaxed) {
             return false;
