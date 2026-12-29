@@ -680,18 +680,90 @@ impl VaapiDecoder {
         None
     }
 
-    /// Os nós DRM candidatos: o do `TALUNE_VAAPI_DEVICE` ou os `renderD*`.
+    /// Os nós DRM candidatos: o do `TALUNE_VAAPI_DEVICE` ou os `renderD*`,
+    /// com o da GPU que desenha primeiro (ver [`ordena_nos`]).
     fn nos_candidatos() -> Vec<String> {
         if let Ok(no) = std::env::var("TALUNE_VAAPI_DEVICE")
             && !no.trim().is_empty()
         {
             return vec![no];
         }
-        (128..136)
-            .map(|placa| format!("/dev/dri/renderD{placa}"))
-            .collect()
+        let nos: Vec<NoDrm> = (128..136)
+            .map(|placa| {
+                let nome = format!("renderD{placa}");
+                let dispositivo = id_pci_do_no(&nome);
+                NoDrm {
+                    caminho: format!("/dev/dri/{nome}"),
+                    dispositivo,
+                }
+            })
+            .collect();
+        ordena_nos(&nos, gpu_que_desenha())
     }
+}
 
+/// Um nó DRM candidato com o id PCI lido do sysfs (`device`, ex.
+/// `0x2820`); `None` quando o sysfs não tem o id (o nó segue na lista,
+/// sem preferência).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct NoDrm {
+    caminho: String,
+    dispositivo: Option<u32>,
+}
+
+/// Ordena os nós tentando primeiro o da GPU que desenha (o id vem da
+/// `ZED_DEVICE_ID`, ex. `0x2820`): estável, e sem a variável (ou sem o
+/// id bater em nenhum nó) a ordem não muda — a sonda então cai no
+/// primeiro que presta.
+fn ordena_nos(nos: &[NoDrm], gpu_que_desenha: Option<u32>) -> Vec<String> {
+    let mut preferidos = Vec::with_capacity(nos.len());
+    let mut resto = Vec::with_capacity(nos.len());
+    for no in nos {
+        if gpu_que_desenha.is_some_and(|id| no.dispositivo == Some(id)) {
+            preferidos.push(no.caminho.clone());
+        } else {
+            resto.push(no.caminho.clone());
+        }
+    }
+    preferidos.extend(resto);
+    preferidos
+}
+
+/// O id PCI da GPU que desenha, da `ZED_DEVICE_ID` (`"0x2820"`); `None`
+/// sem a variável ou ilegível (aí vale a ordem original).
+fn gpu_que_desenha() -> Option<u32> {
+    std::env::var("ZED_DEVICE_ID")
+        .ok()
+        .as_deref()
+        .and_then(interpreta_id_pci)
+}
+
+/// Lê um id PCI em hex (`"0x2820\n"` do sysfs, com ou sem o prefixo);
+/// ausente ou ilegível vira `None` (sem erro).
+fn interpreta_id_pci(texto: &str) -> Option<u32> {
+    let texto = texto.trim();
+    let digitos = texto
+        .strip_prefix("0x")
+        .or_else(|| texto.strip_prefix("0X"))
+        .unwrap_or(texto);
+    u32::from_str_radix(digitos, 16).ok()
+}
+
+/// O id PCI (`device`, ex. `0x2820`) do nó render no sysfs
+/// (`/sys/class/drm/<render>/device/device`); `None` quando ausente ou
+/// ilegível (o nó segue na lista, sem preferência).
+fn id_pci_do_no(nome_render: &str) -> Option<u32> {
+    let caminho = std::path::Path::new("/sys/class/drm")
+        .join(nome_render)
+        .join("device")
+        .join("device");
+    std::fs::read_to_string(&caminho)
+        .ok()
+        .as_deref()
+        .and_then(interpreta_id_pci)
+}
+
+impl VaapiDecoder {
     /// Abre o nó DRM em leitura+escrita (O_RDWR, como a sonda C de
     /// referência e o `vainfo`): o driver aloca os buffers do contexto
     /// pelo fd, e com O_RDONLY (`File::open`) o `vaCreateContext` falha
@@ -2074,6 +2146,57 @@ mod tests {
             .lines()
             .find_map(|linha| linha.strip_prefix("flags:"))
             .and_then(|flags| flags.trim().parse::<u32>().ok())
+    }
+
+    #[test]
+    fn prefere_no_da_gpu_que_desenha() {
+        // Dois nós falsos: o Intel primeiro (a ordem antiga), o NVIDIA
+        // depois (a GPU que desenha, `ZED_DEVICE_ID=0x2820`).
+        let nos = vec![
+            NoDrm {
+                caminho: "/dev/dri/renderD128".to_string(),
+                dispositivo: Some(0xa7a0),
+            },
+            NoDrm {
+                caminho: "/dev/dri/renderD129".to_string(),
+                dispositivo: Some(0x2820),
+            },
+        ];
+        // O nó da GPU que desenha passa à frente.
+        assert_eq!(
+            ordena_nos(&nos, Some(0x2820)),
+            vec![
+                "/dev/dri/renderD129".to_string(),
+                "/dev/dri/renderD128".to_string(),
+            ]
+        );
+        // Sem a variável, a ordem não muda (o comportamento de antes).
+        assert_eq!(
+            ordena_nos(&nos, None),
+            vec![
+                "/dev/dri/renderD128".to_string(),
+                "/dev/dri/renderD129".to_string(),
+            ]
+        );
+        // Id que não bate em nenhum nó (sem VA-API na GPU que desenha):
+        // usa o primeiro que presta.
+        assert_eq!(
+            ordena_nos(&nos, Some(0x9999)),
+            vec![
+                "/dev/dri/renderD128".to_string(),
+                "/dev/dri/renderD129".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn interpreta_id_pci_aceita_hex_do_sysfs_e_do_zed() {
+        // O sysfs termina com `\n`; o usuário pode omitir o `0x`.
+        assert_eq!(interpreta_id_pci("0x2820\n"), Some(0x2820));
+        assert_eq!(interpreta_id_pci("0X2820"), Some(0x2820));
+        assert_eq!(interpreta_id_pci("2820"), Some(0x2820));
+        assert_eq!(interpreta_id_pci(""), None);
+        assert_eq!(interpreta_id_pci("lixo"), None);
     }
 
     #[test]
