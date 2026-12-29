@@ -1102,7 +1102,7 @@ impl VaapiDecoder {
             .as_ref()
             .ok_or(H264Error::Invalid("DPB sem sessão"))
             .etapa("dpb_refs")?
-            .refs_curtas();
+            .refs_curtas(primeira.frame_num);
         let alvo = self
             .sessao
             .as_mut()

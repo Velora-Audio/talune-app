@@ -276,10 +276,11 @@ impl<Q> Dpb<Q> {
     }
 
     /// Todas as refs de curto prazo, da mais nova à mais antiga
-    /// (p/ `ReferenceFrames` da VA).
-    pub fn refs_curtas(&self) -> Vec<FotoRef> {
+    /// (p/ `ReferenceFrames` da VA): PicNum descendente relativo ao atual,
+    /// que segue a novidade mesmo com a volta do `frame_num`.
+    pub fn refs_curtas(&self, frame_num: u32) -> Vec<FotoRef> {
         let mut refs: Vec<&Foto<Q>> = self.fotos.iter().filter(|f| f.referencia).collect();
-        refs.sort_by_key(|f| u32::MAX - f.frame_num);
+        refs.sort_by_key(|f| -pic_num(f.frame_num, frame_num, self.max_frame));
         Self::como_refs(&refs)
     }
 
@@ -645,5 +646,52 @@ mod tests {
         // refs nos POCs 0/4/8/10 e o atual em 7, dá [8, 10] no corte 2.
         let pocs_l1: Vec<i32> = bl1.iter().map(|r| r.poc).collect();
         assert_eq!(pocs_l1, [8, 10], "B L1: futuro ascendente primeiro");
+    }
+
+    /// Uma fatia P sintética de `frame_num` (só o que a DPB lê: tipo,
+    /// contagens e marcação deslizante).
+    fn fatia_p_sintetica(frame_num: u32) -> Fatia {
+        Fatia {
+            primeiro_mb: 0,
+            tipo: 0,
+            pps_id: 0,
+            frame_num,
+            poc_lsb: 0,
+            delta_poc_bottom: 0,
+            delta_poc: [0, 0],
+            direta_espacial: false,
+            num_ref_l0: 1,
+            num_ref_l1: 1,
+            mod_l0: Vec::new(),
+            mod_l1: Vec::new(),
+            pesos: Default::default(),
+            marcacao: Marcacao::Deslizante,
+            cabac_init_idc: 0,
+            qp_delta: 0,
+            deblock_idc: 0,
+            alfa_c0: 0,
+            beta: 0,
+            bits_cabecalho: 0,
+        }
+    }
+
+    #[test]
+    fn refs_curtas_ordena_por_novidade_com_volta() {
+        // Com a volta do `frame_num` (`max_frame = 16`): refs fn 14, 15
+        // do ciclo antigo + fn 0 do novo — para o atual fn 1, a ordem é
+        // [0, 15, 14] (PicNum descendente = novidade), não [15, 14, 0].
+        let (sps, _) = fatias_da_fixture("main-bf2-640.h264");
+        let mut dpb = Dpb::novo(&sps);
+        for (indice, (frame_num, poc)) in [(14, 40), (15, 42), (0, 44)].iter().enumerate() {
+            let fatia = fatia_p_sintetica(*frame_num);
+            dpb.insere(&fatia, false, 1, *poc, indice, *frame_num)
+                .unwrap();
+        }
+        let fns: Vec<u32> = dpb
+            .refs_curtas(1)
+            .iter()
+            .map(|r| r.frame_num)
+            .collect();
+        assert_eq!(fns, [0, 15, 14]);
     }
 }
