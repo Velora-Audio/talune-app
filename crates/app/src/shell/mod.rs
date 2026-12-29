@@ -1720,6 +1720,19 @@ impl Render for SliderDragGhost {
     }
 }
 
+/// Decide se o popover de volume fica aberto: basta um dos sinais
+/// (mouse no ícone, no popover ou arrasto em curso). Pura para cobrir
+/// a tabela-verdade em teste — o vão entre ícone e popover passa pelos
+/// dois `on_hover` em sequência, e sem o OU o popover fecharia no meio
+/// do caminho.
+pub fn volume_popup_should_stay_open(
+    icon_hovered: bool,
+    popup_hovered: bool,
+    dragging: bool,
+) -> bool {
+    icon_hovered || popup_hovered || dragging
+}
+
 /// Fração do cursor sobre a faixa: na horizontal lê x, na vertical lê y
 /// invertido (topo cheio). Fora da faixa fixa nos extremos; tamanho
 /// zerado devolve 0.0 em vez de NaN.
@@ -16154,9 +16167,11 @@ impl Shell {
                                     .cursor_pointer()
                                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                         this.volume_icon_hovered = *hovered;
-                                        let novo = *hovered
-                                            || this.volume_popup_hovered
-                                            || this.volume_dragging;
+                                        let novo = volume_popup_should_stay_open(
+                                            *hovered,
+                                            this.volume_popup_hovered,
+                                            this.volume_dragging,
+                                        );
                                         if novo != this.volume_popup_open {
                                             this.volume_popup_open = novo;
                                         }
@@ -16218,7 +16233,7 @@ impl Shell {
                                         color::TEXT_SECONDARY,
                                     )),
                             )
-                            .child(div().absolute().left(px(0.0)).bottom(px(64.0)).when(
+                            .child(div().absolute().left(px(0.0)).bottom(px(56.0)).when(
                                 self.volume_popup_open,
                                 |d| {
                                     d.child(
@@ -16226,6 +16241,10 @@ impl Shell {
                                             .id("volume-popup")
                                             .w(px(40.0))
                                             .h(px(136.0))
+                                            // Ponte transparente sobre o vão de 8px até o
+                                            // ícone: fica dentro do elemento com hover, sem
+                                            // mudar o visual da pílula.
+                                            .pb(px(8.0))
                                             .rounded(px(999.0))
                                             .border_1()
                                             .border_color(gpui_kit::rgba(color::BORDER))
@@ -16233,9 +16252,11 @@ impl Shell {
                                             .block_mouse_except_scroll()
                                             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                                 this.volume_popup_hovered = *hovered;
-                                                let novo = *hovered
-                                                    || this.volume_icon_hovered
-                                                    || this.volume_dragging;
+                                                let novo = volume_popup_should_stay_open(
+                                                    this.volume_icon_hovered,
+                                                    *hovered,
+                                                    this.volume_dragging,
+                                                );
                                                 if novo != this.volume_popup_open {
                                                     this.volume_popup_open = novo;
                                                 }
@@ -17058,6 +17079,26 @@ mod tests_sidebar_header {
         assert!(!mostrar_expandir(true, false));
         // Recolhida com hover: chevron-right substitui o logo.
         assert!(mostrar_expandir(true, true));
+    }
+}
+
+#[cfg(test)]
+mod tests_volume_popup {
+    use super::volume_popup_should_stay_open;
+
+    #[test]
+    fn volume_popup_should_stay_open_tabela() {
+        // Nenhum sinal ativo: o popover fecha.
+        assert!(!volume_popup_should_stay_open(false, false, false));
+        // Cada sinal sozinho mantém o popover aberto.
+        assert!(volume_popup_should_stay_open(true, false, false));
+        assert!(volume_popup_should_stay_open(false, true, false));
+        assert!(volume_popup_should_stay_open(false, false, true));
+        // Combinações: basta um sinal ativo para ficar aberto.
+        assert!(volume_popup_should_stay_open(true, true, false));
+        assert!(volume_popup_should_stay_open(true, false, true));
+        assert!(volume_popup_should_stay_open(false, true, true));
+        assert!(volume_popup_should_stay_open(true, true, true));
     }
 }
 
