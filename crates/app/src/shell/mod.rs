@@ -850,6 +850,7 @@ pub(crate) fn card_of_album(album: &talune_model::Album) -> fake::Card {
         tipo: fake::CardTipo::Album,
         explicito: album.explicit,
         duration_secs: None,
+        artists: fake::card_artists(&album.artists),
     }
 }
 
@@ -862,6 +863,7 @@ pub(crate) fn card_of_artist(artist: &talune_model::Artist) -> fake::Card {
         tipo: fake::CardTipo::Artist,
         explicito: false,
         duration_secs: None,
+        artists: Vec::new(),
     }
 }
 
@@ -874,6 +876,8 @@ fn card_of_mix(mix: &talune_model::Mix) -> fake::Card {
         tipo: fake::CardTipo::Mix,
         explicito: false,
         duration_secs: None,
+        // O mix não carrega artistas: o subtítulo segue texto puro.
+        artists: Vec::new(),
     }
 }
 
@@ -894,6 +898,7 @@ fn card_of_track(track: &talune_model::Track) -> fake::Card {
         tipo: fake::CardTipo::Track,
         explicito: track.explicit,
         duration_secs: Some(track.duration_secs),
+        artists: fake::card_artists(&track.artists),
     }
 }
 
@@ -910,6 +915,7 @@ fn card_of_playlist(playlist: &talune_model::Playlist) -> fake::Card {
         tipo: fake::CardTipo::Playlist,
         explicito: false,
         duration_secs: None,
+        artists: Vec::new(),
     }
 }
 
@@ -4199,6 +4205,7 @@ impl Shell {
                         tipo: fake::CardTipo::Album,
                         explicito: t.explicito,
                         duration_secs: None,
+                        artists: Vec::new(),
                     };
                     self.open_detail(&card, cx);
                 }
@@ -4212,6 +4219,7 @@ impl Shell {
                     tipo: fake::CardTipo::Artist,
                     explicito: false,
                     duration_secs: None,
+                    artists: Vec::new(),
                 };
                 self.open_detail(&card, cx);
             }
@@ -4301,6 +4309,7 @@ impl Shell {
                     tipo: fake::CardTipo::Artist,
                     explicito: false,
                     duration_secs: None,
+                    artists: Vec::new(),
                 };
                 self.open_detail(&card, cx);
             }
@@ -4313,6 +4322,7 @@ impl Shell {
                     tipo: fake::CardTipo::Artist,
                     explicito: false,
                     duration_secs: None,
+                    artists: Vec::new(),
                 };
                 self.open_detail(&card, cx);
             }
@@ -6563,7 +6573,11 @@ impl Shell {
                             cx.notify();
                         }
                     }))
-                    .child(crate::ui::cartao(card, &format!("grid-card-{}", card.id))),
+                    .child(crate::ui::cartao(
+                        card,
+                        &format!("grid-card-{}", card.id),
+                        cx,
+                    )),
             );
         }
         content
@@ -6648,7 +6662,7 @@ impl Shell {
                                 cx.notify();
                             }
                         }))
-                        .child(crate::ui::cartao(card, &format!("card-{}", card.id))),
+                        .child(crate::ui::cartao(card, &format!("card-{}", card.id), cx)),
                 );
             }
             let deslocamento = handle.offset().x.as_f32();
@@ -6740,6 +6754,7 @@ impl Shell {
             tipo: fake::CardTipo::Playlist,
             explicito: false,
             duration_secs: None,
+            artists: Vec::new(),
         };
         self.open_detail(&card, cx);
     }
@@ -6758,6 +6773,7 @@ impl Shell {
             tipo,
             explicito: false,
             duration_secs: None,
+            artists: Vec::new(),
         };
         self.open_detail(&card, cx);
     }
@@ -7338,6 +7354,7 @@ impl Shell {
                     .child(crate::ui::cartao(
                         cartao,
                         &format!("explore-cartao-{indice}-{}", cartao.id),
+                        cx,
                     )),
             );
         }
@@ -9942,6 +9959,7 @@ impl Shell {
                         tipo: fake::CardTipo::Album,
                         explicito: false,
                         duration_secs: None,
+                        artists: fake::card_artists(&t.artists),
                     },
                     None => card_of_track(t),
                 };
@@ -12560,12 +12578,13 @@ impl Shell {
             tipo: fake::CardTipo::Album,
             explicito: false,
             duration_secs: None,
+            artists: Vec::new(),
         };
         self.open_detail(&card, cx);
         self.selected_track = Some(atual.id);
     }
 
-    fn open_artist_by_id(&mut self, id: u64, cx: &mut Context<Self>) {
+    pub(crate) fn open_artist_by_id(&mut self, id: u64, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else {
             return;
         };
@@ -17252,6 +17271,7 @@ mod tests_discografia {
             tipo: crate::fake::CardTipo::Album,
             explicito: false,
             duration_secs: None,
+            artists: Vec::new(),
         }
     }
 

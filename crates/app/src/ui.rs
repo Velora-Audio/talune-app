@@ -100,7 +100,77 @@ fn truncar_rotulo(texto: &str, maximo: usize) -> String {
     }
 }
 
-pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
+/// Os pedaços do subtítulo cabendo em `maximo` chars no total: o
+/// pedaço que estoura ganha "…" como `truncar_rotulo` fazia com a
+/// linha inteira.
+fn segmentos_truncados(
+    subtitle: &str,
+    artists: &[fake::CardArtist],
+    maximo: usize,
+) -> Vec<fake::Segment> {
+    let mut saida = Vec::new();
+    let mut usados = 0;
+    for segmento in fake::artist_segments(subtitle, artists) {
+        let texto = match &segmento {
+            fake::Segment::Artist(a) => a.name.clone(),
+            fake::Segment::Text(t) => t.clone(),
+        };
+        let cabem = maximo.saturating_sub(usados);
+        if texto.chars().count() <= cabem {
+            usados += texto.chars().count();
+            saida.push(segmento);
+        } else {
+            if cabem > 1 {
+                let mut cortado: String = texto.chars().take(cabem - 1).collect();
+                cortado.push('…');
+                saida.push(match segmento {
+                    fake::Segment::Artist(a) => fake::Segment::Artist(fake::CardArtist {
+                        id: a.id,
+                        name: cortado,
+                    }),
+                    fake::Segment::Text(_) => fake::Segment::Text(cortado),
+                });
+            }
+            break;
+        }
+    }
+    saida
+}
+
+/// O subtítulo do cartão: cada artista conhecido é um link que abre a
+/// página dele sem disparar o clique do cartão; o resto segue texto.
+fn subtitulo_cartao(card: &fake::Card, group: &str, cx: &mut Context<Shell>) -> impl IntoElement {
+    let mut linha = h_flex()
+        .overflow_hidden()
+        .line_clamp(1)
+        .text_size(px(12.0))
+        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY));
+    for segmento in segmentos_truncados(&card.subtitle, &card.artists, 30) {
+        match segmento {
+            fake::Segment::Text(texto) => {
+                linha = linha.child(div().child(texto));
+            }
+            fake::Segment::Artist(artista) => {
+                let id = artista.id;
+                linha = linha.child(
+                    div()
+                        .id(format!("{group}-artista-{id}"))
+                        .cursor_pointer()
+                        .hover(|estilo| estilo.underline())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            // Só o artista abre: o cartão não pode abrir junto.
+                            cx.stop_propagation();
+                            this.open_artist_by_id(id, cx);
+                        }))
+                        .child(artista.name),
+                );
+            }
+        }
+    }
+    linha
+}
+
+pub fn cartao(card: &fake::Card, group: &str, cx: &mut Context<Shell>) -> impl IntoElement {
     let video = card.tipo == fake::CardTipo::Video;
     let artist = card.tipo == fake::CardTipo::Artist;
     let cover = match &card.image {
@@ -182,14 +252,7 @@ pub fn cartao(card: &fake::Card, group: &str) -> impl IntoElement {
                     )
                 }),
         )
-        .child(
-            div()
-                .overflow_hidden()
-                .line_clamp(1)
-                .text_size(px(12.0))
-                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                .child(truncar_rotulo(&card.subtitle, 30)),
-        )
+        .child(subtitulo_cartao(card, group, cx))
 }
 
 #[allow(dead_code)]
