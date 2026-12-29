@@ -1567,17 +1567,10 @@ fn monta_pic_param(
     alvo: u32,
     refs: &[FotoRef],
 ) -> VaPicParamH264 {
-    let curr_pic = if ref_idc != 0 {
-        VaPictureH264::curta(alvo, fatia.frame_num, poc)
-    } else {
-        VaPictureH264 {
-            picture_id: alvo,
-            frame_idx: fatia.frame_num,
-            top_poc: poc,
-            bottom_poc: poc,
-            ..VaPictureH264::default()
-        }
-    };
+    // O `CurrPic` vai como curto prazo mesmo sem referência: o ffmpeg
+    // envia `flags = SHORT_TERM` nas 22 imagens do trace (a honestidade
+    // sobre "é ref?" fica no bit `reference_pic_flag` do `pic_fields`).
+    let curr_pic = VaPictureH264::curta(alvo, fatia.frame_num, poc);
     let mut refs_param = [VaPictureH264::invalida(); 16];
     for (slot, r) in refs_param.iter_mut().zip(refs.iter().take(16)) {
         *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
@@ -2409,6 +2402,37 @@ mod tests {
         let iq = monta_iq(&sps, &pps);
         assert!(iq.scaling_4x4.iter().all(|l| l.iter().all(|v| *v == 16)));
         assert!(iq.scaling_8x8.iter().all(|l| l.iter().all(|v| *v == 16)));
+    }
+
+    #[test]
+    fn curr_pic_marca_short_term_mesmo_sem_ref() {
+        // O ffmpeg marca `CurrPic.flags = SHORT_TERM` nas 22 imagens do
+        // trace, inclusive nas B sem referência (que levam `0x10b` no
+        // `pic_fields`, sem o `reference_pic_flag`): iguala ele.
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/main-bf2-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let aus = divide_em_aus(&bytes);
+        let nals = divide_nals(&bytes);
+        // A AU 2 é a B sem referência (`ref_idc = 0`, `frame_num = 2`).
+        let au2 = divide_nals(aus[2]);
+        let b = au2.iter().find(|n| n.tipo == 1).unwrap();
+        assert_eq!(b.ref_idc, 0);
+        let sps_nal = nals.iter().find(|n| n.tipo == NAL_SPS).unwrap();
+        let sps = parse_sps(&tira_emulation_prevention(&sps_nal.bytes[1..])).unwrap();
+        let pps_nal = nals.iter().find(|n| n.tipo == NAL_PPS).unwrap();
+        let pps = parse_pps(&tira_emulation_prevention(&pps_nal.bytes[1..]), &sps).unwrap();
+        let fatia = parse_fatia(
+            &tira_emulation_prevention(&b.bytes[1..]),
+            &sps,
+            &pps,
+            b.ref_idc,
+            false,
+        )
+        .unwrap();
+        let param = monta_pic_param(&sps, &pps, &fatia, b.ref_idc, 2, 42, &[]);
+        assert_eq!(param.curr_pic.flags, VA_PIC_SHORT_TERM);
+        assert_eq!(param.pic_fields & (1 << 10), 0);
     }
 
     /// Divide o Annex B em AUs (uma por fatia, com os parâmetros grudados
