@@ -257,7 +257,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_title: "Capas animadas no disco",
             cover_cache_sub: "As capas animadas ficam no disco para não baixar de novo.",
             cover_cache_limit: "Limite",
-            cover_cache_limit_sub: "Espaço máximo no disco. Ao passar dele, as capas animadas mais antigas são apagadas.",
+            cover_cache_limit_sub: "Espaço máximo no disco. Ao passar dele, as capas animadas mais antigas são apagadas. No último ponto, sem limite.",
             cover_cache_unlimited: "Sem limite",
             cover_cache_used: "Em uso",
             cover_cache_clear: "Excluir tudo",
@@ -403,8 +403,8 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_title: "Animated covers on disk",
             cover_cache_sub: "Animated covers stay on disk so they are not downloaded again.",
             cover_cache_limit: "Limit",
-            cover_cache_limit_sub: "Maximum disk space. When over it, the oldest animated covers are deleted.",
-            cover_cache_unlimited: "Unlimited",
+            cover_cache_limit_sub: "Maximum disk space. When over it, the oldest animated covers are deleted. At the last stop, no limit.",
+            cover_cache_unlimited: "No limit",
             cover_cache_used: "Used",
             cover_cache_clear: "Delete all",
             cover_cache_clear_sub: "Deletes the animated covers stored on disk.",
@@ -549,7 +549,7 @@ pub fn rail(locale: Locale) -> RailStrings {
             cover_cache_title: "Portadas animadas en disco",
             cover_cache_sub: "Las portadas animadas se guardan en disco para no descargarlas de nuevo.",
             cover_cache_limit: "Límite",
-            cover_cache_limit_sub: "Espacio máximo en disco. Al superarlo, las portadas animadas más antiguas se eliminan.",
+            cover_cache_limit_sub: "Espacio máximo en disco. Al superarlo, las portadas animadas más antiguas se eliminan. En el último punto, sin límite.",
             cover_cache_unlimited: "Sin límite",
             cover_cache_used: "En uso",
             cover_cache_clear: "Eliminar todo",
@@ -837,5 +837,13 @@ mod tests {
         assert_eq!(rail(Locale::PtBr).search_filter_all, "Tudo");
         assert_eq!(rail(Locale::En).search_filter_all, "All");
         assert_eq!(rail(Locale::Es).search_filter_all, "Todo");
+    }
+
+    // O último ponto do slider do limite do cache é o "sem limite".
+    #[test]
+    fn rotulo_sem_limite_em_todos_os_idiomas() {
+        assert_eq!(rail(Locale::PtBr).cover_cache_unlimited, "Sem limite");
+        assert_eq!(rail(Locale::En).cover_cache_unlimited, "No limit");
+        assert_eq!(rail(Locale::Es).cover_cache_unlimited, "Sin límite");
     }
 }
