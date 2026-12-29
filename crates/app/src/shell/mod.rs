@@ -11806,8 +11806,8 @@ impl Shell {
                                 ),
                             ))
                             .child(self.settings_row(
-                                "Capas animadas",
-                                "Mostra o clipe da capa em loop quando disponível; sem clipe, a capa estática.",
+                                self.strings.animated_covers_title,
+                                self.strings.animated_covers_sub,
                                 self.settings_switch(
                                     "toggle-animated-covers",
                                     self.settings.animated_covers,
