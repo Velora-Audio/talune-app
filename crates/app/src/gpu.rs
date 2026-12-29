@@ -50,6 +50,40 @@ pub fn apply_discrete_gpu_env(prefer_discrete: bool) -> bool {
     false
 }
 
+/// O rótulo da linha "GPU" em Ajustes → Sobre: o nome do adaptador em
+/// uso, aparado e sem o sufixo de backend que o wgpu registra
+/// ("... (Vulkan)", "... (Metal)"). Sem nome (ou vazio), cai em
+/// "Padrão do sistema". Nunca cita variável de ambiente: a troca de GPU
+/// exige reiniciar o app, então `DRI_PRIME` não aparece aqui.
+pub fn gpu_display_label(adapter_name: Option<&str>) -> String {
+    let Some(nome) = adapter_name.map(str::trim).filter(|n| !n.is_empty()) else {
+        return "Padrão do sistema".to_string();
+    };
+    sem_sufixo_backend(nome).to_string()
+}
+
+/// Tira um sufixo " (Backend)" do nome que o wgpu registra ("...
+/// (Vulkan)", "... (Metal)", "... (Dx12)"). Parênteses internos ficam
+/// intactos ("Intel(R) ..."), porque só o grupo final conta — e só
+/// quando o conteúdo é um backend conhecido.
+fn sem_sufixo_backend(nome: &str) -> &str {
+    let atual = nome.trim_end();
+    let (Some(aberto), true) = (atual.rfind('('), atual.ends_with(')')) else {
+        return atual;
+    };
+    let dentro = atual[aberto + 1..atual.len() - 1]
+        .trim()
+        .to_ascii_lowercase();
+    if matches!(
+        dentro.as_str(),
+        "vulkan" | "metal" | "dx12" | "dx11" | "gl" | "opengl" | "gles" | "webgpu"
+    ) {
+        atual[..aberto].trim_end()
+    } else {
+        atual
+    }
+}
+
 /// Decide o retry da abertura da janela: só quando o app aplicou
 /// `DRI_PRIME=1` e a primeira abertura falhou — aí tenta uma vez sem ele
 /// (a discreta pode sumir no Wayland híbrido). Pura, para teste.
@@ -60,6 +94,40 @@ pub fn should_retry_without_dri_prime(applied_dri_prime: bool, first_open_failed
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A linha GPU mostra o nome do adaptador em uso, sem o sufixo de
+    /// backend que o wgpu registra ("(Vulkan)").
+    #[test]
+    fn gpu_label_usa_o_nome_do_adaptador() {
+        assert_eq!(
+            gpu_display_label(Some("  NVIDIA GeForce RTX 4060 (Vulkan)  ")),
+            "NVIDIA GeForce RTX 4060"
+        );
+        assert_eq!(
+            gpu_display_label(Some("Intel Iris Xe Graphics")),
+            "Intel Iris Xe Graphics"
+        );
+    }
+
+    /// Sem nome de adaptador (ou vazio), a linha cai no padrão.
+    #[test]
+    fn gpu_label_sem_nome_e_padrao() {
+        assert_eq!(gpu_display_label(None), "Padrão do sistema");
+        assert_eq!(gpu_display_label(Some("")), "Padrão do sistema");
+        assert_eq!(gpu_display_label(Some("   ")), "Padrão do sistema");
+    }
+
+    /// A linha nunca cita variável de ambiente: nada de `DRI_PRIME`.
+    #[test]
+    fn gpu_label_nunca_cita_variavel_de_ambiente() {
+        for rotulo in [
+            gpu_display_label(Some("NVIDIA GeForce RTX 4060 (Vulkan)")),
+            gpu_display_label(None),
+            gpu_display_label(Some("")),
+        ] {
+            assert!(!rotulo.contains("DRI_PRIME"), "rótulo: {rotulo}");
+        }
+    }
 
     /// Sem `DRI_PRIME` aplicado pelo app, nunca há retry — mesmo que a
     /// abertura tenha falhado (a falha é de outra causa).

@@ -36,6 +36,13 @@ pub fn indice_do_limite(gb: f64) -> usize {
     melhor
 }
 
+/// O índice do teto ativo para os Ajustes: `None` com "Sem limite"
+/// ligado (os botões apagam e ignoram o clique); senão o índice
+/// guardado — desligar restaura a seleção anterior.
+pub fn limite_ativo(unlimited: bool, idx: usize) -> Option<usize> {
+    if unlimited { None } else { Some(idx) }
+}
+
 /// O teto em bytes a partir das settings: `None` é sem limite (nunca
 /// evicta) — vale com `unlimited` ligado ou `max_gb <= 0`.
 pub fn max_bytes_das_settings(max_gb: f64, unlimited: bool) -> Option<u64> {
@@ -380,6 +387,17 @@ mod tests {
         purge(dir.path()).unwrap();
         assert!(dir.path().is_dir());
         assert_eq!(tamanho_atual(dir.path()), 0);
+    }
+
+    #[test]
+    fn limite_ativo_none_quando_sem_limite() {
+        assert_eq!(limite_ativo(true, 0), None);
+        assert_eq!(limite_ativo(true, 2), None);
+    }
+
+    #[test]
+    fn limite_ativo_some_quando_limitado() {
+        assert_eq!(limite_ativo(false, 1), Some(1));
     }
 
     #[test]
