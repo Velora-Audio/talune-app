@@ -64,6 +64,7 @@
               sqlite # rusqlite linka -lsqlite3 no sistema
 
               openh264 # H.264 das capas animadas e vídeos (aberta por dlopen via libloading)
+              libva # H.264 por hardware (VA-API, aberta por dlopen em h264_vaapi)
             ];
           version = "0.2.1";
           talune = pkgs.stdenv.mkDerivation {
