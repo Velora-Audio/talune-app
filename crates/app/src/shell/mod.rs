@@ -1399,6 +1399,22 @@ fn rows_of(tracks: &[talune_model::Track]) -> Vec<DetailTrack> {
         .collect()
 }
 
+/// A faixa onde o "Continuar" do hero começa: a faixa atual quando a
+/// coleção do cartão é a que já está na fila (e a atual está nela);
+/// senão a primeira do cartão; `None` sem faixas.
+pub fn continue_target(
+    card_id: &str,
+    queue_context: Option<&str>,
+    current_track: Option<u64>,
+    card_tracks: &[u64],
+) -> Option<u64> {
+    let primeira = card_tracks.first().copied()?;
+    match (queue_context, current_track) {
+        (Some(fila), Some(atual)) if fila == card_id && card_tracks.contains(&atual) => Some(atual),
+        _ => Some(primeira),
+    }
+}
+
 /// As faixas da coleção prontas para mostrar e tocar: aplica o filtro
 /// de explícitas e a ordenação da espécie "faixas" sobre a lista cheia.
 fn faixas_da_colecao(
@@ -6314,11 +6330,23 @@ impl Shell {
                             h_flex()
                                 .gap(px(8.0))
                                 .pt(px(8.0))
-                                .child(crate::ui::botao(
-                                    "hero-continuar",
-                                    self.strings.continue_button,
-                                    crate::ui::BotaoVariante::Primario,
-                                ))
+                                .child(
+                                    div()
+                                        .id("hero-continuar")
+                                        .cursor_pointer()
+                                        .on_click(cx.listener({
+                                            let card = card.clone();
+                                            move |this, _, _, cx| {
+                                                this.tocar_hero(&card, cx);
+                                                cx.notify();
+                                            }
+                                        }))
+                                        .child(crate::ui::botao(
+                                            "hero-continuar-inner",
+                                            self.strings.continue_button,
+                                            crate::ui::BotaoVariante::Primario,
+                                        )),
+                                )
                                 .child(
                                     div()
                                         .id("hero-detalhe")
@@ -13188,6 +13216,124 @@ impl Shell {
         );
     }
 
+    /// O "Continuar" do hero: toca a coleção do cartão a partir do
+    /// `continue_target`, pelo mesmo `play_context` do play do detail. Se
+    /// as faixas do cartão já estão carregadas no detail, toca direto;
+    /// senão busca primeiro (o mesmo carregador que o `open_detail` usa).
+    fn tocar_hero(&mut self, card: &fake::Card, cx: &mut Context<Self>) {
+        if self.detail_id.as_deref() == Some(card.id.as_str()) && !self.detail_tracks.is_empty() {
+            let faixas = self.detail_tracks.clone();
+            let ids: Vec<u64> = faixas.iter().map(|t| t.id).collect();
+            let atual = self.current_track.as_ref().map(|c| c.id);
+            let alvo = continue_target(&card.id, self.detail_id.as_deref(), atual, &ids)
+                .and_then(|id| ids.iter().position(|t| *t == id))
+                .unwrap_or(0);
+            self.play_context(
+                faixas,
+                talune_engine::Start::Index(alvo),
+                "talune://detail".into(),
+                card.image.clone(),
+                cx,
+            );
+            return;
+        }
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        if let Some(id) = card
+            .id
+            .strip_prefix("track-")
+            .and_then(|n| n.parse::<u64>().ok())
+        {
+            // Cartão de faixa avulsa: toca só ela (como o `toggle_play`
+            // faz na Home sem detail aberto).
+            let faixa = DetailTrack {
+                id,
+                title: card.title.clone(),
+                artist: card.subtitle.clone(),
+                duration_secs: 0,
+                artist_ids: Vec::new(),
+                album_id: None,
+                album_title: None,
+                album_year: None,
+                album_cover: card.image.clone(),
+                explicito: false,
+                ai: false,
+            };
+            self.play_context(
+                vec![faixa],
+                talune_engine::Start::Beginning,
+                "talune://home".into(),
+                card.image.clone(),
+                cx,
+            );
+            return;
+        }
+        let card = card.clone();
+        let cover = card.image.clone();
+        let id_cartao = card.id.clone();
+        // O mesmo carregador por prefixo que o `open_detail` usa; só o
+        // destino muda (tocar em vez de abrir o detail).
+        let load = crate::runtime::spawn(async move {
+            if let Some(id) = card
+                .id
+                .strip_prefix("album-")
+                .and_then(|n| n.parse::<u64>().ok())
+            {
+                api.album_tracks(talune_model::AlbumId(id), 0, 100)
+                    .await
+                    .map(|p| p.items)
+                    .unwrap_or_default()
+            } else if let Some(uuid) = card.id.strip_prefix("playlist-") {
+                api.playlist_items(&talune_model::PlaylistId(uuid.to_string()), 0, 100)
+                    .await
+                    .map(|p| p.items)
+                    .unwrap_or_default()
+            } else if let Some(uuid) = card.id.strip_prefix("mix-") {
+                api.mix_items(&talune_model::MixId(uuid.to_string()), 0, 100)
+                    .await
+                    .map(|p| p.items)
+                    .unwrap_or_default()
+            } else if let Some(id) = card
+                .id
+                .strip_prefix("artist-")
+                .and_then(|n| n.parse::<u64>().ok())
+            {
+                api.artist_top_tracks(talune_model::ArtistId(id), 0, 50)
+                    .await
+                    .map(|p| p.items)
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let resultado = load.await;
+            let _ = this.update(cx, |shell, cx| {
+                if let Ok(faixas) = resultado {
+                    let faixas = rows_of(&faixas);
+                    if !faixas.is_empty() {
+                        let ids: Vec<u64> = faixas.iter().map(|t| t.id).collect();
+                        // Coleção recém-carregada: não é a fila atual,
+                        // então começa da primeira do cartão.
+                        let alvo = continue_target(&id_cartao, None, None, &ids)
+                            .and_then(|id| ids.iter().position(|t| *t == id))
+                            .unwrap_or(0);
+                        shell.play_context(
+                            faixas,
+                            talune_engine::Start::Index(alvo),
+                            "talune://detail".into(),
+                            cover,
+                            cx,
+                        );
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn queue_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut lista = v_flex().w_full().gap(px(12.0));
         let Some(visao) = &self.queue_view else {
@@ -18406,5 +18552,46 @@ mod tests_settings_conta {
         // O JSON continua valendo para o bootstrap.
         assert_eq!(de_novo.locale, Locale::En);
         assert_eq!(de_novo.ui_scale, 1.25);
+    }
+}
+
+#[cfg(test)]
+mod tests_continuar {
+    use super::continue_target;
+
+    #[test]
+    fn continue_target_usa_a_faixa_atual_da_mesma_colecao() {
+        assert_eq!(
+            continue_target("album-7", Some("album-7"), Some(3), &[1, 2, 3]),
+            Some(3)
+        );
+    }
+
+    #[test]
+    fn continue_target_primeira_faixa_de_outra_colecao() {
+        // Fila de outra coleção: começa da primeira do cartão.
+        assert_eq!(
+            continue_target("album-7", Some("album-9"), Some(3), &[11, 12, 13]),
+            Some(11)
+        );
+        // Sem fila atual: também começa da primeira.
+        assert_eq!(
+            continue_target("album-7", None, None, &[11, 12, 13]),
+            Some(11)
+        );
+        // Atual fora do cartão: primeira (não toca fantasma).
+        assert_eq!(
+            continue_target("album-7", Some("album-7"), Some(99), &[1, 2, 3]),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn continue_target_sem_faixas_e_none() {
+        assert_eq!(
+            continue_target("album-7", Some("album-7"), Some(3), &[]),
+            None
+        );
+        assert_eq!(continue_target("album-7", None, None, &[]), None);
     }
 }
