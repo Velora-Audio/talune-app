@@ -240,7 +240,8 @@ enum Fonte {
         cursor: usize,
     },
     Clipe {
-        clip: Clip,
+        /// Em caixa: o `Clip` é a variante grande (fios e filas do motor).
+        clip: Box<Clip>,
         /// Descartados vistos na última coleta: o `Clip` descodifica em
         /// fios próprios, então o atraso dele aparece aqui, não no
         /// tempo da puxada (ver `take_decode_samples`).
@@ -352,7 +353,7 @@ impl CoverStream {
             atual: None,
             atual_bytes: 0,
             fonte: Fonte::Clipe {
-                clip,
+                clip: Box::new(clip),
                 descartados: 0,
                 _temp: temp,
             },
@@ -649,7 +650,10 @@ impl CoverStream {
     /// amostra acima do orçamento segue junto para o governador.
     pub fn take_decode_samples(&mut self) -> Vec<Duration> {
         let mut amostras = std::mem::take(&mut self.decodes);
-        if let Fonte::Clipe { clip, descartados, .. } = &mut self.fonte {
+        if let Fonte::Clipe {
+            clip, descartados, ..
+        } = &mut self.fonte
+        {
             let agora = clip.dropped_frames();
             if agora > *descartados {
                 *descartados = agora;
@@ -1845,14 +1849,14 @@ mod tests {
             bgra: Arc::from([10u8, 20, 30, 0, 40, 50, 60, 255]),
             pts: Duration::ZERO,
         };
-        let (imagem, bytes) =
-            imagem_do_clip_frame(&quadro, CoverSurface::Detail).expect("quadro íntegro vira imagem");
+        let (imagem, bytes) = imagem_do_clip_frame(&quadro, CoverSurface::Detail)
+            .expect("quadro íntegro vira imagem");
         // BGR -> RGB, alfa sempre opaco (a capa não tem transparência).
         assert_eq!(
             imagem.as_bytes(0).expect("bytes do quadro"),
             &[30, 20, 10, 255, 60, 50, 40, 255]
         );
-        assert_eq!(bytes, 2 * 1 * 4);
+        assert_eq!(bytes, 8); // 2x1 RGBA
         // O ruim cai fora, como no caminho próprio.
         let vazio = ClipFrame {
             width: 0,

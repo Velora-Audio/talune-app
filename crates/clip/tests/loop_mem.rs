@@ -55,8 +55,7 @@ fn amostra_rss_kib(clip: &mut Clip) -> u64 {
 fn vmrss_kib() -> u64 {
     #[cfg(target_os = "linux")]
     {
-        let status =
-            std::fs::read_to_string("/proc/self/status").expect("lê o status do processo");
+        let status = std::fs::read_to_string("/proc/self/status").expect("lê o status do processo");
         let linha = status
             .lines()
             .find(|l| l.starts_with("VmRSS:"))
@@ -109,13 +108,19 @@ fn toca_voltas(clip: &mut Clip, medidas: u32) -> (u64, u64) {
             quadros_na_volta = 0;
             maior_pos = pos;
             let medidas_feitas = feitas.saturating_sub(AQUECIMENTO);
-            eprintln!("volta {feitas} (medida {medidas_feitas}): {} KiB", vmrss_kib());
+            eprintln!(
+                "volta {feitas} (medida {medidas_feitas}): {} KiB",
+                vmrss_kib()
+            );
             if medidas_feitas == 2 {
                 rss_segunda = Some(amostra_rss_kib(clip));
             }
             if medidas_feitas == medidas {
                 // Três ou mais medidas: a 2ª sempre foi amostrada antes.
-                return (rss_segunda.expect("duas voltas medidas"), amostra_rss_kib(clip));
+                return (
+                    rss_segunda.expect("duas voltas medidas"),
+                    amostra_rss_kib(clip),
+                );
             }
         } else {
             maior_pos = maior_pos.max(pos);
