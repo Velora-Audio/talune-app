@@ -1721,6 +1721,14 @@ fn monta_slice_param(
     for (slot, r) in ref_pic_list1.iter_mut().zip(l1.iter()) {
         *slot = VaPictureH264::curta(r.surface, r.frame_num, r.poc);
     }
+    // Fatia I não usa refs: o ffmpeg envia `num_ref_idx_*_active_minus1
+    // = 0` (o campo não significa nada sem lista; o padrão do PPS menos
+    // 1 só vale em P/B).
+    let (num_l0, num_l1) = if fatia.tipo == 2 {
+        (0, 0)
+    } else {
+        ((fatia.num_ref_l0 - 1) as u8, (fatia.num_ref_l1 - 1) as u8)
+    };
     let mut param = VaSliceParamH264 {
         slice_data_size: u32::try_from(nal.len())
             .map_err(|_| H264Error::Invalid("fatia longa demais"))
@@ -1734,8 +1742,8 @@ fn monta_slice_param(
             .etapa("slice_param")?,
         slice_type: fatia.tipo,
         direct_spatial: fatia.direta_espacial as u8,
-        num_ref_l0: (fatia.num_ref_l0 - 1) as u8,
-        num_ref_l1: (fatia.num_ref_l1 - 1) as u8,
+        num_ref_l0: num_l0,
+        num_ref_l1: num_l1,
         cabac_init_idc: fatia.cabac_init_idc,
         slice_qp_delta: fatia.qp_delta,
         disable_deblock: fatia.deblock_idc,
@@ -2402,6 +2410,53 @@ mod tests {
         let iq = monta_iq(&sps, &pps);
         assert!(iq.scaling_4x4.iter().all(|l| l.iter().all(|v| *v == 16)));
         assert!(iq.scaling_8x8.iter().all(|l| l.iter().all(|v| *v == 16)));
+    }
+
+    #[test]
+    fn fatia_i_envia_zero_refs_ativas() {
+        // Fatia I não usa refs: o ffmpeg envia `num_ref_idx_l0/l1_active_
+        // minus1 = 0` (não o padrão do PPS menos 1 — a high au00, com
+        // padrão 4, ia com 3).
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/high-bf3-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let nals = divide_nals(&bytes);
+        let rbsp = |tipo: u8| {
+            let nal = nals.iter().find(|nal| nal.tipo == tipo).unwrap();
+            tira_emulation_prevention(&nal.bytes[1..])
+        };
+        let sps = parse_sps(&rbsp(NAL_SPS)).unwrap();
+        let pps = parse_pps(&rbsp(NAL_PPS), &sps).unwrap();
+        let fatias: Vec<_> = nals
+            .iter()
+            .filter(|nal| (1..=5).contains(&nal.tipo))
+            .collect();
+        let nal_i = fatias[0];
+        let fatia = parse_fatia(
+            &tira_emulation_prevention(&nal_i.bytes[1..]),
+            &sps,
+            &pps,
+            nal_i.ref_idc,
+            true,
+        )
+        .unwrap();
+        assert_eq!((fatia.tipo, fatia.num_ref_l0), (2, 4));
+        let param = monta_slice_param(&fatia, &[], &[], nal_i.bytes).unwrap();
+        assert_eq!(param.num_ref_l0, 0);
+        assert_eq!(param.num_ref_l1, 0);
+        // Guarda: P com 3 ativos segue enviando `3 - 1` (high au03).
+        let nal_p = fatias[3];
+        let fatia_p = parse_fatia(
+            &tira_emulation_prevention(&nal_p.bytes[1..]),
+            &sps,
+            &pps,
+            nal_p.ref_idc,
+            false,
+        )
+        .unwrap();
+        assert_eq!((fatia_p.tipo, fatia_p.num_ref_l0), (0, 3));
+        let param_p = monta_slice_param(&fatia_p, &[], &[], nal_p.bytes).unwrap();
+        assert_eq!(param_p.num_ref_l0, 2);
     }
 
     #[test]
