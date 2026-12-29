@@ -3041,7 +3041,13 @@ impl Shell {
         if let Some(cancel) = &self.cover_cancel {
             cancel.store(true, Ordering::Relaxed);
         }
-        self.cover_loop = None;
+        // A capa trocou: solta do atlas tudo que o player antigo prendia
+        // (o atual, os prontos e a fila), sem vazar VRAM.
+        if let Some(mut antigo) = self.cover_loop.take() {
+            for quadro in antigo.aposentar_tudo() {
+                cx.drop_image(quadro, None);
+            }
+        }
         self.cover_timer = self.cover_timer.wrapping_add(1);
         self._cover_task = None;
         let Some(url) = wanted else {
@@ -3187,6 +3193,16 @@ impl Shell {
                             .is_some_and(|stream| stream.tick());
                         if mudou {
                             cx.notify();
+                        }
+                        // Quadros liberados pelo atraso saem do atlas aqui,
+                        // como no `take_np_fade`.
+                        let soltos = shell
+                            .cover_loop
+                            .as_mut()
+                            .map(|player| player.take_retired())
+                            .unwrap_or_default();
+                        for quadro in soltos {
+                            cx.drop_image(quadro, None);
                         }
                         // O governador mediu a descodificação na thread de
                         // fundo: rebaixa o fullscreen (e persiste o nível)
