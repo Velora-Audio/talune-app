@@ -11434,6 +11434,32 @@ impl Shell {
         linha
     }
 
+    /// A fileira segmentada apagada do teto do disco: sem destaque de
+    /// seleção e sem clique (vale com "Sem limite" ligado).
+    fn settings_segmented_disabled(&self, prefixo: &str, opcoes: &[&str]) -> impl IntoElement {
+        let mut linha = h_flex().flex_wrap().gap(px(4.0)).opacity(0.4);
+        for (i, rotulo) in opcoes.iter().enumerate() {
+            linha = linha.child(
+                div()
+                    .id(format!("{prefixo}-{i}"))
+                    .px(px(8.0))
+                    .py(px(4.0))
+                    .rounded(px(size::RADIUS_MD))
+                    .border_1()
+                    .border_color(gpui_kit::rgba(color::BORDER))
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .font_weight(gpui_kit::FontWeight::MEDIUM)
+                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                            .child(rotulo.to_string()),
+                    ),
+            );
+        }
+        linha
+    }
+
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let logada = self.logada();
         let valor_conta = div()
@@ -11823,15 +11849,28 @@ impl Shell {
                             .child(self.settings_row_wide(
                                 self.strings.cover_cache_limit,
                                 self.strings.cover_cache_limit_sub,
-                                self.settings_segmented(
-                                    "cover-cache-limit",
-                                    &["256 MB", "512 MB", "1 GB", "2 GB"],
+                                match crate::cover_cache::limite_ativo(
+                                    self.settings.cover_cache_unlimited,
                                     crate::cover_cache::indice_do_limite(
                                         self.settings.cover_cache_max_gb,
                                     ),
-                                    cx,
-                                    acao_limite_capas,
-                                ),
+                                ) {
+                                    Some(idx) => self
+                                        .settings_segmented(
+                                            "cover-cache-limit",
+                                            &["256 MB", "512 MB", "1 GB", "2 GB"],
+                                            idx,
+                                            cx,
+                                            acao_limite_capas,
+                                        )
+                                        .into_any_element(),
+                                    None => self
+                                        .settings_segmented_disabled(
+                                            "cover-cache-limit",
+                                            &["256 MB", "512 MB", "1 GB", "2 GB"],
+                                        )
+                                        .into_any_element(),
+                                },
                             ))
                             .child(self.settings_row(
                                 self.strings.cover_cache_unlimited,
