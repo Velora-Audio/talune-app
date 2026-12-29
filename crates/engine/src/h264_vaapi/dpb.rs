@@ -888,10 +888,7 @@ mod tests {
         let dpb = dpb_com_refs(&sps, &[(6, 20), (7, 26), (8, 22)]);
         let fatia = fatia_p_mods(9, 4, vec![(0, 1), (0, 15), (1, 0), (0, 1)]);
         let (l0, _) = dpb.listas_ref(&fatia, 30);
-        assert_eq!(
-            achata_lista(&l0),
-            [(7, 26), (7, 26), (8, 22), (6, 20)]
-        );
+        assert_eq!(achata_lista(&l0), [(7, 26), (7, 26), (8, 22), (6, 20)]);
     }
 
     #[test]
@@ -937,10 +934,7 @@ mod tests {
         let dpb = dpb_com_refs(&sps, &[(13, 46), (14, 42), (15, 50)]);
         let fatia = fatia_p_mods(0, 4, vec![(0, 0), (0, 15), (0, 1), (1, 0)]);
         let (l0, _) = dpb.listas_ref(&fatia, 58);
-        assert_eq!(
-            achata_lista(&l0),
-            [(15, 50), (15, 50), (13, 46), (14, 42)]
-        );
+        assert_eq!(achata_lista(&l0), [(15, 50), (15, 50), (13, 46), (14, 42)]);
     }
 
     #[test]
@@ -1038,31 +1032,6 @@ mod tests {
             }
             dpb.insere(fatia, *idr, *ref_idc, poc, indice, indice as u32)
                 .unwrap();
-        }
-    }
-
-    #[test]
-    fn tmp_despejo_high() {
-        // TEMPORÁRIO (diagnóstico F10): despeja parse + DPB da high-bf3.
-        let (sps, fatias) = fatias_da_fixture("high-bf3-640.h264");
-        eprintln!(
-            "SPS perfil={} log2fn={} poc_tipo={} num_ref={} max_reorder={}",
-            sps.perfil, sps.log2_max_frame_num, sps.poc_tipo, sps.num_ref_frames, sps.max_reorder
-        );
-        let mut dpb = Dpb::novo(&sps);
-        for (i, (idr, ref_idc, f)) in fatias.iter().enumerate() {
-            let poc = dpb.calcula_poc(f, *idr, *ref_idc);
-            let (l0, l1) = dpb.listas_ref(f, poc);
-            let refs = dpb.refs_curtas(f.frame_num);
-            let ach = |v: Vec<super::FotoRef>| {
-                v.iter().map(|r| (r.frame_num, r.poc)).collect::<Vec<_>>()
-            };
-            eprintln!(
-                "au{i:02} idr={idr} ref={ref_idc} tipo={} fn={} poc={poc:3} nL0={} nL1={} modL0={:?} modL1={:?} mmco={:?} denom={}/{}\n     refs={:?}\n     L0={:?} L1={:?}",
-                f.tipo, f.frame_num, f.num_ref_l0, f.num_ref_l1, f.mod_l0, f.mod_l1, f.marcacao, f.pesos.denom_luma, f.pesos.denom_croma,
-                ach(refs), ach(l0), ach(l1),
-            );
-            dpb.insere(f, *idr, *ref_idc, poc, i, i as u32).unwrap();
         }
     }
 
