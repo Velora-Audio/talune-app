@@ -175,6 +175,9 @@ pub fn divide_nals(bytes: &[u8]) -> Vec<NalCru<'_>> {
 pub struct Sps {
     /// `profile_idc` (66, 77 ou 100 aqui).
     pub perfil: u8,
+    /// Byte de `constraint_set*` (p/ o perfil VA: `constraint_set1_flag`
+    /// é o bit `0x40`).
+    pub restricoes: u8,
     /// `level_idc`.
     pub nivel: u8,
     /// `seq_parameter_set_id`.
@@ -380,7 +383,7 @@ const MB_MAXIMO: u32 = 256;
 pub fn parse_sps(rbsp: &[u8]) -> Result<Sps, H264Error> {
     let mut leitor = LeitorBits::novo(rbsp);
     let perfil = leitor.ler_bits(8)? as u8;
-    leitor.ler_bits(8)?; // constraint_set*: consumido, sem uso na VA
+    let restricoes = leitor.ler_bits(8)? as u8;
     let nivel = leitor.ler_bits(8)? as u8;
     let id = leitor.ler_ue()?;
     let mut matriz_4x4 = [[16u8; 16]; 6];
@@ -477,6 +480,7 @@ pub fn parse_sps(rbsp: &[u8]) -> Result<Sps, H264Error> {
     }
     Ok(Sps {
         perfil,
+        restricoes,
         nivel,
         id,
         log2_max_frame_num,
@@ -1084,6 +1088,20 @@ mod tests {
         assert_eq!(sps.max_reorder, 2);
         assert!(sps.direct_8x8);
         assert_eq!(sps.crop, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn sps_restricoes_vem_do_fluxo() {
+        // O byte de `constraint_set*` decide o perfil VA (o `0x40` é o
+        // `constraint_set1_flag` da Baseline contida).
+        let main = parse_sps(&sps_da_fixture("main-bf2-640.h264")).unwrap();
+        assert_eq!(main.restricoes, 0x40);
+        let baseline = parse_sps(&sps_da_fixture("baseline-640.h264")).unwrap();
+        assert_eq!(baseline.perfil, 66);
+        assert_eq!(baseline.restricoes, 0xC0);
+        assert_ne!(baseline.restricoes & 0x40, 0, "baseline contida (cs1)");
+        let high = parse_sps(&sps_da_fixture("high-bf3-640.h264")).unwrap();
+        assert_eq!(high.restricoes, 0x00);
     }
 
     #[test]

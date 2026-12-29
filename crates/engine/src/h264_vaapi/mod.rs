@@ -696,20 +696,10 @@ impl VaapiDecoder {
         Some((ecra, funcoes, perfis, drm))
     }
 
-    /// O perfil VA do `profile_idc` (só entre os sondados com `VLD`).
-    fn perfil_va(&self, perfil_sps: u8) -> Result<c_int, FalhaVa> {
-        let tem = |perfil| self.perfis.contains(&perfil);
-        match perfil_sps {
-            77 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
-            100 if tem(VA_PROFILE_H264_HIGH) => Ok(VA_PROFILE_H264_HIGH),
-            66 if tem(VA_PROFILE_H264_CONSTRAINED_BASELINE) => {
-                Ok(VA_PROFILE_H264_CONSTRAINED_BASELINE)
-            }
-            // Baseline sem o perfil contido: o Main decodifica igual (sem
-            // FMO/ASO, já rejeitados no parse).
-            66 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
-            _ => Err(FalhaVa::passo("perfil_va", H264Error::Unsupported)),
-        }
+    /// O perfil VA do SPS (só entre os sondados com `VLD`).
+    fn perfil_va(&self, sps: &Sps) -> Result<c_int, FalhaVa> {
+        // `constraint_set1_flag` é o bit `0x40` do byte de restrições.
+        escolhe_perfil(sps.perfil, sps.restricoes & 0x40 != 0, &self.perfis).etapa("perfil_va")
     }
 
     /// Garante sessão e DPB para o SPS atual (recomeça se a geometria ou
@@ -722,7 +712,7 @@ impl VaapiDecoder {
                 .ok_or(H264Error::Invalid("fatia sem SPS"))
                 .etapa("sessao_sem_sps")?;
             (
-                self.perfil_va(sps.perfil)?,
+                self.perfil_va(sps)?,
                 sps.mb_largura * 16,
                 sps.mb_altura * 16,
             )
@@ -853,6 +843,26 @@ impl VaapiDecoder {
         if let Some(sessao) = self.sessao.as_mut() {
             sessao.livres.push(surface);
         }
+    }
+}
+
+/// O perfil VA do `profile_idc` (puro, testado sem GPU): só entre os
+/// sondados com `VLD`. Main(77) e High(100) são exatos; Baseline(66
+/// com `constraint_set1`) prefere o perfil contido e cai para o Main,
+/// e a Baseline plena prefere o Main e cai para o contido (nos dois
+/// casos o outro decodifica o subconjunto, sem FMO/ASO já barrados).
+fn escolhe_perfil(perfil_sps: u8, contido: bool, perfis: &[c_int]) -> Result<c_int, H264Error> {
+    let tem = |perfil| perfis.contains(&perfil);
+    match perfil_sps {
+        77 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
+        100 if tem(VA_PROFILE_H264_HIGH) => Ok(VA_PROFILE_H264_HIGH),
+        66 if contido && tem(VA_PROFILE_H264_CONSTRAINED_BASELINE) => {
+            Ok(VA_PROFILE_H264_CONSTRAINED_BASELINE)
+        }
+        66 if !contido && tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
+        66 if tem(VA_PROFILE_H264_CONSTRAINED_BASELINE) => Ok(VA_PROFILE_H264_CONSTRAINED_BASELINE),
+        66 if tem(VA_PROFILE_H264_MAIN) => Ok(VA_PROFILE_H264_MAIN),
+        _ => Err(H264Error::Unsupported),
     }
 }
 
@@ -1971,6 +1981,51 @@ mod tests {
         .unwrap();
         let bruto = idr.bytes.to_vec();
         (sps, pps, fatia, idr.ref_idc, bruto)
+    }
+
+    #[test]
+    fn escolhe_perfil_por_constraints() {
+        // Main e High: exatos, sem queda nem subida.
+        assert_eq!(
+            escolhe_perfil(77, false, &[VA_PROFILE_H264_MAIN]),
+            Ok(VA_PROFILE_H264_MAIN)
+        );
+        assert_eq!(
+            escolhe_perfil(100, false, &[VA_PROFILE_H264_HIGH]),
+            Ok(VA_PROFILE_H264_HIGH)
+        );
+        assert!(escolhe_perfil(100, false, &[VA_PROFILE_H264_MAIN]).is_err());
+        assert!(escolhe_perfil(77, false, &[VA_PROFILE_H264_HIGH]).is_err());
+        // Baseline contida (constraint_set1) prefere o perfil contido;
+        // sem ele, o Main decodifica o subconjunto (FMO/ASO barrados).
+        assert_eq!(
+            escolhe_perfil(
+                66,
+                true,
+                &[VA_PROFILE_H264_MAIN, VA_PROFILE_H264_CONSTRAINED_BASELINE]
+            ),
+            Ok(VA_PROFILE_H264_CONSTRAINED_BASELINE)
+        );
+        assert_eq!(
+            escolhe_perfil(66, true, &[VA_PROFILE_H264_MAIN]),
+            Ok(VA_PROFILE_H264_MAIN)
+        );
+        // Baseline plena prefere o Main; sem ele, o contido serve.
+        assert_eq!(
+            escolhe_perfil(
+                66,
+                false,
+                &[VA_PROFILE_H264_MAIN, VA_PROFILE_H264_CONSTRAINED_BASELINE]
+            ),
+            Ok(VA_PROFILE_H264_MAIN)
+        );
+        assert_eq!(
+            escolhe_perfil(66, false, &[VA_PROFILE_H264_CONSTRAINED_BASELINE]),
+            Ok(VA_PROFILE_H264_CONSTRAINED_BASELINE)
+        );
+        // Sem perfil algum, ou perfil estranho, não há hardware.
+        assert!(escolhe_perfil(66, true, &[]).is_err());
+        assert!(escolhe_perfil(88, false, &[VA_PROFILE_H264_MAIN]).is_err());
     }
 
     #[test]
