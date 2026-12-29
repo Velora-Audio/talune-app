@@ -68,3 +68,9 @@
 
 ### Task 8: Medição de vídeo longo
 - [ ] Orquestrador, GPU real, clipe 1080p ≥ 3 min: registrar RAM, VRAM, CPU, fps, seek e drift em `docs/superpowers/reports/2026-12-29-clip-bench.md`.
+
+### Task 9: Capas animadas no mesmo motor (depois das Tasks 4–5)
+**Files:** Modify `crates/clip/src/lib.rs` (modo loop), `crates/app/src/video_cover.rs`; remover `crates/engine/src/h264_vaapi` e OpenH264 só depois da paridade comprovada.
+- [ ] `Clip::open_loop(fonte)`: reinicia no fim sem emenda visível nem salto de memória; teste `loop_nao_vaza_ram` (3 voltas, RSS estável ± 5 MiB).
+- [ ] `CoverPlayer` passa a usar `Clip` (um só motor). Gate: capa 1280² a 30 fps com CPU ≤ à do `CoverPlayer` atual (medido: ~27% de um núcleo no bench).
+- [ ] Remoção do decode próprio e `video_quality`/governador, somente após o gate; commit separado.
