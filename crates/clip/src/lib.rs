@@ -166,13 +166,16 @@ impl Drop for Bomba {
 }
 
 /// Um clipe aberto: vídeo por `poll_frame`, eventos por `poll_event`, áudio
-/// pela bomba interna rumo ao `audio-out`.
+/// pela bomba interna rumo ao `audio-out`. No modo loop ([`Clip::open_loop`])
+/// não há bomba nem áudio: o vídeo anda no relógio do sistema e o fim
+/// recomeça por dentro, sem emitir `Ended`.
 pub struct Clip {
     player: Player,
     eventos: Receiver<PlayerEvent>,
     pendentes: VecDeque<ClipEvent>,
     ultimo: Option<Entregue>,
-    bomba: Bomba,
+    bomba: Option<Bomba>,
+    laco: bool,
 }
 
 impl std::fmt::Debug for Clip {
@@ -216,8 +219,58 @@ impl Clip {
             eventos,
             pendentes: VecDeque::new(),
             ultimo: None,
-            bomba,
+            bomba: Some(bomba),
+            laco: false,
         })
+    }
+
+    /// Abre a fonte em loop mudo para a capa animada: sem saída de áudio
+    /// e sem bomba (o áudio é ignorado e o vídeo anda no relógio do
+    /// sistema). O fim recomeça sozinho — `seek` ao zero com a fila
+    /// esvaziada, sem acumular memória — e nunca emite [`ClipEvent::Ended`].
+    /// Já sai tocando; fonte não rebobinável emite `Ended` uma vez.
+    pub fn open_loop(fonte: &str) -> Result<Self, ClipError> {
+        let fonte = Source::parse(fonte).map_err(|e| ClipError::Fonte(e.to_string()))?;
+        // `Disabled`: ignora as trilhas de áudio por completo (sem fio de
+        // áudio, sem fila de PCM) e o vídeo segue o relógio do sistema.
+        // Filas no padrão do motor: as rasas experimentadas (2 quadros,
+        // 8 pacotes) só deslocaram o aquecimento sem abaixar o teto.
+        let config = PlayerConfig {
+            audio_output: AudioOutputConfig::Disabled,
+            ..PlayerConfig::default()
+        };
+        let player = Player::open(fonte, config).map_err(|e| ClipError::Abertura(e.to_string()))?;
+        let eventos = player.events();
+        let clip = Self {
+            player,
+            eventos,
+            pendentes: VecDeque::new(),
+            ultimo: None,
+            bomba: None,
+            laco: true,
+        };
+        clip.play();
+        Ok(clip)
+    }
+
+    /// Esvazia a fila do motor para `pendentes`; no modo loop, o fim
+    /// recomeça por dentro em vez de virar evento.
+    fn drenar(&mut self) {
+        for ev in self.eventos.try_iter() {
+            match ev {
+                // `StateChanged(Ended)` sempre acompanha este; só um vira evento.
+                PlayerEvent::Ended if self.laco && self.player.is_seekable() => {
+                    self.player.seek(Duration::ZERO);
+                    self.player.play();
+                }
+                PlayerEvent::Ended => self.pendentes.push_back(ClipEvent::Ended),
+                PlayerEvent::Error(e) => self.pendentes.push_back(ClipEvent::Error(e.to_string())),
+                PlayerEvent::StateChanged(PlayerState::Error(e)) => {
+                    self.pendentes.push_back(ClipEvent::Error(e.to_string()));
+                }
+                _ => {}
+            }
+        }
     }
 
     /// Começa (ou continua) a reprodução.
@@ -252,7 +305,10 @@ impl Clip {
 
     /// O próximo quadro novo, ou `None` se nenhum venceu desde a última
     /// chamada. Chamar a cada quadro da UI, como um mostrador faria.
+    /// Drena os eventos junto: no modo loop, o recomeço não depende de
+    /// alguém chamar [`Clip::poll_event`].
     pub fn poll_frame(&mut self) -> Option<ClipFrame> {
+        self.drenar();
         let quadro = self.player.current_frame()?;
         match quadro {
             VideoFrame::Bgra {
@@ -298,17 +354,7 @@ impl Clip {
         if let Some(e) = self.pendentes.pop_front() {
             return Some(e);
         }
-        for ev in self.eventos.try_iter() {
-            match ev {
-                // `StateChanged(Ended)` sempre acompanha este; só um vira evento.
-                PlayerEvent::Ended => self.pendentes.push_back(ClipEvent::Ended),
-                PlayerEvent::Error(e) => self.pendentes.push_back(ClipEvent::Error(e.to_string())),
-                PlayerEvent::StateChanged(PlayerState::Error(e)) => {
-                    self.pendentes.push_back(ClipEvent::Error(e.to_string()));
-                }
-                _ => {}
-            }
-        }
+        self.drenar();
         self.pendentes.pop_front()
     }
 
@@ -329,9 +375,10 @@ impl Clip {
     }
 
     /// Motivo da última falha da saída de áudio (`None` se o som vai bem).
-    /// A falha emudece o clipe sem parar o vídeo.
+    /// A falha emudece o clipe sem parar o vídeo. No modo loop (sem
+    /// bomba) é sempre `None`.
     pub fn audio_error(&self) -> Option<String> {
-        self.bomba.erro().clone()
+        self.bomba.as_ref().and_then(|b| b.erro().clone())
     }
 }
 
