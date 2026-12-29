@@ -17,7 +17,8 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 use gpui_kit::RenderImage;
-use talune_engine::h264::{Decoder, Frame};
+use talune_engine::h264::Frame;
+use talune_engine::h264_vaapi::AnyDecoder;
 
 use crate::video_quality::{Decision, Governor};
 
@@ -83,7 +84,7 @@ pub const LOOP_STORE_PX: u32 = 320;
 pub fn decoder_present() -> bool {
     static CACHE: OnceLock<bool> = OnceLock::new();
     *CACHE.get_or_init(|| {
-        if Decoder::load().is_some() {
+        if AnyDecoder::load_best().is_some() {
             true
         } else {
             log::warn!("OpenH264 ausente; capas animadas ficam na fixa");
@@ -189,7 +190,7 @@ pub struct CoverStream {
 /// task de fundo (`runtime::spawn` exige `Send` no resultado), consumido sob
 /// demanda na thread de UI, sempre via `&mut` e nunca compartilhado. `Send`
 /// é seguro neste embrulho dentro do app; `Sync` segue proibido.
-struct DecoderNaThread(Decoder);
+struct DecoderNaThread(AnyDecoder);
 
 // Ver `DecoderNaThread`: viagem entre threads só por movimento exclusivo.
 unsafe impl Send for DecoderNaThread {}
@@ -233,7 +234,18 @@ impl CoverStream {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
-        let decoder = Decoder::load()?;
+        // A VA-API primeiro, a OpenH264 de reserva: o governador mede o
+        // `decode` de qualquer um (ver `avancar`), então nada muda abaixo.
+        let decoder = AnyDecoder::load_best()?;
+        log::info!(
+            target: "talune_app::perf",
+            "capa animada: descodificador {}",
+            if decoder.is_hardware() {
+                "VA-API (hardware)"
+            } else {
+                "OpenH264 (programa)"
+            }
+        );
         let total = aus.len();
         let mut stream = Self {
             url: url.to_string(),
@@ -443,6 +455,15 @@ impl CoverStream {
         std::mem::take(&mut self.decodes)
     }
 
+    /// Se o quadro sai do hardware (a escada começa no topo com VA-API).
+    pub fn is_hardware(&self) -> bool {
+        match &self.fonte {
+            Fonte::Real { decoder, .. } => decoder.0.is_hardware(),
+            #[cfg(test)]
+            Fonte::Fake { .. } => false,
+        }
+    }
+
     /// Cadência do clipe em quadros por segundo.
     pub fn fps(&self) -> f64 {
         self.fps
@@ -480,7 +501,9 @@ pub struct CoverPlayer {
 impl CoverPlayer {
     pub fn new(stream: CoverStream, tier: usize) -> Self {
         let atual = stream.current().cloned();
-        let governador = Governor::new(tier, stream.fps());
+        // Com hardware, a escada sempre começa no topo: o governador
+        // desce sozinho se o ritmo não sustentar.
+        let governador = Governor::new(if stream.is_hardware() { 0 } else { tier }, stream.fps());
         Self {
             url: stream.url().to_string(),
             fps: stream.fps(),

@@ -94,6 +94,10 @@ pub fn use_still_cover(_: &H264Error) -> bool {
     true
 }
 
+/// Nome do erro na fachada [`crate::h264_vaapi::AnyDecoder`]: o mesmo
+/// `H264Error`, que já pede a capa estática em todo caso.
+pub type DecodeError = H264Error;
+
 /// Fatia o fluxo Annex B em NALs. Aceita os dois códigos de início
 /// (`0x000001` e `0x00000001`); bytes fora de sincronia antes do primeiro
 /// código são pulados, e NALs vazios são ignorados.
