@@ -7251,6 +7251,7 @@ version = "0.2.1"
 dependencies = [
  "audio-out",
  "libloading",
+ "log",
  "quick-xml 0.38.4",
  "rand 0.9.5",
  "rusty_aac",
