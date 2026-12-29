@@ -464,10 +464,17 @@ impl<T> ComEtapa<T> for Result<T, H264Error> {
 
 /// Converte um quadro NV12 (plano Y + plano UV intercalado) em BGR
 /// entrelaçado (3 bytes por pixel, ordem B, G, R), na mesma matemática
-/// BT.601 inteira do caminho de programa. O `stride` é o passo da linha
-/// do Y em bytes (o UV usa o mesmo passo); o enchimento além da largura
-/// é ignorado.
-pub fn nv12_to_bgr(y: &[u8], uv: &[u8], width: usize, height: usize, stride: usize) -> Vec<u8> {
+/// BT.601 inteira do caminho de programa. Cada plano tem seu passo em
+/// bytes (`pitches[0]` e `pitches[1]` da imagem VA); o enchimento além
+/// da largura é ignorado.
+pub fn nv12_to_bgr(
+    y: &[u8],
+    uv: &[u8],
+    width: usize,
+    height: usize,
+    stride: usize,
+    stride_uv: usize,
+) -> Vec<u8> {
     fn prender(valor: i32) -> u8 {
         valor.clamp(0, 255) as u8
     }
@@ -475,7 +482,7 @@ pub fn nv12_to_bgr(y: &[u8], uv: &[u8], width: usize, height: usize, stride: usi
     for linha in 0..height {
         for coluna in 0..width {
             let amostra_y = y.get(linha * stride + coluna).copied().unwrap_or(16) as i32;
-            let base_uv = (linha / 2) * stride + (coluna / 2) * 2;
+            let base_uv = (linha / 2) * stride_uv + (coluna / 2) * 2;
             let amostra_u = uv.get(base_uv).copied().unwrap_or(128) as i32;
             let amostra_v = uv.get(base_uv + 1).copied().unwrap_or(128) as i32;
             let diferenca_y = amostra_y - 16;
@@ -1166,7 +1173,8 @@ impl VaapiDecoder {
         let off_y = imagem.offsets[0] as usize;
         let off_uv = imagem.offsets[1] as usize;
         let passo = imagem.pitches[0] as usize;
-        if passo == 0 {
+        let passo_uv = imagem.pitches[1] as usize;
+        if passo == 0 || passo_uv == 0 {
             return Err(FalhaVa::passo(
                 "passo_nv12",
                 H264Error::Invalid("passo NV12 zerado"),
@@ -1187,7 +1195,7 @@ impl VaapiDecoder {
         let ini_uv = off_uv
             .checked_add(
                 (vis_topo / 2)
-                    .checked_mul(passo)
+                    .checked_mul(passo_uv)
                     .ok_or(H264Error::Invalid("passo estoura"))
                     .etapa("nv12_corte")?,
             )
@@ -1217,7 +1225,7 @@ impl VaapiDecoder {
         let fim_uv = ini_uv
             .checked_add(
                 ((altura - 1) / 2)
-                    .checked_mul(passo)
+                    .checked_mul(passo_uv)
                     .ok_or(H264Error::Invalid("NV12 curto"))
                     .etapa("nv12_corte")?,
             )
@@ -1230,7 +1238,7 @@ impl VaapiDecoder {
                 H264Error::Invalid("NV12 curto para o visível"),
             ));
         }
-        let rgb = nv12_to_bgr(y, uv, largura, altura, passo);
+        let rgb = nv12_to_bgr(y, uv, largura, altura, passo, passo_uv);
         Ok(Frame {
             width: largura as u32,
             height: altura as u32,
@@ -1770,7 +1778,7 @@ mod tests {
             ),
         ];
         for (y, uv, esperado) in casos {
-            assert_eq!(nv12_to_bgr(y, uv, 2, 2, 2), esperado.to_vec());
+            assert_eq!(nv12_to_bgr(y, uv, 2, 2, 2, 2), esperado.to_vec());
         }
     }
 
@@ -1780,7 +1788,23 @@ mod tests {
         let y = [76u8, 76, 0xAA, 0xAA, 76, 76, 0xAA, 0xAA];
         let uv = [85u8, 255, 0xBB, 0xBB];
         let esperado = [0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255];
-        assert_eq!(nv12_to_bgr(&y, &uv, 2, 2, 4), esperado.to_vec());
+        assert_eq!(nv12_to_bgr(&y, &uv, 2, 2, 4, 4), esperado.to_vec());
+    }
+
+    #[test]
+    fn nv12_to_bgr_passo_uv_separado() {
+        // Y 2x4 sem enchimento (passo 2), UV com passo 4 (2 usados + 2
+        // de enchimento por linha): a segunda linha do UV prova o passo.
+        let y = [76u8; 8];
+        let uv = [85u8, 255, 0xBB, 0xBB, 128, 128, 0xCC, 0xCC];
+        let vermelho = [0u8, 0, 255, 0, 0, 255];
+        let cinza = [70u8, 70, 70, 70, 70, 70];
+        let mut esperado = Vec::new();
+        esperado.extend_from_slice(&vermelho);
+        esperado.extend_from_slice(&vermelho);
+        esperado.extend_from_slice(&cinza);
+        esperado.extend_from_slice(&cinza);
+        assert_eq!(nv12_to_bgr(&y, &uv, 2, 4, 2, 4), esperado);
     }
 
     /// Stub único dos símbolos da libva no decodificador falso: se um
