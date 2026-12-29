@@ -158,10 +158,12 @@ dependencies = [
  "re_mp4",
  "rtrb 0.4.1",
  "rubato",
+ "rusty_aac 1.1.2",
  "thiserror 2.0.21",
  "ureq",
  "url",
  "vp9-mt",
+ "windows 0.62.2",
  "yuv",
 ]
 
@@ -6706,6 +6708,12 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rusty_aac"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e04c29725b2f5c77bdd84f4f2ef65e902714d1b15ffe8afc8e02c3cecb2b680"
+
+[[package]]
+name = "rusty_aac"
 version = "2.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4acb2ed3ca485ac7d9e141756f5d9a010ab351635a99ab49980f9e411c5686ed"
@@ -7655,6 +7663,9 @@ name = "talune-clip"
 version = "0.2.1"
 dependencies = [
  "alhazen-core",
+ "audio-out",
+ "crossbeam-channel",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -7666,7 +7677,7 @@ dependencies = [
  "log",
  "quick-xml 0.38.4",
  "rand 0.9.5",
- "rusty_aac",
+ "rusty_aac 2.3.0",
  "serde",
  "serde_json",
  "symphonia",
@@ -7784,7 +7795,7 @@ dependencies = [
  "quick-xml 0.38.4",
  "rand 0.8.8",
  "reqwest",
- "rusty_aac",
+ "rusty_aac 2.3.0",
  "serde",
  "symphonia",
  "talune-api",
