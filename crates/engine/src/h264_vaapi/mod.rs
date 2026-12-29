@@ -521,11 +521,12 @@ pub fn nv12_to_bgr(
             let diferenca_y = amostra_y - 16;
             let diferenca_u = amostra_u - 128;
             let diferenca_v = amostra_v - 128;
-            bgr.push(prender((298 * diferenca_y + 516 * diferenca_u + 128) >> 8));
+            // Ordem R, G, B: o mesmo contrato de `Frame.rgb` do programa.
+            bgr.push(prender((298 * diferenca_y + 409 * diferenca_v + 128) >> 8));
             bgr.push(prender(
                 (298 * diferenca_y - 100 * diferenca_u - 208 * diferenca_v + 128) >> 8,
             ));
-            bgr.push(prender((298 * diferenca_y + 409 * diferenca_v + 128) >> 8));
+            bgr.push(prender((298 * diferenca_y + 516 * diferenca_u + 128) >> 8));
         }
     }
     bgr
@@ -1845,11 +1846,11 @@ mod tests {
             (&[16, 16, 16, 16], &[128, 128], &[0; 12]),
             // Branco: Y=235, UV neutro → BGR cheio.
             (&[235, 235, 235, 235], &[128, 128], &[255; 12]),
-            // Vermelho puro: Y=76, U=85, V=255 → BGR (0, 0, 255).
+            // Vermelho puro: Y=76, U=85, V=255 → RGB (255, 0, 0).
             (
                 &[76, 76, 76, 76],
                 &[85, 255],
-                &[0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255],
+                &[255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0],
             ),
         ];
         for (y, uv, esperado) in casos {
@@ -1862,7 +1863,7 @@ mod tests {
         // Largura 2 com passo 4: o enchimento após cada linha é ignorado.
         let y = [76u8, 76, 0xAA, 0xAA, 76, 76, 0xAA, 0xAA];
         let uv = [85u8, 255, 0xBB, 0xBB];
-        let esperado = [0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255];
+        let esperado = [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0];
         assert_eq!(nv12_to_bgr(&y, &uv, 2, 2, 4, 4), esperado.to_vec());
     }
 
@@ -1872,7 +1873,7 @@ mod tests {
         // de enchimento por linha): a segunda linha do UV prova o passo.
         let y = [76u8; 8];
         let uv = [85u8, 255, 0xBB, 0xBB, 128, 128, 0xCC, 0xCC];
-        let vermelho = [0u8, 0, 255, 0, 0, 255];
+        let vermelho = [255u8, 0, 0, 255, 0, 0];
         let cinza = [70u8, 70, 70, 70, 70, 70];
         let mut esperado = Vec::new();
         esperado.extend_from_slice(&vermelho);
@@ -2612,9 +2613,9 @@ mod tests {
             .iter()
             .zip(trios_va.iter())
             .map(|(p, h)| {
-                (p[0] as i16 - h[2] as i16).unsigned_abs() as u64
+                (p[0] as i16 - h[0] as i16).unsigned_abs() as u64
                     + (p[1] as i16 - h[1] as i16).unsigned_abs() as u64
-                    + (p[2] as i16 - h[0] as i16).unsigned_abs() as u64
+                    + (p[2] as i16 - h[2] as i16).unsigned_abs() as u64
             })
             .sum();
         soma as f64 / programa.rgb.len() as f64
