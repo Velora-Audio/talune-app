@@ -158,7 +158,7 @@ dependencies = [
  "re_mp4",
  "rtrb 0.4.1",
  "rubato",
- "rusty_aac 1.1.0",
+ "rusty_aac 1.1.2",
  "thiserror 2.0.21",
  "ureq",
  "url",
@@ -6708,9 +6708,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rusty_aac"
-version = "1.1.0"
+version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be358888c3ae0cc16d17f50c76b76d8ce903845a97413559cecf38db1ca9c62d"
+checksum = "7e04c29725b2f5c77bdd84f4f2ef65e902714d1b15ffe8afc8e02c3cecb2b680"
 
 [[package]]
 name = "rusty_aac"

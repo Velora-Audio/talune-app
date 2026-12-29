@@ -20,7 +20,12 @@ use gpui_kit::RenderImage;
 use talune_engine::h264::Frame;
 use talune_engine::h264_vaapi::AnyDecoder;
 
+use crate::frame_retire::FrameRetire;
 use crate::video_quality::{Decision, Governor};
+
+/// Quantos quadros aposentados seguem no atlas antes do `drop_image`:
+/// a GPU ainda pode estar amostrando a textura recém-substituída.
+const APOSENTO_ATRASO: usize = 3;
 
 /// Os parâmetros do `avcC`: SPS, PPS e o tamanho do prefixo dos NALs.
 type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
@@ -504,14 +509,22 @@ pub struct CoverPlayer {
     amostras: Arc<std::sync::Mutex<Vec<Duration>>>,
     atual: Option<Arc<RenderImage>>,
     governador: Governor,
+    /// Quadros que saíram da tela mas seguem no atlas até o atraso
+    /// cobrir a GPU; a shell solta cada lote via `take_retired`.
+    aposento: FrameRetire,
+    /// Lotes já liberados pelo atraso, à espera do `drop_image` na UI.
+    prontos: Vec<Arc<RenderImage>>,
+    /// O tipo do descodificador na construção (sem mutex na UI).
+    hardware: bool,
 }
 
 impl CoverPlayer {
     pub fn new(stream: CoverStream, tier: usize) -> Self {
         let atual = stream.current().cloned();
+        let hardware = stream.is_hardware();
         // Com hardware, a escada sempre começa no topo: o governador
         // desce sozinho se o ritmo não sustentar.
-        let governador = Governor::new(if stream.is_hardware() { 0 } else { tier }, stream.fps());
+        let governador = Governor::new(if hardware { 0 } else { tier }, stream.fps());
         Self {
             url: stream.url().to_string(),
             fps: stream.fps(),
@@ -522,6 +535,9 @@ impl CoverPlayer {
             amostras: Arc::new(std::sync::Mutex::new(Vec::new())),
             atual,
             governador,
+            aposento: FrameRetire::new(APOSENTO_ATRASO),
+            prontos: Vec::new(),
+            hardware,
         }
     }
 
@@ -542,12 +558,16 @@ impl CoverPlayer {
     }
 
     /// Recolhe o quadro pronto e dispara o avanço de fundo. Devolve se
-    /// o quadro pintado mudou.
+    /// o quadro pintado mudou. O quadro anterior aposenta na fila (sai
+    /// do atlas só via `take_retired`, com o atraso cobrindo a GPU).
     pub fn tick(&mut self) -> bool {
         let novo = self.pronto.lock().ok().and_then(|mut slot| slot.take());
         let mudou = novo.is_some();
-        if novo.is_some() {
-            self.atual = novo;
+        if let Some(novo) = novo
+            && let Some(antigo) = self.atual.replace(novo)
+        {
+            self.prontos.extend(self.aposento.push(antigo));
+            debug_assert!(self.aposento.len() <= APOSENTO_ATRASO);
         }
         if !self.ocupado.swap(true, Ordering::AcqRel) {
             let stream = Arc::clone(&self.stream);
@@ -604,6 +624,27 @@ impl CoverPlayer {
             });
         }
         decisao
+    }
+
+    /// Quadros liberados pelo atraso desde a última coleta: a shell chama
+    /// `cx.drop_image` em cada um, como no `take_np_fade`.
+    pub fn take_retired(&mut self) -> Vec<Arc<RenderImage>> {
+        std::mem::take(&mut self.prontos)
+    }
+
+    /// Tudo que ainda prende textura deste player (o atual, os prontos e
+    /// a fila): a shell solta na troca de capa, sem vazar VRAM.
+    pub fn aposentar_tudo(&mut self) -> Vec<Arc<RenderImage>> {
+        let mut tudo = std::mem::take(&mut self.prontos);
+        tudo.extend(self.aposento.drain_all());
+        tudo.extend(self.atual.take());
+        tudo
+    }
+
+    /// Se o stream sai do hardware (a escada do programa rebaixa e
+    /// persiste o nível; o hardware sempre recomeça no topo).
+    pub fn is_hardware(&self) -> bool {
+        self.hardware
     }
 }
 

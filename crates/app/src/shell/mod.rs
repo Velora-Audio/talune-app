@@ -2399,14 +2399,20 @@ impl Shell {
             }
         })
         .detach();
-        // Nível inicial do now-playing: o guardado em disco, salvo o
-        // programa. O tipo do adaptador wgpu não chega à shell (o
+        // Nível inicial do now-playing: o guardado do programa em disco
+        // (o hardware recomeça sempre no topo, por isso só o `Software`
+        // persiste). O tipo do adaptador wgpu não chega à shell (o
         // contexto mora no toolkit vendorizado, fora de `vendor/` não há
         // como consultá-lo daqui), então nunca conta como software.
         let cover_tier = {
             let saved = dirs
                 .as_ref()
-                .map(|dirs| crate::video_quality::load_tier(&dirs.cache))
+                .map(|dirs| {
+                    crate::video_quality::load_tier(
+                        &dirs.cache,
+                        crate::video_quality::DecoderKind::Software,
+                    )
+                })
                 .unwrap_or(None);
             crate::video_quality::start_tier(false, saved)
         };
@@ -3041,7 +3047,13 @@ impl Shell {
         if let Some(cancel) = &self.cover_cancel {
             cancel.store(true, Ordering::Relaxed);
         }
-        self.cover_loop = None;
+        // A capa trocou: solta do atlas tudo que o player antigo prendia
+        // (o atual, os prontos e a fila), sem vazar VRAM.
+        if let Some(mut antigo) = self.cover_loop.take() {
+            for quadro in antigo.aposentar_tudo() {
+                cx.drop_image(quadro, None);
+            }
+        }
         self.cover_timer = self.cover_timer.wrapping_add(1);
         self._cover_task = None;
         let Some(url) = wanted else {
@@ -3188,6 +3200,16 @@ impl Shell {
                         if mudou {
                             cx.notify();
                         }
+                        // Quadros liberados pelo atraso saem do atlas aqui,
+                        // como no `take_np_fade`.
+                        let soltos = shell
+                            .cover_loop
+                            .as_mut()
+                            .map(|player| player.take_retired())
+                            .unwrap_or_default();
+                        for quadro in soltos {
+                            cx.drop_image(quadro, None);
+                        }
                         // O governador mediu a descodificação na thread de
                         // fundo: rebaixa o fullscreen (e persiste o nível)
                         // ou aposenta o loop da sessão. Só vale no
@@ -3208,15 +3230,27 @@ impl Shell {
                                 };
                                 shell.cover_tier = nivel;
                                 shell.cover_reload_pending = true;
-                                if let Some(cache) =
-                                    shell.dirs.as_ref().map(|dirs| dirs.cache.clone())
+                                // Só o programa persiste o nível (o hardware
+                                // recomeça sempre no topo): o tipo sai do
+                                // player, sem mutex na UI.
+                                let programa = shell
+                                    .cover_loop
+                                    .as_ref()
+                                    .is_some_and(|player| !player.is_hardware());
+                                if programa
+                                    && let Some(cache) =
+                                        shell.dirs.as_ref().map(|dirs| dirs.cache.clone())
                                 {
                                     // O disco sai da thread da UI: o
                                     // `save_tier` escreve num `spawn` do
                                     // runtime, como o `load` do stream.
                                     let nivel = shell.cover_tier;
                                     crate::runtime::spawn(async move {
-                                        crate::video_quality::save_tier(&cache, nivel);
+                                        crate::video_quality::save_tier(
+                                            &cache,
+                                            crate::video_quality::DecoderKind::Software,
+                                            nivel,
+                                        );
                                     });
                                 }
                                 shell.refresh_cover_loop(cx);
