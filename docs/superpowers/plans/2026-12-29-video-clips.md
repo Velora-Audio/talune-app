@@ -42,7 +42,8 @@
 - [ ] Fixture `crates/clip/tests/fixtures/clip-640.mp4` (H.264+AAC, 3 s, gerado com ffmpeg, < 200 KB).
 - [ ] Testes: `abre_e_entrega_quadros_bgra`, `seek_chega_perto_do_alvo` (±300 ms), `fim_emite_ended`, `arquivo_inexistente_da_erro`.
 - [ ] `examples/bench.rs`: toca um arquivo dado por argumento e imprime fps, RAM (VmRSS) e quadros descartados a cada segundo (usado pelo orquestrador no clipe real).
-- [ ] Dependência `alhazen-core` por versão fixa (`=0.9.2`), `default-features` mínimas: `native, http, hls, audio-output, vaapi, nvdec`. Run `cargo test -p talune-clip`; commit.
+- [ ] Dependência `alhazen-core` por versão fixa (`=0.9.2`) **sem `audio-output`** (conflito de `links = "alsa"` com o `audio-out`; ver o design): `native, http, hls, vaapi, nvdec` (já no `Cargo.toml` da crate).
+- [ ] **Áudio:** investigar em `/home/gusmunix/Developer/Velora Audio/labs/alhazen-core/src/audio/{mod,output}.rs` e `src/clock.rs` como obter PCM decodificado ou como sincronizar por `PlayerConfig::clock` externo; documentar a escolha em `crates/clip/AUDIO.md` e implementar `Clip` com isso (áudio pelo nosso `audio-out` se viável). Run `cargo test -p talune-clip`; commit.
 - [ ] **Gate (orquestrador, GPU real):** critérios do spike do design. Falhou → registrar no ledger e abrir plano da opção C.
 
 ### Task 4: Elemento GPUI `ClipView`

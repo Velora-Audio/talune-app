@@ -35,6 +35,7 @@
           build-dependencies = with pkgs; [
             pkg-config
             clang
+            nasm # rav1d (AV1 do alhazen-core) monta assembly
             rustToolchain
           ];
           # Libs dinâmicas (Linux) para o wrapper do binário pré-compilado

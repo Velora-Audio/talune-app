@@ -29,5 +29,10 @@ D. GStreamer (gpui-video-player): preso ao gpui 0.3.9 e pesado. Rejeitada.
 5. Dispositivo de decode: preferir o nó VA-API da mesma GPU que desenha; se não houver VA-API lá (NVIDIA), usar qualquer outro. A UI não mostra variável de ambiente.
 6. O endpoint de playback de vídeo musical vive no núcleo (Velora Audio), fora deste repo: o app define a trait `ClipSource` e um stub; integração real depende do núcleo.
 
+## Achados de integração (2026-12-29, verificados com `cargo check`)
+- `alhazen-core` com `audio-output` puxa `cpal 0.18` → `alsa 0.11` → `alsa-sys 0.4`; o nosso `audio-out` usa `alsa 0.12` → `alsa-sys 0.6`. Cargo permite um só `links = "alsa"`: **não compila junto**. Por isso a crate `talune-clip` usa o core **sem `audio-output`**.
+- `rav1d` (AV1 do core) exige `nasm`: adicionado ao `flake.nix` (build-dependencies).
+- `PlayerConfig.clock: Option<Arc<dyn Clock>>` permite relógio externo. A decisão 2 (áudio do clipe pelo alhazen) fica **revista**: o clipe usa o nosso `audio-out`; o spike verifica se o core entrega PCM decodificado (ou se o relógio externo basta) e, não havendo, avalia alinhar a versão do `alsa` do `audio-out` com a do cpal (0.11).
+
 ## Critérios do spike (Task 3)
 Clipe real de 1080p/3 min: pico de RAM < 1,5 GB, VRAM estável (±100 MiB em 60 s), CPU < 40% de um núcleo, seek < 500 ms, drift A/V < 80 ms. Falhou: opção C.
