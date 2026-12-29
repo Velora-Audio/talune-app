@@ -14,7 +14,7 @@
 - User-facing text in pt-BR, en and es (`crates/app/src/i18n.rs`, three catalogs; every new/changed field in all three).
 - User-facing term is "capa animada", never "clipe".
 - Code comments in Portuguese like the surrounding code. No new crates.
-- Do only your task's files; never touch `vendor/`.
+- Do only your task's files; never touch `vendor/`. Task 8 alone may add an optional runtime-loaded dependency (see its text).
 - Commit format: `feat|fix(area): resumo` in Portuguese. Commit when green.
 
 ## Review Focus
@@ -111,3 +111,35 @@
 - [ ] **Step 1: Failing tests** `credentials_from_none_se_faltar_ou_vazio` (None/Some("")/Some("k"),None → None; both set → Some), keep existing lastfm tests compiling.
 - [ ] **Step 2–4:** run `nix develop -c cargo test -p talune-app lastfm`, implement, then the full `nix develop -c cargo test -p talune-app`.
 - [ ] **Step 5: Commit** `feat(lastfm): login pelo navegador com a chave do app, sem colar chave/segredo`.
+
+### Task 7: "GPU dedicada" toggle that actually selects the discrete GPU
+
+**Files:**
+- Modify: `crates/app/src/gpu.rs`, `crates/app/src/main.rs` (the `apply_discrete_gpu_env` call site)
+
+**Interfaces:**
+- Produces: `pub struct PciGpu { pub vendor: u32, pub device: u32, pub boot_vga: bool }`; `pub fn discrete_device_id(gpus: &[PciGpu]) -> Option<u32>` (pure: the device id of the non-boot-VGA GPU whose vendor is 0x10de or 0x1002 and only when another GPU exists; `None` otherwise); `pub fn read_sysfs_gpus(root: &std::path::Path) -> Vec<PciGpu>` (reads `<root>/card*/device/{vendor,device,boot_vga}`, tolerant of missing files); `pub fn zed_device_env(prefer_discrete: bool, current: Option<&str>, gpus: &[PciGpu]) -> Option<(&'static str, String)>` returning `("ZED_DEVICE_ID", "<hex like 0x2820>")` only when prefer_discrete, the user has not set `ZED_DEVICE_ID`, and a discrete GPU exists.
+- Behavior: Linux only, applied before window init next to the existing `DRI_PRIME` logic (keep `DRI_PRIME` for Mesa). Cause (verified in `vendor/gpui-fast-wgpu/src/wgpu_context.rs::sort_adapters`): compositor-GPU match outranks Discrete>Integrated; `ZED_DEVICE_ID` is tier 0. The existing retry-without-env path on window open failure must also unset `ZED_DEVICE_ID`.
+
+- [ ] **Step 1: Failing tests** in `gpu.rs`: `discrete_escolhida_no_hibrido` (Intel boot_vga + NVIDIA 0x2820 → Some(0x2820)), `sem_discreta_nao_define` (single Intel → None), `usuario_manda` (current Some("0x1") → None), `preferencia_desligada_nao_define`, `sysfs_tolera_arquivos_ausentes` (temp dir with a card missing `device`).
+- [ ] **Step 2: Run** `nix develop -c cargo test -p talune-app gpu` — FAIL.
+- [ ] **Step 3: Implement**; log one line `target: "talune_app::perf"` with the chosen id.
+- [ ] **Step 4: Run** `nix develop -c cargo test -p talune-app` — PASS.
+- [ ] **Step 5: Commit** `fix(gpu): preferência pela GPU dedicada escolhe a discreta de verdade`.
+
+### Task 8: Hardware H.264 decode (VA-API) for the animated cover, OpenH264 as fallback
+
+**Files:**
+- Create: `crates/engine/src/h264_vaapi.rs` (and a short `docs/superpowers/specs/2026-12-28-vaapi-decision.md`)
+- Modify: `crates/engine/src/h264.rs`, `crates/engine/src/lib.rs`, `crates/app/src/video_cover.rs` (decoder construction only), `flake.nix` only if a runtime library path is needed
+
+**Interfaces:**
+- Consumes: existing `talune_engine::h264::{Decoder, Frame}` (`Decoder::load() -> Option<Decoder>`, `decode(&mut self, au: &[u8]) -> Result<Option<Frame>, _>`, `Frame { width, height, rgb }`).
+- Produces: `pub enum AnyDecoder { Hardware(VaapiDecoder), Software(Decoder) }` with `decode(&mut self, au: &[u8]) -> Result<Option<Frame>, DecodeError>` and `pub fn is_hardware(&self) -> bool`; `pub fn AnyDecoder::load_best() -> Option<AnyDecoder>` trying VA-API first, then OpenH264; `pub fn nv12_to_bgr(y: &[u8], uv: &[u8], width: usize, height: usize, stride: usize) -> Vec<u8>` (pure, tested).
+- Constraint exception to Global Constraints: a new crate dependency is allowed here ONLY if it is optional/runtime-loaded (dlopen of `libva.so.2`/`libva-drm.so.2`, the same pattern the engine already uses for OpenH264) and the build still succeeds on machines without libva. No hard link-time dependency on libva.
+
+- [ ] **Step 1: Spike and decision (write `2026-12-28-vaapi-decision.md`)**: compare (a) hand-written libva FFI with H.264 SPS/PPS/slice parsing, (b) `cros-codecs`/`cros-libva` crates, (c) `libavcodec` with `hwaccel=vaapi` loaded at runtime. Pick the smallest option that satisfies the no-link-time-dependency constraint; state exactly which parts cannot be verified without a GPU.
+- [ ] **Step 2: Failing tests**: `nv12_to_bgr_converte_cores_conhecidas` (2x2 NV12 black/white/red patches vs expected BGR bytes), `nv12_to_bgr_respeita_stride`, `load_best_cai_para_software_sem_libva` (with libva absent the result is `Software` or `None`, never a panic), `any_decoder_software_decodifica_o_mesmo_fixture_de_antes` (reuse the existing OpenH264 test fixture if one exists).
+- [ ] **Step 3: Implement** per the decision; `video_cover.rs` builds its decoder through `AnyDecoder::load_best()` and logs once (`target: "talune_app::perf"`) whether hardware or software is used; the quality governor from Task 2 must receive decode times from either decoder, and when `is_hardware()` the start tier is the top of the ladder.
+- [ ] **Step 4: Run** `nix develop -c cargo test -p talune-engine -p talune-app` — PASS; also `nix develop -c cargo build -p talune-app` on a machine path without libva.
+- [ ] **Step 5: Commit** `feat(video): decode H.264 por VA-API com OpenH264 de fallback`.
