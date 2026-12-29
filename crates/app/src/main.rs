@@ -445,6 +445,8 @@ fn main() {
                     log::warn!("GPU dedicada indisponível; usando a GPU padrão ({error})");
                     // SAFETY: ainda não há janela; o carregador relê o ambiente.
                     unsafe { std::env::remove_var(gpu::DRI_PRIME_VAR) };
+                    // SAFETY: idem; o wgpu relê o filtro na segunda abertura.
+                    unsafe { std::env::remove_var(gpu::ZED_DEVICE_ID_VAR) };
                     abrir_janela(cx, &params, true).expect("failed to open window");
                 } else {
                     panic!("failed to open window: {error}");
