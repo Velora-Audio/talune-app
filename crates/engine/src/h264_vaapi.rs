@@ -156,6 +156,10 @@ impl VaapiDecoder {
         let mut maior = 0;
         let mut menor = 0;
         if unsafe { iniciar(ecrã, &mut maior, &mut menor) } != 0 {
+            // Sem inicializar, o ecrã não serve: termina para não vazar.
+            unsafe {
+                terminar(ecrã);
+            }
             return None;
         }
         Some((ecrã, terminar, drm))
@@ -194,6 +198,37 @@ type VaTerminarFn = unsafe extern "C" fn(*mut std::ffi::c_void) -> std::ffi::c_i
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Cadeado dos testes que mexem em `TALUNE_VAAPI`: o ambiente é
+    /// global ao processo, então esses testes rodam um de cada vez.
+    static PORTA_VAAPI: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Guarda que tira `TALUNE_VAAPI` do ambiente e devolve o valor
+    /// antigo ao soltar, ainda com o cadeado preso (sem corrida).
+    struct SemPortaVaapi {
+        _cadeado: std::sync::MutexGuard<'static, ()>,
+        antes: Option<String>,
+    }
+
+    impl SemPortaVaapi {
+        fn nova() -> Self {
+            let cadeado = PORTA_VAAPI.lock().unwrap_or_else(|erro| erro.into_inner());
+            let antes = std::env::var("TALUNE_VAAPI").ok();
+            unsafe { std::env::remove_var("TALUNE_VAAPI") };
+            Self {
+                _cadeado: cadeado,
+                antes,
+            }
+        }
+    }
+
+    impl Drop for SemPortaVaapi {
+        fn drop(&mut self) {
+            if let Some(valor) = self.antes.take() {
+                unsafe { std::env::set_var("TALUNE_VAAPI", valor) };
+            }
+        }
+    }
 
     #[test]
     fn nv12_to_bgr_converte_cores_conhecidas() {
@@ -240,13 +275,8 @@ mod tests {
     fn load_best_cai_para_software_sem_libva() {
         // Sem a porta explícita, o hardware nem é tentado: ou sai o
         // programa, ou nada — e nada quebra.
-        let antes = std::env::var("TALUNE_VAAPI").ok();
-        unsafe { std::env::remove_var("TALUNE_VAAPI") };
-        let resultado = AnyDecoder::load_best();
-        if let Some(valor) = antes {
-            unsafe { std::env::set_var("TALUNE_VAAPI", valor) };
-        }
-        match resultado {
+        let _sem_porta = SemPortaVaapi::nova();
+        match AnyDecoder::load_best() {
             None => eprintln!("SKIP load_best: sem OpenH264 nem VA-API"),
             Some(decodificador) => assert!(
                 !decodificador.is_hardware(),
@@ -264,21 +294,14 @@ mod tests {
         let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/h264_idr.264");
         let bytes = std::fs::read(&caminho).expect("lê a fixture h264_idr.264");
-        let antes = std::env::var("TALUNE_VAAPI").ok();
-        unsafe { std::env::remove_var("TALUNE_VAAPI") };
+        let _sem_porta = SemPortaVaapi::nova();
         let mut decodificador = match AnyDecoder::load_best() {
             Some(decodificador) => decodificador,
             None => {
-                if let Some(valor) = antes {
-                    unsafe { std::env::set_var("TALUNE_VAAPI", valor) };
-                }
                 eprintln!("SKIP any_decoder_software: OpenH264 ausente");
                 return;
             }
         };
-        if let Some(valor) = antes {
-            unsafe { std::env::set_var("TALUNE_VAAPI", valor) };
-        }
         assert!(!decodificador.is_hardware());
         let quadro = decodificador
             .decode(&bytes)
