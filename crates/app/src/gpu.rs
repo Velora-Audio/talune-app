@@ -20,7 +20,7 @@ pub const ZED_DEVICE_ID_VAR: &str = "ZED_DEVICE_ID";
 
 /// A raiz do sysfs com as placas DRM (`/sys/class/drm`).
 #[cfg(target_os = "linux")]
-const SYSFS_DRM: &str = "/sys/class/drm";
+pub(crate) const SYSFS_DRM: &str = "/sys/class/drm";
 
 /// Os fabricantes que contam como GPU discreta: NVIDIA e AMD.
 const DISCRETE_VENDORS: [u32; 2] = [0x10de, 0x1002];
@@ -59,10 +59,12 @@ pub fn read_sysfs_gpus(raiz: &std::path::Path) -> Vec<PciGpu> {
     };
     for entrada in entradas.flatten() {
         let caminho = entrada.path();
+        // Só `card` + dígitos é placa; conector (`card0-DP-1`) não conta.
         let eh_placa = caminho
             .file_name()
             .and_then(|nome| nome.to_str())
-            .is_some_and(|nome| nome.starts_with("card"));
+            .and_then(|nome| nome.strip_prefix("card"))
+            .is_some_and(|resto| !resto.is_empty() && resto.bytes().all(|b| b.is_ascii_digit()));
         if eh_placa {
             placas.push(caminho);
         }
@@ -120,7 +122,7 @@ pub fn zed_device_env(
     if !prefer_discrete || current.is_some() {
         return None;
     }
-    discrete_device_id(gpus).map(|id| (ZED_DEVICE_ID_VAR, format!("0x{id:x}")))
+    discrete_device_id(gpus).map(|id| (ZED_DEVICE_ID_VAR, format!("0x{id:04x}")))
 }
 
 /// Monta o ajuste de ambiente da preferência pela dedicada a partir das
@@ -135,15 +137,49 @@ pub fn discrete_gpu_env(
     (prefer_discrete && current_dri_prime.is_none()).then_some((DRI_PRIME_VAR, DRI_PRIME_DISCRETE))
 }
 
+/// O que o app definiu no ambiente (para o retry remover só o seu,
+/// nunca o `DRI_PRIME` que o usuário exportou).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AppliedGpuEnv {
+    /// O app definiu `DRI_PRIME=1` (o usuário não tinha).
+    pub dri_prime: bool,
+    /// O app prendeu o wgpu via `ZED_DEVICE_ID` (o usuário não tinha).
+    pub zed_device_id: bool,
+}
+
+impl AppliedGpuEnv {
+    /// Se o app definiu alguma variável.
+    pub fn any(&self) -> bool {
+        self.dri_prime || self.zed_device_id
+    }
+}
+
+/// As variáveis que o retry pode remover: só as que o app definiu.
+/// Pura, para teste.
+pub fn vars_to_unset(applied: &AppliedGpuEnv) -> Vec<&'static str> {
+    if !applied.any() {
+        return Vec::new();
+    }
+    let mut vars = Vec::with_capacity(2);
+    if applied.dri_prime {
+        vars.push(DRI_PRIME_VAR);
+    }
+    if applied.zed_device_id {
+        vars.push(ZED_DEVICE_ID_VAR);
+    }
+    vars
+}
+
 /// Aplica a preferência no processo, antes do init do GPUI: no Linux,
 /// define `DRI_PRIME=1` quando o usuário não definiu (para o Mesa) e
 /// prende o wgpu à discreta via `ZED_DEVICE_ID` quando há híbrido com
 /// NVIDIA/AMD; nas demais plataformas, nada há a definir (a ordem do
-/// wgpu já prefere a discreta). Devolve se definiu algo.
-pub fn apply_discrete_gpu_env(prefer_discrete: bool) -> bool {
+/// wgpu já prefere a discreta). Devolve o que o app definiu (cada
+/// variável é registrada no log ao ser aplicada).
+pub fn apply_discrete_gpu_env(prefer_discrete: bool) -> AppliedGpuEnv {
     #[cfg(target_os = "linux")]
     {
-        let mut aplicou = false;
+        let mut aplicado = AppliedGpuEnv::default();
         if discrete_gpu_env(
             prefer_discrete,
             std::env::var(DRI_PRIME_VAR).ok().as_deref(),
@@ -152,7 +188,8 @@ pub fn apply_discrete_gpu_env(prefer_discrete: bool) -> bool {
         {
             // SAFETY: corre antes de qualquer thread do app existir.
             unsafe { std::env::set_var(DRI_PRIME_VAR, DRI_PRIME_DISCRETE) };
-            aplicou = true;
+            log::info!(target: "talune_app::perf", "GPU dedicada preferida: DRI_PRIME=1 aplicado");
+            aplicado.dri_prime = true;
         }
         let gpus = read_sysfs_gpus(std::path::Path::new(SYSFS_DRM));
         if let Some((var, valor)) = zed_device_env(
@@ -163,27 +200,48 @@ pub fn apply_discrete_gpu_env(prefer_discrete: bool) -> bool {
             // SAFETY: corre antes de qualquer thread do app existir.
             unsafe { std::env::set_var(var, &valor) };
             log::info!(target: "talune_app::perf", "GPU dedicada preferida: {var}={valor}");
-            aplicou = true;
+            aplicado.zed_device_id = true;
         }
-        aplicou
+        aplicado
     }
     #[cfg(not(target_os = "linux"))]
     {
         let _ = prefer_discrete;
-        false
+        AppliedGpuEnv::default()
     }
 }
 
 /// O rótulo da linha "GPU" em Ajustes → Sobre: o nome do adaptador em
 /// uso, aparado e sem o sufixo de backend que o wgpu registra
-/// ("... (Vulkan)", "... (Metal)"). Sem nome (ou vazio), cai em
-/// "Padrão do sistema". Nunca cita variável de ambiente: a troca de GPU
-/// exige reiniciar o app, então `DRI_PRIME` não aparece aqui.
-pub fn gpu_display_label(adapter_name: Option<&str>) -> String {
+/// ("... (Vulkan)", "... (Metal)"). Sem nome (ou vazio), cai no
+/// `system_default` do catálogo (`gpu_system_default`). Nunca cita
+/// variável de ambiente: a troca de GPU exige reiniciar o app, então
+/// `DRI_PRIME` não aparece aqui.
+pub fn gpu_display_label(adapter_name: Option<&str>, system_default: &str) -> String {
     let Some(nome) = adapter_name.map(str::trim).filter(|n| !n.is_empty()) else {
-        return "Padrão do sistema".to_string();
+        return system_default.to_string();
     };
     sem_sufixo_backend(nome).to_string()
+}
+
+/// O fabricante da GPU em uso, do sysfs (a discreta quando o app a
+/// prendeu, senão a de boot): "NVIDIA", "AMD" ou "Intel". `None`
+/// quando desconhecido (lista vazia, sem boot VGA ou fabricante fora
+/// dos três) — aí o chamador mostra o padrão do catálogo. Nunca inventa
+/// modelo: só o fabricante, lido do sysfs. Pura, para teste.
+pub fn gpu_vendor_label(gpus: &[PciGpu], discrete_applied: bool) -> Option<&'static str> {
+    let alvo = if discrete_applied {
+        gpus.iter()
+            .find(|gpu| !gpu.boot_vga && DISCRETE_VENDORS.contains(&gpu.vendor))?
+    } else {
+        gpus.iter().find(|gpu| gpu.boot_vga)?
+    };
+    match alvo.vendor {
+        0x10de => Some("NVIDIA"),
+        0x1002 => Some("AMD"),
+        0x8086 => Some("Intel"),
+        _ => None,
+    }
 }
 
 /// Tira um sufixo " (Backend)" do nome que o wgpu registra ("...
@@ -224,33 +282,105 @@ mod tests {
     #[test]
     fn gpu_label_usa_o_nome_do_adaptador() {
         assert_eq!(
-            gpu_display_label(Some("  NVIDIA GeForce RTX 4060 (Vulkan)  ")),
+            gpu_display_label(
+                Some("  NVIDIA GeForce RTX 4060 (Vulkan)  "),
+                "Padrão do sistema"
+            ),
             "NVIDIA GeForce RTX 4060"
         );
         assert_eq!(
-            gpu_display_label(Some("Intel Iris Xe Graphics")),
+            gpu_display_label(Some("Intel Iris Xe Graphics"), "Padrão do sistema"),
             "Intel Iris Xe Graphics"
         );
     }
 
-    /// Sem nome de adaptador (ou vazio), a linha cai no padrão.
+    /// Sem nome de adaptador (ou vazio), a linha cai no padrão do catálogo.
     #[test]
     fn gpu_label_sem_nome_e_padrao() {
-        assert_eq!(gpu_display_label(None), "Padrão do sistema");
-        assert_eq!(gpu_display_label(Some("")), "Padrão do sistema");
-        assert_eq!(gpu_display_label(Some("   ")), "Padrão do sistema");
+        assert_eq!(
+            gpu_display_label(None, "Padrão do sistema"),
+            "Padrão do sistema"
+        );
+        assert_eq!(
+            gpu_display_label(Some(""), "Padrão do sistema"),
+            "Padrão do sistema"
+        );
+        assert_eq!(
+            gpu_display_label(Some("   "), "Padrão do sistema"),
+            "Padrão do sistema"
+        );
+        assert_eq!(gpu_display_label(None, "System default"), "System default");
     }
 
     /// A linha nunca cita variável de ambiente: nada de `DRI_PRIME`.
     #[test]
     fn gpu_label_nunca_cita_variavel_de_ambiente() {
         for rotulo in [
-            gpu_display_label(Some("NVIDIA GeForce RTX 4060 (Vulkan)")),
-            gpu_display_label(None),
-            gpu_display_label(Some("")),
+            gpu_display_label(
+                Some("NVIDIA GeForce RTX 4060 (Vulkan)"),
+                "Padrão do sistema",
+            ),
+            gpu_display_label(None, "Padrão do sistema"),
+            gpu_display_label(Some(""), "Padrão do sistema"),
         ] {
             assert!(!rotulo.contains("DRI_PRIME"), "rótulo: {rotulo}");
         }
+    }
+
+    /// Com a discreta aplicada no híbrido, o rótulo é o fabricante dela.
+    #[test]
+    fn gpu_vendor_label_discreta_aplicada() {
+        let hibrido = |vendor: u32| {
+            vec![
+                PciGpu {
+                    vendor: 0x8086,
+                    device: 0xa7a0,
+                    boot_vga: true,
+                },
+                PciGpu {
+                    vendor,
+                    device: 0x2820,
+                    boot_vga: false,
+                },
+            ]
+        };
+        assert_eq!(gpu_vendor_label(&hibrido(0x10de), true), Some("NVIDIA"));
+        assert_eq!(gpu_vendor_label(&hibrido(0x1002), true), Some("AMD"));
+    }
+
+    /// Sem discreta aplicada, o rótulo é o da GPU de boot (Intel só).
+    #[test]
+    fn gpu_vendor_label_boot_vga() {
+        let gpus = vec![PciGpu {
+            vendor: 0x8086,
+            device: 0xa7a0,
+            boot_vga: true,
+        }];
+        assert_eq!(gpu_vendor_label(&gpus, false), Some("Intel"));
+        // Com a preferência ligada mas sem discreta aplicada, vale a boot.
+        assert_eq!(gpu_vendor_label(&gpus, false), Some("Intel"));
+    }
+
+    /// Sem GPU conhecida, o rótulo é `None` (o catálogo mostra o padrão).
+    #[test]
+    fn gpu_vendor_label_desconhecido_e_none() {
+        let vazias: Vec<PciGpu> = Vec::new();
+        assert_eq!(gpu_vendor_label(&vazias, false), None);
+        assert_eq!(gpu_vendor_label(&vazias, true), None);
+        // Fabricante fora dos três conhecidos.
+        let gpus = vec![PciGpu {
+            vendor: 0x1234,
+            device: 0x1111,
+            boot_vga: true,
+        }];
+        assert_eq!(gpu_vendor_label(&gpus, false), None);
+        // Discreta aplicada mas sumiu da lista: desconhecido, sem chute.
+        let so_boot = vec![PciGpu {
+            vendor: 0x8086,
+            device: 0xa7a0,
+            boot_vga: true,
+        }];
+        assert_eq!(gpu_vendor_label(&so_boot, true), None);
     }
 
     /// Sem `DRI_PRIME` aplicado pelo app, nunca há retry — mesmo que a
@@ -348,5 +478,82 @@ mod tests {
         std::fs::create_dir_all(&incompleta).unwrap();
         let gpus = read_sysfs_gpus(dir.path());
         assert!(gpus.is_empty(), " sysfs parcial: {gpus:?}");
+    }
+
+    /// O `ZED_DEVICE_ID` precisa de 4 dígitos hex (`parse_pci_id` do
+    /// fornecedor exige): id curto sem zero à esquerda é ignorado.
+    #[test]
+    fn zed_device_id_tem_quatro_digitos() {
+        let gpus = vec![
+            PciGpu {
+                vendor: 0x8086,
+                device: 0xa7a0,
+                boot_vga: true,
+            },
+            PciGpu {
+                vendor: 0x1002,
+                device: 0x0fe1,
+                boot_vga: false,
+            },
+        ];
+        assert_eq!(
+            zed_device_env(true, None, &gpus),
+            Some((ZED_DEVICE_ID_VAR, "0x0fe1".to_string()))
+        );
+        let gpus = vec![
+            PciGpu {
+                vendor: 0x8086,
+                device: 0xa7a0,
+                boot_vga: true,
+            },
+            PciGpu {
+                vendor: 0x10de,
+                device: 0x2820,
+                boot_vga: false,
+            },
+        ];
+        assert_eq!(
+            zed_device_env(true, None, &gpus),
+            Some((ZED_DEVICE_ID_VAR, "0x2820".to_string()))
+        );
+    }
+
+    /// O retry só remove o que o app definiu: o `DRI_PRIME` que o
+    /// usuário exportou nunca entra na lista.
+    #[test]
+    fn retry_remove_so_o_que_o_app_definiu() {
+        let nada = AppliedGpuEnv {
+            dri_prime: false,
+            zed_device_id: false,
+        };
+        assert!(vars_to_unset(&nada).is_empty());
+        assert!(!nada.any());
+        let tudo = AppliedGpuEnv {
+            dri_prime: true,
+            zed_device_id: true,
+        };
+        assert_eq!(vars_to_unset(&tudo), vec![DRI_PRIME_VAR, ZED_DEVICE_ID_VAR]);
+        assert!(tudo.any());
+        let so_zed = AppliedGpuEnv {
+            dri_prime: false,
+            zed_device_id: true,
+        };
+        assert_eq!(vars_to_unset(&so_zed), vec![ZED_DEVICE_ID_VAR]);
+        assert!(so_zed.any());
+    }
+
+    /// Conector (`card0-DP-1`) não é placa: só `card` + dígitos conta.
+    #[test]
+    fn sysfs_ignora_conector() {
+        let dir = tempfile::tempdir().unwrap();
+        for placa in ["card0", "card0-DP-1"] {
+            let pasta = dir.path().join(placa).join("device");
+            std::fs::create_dir_all(&pasta).unwrap();
+            std::fs::write(pasta.join("vendor"), "0x10de\n").unwrap();
+            std::fs::write(pasta.join("device"), "0x2820\n").unwrap();
+            std::fs::write(pasta.join("boot_vga"), "0\n").unwrap();
+        }
+        let gpus = read_sysfs_gpus(dir.path());
+        assert_eq!(gpus.len(), 1, "só card0 conta: {gpus:?}");
     }
 }
