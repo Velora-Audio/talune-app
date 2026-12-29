@@ -668,6 +668,19 @@ impl VaapiDecoder {
             .collect()
     }
 
+    /// Abre o nó DRM em leitura+escrita (O_RDWR, como a sonda C de
+    /// referência e o `vainfo`): o driver aloca os buffers do contexto
+    /// pelo fd, e com O_RDONLY (`File::open`) o `vaCreateContext` falha
+    /// com ALLOCATION_FAILED (status VA 2) no iHD real — o resto
+    /// (`vaCreateConfig`, `vaCreateSurfaces`) passa porque não aloca.
+    fn abre_no_drm(no_drm: &str) -> Option<std::fs::File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(no_drm)
+            .ok()
+    }
+
     /// Abre o nó DRM, inicializa a libva e sonda os perfis H.264 com
     /// `VLD`; `None` se algo falhar (com tudo já destruído).
     fn inicializar(
@@ -678,7 +691,7 @@ impl VaapiDecoder {
         let mostrar: VaMostrarDrmFn = carrega(va_drm, b"vaGetDisplayDRM")?;
         let iniciar: VaIniciarFn = carrega(va, b"vaInitialize")?;
         let funcoes = FuncoesVa::carrega(va)?;
-        let drm = std::fs::File::open(no_drm).ok()?;
+        let drm = Self::abre_no_drm(no_drm)?;
         let fd = std::os::unix::io::AsRawFd::as_raw_fd(&drm);
         // SAFETY: só cria o ecrã a partir do fd aberto; nada mais é tocado.
         let ecra = unsafe { mostrar(fd) };
@@ -1944,6 +1957,38 @@ mod tests {
         assert_eq!(size_of::<VaConfigAttrib>(), 8);
         assert_eq!(std::mem::offset_of!(VaConfigAttrib, valor), 4);
         assert_eq!(std::mem::offset_of!(VaConfigAttrib, tipo), 0);
+    }
+
+    #[test]
+    fn abre_no_drm_pede_leitura_e_escrita() {
+        // O nó DRM precisa abrir em O_RDWR: a sonda C de referência
+        // (`.sdd-out/va-probe-ref.c`) abre assim e o `vaCreateContext`
+        // dela passa; com O_RDONLY (o `File::open`) o contexto falha
+        // com ALLOCATION_FAILED (status VA 2) no iHD real.
+        let dir = tempfile::tempdir().expect("tempdir do teste");
+        let caminho = dir.path().join("renderDx");
+        std::fs::write(&caminho, b"nodo falso").expect("escreve o nodo falso");
+        let arquivo = VaapiDecoder::abre_no_drm(caminho.to_str().unwrap()).expect("abre o nodo");
+        let flags = flags_do_fd(&arquivo).expect("lê as flags do fd");
+        const O_ACCMODE: u32 = 0o3;
+        const O_RDWR: u32 = 0o2;
+        assert_eq!(
+            flags & O_ACCMODE,
+            O_RDWR,
+            "o fd do DRM abre em O_RDWR (flags {flags:#o})"
+        );
+    }
+
+    /// As flags de abertura do fd (`fcntl(F_GETFL)` via `/proc`, sem
+    /// depender da libc): só o modo de acesso interessa ao teste.
+    #[cfg(target_os = "linux")]
+    fn flags_do_fd(arquivo: &std::fs::File) -> Option<u32> {
+        use std::os::unix::io::AsRawFd;
+        let fdinfo = std::fs::read_to_string(format!("/proc/self/fdinfo/{}", arquivo.as_raw_fd())).ok()?;
+        fdinfo
+            .lines()
+            .find_map(|linha| linha.strip_prefix("flags:"))
+            .and_then(|flags| flags.trim().parse::<u32>().ok())
     }
 
     #[test]
