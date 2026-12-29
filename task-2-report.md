@@ -35,3 +35,9 @@ NOTA: o caminho pedido (`.../reports/task-2-report.md`) é só-leitura a partir 
 - Decisões de streams de `Detail`/`Player` são ignoradas de propósito (guarda `no_np`) — rebaixar o fullscreen por lentidão do detail seria efeito colateral errado.
 - Concorrência: amostras sob o `Mutex` do stream; `take_decision` bloqueia no máximo uma rodada de fundo. Teste lento passa em ~2,5 s, com folga no teto de 5 s, mas em máquina muito carregada a margem encolhe (30 amostras × 80 ms = 2,4 s de piso teórico).
 - Sem testes novos para a shell (sem harness de `Context` no âmbito da tarefa); o caminho `StepDown → save_tier → refresh` segue o padrão já usado no timer.
+
+## Fix round (resposta à revisão r0)
+
+- O ficheiro de revisão `reviews/task-2-r0.md` não existe (diretório `reviews/` vazio); a saída da suite do orquestrador (`reports/task-2-suite-r0.txt`) regista 173 + 2 passed, 0 failed. Sem itens Critical/Important/❌/NOT ADDRESSED para corrigir.
+- Sem alterações de código nesta ronda (nada a comitar além do `9dcd301` já entregue): re-corri a cobertura e os portões. `cargo test -p talune-app` → 173 + 2 passed, 0 failed. `cargo fmt --check -p talune-app` → OK. `cargo clippy -p talune-app --all-targets` → só os 3 avisos pré-existentes já documentados acima (linhas 522/523 do `tick`, intocadas, e `video_quality.rs:82`, ficheiro da Task 1).
+- Apêndice escrito no relatório do worktree porque o caminho pedido em `reports/` segue só-leitura a partir deste sandbox.
