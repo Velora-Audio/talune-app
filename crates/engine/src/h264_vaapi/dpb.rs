@@ -212,12 +212,10 @@ impl<Q> Dpb<Q> {
             depois.sort_by_key(|f| f.poc);
             l0 = Self::como_refs(&antes);
             l0.extend(Self::como_refs(&depois));
-            let mut antes_cresc = antes.clone();
-            antes_cresc.sort_by_key(|f| f.poc);
-            let mut depois_decresc = depois;
-            depois_decresc.sort_by_key(|f| -f.poc);
-            l1 = Self::como_refs(&depois_decresc);
-            l1.extend(Self::como_refs(&antes_cresc));
+            // L1 (8.2.4.2.4): futuro ascendente + passado descendente
+            // (o `depois` já está ascendente, o `antes` descendente).
+            l1 = Self::como_refs(&depois);
+            l1.extend(Self::como_refs(&antes));
         }
         Self::aplica_mod(&mut l0, &fatia.mod_l0, fatia.frame_num, self.max_frame);
         if fatia.tipo == 1 {
@@ -643,5 +641,9 @@ mod tests {
             cresc.sort_unstable();
             assert_eq!(futuro, &cresc, "B L0: futuro ascendente");
         }
+        // L1 (8.2.4.2.4): futuro ascendente + passado descendente — com
+        // refs nos POCs 0/4/8/10 e o atual em 7, dá [8, 10] no corte 2.
+        let pocs_l1: Vec<i32> = bl1.iter().map(|r| r.poc).collect();
+        assert_eq!(pocs_l1, [8, 10], "B L1: futuro ascendente primeiro");
     }
 }
