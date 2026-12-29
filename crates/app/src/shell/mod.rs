@@ -811,16 +811,6 @@ enum LastFmFeito {
     Feito { falhas: u32, retry_ms: i64 },
 }
 
-/// Mostra só o começo da chave (`abcd••••`) ou `—` quando vazia: a
-/// chave nunca aparece inteira na tela.
-fn mascarar_chave(chave: &str) -> String {
-    if chave.is_empty() {
-        return "—".into();
-    }
-    let inicio: String = chave.chars().take(4).collect();
-    format!("{inicio}••••")
-}
-
 /// Eyebrow do detail: só artista exibe o selo; álbum/playlist/mix/faixa/vídeo
 /// não têm rótulo. O valor é só marcador de presença — o texto exibido vem de
 /// `Strings` (i18n) em cada ramo.
@@ -2465,11 +2455,9 @@ impl Shell {
             auth_busy: false,
             _auth_task: None,
             lastfm: {
-                let mut estado = crate::lastfm_auth::LastFmUi::with_session(
+                crate::lastfm_auth::LastFmUi::with_session(
                     crate::lastfm_auth::load_session().map(|s| s.name.clone()),
-                );
-                estado.secret_set = crate::lastfm_auth::load_secret().is_some();
-                estado
+                )
             },
             library_stats: None,
             contagens: None,
@@ -11520,6 +11508,12 @@ impl Shell {
 
     fn settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let logada = self.logada();
+        // Sem chave embutida no build, a seção do last.fm some da tela.
+        let lastfm_tem_chave = crate::lastfm_auth::embedded_credentials().is_some();
+        let lastfm_titulo = match &self.lastfm.session_user {
+            Some(usuario) => format!("{}{usuario}", self.strings.lastfm_connected_as),
+            None => "—".into(),
+        };
         let valor_conta = div()
             .text_size(px(12.0))
             .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
@@ -11999,117 +11993,31 @@ impl Shell {
                             ),
                         )),
                     ))
-                    .child(self.settings_section(
-                        self.strings.lastfm_title,
-                        self.strings.lastfm_sub,
-                        v_flex()
-                            .w_full()
-                            .child(self.settings_row(
-                                self.strings.lastfm_enable,
-                                self.strings.lastfm_enable_sub,
-                                self.settings_switch(
-                                    "toggle-lastfm",
-                                    self.settings.lastfm_enabled,
-                                    cx,
-                                    |this: &mut Shell, cx: &mut Context<Shell>| {
-                                        this.settings.lastfm_enabled =
-                                            !this.settings.lastfm_enabled;
-                                        let _ = this.persist_settings();
-                                        cx.notify();
-                                    },
-                                ),
-                            ))
-                            .child(self.settings_row(
-                                self.strings.lastfm_key,
-                                self.strings.lastfm_key_sub,
-                                h_flex()
-                                    .items_center()
-                                    .gap(px(6.0))
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                            .child(mascarar_chave(
-                                                &self.settings.lastfm_key,
-                                            )),
-                                    )
-                                    .child(self.settings_button(
-                                        "lastfm-paste-key",
-                                        self.strings.lastfm_paste,
+                    .when(lastfm_tem_chave, |d| {
+                        d.child(self.settings_section(
+                            self.strings.lastfm_title,
+                            self.strings.lastfm_sub,
+                            v_flex()
+                                .w_full()
+                                .child(self.settings_row(
+                                    self.strings.lastfm_enable,
+                                    self.strings.lastfm_enable_sub,
+                                    self.settings_switch(
+                                        "toggle-lastfm",
+                                        self.settings.lastfm_enabled,
                                         cx,
-                                        |this: &mut Shell, cx: &mut Context<Shell>| {
-                                            if let Some(item) = cx.read_from_clipboard()
-                                                && let Some(texto) = item.text()
-                                            {
-                                                let chave = texto.trim().to_string();
-                                                if !chave.is_empty() {
-                                                    this.settings.lastfm_key = chave;
-                                                    let _ = this.persist_settings();
-                                                }
-                                            }
-                                            cx.notify();
-                                        },
-                                    ))
-                                    .child(self.settings_button(
-                                        "lastfm-clear-key",
-                                        self.strings.lastfm_clear,
-                                        cx,
-                                        |this: &mut Shell, cx: &mut Context<Shell>| {
-                                            this.settings.lastfm_key.clear();
+                                        |this: &mut Shell,
+                                         cx: &mut Context<Shell>| {
+                                            this.settings.lastfm_enabled =
+                                                !this.settings.lastfm_enabled;
                                             let _ = this.persist_settings();
                                             cx.notify();
                                         },
-                                    )),
-                            ))
-                            .child(self.settings_row(
-                                self.strings.lastfm_secret,
-                                self.strings.lastfm_secret_sub,
-                                h_flex()
-                                    .items_center()
-                                    .gap(px(6.0))
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                            .child(if self.lastfm.secret_set {
-                                                "••••••••"
-                                            } else {
-                                                "—"
-                                            }),
-                                    )
-                                    .child(self.settings_button(
-                                        "lastfm-paste-secret",
-                                        self.strings.lastfm_paste,
-                                        cx,
-                                        |this: &mut Shell, cx: &mut Context<Shell>| {
-                                            if let Some(item) = cx.read_from_clipboard()
-                                                && let Some(texto) = item.text()
-                                            {
-                                                let segredo = texto.trim().to_string();
-                                                if crate::lastfm_auth::save_secret(&segredo) {
-                                                    this.lastfm.secret_set = true;
-                                                }
-                                            }
-                                            cx.notify();
-                                        },
-                                    ))
-                                    .child(self.settings_button(
-                                        "lastfm-clear-secret",
-                                        self.strings.lastfm_clear,
-                                        cx,
-                                        |this: &mut Shell, cx: &mut Context<Shell>| {
-                                            crate::lastfm_auth::clear_secret();
-                                            this.lastfm.secret_set = false;
-                                            cx.notify();
-                                        },
-                                    )),
-                            ))
-                            .child(self.settings_row(
-                                self.lastfm
-                                    .session_user
-                                    .as_deref()
-                                    .unwrap_or("—"),
-                                self.lastfm.login_error.as_deref().unwrap_or(""),
+                                    ),
+                                ))
+                                .child(self.settings_row(
+                                    lastfm_titulo.as_str(),
+                                    self.lastfm.login_error.as_deref().unwrap_or(""),
                                 if self.lastfm.session_user.is_some() {
                                     self.settings_button(
                                         "lastfm-disconnect",
@@ -12133,7 +12041,8 @@ impl Shell {
                                     .into_any_element()
                                 },
                             )),
-                    ))
+                        ))
+                    })
                     .child(self.settings_section(
                         "Sobre",
                         "Informações do cliente.",
@@ -12942,7 +12851,6 @@ impl Shell {
             return;
         }
         self.lastfm.io_busy = true;
-        let chave_api = self.settings.lastfm_key.clone();
         let dirs = self.dirs.clone();
         let album = (!faixa.album_title.is_empty()).then(|| faixa.album_title.clone());
         let meta = talune_lastfm::TrackMeta {
@@ -12963,7 +12871,7 @@ impl Shell {
             };
             let (Some(sessao), Some(client)) = (
                 crate::lastfm_auth::load_session(),
-                crate::lastfm_auth::login_client(&chave_api),
+                crate::lastfm_auth::embedded_client(),
             ) else {
                 return LastFmFeito::Espera;
             };
@@ -13026,9 +12934,9 @@ impl Shell {
         if self.lastfm.login_busy {
             return;
         }
-        let Some(client) = crate::lastfm_auth::login_client(&self.settings.lastfm_key) else {
-            self.lastfm.login_error = Some(self.strings.lastfm_need_key.to_string());
-            cx.notify();
+        // Sem chave embutida a seção nem aparece; o guarda só
+        // evita um login impossível se algo mudar no futuro.
+        let Some(client) = crate::lastfm_auth::embedded_client() else {
             return;
         };
         self.lastfm.login_busy = true;
@@ -13079,7 +12987,7 @@ impl Shell {
     }
 
     /// Desconecta o last.fm e limpa tudo: sessão do cofre, armação,
-    /// fila pendente e backoff (a chave e o segredo ficam).
+    /// fila pendente e backoff (as credenciais embutidas ficam).
     fn lastfm_logout(&mut self) {
         crate::lastfm_auth::clear_session();
         self.lastfm.arm.disarm();
@@ -16952,17 +16860,6 @@ impl Render for Shell {
 }
 
 #[cfg(test)]
-mod tests_lastfm {
-    use super::mascarar_chave;
-
-    #[test]
-    fn chave_mascarada_mostra_só_o_começo() {
-        assert_eq!(mascarar_chave(""), "—");
-        assert_eq!(mascarar_chave("ab"), "ab••••");
-        assert_eq!(mascarar_chave("abcdefgh"), "abcd••••");
-    }
-}
-
 #[cfg(test)]
 mod tests_dispositivos_audio {
     use super::dispositivos_audio;
