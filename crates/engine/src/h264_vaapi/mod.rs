@@ -423,15 +423,23 @@ impl Drop for GuardaVa {
 /// (0 quando não houve chamada — erro de sintaxe ou decisão de cair).
 /// O erro público segue [`H264Error::Unsupported`]; o motivo existe só
 /// para diagnóstico (log, `TALUNE_VAAPI_TRACE=1` e o pânico do teste).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct MotivoVaapi {
     etapa: &'static str,
     status: c_int,
+    /// Os argumentos da chamada que falhou (só a sessão preenche, via
+    /// [`FalhaVa::com_argumentos`): perfil, tamanhos, ids — para o diff
+    /// contra a sonda C de referência (`.sdd-out/va-probe-ref.c`).
+    detalhe: String,
 }
 
 impl std::fmt::Display for MotivoVaapi {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} (status VA {})", self.etapa, self.status)
+        write!(f, "{} (status VA {})", self.etapa, self.status)?;
+        if !self.detalhe.is_empty() {
+            write!(f, " [{}]", self.detalhe)?;
+        }
+        Ok(())
     }
 }
 
@@ -448,7 +456,11 @@ impl FalhaVa {
     fn va(etapa: &'static str, status: c_int) -> Self {
         Self {
             erro: H264Error::Unsupported,
-            motivo: MotivoVaapi { etapa, status },
+            motivo: MotivoVaapi {
+                etapa,
+                status,
+                detalhe: String::new(),
+            },
         }
     }
 
@@ -456,8 +468,19 @@ impl FalhaVa {
     fn passo(etapa: &'static str, erro: H264Error) -> Self {
         Self {
             erro,
-            motivo: MotivoVaapi { etapa, status: 0 },
+            motivo: MotivoVaapi {
+                etapa,
+                status: 0,
+                detalhe: String::new(),
+            },
         }
+    }
+
+    /// Anexa os argumentos da chamada ao motivo (diagnóstico da sessão:
+    /// o texto sai no log, no trace e no pânico do teste de GPU).
+    fn com_argumentos(mut self, argumentos: impl Into<String>) -> Self {
+        self.motivo.detalhe = argumentos.into();
+        self
     }
 }
 
@@ -767,6 +790,7 @@ impl VaapiDecoder {
         if atrib.valor & VA_RT_FORMAT_YUV420 == 0 {
             return Err(FalhaVa::passo("formato_yuv420", H264Error::Unsupported));
         }
+        let suportados = atrib.valor;
         atrib.valor = VA_RT_FORMAT_YUV420;
         let mut config = VA_INVALID_ID;
         // SAFETY: perfil sondado com VLD; `config` recebe o id criado.
@@ -774,7 +798,10 @@ impl VaapiDecoder {
             (funcoes.cria_config)(ecra, perfil, VA_ENTRYPOINT_VLD, &mut atrib, 1, &mut config)
         };
         if st != 0 || config == VA_INVALID_ID {
-            return Err(FalhaVa::va("vaCreateConfig", st));
+            return Err(FalhaVa::va("vaCreateConfig", st).com_argumentos(format!(
+                "perfil={perfil} entrypoint={VA_ENTRYPOINT_VLD} atrib_tipo={} atrib_valor={:#x} suportados={suportados:#x} n=1 config={config:#x}",
+                atrib.tipo, atrib.valor,
+            )));
         }
         let mut surfaces = vec![VA_INVALID_ID; N_SURFACES as usize];
         // SAFETY: config válido; o vetor recebe os ids das surfaces.
@@ -795,7 +822,10 @@ impl VaapiDecoder {
             unsafe {
                 (funcoes.destroi_config)(ecra, config);
             }
-            return Err(FalhaVa::va("vaCreateSurfaces", st));
+            return Err(FalhaVa::va("vaCreateSurfaces", st).com_argumentos(format!(
+                "formato={VA_RT_FORMAT_YUV420:#x} {largura}x{altura} n={N_SURFACES} ids=[{}]",
+                texto_ids(&surfaces),
+            )));
         }
         let mut contexto = VA_INVALID_ID;
         // SAFETY: config e surfaces válidos; `contexto` recebe o id.
@@ -817,7 +847,10 @@ impl VaapiDecoder {
                 (funcoes.destroi_surfaces)(ecra, surfaces.as_mut_ptr(), N_SURFACES as c_int);
                 (funcoes.destroi_config)(ecra, config);
             }
-            return Err(FalhaVa::va("vaCreateContext", st));
+            return Err(FalhaVa::va("vaCreateContext", st).com_argumentos(format!(
+                "config={config:#x} {largura}x{altura} flag={VA_PROGRESSIVE} n={N_SURFACES} ids=[{}] contexto={contexto:#x}",
+                texto_ids(&surfaces),
+            )));
         }
         let livres = surfaces.clone();
         self.sessao = Some(Sessao {
@@ -872,6 +905,16 @@ impl VaapiDecoder {
             sessao.livres.push(surface);
         }
     }
+}
+
+/// Os ids VA em texto (puro, testado sem GPU): uma linha com os ids
+/// em decimal, como a sonda C imprime (`%u`) — id 0 é válido, só
+/// `u32::MAX` (`VA_INVALID_ID`) indica falha.
+fn texto_ids(ids: &[u32]) -> String {
+    ids.iter()
+        .map(std::string::ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Tamanho codificado do SPS (puro, testado sem GPU): macroblocos ×
@@ -935,7 +978,7 @@ impl VaapiDecoder {
                 Ok(pronto)
             }
             Err(falha) => {
-                self.ultimo_motivo = Some(falha.motivo);
+                self.ultimo_motivo = Some(falha.motivo.clone());
                 log::warn!(target: "talune_app::perf", "vaapi: {} [{:?}]", falha.motivo, falha.erro);
                 if std::env::var("TALUNE_VAAPI_TRACE").as_deref() == Ok("1") {
                     eprintln!("[talune vaapi] {} [{:?}]", falha.motivo, falha.erro);
@@ -948,7 +991,7 @@ impl VaapiDecoder {
     /// Texto do último motivo (p/ o pânico do teste de equivalência).
     #[allow(dead_code)]
     fn motivo_texto(&self) -> String {
-        match self.ultimo_motivo {
+        match self.ultimo_motivo.as_ref() {
             Some(motivo) => motivo.to_string(),
             None => "sem motivo registrado".to_string(),
         }
@@ -1915,13 +1958,34 @@ mod tests {
         let chamada = MotivoVaapi {
             etapa: "vaCreateConfig",
             status: -1,
+            detalhe: String::new(),
         };
         assert_eq!(chamada.to_string(), "vaCreateConfig (status VA -1)");
         let sintaxe = MotivoVaapi {
             etapa: "parse_sps",
             status: 0,
+            detalhe: String::new(),
         };
         assert_eq!(sintaxe.to_string(), "parse_sps (status VA 0)");
+    }
+
+    #[test]
+    fn texto_ids_imprime_como_a_sonda() {
+        // Decimal como o `%u` da sonda C; o 0 aparece (id válido).
+        assert_eq!(texto_ids(&[0, 1, 42]), "0 1 42");
+        assert_eq!(texto_ids(&[VA_INVALID_ID]), "4294967295");
+        assert_eq!(texto_ids(&[]), "");
+    }
+
+    #[test]
+    fn motivo_com_argumentos_mostra_no_texto() {
+        // O motivo da sessão carrega os argumentos da chamada que
+        // falhou, para o diff contra a sonda C (orquestrador roda a GPU).
+        let falha = FalhaVa::va("vaCreateContext", 2).com_argumentos("config=1 640x640 flag=1 n=20");
+        assert_eq!(
+            falha.motivo.to_string(),
+            "vaCreateContext (status VA 2) [config=1 640x640 flag=1 n=20]"
+        );
     }
 
     #[test]
@@ -1941,7 +2005,7 @@ mod tests {
         let au = [0, 0, 0, 1, 0x41, 0xAA, 0xBB];
         let erro = falso.decode(&au).unwrap_err();
         assert_eq!(erro, H264Error::Unsupported);
-        let motivo = falso.ultimo_motivo.expect("falha registra o motivo");
+        let motivo = falso.ultimo_motivo.clone().expect("falha registra o motivo");
         assert_eq!(motivo.etapa, "parametros");
         assert_eq!(motivo.status, 0);
         assert!(falso.motivo_texto().contains("parametros"));
@@ -2120,7 +2184,7 @@ mod tests {
         let aus = divide_em_aus(&bytes);
         let erro = falso.decode(aus[0]).unwrap_err();
         assert_eq!(erro, H264Error::Unsupported);
-        let motivo = falso.ultimo_motivo.expect("falha registra o motivo");
+        let motivo = falso.ultimo_motivo.clone().expect("falha registra o motivo");
         assert_eq!(motivo.etapa, "perfil_va");
     }
 
