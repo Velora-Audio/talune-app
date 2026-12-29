@@ -372,11 +372,11 @@ fn main() {
         log::info!(target: "talune_app::perf", "GPU dedicada preferida: DRI_PRIME=1 aplicado");
     }
 
-    let gpu_label = if applied_dri_prime {
-        "automática (DRI_PRIME=1)".to_string()
-    } else {
-        "padrão do sistema".to_string()
-    };
+    // A linha "GPU" mostra o adaptador, nunca variável de ambiente. O
+    // nome do adaptador só existe depois da primeira janela (o contexto
+    // wgpu é `None` antes dela, ver `note_gpu_context` em `vendor/`),
+    // então aqui vale o rótulo padrão.
+    let gpu_label = gpu::gpu_display_label(None);
     // `--minimized`: abre já minimizado (entrada de autostart da bandeja).
     let minimizado = args.iter().any(|a| a == "--minimized");
 
