@@ -423,7 +423,11 @@ fn main() {
         .with_quit_mode(quit_mode)
         .run(move |cx| {
             gpui_kit::init(cx);
-            theme::init(cx, theme::native::snapshot(), app_settings.accent_system);
+            theme::init(
+                cx,
+                theme::native::snapshot(),
+                app_settings.accent_system && settings::accent_system_supported(),
+            );
             spawn_native_watcher(cx);
             http::install(cx);
 

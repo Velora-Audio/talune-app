@@ -11750,25 +11750,31 @@ impl Shell {
                                     },
                                 ),
                             ))
-                            .child(self.settings_row(
-                                self.strings.accent_system_title,
-                                self.strings.accent_system_sub,
-                                self.settings_switch(
-                                    "toggle-accent-system",
-                                    self.settings.accent_system,
-                                    cx,
-                                    |this: &mut Shell, cx: &mut Context<Shell>| {
-                                        this.settings.accent_system =
-                                            !this.settings.accent_system;
-                                        crate::theme::set_accent_enabled(
+                            .when(
+                                crate::settings::accent_system_supported(),
+                                |d| {
+                                    d.child(self.settings_row(
+                                        self.strings.accent_system_title,
+                                        self.strings.accent_system_sub,
+                                        self.settings_switch(
+                                            "toggle-accent-system",
+                                            self.settings.accent_system,
                                             cx,
-                                            this.settings.accent_system,
-                                        );
-                                        let _ = this.persist_settings();
-                                        cx.notify();
-                                    },
-                                ),
-                            ))
+                                            |this: &mut Shell,
+                                             cx: &mut Context<Shell>| {
+                                                this.settings.accent_system =
+                                                    !this.settings.accent_system;
+                                                crate::theme::set_accent_enabled(
+                                                    cx,
+                                                    this.settings.accent_system,
+                                                );
+                                                let _ = this.persist_settings();
+                                                cx.notify();
+                                            },
+                                        ),
+                                    ))
+                                },
+                            )
                             .child(self.settings_row(
                                 "Selo de qualidade",
                                 "Mostra o selo de qualidade do áudio no tocador. Desligado esconde o selo.",
