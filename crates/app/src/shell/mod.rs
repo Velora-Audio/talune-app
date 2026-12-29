@@ -132,6 +132,11 @@ fn cover_shown(view: &View) -> bool {
     !matches!(view, View::NowPlaying)
 }
 
+/// O now-playing mostra letras à frente: a aba Lyrics aberta.
+fn now_showing_lyrics(view: &View, tab: Option<NowPlayingTab>) -> bool {
+    matches!(view, View::NowPlaying) && tab == Some(NowPlayingTab::Lyrics)
+}
+
 /// Se a resposta da letra vale: foi pedida para `id` e a faixa atual
 /// ainda é `id`. A resposta de uma faixa trocada some, não sobrescreve.
 fn resposta_letra_valida(pedida: Option<u64>, atual: Option<u64>, id: u64) -> bool {
@@ -214,10 +219,129 @@ fn aba_letras_visivel(lyrics: Option<&talune_model::Lyrics>, loading: bool, fail
     loading || failed || lyrics.is_some()
 }
 
-/// O lado da capa do now-playing fullscreen (TidalFast): o menor entre
-/// dois terços da altura e a largura menos o respiro lateral.
-fn now_playing_cover_lado(altura: f32, largura: f32) -> f32 {
-    (altura * 0.667).min(largura - 210.0)
+/// A aba ativa do now-playing em tela cheia (TidalFast): `None` é só
+/// a capa centrada; com aba, capa à esquerda e coluna à direita.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NowPlayingTab {
+    Similar,
+    Credits,
+    Lyrics,
+}
+
+/// A semente da rádio de um card: a faixa ou o artista corrente.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NpRadio {
+    Track(u64),
+    Artist(u64),
+}
+
+/// Um retângulo do placement, em pixels lógicos a partir do topo
+/// esquerdo da área (a área já desconta fila aberta e titlebar).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NpRect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+/// Onde a capa e a coluna da aba vão (TidalFast `place`): `None` sem
+/// capa (área estreita com aba) ou sem coluna (só a capa).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NpPlacement {
+    cover: Option<NpRect>,
+    content: Option<NpRect>,
+}
+
+/// Com aba, a capa abaixo disto some e a coluna ocupa sozinha.
+const NP_NO_COVER_BELOW: f32 = 160.0;
+/// A fileira das pills no topo: 15 de margem, 30 de altura.
+const NP_HEADER_H: f32 = 45.0;
+/// O cinza do texto secundário da vista (`#b4b4b8` do TIDAL).
+const NP_GREY: u32 = 0xB4B4B8FF;
+/// O ciano dos artistas seguidos (o jeito do TIDAL).
+const NP_CYAN: u32 = 0x33FFEEFF;
+/// O giro do fundo: 360°/min tocando; a costa da pausa soma 30° em 1,5 s.
+const NP_SPIN_DPS: f32 = 6.0;
+const NP_COAST_DEGREES: f32 = 30.0;
+const NP_COAST_SECS: f32 = 1.5;
+/// O crossfade da tira nova sobre a velha, em segundos.
+const NP_FADE_SECS: f32 = 0.65;
+/// A escala do quadrado pausado e tocando (1,2 s entre elas).
+const NP_SCALE_PAUSED: f32 = 1.18;
+const NP_SCALE_PLAYING: f32 = 1.26;
+const NP_SCALE_SECS: f32 = 1.2;
+/// O lado do quadrado do fundo, em vmax (40 do TIDAL × upscale 4).
+const NP_SIDE_VMAX: f32 = 1.6;
+
+/// A costa do giro depois da pausa: de `from`, começando em `started`.
+#[derive(Clone, Copy, Debug)]
+struct NpCoast {
+    from: f32,
+    started: std::time::Instant,
+}
+
+/// Ease-out cúbico: `1 - (1 - t)^3` (a costa, a escala, o fade).
+fn np_ease_out_cubic(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+/// O layout medido do TIDAL numa área de `largura` por `altura` (a
+/// área inclui a faixa da barra, sobre a qual a capa centraliza; o pé
+/// da coluna é `fundo_conteudo`, acima da barra): sozinha, a capa é o
+/// menor entre dois terços da altura útil e a largura menos o respiro
+/// lateral; com aba, metade da largura menos 320 (ou 63,2% da altura
+/// útil), e a coluna vai de 42,25% + 171 até a margem de 12,15%.
+fn now_playing_place(
+    largura: f32,
+    altura: f32,
+    chrome: f32,
+    fundo_conteudo: f32,
+    com_aba: bool,
+) -> NpPlacement {
+    let altura_util = (altura - chrome).max(0.0);
+    let centro_y = chrome + altura_util / 2.0;
+    if !com_aba {
+        let lado = (altura_util * 0.667).min(largura - 210.0).max(0.0);
+        return NpPlacement {
+            cover: Some(NpRect {
+                x: (largura - lado) / 2.0,
+                y: centro_y - lado / 2.0,
+                w: lado,
+                h: lado,
+            }),
+            content: None,
+        };
+    }
+    let margem = largura * 0.1215;
+    let lado = (largura * 0.5 - 320.0).min(altura_util * 0.632).max(0.0);
+    let vao = 128.0 - largura * 0.0188;
+    let (cover, esquerda) = if lado < NP_NO_COVER_BELOW {
+        (None, 58.0)
+    } else {
+        let esquerda = largura * 0.4225 + 171.0;
+        (
+            Some(NpRect {
+                x: esquerda - vao - lado,
+                y: centro_y - lado / 2.0,
+                w: lado,
+                h: lado,
+            }),
+            esquerda,
+        )
+    };
+    let direita = (largura - margem).min(esquerda + 900.0);
+    let topo = chrome + NP_HEADER_H + 44.0;
+    NpPlacement {
+        cover,
+        content: Some(NpRect {
+            x: esquerda,
+            y: topo,
+            w: (direita - esquerda).max(0.0),
+            h: (fundo_conteudo - topo).max(0.0),
+        }),
+    }
 }
 
 /// Faixa do álbum aberto no Detail (com id, para tocar da linha).
@@ -485,8 +609,41 @@ pub struct Shell {
     lyrics_panel_open: bool,
     /// O painel/tela cheia acompanha a linha ativa.
     lyrics_following: bool,
-    /// O now-playing mostra a aba de letras no lugar da capa.
-    now_lyrics_open: bool,
+    /// A aba ativa do now-playing em tela cheia (`None` é só a capa
+    /// centrada, como no TIDAL sem pill selecionada).
+    now_tab: Option<NowPlayingTab>,
+    /// As faixas sugeridas da aba Similar e a faixa que as pediu.
+    now_similar: Vec<talune_model::Track>,
+    now_similar_for: Option<u64>,
+    now_similar_loading: bool,
+    now_similar_failed: Option<String>,
+    /// A rádio do artista (colagem do card + play direto), pelo artista.
+    now_artist_radio: Vec<talune_model::Track>,
+    now_artist_radio_for: Option<u64>,
+    /// Os créditos da aba Credits e a faixa que os pediu.
+    now_credits: Vec<talune_model::Credit>,
+    now_credits_for: Option<u64>,
+    now_credits_loading: bool,
+    now_credits_failed: Option<String>,
+    /// A tira do fundo giratório e a anterior (crossfade), com a capa pedida.
+    np_strip: Option<crate::np_backdrop::Strip>,
+    np_strip_prev: Option<crate::np_backdrop::Strip>,
+    np_strip_for: Option<String>,
+    np_fade_started: Option<std::time::Instant>,
+    /// O ângulo do giro (graus), a costa da pausa e o último frame.
+    np_angle: f32,
+    np_coast: Option<NpCoast>,
+    np_last_frame: Option<std::time::Instant>,
+    np_was_playing: bool,
+    /// A escala atual do quadrado e de onde ela vem (1,2 s até o alvo).
+    np_scale: f32,
+    np_scale_from: f32,
+    np_scale_t0: Option<std::time::Instant>,
+    np_scale_playing: bool,
+    /// O relógio do giro: token da task de 30 Hz e se ela está de pé.
+    np_anim_timer: u64,
+    np_anim_live: bool,
+    _np_anim_task: Option<Task<()>>,
     /// A rolagem do painel/aba de letras.
     lyrics_scroll: gpui_kit::ScrollHandle,
     /// A física do seguir (o `render` a bombeia a cada frame).
@@ -530,7 +687,7 @@ pub struct Shell {
     player_cover_track: Option<u64>,
     /// Cache álbum → `videoCover` (o detail e a faixa atual alimentam).
     album_video_covers: std::collections::HashMap<u64, Option<String>>,
-    cover_loop: Option<crate::video_cover::CoverStream>,
+    cover_loop: Option<crate::video_cover::CoverPlayer>,
     cover_cancel: Option<Arc<AtomicBool>>,
     cover_timer: u64,
     _cover_task: Option<Task<()>>,
@@ -2233,7 +2390,32 @@ impl Shell {
             lyrics_failed: None,
             lyrics_panel_open: false,
             lyrics_following: true,
-            now_lyrics_open: false,
+            now_tab: None,
+            now_similar: Vec::new(),
+            now_similar_for: None,
+            now_similar_loading: false,
+            now_similar_failed: None,
+            now_artist_radio: Vec::new(),
+            now_artist_radio_for: None,
+            now_credits: Vec::new(),
+            now_credits_for: None,
+            now_credits_loading: false,
+            now_credits_failed: None,
+            np_strip: None,
+            np_strip_prev: None,
+            np_strip_for: None,
+            np_fade_started: None,
+            np_angle: 0.0,
+            np_coast: None,
+            np_last_frame: None,
+            np_was_playing: false,
+            np_scale: NP_SCALE_PAUSED,
+            np_scale_from: NP_SCALE_PAUSED,
+            np_scale_t0: None,
+            np_scale_playing: false,
+            np_anim_timer: 0,
+            np_anim_live: false,
+            _np_anim_task: None,
             lyrics_scroll: gpui_kit::ScrollHandle::new(),
             lyrics_spring: lyrics_follow::Spring::default(),
             lyrics_snap: false,
@@ -2607,7 +2789,60 @@ impl Shell {
         }
         // A fonte do loop muda com a tela (detail vs faixa atual).
         self.refresh_cover_loop(cx);
+        // O relógio do giro vive com a vista: entrar liga, sair aposenta.
+        if matches!(self.view, View::NowPlaying) {
+            if !self.np_anim_live {
+                self.np_anim_timer = self.np_anim_timer.wrapping_add(1);
+                self.np_anim_live = true;
+                let timer = self.np_anim_timer;
+                self.spawn_np_anim_timer(cx, timer);
+            }
+        } else {
+            self.np_anim_timer = self.np_anim_timer.wrapping_add(1);
+            self.np_anim_live = false;
+        }
         cx.notify();
+    }
+
+    /// O relógio do giro: 30 tiques por segundo enquanto a vista está
+    /// aberta; cada tique repinta se algo se move (giro visível, costa,
+    /// escala ou fade). Por task com token (o padrão do `cover_timer`):
+    /// sair da vista ou trocar o token aposenta a task. Os 30 Hz bastam
+    /// (o ângulo anda em passos de 1/30 s) e evitam o repaint dobrado do
+    /// `request_animation_frame` a 60 Hz sobre os 30 decodes/s do vídeo.
+    fn spawn_np_anim_timer(&mut self, cx: &mut Context<Self>, timer: u64) {
+        self._np_anim_task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs_f64(1.0 / 30.0))
+                    .await;
+                let keep = this
+                    .update(cx, |shell, cx| {
+                        // Sair da vista (por qualquer caminho) aposenta e
+                        // libera o respawn; token trocado é outra task viva.
+                        if shell.view != View::NowPlaying {
+                            shell.np_anim_live = false;
+                            return false;
+                        }
+                        if shell.np_anim_timer != timer {
+                            return false;
+                        }
+                        let tocando = shell.playing && shell.current_track.is_some();
+                        let gira = shell.np_strip.is_some() && tocando && !cx.reduce_motion();
+                        let transicao = shell.np_coast.is_some()
+                            || shell.np_fade_started.is_some()
+                            || shell.np_scale_t0.is_some();
+                        if gira || transicao {
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep {
+                    break;
+                }
+            }
+        }));
     }
 
     fn logada(&self) -> bool {
@@ -2628,9 +2863,9 @@ impl Shell {
 
     fn wanted_cover_url(&self) -> Option<String> {
         // Fonte e qualidade pela superfície: detail anima com o álbum
-        // aberto, now-playing fullscreen com a faixa atual (no teto de
-        // 1280, sem downscale); na barra/pill (e nas telas sem capa
-        // grande) nenhum loop é carregado por ora.
+        // aberto, now-playing fullscreen com a faixa atual (em 1280, que
+        // cobre os ~700px pintados 1:1, sem downscale); na barra/pill
+        // (e nas telas sem capa grande) nenhum loop é carregado por ora.
         let surface = self.cover_surface();
         let uuid = crate::video_cover::surface_uuid(
             surface,
@@ -2798,7 +3033,7 @@ impl Shell {
                         .as_ref()
                         .is_some_and(|c| c.load(Ordering::Relaxed));
                     if !cancelled && shell.wanted_cover_url().as_deref() == Some(stream.url()) {
-                        shell.cover_loop = Some(stream);
+                        shell.cover_loop = Some(crate::video_cover::CoverPlayer::new(stream));
                         shell.cover_timer = shell.cover_timer.wrapping_add(1);
                         let timer = shell.cover_timer;
                         shell.spawn_cover_timer(cx, timer);
@@ -2846,7 +3081,7 @@ impl Shell {
                         let mudou = shell
                             .cover_loop
                             .as_mut()
-                            .is_some_and(|stream| stream.show_elapsed(started.elapsed()));
+                            .is_some_and(|stream| stream.tick());
                         if mudou {
                             cx.notify();
                         }
@@ -12105,7 +12340,8 @@ impl Shell {
         let Some(lyrics) = &self.lyrics else {
             return;
         };
-        if !(self.lyrics_panel_open || self.now_lyrics_open) || !lyrics.synced || !self.playing {
+        let aba = now_showing_lyrics(&self.view, self.now_tab);
+        if !(self.lyrics_panel_open || aba) || !lyrics.synced || !self.playing {
             return;
         }
         let pos_ms = (self.position_secs.max(0.0) * 1000.0) as u32;
@@ -12140,7 +12376,8 @@ impl Shell {
             .map(|antes| agora.duration_since(antes).as_secs_f32())
             .unwrap_or(1.0 / 60.0);
         self.lyrics_last_pump = Some(agora);
-        if !self.lyrics_following || !(self.lyrics_panel_open || self.now_lyrics_open) {
+        let aba = now_showing_lyrics(&self.view, self.now_tab);
+        if !self.lyrics_following || !(self.lyrics_panel_open || aba) {
             return;
         }
         let pronta = self
@@ -13206,7 +13443,7 @@ impl Shell {
                                     .text_size(px(12.0))
                                     .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.now_lyrics_open = true;
+                                        this.set_now_tab(Some(NowPlayingTab::Lyrics), cx);
                                         this.go_to(View::NowPlaying, cx);
                                     }))
                                     .child(self.strings.lyrics_expand),
@@ -13440,281 +13677,1247 @@ impl Shell {
         fileiras
     }
 
-    fn now_playing(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let titulo = self
-            .current_track
-            .as_ref()
-            .map(|c| c.title.clone())
-            .unwrap_or_else(|| "Nada tocando".into());
-        let artista = self
-            .current_track
-            .as_ref()
-            .map(|c| c.artist.clone())
-            .unwrap_or_else(|| "Escolha uma faixa".into());
-        let capa_url = self.current_track.as_ref().and_then(|c| c.cover.clone());
-        let loop_frame = self.cover_frame();
-        let duracao = self
-            .current_track
-            .as_ref()
-            .map(|c| f64::from(c.duration_secs))
-            .unwrap_or(0.0);
-        let viewport = window.viewport_size();
-        let lado = now_playing_cover_lado(viewport.height.as_f32(), viewport.width.as_f32());
-        let largura_janela = viewport.width.as_f32();
-        // A aba de letras aparece com palavras, carregando ou erro; com
-        // ela já pedida, fica para poder fechar.
-        let mostra_aba_letras = aba_letras_visivel(
+    /// As abas que a faixa oferece: Similar e Credits sempre; Lyrics com
+    /// palavras, a caminho ou falha (a instrumental some com a aba).
+    fn now_tabs(&self) -> Vec<NowPlayingTab> {
+        let mut tabs = vec![NowPlayingTab::Similar, NowPlayingTab::Credits];
+        let palavras = aba_letras_visivel(
             self.lyrics.as_ref(),
             self.lyrics_loading,
             self.lyrics_failed.is_some(),
-        ) || self.now_lyrics_open;
-        let capa = div()
-            .w(px(lado))
-            .h(px(lado))
-            .flex_shrink_0()
-            .relative()
-            .rounded(px(0.0))
-            .shadow_lg()
-            .overflow_hidden()
-            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
-            .when_some(capa_url.clone(), |d, url| {
-                d.child(
+        ) && !self.lyrics.as_ref().is_some_and(|l| l.instrumental);
+        if palavras {
+            tabs.push(NowPlayingTab::Lyrics);
+        }
+        tabs
+    }
+
+    /// Troca a aba do now-playing (o header alterna sozinho); abrir Lyrics
+    /// liga o seguir e pede a letra quando ela ainda não veio.
+    fn set_now_tab(&mut self, tab: Option<NowPlayingTab>, cx: &mut Context<Self>) {
+        self.now_tab = tab;
+        if tab == Some(NowPlayingTab::Lyrics) {
+            self.lyrics_following = true;
+            self.lyrics_spring.release();
+            self.lyrics_snap = true;
+            if self.lyrics.is_none() && !self.lyrics_loading {
+                self.fetch_lyrics_current(cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Pede as sugeridas da faixa corrente para a aba Similar; a resposta
+    /// de outra faixa some, não sobrescreve.
+    fn fetch_now_similar(&mut self, cx: &mut Context<Self>) {
+        let (Some(api), Some(id)) = (self.api.clone(), self.current_track.as_ref().map(|c| c.id))
+        else {
+            return;
+        };
+        if self.now_similar_loading || self.now_similar_for == Some(id) {
+            return;
+        }
+        self.now_similar_for = Some(id);
+        self.now_similar_loading = true;
+        self.now_similar_failed = None;
+        cx.notify();
+        let load =
+            crate::runtime::spawn(
+                async move { api.track_radio(talune_model::TrackId(id), 25).await },
+            );
+        cx.spawn(async move |this, cx| match load.await {
+            Ok(Ok(faixas)) => {
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.now_similar_for == Some(id)
+                        && shell.current_track.as_ref().is_some_and(|c| c.id == id)
+                    {
+                        shell.now_similar = faixas;
+                        shell.now_similar_loading = false;
+                        cx.notify();
+                    }
+                });
+            }
+            Ok(Err(error)) => {
+                let mensagem = error.to_string();
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.now_similar_for == Some(id)
+                        && shell.current_track.as_ref().is_some_and(|c| c.id == id)
+                    {
+                        shell.now_similar_loading = false;
+                        shell.now_similar_failed = Some(mensagem);
+                        cx.notify();
+                    }
+                });
+            }
+            Err(_) => {
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.now_similar_for == Some(id) {
+                        shell.now_similar_loading = false;
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Pede os créditos da faixa corrente para a aba Credits; a resposta
+    /// de outra faixa some, não sobrescreve.
+    fn fetch_now_credits(&mut self, cx: &mut Context<Self>) {
+        let (Some(api), Some(id)) = (self.api.clone(), self.current_track.as_ref().map(|c| c.id))
+        else {
+            return;
+        };
+        if self.now_credits_loading || self.now_credits_for == Some(id) {
+            return;
+        }
+        self.now_credits_for = Some(id);
+        self.now_credits_loading = true;
+        self.now_credits_failed = None;
+        cx.notify();
+        let load =
+            crate::runtime::spawn(
+                async move { api.track_credits(talune_model::TrackId(id)).await },
+            );
+        cx.spawn(async move |this, cx| match load.await {
+            Ok(Ok(creditos)) => {
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.now_credits_for == Some(id)
+                        && shell.current_track.as_ref().is_some_and(|c| c.id == id)
+                    {
+                        shell.now_credits = creditos;
+                        shell.now_credits_loading = false;
+                        cx.notify();
+                    }
+                });
+            }
+            Ok(Err(error)) => {
+                let mensagem = error.to_string();
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.now_credits_for == Some(id)
+                        && shell.current_track.as_ref().is_some_and(|c| c.id == id)
+                    {
+                        shell.now_credits_loading = false;
+                        shell.now_credits_failed = Some(mensagem);
+                        cx.notify();
+                    }
+                });
+            }
+            Err(_) => {
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.now_credits_for == Some(id) {
+                        shell.now_credits_loading = false;
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Pede a rádio do artista para o card da Similar (colagem + play
+    /// direto); falha silenciosa, o card segura com a arte corrente.
+    fn fetch_now_artist_radio(&mut self, artist_id: u64, cx: &mut Context<Self>) {
+        if self.now_artist_radio_for == Some(artist_id) {
+            return;
+        }
+        self.now_artist_radio_for = Some(artist_id);
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        let load = crate::runtime::spawn(async move {
+            api.artist_radio(talune_model::ArtistId(artist_id), 25)
+                .await
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(faixas)) = load.await {
+                let _ = this.update(cx, |shell, cx| {
+                    let atual = shell
+                        .current_track
+                        .as_ref()
+                        .and_then(|c| c.artist_ids.first().copied());
+                    if shell.now_artist_radio_for == Some(artist_id) && atual == Some(artist_id) {
+                        shell.now_artist_radio = faixas;
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// A aba Similar: os cards das rádios (faixa e artista) e as faixas
+    /// sugeridas; clicar toca no contexto da rádio.
+    fn now_similar_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let coluna = v_flex()
+            .w_full()
+            .pb(px(24.0))
+            .child(
+                div()
+                    .text_size(px(18.0))
+                    .font_weight(gpui_kit::FontWeight::BOLD)
+                    .text_color(gpui_kit::rgba(0xFFFFFFFF))
+                    .child(self.strings.mixes_radio),
+            )
+            .child(div().h(px(14.0)))
+            .child(self.np_radio_cards(cx))
+            .child(div().h(px(40.0)))
+            .child(
+                div()
+                    .text_size(px(16.0))
+                    .font_weight(gpui_kit::FontWeight::BOLD)
+                    .text_color(gpui_kit::rgba(0xFFFFFFFF))
+                    .child(self.strings.suggested_tracks),
+            )
+            .child(div().h(px(12.0)));
+        if self.now_similar_loading && self.now_similar.is_empty() {
+            let mut esqueleto = v_flex().w_full().gap(px(8.0));
+            for i in 0..6 {
+                esqueleto = esqueleto.child(
+                    div()
+                        .id(format!("np-similar-skel-{i}"))
+                        .child(skeleton_block(260.0, 52.0)),
+                );
+            }
+            return coluna.child(esqueleto).into_any_element();
+        }
+        if let Some(falha) = &self.now_similar_failed {
+            let pedida = self.current_track.as_ref().map(|c| c.id);
+            return coluna
+                .child(
+                    v_flex()
+                        .w_full()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                                .child(falha.clone()),
+                        )
+                        .child(
+                            div()
+                                .id("np-similar-retry")
+                                .cursor_pointer()
+                                .text_size(px(12.0))
+                                .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if this.current_track.as_ref().map(|c| c.id) == pedida {
+                                        this.now_similar_for = None;
+                                        this.now_similar_failed = None;
+                                        this.fetch_now_similar(cx);
+                                    }
+                                }))
+                                .child(self.strings.search_retry),
+                        ),
+                )
+                .into_any_element();
+        }
+        if self.now_similar.is_empty() {
+            return coluna
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                        .child(self.strings.tracks_empty),
+                )
+                .into_any_element();
+        }
+        let faixas = self.now_similar.clone();
+        let contexto = format!(
+            "talune://radio/track/{}",
+            self.current_track.as_ref().map(|c| c.id).unwrap_or(0)
+        );
+        let capa = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let mut lista = v_flex().w_full();
+        for (i, track) in faixas.iter().enumerate() {
+            let titulo = track.title.clone();
+            let artista = track
+                .artists
+                .first()
+                .map(|a| a.name.clone())
+                .unwrap_or_default();
+            let capa_faixa = track
+                .album
+                .as_ref()
+                .and_then(|a| a.cover.as_ref())
+                .map(|img| img.url(160, 160));
+            let explicita = track.explicit;
+            let detalhe = rows_of(std::slice::from_ref(track))[0].clone();
+            let faixas = faixas.clone();
+            let contexto = contexto.clone();
+            let capa = capa.clone();
+            let detalhe_fila = detalhe.clone();
+            let detalhe_menu = detalhe.clone();
+            lista = lista.child(
+                h_flex()
+                    .id(format!("np-similar-{i}"))
+                    .w_full()
+                    .h(px(60.0))
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(8.0))
+                    .rounded(px(8.0))
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.play_context(
+                            rows_of(&faixas),
+                            talune_engine::Start::Index(i),
+                            contexto.clone(),
+                            capa.clone(),
+                            cx,
+                        );
+                    }))
+                    .child(
+                        div()
+                            .w(px(52.0))
+                            .h(px(52.0))
+                            .flex_shrink_0()
+                            .rounded(px(4.0))
+                            .overflow_hidden()
+                            .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                            .when_some(capa_faixa, |d, url| {
+                                d.child(img(url).size_full().object_fit(ObjectFit::Cover))
+                            }),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                h_flex()
+                                    .gap(px(6.0))
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .truncate()
+                                            .text_size(px(14.0))
+                                            .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
+                                            .child(titulo),
+                                    )
+                                    .when(explicita, |d| {
+                                        d.child(
+                                            div()
+                                                .px(px(3.0))
+                                                .rounded(px(2.0))
+                                                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                                                .text_size(px(9.0))
+                                                .font_weight(gpui_kit::FontWeight::BOLD)
+                                                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                                .child("E"),
+                                        )
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                                    .child(artista),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id(format!("np-similar-queue-{i}"))
+                            .w(px(28.0))
+                            .h(px(28.0))
+                            .flex()
+                            .flex_shrink_0()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                if this.ensure_engine(cx)
+                                    && let Some(handle) = &this.engine
+                                {
+                                    handle.send(talune_engine::Command::QueueMany {
+                                        tracks: vec![engine_track_of(&detalhe_fila)],
+                                        front: false,
+                                    });
+                                }
+                            }))
+                            .child(icon_sized("bx-list-music", NP_GREY, 16.0)),
+                    )
+                    .child(
+                        div()
+                            .id(format!("np-similar-menu-{i}"))
+                            .w(px(28.0))
+                            .h(px(28.0))
+                            .flex()
+                            .flex_shrink_0()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                let pos = event.position();
+                                this.open_context_menu(
+                                    MenuAlvo::Track(detalhe_menu.clone()),
+                                    f32::from(pos.x),
+                                    f32::from(pos.y),
+                                    cx,
+                                );
+                            }))
+                            .child(icon_sized("bx-dots-horizontal", NP_GREY, 16.0)),
+                    ),
+            );
+        }
+        coluna.child(lista).into_any_element()
+    }
+
+    /// As três primeiras capas de uma lista, para a colagem do card.
+    fn np_card_covers(tracks: &[talune_model::Track]) -> Vec<String> {
+        tracks
+            .iter()
+            .filter_map(|t| {
+                t.album
+                    .as_ref()
+                    .and_then(|a| a.cover.as_ref())
+                    .map(|img| img.url(160, 160))
+            })
+            .take(3)
+            .collect()
+    }
+
+    /// Os dois cards de rádio da Similar: colagem das capas de cada rádio
+    /// (a arte corrente segura enquanto carrega). Sem artista conhecido,
+    /// só o da faixa sai. O tipo sobre a arte fica em inglês, como no
+    /// TIDAL; a legenda embaixo traduz.
+    fn np_radio_cards(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let reserva = self
+            .current_track
+            .as_ref()
+            .and_then(|c| c.cover.clone())
+            .map(|url| crate::ui::url_redimensionada(&url, 160));
+        let mut fileira = h_flex().gap(px(15.0)).items_start();
+        if let Some(artist_id) = self
+            .current_track
+            .as_ref()
+            .and_then(|c| c.artist_ids.first().copied())
+        {
+            let nome = self
+                .current_track
+                .as_ref()
+                .map(|c| c.artist.clone())
+                .unwrap_or_default();
+            let mut artes = Self::np_card_covers(&self.now_artist_radio);
+            if artes.is_empty() {
+                artes = reserva.clone().into_iter().collect();
+            }
+            fileira = fileira.child(self.np_radio_card(
+                cx,
+                "np-radio-artist",
+                "Artist Radio",
+                self.strings.radio_artist,
+                nome,
+                artes,
+                NpRadio::Artist(artist_id),
+            ));
+        }
+        if let Some(track) = self.current_track.as_ref() {
+            let mut artes = Self::np_card_covers(&self.now_similar);
+            if artes.is_empty() {
+                artes = reserva.into_iter().collect();
+            }
+            fileira = fileira.child(self.np_radio_card(
+                cx,
+                "np-radio-track",
+                "Track Radio",
+                self.strings.radio_track,
+                track.title.clone(),
+                artes,
+                NpRadio::Track(track.id),
+            ));
+        }
+        fileira
+    }
+
+    /// Um card de rádio de 134: a colagem com o tipo e o nome sobre o pé
+    /// escuro, e embaixo o nome e a legenda. Clicar toca a rádio.
+    // 8 args espelham os campos do card; agrupar em struct não paga (P00b).
+    #[allow(clippy::too_many_arguments)]
+    fn np_radio_card(
+        &self,
+        cx: &mut Context<Self>,
+        id: &str,
+        kind: &'static str,
+        caption: &'static str,
+        name: String,
+        arts: Vec<String>,
+        seed: NpRadio,
+    ) -> impl IntoElement {
+        let colagem: Vec<gpui_kit::AnyElement> = if arts.len() >= 2 {
+            arts.into_iter()
+                .take(3)
+                .map(|url| {
+                    img(url)
+                        .flex_1()
+                        .h_full()
+                        .min_w_0()
+                        .object_fit(ObjectFit::Cover)
+                        .into_any_element()
+                })
+                .collect()
+        } else {
+            arts.into_iter()
+                .map(|url| {
                     img(url)
                         .size_full()
                         .object_fit(ObjectFit::Cover)
-                        .rounded(px(0.0)),
+                        .into_any_element()
+                })
+                .collect()
+        };
+        v_flex()
+            .id(id.to_string())
+            .w(px(134.0))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.play_np_radio(seed, cx);
+            }))
+            .child(
+                div()
+                    .relative()
+                    .w(px(134.0))
+                    .h(px(134.0))
+                    .rounded(px(2.0))
+                    .overflow_hidden()
+                    .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                    .child(h_flex().size_full().children(colagem))
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(0.0))
+                            .right(px(0.0))
+                            .bottom(px(0.0))
+                            .h(px(52.0))
+                            .bg(linear_gradient(
+                                180.0,
+                                linear_color_stop(gpui_kit::rgba(0x00000000), 0.0),
+                                linear_color_stop(gpui_kit::rgba(0x000000C8), 1.0),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(10.0))
+                            .right(px(10.0))
+                            .bottom(px(8.0))
+                            .child(
+                                div()
+                                    .text_size(px(11.0))
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .text_color(gpui_kit::rgba(0xFFFFFFD2))
+                                    .child(kind),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.0))
+                                    .font_weight(gpui_kit::FontWeight::BOLD)
+                                    .text_color(gpui_kit::rgba(0xFFFFFFFF))
+                                    .child(name.clone()),
+                            ),
+                    ),
+            )
+            .child(div().h(px(10.0)))
+            .child(
+                div()
+                    .truncate()
+                    .text_size(px(14.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(gpui_kit::rgba(0xFFFFFFFF))
+                    .child(name),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_size(px(14.0))
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                    .text_color(gpui_kit::rgba(NP_GREY))
+                    .child(caption),
+            )
+    }
+
+    /// Toca a rádio do card: usa as listas já vindas, senão baixa
+    /// antes (o padrão do menu).
+    fn play_np_radio(&mut self, seed: NpRadio, cx: &mut Context<Self>) {
+        let capa = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        match seed {
+            NpRadio::Track(id)
+                if self.now_similar_for == Some(id) && !self.now_similar.is_empty() =>
+            {
+                let faixas = self.now_similar.clone();
+                self.tocar_radio(faixas, format!("talune://radio/track/{id}"), capa, cx);
+            }
+            NpRadio::Track(id) => {
+                let Some(api) = self.api.clone() else {
+                    return;
+                };
+                let load = crate::runtime::spawn(async move {
+                    api.track_radio(talune_model::TrackId(id), 25).await
+                });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(faixas)) = load.await {
+                        let _ = this.update(cx, |shell, cx| {
+                            shell.tocar_radio(
+                                faixas,
+                                format!("talune://radio/track/{id}"),
+                                capa,
+                                cx,
+                            );
+                        });
+                    }
+                })
+                .detach();
+            }
+            NpRadio::Artist(id)
+                if self.now_artist_radio_for == Some(id) && !self.now_artist_radio.is_empty() =>
+            {
+                let faixas = self.now_artist_radio.clone();
+                self.tocar_radio(faixas, format!("talune://radio/artist/{id}"), capa, cx);
+            }
+            NpRadio::Artist(id) => {
+                let Some(api) = self.api.clone() else {
+                    return;
+                };
+                let load = crate::runtime::spawn(async move {
+                    api.artist_radio(talune_model::ArtistId(id), 25).await
+                });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(faixas)) = load.await {
+                        let _ = this.update(cx, |shell, cx| {
+                            shell.tocar_radio(
+                                faixas,
+                                format!("talune://radio/artist/{id}"),
+                                capa,
+                                cx,
+                            );
+                        });
+                    }
+                })
+                .detach();
+            }
+        }
+    }
+
+    /// A aba Credits: cada papel em branco acima dos nomes em cinza, os
+    /// artistas do TIDAL como links para a página deles.
+    fn now_credits_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.now_credits_loading && self.now_credits.is_empty() {
+            let mut esqueleto = v_flex().w_full().gap(px(16.0));
+            for i in 0..8 {
+                esqueleto = esqueleto.child(
+                    div()
+                        .id(format!("np-credits-skel-{i}"))
+                        .child(skeleton_block(240.0, 32.0)),
+                );
+            }
+            return esqueleto.into_any_element();
+        }
+        if let Some(falha) = &self.now_credits_failed {
+            let pedida = self.current_track.as_ref().map(|c| c.id);
+            return v_flex()
+                .w_full()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
+                        .child(falha.clone()),
                 )
+                .child(
+                    div()
+                        .id("np-credits-retry")
+                        .cursor_pointer()
+                        .text_size(px(12.0))
+                        .text_color(gpui_kit::rgba(crate::theme::accent_or_brand(cx)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if this.current_track.as_ref().map(|c| c.id) == pedida {
+                                this.now_credits_for = None;
+                                this.now_credits_failed = None;
+                                this.fetch_now_credits(cx);
+                            }
+                        }))
+                        .child(self.strings.search_retry),
+                )
+                .into_any_element();
+        }
+        if self.now_credits.is_empty() {
+            return div()
+                .text_size(px(14.0))
+                .text_color(gpui_kit::rgba(color::TEXT_MUTED))
+                .child("Nada para mostrar.")
+                .into_any_element();
+        }
+        let mut grupos: Vec<(String, Vec<talune_model::Credit>)> = Vec::new();
+        for credito in &self.now_credits {
+            let papel = credito
+                .role
+                .clone()
+                .unwrap_or_else(|| self.strings.credits_label.to_string());
+            match grupos.iter_mut().find(|(r, _)| r == &papel) {
+                Some((_, nomes)) => nomes.push(credito.clone()),
+                None => grupos.push((papel, vec![credito.clone()])),
+            }
+        }
+        let mut coluna = v_flex().w_full().gap(px(22.0));
+        for (g, (papel, nomes)) in grupos.iter().enumerate() {
+            let mut linha = h_flex().flex_wrap().gap(px(4.0));
+            for (i, credito) in nomes.iter().enumerate() {
+                if i > 0 {
+                    linha = linha.child(
+                        div()
+                            .text_size(px(14.0))
+                            .text_color(gpui_kit::rgba(NP_GREY))
+                            .child(", "),
+                    );
+                }
+                let nome = credito.name.clone();
+                match credito.artist_id {
+                    Some(id) => {
+                        let titulo = nome.clone();
+                        // O seguido é ciano, como no TIDAL; o resto é cinza.
+                        let cor = if self.liked_artists.contains(&id.0) {
+                            NP_CYAN
+                        } else {
+                            NP_GREY
+                        };
+                        linha = linha.child(
+                            div()
+                                .id(format!("np-credit-{g}-{i}"))
+                                .cursor_pointer()
+                                .hover(|st| st.underline())
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.go_to(
+                                        View::ArtistTopTracks {
+                                            artist_id: id.0,
+                                            artist_title: titulo.clone(),
+                                            image: None,
+                                        },
+                                        cx,
+                                    );
+                                }))
+                                .text_size(px(14.0))
+                                .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                .text_color(gpui_kit::rgba(cor))
+                                .child(nome),
+                        );
+                    }
+                    None => {
+                        linha = linha.child(
+                            div()
+                                .text_size(px(14.0))
+                                .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                .text_color(gpui_kit::rgba(NP_GREY))
+                                .child(nome),
+                        );
+                    }
+                }
+            }
+            coluna = coluna.child(
+                v_flex()
+                    .gap(px(3.0))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .font_weight(gpui_kit::FontWeight::BOLD)
+                            .text_color(gpui_kit::rgba(0xFFFFFFFF))
+                            .child(papel.clone()),
+                    )
+                    .child(linha),
+            );
+        }
+        coluna.into_any_element()
+    }
+
+    /// A aba Lyrics (e o fullscreen): as linhas sincronizadas com seguir,
+    /// sync pill e os estados de carregar/erro/vazia/instrumental.
+    fn now_lyrics_panel(&self, cx: &mut Context<Self>, largura: f32) -> impl IntoElement {
+        div()
+            .w_full()
+            .h_full()
+            .relative()
+            .flex()
+            .flex_col()
+            .child(self.lyrics_scroll_view(self.lyrics_content(cx, true, largura), cx, true))
+            .when(
+                !self.lyrics_following
+                    && self.lyrics.is_some()
+                    && largura >= lyrics_follow::SYNC_MIN_WIDTH,
+                |d| d.child(self.lyrics_sync_pill(cx, true)),
+            )
+    }
+
+    /// Avança o fundo giratório pelo relógio: 30 passos por segundo
+    /// tocando, costa de 30° na pausa, escala até o alvo em 1,2 s e fim do
+    /// fade. Roda no render; quem agenda os renders é a task de 30 Hz
+    /// (ver `spawn_np_anim_timer`), nunca daqui.
+    fn np_advance(&mut self, cx: &mut Context<Self>) {
+        let agora = std::time::Instant::now();
+        let tocando = self.playing && self.current_track.is_some();
+        if cx.reduce_motion() {
+            self.np_last_frame = Some(agora);
+            self.np_coast = None;
+            self.np_scale = if tocando {
+                NP_SCALE_PLAYING
+            } else {
+                NP_SCALE_PAUSED
+            };
+            self.np_scale_playing = tocando;
+            self.np_scale_t0 = None;
+            self.take_np_fade(cx);
+            return;
+        }
+        let dt = self
+            .np_last_frame
+            .map(|antes| agora.duration_since(antes).as_secs_f32())
+            .unwrap_or(1.0 / 60.0)
+            .min(0.25);
+        if tocando {
+            self.np_coast = None;
+            if dt >= 1.0 / 30.0 {
+                self.np_angle = (self.np_angle + NP_SPIN_DPS * dt).rem_euclid(360.0);
+                self.np_last_frame = Some(agora);
+            }
+        } else {
+            if self.np_was_playing {
+                self.np_coast = Some(NpCoast {
+                    from: self.np_angle,
+                    started: agora,
+                });
+            }
+            if let Some(coast) = &self.np_coast {
+                let t = (agora - coast.started).as_secs_f32() / NP_COAST_SECS;
+                self.np_angle = coast.from + NP_COAST_DEGREES * np_ease_out_cubic(t.min(1.0));
+                if t >= 1.0 {
+                    self.np_coast = None;
+                }
+            }
+            self.np_last_frame = Some(agora);
+        }
+        self.np_was_playing = tocando;
+        // A escala desliza até o alvo em 1,2 s a partir do valor da troca.
+        if tocando != self.np_scale_playing {
+            self.np_scale_from = self.np_scale;
+            self.np_scale_t0 = Some(agora);
+            self.np_scale_playing = tocando;
+        }
+        let alvo = if tocando {
+            NP_SCALE_PLAYING
+        } else {
+            NP_SCALE_PAUSED
+        };
+        if let Some(t0) = self.np_scale_t0 {
+            let t = (agora - t0).as_secs_f32() / NP_SCALE_SECS;
+            self.np_scale = self.np_scale_from + (alvo - self.np_scale_from) * np_ease_out_cubic(t);
+            if t >= 1.0 {
+                self.np_scale = alvo;
+                self.np_scale_t0 = None;
+            }
+        }
+        let fade_pronto = self
+            .np_fade_started
+            .is_some_and(|t0| agora.duration_since(t0).as_secs_f32() >= NP_FADE_SECS);
+        if fade_pronto {
+            self.take_np_fade(cx);
+        }
+    }
+
+    /// Encerra o crossfade: solta as texturas da tira anterior do atlas.
+    fn take_np_fade(&mut self, cx: &mut Context<Self>) {
+        if let Some(prev) = self.np_strip_prev.take() {
+            for frame in prev.frames() {
+                cx.drop_image(frame.clone(), None);
+            }
+        }
+        self.np_fade_started = None;
+    }
+
+    /// A opacidade da tira atual no crossfade (0→1 em 0,65 s).
+    fn np_fade_opacity(&self) -> f32 {
+        match self.np_fade_started {
+            None => 1.0,
+            Some(t0) => {
+                let t = t0.elapsed().as_secs_f32() / NP_FADE_SECS;
+                np_ease_out_cubic(t)
+            }
+        }
+    }
+
+    /// Monta a tira do fundo para `url`: a desfocada sai do disco quando
+    /// há, senão a capa de 256 baixa uma vez e a desfocada é guardada. O
+    /// blur e a montagem rodam em `spawn_blocking`; a resposta de outra
+    /// capa é descartada.
+    fn np_load_strip(&mut self, url: String, cx: &mut Context<Self>) {
+        if self.np_strip_for.as_ref() == Some(&url) {
+            return;
+        }
+        self.np_strip_for = Some(url.clone());
+        let np_dir = self.dirs.as_ref().map(|d| d.np_backdrop_cache_dir());
+        let still_dir = self.dirs.as_ref().map(|d| d.still_cover_cache_dir());
+        cx.spawn(async move |this, cx| {
+            let dentro = url.clone();
+            let prepared = crate::runtime::spawn(async move {
+                let baixada = crate::ui::url_redimensionada(&dentro, 256);
+                let disco = still_dir
+                    .as_ref()
+                    .and_then(|dir| crate::still_cover_cache::ler(&dentro, dir));
+                let bytes = match disco {
+                    Some(bytes) => bytes,
+                    None => reqwest::get(&baixada)
+                        .await
+                        .ok()?
+                        .bytes()
+                        .await
+                        .ok()?
+                        .to_vec(),
+                };
+                if bytes.is_empty() {
+                    return None;
+                }
+                let tint = crate::np_backdrop::accent_tint(&bytes).unwrap_or(0x2A2A2E);
+                if let Some(dir) = np_dir.as_ref()
+                    && let Some(pequena) = crate::np_backdrop::cached_blurred(&dentro, dir)
+                {
+                    return tokio::task::spawn_blocking(move || {
+                        crate::np_backdrop::assemble(pequena, tint)
+                    })
+                    .await
+                    .ok();
+                }
+                let (jpeg, strip) = tokio::task::spawn_blocking(move || {
+                    let strip = crate::np_backdrop::prepare(&bytes)?;
+                    let jpeg = crate::np_backdrop::desfocada_jpeg(&bytes)?;
+                    Some((jpeg, strip))
+                })
+                .await
+                .ok()??;
+                if let Some(dir) = np_dir.as_ref() {
+                    crate::np_backdrop::store_blurred(&dentro, dir, &jpeg);
+                }
+                Some(strip)
             })
-            .when_some(loop_frame, |d, frame| {
-                d.child(
+            .await
+            .ok()
+            .flatten();
+            let _ = this.update(cx, |shell, cx| {
+                let atual = shell.current_track.as_ref().and_then(|c| c.cover.clone());
+                if atual.as_ref() != Some(&url) {
+                    return;
+                }
+                if let Some(prepared) = prepared {
+                    shell.take_np_fade(cx);
+                    shell.np_strip_prev = shell.np_strip.take();
+                    shell.np_fade_started = Some(std::time::Instant::now());
+                    shell.np_strip = Some(prepared);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// O fundo do now-playing na raiz: o quadrado giratório de 160 vmax
+    /// (tira pré-blurada e saturada, crossfade na troca) sob o scrim duplo
+    /// do TIDAL, da titlebar ao pé da janela. Sem tira pronta, a capa
+    /// borrada na hora segura a cena.
+    fn now_playing_backdrop(&self, titulo_h: f32, largura: f32, altura: f32) -> impl IntoElement {
+        let capa = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let regiao_h = (altura - titulo_h).max(0.0);
+        let lado = NP_SIDE_VMAX * largura.max(regiao_h) * self.np_scale;
+        let x = largura / 2.0 - lado / 2.0;
+        let y = regiao_h / 2.0 - lado / 2.0;
+        let mut fundo = div()
+            .absolute()
+            .top(px(titulo_h))
+            .left(px(0.0))
+            .right(px(0.0))
+            .bottom(px(0.0))
+            .overflow_hidden()
+            .bg(gpui_kit::rgba(0x121214FF));
+        // Sem tira (carregando ou sem capa): o blur na hora segura a cena.
+        if self.np_strip.is_none() {
+            fundo = fundo
+                .when_some(capa, |d, url| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .child(img(url).size_full().object_fit(ObjectFit::Cover)),
+                    )
+                })
+                .child(div().absolute().inset_0().backdrop_blur(px(28.0)));
+        }
+        // A tira anterior embaixo e a atual em cima, entrando no fade.
+        if let Some(prev) = &self.np_strip_prev {
+            let quadro = prev.frame(self.np_angle).clone();
+            fundo = fundo.child(
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(lado))
+                    .h(px(lado))
+                    .child(img(quadro).size_full()),
+            );
+        }
+        if let Some(atual) = &self.np_strip {
+            let quadro = atual.frame(self.np_angle).clone();
+            fundo = fundo.child(
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(lado))
+                    .h(px(lado))
+                    .opacity(self.np_fade_opacity())
+                    .child(img(quadro).size_full()),
+            );
+        }
+        fundo
+            .child(div().absolute().inset_0().bg(linear_gradient(
+                180.0,
+                linear_color_stop(gpui_kit::rgba(0x000000D9), 0.0),
+                linear_color_stop(gpui_kit::rgba(0x00000000), 0.55),
+            )))
+            .child(div().absolute().inset_0().bg(linear_gradient(
+                0.0,
+                linear_color_stop(gpui_kit::rgba(0x000000A6), 0.0),
+                linear_color_stop(gpui_kit::rgba(0x00000000), 0.5),
+            )))
+    }
+
+    /// O now-playing em tela cheia do TIDAL: a capa sobre o blur dela,
+    /// com as pills no topo direito e a coluna da aba ao lado. Só pinta o
+    /// miolo (acima da barra, ou a janela toda em fullscreen); o fundo vai
+    /// na raiz, atrás da barra.
+    fn now_playing(&mut self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // As buscas da aba pedem ao mostrar, como no TidalFast.
+        match self.now_tab {
+            Some(NowPlayingTab::Similar) => {
+                self.fetch_now_similar(cx);
+                if let Some(artist_id) = self
+                    .current_track
+                    .as_ref()
+                    .and_then(|c| c.artist_ids.first().copied())
+                {
+                    self.fetch_now_artist_radio(artist_id, cx);
+                }
+            }
+            Some(NowPlayingTab::Credits) => self.fetch_now_credits(cx),
+            Some(NowPlayingTab::Lyrics) if self.lyrics.is_none() && !self.lyrics_loading => {
+                self.fetch_lyrics_current(cx);
+            }
+            _ => {}
+        }
+        let capa_url = self.current_track.as_ref().and_then(|c| c.cover.clone());
+        let loop_frame = self.cover_frame();
+        let viewport = window.viewport_size();
+        let largura_janela = viewport.width.as_f32();
+        let titulo_cliente = !cfg!(target_os = "linux")
+            || matches!(
+                window.window_decorations(),
+                gpui_kit::Decorations::Client { .. }
+            );
+        let titulo_h = if titulo_cliente {
+            size::PLAYER_ACTION
+        } else {
+            0.0
+        };
+        // A fila flutuante rouba a direita; a capa centraliza no resto.
+        let mut largura_area = largura_janela;
+        if self.queue_open {
+            largura_area -= 12.0 + size::QUEUE_PANEL + 8.0;
+        }
+        // Em fullscreen (F11) a vista é a janela toda: sem titlebar, sem barra.
+        let tela_cheia = window.is_fullscreen();
+        let altura_area = if tela_cheia {
+            viewport.height.as_f32()
+        } else {
+            (viewport.height.as_f32() - titulo_h).max(0.0)
+        };
+        let fundo = if tela_cheia {
+            altura_area
+        } else {
+            (altura_area - size::PLAYER_BAR).max(0.0)
+        };
+        let abas = self.now_tabs();
+        let aba = self.now_tab.filter(|tab| abas.contains(tab));
+        let placement = now_playing_place(largura_area, altura_area, 0.0, fundo, aba.is_some());
+        // A fileira do topo, da direita para a esquerda: fechar, expandir
+        // e as pills (a aberta branca com texto preto, as outras cinza).
+        let mut fileira = h_flex().gap(px(6.0)).items_center();
+        for tab in &abas {
+            let tab = *tab;
+            let (slug, rotulo) = match tab {
+                NowPlayingTab::Similar => ("similar", self.strings.similar_tracks),
+                NowPlayingTab::Credits => ("credits", self.strings.credits_label),
+                NowPlayingTab::Lyrics => ("lyrics", self.strings.lyrics_tab),
+            };
+            let selecionada = aba == Some(tab);
+            fileira = fileira.child(
+                div()
+                    .id(format!("np-tab-{slug}"))
+                    .h(px(30.0))
+                    .px(px(11.0))
+                    .flex()
+                    .items_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .bg(gpui_kit::rgba(if selecionada {
+                        0xFFFFFFFF
+                    } else {
+                        0x00000000
+                    }))
+                    .text_size(px(14.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(gpui_kit::rgba(if selecionada {
+                        0x101010FF
+                    } else {
+                        NP_GREY
+                    }))
+                    .hover(|st| {
+                        if selecionada {
+                            st
+                        } else {
+                            st.text_color(gpui_kit::rgba(0xFFFFFFFF))
+                        }
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let atual = this.now_tab;
+                        this.set_now_tab(if atual == Some(tab) { None } else { Some(tab) }, cx);
+                    }))
+                    .child(rotulo),
+            );
+        }
+        // O expandir é o F11: a janela cheia sem titlebar nem barra.
+        let simbolo_expandir = if tela_cheia {
+            "bx-collapse"
+        } else {
+            "bx-expand"
+        };
+        fileira = fileira
+            .child(
+                div()
+                    .id("np-expand")
+                    .w(px(30.0))
+                    .h(px(30.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_click(cx.listener(|_this, _, window, _cx| {
+                        window.toggle_fullscreen();
+                    }))
+                    .child(icon_sized(simbolo_expandir, NP_GREY, 16.0)),
+            )
+            .child(
+                div()
+                    .id("np-close")
+                    .w(px(30.0))
+                    .h(px(30.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .hover(|st| st.bg(gpui_kit::rgba(color::OVERLAY_HOVER)))
+                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx)))
+                    .child(icon_sized("bx-chevron-down", NP_GREY, 16.0)),
+            );
+        let mut miolo = div().w_full().h_full().relative().overflow_hidden().child(
+            div()
+                .absolute()
+                .top(px(15.0))
+                .left(px(24.0))
+                .right(px(22.0))
+                .h(px(30.0))
+                .flex()
+                .justify_end()
+                .child(fileira),
+        );
+        // A capa, quadrada e sem cantos, com sombra e um fio claro na
+        // borda (o loop animado pinta sobre a fixa, quando há).
+        if let Some(rect) = placement.cover {
+            let mut capa = div()
+                .id("np-cover")
+                .absolute()
+                .left(px(rect.x))
+                .top(px(rect.y))
+                .w(px(rect.w))
+                .h(px(rect.h))
+                .rounded(px(0.0))
+                .shadow_lg()
+                .overflow_hidden()
+                .bg(gpui_kit::rgba(color::SURFACE_RAISED))
+                .border_1()
+                .border_color(gpui_kit::rgba(0xFFFFFF12));
+            match capa_url.clone() {
+                Some(url) => {
+                    capa = capa.child(img(url).size_full().object_fit(ObjectFit::Cover));
+                }
+                None => {
+                    capa = capa
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("bx-music", color::TEXT_MUTED));
+                }
+            }
+            if let Some(frame) = loop_frame {
+                capa = capa.child(
                     div()
                         .id("now-playing-cover-loop")
                         .absolute()
                         .left(px(0.0))
                         .top(px(0.0))
                         .size_full()
-                        .child(
-                            img(frame)
-                                .size_full()
-                                .object_fit(ObjectFit::Cover)
-                                .rounded(px(0.0)),
-                        ),
-                )
-            })
-            .when(capa_url.is_none(), |d| {
-                d.flex()
-                    .items_center()
-                    .justify_center()
-                    .child(icon("bx-music", color::TEXT_MUTED))
-            });
-        v_flex()
-            .w_full()
-            .h_full()
-            .relative()
-            .overflow_hidden()
-            .when_some(capa_url, |d, url| {
-                d.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .child(img(url).size_full().object_fit(ObjectFit::Cover)),
-                )
-            })
-            .child(
+                        .child(img(frame).size_full().object_fit(ObjectFit::Cover)),
+                );
+            }
+            miolo = miolo.child(capa);
+        }
+        // A coluna da aba ao lado da capa (as letras rolam por conta
+        // própria; Similar e Credits rolam na coluna).
+        if let Some(rect) = placement.content
+            && let Some(aba) = aba
+        {
+            let (id, rola) = match aba {
+                NowPlayingTab::Similar => ("np-panel-similar", true),
+                NowPlayingTab::Credits => ("np-panel-credits", true),
+                NowPlayingTab::Lyrics => ("np-panel-lyrics", false),
+            };
+            let painel = match aba {
+                NowPlayingTab::Similar => self.now_similar_panel(cx).into_any_element(),
+                NowPlayingTab::Credits => self.now_credits_panel(cx).into_any_element(),
+                NowPlayingTab::Lyrics => {
+                    self.now_lyrics_panel(cx, largura_janela).into_any_element()
+                }
+            };
+            miolo = miolo.child(
                 div()
+                    .id(id)
                     .absolute()
-                    .inset_0()
-                    .backdrop_blur(px(28.0))
-                    .bg(linear_gradient(
-                        180.0,
-                        linear_color_stop(gpui_kit::rgba(0x00000000), 0.0),
-                        linear_color_stop(gpui_kit::rgba(0x00000099), 1.0),
-                    )),
-            )
-            .child(
-                v_flex()
-                    .w_full()
-                    .h_full()
-                    .gap(px(24.0))
-                    .p(px(24.0))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .id("now-playing-fila")
-                                    .px(px(12.0))
-                                    .py(px(6.0))
-                                    .rounded(px(size::RADIUS_MD))
-                                    .border_1()
-                                    .border_color(gpui_kit::rgba(color::BORDER))
-                                    .cursor_pointer()
-                                    .when(self.queue_open, |d| {
-                                        d.bg(gpui_kit::rgba(color::accent_tint(
-                                            crate::theme::accent_or_brand(cx),
-                                        )))
-                                        .border_color(
-                                            gpui_kit::rgba(crate::theme::accent_or_brand(cx)),
-                                        )
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.queue_open = !this.queue_open;
-                                        cx.notify();
-                                    }))
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                            .child(self.strings.queue_title),
-                                    ),
-                            )
-                            .when(mostra_aba_letras, |h| {
-                                h.child(
-                                    div()
-                                        .id("now-lyrics-tab")
-                                        .px(px(12.0))
-                                        .py(px(6.0))
-                                        .rounded(px(size::RADIUS_MD))
-                                        .border_1()
-                                        .border_color(gpui_kit::rgba(color::BORDER))
-                                        .cursor_pointer()
-                                        .when(self.now_lyrics_open, |d| {
-                                            d.bg(gpui_kit::rgba(color::accent_tint(
-                                                crate::theme::accent_or_brand(cx),
-                                            )))
-                                            .border_color(gpui_kit::rgba(
-                                                crate::theme::accent_or_brand(cx),
-                                            ))
-                                        })
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            let abrir = !this.now_lyrics_open;
-                                            this.now_lyrics_open = abrir;
-                                            if abrir {
-                                                this.lyrics_following = true;
-                                                this.lyrics_snap = true;
-                                                if this.lyrics.is_none() && !this.lyrics_loading {
-                                                    this.fetch_lyrics_current(cx);
-                                                    return;
-                                                }
-                                            }
-                                            cx.notify();
-                                        }))
-                                        .child(
-                                            div()
-                                                .text_size(px(12.0))
-                                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                                .child(self.strings.lyrics_title),
-                                        ),
-                                )
-                            })
-                            .child(
-                                div()
-                                    .id("now-playing-minimize")
-                                    .w(px(32.0))
-                                    .h(px(32.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(size::RADIUS_MD))
-                                    .border_1()
-                                    .border_color(gpui_kit::rgba(color::BORDER))
-                                    .cursor_pointer()
-                                    .hover(|st| st.bg(gpui_kit::rgba(color::SURFACE_OVERLAY)))
-                                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx)))
-                                    .child(icon("bx-minus", color::TEXT_SECONDARY)),
-                            ),
-                    )
-                    .child(
-                        v_flex()
-                            .w_full()
-                            .flex_1()
-                            .items_center()
-                            .justify_center()
-                            .gap(px(24.0))
-                            .when(!self.now_lyrics_open, |d| {
-                                d.child(capa).child(
-                                    v_flex()
-                                        .items_center()
-                                        .gap(px(4.0))
-                                        .child(
-                                            div()
-                                                .text_size(px(24.0))
-                                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                                .child(titulo.clone()),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_size(px(16.0))
-                                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                                .child(artista.clone()),
-                                        ),
-                                )
-                            })
-                            .when(self.now_lyrics_open, |d| {
-                                d.child(
-                                    div()
-                                        .id("now-lyrics-wrap")
-                                        .w_full()
-                                        .max_w(px(560.0))
-                                        .flex_1()
-                                        .min_h_0()
-                                        .flex()
-                                        .flex_col()
-                                        .relative()
-                                        .child({
-                                            let conteudo =
-                                                self.lyrics_content(cx, true, largura_janela);
-                                            self.lyrics_scroll_view(conteudo, cx, true)
-                                        })
-                                        .when(
-                                            !self.lyrics_following
-                                                && self.lyrics.is_some()
-                                                && largura_janela >= lyrics_follow::SYNC_MIN_WIDTH,
-                                            |dd| dd.child(self.lyrics_sync_pill(cx, true)),
-                                        ),
-                                )
-                                .child(
-                                    v_flex()
-                                        .items_center()
-                                        .gap(px(4.0))
-                                        .child(
-                                            div()
-                                                .text_size(px(24.0))
-                                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                                .text_color(gpui_kit::rgba(color::TEXT_PRIMARY))
-                                                .child(titulo),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_size(px(16.0))
-                                                .text_color(gpui_kit::rgba(color::TEXT_SECONDARY))
-                                                .child(artista),
-                                        ),
-                                )
-                            })
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .max_w(px(560.0))
-                                    .justify_between()
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                            .child(fmt_mmss(self.position_secs)),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_kit::rgba(color::TEXT_MUTED))
-                                            .child(fmt_mmss(duracao)),
-                                    ),
-                            ),
-                    ),
-            )
+                    .left(px(rect.x))
+                    .top(px(rect.y))
+                    .w(px(rect.w))
+                    .h(px(rect.h))
+                    .when(rola, |d| d.overflow_y_scroll())
+                    .child(painel),
+            );
+        }
+        miolo
     }
 
     fn player_pill(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -14622,8 +15825,9 @@ impl Shell {
             .px(px(16.0))
             .py(px(8.0))
             .gap(px(16.0))
-            .border_t_1()
-            .border_color(gpui_kit::rgba(color::BORDER))
+            .when(self.view != View::NowPlaying, |d| {
+                d.border_t_1().border_color(gpui_kit::rgba(color::BORDER))
+            })
             .when(self.settings.transparency, |d| {
                 d.backdrop_blur(px(24.0))
                     .backdrop_tint(gpui_kit::rgba(color::PLAYER_TINT), 0.78)
@@ -14631,6 +15835,12 @@ impl Shell {
             .when(!self.settings.transparency, |d| {
                 d.bg(gpui_kit::rgba(color::SURFACE))
             })
+            // Sobre o now-playing o fundo some: a barra flutua transparente
+            // sobre o blur da capa, como no TIDAL.
+            .when(
+                self.view == View::NowPlaying && !self.settings.transparency,
+                |d| d.bg(gpui_kit::rgba(0x00000000)),
+            )
             .child(
                 h_flex()
                     .flex_1()
@@ -15280,12 +16490,47 @@ impl Render for Shell {
                 window.set_rem_size(rem);
             }
         }
+        // O now-playing em tela cheia: fundo opaco e miolo prontos antes
+        // da raiz (a fila e a barra pintam por cima deles). Em fullscreen
+        // (F11) a vista é a janela toda: sem titlebar, sem barra.
+        let tela_cheia = window.is_fullscreen();
+        let titulo_np = if titulo_cliente && !tela_cheia {
+            size::PLAYER_ACTION
+        } else {
+            0.0
+        };
+        let rodape_np = if tela_cheia { 0.0 } else { size::PLAYER_BAR };
+        let overlay_np = if self.view == View::NowPlaying {
+            if let Some(url) = self.current_track.as_ref().and_then(|c| c.cover.clone()) {
+                self.np_load_strip(url, cx);
+            }
+            self.np_advance(cx);
+            let viewport = window.viewport_size();
+            Some((
+                self.now_playing_backdrop(
+                    titulo_np,
+                    viewport.width.as_f32(),
+                    viewport.height.as_f32(),
+                )
+                .into_any_element(),
+                div()
+                    .absolute()
+                    .top(px(titulo_np))
+                    .left(px(0.0))
+                    .right(px(0.0))
+                    .bottom(px(rodape_np))
+                    .child(self.now_playing(window, cx))
+                    .into_any_element(),
+            ))
+        } else {
+            None
+        };
         v_flex()
             .size_full()
             .relative()
             .track_focus(&self.focus)
             .on_key_down(
-                cx.listener(|this, event: &gpui_kit::KeyDownEvent, _window, cx| {
+                cx.listener(|this, event: &gpui_kit::KeyDownEvent, window, cx| {
                     if event.keystroke.key.as_str() == "escape" && this.app_menu_open {
                         this.app_menu_open = false;
                         cx.notify();
@@ -15299,6 +16544,14 @@ impl Render for Shell {
                     if event.keystroke.key.as_str() == "escape" && this.quality_popover_open {
                         this.quality_popover_open = false;
                         cx.notify();
+                        return;
+                    }
+                    if event.keystroke.key.as_str() == "escape" && window.is_fullscreen() {
+                        window.toggle_fullscreen();
+                        return;
+                    }
+                    if event.keystroke.key.as_str() == "escape" && this.view == View::NowPlaying {
+                        this.go_back(cx);
                         return;
                     }
                     if this
@@ -15381,7 +16634,9 @@ impl Render for Shell {
                     gpui_kit::rgba(color::BACKGROUND)
                 },
             )
-            .when(titulo_cliente, |d| d.child(self.titlebar(window, cx)))
+            .when(titulo_cliente && !tela_cheia, |d| {
+                d.child(self.titlebar(window, cx))
+            })
             .child(
                 h_flex()
                     .flex_1()
@@ -15418,8 +16673,11 @@ impl Render for Shell {
                                                 self.collection(cx).into_any_element()
                                             }
                                             View::Search => self.search(cx).into_any_element(),
+                                            // O now-playing pinta como overlay na raiz
+                                            // (fundo + miolo acima); aqui sob a página
+                                            // fica só o respiro vazio.
                                             View::NowPlaying => {
-                                                self.now_playing(window, cx).into_any_element()
+                                                div().w_full().h_full().into_any_element()
                                             }
                                             View::Auth => self.auth(cx).into_any_element(),
                                             View::Mixes => self.mixes(cx).into_any_element(),
@@ -15492,7 +16750,7 @@ impl Render for Shell {
                                     .right_0()
                                     .child(self.top_bar(cx)),
                             )
-                            .when(self.queue_open, |d| {
+                            .when(self.queue_open && self.view != View::NowPlaying, |d| {
                                 d.child(
                                     div()
                                         .absolute()
@@ -15504,53 +16762,79 @@ impl Render for Shell {
                                         .child(self.queue_panel(cx)),
                                 )
                             })
-                            .when(self.lyrics_panel_open, |d| {
-                                d.child(
-                                    div()
-                                        .absolute()
-                                        .top(px(size::TOP_BAR + 12.0))
-                                        .bottom(queue_bottom_offset(
-                                            self.settings.player_mode.as_str(),
-                                        ))
-                                        .right(px(if self.queue_open {
-                                            size::QUEUE_PANEL + 24.0
-                                        } else {
-                                            12.0
-                                        }))
-                                        .child(self.lyrics_panel(
-                                            cx,
-                                            window.viewport_size().width.as_f32(),
-                                        )),
-                                )
-                            }),
+                            .when(
+                                self.lyrics_panel_open && self.view != View::NowPlaying,
+                                |d| {
+                                    d.child(
+                                        div()
+                                            .absolute()
+                                            .top(px(size::TOP_BAR + 12.0))
+                                            .bottom(queue_bottom_offset(
+                                                self.settings.player_mode.as_str(),
+                                            ))
+                                            .right(px(if self.queue_open {
+                                                size::QUEUE_PANEL + 24.0
+                                            } else {
+                                                12.0
+                                            }))
+                                            .child(self.lyrics_panel(
+                                                cx,
+                                                window.viewport_size().width.as_f32(),
+                                            )),
+                                    )
+                                },
+                            ),
                     ),
             )
+            // O now-playing cobre sidebar e página (só a titlebar fica):
+            // fundo opaco da titlebar ao pé e miolo acima da barra.
+            .when_some(overlay_np, |d, (fundo, corpo)| d.child(fundo).child(corpo))
+            // A fila flutua sobre a vista, como no TIDAL.
+            .when(self.queue_open && self.view == View::NowPlaying, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top(px(titulo_np + 12.0))
+                        .bottom(px(rodape_np + 12.0))
+                        .right(px(12.0))
+                        .child(self.queue_panel(cx)),
+                )
+            })
             // Barra full-bleed na raiz: ocupa a largura total, inclusive
             // sob a sidebar (que termina acima dela); a pill flutua
             // centralizada com margens laterais, overlay sem empurrar o
             // layout — mesma altura de hit atual.
-            .when(self.settings.player_mode == "completa", |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .left(px(space::PAGE))
-                        .right(px(space::PAGE))
-                        .bottom(px(space::MD))
-                        .flex()
-                        .justify_center()
-                        .child(self.player_pill(cx)),
-                )
-            })
-            .when(self.settings.player_mode != "completa", |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .left(px(0.0))
-                        .right(px(0.0))
-                        .bottom(px(0.0))
-                        .child(self.player_bar(cx)),
-                )
-            })
+            .when(
+                self.settings.player_mode == "completa"
+                    && self.view != View::NowPlaying
+                    && !tela_cheia,
+                |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(px(space::PAGE))
+                            .right(px(space::PAGE))
+                            .bottom(px(space::MD))
+                            .flex()
+                            .justify_center()
+                            .child(self.player_pill(cx)),
+                    )
+                },
+            )
+            .when(
+                (self.settings.player_mode != "completa" || self.view == View::NowPlaying)
+                    && !tela_cheia,
+                |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(px(0.0))
+                            .right(px(0.0))
+                            .bottom(px(0.0))
+                            .child(self.player_bar(cx)),
+                    )
+                },
+            )
             .when(self.app_menu_open, |d| d.child(self.app_menu_popup(cx)))
             .when(self.quality_popover_open, |d| {
                 d.child(self.quality_popover(cx))
@@ -16891,15 +18175,43 @@ mod tests_faixas_da_colecao {
 
 #[cfg(test)]
 mod tests_fullscreen {
-    use super::{View, cover_shown, now_playing_cover_lado};
+    use super::{View, cover_shown, now_playing_place};
 
     #[test]
     fn capa_fullscreen_respeita_altura_e_largura() {
         // Altura manda: 900 * 0.667 fica abaixo de 1400 - 210.
-        let lado = now_playing_cover_lado(900.0, 1400.0);
-        assert!((lado - 600.3).abs() < 0.01, "{lado}");
+        let so = now_playing_place(1400.0, 900.0, 0.0, 812.0, false);
+        let capa = so.cover.expect("só capa tem capa");
+        assert!((capa.w - 600.3).abs() < 0.01, "{capa:?}");
+        assert!(so.content.is_none());
         // Largura manda: 700 - 210 = 490 fica abaixo de 900 * 0.667.
-        assert_eq!(now_playing_cover_lado(900.0, 700.0), 490.0);
+        let estreita = now_playing_place(700.0, 900.0, 0.0, 812.0, false);
+        let capa = estreita.cover.expect("só capa tem capa");
+        assert_eq!(capa.w, 490.0);
+        // Centrada: (700 - 490) / 2 = 105 de cada lado.
+        assert_eq!(capa.x, 105.0);
+    }
+
+    #[test]
+    fn placement_com_aba_segue_o_tidal_medido() {
+        // TIDAL a 2000x1107 (titlebar de 28): com aba, capa ~682 em x
+        // ~243 e coluna de x 1016 a ~1756.
+        let p = now_playing_place(2000.0, 1107.0, 28.0, 1019.0, true);
+        let capa = p.cover.expect("capa com aba");
+        assert!((capa.w - 682.0).abs() < 3.0, "{capa:?}");
+        assert!((capa.x - 243.0).abs() < 3.0, "{capa:?}");
+        let coluna = p.content.expect("coluna com aba");
+        assert!((coluna.x - 1016.0).abs() < 1.0, "{coluna:?}");
+        assert!((coluna.x + coluna.w - 1756.0).abs() < 2.0, "{coluna:?}");
+    }
+
+    #[test]
+    fn area_estreita_com_aba_mostra_so_a_coluna() {
+        // Janela de 1000 com a fila aberta: sem capa, coluna a 58.
+        let p = now_playing_place(630.0, 800.0, 0.0, 712.0, true);
+        assert!(p.cover.is_none());
+        let coluna = p.content.expect("coluna sem capa");
+        assert_eq!(coluna.x, 58.0);
     }
 
     #[test]

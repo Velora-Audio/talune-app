@@ -9,6 +9,7 @@ mod gpu;
 mod http;
 mod i18n;
 mod lastfm_auth;
+mod np_backdrop;
 mod play;
 mod runtime;
 mod session;

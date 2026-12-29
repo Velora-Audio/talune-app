@@ -27,8 +27,8 @@ type ParametrosAvcc = (Vec<Vec<u8>>, Vec<Vec<u8>>, usize);
 pub const DETAIL_COVER_PX: u32 = 224;
 
 /// O tamanho pedido para o now-playing fullscreen, em pixels: o teto
-/// servido (1280), sem downscale na tira — o lado pintado na tela é
-/// dinâmico (ver `now_playing_cover_lado` na shell).
+/// servido (1280), sem downscale na tira. A decodificação roda numa
+/// thread de fundo (ver [`CoverPlayer`]), então a resolução não trava a UI.
 pub const NOW_PLAYING_COVER_PX: u32 = 1280;
 
 /// Onde o loop mudo aparece — cada superfície pede o tamanho servido
@@ -60,6 +60,10 @@ pub const LOOP_FPS: f64 = 30.0;
 /// a RAM fica dentro do [`STREAM_BYTES`] qualquer que seja a duração —
 /// o clipe inteiro aparece, sem o teto antigo de 330 quadros.
 pub const STREAM_AHEAD: usize = 2;
+
+/// O teto de quadros decodificados por tick do relógio: a recuperação de
+/// atraso converge a até 4× sem congelar a UI (ver `show_elapsed`).
+pub const CATCH_UP_FRAMES: usize = 4;
 
 /// O teto de RAM do stream (NALs guardados + quadros residentes): o clipe
 /// de 10 s no teto servido de 1280 (~6,25 MB por quadro RGBA) só cabe
@@ -320,11 +324,35 @@ impl CoverStream {
     /// o promove a atual. `None` com `cancel` marcado ou em falha — quem
     /// chama mantém o último quadro pintado.
     pub fn next_frame(&mut self) -> Option<Arc<RenderImage>> {
+        self.avancar(true)
+    }
+
+    /// Decodifica o próximo quadro; `converter` falso só avança o
+    /// decodificador (quadros intermediários da recuperação de atraso não
+    /// pagam o RGBA nem a textura, que é o custo dominante no 1280²).
+    fn avancar(&mut self, converter: bool) -> Option<Arc<RenderImage>> {
         if self.cancel.load(Ordering::Relaxed) {
             return None;
         }
+        let t0 = Instant::now();
         let quadro = self.proximo_quadro()?;
+        let t_dec = t0.elapsed();
+        if !converter && self.atual.is_some() {
+            self.emitidos += 1;
+            return self.atual.clone();
+        }
+        let t1 = Instant::now();
         let (imagem, bytes) = imagem_do_frame(&quadro, self.surface)?;
+        if self.emitidos < 40 || self.emitidos % 30 == 0 {
+            log::info!(
+                target: "talune_app::perf",
+                "cover perf: {}x{} decode={:?} rgba={:?}",
+                quadro.width,
+                quadro.height,
+                t_dec,
+                t1.elapsed()
+            );
+        }
         self.atual = Some(imagem.clone());
         self.atual_bytes = bytes;
         self.emitidos += 1;
@@ -370,8 +398,12 @@ impl CoverStream {
         }
     }
 
-    /// Avança até o quadro que o relógio pede `elapsed` após o começo
-    /// (para frente ou dando a volta), decodificando o caminho. Devolve
+    /// Avança em direção ao quadro que o relógio pede `elapsed` após o
+    /// começo (para frente ou dando a volta), decodificando o caminho —
+    /// no máximo [`CATCH_UP_FRAMES`] por chamada, porque decodificar roda
+    /// na thread da UI e a recuperação sem teto congela a janela (271
+    /// quadros num tick só, cada atraso piorando o próximo). Atrás do
+    /// relógio, o vídeo corre a até 4× até alcançar, sem espiral. Devolve
     /// se o quadro mudou (a shell só repinta nesse caso).
     pub fn show_elapsed(&mut self, elapsed: Duration) -> bool {
         if self.cancel.load(Ordering::Relaxed) {
@@ -382,11 +414,15 @@ impl CoverStream {
             return false;
         }
         let mut mudou = false;
-        for _ in 0..=self.total {
+        for i in 0..CATCH_UP_FRAMES {
             if self.atual.is_some() && self.pos() == alvo {
                 break;
             }
-            match self.next_frame() {
+            let falta = (alvo + self.total - self.pos()) % self.total;
+            // O último da rodada sempre converte: atrasado (decode mais
+            // lento que o relógio), o quadro ainda precisa aparecer.
+            let ultimo = i + 1 == CATCH_UP_FRAMES;
+            match self.avancar(falta <= 1 || ultimo) {
                 Some(_) => mudou = true,
                 None => break,
             }
@@ -407,6 +443,79 @@ impl CoverStream {
     /// O quadro pintado agora.
     pub fn current(&self) -> Option<&Arc<RenderImage>> {
         self.atual.as_ref()
+    }
+}
+
+/// O stream decodificando fora da thread da UI: cada tick só recolhe o
+/// quadro que a thread de fundo já deixou pronto e, se ela estiver
+/// livre, a manda avançar até o quadro devido pelo relógio. A UI nunca
+/// espera o decode H.264 nem a conversão para RGBA.
+pub struct CoverPlayer {
+    url: String,
+    fps: f64,
+    started: Instant,
+    stream: Arc<std::sync::Mutex<CoverStream>>,
+    pronto: Arc<std::sync::Mutex<Option<Arc<RenderImage>>>>,
+    ocupado: Arc<AtomicBool>,
+    atual: Option<Arc<RenderImage>>,
+}
+
+impl CoverPlayer {
+    pub fn new(stream: CoverStream) -> Self {
+        let atual = stream.current().cloned();
+        Self {
+            url: stream.url().to_string(),
+            fps: stream.fps(),
+            started: stream.started_at(),
+            stream: Arc::new(std::sync::Mutex::new(stream)),
+            pronto: Arc::new(std::sync::Mutex::new(None)),
+            ocupado: Arc::new(AtomicBool::new(false)),
+            atual,
+        }
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    pub fn fps(&self) -> f64 {
+        self.fps
+    }
+
+    pub fn started_at(&self) -> Instant {
+        self.started
+    }
+
+    pub fn current(&self) -> Option<&Arc<RenderImage>> {
+        self.atual.as_ref()
+    }
+
+    /// Recolhe o quadro pronto e dispara o avanço de fundo. Devolve se
+    /// o quadro pintado mudou.
+    pub fn tick(&mut self) -> bool {
+        let novo = self.pronto.lock().ok().and_then(|mut slot| slot.take());
+        let mudou = novo.is_some();
+        if novo.is_some() {
+            self.atual = novo;
+        }
+        if !self.ocupado.swap(true, Ordering::AcqRel) {
+            let stream = Arc::clone(&self.stream);
+            let pronto = Arc::clone(&self.pronto);
+            let ocupado = Arc::clone(&self.ocupado);
+            let started = self.started;
+            std::thread::spawn(move || {
+                if let Ok(mut stream) = stream.lock() {
+                    if stream.show_elapsed(started.elapsed()) {
+                        if let (Some(img), Ok(mut slot)) = (stream.current().cloned(), pronto.lock())
+                        {
+                            *slot = Some(img);
+                        }
+                    }
+                }
+                ocupado.store(false, Ordering::Release);
+            });
+        }
+        mudou
     }
 }
 
@@ -1228,13 +1337,32 @@ mod tests {
         let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
         let mut stream = fita_fake(600, 60.0, Arc::clone(&cancel), Arc::clone(&gerados));
         assert_eq!(stream.fps(), 60.0);
-        // 1s a 60fps sobre 600 quadros: o relógio pede o índice 60.
-        assert!(stream.show_elapsed(std::time::Duration::from_secs(1)));
+        // 1s a 60fps sobre 600 quadros: o relógio pede o índice 60, e a
+        // recuperação limitada chega lá em chamadas seguidas.
+        for _ in 0..20 {
+            stream.show_elapsed(std::time::Duration::from_secs(1));
+        }
         assert_eq!(stream.pos(), 60);
         // Voltar no relógio dá a volta na fita (mesma semântica do
-        // `frame_index_at` sobre a duração cheia).
-        assert!(stream.show_elapsed(std::time::Duration::from_millis(500)));
+        // `frame_index_at`), também convergindo aos poucos: de 60 até 30
+        // pela frente são 570 quadros.
+        for _ in 0..200 {
+            stream.show_elapsed(std::time::Duration::from_millis(500));
+        }
         assert_eq!(stream.pos(), 30);
+    }
+
+    #[test]
+    fn show_elapsed_decodifica_no_maximo_o_teto_por_tick() {
+        // A recuperação de atraso nunca congela a UI: mesmo 10 s atrás
+        // (300 quadros devidos), um tick gera no máximo o teto.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let gerados = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream = fita_fake(600, 30.0, Arc::clone(&cancel), Arc::clone(&gerados));
+        gerados.lock().unwrap().clear(); // tira o quadro 0 da abertura
+        assert!(stream.show_elapsed(std::time::Duration::from_secs(10)));
+        assert_eq!(gerados.lock().unwrap().len(), CATCH_UP_FRAMES);
+        assert_eq!(stream.pos(), CATCH_UP_FRAMES);
     }
 
     #[test]
