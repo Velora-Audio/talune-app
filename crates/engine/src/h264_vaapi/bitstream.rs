@@ -894,6 +894,12 @@ pub fn parse_fatia(
     let mut pesos = Pesos::default();
     let tem_l0 = (pps.pred_ponderada && tipo == 0) || (pps.bipred_ponderado == 1 && tipo == 1);
     let tem_l1 = pps.bipred_ponderado == 1 && tipo == 1;
+    // B com bipred implícito (`idc = 2`) não traz tabela: os denoms valem
+    // 5/5, como o ffmpeg envia (o driver deriva os pesos sozinho).
+    if tipo == 1 && pps.bipred_ponderado == 2 {
+        pesos.denom_luma = 5;
+        pesos.denom_croma = 5;
+    }
     if tem_l0 || tem_l1 {
         let denom_luma = leitor.ler_ue()?;
         let denom_croma = leitor.ler_ue()?;

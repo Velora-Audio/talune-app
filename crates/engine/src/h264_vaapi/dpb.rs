@@ -970,6 +970,31 @@ mod tests {
     }
 
     #[test]
+    fn pesos_b_implicita_usam_denom_5() {
+        // B com `weighted_bipred_idc = 2` não traz tabela de pesos no
+        // fluxo (predição implícita): o ffmpeg envia `luma/chroma_log2_
+        // weight_denom = 5` (trace da high, 24 Bs); P com tabela explícita
+        // mantém os valores do fluxo (0/0 na high).
+        let (_, fatias) = fatias_da_fixture("high-bf3-640.h264");
+        for (indice, (_, _, fatia)) in fatias.iter().enumerate() {
+            if fatia.tipo == 1 {
+                assert_eq!(
+                    (fatia.pesos.denom_luma, fatia.pesos.denom_croma),
+                    (5, 5),
+                    "au{indice}: B implícita com denom 5/5"
+                );
+                assert!(fatia.pesos.l0.is_empty() && fatia.pesos.l1.is_empty());
+            } else if fatia.tipo == 0 {
+                assert_eq!(
+                    (fatia.pesos.denom_luma, fatia.pesos.denom_croma),
+                    (0, 0),
+                    "au{indice}: P mantém o fluxo"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn l0_da_high_igual_ao_ffmpeg() {
         // As L0 das 18 fatias P da high-bf3, `(frame_num, poc)` contra o
         // trace do ffmpeg na mesma GPU (decode order; POC sem o +65536) —
@@ -1033,8 +1058,8 @@ mod tests {
                 v.iter().map(|r| (r.frame_num, r.poc)).collect::<Vec<_>>()
             };
             eprintln!(
-                "au{i:02} idr={idr} ref={ref_idc} tipo={} fn={} poc={poc:3} nL0={} nL1={} modL0={:?} modL1={:?} mmco={:?}\n     refs={:?}\n     L0={:?} L1={:?}",
-                f.tipo, f.frame_num, f.num_ref_l0, f.num_ref_l1, f.mod_l0, f.mod_l1, f.marcacao,
+                "au{i:02} idr={idr} ref={ref_idc} tipo={} fn={} poc={poc:3} nL0={} nL1={} modL0={:?} modL1={:?} mmco={:?} denom={}/{}\n     refs={:?}\n     L0={:?} L1={:?}",
+                f.tipo, f.frame_num, f.num_ref_l0, f.num_ref_l1, f.mod_l0, f.mod_l1, f.marcacao, f.pesos.denom_luma, f.pesos.denom_croma,
                 ach(refs), ach(l0), ach(l1),
             );
             dpb.insere(f, *idr, *ref_idc, poc, i, i as u32).unwrap();
