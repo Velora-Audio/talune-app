@@ -2405,6 +2405,32 @@ mod tests {
     }
 
     #[test]
+    fn pps_high_transform_8x8() {
+        // A fixture High carrega `transform_8x8_mode_flag` na cauda do
+        // PPS (só existe com `more_rbsp_data()`): sem o bit 4 do
+        // `pic_fields` o iHD recusa a primeira imagem (ver F9).
+        let caminho = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/h264/high-bf3-640.h264");
+        let bytes = std::fs::read(&caminho).expect("lê a fixture");
+        let nals = divide_nals(&bytes);
+        let rbsp = |tipo: u8| {
+            let nal = nals.iter().find(|nal| nal.tipo == tipo).unwrap();
+            tira_emulation_prevention(&nal.bytes[1..])
+        };
+        let sps = parse_sps(&rbsp(NAL_SPS)).unwrap();
+        assert_eq!(sps.perfil, 100);
+        let pps = parse_pps(&rbsp(NAL_PPS), &sps).unwrap();
+        assert!(pps.transform_8x8, "a cauda do PPS High liga o flag");
+        let idr = nals.iter().find(|nal| nal.tipo == NAL_IDR).unwrap();
+        // O campo passa pela mesma função que o decodificador usa.
+        assert_eq!(pic_bits(&pps, idr.ref_idc), 0x51b);
+        // A Main não tem a cauda: bit 4 apagado, `0x50b`.
+        let (_, pps_main, _, ref_idc_main, _) = parametros_da_main();
+        assert!(!pps_main.transform_8x8);
+        assert_eq!(pic_bits(&pps_main, ref_idc_main), 0x50b);
+    }
+
+    #[test]
     fn curr_pic_marca_short_term_mesmo_sem_ref() {
         // O ffmpeg marca `CurrPic.flags = SHORT_TERM` nas 22 imagens do
         // trace, inclusive nas B sem referência (que levam `0x10b` no

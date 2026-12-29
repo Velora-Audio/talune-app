@@ -81,15 +81,24 @@ impl<'a> LeitorBits<'a> {
     }
 
     /// Se há dados além do `rbsp_trailing_bits` (o bit de parada mais o
-    /// enchimento até o fim do byte): o conteúdo do enchimento não é
-    /// conferido, só o tamanho.
+    /// enchimento até o fim do byte): quando o resto cabe no byte atual,
+    /// confere o padrão (`1` seguido de zeros) em vez do tamanho, porque
+    /// a cauda do PPS High preenche o byte exato sem sobra (ver F9).
     fn tem_mais_rbsp(&self) -> bool {
         let restantes = self.restantes();
         if restantes == 0 {
             return false;
         }
         let ate_fim_do_byte = 8 - (self.pos % 8);
-        restantes > ate_fim_do_byte
+        if restantes > ate_fim_do_byte {
+            return true;
+        }
+        let bit = |i: usize| {
+            let byte = self.dados[(self.pos + i) / 8];
+            (byte >> (7 - ((self.pos + i) % 8))) & 1
+        };
+        // Só é parada+enchimento se for `1` seguido só de zeros.
+        bit(0) == 0 || (1..restantes).any(|i| bit(i) == 1)
     }
 }
 
