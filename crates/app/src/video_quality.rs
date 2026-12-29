@@ -7,6 +7,18 @@ pub const LADDER: [u32; 4] = [1280, 750, 640, 320];
 /// Nome do ficheiro onde o nível persiste dentro do diretório de estado.
 const TIER_FILE: &str = "video_tier";
 
+/// Sufixo do ficheiro do programa (`video_tier-sw`): o hardware nunca
+/// persiste nada e recomeça sempre no topo.
+const TIER_SUFFIX_SW: &str = "-sw";
+
+/// De que descodificador sai o quadro: o programa (OpenH264) aprende o
+/// nível em disco; o hardware (VA-API) recomeça sempre no topo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecoderKind {
+    Hardware,
+    Software,
+}
+
 /// Quantas observações lentas seguidas disparam a descida de nível.
 const SLOW_STREAK: u32 = 30;
 
@@ -91,17 +103,28 @@ pub fn start_tier(software_adapter: bool, saved: Option<usize>) -> usize {
     }
 }
 
-/// Lê o nível guardado em `dir/video_tier`: `None` quando falta,
-/// está corrompido ou fora da escada. Passados 7 dias (V2), a volta é
-/// um nível acima do guardado (`saturating_sub`, que segura o topo).
-pub fn load_tier(dir: &std::path::Path) -> Option<usize> {
-    let path = dir.join(TIER_FILE);
-    let raw = std::fs::read_to_string(&path).ok()?;
+/// Lê o nível guardado do `kind` em `dir`: com hardware, sempre
+/// `None` (o topo); com programa, o `video_tier-sw`, com retorno ao
+/// `video_tier` antigo sem sufixo. `None` quando falta, está corrompido
+/// ou fora da escada. Passados 7 dias (V2), a volta é um nível acima do
+/// guardado (`saturating_sub`, que segura o topo).
+pub fn load_tier(dir: &std::path::Path, kind: DecoderKind) -> Option<usize> {
+    if kind == DecoderKind::Hardware {
+        return None;
+    }
+    let proprio = dir.join(format!("{TIER_FILE}{TIER_SUFFIX_SW}"));
+    ler_nivel(&proprio).or_else(|| ler_nivel(&dir.join(TIER_FILE)))
+}
+
+/// Lê e valida um ficheiro de nível (`None` quando falta, está
+/// corrompido ou fora da escada), com o retorno de 7 dias.
+fn ler_nivel(caminho: &std::path::Path) -> Option<usize> {
+    let raw = std::fs::read_to_string(caminho).ok()?;
     let tier: usize = raw.trim().parse().ok()?;
     if tier >= LADDER.len() {
         return None;
     }
-    let expirado = std::fs::metadata(&path)
+    let expirado = std::fs::metadata(caminho)
         .ok()
         .and_then(|meta| meta.modified().ok())
         .and_then(|modified| std::time::SystemTime::now().duration_since(modified).ok())
@@ -123,12 +146,20 @@ pub fn step_down_tier(tier: usize, reload_pending: bool) -> Option<usize> {
     Some((tier + 1).min(LADDER.len() - 1))
 }
 
-/// Guarda o nível em `dir/video_tier` (melhor esforço, sem erro).
-pub fn save_tier(dir: &std::path::Path, tier: usize) {
+/// Guarda o nível do `kind` em `dir` (melhor esforço, sem erro): só o
+/// programa persiste (`video_tier-sw`); com hardware, não escreve nada.
+pub fn save_tier(dir: &std::path::Path, kind: DecoderKind, tier: usize) {
+    if kind == DecoderKind::Hardware {
+        return;
+    }
     if std::fs::create_dir_all(dir).is_err() {
         return;
     }
-    std::fs::write(dir.join(TIER_FILE), tier.to_string()).ok();
+    std::fs::write(
+        dir.join(format!("{TIER_FILE}{TIER_SUFFIX_SW}")),
+        tier.to_string(),
+    )
+    .ok();
 }
 
 #[cfg(test)]
@@ -227,52 +258,95 @@ mod tests {
 
     #[test]
     fn tier_file_roundtrip_and_corrupt_is_none() {
+        use super::DecoderKind::Software;
         let dir = unique_dir("roundtrip");
-        assert_eq!(load_tier(&dir), None);
-        save_tier(&dir, 2);
-        assert_eq!(load_tier(&dir), Some(2));
-        std::fs::write(dir.join("video_tier"), "lixo").unwrap();
-        assert_eq!(load_tier(&dir), None);
+        assert_eq!(load_tier(&dir, Software), None);
+        save_tier(&dir, Software, 2);
+        assert_eq!(load_tier(&dir, Software), Some(2));
+        std::fs::write(dir.join("video_tier-sw"), "lixo").unwrap();
+        assert_eq!(load_tier(&dir, Software), None);
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn expirado_apos_7_dias_tenta_um_nivel_acima() {
+        use super::DecoderKind::Software;
         let dir = unique_dir("expirado");
-        save_tier(&dir, 2);
-        assert_eq!(load_tier(&dir), Some(2));
+        save_tier(&dir, Software, 2);
+        assert_eq!(load_tier(&dir, Software), Some(2));
         // Envelhece o mtime para além do TTL: a volta é um nível acima.
         let velho = std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
         std::fs::File::options()
             .write(true)
-            .open(dir.join("video_tier"))
+            .open(dir.join("video_tier-sw"))
             .unwrap()
             .set_modified(velho)
             .unwrap();
-        assert_eq!(load_tier(&dir), Some(1));
+        assert_eq!(load_tier(&dir, Software), Some(1));
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn expirado_no_topo_continua_no_topo() {
+        use super::DecoderKind::Software;
         let dir = unique_dir("expirado-topo");
-        save_tier(&dir, 0);
+        save_tier(&dir, Software, 0);
         let velho = std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
         std::fs::File::options()
             .write(true)
-            .open(dir.join("video_tier"))
+            .open(dir.join("video_tier-sw"))
             .unwrap()
             .set_modified(velho)
             .unwrap();
-        assert_eq!(load_tier(&dir), Some(0));
+        assert_eq!(load_tier(&dir, Software), Some(0));
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn fresco_devolve_o_nivel_guardado() {
+        use super::DecoderKind::Software;
         let dir = unique_dir("fresco");
-        save_tier(&dir, 2);
-        assert_eq!(load_tier(&dir), Some(2));
+        save_tier(&dir, Software, 2);
+        assert_eq!(load_tier(&dir, Software), Some(2));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn hardware_ignora_tier_salvo() {
+        use super::DecoderKind::{Hardware, Software};
+        let dir = unique_dir("hw-ignora");
+        save_tier(&dir, Software, 2);
+        // O hardware recomeça sempre no topo, mesmo com nível guardado.
+        assert_eq!(load_tier(&dir, Hardware), None);
+        // E nunca escreve: nada de ficheiro novo para o hardware.
+        save_tier(&dir, Hardware, 3);
+        assert_eq!(load_tier(&dir, Hardware), None);
+        assert_eq!(load_tier(&dir, Software), Some(2));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn software_usa_arquivo_proprio() {
+        use super::DecoderKind::Software;
+        let dir = unique_dir("sw-proprio");
+        save_tier(&dir, Software, 2);
+        // O programa guarda no `video_tier-sw`; o antigo sem sufixo some.
+        assert_eq!(
+            std::fs::read_to_string(dir.join("video_tier-sw")).unwrap(),
+            "2"
+        );
+        assert!(!dir.join("video_tier").exists());
+        assert_eq!(load_tier(&dir, Software), Some(2));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn arquivo_antigo_sem_sufixo_vale_para_software() {
+        use super::DecoderKind::Software;
+        let dir = unique_dir("legado");
+        // Migração de antes do sufixo: só existe o `video_tier` antigo.
+        std::fs::write(dir.join("video_tier"), "1").unwrap();
+        assert_eq!(load_tier(&dir, Software), Some(1));
         std::fs::remove_dir_all(&dir).ok();
     }
 

@@ -4,6 +4,7 @@
 )]
 mod cover_cache;
 mod fake;
+mod frame_retire;
 mod globalmenu;
 mod gpu;
 mod http;
