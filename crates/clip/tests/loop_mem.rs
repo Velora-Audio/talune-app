@@ -31,9 +31,8 @@ fn contabilidade_justa() {
 
 /// Amostra o RSS drenado e quieto: pausa, esvazia as filas, espera os
 /// quadros em voo pousarem, esvazia de novo, poda e lê; depois retoma o
-/// loop. Com
-/// a poda agressiva, o que resta é o conjunto vivo parado — o mesmo a
-/// cada volta, a menos que o loop acumule.
+/// loop. Com a poda agressiva, o que resta é o conjunto vivo parado — o
+/// mesmo a cada volta, a menos que o loop acumule.
 fn amostra_rss_kib(clip: &mut Clip) -> u64 {
     clip.pause();
     while clip.poll_frame().is_some() {}
@@ -85,7 +84,7 @@ const AQUECIMENTO: u32 = 0;
 /// janela; devolve `(rss_segunda_kb, rss_ultima_kb)`. Cada volta precisa
 /// entregar ao menos um quadro novo — loop parado também não vaza.
 fn toca_voltas(clip: &mut Clip, medidas: u32) -> (u64, u64) {
-    assert!((2..=u32::MAX).contains(&medidas), "ao menos duas voltas medidas");
+    assert!(medidas >= 2, "ao menos duas voltas medidas");
     let mut feitas = 0u32;
     let mut maior_pos = Duration::ZERO;
     let mut quadros_na_volta = 0u32;
