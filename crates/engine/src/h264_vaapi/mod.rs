@@ -1981,7 +1981,8 @@ mod tests {
     fn motivo_com_argumentos_mostra_no_texto() {
         // O motivo da sessão carrega os argumentos da chamada que
         // falhou, para o diff contra a sonda C (orquestrador roda a GPU).
-        let falha = FalhaVa::va("vaCreateContext", 2).com_argumentos("config=1 640x640 flag=1 n=20");
+        let falha =
+            FalhaVa::va("vaCreateContext", 2).com_argumentos("config=1 640x640 flag=1 n=20");
         assert_eq!(
             falha.motivo.to_string(),
             "vaCreateContext (status VA 2) [config=1 640x640 flag=1 n=20]"
@@ -2005,7 +2006,10 @@ mod tests {
         let au = [0, 0, 0, 1, 0x41, 0xAA, 0xBB];
         let erro = falso.decode(&au).unwrap_err();
         assert_eq!(erro, H264Error::Unsupported);
-        let motivo = falso.ultimo_motivo.clone().expect("falha registra o motivo");
+        let motivo = falso
+            .ultimo_motivo
+            .clone()
+            .expect("falha registra o motivo");
         assert_eq!(motivo.etapa, "parametros");
         assert_eq!(motivo.status, 0);
         assert!(falso.motivo_texto().contains("parametros"));
@@ -2062,7 +2066,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn flags_do_fd(arquivo: &std::fs::File) -> Option<u32> {
         use std::os::unix::io::AsRawFd;
-        let fdinfo = std::fs::read_to_string(format!("/proc/self/fdinfo/{}", arquivo.as_raw_fd())).ok()?;
+        let fdinfo =
+            std::fs::read_to_string(format!("/proc/self/fdinfo/{}", arquivo.as_raw_fd())).ok()?;
         fdinfo
             .lines()
             .find_map(|linha| linha.strip_prefix("flags:"))
@@ -2198,7 +2203,10 @@ mod tests {
         let aus = divide_em_aus(&bytes);
         let erro = falso.decode(aus[0]).unwrap_err();
         assert_eq!(erro, H264Error::Unsupported);
-        let motivo = falso.ultimo_motivo.clone().expect("falha registra o motivo");
+        let motivo = falso
+            .ultimo_motivo
+            .clone()
+            .expect("falha registra o motivo");
         assert_eq!(motivo.etapa, "perfil_va");
     }
 
