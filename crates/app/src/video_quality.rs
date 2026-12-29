@@ -108,23 +108,21 @@ pub fn start_tier(software_adapter: bool, saved: Option<usize>) -> usize {
 }
 
 /// Lê o nível guardado em `dir/video_tier`: `None` quando falta,
-/// está corrompido, fora da escada ou mais velho que 7 dias.
+/// está corrompido ou fora da escada. Passados 7 dias (V2), a volta é
+/// um nível acima do guardado (`saturating_sub`, que segura o topo).
 pub fn load_tier(dir: &std::path::Path) -> Option<usize> {
     let path = dir.join(TIER_FILE);
-    let meta = std::fs::metadata(&path).ok()?;
-    if let Ok(modified) = meta.modified()
-        && let Ok(age) = std::time::SystemTime::now().duration_since(modified)
-        && age > TIER_TTL
-    {
-        return None;
-    }
     let raw = std::fs::read_to_string(&path).ok()?;
     let tier: usize = raw.trim().parse().ok()?;
-    if tier < LADDER.len() {
-        Some(tier)
-    } else {
-        None
+    if tier >= LADDER.len() {
+        return None;
     }
+    let expirado = std::fs::metadata(&path)
+        .ok()
+        .and_then(|meta| meta.modified().ok())
+        .and_then(|modified| std::time::SystemTime::now().duration_since(modified).ok())
+        .is_some_and(|idade| idade > TIER_TTL);
+    Some(if expirado { tier.saturating_sub(1) } else { tier })
 }
 
 /// Guarda o nível em `dir/video_tier` (melhor esforço, sem erro).
@@ -231,6 +229,48 @@ mod tests {
         assert_eq!(load_tier(&dir), Some(2));
         std::fs::write(dir.join("video_tier"), "lixo").unwrap();
         assert_eq!(load_tier(&dir), None);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn expirado_apos_7_dias_tenta_um_nivel_acima() {
+        let dir = unique_dir("expirado");
+        save_tier(&dir, 2);
+        assert_eq!(load_tier(&dir), Some(2));
+        // Envelhece o mtime para além do TTL: a volta é um nível acima.
+        let velho =
+            std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
+        std::fs::File::options()
+            .write(true)
+            .open(dir.join("video_tier"))
+            .unwrap()
+            .set_modified(velho)
+            .unwrap();
+        assert_eq!(load_tier(&dir), Some(1));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn expirado_no_topo_continua_no_topo() {
+        let dir = unique_dir("expirado-topo");
+        save_tier(&dir, 0);
+        let velho =
+            std::time::SystemTime::now() - TIER_TTL - std::time::Duration::from_secs(60);
+        std::fs::File::options()
+            .write(true)
+            .open(dir.join("video_tier"))
+            .unwrap()
+            .set_modified(velho)
+            .unwrap();
+        assert_eq!(load_tier(&dir), Some(0));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn fresco_devolve_o_nivel_guardado() {
+        let dir = unique_dir("fresco");
+        save_tier(&dir, 2);
+        assert_eq!(load_tier(&dir), Some(2));
         std::fs::remove_dir_all(&dir).ok();
     }
 
