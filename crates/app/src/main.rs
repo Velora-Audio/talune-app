@@ -2,6 +2,9 @@
     all(target_os = "windows", not(debug_assertions)),
     windows_subsystem = "windows"
 )]
+mod clip_audio;
+mod clip_source;
+mod clip_view;
 mod cover_cache;
 mod fake;
 mod frame_retire;

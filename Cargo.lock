@@ -7635,6 +7635,7 @@ dependencies = [
  "serde_json",
  "talune-api",
  "talune-audio-interface",
+ "talune-clip",
  "talune-engine",
  "talune-engine-dispatch",
  "talune-engine-pipe",
