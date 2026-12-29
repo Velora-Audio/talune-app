@@ -143,3 +143,79 @@
 - [ ] **Step 3: Implement** per the decision; `video_cover.rs` builds its decoder through `AnyDecoder::load_best()` and logs once (`target: "talune_app::perf"`) whether hardware or software is used; the quality governor from Task 2 must receive decode times from either decoder, and when `is_hardware()` the start tier is the top of the ladder.
 - [ ] **Step 4: Run** `nix develop -c cargo test -p talune-engine -p talune-app` — PASS; also `nix develop -c cargo build -p talune-app` on a machine path without libva.
 - [ ] **Step 5: Commit** `feat(video): decode H.264 por VA-API com OpenH264 de fallback`.
+
+> Tasks 9-13 were added after the user tested the branch. Task 8 delivered only groundwork (probe, `nv12_to_bgr`, `AnyDecoder` facade); Task 9 is the real hardware decode.
+
+### Task 9: Real VA-API H.264 decode behind `AnyDecoder`
+
+**Files:**
+- Modify: `crates/engine/src/h264_vaapi.rs` (may split into `h264_vaapi/{mod,bitstream,dpb}.rs` if it grows past ~900 lines), `crates/engine/src/h264.rs` only for the facade, `crates/app/src/video_cover.rs` only for the activation gate
+- Test fixtures (already committed): `crates/engine/tests/fixtures/h264/{main-bf2-640,baseline-640,high-bf3-640}.h264` — Annex B streams from ffmpeg/libx264, 640x640, 4:2:0 8-bit. The real TIDAL clips are **Main profile level 4.0, 1280x1280, B-frames (2 reorder), 30 fps**, so B-frame reordering by POC is mandatory.
+
+**Interfaces:**
+- Consumes: existing `VaapiDecoder::load()` probe, `nv12_to_bgr`, `AnyDecoder { Hardware, Software }`, `Frame { width, height, rgb }` (note `rgb` holds B,G,R order — keep whatever `nv12_to_bgr` and the OpenH264 path already agree on).
+- Produces: `VaapiDecoder::decode(&mut self, au: &[u8]) -> Result<Option<Frame>, H264Error>` that really decodes: parse SPS/PPS/slice headers from the Annex B access unit (new pure module with unit tests: Exp-Golomb reader, emulation-prevention removal, SPS fields incl. frame cropping and `pic_order_cnt_type` 0/1/2, PPS, slice header up to what VA needs), fill `VAPictureParameterBufferH264`, `VAIQMatrixBufferH264` (flat/default when no scaling lists), `VASliceParameterBufferH264` + slice data buffers, manage the DPB and output order by POC (bumping with `max_num_reorder_frames`/`num_ref_frames`), read the surface back as NV12 (`vaDeriveImage` or `vaGetImage`) and convert with `nv12_to_bgr`. Output must respect frame cropping.
+- Device: iterate `/dev/dri/renderD*` (or the node in env `TALUNE_VAAPI_DEVICE`), `vaGetDisplayDRM`, pick the first node that initializes AND reports `VAProfileH264Main|High|ConstrainedBaseline` with `VAEntrypointVLD` via `vaQueryConfigEntrypoints`. Honor `LIBVA_DRIVER_NAME` if the user set it; never set it.
+- Safety rules: any unsupported feature (interlaced/field pics, FMO/ASO, 4:2:2/4:4:4, bit depth != 8, MBAFF, SVC/MVC, more than 16 refs, parse error, VA error, device lost) makes `decode` return `Err(H264Error::Unsupported)` ONCE and the caller (`AnyDecoder`) permanently falls back to OpenH264 for that stream by re-feeding from the next IDR — never a panic, never a hang, never a frozen picture. All libva calls via `dlopen` (`libloading`), no link-time dependency, build must pass without libva.
+- Activation: hardware is tried first by `AnyDecoder::load_best()` ONLY after the equivalence test below passes on the orchestrator's machine; kill switch `TALUNE_VAAPI=0` forces software. Remove the `TALUNE_VAAPI=1` opt-in gate at that point. The quality governor must treat hardware as top tier (already wired via `is_hardware()`); additionally when `is_hardware()` the fullscreen requests 1280.
+
+- [ ] **Step 1: Failing pure tests** (no GPU): `bitreader_exp_golomb_valores_conhecidos`, `remove_emulation_prevention`, `sps_main_640_campos` (parse the SPS NAL of `main-bf2-640.h264`: 640x640, profile 77, `max_num_reorder`/`num_ref_frames` plausible, POC type), `sps_cropping_aplicado` (use the crop of the 640x640 stream or a hand-built SPS), `poc_ordena_saida_com_b_frames` (feed the slice headers of `main-bf2-640.h264` through the POC/DPB logic only — no GPU — and assert output order is strictly increasing POC and frame count equals the stream's), `desconhecido_vira_unsupported` (interlaced / 4:2:2 hand-built SPS).
+- [ ] **Step 2: Failing GPU equivalence test** `vaapi_equivale_ao_software` (`#[ignore]`-free but self-skipping when no VA device/libva/driver is found, printing "SKIP"): decode each of the three fixtures with OpenH264 and with VA-API; assert same frame count, same dimensions, and per frame mean absolute difference of the BGR bytes < 4.0 (the two decoders agree bit-exactly on conformant streams modulo color path; allow tolerance). The orchestrator runs this outside the sandbox where `/dev/dri` exists; the sandboxed agent will see SKIP — that is expected, it must still make the pure tests pass.
+- [ ] **Step 3: Implement**; keep unsafe blocks small with `// SAFETY:` comments in Portuguese; free every VA object (config, context, surfaces, buffers) in `Drop`/after use.
+- [ ] **Step 4: Run** `nix develop -c cargo test -p talune-engine` — PASS (GPU test SKIPs in the sandbox).
+- [ ] **Step 5: Commit** `feat(video): decode H.264 por VA-API de verdade (B-frames, POC, fallback)`.
+
+### Task 10: Clickable artist on rails
+
+**Files:**
+- Modify: `crates/app/src/fake.rs` (`Card`), `crates/app/src/shell/mod.rs` (rail/card rendering and artist navigation)
+
+**Interfaces:**
+- Produces: `pub struct CardArtist { pub id: u64, pub name: String }` and `Card.artists: Vec<CardArtist>` (empty by default; update every `Card { .. }` construction, using `..Default` or explicit `artists: Vec::new()`); populate it wherever a `Card` is built from `talune_model` albums/tracks/mixes that carry artists. `pub fn artist_segments(subtitle: &str, artists: &[CardArtist]) -> Vec<Segment>` (pure, in `fake.rs` or `ui.rs`) splitting a subtitle like "A, B & C" into `Segment::Artist(CardArtist)` / `Segment::Text(String)` pieces so each known artist name becomes a link and the rest stays text.
+- UI: in every rail card (home, search, mixes, library rails) the subtitle renders each matched artist name as a clickable, hover-underlined span that opens that artist's page (reuse the existing open-artist navigation used elsewhere, e.g. from the track list at `shell/mod.rs` ~3440 / the `--artist` seed); clicking elsewhere on the card keeps its current behavior; a click on the artist must NOT also trigger the card click (stop propagation).
+
+- [ ] **Step 1: Failing tests** for `artist_segments`: `um_artista`, `varios_artistas_virgula_e_e_comercial`, `nome_desconhecido_fica_texto`, `sem_artistas_devolve_texto_puro`, `nomes_repetidos_nao_quebram`.
+- [ ] **Step 2: Run** `nix develop -c cargo test -p talune-app artist_segments` — FAIL.
+- [ ] **Step 3: Implement** data plumbing + rendering + click. 
+- [ ] **Step 4: Run** `nix develop -c cargo test -p talune-app` — PASS.
+- [ ] **Step 5: Commit** `fix(home): artista clicável nos trilhos`.
+
+### Task 11: Home "Continuar" button must play
+
+**Files:**
+- Modify: `crates/app/src/shell/mod.rs` (the `hero-continuar` button in the "Continuar ouvindo" hero, ~line 6309)
+
+**Interfaces:**
+- Produces: `pub fn continue_target(card_id: &str, queue_context: Option<&str>, current_track: Option<u64>, card_tracks: &[u64]) -> Option<u64>` (pure): returns the track to start — the current track when the card's collection is the one already loaded in the queue and a current track exists; otherwise the first track of the card; `None` when the card has no tracks.
+- UI: the `hero-continuar` button gets an `on_click`/id-wrapper like `hero-detalhe` has and starts playback of the card's collection from `continue_target` using the same play path the detail view's play button uses (find it; do not duplicate engine logic). When tracks are not loaded yet, fetch them first (same loader the detail view uses) and then play. Visible feedback is the player bar updating; do not add new copy.
+
+- [ ] **Step 1: Failing tests** `continue_target_usa_a_faixa_atual_da_mesma_colecao`, `continue_target_primeira_faixa_de_outra_colecao`, `continue_target_sem_faixas_e_none`.
+- [ ] **Step 2–4:** run, implement, run the full `nix develop -c cargo test -p talune-app`.
+- [ ] **Step 5: Commit** `fix(home): botão Continuar toca a faixa`.
+
+### Task 12: Volume popover stays open when moving from icon to slider
+
+**Files:**
+- Modify: `crates/app/src/shell/mod.rs` (the `bar-volume-wrap` / `volume-popup` block, ~line 16140-16300)
+
+**Interfaces:**
+- Cause (verified): the popup container is `absolute().bottom(px(64.0))` over a 56px-tall icon wrapper, leaving an 8px dead gap between icon and popup; crossing it fires `on_hover(false)` on the icon before the popup reports hover, so `volume_popup_open` goes false and the popup closes before the pointer arrives.
+- Produces: `pub fn volume_popup_should_stay_open(icon_hovered: bool, popup_hovered: bool, dragging: bool) -> bool` (pure) used by both hover handlers; and a geometry fix: the hover region of the popup includes a transparent bridge covering the gap (e.g. position the popup's container with `bottom(px(56.0))` and put an 8px transparent padding strip inside the hover-tracked element), so there is no pointer position between icon and popup where both are un-hovered. Dragging the slider and leaving the popup bounds must keep it open until mouse-up (existing `volume_dragging`). The horizontal pill volume stays unchanged.
+
+- [ ] **Step 1: Failing test** `volume_popup_should_stay_open_tabela` (all 8 boolean combinations).
+- [ ] **Step 2–4:** run, implement, run the full suite.
+- [ ] **Step 5: Commit** `fix(player): popover de volume não fecha ao subir o mouse`.
+
+### Task 13: Cover cache limit as a slider (replaces buttons + "Sem limite" switch)
+
+**Files:**
+- Modify: `crates/app/src/shell/mod.rs` (cover-cache settings block), `crates/app/src/i18n.rs`, `crates/app/src/cover_cache.rs`, `crates/app/src/settings.rs` only if the persisted fields need a tweak
+
+**Interfaces:**
+- Produces in `cover_cache.rs`: `pub const LIMITES_GB: [f64; 4] = [0.25, 0.5, 1.0, 2.0];` (reuse the existing values/constants if already there), `pub fn passo_do_slider(max_gb: f64, unlimited: bool) -> usize` (0..=4, 4 = Sem limite) and `pub fn aplicar_passo(passo: usize) -> (f64, bool)` returning `(max_gb, unlimited)` — moving to step 4 sets `unlimited = true` and leaves `max_gb` at the last finite value passed in by the caller (provide `aplicar_passo(passo, ultimo_gb: f64) -> (f64, bool)`), moving back to 0..=3 sets `unlimited = false` and the matching size. Remove `limite_ativo`/disabled-button logic from Task 3 if it becomes dead.
+- UI: one row "Limite" (same row title/sub-text as now, sub-text updated so it also explains that the last stop means no limit: pt "Espaço máximo no disco. Ao passar dele, as capas animadas mais antigas são apagadas. No último ponto, sem limite.", en/es equivalents) with a horizontal 5-stop slider (stops labeled 256 MB, 512 MB, 1 GB, 2 GB, "Sem limite"/"No limit"/"Sin límite" under or beside the track, current stop highlighted, current value text on the right). Drag and click on the track both set the stop; keyboard left/right if the kit supports focus. The separate "Sem limite" switch row is removed. Persist on change like the other settings; enforce the budget exactly as before.
+- Reuse an existing slider/bar interaction from the file (volume bar or progress bar) rather than inventing a new widget; if none is reusable, add a small private helper `settings_slider_stops(...)` next to `settings_segmented`.
+
+- [ ] **Step 1: Failing tests** `passo_do_slider_mapeia_os_cinco_pontos`, `aplicar_passo_ultimo_e_sem_limite_e_preserva_gb`, `aplicar_passo_voltar_restaura_limite`, `ida_e_volta_nao_perde_o_limite`, plus catalog test that the new "no limit" label exists in pt/en/es.
+- [ ] **Step 2–4:** run, implement, run the full suite.
+- [ ] **Step 5: Commit** `feat(settings): limite do cache das capas em slider com ponto "Sem limite"`.
