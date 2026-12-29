@@ -2012,6 +2012,20 @@ mod tests {
     }
 
     #[test]
+    fn constantes_da_sessao_igualam_o_va_h() {
+        // Os números que a sessão passa à libva, travados contra o
+        // `va.h` da libva 2.24 (e contra a sonda C `.sdd-out/va-probe-ref.c`).
+        assert_eq!(VA_PROFILE_H264_CONSTRAINED_BASELINE, 13);
+        assert_eq!(VA_PROFILE_H264_MAIN, 6);
+        assert_eq!(VA_PROFILE_H264_HIGH, 7);
+        assert_eq!(VA_ENTRYPOINT_VLD, 1);
+        assert_eq!(VA_PROGRESSIVE, 0x1);
+        assert_eq!(VA_RT_FORMAT_YUV420, 0x1);
+        assert_eq!(VA_CONFIG_ATTRIB_RT_FORMAT, 0);
+        assert_eq!(VA_INVALID_ID, 0xffff_ffff);
+    }
+
+    #[test]
     fn va_config_attrib_espelha_o_va_h() {
         // `VAConfigAttrib` do `va.h` (libva 2.24): `{ VAConfigAttribType
         // tipo; uint32_t valor; }` — 8 bytes, com o valor no offset 4,
